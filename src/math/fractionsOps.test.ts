@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getAreaFractionFeedback,
+  getUnitDivFeedback,
+  solveAreaFractionMultiply,
+  solveScaling,
+  solveUnitFractionDivision,
+} from './fractionsOps.ts';
+
+describe('fractionsOps engine', () => {
+  it('solves proper and mixed fractional area multiplication', () => {
+    const p1 = solveAreaFractionMultiply({ num: 2, den: 3 }, { num: 3, den: 4 });
+    expect(p1.overlapSquares).toBe(6);
+    expect(p1.squaresPerWhole).toBe(12);
+    expect(p1.simplified).toEqual({ num: 1, den: 2 });
+
+    const m1 = solveAreaFractionMultiply({ num: 3, den: 2 }, { num: 2, den: 3 });
+    expect(m1.aWhole).toBe(2);
+    expect(m1.mixedLabel).toBe('1');
+  });
+
+  it('classifies scaling correctly without float math', () => {
+    expect(solveScaling('8', { num: 3, den: 4 }).relation).toBe('less');
+    expect(solveScaling('6', { num: 4, den: 4 }).relation).toBe('equal');
+    expect(solveScaling('5', { num: 3, den: 2 }).relation).toBe('greater');
+  });
+
+  it('solves whole ÷ unit fraction and unit fraction ÷ whole accurately', () => {
+    const s1 = solveUnitFractionDivision('whole-by-unit', 3, 4);
+    expect(s1.answer).toEqual({ num: 12, den: 1 });
+    expect(s1.equationLabel).toBe('3 ÷ 1/4 = 12');
+
+    const s2 = solveUnitFractionDivision('unit-by-whole', 3, 4);
+    expect(s2.answer).toEqual({ num: 1, den: 12 });
+    expect(s2.equationLabel).toBe('1/4 ÷ 3 = 1/12');
+  });
+
+  it('catches adding-across and reversed unit-fraction division errors', () => {
+    const area = solveAreaFractionMultiply({ num: 2, den: 3 }, { num: 3, den: 4 });
+    expect(getAreaFractionFeedback(area, { num: 5, den: 7 })).toContain('do NOT add');
+
+    const u1 = solveUnitFractionDivision('whole-by-unit', 3, 4);
+    expect(getUnitDivFeedback(u1, { num: 1, den: 12 })).toContain('BIG whole number');
+
+    const u2 = solveUnitFractionDivision('unit-by-whole', 3, 4);
+    expect(getUnitDivFeedback(u2, { num: 12, den: 1 })).toContain('TINY fraction');
+  });
+});

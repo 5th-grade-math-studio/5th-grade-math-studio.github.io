@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import {
+  exactNumericStringsEqual,
+  getPowerOfTenFeedback,
+  getPowerOfTenInfo,
+  getPowerShiftFeedback,
+  METRIC_PRESETS,
+  shiftByPowerOfTen,
+} from './powersOfTen.ts';
+
+describe('powersOfTen engine', () => {
+  it('computes exponent metadata accurately', () => {
+    expect(getPowerOfTenInfo(3)).toEqual({
+      exponent: 3,
+      symbol: '10³',
+      expanded: '10 × 10 × 10',
+      valueStr: '1,000',
+      valueNum: 1000,
+    });
+  });
+
+  it('shifts decimals by powers of 10 with zero float drift', () => {
+    expect(shiftByPowerOfTen('4.75', 'mul', 2).result).toBe('475');
+    expect(shiftByPowerOfTen('32.4', 'div', 2).result).toBe('0.324');
+    expect(shiftByPowerOfTen('0.06', 'mul', 3).result).toBe('60');
+    expect(shiftByPowerOfTen('540', 'div', 3).result).toBe('0.54');
+    expect(shiftByPowerOfTen('0.3', 'mul', 1).result).toBe('3');
+  });
+
+  it('validates all metric conversion presets exactly', () => {
+    for (const p of METRIC_PRESETS) {
+      const shifted = shiftByPowerOfTen(p.value, p.op, p.exponent);
+      expect(exactNumericStringsEqual(shifted.result, p.result)).toBe(true);
+    }
+  });
+
+  it('catches 10^3 = 30 and wrong-direction shift mistakes', () => {
+    expect(getPowerOfTenFeedback(1000, 3, 30)).toContain('NOT 10 × 3');
+    const sol = shiftByPowerOfTen('4.75', 'mul', 2);
+    expect(getPowerShiftFeedback(sol, '0.0475')).toContain('LEFT');
+  });
+});

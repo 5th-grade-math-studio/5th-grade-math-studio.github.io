@@ -1,0 +1,453 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Dices, RotateCcw, Trash2 } from 'lucide-react';
+import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import {
+  formatPair,
+  generateRandomPoint,
+  getCoordinateFeedback,
+  PATTERN_PRESETS,
+  SHAPE_PRESETS,
+  type CoordPoint,
+} from '../../math/coordinatePlane.ts';
+import { CoordinateGridSvg } from './components/CoordinateGridSvg.tsx';
+
+type SubTab = 'plot' | 'shapes' | 'patterns';
+
+const COLOR_KEY: ColorKeyItem[] = [
+  { label: 'x-axis (across)', swatchClass: 'role-amber' },
+  { label: 'y-axis (up)', swatchClass: 'role-indigo' },
+  { label: 'Point / Shape', swatchClass: 'role-emerald' },
+  { label: 'Try Again', swatchClass: 'role-rose' },
+];
+
+interface CoordinatePlaneStudioProps {
+  params: Record<string, string>;
+  updateParams: (patch: Record<string, string | undefined>) => void;
+}
+
+function parseMode(raw?: string): StudioMode {
+  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
+  return 'explore';
+}
+
+export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneStudioProps) {
+  const { playSound, registerKeypadHandler } = useClassroom();
+  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
+  const [tab, setTab] = useState<SubTab>(
+    params.tab === 'shapes' || params.tab === 'patterns' ? params.tab : 'plot'
+  );
+
+  // Explore plot points
+  const [plotted, setPlotted] = useState<CoordPoint[]>([
+    { x: 2, y: 3, label: 'A' },
+    { x: 6, y: 7, label: 'B' },
+  ]);
+  const [connectPoly, setConnectPoly] = useState(false);
+
+  // Shapes & Patterns presets
+  const [shapeIdx, setShapeIdx] = useState(0);
+  const [patternIdx, setPatternIdx] = useState(0);
+  const activeShape = SHAPE_PRESETS[shapeIdx];
+  const activePattern = PATTERN_PRESETS[patternIdx];
+
+  // Demo step
+  const [demoStep, setDemoStep] = useState(0);
+
+  // Guided / Sprint target point
+  const [targetPt, setTargetPt] = useState<CoordPoint>(() => generateRandomPoint());
+  const [guessX, setGuessX] = useState('');
+  const [guessY, setGuessY] = useState('');
+  const [activeField, setActiveField] = useState<'x' | 'y'>('x');
+  const [lastGuess, setLastGuess] = useState<CoordPoint | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [solved, setSolved] = useState(false);
+  const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
+
+  const resetChallenge = (newTarget = false) => {
+    setGuessX('');
+    setGuessY('');
+    setLastGuess(null);
+    setFeedback(null);
+    setSolved(false);
+    if (newTarget) {
+      if (tab === 'shapes') setShapeIdx((i) => (i + 1) % SHAPE_PRESETS.length);
+      else setTargetPt((p) => generateRandomPoint(p));
+    }
+  };
+
+  const evaluateGuess = useCallback(
+    (guess: CoordPoint) => {
+      const target = tab === 'shapes' ? activeShape.vertices[activeShape.missingIndex] : targetPt;
+      setLastGuess(guess);
+      const ok = guess.x === target.x && guess.y === target.y;
+      playSound(ok ? 'correct' : 'nudge');
+      if (ok) {
+        setSolved(true);
+        setFeedback({ kind: 'ok', text: `Exact spot! ${formatPair(target)}.` });
+        if (mode === 'sprint') {
+          setSprintStats((p) => ({ score: p.score + 25, streak: p.streak + 1, attempts: p.attempts + 1, correct: p.correct + 1, solved: p.solved + 1 }));
+        }
+      } else {
+        setFeedback({ kind: 'err', text: getCoordinateFeedback(target, guess) });
+        if (mode === 'sprint') {
+          setSprintStats((p) => ({ ...p, streak: 0, attempts: p.attempts + 1 }));
+        }
+      }
+    },
+    [tab, activeShape, targetPt, mode, playSound]
+  );
+
+  const handleCheckInputs = useCallback(() => {
+    if (solved || !guessX.trim() || !guessY.trim()) return;
+    const x = Number.parseInt(guessX.trim(), 10);
+    const y = Number.parseInt(guessY.trim(), 10);
+    if (Number.isInteger(x) && Number.isInteger(y)) {
+      evaluateGuess({ x, y });
+    }
+  }, [solved, guessX, guessY, evaluateGuess]);
+
+  useEffect(() => {
+    if ((mode === 'guided' || mode === 'sprint') && !solved) {
+      registerKeypadHandler((key: KeypadKey) => {
+        if (key === 'ENTER') handleCheckInputs();
+        else if (key === 'BACKSPACE') {
+          if (activeField === 'x') setGuessX((v) => v.slice(0, -1));
+          else setGuessY((v) => v.slice(0, -1));
+        } else if (key === 'CLEAR') {
+          if (activeField === 'x') setGuessX('');
+          else setGuessY('');
+        } else if (key !== '.') {
+          if (activeField === 'x') setGuessX((v) => (v.length < 2 ? v + key : v));
+          else setGuessY((v) => (v.length < 2 ? v + key : v));
+        }
+      });
+      return () => registerKeypadHandler(null);
+    }
+    registerKeypadHandler(null);
+  }, [mode, solved, activeField, handleCheckInputs, registerKeypadHandler]);
+
+  const shapeVisibleVerts =
+    mode === 'guided' || mode === 'sprint'
+      ? activeShape.vertices.filter((_, idx) => idx !== activeShape.missingIndex || solved)
+      : activeShape.vertices;
+
+  return (
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <ModeSwitcher
+        mode={mode}
+        onChange={(m) => {
+          setMode(m);
+          setDemoStep(0);
+          resetChallenge(false);
+          updateParams({ mode: m });
+        }}
+        colorKey={COLOR_KEY}
+      />
+
+      <section className="studio-card rounded-3xl p-3 sm:p-5">
+        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5">
+          {(
+            [
+              { id: 'plot', label: 'Plot & Read (x, y)', short: 'Plot (x, y)' },
+              { id: 'shapes', label: '2D Shapes', short: 'Shapes' },
+              { id: 'patterns', label: 'Number Patterns', short: 'Patterns' },
+            ] as Array<{ id: SubTab; label: string; short: string }>
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                playSound('click');
+                setTab(item.id);
+                setDemoStep(0);
+                resetChallenge(false);
+                updateParams({ tab: item.id });
+              }}
+              className={`min-h-[40px] rounded-xl px-2 py-2 text-xs font-extrabold sm:px-3 sm:text-sm ${
+                tab === item.id ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20' : 'text-[var(--ink-muted)]'
+              }`}
+            >
+              <span className="sm:hidden">{item.short}</span>
+              <span className="hidden sm:inline">{item.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {mode === 'sprint' && (
+          <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />
+        )}
+
+        {/* Presets for shapes & patterns */}
+        {tab === 'shapes' && (
+          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            {SHAPE_PRESETS.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  setShapeIdx(i);
+                  resetChallenge(false);
+                }}
+                className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold sm:min-h-0 ${
+                  shapeIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
+                }`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {tab === 'patterns' && (
+          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            {PATTERN_PRESETS.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setPatternIdx(i);
+                  setDemoStep(0);
+                }}
+                className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold sm:min-h-0 ${
+                  patternIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Demo controls */}
+        {mode === 'demo' && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
+            <div className="flex gap-1.5">
+              <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+              <button type="button" disabled={demoStep >= 2} onClick={() => setDemoStep((p) => Math.min(2, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+            </div>
+            <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 2</span>
+          </div>
+        )}
+
+        {/* TAB 1: PLOT & READ */}
+        {tab === 'plot' && (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <CoordinateGridSvg
+              points={
+                mode === 'explore'
+                  ? plotted
+                  : mode === 'demo'
+                    ? demoStep >= 2
+                      ? [targetPt]
+                      : []
+                    : solved
+                      ? [targetPt]
+                      : []
+              }
+              connectPolygon={mode === 'explore' && connectPoly}
+              tracePoint={
+                mode === 'explore'
+                  ? plotted[plotted.length - 1] ?? null
+                  : mode === 'demo' && demoStep >= 1
+                    ? targetPt
+                    : null
+              }
+              highlightPoint={(mode === 'guided' || mode === 'sprint') && !solved ? lastGuess : null}
+              onGridClick={
+                mode === 'explore'
+                  ? (pt) => {
+                      playSound('click');
+                      setPlotted((prev) => {
+                        const exists = prev.findIndex((p) => p.x === pt.x && p.y === pt.y);
+                        if (exists >= 0) return prev.filter((_, i) => i !== exists);
+                        const label = String.fromCharCode(65 + (prev.length % 26));
+                        return [...prev, { ...pt, label }];
+                      });
+                    }
+                  : (mode === 'guided' || mode === 'sprint') && !solved
+                    ? evaluateGuess
+                    : undefined
+              }
+            />
+
+            <div className="space-y-3">
+              {mode === 'explore' && (
+                <>
+                  <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 text-xs font-semibold text-[var(--ink-muted)]">
+                    Tap any grid intersection to plot or remove a point! Always read <strong>(x, y)</strong>: across first, then up.
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setConnectPoly((v) => !v)}
+                      className={`min-h-[38px] rounded-xl border px-3 text-xs font-bold ${connectPoly ? 'border-emerald-500 bg-emerald-100 text-emerald-950' : 'border-[var(--border-warm)] bg-white'}`}
+                    >
+                      Connect Shape
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPlotted([])}
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Clear
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {plotted.map((p, i) => (
+                      <span key={i} className="role-emerald tabular-nums rounded-lg border px-2 py-1 text-xs font-extrabold">
+                        {p.label}{formatPair(p)}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {mode === 'demo' && (
+                <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-sm font-semibold text-teal-950">
+                  {demoStep === 0
+                    ? `Let's plot ${formatPair(targetPt)} starting at the origin (0, 0).`
+                    : demoStep === 1
+                      ? `Go RIGHT ${targetPt.x} units along the amber x-axis, then UP ${targetPt.y} units along the indigo y-axis.`
+                      : `Drop the point right at the intersection: ${formatPair(targetPt)}!`}
+                </div>
+              )}
+
+              {(mode === 'guided' || mode === 'sprint') && (
+                <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                  <div className="text-base font-extrabold text-[var(--ink)]">
+                    Tap the grid at <span className="tabular-nums text-teal-800">{formatPair(targetPt)}</span>
+                  </div>
+                  <p className="text-xs font-medium text-[var(--ink-muted)]">
+                    Or type the ordered pair (x, y) below:
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-lg font-black">(</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={guessX}
+                      onFocus={() => setActiveField('x')}
+                      onChange={(e) => setGuessX(e.target.value.replace(/[^\d]/g, ''))}
+                      placeholder="x"
+                      className="tabular-nums h-11 w-12 rounded-xl border-2 border-amber-500 bg-white text-center text-base font-black"
+                    />
+                    <span className="text-lg font-black">,</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={guessY}
+                      onFocus={() => setActiveField('y')}
+                      onChange={(e) => setGuessY(e.target.value.replace(/[^\d]/g, ''))}
+                      placeholder="y"
+                      className="tabular-nums h-11 w-12 rounded-xl border-2 border-indigo-500 bg-white text-center text-base font-black"
+                    />
+                    <span className="text-lg font-black">)</span>
+                    <button type="button" onClick={handleCheckInputs} className="min-h-[44px] rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white">Check</button>
+                  </div>
+                  {solved && (
+                    <button type="button" onClick={() => resetChallenge(true)} className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-sm font-extrabold text-white">
+                      <Dices className="h-4 w-4" />
+                      Next Point →
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: 2D SHAPES */}
+        {tab === 'shapes' && (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <CoordinateGridSvg
+              points={shapeVisibleVerts}
+              connectPolygon={mode === 'explore' || mode === 'demo' || solved}
+              highlightPoint={(mode === 'guided' || mode === 'sprint') && !solved ? lastGuess : null}
+              onGridClick={(mode === 'guided' || mode === 'sprint') && !solved ? evaluateGuess : undefined}
+            />
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                <div className="text-lg font-black text-[var(--ink)]">{activeShape.name}</div>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+                  {activeShape.properties}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {shapeVisibleVerts.map((v) => (
+                    <span key={v.label} className="role-emerald tabular-nums rounded-lg border px-2 py-0.5 text-xs font-extrabold">
+                      {v.label}{formatPair(v)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {(mode === 'guided' || mode === 'sprint') && !solved && (
+                <div className="rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3.5 text-xs font-bold text-teal-950">
+                  <strong>Find the missing vertex {activeShape.vertices[activeShape.missingIndex].label}!</strong>{' '}
+                  Tap its spot on the grid. Hint: {activeShape.missingHint}
+                </div>
+              )}
+
+              {(mode === 'guided' || mode === 'sprint') && solved && (
+                <button type="button" onClick={() => resetChallenge(true)} className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-sm font-extrabold text-white">
+                  <Dices className="h-4 w-4" />
+                  Next Shape →
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: NUMBER PATTERNS */}
+        {tab === 'patterns' && (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <CoordinateGridSvg
+              points={mode === 'demo' ? activePattern.points.slice(0, Math.min(activePattern.points.length, demoStep * 2 + 2)) : activePattern.points}
+              connectPolyline={true}
+            />
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                <div className="text-base font-black text-[var(--ink)]">{activePattern.label}</div>
+                <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                  <span className="role-amber rounded-md border px-2 py-0.5">x: {activePattern.ruleXLabel}</span>
+                  <span className="role-indigo rounded-md border px-2 py-0.5">y: {activePattern.ruleYLabel}</span>
+                </div>
+                <p className="mt-2 text-xs font-medium text-[var(--ink-muted)]">{activePattern.description}</p>
+              </div>
+              <div className="overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white">
+                <table className="w-full text-center text-xs font-bold">
+                  <thead className="bg-[var(--surface-strip)] text-[var(--ink-soft)]">
+                    <tr>
+                      <th className="py-1.5">x</th>
+                      <th className="py-1.5">y</th>
+                      <th className="py-1.5">(x, y)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activePattern.points.map((pt, idx) => (
+                      <tr key={idx} className="tabular-nums border-t border-[var(--border-warm)]">
+                        <td className="py-1.5 text-amber-800">{pt.x}</td>
+                        <td className="py-1.5 text-indigo-800">{pt.y}</td>
+                        <td className="py-1.5 font-black text-emerald-800">{formatPair(pt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {(mode === 'guided' || mode === 'sprint') && feedback && (
+          <div className={`mt-4 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${feedback.kind === 'ok' ? 'border-emerald-400 bg-emerald-50 text-emerald-950' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
+            {feedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
+            {feedback.text}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

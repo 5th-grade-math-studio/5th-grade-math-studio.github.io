@@ -1,0 +1,83 @@
+import type { WholeMultiplySolution } from '../../../math/wholeMultiply.ts';
+
+interface WholeAreaModelBoardProps {
+  solution: WholeMultiplySolution;
+  revealedCells: Set<number>;
+  revealAll?: boolean;
+  onToggleCell?: (idx: number) => void;
+}
+
+export function WholeAreaModelBoard({
+  solution,
+  revealedCells,
+  revealAll = false,
+  onToggleCell,
+}: WholeAreaModelBoardProps) {
+  const cols = solution.colParts.length;
+  const colTemplate = `minmax(48px, 68px) repeat(${cols}, minmax(68px, 128px))`;
+
+  return (
+    <div className="space-y-3">
+      <div className="w-full overflow-x-auto pb-1">
+        <div className="mx-auto w-fit">
+          <div className="grid items-stretch gap-1.5 sm:gap-2" style={{ gridTemplateColumns: colTemplate }}>
+            <div className="flex items-center justify-center rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] text-xl font-black text-[var(--ink-soft)]">
+              ×
+            </div>
+            {solution.colParts.map((cp) => (
+              <div key={cp.value} className="role-amber tabular-nums flex items-center justify-center rounded-xl border-2 px-2 py-2 text-lg font-black sm:text-xl">
+                {cp.label}
+              </div>
+            ))}
+
+            {solution.rowParts.map((rp, rIdx) => (
+              <div key={rp.value} className="contents">
+                <div className="role-slate tabular-nums flex items-center justify-center rounded-xl border-2 px-2 py-3 text-lg font-black sm:text-xl">
+                  {rp.label}
+                </div>
+                {solution.colParts.map((cp, cIdx) => {
+                  const idx = rIdx * cols + cIdx;
+                  const cell = solution.cells[idx];
+                  const shown = revealAll || revealedCells.has(idx);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={!onToggleCell}
+                      onClick={() => onToggleCell?.(idx)}
+                      className={`flex min-h-[68px] flex-col items-center justify-center rounded-xl border-2 px-1.5 py-2 transition sm:min-h-[76px] ${
+                        shown ? 'role-emerald animate-step-pop shadow-xs' : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+                      } ${onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
+                    >
+                      <span className="tabular-nums text-[10px] font-bold opacity-75">
+                        {rp.value}×{cp.value}
+                      </span>
+                      <span className="tabular-nums text-base font-black sm:text-xl">
+                        {shown ? cell.product.toLocaleString('en-US') : '?'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-bold">
+        {solution.cells.map((c, i) => (
+          <span key={i} className="inline-flex items-center gap-1">
+            {i > 0 && <span className="text-[var(--ink-soft)]">+</span>}
+            <span className={`tabular-nums rounded-md border px-1.5 py-0.5 ${revealAll || revealedCells.has(i) ? 'role-emerald' : 'bg-white text-[var(--ink-soft)]'}`}>
+              {revealAll || revealedCells.has(i) ? c.product.toLocaleString('en-US') : '?'}
+            </span>
+          </span>
+        ))}
+        <span className="text-[var(--ink-soft)]">=</span>
+        <span className={`tabular-nums rounded-md border-2 px-2 py-0.5 font-black ${revealAll ? 'border-emerald-600 bg-emerald-600 text-white' : 'bg-white text-[var(--ink-soft)]'}`}>
+          {revealAll ? solution.product.toLocaleString('en-US') : '?'}
+        </span>
+      </div>
+    </div>
+  );
+}

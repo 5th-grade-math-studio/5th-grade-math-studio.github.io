@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import {
+  formatPair,
+  generateRandomPoint,
+  getCoordinateFeedback,
+  isValidPoint,
+  PATTERN_PRESETS,
+  SHAPE_PRESETS,
+} from './coordinatePlane.ts';
+
+describe('coordinatePlane engine', () => {
+  it('validates first-quadrant coordinates 0..10', () => {
+    expect(isValidPoint(0, 0)).toBe(true);
+    expect(isValidPoint(10, 10)).toBe(true);
+    expect(isValidPoint(-1, 5)).toBe(false);
+    expect(isValidPoint(11, 2)).toBe(false);
+    expect(formatPair({ x: 3, y: 7 })).toBe('(3, 7)');
+  });
+
+  it('catches swapped (x, y) vs (y, x) mistakes', () => {
+    expect(getCoordinateFeedback({ x: 3, y: 7 }, { x: 7, y: 3 })).toContain('swapped');
+    expect(getCoordinateFeedback({ x: 3, y: 7 }, { x: 2, y: 5 })).toContain('1 right');
+  });
+
+  it('defines valid vertices for all shape and pattern presets', () => {
+    for (const s of SHAPE_PRESETS) {
+      for (const v of s.vertices) {
+        expect(isValidPoint(v.x, v.y)).toBe(true);
+      }
+    }
+    for (const p of PATTERN_PRESETS) {
+      for (const pt of p.points) {
+        expect(isValidPoint(pt.x, pt.y)).toBe(true);
+      }
+    }
+    const r = generateRandomPoint();
+    expect(isValidPoint(r.x, r.y)).toBe(true);
+  });
+});
