@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
   generateRandomWholeMultiply,
@@ -10,8 +12,10 @@ import {
   validateWholeMultiply,
   WHOLE_MULT_PRESETS,
 } from '../../math/wholeMultiply.ts';
+import { stopSpeaking } from '../../utils/speech.ts';
 import { StandardAlgorithmCard } from './components/StandardAlgorithmCard.tsx';
 import { WholeAreaModelBoard } from './components/WholeAreaModelBoard.tsx';
+import { buildWholeMultiplyWorksheet } from './worksheet.ts';
 
 type ViewMode = 'both' | 'area' | 'standard';
 
@@ -33,7 +37,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildWholeMultiplyWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [view, setView] = useState<ViewMode>('both');
 
@@ -138,6 +143,53 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
     registerKeypadHandler(null);
   }, [mode, gSolved, sprintRevealed, handleCheck, registerKeypadHandler]);
 
+  const demoNarration =
+    mode === 'demo'
+      ? demoStep === 0
+        ? `Start with ${a} × ${b}. Click Next to compute the ones-row partial product.`
+        : demoStep === 1
+          ? `Step 1 (Ones): ${b % 10} × ${a} = ${sol.onesRowProduct.toLocaleString('en-US')}.`
+          : demoStep === 2
+            ? `Step 2 (Tens): Put a 0 placeholder first! ${sol.tensDigit * 10} × ${a} = ${sol.tensRowProduct.toLocaleString('en-US')}.`
+            : `Step 3 (Sum): ${sol.onesRowProduct.toLocaleString('en-US')} + ${sol.tensRowProduct.toLocaleString('en-US')} = ${sol.product.toLocaleString('en-US')}!`
+      : null;
+
+  const guidedPrompt =
+    mode === 'sprint'
+      ? sprintRevealed
+        ? `${a} × ${b} = ${sol.product.toLocaleString('en-US')}`
+        : `Find ${a} × ${b}`
+      : mode === 'guided'
+        ? gSolved
+          ? `${a} × ${b} = ${sol.product.toLocaleString('en-US')}`
+          : gStep === 0
+            ? `Step 1 (Ones Row): What is ${b % 10} × ${a}?`
+            : gStep === 1
+              ? `Step 2 (Tens Row): What is ${sol.tensDigit * 10} × ${a}? (Don't forget the 0!)`
+              : `Step 3 (Total): Add ${sol.onesRowProduct.toLocaleString('en-US')} + ${sol.tensRowProduct.toLocaleString('en-US')}`
+        : null;
+
+  const exploreSummary =
+    mode === 'explore'
+      ? `Area model and standard algorithm for ${a} × ${b}. Click any box to reveal or hide its partial product.`
+      : null;
+
+  const activeFeedbackText =
+    mode === 'guided' || mode === 'sprint' ? (gFeedback?.text ?? null) : null;
+
+  const activeSpeechText = activeFeedbackText ?? demoNarration ?? guidedPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
@@ -153,6 +205,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
           updateParams({ mode: m });
         }}
         colorKey={COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
@@ -237,9 +290,12 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         {/* Explore */}
         {mode === 'explore' && (
           <div className="space-y-4">
-            <div className="flex gap-1.5">
-              <button type="button" onClick={() => setRevealedCells(new Set(sol.cells.map((_, i) => i)))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900"><Eye className="h-3.5 w-3.5" />Reveal All</button>
-              <button type="button" onClick={() => setRevealedCells(new Set())} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold"><EyeOff className="h-3.5 w-3.5" />Hide All</button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-1.5">
+                <button type="button" onClick={() => setRevealedCells(new Set(sol.cells.map((_, i) => i)))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900"><Eye className="h-3.5 w-3.5" />Reveal All</button>
+                <button type="button" onClick={() => setRevealedCells(new Set())} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold"><EyeOff className="h-3.5 w-3.5" />Hide All</button>
+              </div>
+              <SpeakButton text={exploreSummary} />
             </div>
             <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_310px]' : ''}`}>
               {(view === 'both' || view === 'area') && (
@@ -278,14 +334,9 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
               <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 3</span>
             </div>
 
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
-              {demoStep === 0
-                ? `Start with ${a} × ${b}. Click Next to compute the ones-row partial product.`
-                : demoStep === 1
-                  ? `Step 1 (Ones): ${b % 10} × ${a} = ${sol.onesRowProduct.toLocaleString('en-US')}.`
-                  : demoStep === 2
-                    ? `Step 2 (Tens): Put a 0 placeholder first! ${sol.tensDigit * 10} × ${a} = ${sol.tensRowProduct.toLocaleString('en-US')}.`
-                    : `Step 3 (Sum): ${sol.onesRowProduct.toLocaleString('en-US')} + ${sol.tensRowProduct.toLocaleString('en-US')} = ${sol.product.toLocaleString('en-US')}!`}
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              <span>{demoNarration}</span>
+              <SpeakButton text={demoNarration} />
             </div>
 
             <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_310px]' : ''}`}>
@@ -320,18 +371,9 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
-                  {mode === 'sprint'
-                    ? sprintRevealed
-                      ? `${a} × ${b} = ${sol.product.toLocaleString('en-US')}`
-                      : `Find ${a} × ${b}`
-                    : gSolved
-                      ? `${a} × ${b} = ${sol.product.toLocaleString('en-US')}`
-                      : gStep === 0
-                        ? `Step 1 (Ones Row): What is ${b % 10} × ${a}?`
-                        : gStep === 1
-                          ? `Step 2 (Tens Row): What is ${sol.tensDigit * 10} × ${a}? (Don't forget the 0!)`
-                          : `Step 3 (Total): Add ${sol.onesRowProduct.toLocaleString('en-US')} + ${sol.tensRowProduct.toLocaleString('en-US')}`}
+                <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                  <span>{guidedPrompt}</span>
+                  <SpeakButton text={guidedPrompt} />
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {!(mode === 'guided' ? gSolved : sprintRevealed) ? (
@@ -363,15 +405,19 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                 </div>
               </div>
               {gFeedback && (
-                <div className={`mt-2.5 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${gFeedback.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
-                  {gFeedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4" />}
-                  {gFeedback.text}
+                <div className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${gFeedback.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
+                  <span>
+                    {gFeedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4" />}
+                    {gFeedback.text}
+                  </span>
+                  <SpeakButton text={gFeedback.text} />
                 </div>
               )}
             </div>
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

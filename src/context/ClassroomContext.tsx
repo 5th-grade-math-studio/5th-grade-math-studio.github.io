@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { playSynthesizedSound, type SoundKind } from '../utils/sound.ts';
+import { speakText, stopSpeaking } from '../utils/speech.ts';
 
 export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | 'BACKSPACE' | 'CLEAR' | 'ENTER';
 
@@ -11,6 +12,10 @@ interface ClassroomContextValue {
   soundEnabled: boolean;
   toggleSound: () => void;
   playSound: (kind: SoundKind) => void;
+  readAloudEnabled: boolean;
+  toggleReadAloud: () => void;
+  setActiveSpeechText: (text: string | null) => void;
+  speakNow: (text: string) => void;
   keypadOpen: boolean;
   toggleKeypad: () => void;
   closeKeypad: () => void;
@@ -24,8 +29,15 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   // Strictly in-memory classroom UI preferences (zero persistent storage)
   const [classDisplay, setClassDisplay] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [readAloudEnabled, setReadAloudEnabled] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
   const keypadHandlerRef = useRef<KeypadHandler | null>(null);
+  const readAloudEnabledRef = useRef(false);
+  const activeSpeechTextRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    readAloudEnabledRef.current = readAloudEnabled;
+  }, [readAloudEnabled]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -55,6 +67,34 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+  }, []);
+
+  const toggleReadAloud = useCallback(() => {
+    setReadAloudEnabled((prev) => {
+      const next = !prev;
+      readAloudEnabledRef.current = next;
+      if (!next) {
+        stopSpeaking();
+      } else if (activeSpeechTextRef.current) {
+        speakText(activeSpeechTextRef.current);
+      }
+      return next;
+    });
+  }, []);
+
+  const setActiveSpeechText = useCallback((text: string | null) => {
+    const normalized = text && text.trim() ? text.trim() : null;
+    const changed = activeSpeechTextRef.current !== normalized;
+    activeSpeechTextRef.current = normalized;
+    if (readAloudEnabledRef.current && changed && normalized) {
+      speakText(normalized);
+    }
+  }, []);
+
+  const speakNow = useCallback((text: string) => {
+    if (text && text.trim()) {
+      speakText(text);
+    }
   }, []);
 
   const toggleKeypad = useCallback(() => {
@@ -113,6 +153,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         soundEnabled,
         toggleSound,
         playSound,
+        readAloudEnabled,
+        toggleReadAloud,
+        setActiveSpeechText,
+        speakNow,
         keypadOpen,
         toggleKeypad,
         closeKeypad,

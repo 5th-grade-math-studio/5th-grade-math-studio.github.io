@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dices, RotateCcw, Trash2 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { stopSpeaking } from '../../utils/speech.ts';
+import { buildCoordinatePlaneWorksheet } from './worksheet.ts';
 import {
   formatPair,
   generateRandomPoint,
@@ -33,7 +37,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildCoordinatePlaneWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<SubTab>(
     params.tab === 'shapes' || params.tab === 'patterns' ? params.tab : 'plot'
@@ -133,6 +138,50 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
       ? activeShape.vertices.filter((_, idx) => idx !== activeShape.missingIndex || solved)
       : activeShape.vertices;
 
+  // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
+  const feedbackSpeech = mode === 'guided' || mode === 'sprint' ? (feedback?.text ?? null) : null;
+  const demoNarration =
+    mode === 'demo'
+      ? tab === 'plot'
+        ? demoStep === 0
+          ? `Let's plot ${formatPair(targetPt)} starting at the origin (0, 0).`
+          : demoStep === 1
+            ? `Go RIGHT ${targetPt.x} units along the amber x-axis, then UP ${targetPt.y} units along the indigo y-axis.`
+            : `Drop the point right at the intersection: ${formatPair(targetPt)}!`
+        : tab === 'shapes'
+          ? `${activeShape.name}: ${activeShape.properties}`
+          : `${activePattern.label}: ${activePattern.description}`
+      : null;
+  const guidedPrompt =
+    mode === 'guided' || mode === 'sprint'
+      ? tab === 'plot'
+        ? `Tap the grid at ${formatPair(targetPt)}, or type the ordered pair (x, y).`
+        : tab === 'shapes'
+          ? `Find the missing vertex ${activeShape.vertices[activeShape.missingIndex].label}! ${activeShape.missingHint}`
+          : `${activePattern.label}: ${activePattern.description}`
+      : null;
+  const exploreSummary =
+    mode === 'explore'
+      ? tab === 'plot'
+        ? 'Tap any grid intersection to plot or remove a point! Always read (x, y): across first, then up.'
+        : tab === 'shapes'
+          ? `${activeShape.name}: ${activeShape.properties}`
+          : `${activePattern.label}: ${activePattern.description}`
+      : null;
+
+  const activeSpeechText = feedbackSpeech ?? demoNarration ?? guidedPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
@@ -144,6 +193,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
           updateParams({ mode: m });
         }}
         colorKey={COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
@@ -276,8 +326,11 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
             <div className="space-y-3">
               {mode === 'explore' && (
                 <>
-                  <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 text-xs font-semibold text-[var(--ink-muted)]">
-                    Tap any grid intersection to plot or remove a point! Always read <strong>(x, y)</strong>: across first, then up.
+                  <div className="flex items-start justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 text-xs font-semibold text-[var(--ink-muted)]">
+                    <span>
+                      Tap any grid intersection to plot or remove a point! Always read <strong>(x, y)</strong>: across first, then up.
+                    </span>
+                    <SpeakButton text={exploreSummary} />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button
@@ -307,19 +360,19 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               )}
 
               {mode === 'demo' && (
-                <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-sm font-semibold text-teal-950">
-                  {demoStep === 0
-                    ? `Let's plot ${formatPair(targetPt)} starting at the origin (0, 0).`
-                    : demoStep === 1
-                      ? `Go RIGHT ${targetPt.x} units along the amber x-axis, then UP ${targetPt.y} units along the indigo y-axis.`
-                      : `Drop the point right at the intersection: ${formatPair(targetPt)}!`}
+                <div className="flex items-start justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-sm font-semibold text-teal-950">
+                  <span>{demoNarration}</span>
+                  <SpeakButton text={demoNarration} />
                 </div>
               )}
 
               {(mode === 'guided' || mode === 'sprint') && (
                 <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                  <div className="text-base font-extrabold text-[var(--ink)]">
-                    Tap the grid at <span className="tabular-nums text-teal-800">{formatPair(targetPt)}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-base font-extrabold text-[var(--ink)]">
+                    <span>
+                      Tap the grid at <span className="tabular-nums text-teal-800">{formatPair(targetPt)}</span>
+                    </span>
+                    <SpeakButton text={`Tap the grid at ${formatPair(targetPt)}.`} />
                   </div>
                   <p className="text-xs font-medium text-[var(--ink-muted)]">
                     Or type the ordered pair (x, y) below:
@@ -371,7 +424,10 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
             />
             <div className="space-y-3">
               <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                <div className="text-lg font-black text-[var(--ink)]">{activeShape.name}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-lg font-black text-[var(--ink)]">{activeShape.name}</div>
+                  <SpeakButton text={`${activeShape.name}: ${activeShape.properties}`} />
+                </div>
                 <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
                   {activeShape.properties}
                 </p>
@@ -385,9 +441,12 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               </div>
 
               {(mode === 'guided' || mode === 'sprint') && !solved && (
-                <div className="rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3.5 text-xs font-bold text-teal-950">
-                  <strong>Find the missing vertex {activeShape.vertices[activeShape.missingIndex].label}!</strong>{' '}
-                  Tap its spot on the grid. Hint: {activeShape.missingHint}
+                <div className="flex items-start justify-between gap-2 rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3.5 text-xs font-bold text-teal-950">
+                  <span>
+                    <strong>Find the missing vertex {activeShape.vertices[activeShape.missingIndex].label}!</strong>{' '}
+                    Tap its spot on the grid. Hint: {activeShape.missingHint}
+                  </span>
+                  <SpeakButton text={guidedPrompt} />
                 </div>
               )}
 
@@ -410,7 +469,10 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
             />
             <div className="space-y-3">
               <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                <div className="text-base font-black text-[var(--ink)]">{activePattern.label}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-base font-black text-[var(--ink)]">{activePattern.label}</div>
+                  <SpeakButton text={`${activePattern.label}: ${activePattern.description}`} />
+                </div>
                 <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-bold">
                   <span className="role-amber rounded-md border px-2 py-0.5">x: {activePattern.ruleXLabel}</span>
                   <span className="role-indigo rounded-md border px-2 py-0.5">y: {activePattern.ruleYLabel}</span>
@@ -442,12 +504,16 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         )}
 
         {(mode === 'guided' || mode === 'sprint') && feedback && (
-          <div className={`mt-4 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${feedback.kind === 'ok' ? 'border-emerald-400 bg-emerald-50 text-emerald-950' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
-            {feedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
-            {feedback.text}
+          <div className={`mt-4 flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${feedback.kind === 'ok' ? 'border-emerald-400 bg-emerald-50 text-emerald-950' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
+            <span>
+              {feedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
+              {feedback.text}
+            </span>
+            <SpeakButton text={feedback.text} />
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

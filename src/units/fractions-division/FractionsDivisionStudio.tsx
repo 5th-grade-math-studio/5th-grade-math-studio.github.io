@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Pause, Play, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { fractionsEqual } from '../../math/fractions.ts';
 import {
@@ -14,7 +16,9 @@ import {
   solveWholeTimesFraction,
   WHOLE_FRAC_PRESETS,
 } from '../../math/fractionsDivision.ts';
+import { stopSpeaking } from '../../utils/speech.ts';
 import { EqualShareBarsSvg } from './components/EqualShareBarsSvg.tsx';
+import { buildFractionsDivisionWorksheet } from './worksheet.ts';
 
 type SubTab = 'fair-share' | 'whole-frac';
 
@@ -35,7 +39,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function FractionsDivisionStudio({ params, updateParams }: FractionsDivisionStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildFractionsDivisionWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<SubTab>(params.tab === 'whole-frac' ? 'whole-frac' : 'fair-share');
 
@@ -160,6 +165,43 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
     registerKeypadHandler(null);
   }, [mode, gSolved, sprintRevealed, activeField, handleCheck, registerKeypadHandler]);
 
+  const demoNarration =
+    mode === 'demo'
+      ? tab === 'fair-share'
+        ? demoStep === 0
+          ? `Start with ${a} whole sandwiches to share equally among ${b} people.`
+          : demoStep === 1
+            ? `Slice each sandwich into ${b} equal pieces (so each piece is 1/${b}).`
+            : fsSol.narration
+        : wfSol.narration
+      : null;
+
+  const guidedPrompt =
+    mode === 'guided' || mode === 'sprint'
+      ? tab === 'fair-share'
+        ? `Write the division as a fraction: ${a} ÷ ${b}`
+        : `Multiply whole × fraction: ${wfW} × ${wfN}/${wfD}`
+      : null;
+
+  const exploreSummary =
+    mode === 'explore' ? (tab === 'fair-share' ? fsSol.narration : wfSol.narration) : null;
+
+  const activeFeedbackText =
+    mode === 'guided' || mode === 'sprint' ? (gFeedback?.text ?? null) : null;
+
+  const activeSpeechText = activeFeedbackText ?? demoNarration ?? guidedPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   const renderFractionInput = (isSprint: boolean) => (
     <div className="flex flex-wrap items-center justify-center gap-3">
       <div className="flex flex-col items-center">
@@ -211,6 +253,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
           updateParams({ mode: m });
         }}
         colorKey={COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
@@ -333,8 +376,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                   </button>
                 </div>
                 <EqualShareBarsSvg fairShare={fsSol} showSlices={showSlices} highlightPerson={highlightOne} />
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-bold text-emerald-950">
-                  {fsSol.narration}
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-950">
+                  <span>{fsSol.narration}</span>
+                  <SpeakButton text={fsSol.narration} />
                 </div>
               </>
             ) : (
@@ -365,8 +409,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                   </div>
                 </div>
                 <EqualShareBarsSvg wholeFrac={wfSol} />
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-bold text-emerald-950">
-                  {wfSol.narration}
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-950">
+                  <span>{wfSol.narration}</span>
+                  <SpeakButton text={wfSol.narration} />
                 </div>
               </>
             )}
@@ -386,14 +431,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 2</span>
             </div>
 
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
-              {tab === 'fair-share'
-                ? demoStep === 0
-                  ? `Start with ${a} whole sandwiches to share equally among ${b} people.`
-                  : demoStep === 1
-                    ? `Slice each sandwich into ${b} equal pieces (so each piece is 1/${b}).`
-                    : fsSol.narration
-                : wfSol.narration}
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              <span>{demoNarration}</span>
+              <SpeakButton text={demoNarration} />
             </div>
 
             {tab === 'fair-share' ? (
@@ -408,8 +448,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
         {(mode === 'guided' || mode === 'sprint') && (
           <div className="space-y-4">
             <div className="text-center">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
-                {tab === 'fair-share' ? 'Write the division as a fraction' : 'Multiply whole × fraction'}
+              <div className="flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                <span>{tab === 'fair-share' ? 'Write the division as a fraction' : 'Multiply whole × fraction'}</span>
+                <SpeakButton text={guidedPrompt} />
               </div>
               <div className="tabular-nums mt-1 text-3xl font-black text-[var(--ink)] sm:text-4xl">
                 {tab === 'fair-share' ? `${a} ÷ ${b} = ?` : `${wfW} × ${wfN}/${wfD} = ?`}
@@ -440,19 +481,23 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
 
             {gFeedback && (
               <div
-                className={`rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
                   gFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
-                {gFeedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
-                {gFeedback.text}
+                <span>
+                  {gFeedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
+                  {gFeedback.text}
+                </span>
+                <SpeakButton text={gFeedback.text} />
               </div>
             )}
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

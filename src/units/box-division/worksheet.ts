@@ -1,0 +1,63 @@
+import type { WorksheetProblem, WorksheetSpec } from '../../components/worksheet/types.ts';
+import { formatInt, generateRandomDivisionProblem, solveBoxDivision } from '../../math/boxDivision.ts';
+
+export function buildBoxDivisionWorksheet(): WorksheetSpec {
+  const problems: WorksheetProblem[] = [];
+  const seenPrompts = new Set<string>();
+
+  const specs: Array<{ digits: '3' | '4'; remainderMode: 'exact' | 'remainders' }> = [
+    { digits: '3', remainderMode: 'exact' },
+    { digits: '3', remainderMode: 'exact' },
+    { digits: '3', remainderMode: 'remainders' },
+    { digits: '4', remainderMode: 'exact' },
+    { digits: '4', remainderMode: 'exact' },
+    { digits: '4', remainderMode: 'remainders' },
+  ];
+  const fallbacks: Array<{ dividend: number; divisor: number }> = [
+    { dividend: 768, divisor: 24 },
+    { dividend: 648, divisor: 18 },
+    { dividend: 857, divisor: 32 },
+    { dividend: 3264, divisor: 32 },
+    { dividend: 2592, divisor: 24 },
+    { dividend: 4735, divisor: 18 },
+  ];
+
+  specs.forEach((spec, idx) => {
+    let prob = fallbacks[idx];
+    let prompt = `Divide using Box Division: ${formatInt(prob.dividend)} ÷ ${prob.divisor}`;
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const cand = generateRandomDivisionProblem(spec);
+      const candPrompt = `Divide using Box Division: ${formatInt(cand.dividend)} ÷ ${cand.divisor}`;
+      if (!seenPrompts.has(candPrompt)) {
+        prob = cand;
+        prompt = candPrompt;
+        break;
+      }
+    }
+
+    seenPrompts.add(prompt);
+    const sol = solveBoxDivision(prob.dividend, prob.divisor);
+    const ans = sol.isExact ? formatInt(sol.quotient) : `${formatInt(sol.quotient)} R ${sol.remainder}`;
+    problems.push({
+      id: problems.length + 1,
+      prompt,
+      answer: ans,
+      stepsSummary: `${sol.expandedSumLabel} (Check: ${sol.multiplicationCheck})`,
+      visual: {
+        kind: 'box-division',
+        dividend: prob.dividend,
+        divisor: prob.divisor,
+        digits: sol.digits,
+        digitParts: String(prob.dividend).split('').map(Number),
+      },
+    });
+  });
+
+  return {
+    title: 'Box Division Practice',
+    subtitle: 'Unit 4 · 5th-Grade Math Studio (5.NBT.B.6)',
+    directions: 'For each place-value box: Divide, Multiply, Subtract, Check that remainder < divisor, and Bring Up to the next box.',
+    columns: 2,
+    problems,
+  };
+}

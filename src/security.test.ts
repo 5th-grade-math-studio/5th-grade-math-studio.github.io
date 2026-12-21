@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../index.html?raw';
+import viteConfig from '../vite.config.ts?raw';
 
 const sourceFiles = import.meta.glob<string>(
   ['./**/*.ts', './**/*.tsx', './**/*.css', '!./**/*.test.ts'],
@@ -55,5 +56,10 @@ describe('security and privacy guardrails', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('enforces strict offline CSP in vite.config.ts', () => {
+    expect(viteConfig).toContain("default-src 'none'");
+    expect(viteConfig).toContain("connect-src 'none'");
   });
 });

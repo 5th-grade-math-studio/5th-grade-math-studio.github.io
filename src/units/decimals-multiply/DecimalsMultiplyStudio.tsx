@@ -11,8 +11,12 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { stopSpeaking } from '../../utils/speech.ts';
+import { buildDecimalsMultiplyWorksheet } from './worksheet.ts';
 import {
   generateMultiplyProblem,
   getMultiplyDiagnosticFeedback,
@@ -47,7 +51,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultiplyStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsMultiplyWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<ModelTab>(params.tab === 'area' ? 'area' : 'overlap');
 
@@ -330,6 +335,67 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
     return s;
   }, [demoStepIdx, demoAreaSol.cells.length]);
 
+  // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
+  const feedbackSpeech =
+    mode === 'guided' ? (gFeedback?.text ?? null) : mode === 'sprint' ? (sprintStatus?.text ?? null) : null;
+  const demoNarration =
+    mode === 'demo'
+      ? activePreset.model === 'overlap'
+        ? demoStepIdx === 0
+          ? `Step 0: Start with a 10×10 whole flat (100 hundredths). Click Next Step to shade ${activePreset.a}.`
+          : demoStepIdx === 1
+            ? `Step 1: Shade ${activePreset.a} horizontally across the rows.`
+            : demoStepIdx === 2
+              ? `Step 2: Shade ${activePreset.b} vertically down the columns.`
+              : solveOverlapMultiply(demoAreaSol.aTenths ?? 4, demoAreaSol.bTenths ?? 6).narration
+        : demoStepIdx === 0
+          ? `Break ${demoAreaSol.aStr} and ${demoAreaSol.bStr} into place-value parts. Click Next Step to fill each partial product box.`
+          : demoStepIdx <= demoAreaSol.cells.length
+            ? demoAreaSol.cells[demoStepIdx - 1].explanation
+            : `Add all partial products together: ${demoAreaSol.aStr} × ${demoAreaSol.bStr} = ${demoAreaSol.productCompact}!`
+      : null;
+
+  const guidedOrSprintPrompt =
+    mode === 'guided'
+      ? tab === 'overlap'
+        ? gSolved
+          ? 'Great job!'
+          : gStep === 0
+            ? 'Step 1: How many green hundredths squares overlap?'
+            : `Step 2: Write ${overlapSol.overlapSquares} hundredths as a decimal.`
+        : gSolved
+          ? `${areaSol.aStr} × ${areaSol.bStr} = ${areaSol.productCompact}`
+          : gStep < areaSol.cells.length
+            ? `Partial Product ${gStep + 1}: ${areaSol.cells[gStep].rowLabel} × ${areaSol.cells[gStep].colLabel}`
+            : 'Final Step: Add all partial products together!'
+      : mode === 'sprint'
+        ? `${sprintSol.aStr} × ${sprintSol.bStr} = ?`
+        : null;
+
+  const exploreSummary =
+    mode === 'explore'
+      ? tab === 'overlap'
+        ? ovShowCount
+          ? overlapSol.narration
+          : `Exploring ${overlapSol.aStr} × ${overlapSol.bStr} on the 10×10 grid.`
+        : exploreCells.size === areaSol.cells.length
+          ? `${areaSol.aStr} × ${areaSol.bStr} = ${areaSol.productCompact}`
+          : `Exploring the area model for ${areaSol.aStr} × ${areaSol.bStr}.`
+      : null;
+
+  const activeSpeechText = feedbackSpeech ?? demoNarration ?? guidedOrSprintPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
@@ -340,6 +406,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
           updateParams({ mode: m });
         }}
         colorKey={MULT_COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
@@ -415,11 +482,10 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                   showOverlapCount={ovShowCount}
                 />
 
-                {ovShowCount && (
-                  <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-center text-xs font-bold text-teal-950 sm:text-sm">
-                    {overlapSol.narration}
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 sm:text-sm">
+                  <span>{ovShowCount ? overlapSol.narration : exploreSummary}</span>
+                  <SpeakButton text={ovShowCount ? overlapSol.narration : exploreSummary} />
+                </div>
               </div>
             ) : (
               <div className="space-y-4">
@@ -493,6 +559,10 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     });
                   }}
                 />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)]">
+                  <span>{exploreSummary}</span>
+                  <SpeakButton text={exploreSummary} />
+                </div>
               </div>
             )}
           </div>
@@ -600,20 +670,9 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
               </div>
             </div>
 
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
-              {activePreset.model === 'overlap'
-                ? demoStepIdx === 0
-                  ? `Step 0: Start with a 10×10 whole flat (100 hundredths). Click Next Step to shade ${activePreset.a}.`
-                  : demoStepIdx === 1
-                    ? `Step 1: Shade ${activePreset.a} horizontally across the rows.`
-                    : demoStepIdx === 2
-                      ? `Step 2: Shade ${activePreset.b} vertically down the columns.`
-                      : solveOverlapMultiply(demoAreaSol.aTenths ?? 4, demoAreaSol.bTenths ?? 6).narration
-                : demoStepIdx === 0
-                  ? `Break ${demoAreaSol.aStr} and ${demoAreaSol.bStr} into place-value parts. Click Next Step to fill each partial product box.`
-                  : demoStepIdx <= demoAreaSol.cells.length
-                    ? demoAreaSol.cells[demoStepIdx - 1].explanation
-                    : `Add all partial products together: ${demoAreaSol.aStr} × ${demoAreaSol.bStr} = ${demoAreaSol.productCompact}!`}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              <span>{demoNarration}</span>
+              <SpeakButton text={demoNarration} />
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
@@ -655,12 +714,15 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="text-base font-extrabold text-[var(--ink)]">
-                        {gSolved
-                          ? 'Great job!'
-                          : gStep === 0
-                            ? `Step 1: How many green hundredths squares overlap?`
-                            : `Step 2: Write ${overlapSol.overlapSquares} hundredths as a decimal.`}
+                      <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                        <span>
+                          {gSolved
+                            ? 'Great job!'
+                            : gStep === 0
+                              ? `Step 1: How many green hundredths squares overlap?`
+                              : `Step 2: Write ${overlapSol.overlapSquares} hundredths as a decimal.`}
+                        </span>
+                        <SpeakButton text={guidedOrSprintPrompt} />
                       </div>
                       <div className="text-xs font-medium text-[var(--ink-muted)]">
                         {gStep === 0
@@ -719,7 +781,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                   </div>
                   {gFeedback && (
                     <div
-                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -727,7 +789,8 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                             : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                       }`}
                     >
-                      {gFeedback.text}
+                      <span>{gFeedback.text}</span>
+                      <SpeakButton text={gFeedback.text} />
                     </div>
                   )}
                 </div>
@@ -744,12 +807,15 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="text-base font-extrabold text-[var(--ink)]">
-                        {gSolved
-                          ? `${areaSol.aStr} × ${areaSol.bStr} = ${areaSol.productCompact}`
-                          : gStep < areaSol.cells.length
-                            ? `Partial Product ${gStep + 1}: ${areaSol.cells[gStep].rowLabel} × ${areaSol.cells[gStep].colLabel}`
-                            : `Final Step: Add all partial products together!`}
+                      <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                        <span>
+                          {gSolved
+                            ? `${areaSol.aStr} × ${areaSol.bStr} = ${areaSol.productCompact}`
+                            : gStep < areaSol.cells.length
+                              ? `Partial Product ${gStep + 1}: ${areaSol.cells[gStep].rowLabel} × ${areaSol.cells[gStep].colLabel}`
+                              : `Final Step: Add all partial products together!`}
+                        </span>
+                        <SpeakButton text={guidedOrSprintPrompt} />
                       </div>
                       <div className="text-xs font-medium text-[var(--ink-muted)]">
                         {gStep < areaSol.cells.length
@@ -810,7 +876,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                   </div>
                   {gFeedback && (
                     <div
-                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -818,7 +884,8 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                             : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                       }`}
                     >
-                      {gFeedback.text}
+                      <span>{gFeedback.text}</span>
+                      <SpeakButton text={gFeedback.text} />
                     </div>
                   )}
                 </div>
@@ -870,8 +937,11 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
                   {sprintQ.model === 'overlap' ? 'Tenths × Tenths' : 'Decimal Area Model'}
                 </div>
-                <div className="tabular-nums mt-1 text-3xl font-black text-[var(--ink)] sm:text-4xl">
-                  {sprintSol.aStr} × {sprintSol.bStr} = ?
+                <div className="flex flex-wrap items-center justify-center gap-2 text-3xl font-black text-[var(--ink)] sm:text-4xl">
+                  <span className="tabular-nums">
+                    {sprintSol.aStr} × {sprintSol.bStr} = ?
+                  </span>
+                  <SpeakButton text={`${sprintSol.aStr} × ${sprintSol.bStr} = ?`} />
                 </div>
               </div>
 
@@ -921,21 +991,25 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     {sprintStatus.kind === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     {sprintStatus.text}
                   </span>
-                  {sprintRevealed && (
-                    <button
-                      type="button"
-                      onClick={() => nextSprintQuestion()}
-                      className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
-                    >
-                      Next Problem →
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <SpeakButton text={sprintStatus.text} />
+                    {sprintRevealed && (
+                      <button
+                        type="button"
+                        onClick={() => nextSprintQuestion()}
+                        className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                      >
+                        Next Problem →
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

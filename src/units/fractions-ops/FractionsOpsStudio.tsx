@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dices, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { fractionsEqual, parseFractionInput } from '../../math/fractions.ts';
 import {
@@ -14,9 +16,11 @@ import {
   solveUnitFractionDivision,
   UNIT_DIV_PRESETS,
 } from '../../math/fractionsOps.ts';
+import { stopSpeaking } from '../../utils/speech.ts';
 import { FractionAreaGridSvg } from './components/FractionAreaGridSvg.tsx';
 import { ScalingNumberLineSvg } from './components/ScalingNumberLineSvg.tsx';
 import { UnitFractionDivSvg } from './components/UnitFractionDivSvg.tsx';
+import { buildFractionsOpsWorksheet } from './worksheet.ts';
 
 type SubTab = 'area' | 'scaling' | 'unit-div';
 
@@ -38,7 +42,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildFractionsOpsWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<SubTab>(
     params.tab === 'scaling' || params.tab === 'unit-div' ? params.tab : 'area'
@@ -132,6 +137,61 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     registerKeypadHandler(null);
   }, [mode, solved, tab, handleCheckText, registerKeypadHandler]);
 
+  const demoNarration =
+    mode === 'demo'
+      ? tab === 'area'
+        ? demoStep === 0
+          ? `Start with 1 whole square for ${areaSol.aLabel} × ${areaSol.bLabel}. Click Next to shade the columns.`
+          : demoStep === 1
+            ? `Shade ${areaSol.aLabel} across the columns.`
+            : demoStep === 2
+              ? `Shade ${areaSol.bLabel} across the rows.`
+              : areaSol.narration
+        : tab === 'scaling'
+          ? demoStep < 2
+            ? `Compare ${scaleSol.startValue} × ${scaleSol.factorLabel} to ${scaleSol.startValue}. Look at whether ${scaleSol.factorLabel} is less than, equal to, or greater than 1.`
+            : scaleSol.explanation
+          : demoStep < 2
+            ? `Explore ${divSol.kind === 'whole-by-unit' ? `${divSol.whole} ÷ 1/${divSol.unitDen}` : `1/${divSol.unitDen} ÷ ${divSol.whole}`}. Click Next to see the answer.`
+            : divSol.narration
+      : null;
+
+  const guidedPrompt =
+    mode === 'guided' || mode === 'sprint'
+      ? tab === 'area'
+        ? `Multiply ${areaSol.aLabel} × ${areaSol.bLabel}`
+        : tab === 'scaling'
+          ? `Compare ${scaleSol.startValue} × ${scaleSol.factorLabel} to ${scaleSol.startValue}`
+          : divSol.kind === 'whole-by-unit'
+            ? `Divide ${divSol.whole} ÷ 1/${divSol.unitDen}`
+            : `Divide 1/${divSol.unitDen} ÷ ${divSol.whole}`
+      : null;
+
+  const exploreSummary =
+    mode === 'explore'
+      ? tab === 'area'
+        ? areaSol.narration
+        : tab === 'scaling'
+          ? scaleSol.explanation
+          : divSol.narration
+      : null;
+
+  const activeFeedbackText =
+    mode === 'guided' || mode === 'sprint' ? (feedback?.text ?? null) : null;
+
+  const activeSpeechText = activeFeedbackText ?? demoNarration ?? guidedPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
@@ -143,6 +203,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
           updateParams({ mode: m });
         }}
         colorKey={COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
@@ -237,26 +298,35 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
 
         {/* Demo controls */}
         {mode === 'demo' && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
-            <div className="flex gap-1.5">
-              <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-              <button type="button" disabled={demoStep >= 3} onClick={() => setDemoStep((p) => Math.min(3, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+          <div className="mb-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
+              <div className="flex gap-1.5">
+                <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+                <button type="button" disabled={demoStep >= 3} onClick={() => setDemoStep((p) => Math.min(3, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+              </div>
+              <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                Step {demoStep} / 3
+              </span>
             </div>
-            <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-              Step {demoStep} / 3
-            </span>
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 sm:text-sm">
+              <span>{demoNarration}</span>
+              <SpeakButton text={demoNarration} />
+            </div>
           </div>
         )}
 
         {/* TAB 1: AREA MULTIPLY */}
         {tab === 'area' && (
           <div className="space-y-4">
-            <div className="text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
-              {areaSol.aLabel} × {areaSol.bLabel} ={' '}
-              <span className="text-emerald-700">
-                {mode === 'explore' || (mode === 'demo' && demoStep >= 3) || solved ? areaSol.mixedLabel : '?'}
+            <div className="flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
+              <span>
+                {areaSol.aLabel} × {areaSol.bLabel} ={' '}
+                <span className="text-emerald-700">
+                  {mode === 'explore' || (mode === 'demo' && demoStep >= 3) || solved ? areaSol.mixedLabel : '?'}
+                </span>
               </span>
+              {(mode === 'guided' || mode === 'sprint') && <SpeakButton text={guidedPrompt} />}
             </div>
 
             <FractionAreaGridSvg
@@ -266,9 +336,10 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
               showOverlap={mode === 'explore' || (mode === 'demo' && demoStep >= 3) || solved}
             />
 
-            {(mode === 'explore' || (mode === 'demo' && demoStep >= 3)) && (
-              <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-center text-xs font-bold text-teal-950 sm:text-sm">
-                {areaSol.narration}
+            {mode === 'explore' && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                <span>{areaSol.narration}</span>
+                <SpeakButton text={areaSol.narration} />
               </div>
             )}
 
@@ -294,9 +365,12 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
         {/* TAB 2: SCALING */}
         {tab === 'scaling' && (
           <div className="space-y-4">
-            <div className="text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
-              Compare <span className="text-teal-800">{scaleSol.startValue} × {scaleSol.factorLabel}</span> to{' '}
-              <span className="text-slate-700">{scaleSol.startValue}</span>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
+              <span>
+                Compare <span className="text-teal-800">{scaleSol.startValue} × {scaleSol.factorLabel}</span> to{' '}
+                <span className="text-slate-700">{scaleSol.startValue}</span>
+              </span>
+              {(mode === 'guided' || mode === 'sprint') && <SpeakButton text={guidedPrompt} />}
             </div>
 
             <ScalingNumberLineSvg
@@ -304,9 +378,10 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
               revealResult={mode === 'explore' || (mode === 'demo' && demoStep >= 2) || solved}
             />
 
-            {(mode === 'explore' || (mode === 'demo' && demoStep >= 2)) && (
-              <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-center text-xs font-bold text-teal-950 sm:text-sm">
-                {scaleSol.explanation}
+            {mode === 'explore' && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                <span>{scaleSol.explanation}</span>
+                <SpeakButton text={scaleSol.explanation} />
               </div>
             )}
 
@@ -339,13 +414,16 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
         {/* TAB 3: UNIT FRACTION DIVISION */}
         {tab === 'unit-div' && (
           <div className="space-y-4">
-            <div className="text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
-              {divSol.kind === 'whole-by-unit'
-                ? `${divSol.whole} ÷ 1/${divSol.unitDen} = `
-                : `1/${divSol.unitDen} ÷ ${divSol.whole} = `}
-              <span className="text-emerald-700">
-                {mode === 'explore' || (mode === 'demo' && demoStep >= 2) || solved ? divSol.answerLabel : '?'}
+            <div className="flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
+              <span>
+                {divSol.kind === 'whole-by-unit'
+                  ? `${divSol.whole} ÷ 1/${divSol.unitDen} = `
+                  : `1/${divSol.unitDen} ÷ ${divSol.whole} = `}
+                <span className="text-emerald-700">
+                  {mode === 'explore' || (mode === 'demo' && demoStep >= 2) || solved ? divSol.answerLabel : '?'}
+                </span>
               </span>
+              {(mode === 'guided' || mode === 'sprint') && <SpeakButton text={guidedPrompt} />}
             </div>
 
             <UnitFractionDivSvg
@@ -353,9 +431,10 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
               revealAnswer={mode === 'explore' || (mode === 'demo' && demoStep >= 2) || solved}
             />
 
-            {(mode === 'explore' || (mode === 'demo' && demoStep >= 2)) && (
-              <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-center text-xs font-bold text-teal-950 sm:text-sm">
-                {divSol.narration}
+            {mode === 'explore' && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                <span>{divSol.narration}</span>
+                <SpeakButton text={divSol.narration} />
               </div>
             )}
 
@@ -391,15 +470,19 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
               {feedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
               {feedback.text}
             </span>
-            {solved && (
-              <button type="button" onClick={nextPreset} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white">
-                <Dices className="h-3.5 w-3.5" />
-                Next Problem →
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              <SpeakButton text={feedback.text} />
+              {solved && (
+                <button type="button" onClick={nextPreset} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white">
+                  <Dices className="h-3.5 w-3.5" />
+                  Next Problem →
+                </button>
+              )}
+            </div>
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

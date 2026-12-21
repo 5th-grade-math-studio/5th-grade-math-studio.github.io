@@ -13,7 +13,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
   DIVISION_PRESETS,
@@ -24,8 +26,10 @@ import {
   validateDivisionProblem,
   type BoxDivisionSolution,
 } from '../../math/boxDivision.ts';
+import { stopSpeaking } from '../../utils/speech.ts';
 import { BoxAreaBoard, type BoxColumnVisibility } from './BoxAreaBoard.tsx';
 import { MultiplesHelper } from './MultiplesHelper.tsx';
+import { buildBoxDivisionWorksheet } from './worksheet.ts';
 
 const DIVISION_COLOR_KEY: ColorKeyItem[] = [
   { label: 'Dividend', swatchClass: 'role-slate' },
@@ -89,7 +93,8 @@ function parseInitialMode(raw?: string): StudioMode {
 }
 
 export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildBoxDivisionWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
 
   // Shared problem state for Explore / Demo / Guided
@@ -480,6 +485,53 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     [sprintSolution, sprintStepIdx]
   );
 
+  const demoNarration =
+    mode === 'demo'
+      ? demoCompleted
+        ? `Complete! Expanded sum: ${solution.expandedSumLabel}. Multiplication check: ${solution.multiplicationCheck}.`
+        : demoStepIdx === 0
+          ? `Ready to walk through ${formatInt(dividend)} ÷ ${divisor}. Click Next Step (or press →) to start in the ${solution.boxes[0].placeLabel} box.`
+          : solution.steps[demoStepIdx - 1].narration
+      : null;
+
+  const guidedPrompt =
+    mode === 'guided'
+      ? guidedComplete
+        ? guidedFinalShown
+          ? `Solved and checked! ${solution.expandedSumLabel}. Multiplication Check: ${solution.multiplicationCheck}.`
+          : `All place-value boxes complete! Click See Final Answer to view the full quotient and multiplication check.`
+        : activeGuidedStep
+          ? `${activeGuidedStep.promptTitle} ${activeGuidedStep.promptTip}`
+          : null
+      : mode === 'sprint'
+        ? sprintCompleted
+          ? `Awesome! ${sprintSolution.multiplicationCheck}`
+          : activeSprintStep
+            ? activeSprintStep.promptTitle
+            : null
+        : null;
+
+  const exploreSummary =
+    mode === 'explore'
+      ? `Teacher Sandbox: ${formatInt(dividend)} ÷ ${divisor}. Click any quotient, product, carry, remainder, or check cell to reveal or hide it during live modeling.`
+      : null;
+
+  const activeFeedbackText =
+    mode === 'guided' ? (guidedFeedback?.text ?? null) : mode === 'sprint' ? sprintError : null;
+
+  const activeSpeechText = activeFeedbackText ?? demoNarration ?? guidedPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   const toggleExploreCell = (
     boxIndex: number,
     cell: 'quotient' | 'product' | 'remainder' | 'check' | 'carry' | 'column'
@@ -528,7 +580,12 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
-      <ModeSwitcher mode={mode} onChange={handleModeChange} colorKey={DIVISION_COLOR_KEY} />
+      <ModeSwitcher
+        mode={mode}
+        onChange={handleModeChange}
+        colorKey={DIVISION_COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
+      />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
         {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
@@ -608,15 +665,18 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
               <span>
                 <strong>Teacher Sandbox:</strong> Click any quotient, product, carry, remainder, or check cell to reveal or hide it during live modeling. Click a box border to spotlight that column.
               </span>
-              {exploreSpotlightBox !== null && (
-                <button
-                  type="button"
-                  onClick={() => setExploreSpotlightBox(null)}
-                  className="rounded-lg bg-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-950"
-                >
-                  Clear Spotlight
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                <SpeakButton text={exploreSummary} />
+                {exploreSpotlightBox !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setExploreSpotlightBox(null)}
+                    className="rounded-lg bg-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-950"
+                  >
+                    Clear Spotlight
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
@@ -833,9 +893,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             </div>
 
             {/* Narration Banner */}
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
               {demoCompleted ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span>
                     <strong>Complete!</strong> Expanded sum: <span className="tabular-nums font-extrabold">{solution.expandedSumLabel}</span>
                   </span>
@@ -844,10 +904,11 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   </span>
                 </div>
               ) : demoStepIdx === 0 ? (
-                `Ready to walk through ${formatInt(dividend)} ÷ ${divisor}. Click Next Step (or press →) to start in the ${solution.boxes[0].placeLabel} box.`
+                <span>Ready to walk through {formatInt(dividend)} ÷ {divisor}. Click Next Step (or press →) to start in the {solution.boxes[0].placeLabel} box.</span>
               ) : (
-                solution.steps[demoStepIdx - 1].narration
+                <span>{solution.steps[demoStepIdx - 1].narration}</span>
               )}
+              <SpeakButton text={demoNarration} />
             </div>
 
             <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
@@ -1035,8 +1096,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
                     <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
-                        <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
-                          {activeGuidedStep.promptTitle}
+                        <div className="flex items-start gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                          <span>{activeGuidedStep.promptTitle}</span>
+                          <SpeakButton text={guidedPrompt} />
                         </div>
                         <div className="mt-0.5 text-xs font-medium text-[var(--ink-muted)]">
                           {activeGuidedStep.promptTip}
@@ -1111,7 +1173,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     {guidedFeedback && (
                       <div
                         role="status"
-                        className={`mt-2.5 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                        className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                           guidedFeedback.kind === 'error'
                             ? 'border-rose-300 bg-rose-50 text-rose-900'
                             : guidedFeedback.kind === 'success'
@@ -1119,7 +1181,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                               : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                         }`}
                       >
-                        {guidedFeedback.text}
+                        <span>{guidedFeedback.text}</span>
+                        <SpeakButton text={guidedFeedback.text} />
                       </div>
                     )}
                   </div>
@@ -1311,8 +1374,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
                 {!sprintCompleted && activeSprintStep && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-semibold text-[var(--ink-muted)]">
-                      {activeSprintStep.promptTitle} (Check &amp; Bring Up happen automatically!)
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                      <span>{activeSprintStep.promptTitle} (Check &amp; Bring Up happen automatically!)</span>
+                      <SpeakButton text={activeSprintStep.promptTitle} />
                     </div>
                     <button
                       type="button"
@@ -1325,8 +1389,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 )}
 
                 {sprintError && (
-                  <div className="mt-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
-                    {sprintError}
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
+                    <span>{sprintError}</span>
+                    <SpeakButton text={sprintError} />
                   </div>
                 )}
 
@@ -1363,6 +1428,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

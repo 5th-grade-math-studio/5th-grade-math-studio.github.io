@@ -1,0 +1,116 @@
+export interface UnitCubeCoord {
+  x: number;
+  y: number;
+  z: number;
+  group?: 'A' | 'B';
+}
+
+export type WorksheetVisual =
+  | {
+      kind: 'box-division';
+      dividend: number;
+      divisor: number;
+      digits: 3 | 4;
+      digitParts: number[];
+    }
+  | {
+      kind: 'whole-multiply';
+      a: number;
+      b: number;
+      colLabels: string[];
+      rowLabels: string[];
+    }
+  | {
+      kind: 'powers-of-ten';
+      value: string;
+      op: 'mul' | 'div';
+      exponent: number;
+      metricNote?: string;
+    }
+  | {
+      kind: 'decimals-place-value';
+      variant: 'shift' | 'compare' | 'round';
+      a: string;
+      b?: string;
+      shiftLabel?: string;
+      roundTarget?: string;
+      lower?: string;
+      mid?: string;
+      upper?: string;
+    }
+  | {
+      kind: 'decimals-add-sub';
+      aAligned: string;
+      bAligned: string;
+      op: 'add' | 'sub';
+      cols: number;
+    }
+  | {
+      kind: 'decimals-multiply';
+      variant: 'overlap' | 'area';
+      a: string;
+      b: string;
+      rowLabels?: string[];
+      colLabels?: string[];
+    }
+  | {
+      kind: 'decimals-divide';
+      dividend: string;
+      divisor: string;
+      boxes: Array<{ label: string; digit: string; decimalAfter?: boolean }>;
+      shiftHint?: string;
+    }
+  | {
+      kind: 'fractions-division';
+      variant: 'fair-share' | 'whole-frac';
+      a: number;
+      b: number;
+      c?: number;
+    }
+  | {
+      kind: 'fractions-ops';
+      variant: 'area' | 'unit-div' | 'scaling';
+      numA: number;
+      denA: number;
+      numB: number;
+      denB: number;
+      label: string;
+    }
+  | {
+      kind: 'fractions-unlike';
+      op: 'add' | 'sub';
+      w1: number;
+      n1: number;
+      d1: number;
+      w2: number;
+      n2: number;
+      d2: number;
+    }
+  | {
+      kind: 'volume';
+      variant: 'prism' | 'composite';
+      cubes: UnitCubeCoord[];
+      dimLabel: string;
+    }
+  | {
+      kind: 'coordinate-plane';
+      variant: 'read' | 'plot' | 'missing-vertex';
+      points: Array<{ x: number; y: number; label?: string }>;
+      connectPolygon?: boolean;
+    };
+
+export interface WorksheetProblem {
+  id: number;
+  prompt: string;
+  answer: string;
+  stepsSummary: string;
+  visual: WorksheetVisual;
+}
+
+export interface WorksheetSpec {
+  title: string;
+  subtitle: string;
+  directions: string;
+  columns?: 2;
+  problems: WorksheetProblem[];
+}

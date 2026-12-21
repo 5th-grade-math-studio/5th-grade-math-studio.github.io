@@ -10,8 +10,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { stopSpeaking } from '../../utils/speech.ts';
+import { buildDecimalsPlaceValueWorksheet } from './worksheet.ts';
 import {
   compareDecimals,
   DECIMAL_PLACES,
@@ -238,7 +242,8 @@ function parseInitialTab(raw?: string): SubTopic {
 }
 
 export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlaceValueStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsPlaceValueWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
   const [tab, setTab] = useState<SubTopic>(() => parseInitialTab(params.tab));
 
@@ -623,9 +628,57 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
   const sliderStepSize = rndTarget === 'ones' ? 100 : rndTarget === 'tenths' ? 10 : 1;
   const sliderSpan = rndTarget === 'ones' ? 1000 : rndTarget === 'tenths' ? 100 : 10;
 
+  // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
+  const feedbackSpeech =
+    mode === 'guided' ? (gFeedback?.text ?? null) : mode === 'sprint' ? (sprintStatus?.text ?? null) : null;
+  const demoNarration = mode === 'demo' ? activeSlide.narration : null;
+  const guidedOrSprintPrompt = useMemo(() => {
+    if (mode === 'guided') {
+      if (tab === 'place-value') return gSolved ? null : `What is ${gShiftQ.number} ${gShiftQ.factorLabel}?`;
+      if (tab === 'compare') return gSolved ? null : `Compare ${gCmpQ.a} and ${gCmpQ.b}.`;
+      return gSolved
+        ? null
+        : gStep === 0
+          ? `Step 1: What is the decider (${gRndQ.result.deciderLabel}) digit in ${gRndQ.value}?`
+          : `Step 2: Round ${gRndQ.value} to the nearest ${gRndQ.result.targetLabel}.`;
+    }
+    if (mode === 'sprint') {
+      if (sprintQ.kind === 'shift') return `${sprintQ.data.number} ${sprintQ.data.factorLabel} = ?`;
+      if (sprintQ.kind === 'digit') return `Which digit is in the ${sprintQ.data.placeLabel} place of ${sprintQ.data.number}?`;
+      if (sprintQ.kind === 'compare') return `Compare ${sprintQ.data.a} and ${sprintQ.data.b}.`;
+      return `Round ${sprintQ.data.value} to the nearest ${sprintQ.data.result.targetLabel}.`;
+    }
+    return null;
+  }, [mode, tab, gSolved, gShiftQ, gCmpQ, gStep, gRndQ, sprintQ]);
+
+  const exploreSummary = useMemo(() => {
+    if (mode !== 'explore') return null;
+    if (tab === 'place-value') return exploreShiftMsg ?? `Exploring ${exploreVal} on the decimal place-value chart.`;
+    if (tab === 'compare') return cmpResult.explanation;
+    return rndResult.explanation;
+  }, [mode, tab, exploreShiftMsg, exploreVal, cmpResult.explanation, rndResult.explanation]);
+
+  const activeSpeechText = feedbackSpeech ?? demoNarration ?? guidedOrSprintPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
-      <ModeSwitcher mode={mode} onChange={handleModeChange} colorKey={DECIMAL_COLOR_KEY} />
+      <ModeSwitcher
+        mode={mode}
+        onChange={handleModeChange}
+        colorKey={DECIMAL_COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
+      />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
         {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
@@ -725,9 +778,15 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   </div>
                 </div>
 
-                {exploreShiftMsg && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-bold text-indigo-900">
-                    {exploreShiftMsg}
+                {exploreShiftMsg ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-bold text-indigo-900">
+                    <span>{exploreShiftMsg}</span>
+                    <SpeakButton text={exploreShiftMsg} />
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-muted)]">
+                    <span>{exploreSummary}</span>
+                    <SpeakButton text={exploreSummary} />
                   </div>
                 )}
 
@@ -799,6 +858,10 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   activeColumnPlace={cmpCol}
                   onSelectPlace={(p) => setCmpCol((prev) => (prev === p ? undefined : p))}
                 />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)]">
+                  <span>{cmpResult.explanation}</span>
+                  <SpeakButton text={cmpResult.explanation} />
+                </div>
               </div>
             )}
 
@@ -894,6 +957,10 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     aria-label="Slide value along rounding number line"
                     className="w-full accent-teal-700"
                   />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)]">
+                  <span>{rndResult.explanation}</span>
+                  <SpeakButton text={rndResult.explanation} />
                 </div>
               </div>
             )}
@@ -1008,8 +1075,9 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
               </div>
             </div>
 
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
-              {activeSlide.narration}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              <span>{activeSlide.narration}</span>
+              <SpeakButton text={activeSlide.narration} />
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
@@ -1055,8 +1123,11 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="text-base font-extrabold text-[var(--ink)]">
-                        What is <span className="tabular-nums text-teal-800">{gShiftQ.number} {gShiftQ.factorLabel}</span>?
+                      <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                        <span>
+                          What is <span className="tabular-nums text-teal-800">{gShiftQ.number} {gShiftQ.factorLabel}</span>?
+                        </span>
+                        <SpeakButton text={`What is ${gShiftQ.number} ${gShiftQ.factorLabel}?`} />
                       </div>
                       <div className="text-xs font-medium text-[var(--ink-muted)]">
                         Tip: Each ×10 shifts digits 1 place LEFT; each ÷10 shifts digits 1 place RIGHT.
@@ -1111,7 +1182,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
                   {gFeedback && (
                     <div
-                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -1119,7 +1190,8 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                             : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                       }`}
                     >
-                      {gFeedback.text}
+                      <span>{gFeedback.text}</span>
+                      <SpeakButton text={gFeedback.text} />
                     </div>
                   )}
                 </div>
@@ -1137,9 +1209,12 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="text-base font-extrabold text-[var(--ink)]">
-                        Compare <span className="tabular-nums">{gCmpQ.a}</span> and{' '}
-                        <span className="tabular-nums">{gCmpQ.b}</span>
+                      <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                        <span>
+                          Compare <span className="tabular-nums">{gCmpQ.a}</span> and{' '}
+                          <span className="tabular-nums">{gCmpQ.b}</span>
+                        </span>
+                        <SpeakButton text={`Compare ${gCmpQ.a} and ${gCmpQ.b}.`} />
                       </div>
                       <div className="text-xs font-medium text-[var(--ink-muted)]">
                         {gStep === 0
@@ -1184,7 +1259,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
                   {gFeedback && (
                     <div
-                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -1192,7 +1267,8 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                             : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                       }`}
                     >
-                      {gFeedback.text}
+                      <span>{gFeedback.text}</span>
+                      <SpeakButton text={gFeedback.text} />
                     </div>
                   )}
                 </div>
@@ -1212,10 +1288,19 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="text-base font-extrabold text-[var(--ink)]">
-                        {gStep === 0
-                          ? `Step 1: What is the decider (${gRndQ.result.deciderLabel}) digit in ${gRndQ.value}?`
-                          : `Step 2: Round ${gRndQ.value} to the nearest ${gRndQ.result.targetLabel}.`}
+                      <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                        <span>
+                          {gStep === 0
+                            ? `Step 1: What is the decider (${gRndQ.result.deciderLabel}) digit in ${gRndQ.value}?`
+                            : `Step 2: Round ${gRndQ.value} to the nearest ${gRndQ.result.targetLabel}.`}
+                        </span>
+                        <SpeakButton
+                          text={
+                            gStep === 0
+                              ? `Step 1: What is the decider (${gRndQ.result.deciderLabel}) digit in ${gRndQ.value}?`
+                              : `Step 2: Round ${gRndQ.value} to the nearest ${gRndQ.result.targetLabel}.`
+                          }
+                        />
                       </div>
                       <div className="text-xs font-medium text-[var(--ink-muted)]">
                         {gStep === 0
@@ -1278,7 +1363,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
                   {gFeedback && (
                     <div
-                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -1286,7 +1371,8 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                             : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                       }`}
                     >
-                      {gFeedback.text}
+                      <span>{gFeedback.text}</span>
+                      <SpeakButton text={gFeedback.text} />
                     </div>
                   )}
                 </div>
@@ -1347,8 +1433,11 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   <div className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
                     Powers of 10 Shift
                   </div>
-                  <div className="tabular-nums text-3xl font-black text-[var(--ink)] sm:text-4xl">
-                    {sprintQ.data.number} {sprintQ.data.factorLabel} = ?
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-3xl font-black text-[var(--ink)] sm:text-4xl">
+                    <span className="tabular-nums">
+                      {sprintQ.data.number} {sprintQ.data.factorLabel} = ?
+                    </span>
+                    <SpeakButton text={`${sprintQ.data.number} ${sprintQ.data.factorLabel} = ?`} />
                   </div>
                   {!sprintRevealed && (
                     <div className="flex items-center justify-center gap-2">
@@ -1382,12 +1471,15 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
                     Identify Place Value Digit
                   </div>
-                  <div className="text-xl font-black text-[var(--ink)] sm:text-2xl">
-                    Which digit is in the{' '}
-                    <span className="rounded-lg bg-indigo-100 px-2 py-0.5 text-indigo-900">
-                      {sprintQ.data.placeLabel}
-                    </span>{' '}
-                    place of <span className="tabular-nums">{sprintQ.data.number}</span>?
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-black text-[var(--ink)] sm:text-2xl">
+                    <span>
+                      Which digit is in the{' '}
+                      <span className="rounded-lg bg-indigo-100 px-2 py-0.5 text-indigo-900">
+                        {sprintQ.data.placeLabel}
+                      </span>{' '}
+                      place of <span className="tabular-nums">{sprintQ.data.number}</span>?
+                    </span>
+                    <SpeakButton text={`Which digit is in the ${sprintQ.data.placeLabel} place of ${sprintQ.data.number}?`} />
                   </div>
                   <PlaceValueChart
                     value={sprintQ.data.number}
@@ -1425,6 +1517,10 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
               {sprintQ.kind === 'compare' && (
                 <div className="space-y-4">
+                  <div className="flex items-center justify-center gap-2 text-sm font-extrabold text-[var(--ink)]">
+                    <span>Compare {sprintQ.data.a} and {sprintQ.data.b}</span>
+                    <SpeakButton text={`Compare ${sprintQ.data.a} and ${sprintQ.data.b}.`} />
+                  </div>
                   <ComparisonPlaceGrid
                     result={sprintQ.data.result}
                     annexZeros={sprintRevealed}
@@ -1460,9 +1556,12 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
                     Round Decimal
                   </div>
-                  <div className="text-2xl font-black text-[var(--ink)] sm:text-3xl">
-                    Round <span className="tabular-nums text-teal-800">{sprintQ.data.value}</span> to the nearest{' '}
-                    <span className="underline decoration-amber-400 decoration-4">{sprintQ.data.result.targetLabel}</span>
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-2xl font-black text-[var(--ink)] sm:text-3xl">
+                    <span>
+                      Round <span className="tabular-nums text-teal-800">{sprintQ.data.value}</span> to the nearest{' '}
+                      <span className="underline decoration-amber-400 decoration-4">{sprintQ.data.result.targetLabel}</span>
+                    </span>
+                    <SpeakButton text={`Round ${sprintQ.data.value} to the nearest ${sprintQ.data.result.targetLabel}.`} />
                   </div>
                   {!sprintRevealed ? (
                     <div className="flex items-center justify-center gap-2">
@@ -1502,22 +1601,26 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     {sprintStatus.kind === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     {sprintStatus.text}
                   </span>
-                  {sprintRevealed && (
-                    <button
-                      type="button"
-                      onClick={() => nextSprintQuestion()}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Next Question
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <SpeakButton text={sprintStatus.text} />
+                    {sprintRevealed && (
+                      <button
+                        type="button"
+                        onClick={() => nextSprintQuestion()}
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Next Question
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

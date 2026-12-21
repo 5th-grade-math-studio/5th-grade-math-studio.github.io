@@ -3,6 +3,7 @@ import {
   Box,
   Compass,
   Grid2x2,
+  Layers,
   MapPin,
   Plus,
   Presentation,
@@ -173,12 +174,22 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     unitNumber: 6,
     emoji: '⚡',
     title: 'More Decimal & Fraction Operations',
-    summary: 'Representing powers of 10 (including exponents) and multiplying/dividing decimals by powers of 10.',
+    summary:
+      'Adding and subtracting fractions with unlike denominators, powers of 10 with exponents, and multiplying or dividing decimals.',
     badgeCls: 'bg-rose-700 text-white',
     studios: [
       {
-        title: 'Powers of 10 & Exponents',
+        title: 'Add & Subtract Unlike Fractions',
         tag: 'New',
+        desc: 'Interactive Equivalent-Denominator Bar Splitter, mixed-number regrouping, and 5.NF.A.2 word problems.',
+        path: '/unit-6/unlike-fractions',
+        primaryMode: 'explore',
+        accentBox: 'border-indigo-300 bg-indigo-50 text-indigo-800',
+        primaryBtn: 'bg-indigo-700 hover:bg-indigo-800',
+        icon: Layers,
+      },
+      {
+        title: 'Powers of 10 & Exponents',
         desc: 'Interactive exponent expansion (10¹–10⁴), exact decimal shifts, and a visual metric conversion ladder.',
         path: '/unit-6/powers-of-10',
         primaryMode: 'explore',

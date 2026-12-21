@@ -9,8 +9,12 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { stopSpeaking } from '../../utils/speech.ts';
+import { buildDecimalsAddSubWorksheet } from './worksheet.ts';
 import {
   ADD_SUB_PRESETS,
   generateAddSubProblem,
@@ -46,7 +50,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsAddSubWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
 
   const [aStr, setAStr] = useState(params.a && validateAddSub(params.a, params.b ?? '0', params.op === 'sub' ? 'sub' : 'add').valid ? params.a : '0.45');
@@ -251,6 +256,47 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
     updateParams({ mode: m });
   };
 
+  // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
+  const feedbackSpeech =
+    mode === 'guided' ? (guidedFeedback?.text ?? null) : mode === 'sprint' ? (sprintStatus?.text ?? null) : null;
+  const demoNarration =
+    mode === 'demo'
+      ? demoStepIdx === 0
+        ? `Line up the decimal points${solution.isRagged ? ' and annex trailing zeros' : ''}. Press Next Step (or →) to start in the rightmost column.`
+        : solution.steps[demoStepIdx - 1].narration
+      : null;
+  const guidedOrSprintPrompt =
+    mode === 'guided'
+      ? needsAnnexStep
+        ? 'Step 0: Line up place values by annexing trailing zeros!'
+        : activeGuidedStep
+          ? activeGuidedStep.promptTitle
+          : guidedDone
+            ? `Complete! ${solution.equationLabel}`
+            : null
+      : mode === 'sprint'
+        ? `${sprintSol.aRaw} ${sprintSol.op === 'add' ? '+' : '−'} ${sprintSol.bRaw} = ?`
+        : null;
+  const exploreSummary =
+    mode === 'explore'
+      ? revealExplore
+        ? solution.equationLabel
+        : `Exploring ${solution.aRaw} ${solution.op === 'add' ? '+' : '−'} ${solution.bRaw} aligned by decimal point.`
+      : null;
+
+  const activeSpeechText = feedbackSpeech ?? demoNarration ?? guidedOrSprintPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   const renderProblemControls = (compact = false) => (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div className="flex items-center gap-1.5">
@@ -321,7 +367,12 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
-      <ModeSwitcher mode={mode} onChange={handleModeChange} colorKey={ADD_SUB_COLOR_KEY} />
+      <ModeSwitcher
+        mode={mode}
+        onChange={handleModeChange}
+        colorKey={ADD_SUB_COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
+      />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
         {/* Preset strip for Explore / Demo / Guided */}
@@ -415,6 +466,11 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               revealAllResult={revealExplore}
             />
 
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)]">
+              <span className="tabular-nums">{exploreSummary}</span>
+              <SpeakButton text={exploreSummary} />
+            </div>
+
             {showGridModel && solution.hundredthsGridEligible && <HundredthsAddSubGrid solution={solution} />}
           </div>
         )}
@@ -500,10 +556,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               </div>
             </div>
 
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
-              {demoStepIdx === 0
-                ? `Line up the decimal points${solution.isRagged ? ' and annex trailing zeros' : ''}. Press Next Step (or →) to start in the rightmost column.`
-                : solution.steps[demoStepIdx - 1].narration}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              <span>{demoNarration}</span>
+              <SpeakButton text={demoNarration} />
             </div>
 
             <AlignedColumnGrid
@@ -545,8 +600,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
             {needsAnnexStep && (
               <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-indigo-200 bg-indigo-50/80 p-4 sm:flex-row sm:items-center">
                 <div>
-                  <div className="text-sm font-extrabold text-indigo-950">
-                    Step 0: Line up place values by annexing trailing zeros!
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-indigo-950">
+                    <span>Step 0: Line up place values by annexing trailing zeros!</span>
+                    <SpeakButton text="Step 0: Line up place values by annexing trailing zeros!" />
                   </div>
                   <div className="text-xs font-medium text-indigo-900">
                     These decimals have different lengths ({solution.aRaw} and {solution.bRaw}). Fill the empty place with a dashed 0.
@@ -570,7 +626,10 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <div className="text-base font-extrabold text-[var(--ink)]">{activeGuidedStep.promptTitle}</div>
+                    <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                      <span>{activeGuidedStep.promptTitle}</span>
+                      <SpeakButton text={activeGuidedStep.promptTitle} />
+                    </div>
                     <div className="text-xs font-medium text-[var(--ink-muted)]">{activeGuidedStep.promptTip}</div>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -610,7 +669,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
                 {guidedFeedback && (
                   <div
-                    className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                    className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                       guidedFeedback.kind === 'error'
                         ? 'border-rose-300 bg-rose-50 text-rose-900'
                         : guidedFeedback.kind === 'success'
@@ -618,7 +677,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                           : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                     }`}
                   >
-                    {guidedFeedback.text}
+                    <span>{guidedFeedback.text}</span>
+                    <SpeakButton text={guidedFeedback.text} />
                   </div>
                 )}
               </div>
@@ -631,17 +691,20 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Complete!</div>
                     <div className="tabular-nums text-2xl font-black text-emerald-950">{solution.equationLabel}</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = generateAddSubProblem({ op });
-                      applyProblem(next.a, next.b, next.op);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
-                  >
-                    <Dices className="h-4 w-4" />
-                    Next Random Problem
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <SpeakButton text={`Complete! ${solution.equationLabel}`} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = generateAddSubProblem({ op });
+                        applyProblem(next.a, next.b, next.op);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                    >
+                      <Dices className="h-4 w-4" />
+                      Next Random Problem
+                    </button>
+                  </div>
                 </div>
                 {solution.hundredthsGridEligible && <HundredthsAddSubGrid solution={solution} />}
               </div>
@@ -688,6 +751,10 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
             </div>
 
             <div className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+              <div className="flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                <span>Solve: {sprintSol.aRaw} {sprintSol.op === 'add' ? '+' : '−'} {sprintSol.bRaw}</span>
+                <SpeakButton text={`${sprintSol.aRaw} ${sprintSol.op === 'add' ? '+' : '−'} ${sprintSol.bRaw} = ?`} />
+              </div>
               <AlignedColumnGrid
                 solution={sprintSol}
                 annexZeros={sprintRevealed}
@@ -730,21 +797,25 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     {sprintStatus.kind === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     {sprintStatus.text}
                   </span>
-                  {sprintRevealed && (
-                    <button
-                      type="button"
-                      onClick={() => nextSprintProblem()}
-                      className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
-                    >
-                      Next Problem →
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <SpeakButton text={sprintStatus.text} />
+                    {sprintRevealed && (
+                      <button
+                        type="button"
+                        onClick={() => nextSprintProblem()}
+                        className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                      >
+                        Next Problem →
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

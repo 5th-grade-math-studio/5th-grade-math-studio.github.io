@@ -10,7 +10,9 @@ import {
   Scissors,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
   COMPOSITE_PRESETS,
@@ -24,7 +26,9 @@ import {
   type CompositePreset,
   type PrismDims,
 } from '../../math/volume.ts';
+import { stopSpeaking } from '../../utils/speech.ts';
 import { IsometricPrismSvg } from './components/IsometricPrismSvg.tsx';
+import { buildVolumeWorksheet } from './worksheet.ts';
 
 type VolTab = 'prism' | 'composite';
 type SpeedKey = 'slow' | 'normal' | 'fast';
@@ -48,7 +52,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildVolumeWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<VolTab>(params.tab === 'composite' ? 'composite' : 'prism');
 
@@ -269,6 +274,65 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
     registerKeypadHandler(null);
   }, [mode, gSolved, sprintRevealed, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
 
+  const demoNarration =
+    mode === 'demo'
+      ? tab === 'prism'
+        ? demoStep === 0
+          ? `Start with an empty ${dims.l} × ${dims.w} footprint. Press Next Step to stack layers of ${prismSol.baseArea} unit cubes!`
+          : `Layer ${demoStep} of ${dims.h}: ${demoStep} × ${prismSol.baseArea} = ${demoStep * prismSol.baseArea} cubic units.`
+        : demoStep === 0
+          ? `Composite figure: ${compSol.label}. Click Next Step to split into two rectangular prisms!`
+          : demoStep === 1
+            ? `Split apart! Green is Prism A (${compSol.prismA.l}×${compSol.prismA.w}×${compSol.prismA.h}) and amber is Prism B (${compSol.prismB.l}×${compSol.prismB.w}×${compSol.prismB.h}).`
+            : demoStep === 2
+              ? `Find each prism's volume: Prism A = ${compSol.volA} cubic units, Prism B = ${compSol.volB} cubic units.`
+              : `Add them together! ${compSol.splitSummary}.`
+      : null;
+
+  const guidedPromptText =
+    mode === 'guided'
+      ? gSolved
+        ? tab === 'prism'
+          ? prismSol.formulaLabel
+          : compSol.splitSummary
+        : tab === 'prism'
+          ? gStep === 0
+            ? `Step 1: How many unit cubes are in the bottom layer (${dims.l} × ${dims.w})?`
+            : `Step 2: Multiply base (${prismSol.baseArea}) × ${dims.h} layers for total volume!`
+          : gStep === 0
+            ? `Step 1: Find the volume of green Prism A (${compSol.prismA.l}×${compSol.prismA.w}×${compSol.prismA.h}).`
+            : gStep === 1
+              ? `Step 2: Find the volume of amber Prism B (${compSol.prismB.l}×${compSol.prismB.w}×${compSol.prismB.h}).`
+              : `Step 3: Add Prism A (${compSol.volA}) + Prism B (${compSol.volB})!`
+      : mode === 'sprint'
+        ? sprintQ.kind === 'prism'
+          ? `Find the volume of the ${sprintQ.dims!.l} × ${sprintQ.dims!.w} × ${sprintQ.dims!.h} rectangular prism.`
+          : `Find the total volume of Prism A (${sprintCompSol?.prismA.l}×${sprintCompSol?.prismA.w}×${sprintCompSol?.prismA.h}) plus Prism B (${sprintCompSol?.prismB.l}×${sprintCompSol?.prismB.w}×${sprintCompSol?.prismB.h}).`
+        : null;
+
+  const exploreSummary =
+    mode === 'explore'
+      ? tab === 'prism'
+        ? `${dims.l} × ${dims.w} × ${dims.h}: Base layer ${prismSol.baseArea} cubes, Volume ${prismSol.volume} cubic units.`
+        : `Split the composite shape into two non-overlapping rectangular prisms: ${compSol.splitSummary}.`
+      : null;
+
+  const activeFeedbackText =
+    mode === 'guided' ? gFeedback?.text ?? null : mode === 'sprint' ? sprintStatus?.text ?? null : null;
+
+  const activeSpeechText = activeFeedbackText ?? demoNarration ?? guidedPromptText ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   const renderTabs = () => (
     <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1">
       {(
@@ -312,6 +376,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
           updateParams({ mode: m });
         }}
         colorKey={VOL_COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
@@ -443,14 +508,20 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                 <div className="tabular-nums text-lg font-black">{prismSol.volume} cubic units</div>
               </div>
             </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 sm:text-sm">
+              <span>{exploreSummary}</span>
+              <SpeakButton text={exploreSummary} />
+            </div>
           </div>
         )}
 
         {mode === 'explore' && tab === 'composite' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-[var(--ink-muted)] sm:text-sm">
-                Split the composite shape into two non-overlapping rectangular prisms, find each volume, and add!
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)] sm:text-sm">
+                <span>Split the composite shape into two non-overlapping rectangular prisms, find each volume, and add!</span>
+                <SpeakButton text={exploreSummary} />
               </div>
               <button
                 type="button"
@@ -566,18 +637,9 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
-              {tab === 'prism'
-                ? demoStep === 0
-                  ? `Start with an empty ${dims.l} × ${dims.w} footprint. Press Next Step to stack layers of ${prismSol.baseArea} unit cubes!`
-                  : `Layer ${demoStep} of ${dims.h}: ${demoStep} × ${prismSol.baseArea} = ${demoStep * prismSol.baseArea} cubic units.`
-                : demoStep === 0
-                  ? `Composite figure: ${compSol.label}. Click Next Step to split into two rectangular prisms!`
-                  : demoStep === 1
-                    ? `Split apart! Green is Prism A (${compSol.prismA.l}×${compSol.prismA.w}×${compSol.prismA.h}) and amber is Prism B (${compSol.prismB.l}×${compSol.prismB.w}×${compSol.prismB.h}).`
-                    : demoStep === 2
-                      ? `Find each prism's volume: Prism A = ${compSol.volA} cubic units, Prism B = ${compSol.volB} cubic units.`
-                      : `Add them together! ${compSol.splitSummary}.`}
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              <span>{demoNarration}</span>
+              <SpeakButton text={demoNarration} />
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
@@ -621,22 +683,11 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="flex items-center gap-2">
                   <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
-                    {gSolved
-                      ? tab === 'prism'
-                        ? prismSol.formulaLabel
-                        : compSol.splitSummary
-                      : tab === 'prism'
-                        ? gStep === 0
-                          ? `Step 1: How many unit cubes are in the bottom layer (${dims.l} × ${dims.w})?`
-                          : `Step 2: Multiply base (${prismSol.baseArea}) × ${dims.h} layers for total volume!`
-                        : gStep === 0
-                          ? `Step 1: Find the volume of green Prism A (${compSol.prismA.l}×${compSol.prismA.w}×${compSol.prismA.h}).`
-                          : gStep === 1
-                            ? `Step 2: Find the volume of amber Prism B (${compSol.prismB.l}×${compSol.prismB.w}×${compSol.prismB.h}).`
-                            : `Step 3: Add Prism A (${compSol.volA}) + Prism B (${compSol.volB})!`}
+                    {guidedPromptText}
                   </div>
+                  <SpeakButton text={guidedPromptText} />
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {!gSolved ? (
@@ -704,7 +755,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               </div>
               {gFeedback && (
                 <div
-                  className={`mt-2.5 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     gFeedback.kind === 'error'
                       ? 'border-rose-300 bg-rose-50 text-rose-900'
                       : gFeedback.kind === 'success'
@@ -712,7 +763,8 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                         : 'border-indigo-200 bg-indigo-50 text-indigo-900'
                   }`}
                 >
-                  {gFeedback.text}
+                  <span>{gFeedback.text}</span>
+                  <SpeakButton text={gFeedback.text} />
                 </div>
               )}
             </div>
@@ -805,21 +857,25 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                     {sprintStatus.kind === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     {sprintStatus.text}
                   </span>
-                  {sprintRevealed && (
-                    <button
-                      type="button"
-                      onClick={() => nextSprintQ()}
-                      className="min-h-[38px] rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white"
-                    >
-                      Next Problem →
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <SpeakButton text={sprintStatus.text} />
+                    {sprintRevealed && (
+                      <button
+                        type="button"
+                        onClick={() => nextSprintQ()}
+                        className="min-h-[38px] rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white"
+                      >
+                        Next Problem →
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }

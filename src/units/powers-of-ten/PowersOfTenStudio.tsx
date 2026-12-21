@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dices, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { stopSpeaking } from '../../utils/speech.ts';
+import { buildPowersOfTenWorksheet } from './worksheet.ts';
 import {
   exactNumericStringsEqual,
   getPowerShiftFeedback,
@@ -33,7 +37,8 @@ function parseMode(raw?: string): StudioMode {
 }
 
 export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioProps) {
-  const { playSound, registerKeypadHandler } = useClassroom();
+  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const { triggerPrint, printOverlay } = useWorksheetPrint(buildPowersOfTenWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<SubTab>(params.tab === 'metric' ? 'metric' : 'exponents');
 
@@ -122,6 +127,40 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     registerKeypadHandler(null);
   }, [mode, solved, handleCheck, registerKeypadHandler]);
 
+  // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
+  const feedbackSpeech = (mode === 'guided' || mode === 'sprint') ? (feedback?.text ?? null) : null;
+  const demoNarration =
+    mode === 'demo'
+      ? tab === 'exponents'
+        ? demoStep === 0
+          ? `Ready to shift ${shiftSol.input} ${shiftSol.op === 'mul' ? '×' : '÷'} ${shiftSol.powerSymbol}. Click Reveal to see digits shift.`
+          : shiftSol.narration
+        : demoStep === 0
+          ? `Convert ${metricPreset.value} ${metricPreset.fromUnit} to ${metricPreset.toUnit}. Click Reveal to see the conversion.`
+          : metricPreset.explanation
+      : null;
+  const guidedPrompt =
+    mode === 'guided' || mode === 'sprint'
+      ? tab === 'exponents'
+        ? `What is ${shiftSol.input} ${shiftSol.op === 'mul' ? '×' : '÷'} ${shiftSol.powerSymbol}?`
+        : `Convert ${metricPreset.value} ${metricPreset.fromUnit} to ${metricPreset.toUnit}.`
+      : null;
+  const exploreSummary =
+    mode === 'explore' ? (tab === 'exponents' ? shiftSol.narration : metricPreset.explanation) : null;
+
+  const activeSpeechText = feedbackSpeech ?? demoNarration ?? guidedPrompt ?? exploreSummary;
+
+  useEffect(() => {
+    setActiveSpeechText(activeSpeechText);
+  }, [activeSpeechText, setActiveSpeechText]);
+
+  useEffect(() => {
+    return () => {
+      setActiveSpeechText(null);
+      stopSpeaking();
+    };
+  }, [setActiveSpeechText]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
@@ -133,6 +172,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
           updateParams({ mode: m });
         }}
         colorKey={COLOR_KEY}
+        onPrintWorksheet={triggerPrint}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
@@ -239,13 +279,33 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
 
         {/* Demo controls */}
         {mode === 'demo' && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
-            <div className="flex gap-1.5">
-              <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-              <button type="button" disabled={demoStep >= 1} onClick={() => setDemoStep(1)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Reveal<ArrowRight className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+          <div className="mb-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
+              <div className="flex gap-1.5">
+                <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+                <button type="button" disabled={demoStep >= 1} onClick={() => setDemoStep(1)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Reveal<ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+              </div>
+              <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 1</span>
             </div>
-            <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 1</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              <span>{demoNarration}</span>
+              <SpeakButton text={demoNarration} />
+            </div>
+          </div>
+        )}
+
+        {mode === 'explore' && exploreSummary && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-muted)] sm:text-sm">
+            <span className="tabular-nums">{exploreSummary}</span>
+            <SpeakButton text={exploreSummary} />
+          </div>
+        )}
+
+        {(mode === 'guided' || mode === 'sprint') && guidedPrompt && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-sm font-extrabold text-teal-950">
+            <span className="tabular-nums">{guidedPrompt}</span>
+            <SpeakButton text={guidedPrompt} />
           </div>
         )}
 
@@ -276,15 +336,19 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
               {feedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
               {feedback.text}
             </span>
-            {solved && (
-              <button type="button" onClick={nextPreset} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white">
-                <Dices className="h-3.5 w-3.5" />
-                Next Problem →
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              <SpeakButton text={feedback.text} />
+              {solved && (
+                <button type="button" onClick={nextPreset} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white">
+                  <Dices className="h-3.5 w-3.5" />
+                  Next Problem →
+                </button>
+              )}
+            </div>
           </div>
         )}
       </section>
+      {printOverlay}
     </main>
   );
 }
