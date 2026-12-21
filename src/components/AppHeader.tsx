@@ -46,8 +46,8 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border-warm)] bg-[#fffdf9]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           {showBack && onBack && (
             <button
               type="button"
@@ -56,7 +56,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
                 onBack();
               }}
               aria-label="Back to Math Studio Hub"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50 hover:text-teal-800"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50 hover:text-teal-800 sm:h-9 sm:w-9"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -69,10 +69,10 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
                 onBack();
               }
             }}
-            className="flex min-w-0 items-center gap-2.5 text-left"
+            className="flex min-w-0 items-center gap-2 text-left"
           >
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm sm:h-10 sm:w-10"
               aria-hidden="true"
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
@@ -83,13 +83,13 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
               </svg>
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-base font-extrabold leading-tight tracking-tight text-[var(--ink)] sm:text-lg">
+              <span className="block truncate text-sm font-extrabold leading-tight tracking-tight text-[var(--ink)] sm:text-lg">
                 {title}
               </span>
-              <span className="flex items-center gap-1.5 truncate text-xs font-medium text-[var(--ink-soft)]">
+              <span className="hidden items-center gap-1.5 truncate text-xs font-medium text-[var(--ink-soft)] sm:flex">
                 <span className="truncate">{subtitle}</span>
                 {!showBack && (
-                  <span className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 sm:inline-flex">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
                     <ShieldCheck className="h-3 w-3" />
                     No data saved
                   </span>
@@ -99,7 +99,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
           </button>
         </div>
 
-        <nav aria-label="Classroom controls" className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <nav aria-label="Classroom controls" className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={() => {
@@ -108,13 +108,13 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             }}
             aria-pressed={classDisplay}
             aria-label={classDisplay ? 'Class Display Mode On — click to turn off' : 'Class Display Mode Off — click to enlarge for projector'}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+            className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
               classDisplay
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
             }`}
           >
-            <Monitor className="h-3.5 w-3.5 shrink-0" />
+            <Monitor className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
             <span className="hidden sm:inline">Class Display</span>
           </button>
 
@@ -123,16 +123,16 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             onClick={toggleSound}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Muted — click to enable'}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+            className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
               soundEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-soft)] hover:border-slate-300 hover:bg-slate-50'
             }`}
           >
             {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              <Volume2 className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
             ) : (
-              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+              <VolumeX className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
             )}
             <span className="hidden sm:inline">{soundEnabled ? 'Sound On' : 'Muted'}</span>
           </button>
@@ -145,13 +145,13 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             }}
             aria-pressed={keypadOpen}
             aria-label="Toggle on-screen keypad"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+            className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
               keypadOpen
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400 hover:bg-indigo-50/70'
             }`}
           >
-            <Keyboard className="h-3.5 w-3.5 shrink-0" />
+            <Keyboard className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
             <span className="hidden sm:inline">Keypad</span>
           </button>
 
@@ -159,7 +159,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             type="button"
             onClick={() => void handleCopyLink()}
             aria-label="Copy stateless link to this lesson"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+            className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
               copied
                 ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -167,12 +167,12 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 shrink-0" />
-                <span>Copied!</span>
+                <Check className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline">Copied!</span>
               </>
             ) : (
               <>
-                <Link2 className="h-3.5 w-3.5 shrink-0" />
+                <Link2 className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
                 <span className="hidden sm:inline">Copy Link</span>
               </>
             )}

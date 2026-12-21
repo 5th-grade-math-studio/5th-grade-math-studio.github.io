@@ -77,26 +77,25 @@ export function HubPage({ onNavigate }: HubPageProps) {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-6 sm:px-5 sm:py-8">
+    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-8">
       {/* Hero Banner */}
-      <section className="studio-card mb-6 rounded-3xl p-5 sm:p-7">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <section className="studio-card mb-4 rounded-3xl p-4 sm:mb-6 sm:p-7">
+        <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-900">
+            <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:mb-2 sm:px-3 sm:py-1 sm:text-xs">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Privacy-First Classroom Tool · Zero Student Data Saved
+              Zero Student Data Saved
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-[var(--ink)] sm:text-4xl">
+            <h1 className="text-xl font-black tracking-tight text-[var(--ink)] sm:text-4xl">
               Visual math studios built for 5th grade.
             </h1>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-[var(--ink-muted)] sm:text-base">
-              Pick a unit below and jump straight into <strong>Sandbox</strong> for live teaching,{' '}
-              <strong>Step-Through Demo</strong> for projector walkthroughs, <strong>Guided Builder</strong>{' '}
-              for scaffolded practice, or <strong>Sprint</strong> for fluency.
+            <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2 sm:text-base">
+              Pick a unit below for <strong>Sandbox</strong> modeling, <strong>Demo</strong> walkthroughs,{' '}
+              <strong>Guided</strong> practice, or <strong>Sprint</strong> fluency.
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:shrink-0 sm:flex-wrap sm:gap-2">
             {[
               { label: 'Whole', cls: 'role-slate' },
               { label: 'Tenths / Divisor', cls: 'role-amber' },
@@ -106,7 +105,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
             ].map((chip) => (
               <span
                 key={chip.label}
-                className={`rounded-lg border px-2 py-1 text-[11px] font-bold ${chip.cls}`}
+                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold sm:text-[11px] ${chip.cls}`}
               >
                 {chip.label}
               </span>
@@ -146,7 +145,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center lg:flex-nowrap">
               {MODE_BUTTONS.map((m) => {
                 const Icon = m.icon;
                 const isPrimary = m.id === 'guided';
@@ -155,7 +154,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
                     key={m.id}
                     type="button"
                     onClick={() => launch('/division', m.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:text-sm ${
+                    className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:min-h-[40px] sm:text-sm ${
                       isPrimary
                         ? 'bg-teal-700 text-white shadow-xs hover:bg-teal-800'
                         : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink)] hover:bg-slate-200/70'
@@ -213,7 +212,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
                   {MODE_BUTTONS.map((m) => {
                     const ModeIcon = m.icon;
                     const isPrimary = m.id === lesson.primaryMode;
@@ -222,7 +221,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
                         key={m.id}
                         type="button"
                         onClick={() => launch(lesson.path, m.id)}
-                        className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                        className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:min-h-[38px] sm:gap-1 sm:py-1.5 ${
                           isPrimary
                             ? `${lesson.primaryBtn} text-white shadow-xs`
                             : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink)] hover:bg-slate-200/70'

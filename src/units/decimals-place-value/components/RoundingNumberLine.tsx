@@ -41,10 +41,10 @@ export function RoundingNumberLine({
       </div>
 
       {/* Responsive SVG Number Line */}
-      <div className="w-full overflow-x-auto pb-1">
+      <div className="w-full pb-1">
         <svg
           viewBox={`0 0 ${width} 172`}
-          className="mx-auto w-full min-w-[360px] max-w-[660px] select-none"
+          className="mx-auto w-full max-w-[660px] select-none"
           role="img"
           aria-label={`Rounding number line from ${result.lowerBound} to ${result.upperBound} with midpoint ${result.midpoint}`}
         >

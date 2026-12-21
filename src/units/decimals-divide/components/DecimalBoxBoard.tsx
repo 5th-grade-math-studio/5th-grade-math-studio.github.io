@@ -23,6 +23,13 @@ const PHASE_LABELS: Record<Exclude<DecimalDivPhase, 'shift'>, string> = {
   bringUp: 'BRING UP',
 };
 
+const PHASE_SHORT: Record<Exclude<DecimalDivPhase, 'shift'>, string> = {
+  divide: 'DIV',
+  multiply: 'MUL',
+  subtract: 'SUB',
+  bringUp: '↑',
+};
+
 const PHASE_PILL: Record<Exclude<DecimalDivPhase, 'shift'>, string> = {
   divide: 'border-emerald-300 bg-emerald-100 text-emerald-900',
   multiply: 'border-rose-300 bg-rose-100 text-rose-900',
@@ -40,26 +47,34 @@ export function DecimalBoxBoard({
   const interactive = Boolean(onToggleCell);
 
   return (
-    <div className="w-full overflow-x-auto px-1 pb-2">
-      <div
-        className={`mx-auto flex items-center justify-start gap-2 sm:justify-center sm:gap-3 ${
-          solution.boxes.length >= 4 ? 'min-w-[520px] sm:min-w-0' : 'min-w-[390px] sm:min-w-0'
-        }`}
-      >
-        {/* Divisor tile */}
-        <div className="flex shrink-0 flex-col items-center justify-center pt-10">
-          <div className="role-amber flex min-w-[74px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-3 shadow-sm sm:min-w-[86px] sm:py-4">
+    <div className="w-full overflow-x-auto pb-1">
+      {/* Mobile compact Divisor pill above columns */}
+      <div className="mb-2.5 flex justify-center sm:hidden">
+        <div className="role-amber inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1 shadow-xs">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
+            Divisor
+          </span>
+          <span className="tabular-nums text-lg font-black leading-none">
+            {solution.shiftedDivisor}
+          </span>
+        </div>
+      </div>
+
+      <div className="mx-auto flex w-full items-start justify-center gap-2 sm:gap-3">
+        {/* Desktop left-side Divisor tile */}
+        <div className="hidden shrink-0 flex-col items-center justify-center pt-10 sm:flex">
+          <div className="role-amber flex min-w-[86px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 shadow-sm">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
               Divisor
             </span>
-            <span className="tabular-nums text-2xl font-black leading-tight sm:text-3xl">
+            <span className="tabular-nums text-3xl font-black leading-tight">
               {solution.shiftedDivisor}
             </span>
           </div>
         </div>
 
         {/* Decimal Place-Value Boxes with anchored decimal point */}
-        <div className="relative flex flex-1 items-start justify-start gap-2.5 sm:justify-center sm:gap-4">
+        <div className="relative flex w-full flex-1 items-start justify-center gap-1.5 sm:gap-3.5">
           {solution.boxes.map((box, idx) => {
             const vis = visibility[idx] ?? {
               showQuotient: true,
@@ -73,9 +88,9 @@ export function DecimalBoxBoard({
             const showDecimalAfter = solution.decimalAfterBoxIndex === idx;
 
             return (
-              <div key={box.index} className="flex items-start gap-2.5 sm:gap-4">
-                <div className="relative flex min-w-[100px] max-w-[138px] flex-1 flex-col items-center">
-                  <span className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+              <div key={box.index} className="flex min-w-0 flex-1 items-start gap-1.5 sm:max-w-[164px] sm:gap-3.5">
+                <div className="relative flex min-w-0 flex-1 flex-col items-center">
+                  <span className="mb-1 text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-[11px]">
                     {box.shortLabel}
                   </span>
 
@@ -85,7 +100,7 @@ export function DecimalBoxBoard({
                     disabled={!interactive}
                     onClick={() => onToggleCell?.(idx, 'quotient')}
                     aria-label={`${box.placeLabel} quotient ${vis.showQuotient ? box.quotientDigit : 'hidden'}`}
-                    className={`tabular-nums mb-2.5 flex h-12 w-full items-center justify-center rounded-xl border-2 text-2xl font-black transition ${
+                    className={`tabular-nums mb-2 flex h-11 w-full items-center justify-center rounded-xl border-2 text-xl font-black transition sm:mb-2.5 sm:h-12 sm:text-2xl ${
                       vis.showQuotient
                         ? 'role-emerald animate-step-pop shadow-xs'
                         : isActive && activePhase === 'divide'
@@ -98,7 +113,7 @@ export function DecimalBoxBoard({
 
                   {/* Box Card */}
                   <div
-                    className={`relative flex w-full flex-col rounded-2xl border-2 bg-white p-2.5 transition sm:p-3 ${
+                    className={`relative flex w-full flex-col rounded-2xl border-2 bg-white p-1.5 transition sm:p-3 ${
                       isActive
                         ? 'border-teal-600 shadow-[0_0_0_3px_rgba(15,118,110,0.16)]'
                         : box.isAnnexedZero
@@ -106,20 +121,22 @@ export function DecimalBoxBoard({
                           : 'border-[var(--border-warm)] shadow-xs'
                     }`}
                   >
-                    <div className="mb-2 flex min-h-[20px] flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                        {box.placeLabel}
+                    <div className="mb-1.5 flex min-h-[18px] flex-wrap items-center justify-between gap-x-1 gap-y-0.5 sm:mb-2 sm:min-h-[20px] sm:gap-x-2">
+                      <span className="text-[9px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-[10px]">
+                        <span className="sm:hidden">{box.shortLabel}</span>
+                        <span className="hidden sm:inline">{box.placeLabel}</span>
                       </span>
                       {isActive && activePhase && activePhase !== 'shift' && (
                         <span
-                          className={`rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold uppercase leading-none tracking-wider ${PHASE_PILL[activePhase]}`}
+                          className={`rounded-full border px-1 py-0.5 text-[8px] font-extrabold uppercase leading-none tracking-wider sm:px-1.5 sm:text-[9px] ${PHASE_PILL[activePhase]}`}
                         >
-                          {PHASE_LABELS[activePhase]}
+                          <span className="sm:hidden">{PHASE_SHORT[activePhase]}</span>
+                          <span className="hidden sm:inline">{PHASE_LABELS[activePhase]}</span>
                         </span>
                       )}
                       {!isActive && box.isAnnexedZero && (
-                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700">
-                          Annex 0
+                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-1 py-0.5 text-[8px] font-bold text-indigo-700 sm:px-1.5 sm:text-[9px]">
+                          +0
                         </span>
                       )}
                     </div>
@@ -129,7 +146,7 @@ export function DecimalBoxBoard({
                       type="button"
                       disabled={!interactive}
                       onClick={() => onToggleCell?.(idx, 'carry')}
-                      className={`tabular-nums flex h-12 w-full items-center justify-center rounded-xl border-2 text-2xl font-black transition ${
+                      className={`tabular-nums flex h-10 w-full items-center justify-center rounded-xl border-2 text-lg font-black transition sm:h-12 sm:text-2xl ${
                         isActive && activePhase === 'divide'
                           ? 'border-teal-600 bg-slate-50'
                           : box.isAnnexedZero
@@ -138,7 +155,7 @@ export function DecimalBoxBoard({
                       }`}
                     >
                       {hasCarryIn && (
-                        <span className="animate-carry-in mr-0.5 rounded-md bg-indigo-100 px-1 text-indigo-800">
+                        <span className="animate-carry-in mr-0.5 rounded bg-indigo-100 px-0.5 text-indigo-800 sm:rounded-md sm:px-1">
                           {box.carriedIn}
                         </span>
                       )}
@@ -146,12 +163,12 @@ export function DecimalBoxBoard({
                     </button>
 
                     {/* Subtraction row */}
-                    <div className="mt-2.5 border-b-2 border-slate-300 pb-2">
+                    <div className="mt-1.5 border-b-2 border-slate-300 pb-1.5 sm:mt-2.5 sm:pb-2">
                       <button
                         type="button"
                         disabled={!interactive}
                         onClick={() => onToggleCell?.(idx, 'product')}
-                        className={`tabular-nums flex h-10 w-full items-center justify-center rounded-lg border text-lg font-extrabold transition ${
+                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border text-sm font-extrabold transition sm:h-10 sm:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop border-rose-300'
                             : isActive && activePhase === 'multiply'
@@ -159,7 +176,7 @@ export function DecimalBoxBoard({
                               : 'border-transparent text-slate-400'
                         }`}
                       >
-                        {vis.showProduct ? `− ${box.product}` : '− ?'}
+                        {vis.showProduct ? `−${box.product}` : '− ?'}
                       </button>
                     </div>
 
@@ -168,7 +185,7 @@ export function DecimalBoxBoard({
                       type="button"
                       disabled={!interactive}
                       onClick={() => onToggleCell?.(idx, 'remainder')}
-                      className={`tabular-nums mt-2 flex h-10 w-full items-center justify-center rounded-lg border-2 text-lg font-black transition ${
+                      className={`tabular-nums mt-1.5 flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-black transition sm:mt-2 sm:h-10 sm:text-lg ${
                         vis.showRemainder
                           ? 'role-indigo animate-step-pop'
                           : isActive && activePhase === 'subtract'
@@ -180,8 +197,8 @@ export function DecimalBoxBoard({
                     </button>
 
                     {idx === solution.boxes.length - 1 && vis.showRemainder && (
-                      <span className="mt-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                        Exact! (R = 0)
+                      <span className="mt-1 text-center text-[9px] font-bold uppercase tracking-wide text-emerald-700 sm:mt-1.5 sm:text-[10px]">
+                        Exact!
                       </span>
                     )}
                   </div>
@@ -190,21 +207,21 @@ export function DecimalBoxBoard({
                   {box.carriesOutToNext && (vis.showCarryOutArrow || (isActive && activePhase === 'bringUp')) && (
                     <svg
                       viewBox="0 0 36 128"
-                      className="pointer-events-none absolute -right-[22px] top-[116px] z-10 h-[126px] w-[30px]"
+                      className="pointer-events-none absolute -right-[12px] top-[98px] z-10 h-[108px] w-[18px] sm:-right-[22px] sm:top-[116px] sm:h-[126px] sm:w-[28px]"
                       fill="none"
                       aria-hidden="true"
                     >
                       <path
                         d="M 4 114 C 18 114, 14 22, 30 16"
                         stroke="#4F46E5"
-                        strokeWidth={isActive && activePhase === 'bringUp' ? '3.2' : '2.4'}
+                        strokeWidth={isActive && activePhase === 'bringUp' ? '3.4' : '2.6'}
                         strokeDasharray={vis.showCarryOutArrow ? undefined : '4 4'}
                         strokeLinecap="round"
                       />
                       <path
                         d="M 23 11 L 31 16 L 24 23"
                         stroke="#4F46E5"
-                        strokeWidth={isActive && activePhase === 'bringUp' ? '3.2' : '2.4'}
+                        strokeWidth={isActive && activePhase === 'bringUp' ? '3.4' : '2.6'}
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
@@ -214,12 +231,13 @@ export function DecimalBoxBoard({
 
                 {/* Floating Decimal Point column connecting dividend straight up to quotient */}
                 {showDecimalAfter && (
-                  <div className="flex flex-col items-center pt-5" aria-label="Decimal point aligned straight up">
-                    <span className="h-4 w-4 rounded-full bg-emerald-600 shadow-sm ring-4 ring-emerald-200" />
-                    <div className="my-2 h-24 w-[2px] border-l-2 border-dashed border-emerald-400" />
-                    <span className="h-3.5 w-3.5 rounded-full bg-slate-900 shadow-sm ring-4 ring-slate-200" />
-                    <span className="mt-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-800">
-                      Float ↑
+                  <div className="flex w-4 shrink-0 flex-col items-center pt-5 sm:w-8" aria-label="Decimal point aligned straight up">
+                    <span className="h-3.5 w-3.5 rounded-full bg-emerald-600 shadow-sm ring-2 ring-emerald-200 sm:h-4 sm:w-4 sm:ring-4" />
+                    <div className="my-2 h-20 w-[2px] border-l-2 border-dashed border-emerald-400 sm:h-24" />
+                    <span className="h-3 w-3 rounded-full bg-slate-900 shadow-sm ring-2 ring-slate-200 sm:h-3.5 sm:w-3.5 sm:ring-4" />
+                    <span className="mt-1 whitespace-nowrap text-[8px] font-extrabold uppercase tracking-tight text-emerald-800 sm:mt-1.5 sm:text-[9px]">
+                      <span className="sm:hidden">↑</span>
+                      <span className="hidden sm:inline">Float ↑</span>
                     </span>
                   </div>
                 )}

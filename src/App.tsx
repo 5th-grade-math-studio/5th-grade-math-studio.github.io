@@ -1,6 +1,6 @@
 import { AppHeader } from './components/AppHeader.tsx';
 import { OnScreenKeypad } from './components/OnScreenKeypad.tsx';
-import { ClassroomProvider } from './context/ClassroomContext.tsx';
+import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx';
 import { useHashRoute } from './hooks/useHashRoute.ts';
 import { HubPage } from './pages/HubPage.tsx';
 import { BoxDivisionStudio } from './units/box-division/BoxDivisionStudio.tsx';
@@ -11,6 +11,7 @@ import { DecimalsPlaceValueStudio } from './units/decimals-place-value/DecimalsP
 
 function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
+  const { keypadOpen } = useClassroom();
 
   let title = '5th-Grade Math Studio';
   let subtitle = 'Interactive Place-Value & Visual Math Lab';
@@ -39,7 +40,7 @@ function MathStudioShell() {
   }
 
   return (
-    <div className="min-h-screen pb-14">
+    <div className={`min-h-screen ${keypadOpen ? 'pb-[244px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
       <AppHeader
         title={title}
         subtitle={subtitle}

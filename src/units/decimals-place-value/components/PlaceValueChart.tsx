@@ -60,25 +60,25 @@ export function PlaceValueChart({
   return (
     <div className="space-y-4">
       {/* Place-Value Columns with anchored decimal point */}
-      <div className="w-full overflow-x-auto pb-1">
-        <div className="mx-auto flex min-w-[490px] items-stretch justify-center gap-1.5 sm:min-w-0 sm:gap-2">
+      <div className="w-full">
+        <div className="mx-auto grid grid-cols-[repeat(3,minmax(0,1fr))_12px_repeat(3,minmax(0,1fr))] items-stretch gap-1 sm:grid-cols-[repeat(3,minmax(0,88px))_20px_repeat(3,minmax(0,88px))] sm:justify-center sm:gap-2">
           {DECIMAL_PLACES.map((meta, idx) => {
             const digit = decomp.digits[meta.key];
             const isHighlighted = highlightPlace === meta.key;
 
             return (
-              <div key={meta.key} className="flex items-stretch gap-1.5 sm:gap-2">
+              <div key={meta.key} className="contents">
                 {idx === 3 && (
-                  <div className="flex flex-col items-center justify-center px-0.5 pt-8 sm:px-1" aria-hidden="true">
-                    <span className="h-3.5 w-3.5 rounded-full bg-slate-900 shadow-sm ring-4 ring-slate-200" />
-                    <span className="mt-1.5 text-[9px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
+                  <div className="flex flex-col items-center justify-center pt-5 sm:pt-8" aria-hidden="true">
+                    <span className="h-2.5 w-2.5 rounded-full bg-slate-900 shadow-sm ring-2 ring-slate-200 sm:h-3.5 sm:w-3.5 sm:ring-4" />
+                    <span className="mt-1 hidden text-[9px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)] sm:block">
                       and
                     </span>
                   </div>
                 )}
 
                 <div
-                  className={`flex w-[70px] flex-col items-center rounded-2xl border-2 p-2 transition sm:w-[86px] sm:p-2.5 ${
+                  className={`flex min-w-0 flex-col items-center rounded-xl border-2 p-1 transition sm:rounded-2xl sm:p-2.5 ${
                     isHighlighted
                       ? 'scale-[1.03] border-indigo-600 bg-indigo-50/70 shadow-md ring-2 ring-indigo-300'
                       : ROLE_BG[meta.roleClass]
@@ -89,14 +89,15 @@ export function PlaceValueChart({
                       isHighlighted ? 'text-indigo-800' : ROLE_HEADER[meta.roleClass]
                     }`}
                   >
-                    {meta.label}
+                    <span className="sm:hidden">{meta.shortLabel}</span>
+                    <span className="hidden sm:inline">{meta.label}</span>
                   </span>
-                  <span className="mb-1.5 text-[10px] font-bold opacity-75 tabular-nums">
+                  <span className="mb-1 text-[9px] font-bold opacity-75 tabular-nums sm:mb-1.5 sm:text-[10px]">
                     {meta.fractionLabel}
                   </span>
                   <div
                     key={`${meta.key}-${animationKey ?? decomp.canonical}`}
-                    className={`tabular-nums flex h-12 w-full items-center justify-center rounded-xl border border-black/10 bg-white/95 text-2xl font-black text-[var(--ink)] shadow-inner sm:h-14 sm:text-3xl ${
+                    className={`tabular-nums flex h-11 w-full items-center justify-center rounded-lg border border-black/10 bg-white/95 text-xl font-black text-[var(--ink)] shadow-inner sm:h-14 sm:rounded-xl sm:text-3xl ${
                       digit !== null ? animClass : ''
                     }`}
                   >
@@ -106,7 +107,7 @@ export function PlaceValueChart({
                       <span className="text-base font-bold text-slate-300">·</span>
                     )}
                   </div>
-                  <span className="mt-1 text-[10px] font-bold tabular-nums opacity-70">
+                  <span className="mt-1 truncate text-[9px] font-bold tabular-nums opacity-70 sm:text-[10px]">
                     {digit !== null && digit > 0
                       ? meta.power >= 0
                         ? digit * 10 ** meta.power

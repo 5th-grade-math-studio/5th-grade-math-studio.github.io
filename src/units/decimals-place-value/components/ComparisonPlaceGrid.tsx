@@ -40,21 +40,23 @@ export function ComparisonPlaceGrid({
       </div>
 
       {/* Aligned Place-Value Table */}
-      <div className="w-full overflow-x-auto pb-1">
-        <div className="mx-auto min-w-[440px] max-w-[600px] rounded-2xl border-2 border-[var(--border-warm)] bg-white p-3">
-          <div className="grid grid-cols-[64px_repeat(3,1fr)_18px_repeat(3,1fr)] items-center gap-1.5 text-center">
+      <div className="w-full">
+        <div className="mx-auto max-w-[600px] rounded-2xl border-2 border-[var(--border-warm)] bg-white p-2 sm:p-3">
+          <div className="grid grid-cols-[24px_repeat(3,minmax(0,1fr))_10px_repeat(3,minmax(0,1fr))] items-center gap-1 text-center sm:grid-cols-[64px_repeat(3,1fr)_18px_repeat(3,1fr)] sm:gap-1.5">
             {/* Header Row */}
-            <div className="text-[10px] font-extrabold uppercase text-[var(--ink-soft)]">Place</div>
+            <div className="text-[9px] font-extrabold uppercase text-[var(--ink-soft)] sm:text-[10px]">
+              <span className="hidden sm:inline">Place</span>
+            </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const isDecider = revealRelation && highlighted === meta.key;
               return (
                 <div key={meta.key} className="contents">
-                  {idx === 3 && <div className="text-lg font-black text-slate-900">.</div>}
+                  {idx === 3 && <div className="text-base font-black text-slate-900 sm:text-lg">.</div>}
                   <button
                     type="button"
                     disabled={!onSelectPlace}
                     onClick={() => onSelectPlace?.(meta.key)}
-                    className={`rounded-lg px-1 py-1 text-[10px] font-extrabold uppercase tracking-tight transition ${
+                    className={`min-h-[30px] rounded-lg px-0.5 py-1 text-[10px] font-extrabold uppercase tracking-tight transition sm:px-1 ${
                       isDecider
                         ? 'bg-indigo-600 text-white shadow-xs'
                         : 'text-[var(--ink-soft)] hover:bg-[var(--surface-strip)]'
@@ -68,16 +70,19 @@ export function ComparisonPlaceGrid({
             })}
 
             {/* Row A */}
-            <div className="text-xs font-extrabold text-slate-600">Num A</div>
+            <div className="text-xs font-extrabold text-slate-600">
+              <span className="sm:hidden">A</span>
+              <span className="hidden sm:inline">Num A</span>
+            </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const cell = result.alignedA[meta.key];
               const isDecider = revealRelation && highlighted === meta.key;
               const showDigit = cell.digit !== '' && (!cell.isAnnexed || annexZeros);
               return (
                 <div key={`a-${meta.key}`} className="contents">
-                  {idx === 3 && <div className="text-xl font-black text-slate-900">.</div>}
+                  {idx === 3 && <div className="text-lg font-black text-slate-900 sm:text-xl">.</div>}
                   <div
-                    className={`tabular-nums flex h-11 items-center justify-center rounded-xl border-2 text-xl font-black transition ${
+                    className={`tabular-nums flex h-10 items-center justify-center rounded-lg border-2 text-lg font-black transition sm:h-11 sm:rounded-xl sm:text-xl ${
                       isDecider
                         ? 'border-indigo-500 bg-indigo-50 text-indigo-950'
                         : cell.isAnnexed && annexZeros
@@ -92,16 +97,19 @@ export function ComparisonPlaceGrid({
             })}
 
             {/* Row B */}
-            <div className="text-xs font-extrabold text-slate-600">Num B</div>
+            <div className="text-xs font-extrabold text-slate-600">
+              <span className="sm:hidden">B</span>
+              <span className="hidden sm:inline">Num B</span>
+            </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const cell = result.alignedB[meta.key];
               const isDecider = revealRelation && highlighted === meta.key;
               const showDigit = cell.digit !== '' && (!cell.isAnnexed || annexZeros);
               return (
                 <div key={`b-${meta.key}`} className="contents">
-                  {idx === 3 && <div className="text-xl font-black text-slate-900">.</div>}
+                  {idx === 3 && <div className="text-lg font-black text-slate-900 sm:text-xl">.</div>}
                   <div
-                    className={`tabular-nums flex h-11 items-center justify-center rounded-xl border-2 text-xl font-black transition ${
+                    className={`tabular-nums flex h-10 items-center justify-center rounded-lg border-2 text-lg font-black transition sm:h-11 sm:rounded-xl sm:text-xl ${
                       isDecider
                         ? 'border-indigo-500 bg-indigo-50 text-indigo-950'
                         : cell.isAnnexed && annexZeros

@@ -331,7 +331,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
   }, [demoStepIdx, demoAreaSol.cells.length]);
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
@@ -342,7 +342,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
         colorKey={MULT_COLOR_KEY}
       />
 
-      <section className="studio-card rounded-3xl p-4 sm:p-5">
+      <section className="studio-card rounded-3xl p-3 sm:p-5">
         {/* ==================== MODE 1: EXPLORE ==================== */}
         {mode === 'explore' && (
           <div>
@@ -501,8 +501,8 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
         {/* ==================== MODE 2: DEMO ==================== */}
         {mode === 'demo' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+              <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
                 Presets:
               </span>
               {MULTIPLY_PRESETS.map((p, idx) => (
@@ -515,7 +515,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     setDemoPresetIdx(idx);
                     setDemoStepIdx(0);
                   }}
-                  className={`tabular-nums rounded-full border px-3 py-1 text-xs font-bold ${
+                  className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold sm:min-h-0 ${
                     idx === demoPresetIdx
                       ? 'border-teal-700 bg-teal-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'

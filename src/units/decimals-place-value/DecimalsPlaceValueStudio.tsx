@@ -624,10 +624,10 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
   const sliderSpan = rndTarget === 'ones' ? 1000 : rndTarget === 'tenths' ? 100 : 10;
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher mode={mode} onChange={handleModeChange} colorKey={DECIMAL_COLOR_KEY} />
 
-      <section className="studio-card rounded-3xl p-4 sm:p-5">
+      <section className="studio-card rounded-3xl p-3 sm:p-5">
         {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
         {mode === 'explore' && (
           <div>
@@ -682,39 +682,39 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
                     <button
                       type="button"
                       onClick={() => applyExploreShift(-2)}
-                      className="rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100 sm:min-h-0"
                     >
                       ÷ 100
                     </button>
                     <button
                       type="button"
                       onClick={() => applyExploreShift(-1)}
-                      className="rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100 sm:min-h-0"
                     >
                       ÷ 10
                     </button>
                     <button
                       type="button"
                       onClick={() => applyExploreShift(1)}
-                      className="rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200 sm:min-h-0"
                     >
                       × 10
                     </button>
                     <button
                       type="button"
                       onClick={() => applyExploreShift(2)}
-                      className="rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200 sm:min-h-0"
                     >
                       × 100
                     </button>
                     <button
                       type="button"
                       onClick={() => setExploreShowBlocks((v) => !v)}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                      className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
                         exploreShowBlocks
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -903,9 +903,9 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
         {/* ==================== MODE 2: STEP-THROUGH DEMO ==================== */}
         {mode === 'demo' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                Worked Examples:
+            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+              <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
+                Worked:
               </span>
               {DEMO_PRESETS.map((preset, idx) => {
                 const active = idx === demoPresetIdx;
@@ -919,7 +919,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       setDemoPresetIdx(idx);
                       setDemoStepIdx(0);
                     }}
-                    className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
+                    className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition sm:min-h-0 ${
                       active
                         ? 'border-teal-700 bg-teal-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'

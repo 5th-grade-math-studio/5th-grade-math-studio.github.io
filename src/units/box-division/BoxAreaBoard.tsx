@@ -36,6 +36,13 @@ const PHASE_LABELS: Record<DivisionStepPhase, string> = {
   bringUp: 'BRING UP',
 };
 
+const PHASE_SHORT: Record<DivisionStepPhase, string> = {
+  divide: 'DIV',
+  multiply: 'MUL',
+  subtract: 'SUB',
+  bringUp: '↑',
+};
+
 const PHASE_PILL_STYLES: Record<DivisionStepPhase, string> = {
   divide: 'border-emerald-300 bg-emerald-100 text-emerald-900',
   multiply: 'border-rose-300 bg-rose-100 text-rose-900',
@@ -66,26 +73,38 @@ export function BoxAreaBoard({
   const is4Digit = solution.digits === 4;
 
   return (
-    <div className="w-full overflow-x-auto px-1 pb-2">
-      <div
-        className={`mx-auto flex items-center justify-start gap-2 sm:justify-center sm:gap-3 ${
-          is4Digit ? 'min-w-[540px] sm:min-w-0' : 'min-w-[400px] sm:min-w-0'
-        }`}
-      >
-        {/* Divisor Card */}
-        <div className="flex shrink-0 flex-col items-center justify-center pt-10">
-          <div className="role-amber flex min-w-[78px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-3 shadow-sm sm:min-w-[92px] sm:py-4">
+    <div className="w-full overflow-x-auto pb-1">
+      {/* Mobile compact Divisor pill above columns so all 3–4 boxes fit on screen */}
+      <div className="mb-2.5 flex justify-center sm:hidden">
+        <div className="role-amber inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1 shadow-xs">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
+            Divisor
+          </span>
+          <span className="tabular-nums text-lg font-black leading-none">
+            {solution.divisor}
+          </span>
+        </div>
+      </div>
+
+      <div className="mx-auto flex w-full items-start justify-center gap-2 sm:gap-3">
+        {/* Desktop/Tablet left-side Divisor Card */}
+        <div className="hidden shrink-0 flex-col items-center justify-center pt-10 sm:flex">
+          <div className="role-amber flex min-w-[92px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 shadow-sm">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
               Divisor
             </span>
-            <span className="tabular-nums text-2xl font-black leading-tight sm:text-3xl">
+            <span className="tabular-nums text-3xl font-black leading-tight">
               {solution.divisor}
             </span>
           </div>
         </div>
 
         {/* Place-Value Columns */}
-        <div className="relative flex flex-1 items-start justify-center gap-3 sm:gap-5">
+        <div
+          className={`relative flex w-full flex-1 items-start justify-center ${
+            is4Digit ? 'gap-1.5 sm:gap-4' : 'gap-2.5 sm:gap-5'
+          }`}
+        >
           {solution.boxes.map((box, idx) => {
             const vis = getVis(idx);
             const isActive = activeBoxIndex === idx;
@@ -101,16 +120,16 @@ export function BoxAreaBoard({
             return (
               <div
                 key={box.place}
-                className={`relative flex min-w-[106px] max-w-[146px] flex-1 flex-col items-center transition-opacity duration-200 ${
-                  isDimmed ? 'opacity-70' : 'opacity-100'
-                }`}
+                className={`relative flex min-w-0 flex-1 flex-col items-center transition-opacity duration-200 ${
+                  is4Digit ? 'max-w-[146px]' : 'max-w-[146px]'
+                } ${isDimmed ? 'opacity-70' : 'opacity-100'}`}
               >
                 {/* Top short label + Quotient cell */}
-                <span className="mb-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
+                <span className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)] sm:text-[11px]">
                   {box.shortLabel}
                 </span>
 
-                <div className="mb-2.5 w-full">
+                <div className="mb-2 w-full sm:mb-2.5">
                   {isInlineHere && inlineInput.phase === 'divide' ? (
                     <input
                       type="text"
@@ -126,7 +145,7 @@ export function BoxAreaBoard({
                       }}
                       autoFocus
                       aria-label={`Quotient digit for ${box.placeLabel}`}
-                      className={`tabular-nums h-12 w-full rounded-xl border-2 text-center text-2xl font-black outline-none transition ${
+                      className={`tabular-nums h-11 w-full rounded-xl border-2 text-center text-xl font-black outline-none transition sm:h-12 sm:text-2xl ${
                         inlineInput.isError
                           ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-300'
                           : 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-300/70'
@@ -138,7 +157,7 @@ export function BoxAreaBoard({
                       disabled={!interactiveCell}
                       onClick={() => onToggleCell?.(idx, 'quotient')}
                       aria-label={`${box.placeLabel} quotient ${vis.showQuotient ? box.quotientDigit : 'hidden'}`}
-                      className={`tabular-nums flex h-12 w-full items-center justify-center rounded-xl border-2 text-2xl font-black transition ${
+                      className={`tabular-nums flex h-11 w-full items-center justify-center rounded-xl border-2 text-xl font-black transition sm:h-12 sm:text-2xl ${
                         vis.showQuotient
                           ? 'role-emerald animate-step-pop shadow-xs'
                           : isActive && activePhase === 'divide'
@@ -154,7 +173,7 @@ export function BoxAreaBoard({
                 {/* Main Place-Value Box Card */}
                 <div
                   onClick={() => onSelectSpotlight?.(idx)}
-                  className={`relative flex w-full flex-col rounded-2xl border-2 bg-white p-2.5 transition-all sm:p-3 ${
+                  className={`relative flex w-full flex-col rounded-2xl border-2 bg-white p-1.5 transition-all sm:p-3 ${
                     isActive
                       ? 'border-teal-600 shadow-[0_0_0_3px_rgba(15,118,110,0.16)]'
                       : isSpotlight
@@ -163,25 +182,27 @@ export function BoxAreaBoard({
                   } ${onSelectSpotlight ? 'cursor-pointer' : ''}`}
                 >
                   {/* Header: properly spaced place name + phase pill */}
-                  <div className="mb-2 flex min-h-[20px] flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                      {box.placeLabel}
+                  <div className="mb-1.5 flex min-h-[18px] flex-wrap items-center justify-between gap-x-1 gap-y-0.5 sm:mb-2 sm:min-h-[20px] sm:gap-x-2">
+                    <span className="text-[9px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-[10px]">
+                      <span className="sm:hidden">{box.shortLabel}</span>
+                      <span className="hidden sm:inline">{box.placeLabel}</span>
                     </span>
                     {showHeaderPhasePill && isActive && activePhase && (
                       <span
-                        className={`rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider leading-none ${PHASE_PILL_STYLES[activePhase]}`}
+                        className={`rounded-full border px-1 py-0.5 text-[8px] font-extrabold uppercase leading-none tracking-wider sm:px-1.5 sm:text-[9px] ${PHASE_PILL_STYLES[activePhase]}`}
                       >
-                        {PHASE_LABELS[activePhase]}
+                        <span className="sm:hidden">{PHASE_SHORT[activePhase]}</span>
+                        <span className="hidden sm:inline">{PHASE_LABELS[activePhase]}</span>
                       </span>
                     )}
                     {!isActive && box.carriedIn > 0 && vis.showCarryIn && (
-                      <span className="rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-indigo-700">
+                      <span className="rounded-full border border-indigo-200 bg-indigo-50 px-1 py-0.5 text-[8px] font-bold uppercase text-indigo-700 sm:px-1.5 sm:text-[9px]">
                         +{box.carriedIn}
                       </span>
                     )}
                   </div>
 
-                  {/* Working Value Row (Carried digit in indigo + Original digit in slate) */}
+                  {/* Working Value Row */}
                   <button
                     type="button"
                     disabled={!interactiveCell}
@@ -191,7 +212,7 @@ export function BoxAreaBoard({
                         onToggleCell?.(idx, 'carry');
                       }
                     }}
-                    className={`tabular-nums flex h-12 w-full items-center justify-center rounded-xl border-2 text-2xl font-black tracking-wide transition ${
+                    className={`tabular-nums flex h-10 w-full items-center justify-center rounded-xl border-2 text-lg font-black tracking-wide transition sm:h-12 sm:text-2xl ${
                       isActive && activePhase === 'divide'
                         ? 'border-teal-600 bg-slate-50'
                         : 'role-slate'
@@ -199,7 +220,7 @@ export function BoxAreaBoard({
                     aria-label={`${box.placeLabel} working value ${hasCarryIn ? box.workingValue : box.originalDigit}`}
                   >
                     {hasCarryIn && (
-                      <span className="animate-carry-in mr-0.5 rounded-md bg-indigo-100 px-1 text-indigo-800">
+                      <span className="animate-carry-in mr-0.5 rounded bg-indigo-100 px-0.5 text-indigo-800 sm:rounded-md sm:px-1">
                         {box.carriedIn}
                       </span>
                     )}
@@ -207,10 +228,10 @@ export function BoxAreaBoard({
                   </button>
 
                   {/* Subtraction / Product Row */}
-                  <div className="mt-2.5 border-b-2 border-slate-300 pb-2">
+                  <div className="mt-1.5 border-b-2 border-slate-300 pb-1.5 sm:mt-2.5 sm:pb-2">
                     {isInlineHere && inlineInput.phase === 'multiply' ? (
-                      <div className="flex items-center gap-1">
-                        <span className="text-lg font-black text-rose-700">−</span>
+                      <div className="flex items-center gap-0.5 sm:gap-1">
+                        <span className="text-sm font-black text-rose-700 sm:text-lg">−</span>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -225,7 +246,7 @@ export function BoxAreaBoard({
                           }}
                           autoFocus
                           aria-label={`Product to subtract in ${box.placeLabel}`}
-                          className={`tabular-nums h-10 w-full rounded-lg border-2 text-center text-xl font-black outline-none ${
+                          className={`tabular-nums h-9 w-full rounded-lg border-2 text-center text-base font-black outline-none sm:h-10 sm:text-xl ${
                             inlineInput.isError
                               ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-300'
                               : 'border-rose-400 bg-rose-50 text-rose-950 ring-2 ring-rose-200'
@@ -243,7 +264,7 @@ export function BoxAreaBoard({
                           }
                         }}
                         aria-label={`${box.placeLabel} product ${vis.showProduct ? box.product : 'hidden'}`}
-                        className={`tabular-nums flex h-10 w-full items-center justify-center rounded-lg border text-lg font-extrabold transition ${
+                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border text-sm font-extrabold transition sm:h-10 sm:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop border-rose-300'
                             : isActive && activePhase === 'multiply'
@@ -251,13 +272,13 @@ export function BoxAreaBoard({
                               : 'border-transparent bg-transparent text-slate-400'
                         } ${interactiveCell ? 'cursor-pointer hover:bg-rose-50/60' : 'cursor-default'}`}
                       >
-                        {vis.showProduct ? `− ${box.product}` : '− ?'}
+                        {vis.showProduct ? `−${box.product}` : '− ?'}
                       </button>
                     )}
                   </div>
 
                   {/* Remainder Row */}
-                  <div className="mt-2">
+                  <div className="mt-1.5 sm:mt-2">
                     {isInlineHere && inlineInput.phase === 'subtract' ? (
                       <input
                         type="text"
@@ -273,7 +294,7 @@ export function BoxAreaBoard({
                         }}
                         autoFocus
                         aria-label={`Remainder for ${box.placeLabel}`}
-                        className={`tabular-nums h-10 w-full rounded-lg border-2 text-center text-xl font-black outline-none ${
+                        className={`tabular-nums h-9 w-full rounded-lg border-2 text-center text-base font-black outline-none sm:h-10 sm:text-xl ${
                           inlineInput.isError
                             ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-300'
                             : 'border-indigo-500 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-200'
@@ -290,7 +311,7 @@ export function BoxAreaBoard({
                           }
                         }}
                         aria-label={`${box.placeLabel} remainder ${vis.showRemainder ? box.remainder : 'hidden'}`}
-                        className={`tabular-nums flex h-10 w-full items-center justify-center rounded-lg border-2 text-lg font-black transition ${
+                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-black transition sm:h-10 sm:text-lg ${
                           vis.showRemainder
                             ? 'role-indigo animate-step-pop'
                             : isActive && activePhase === 'subtract'
@@ -303,10 +324,9 @@ export function BoxAreaBoard({
                     )}
                   </div>
 
-                  {/* Label final remainder badge under Ones box */}
                   {idx === solution.boxes.length - 1 && vis.showRemainder && (
-                    <span className="mt-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-indigo-700">
-                      {box.remainder === 0 ? 'Exact' : `Final R = ${box.remainder}`}
+                    <span className="mt-1 text-center text-[9px] font-bold uppercase tracking-wide text-indigo-700 sm:mt-1.5 sm:text-[10px]">
+                      {box.remainder === 0 ? 'Exact' : `R = ${box.remainder}`}
                     </span>
                   )}
                 </div>
@@ -315,7 +335,7 @@ export function BoxAreaBoard({
                 {box.carriesOutToNext && (vis.showCarryOutArrow || (isActive && activePhase === 'bringUp')) && (
                   <svg
                     viewBox="0 0 36 128"
-                    className={`pointer-events-none absolute -right-[22px] top-[118px] z-10 h-[126px] w-[30px] sm:-right-[26px] ${
+                    className={`pointer-events-none absolute -right-[13px] top-[98px] z-10 h-[108px] w-[18px] sm:-right-[26px] sm:top-[118px] sm:h-[126px] sm:w-[30px] ${
                       isActive && activePhase === 'bringUp' ? 'opacity-100' : 'opacity-85'
                     }`}
                     fill="none"
@@ -324,14 +344,14 @@ export function BoxAreaBoard({
                     <path
                       d="M 4 114 C 18 114, 14 22, 30 16"
                       stroke={isActive && activePhase === 'bringUp' ? '#4F46E5' : '#6366F1'}
-                      strokeWidth={isActive && activePhase === 'bringUp' ? '3.2' : '2.4'}
+                      strokeWidth={isActive && activePhase === 'bringUp' ? '3.4' : '2.6'}
                       strokeDasharray={vis.showCarryOutArrow ? undefined : '4 4'}
                       strokeLinecap="round"
                     />
                     <path
                       d="M 23 11 L 31 16 L 24 23"
                       stroke={isActive && activePhase === 'bringUp' ? '#4F46E5' : '#6366F1'}
-                      strokeWidth={isActive && activePhase === 'bringUp' ? '3.2' : '2.4'}
+                      strokeWidth={isActive && activePhase === 'bringUp' ? '3.4' : '2.6'}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />

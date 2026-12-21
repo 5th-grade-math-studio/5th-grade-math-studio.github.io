@@ -203,3 +203,27 @@ input[type="number"] {
   outline: 3px solid rgba(15, 118, 110, 0.45);
   outline-offset: 2px;
 }
+
+/* Hide scrollbars on horizontal swipe rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Touch-friendly range sliders */
+input[type="range"] {
+  min-height: 28px;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+}

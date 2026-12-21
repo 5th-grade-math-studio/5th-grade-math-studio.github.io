@@ -83,7 +83,9 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   const [draftA, setDraftA] = useState(dividendStr);
   const [draftB, setDraftB] = useState(divisorStr);
   const [draftErr, setDraftErr] = useState<string | null>(null);
-  const [showMultiples, setShowMultiples] = useState(true);
+  const [showMultiples, setShowMultiples] = useState(
+    () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
+  );
   const [showShareGrid, setShowShareGrid] = useState(true);
 
   const solution = useMemo(() => solveDecimalDivision(dividendStr, divisorStr), [dividendStr, divisorStr]);
@@ -341,10 +343,27 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
     [solution.boxes]
   );
 
+  // Sync when URL hash parameters change after initial mount
+  useEffect(() => {
+    if (params.mode && (params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint')) {
+      setMode(params.mode);
+    }
+    if (params.a && params.b && validateDecimalDivision(params.a, params.b).valid) {
+      if (params.a !== dividendStr || params.b !== divisorStr) {
+        const sol = solveDecimalDivision(params.a, params.b);
+        setDividendStr(params.a);
+        setDivisorStr(params.b);
+        setDraftA(params.a);
+        setDraftB(params.b);
+        resetProgress(sol);
+      }
+    }
+  }, [params.mode, params.a, params.b]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const renderPresetsAndInputs = () => (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+    <div className="space-y-2.5">
+      <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+        <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
           Presets:
         </span>
         {DECIMAL_DIV_PRESETS.map((p) => {
@@ -357,7 +376,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 playSound('click');
                 applyProblem(p.dividend, p.divisor);
               }}
-              className={`tabular-nums rounded-full border px-2.5 py-1 text-xs font-bold ${
+              className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
                 active
                   ? 'border-teal-700 bg-teal-700 text-white'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -372,8 +391,8 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <input
             type="text"
             inputMode="decimal"
@@ -381,7 +400,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             onChange={(e) => setDraftA(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB)}
             aria-label="Decimal dividend"
-            className="tabular-nums w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 py-1.5 text-center text-sm font-black"
+            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black sm:h-9"
           />
           <span className="font-black text-[var(--ink-soft)]">÷</span>
           <input
@@ -391,25 +410,25 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             onChange={(e) => setDraftB(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB)}
             aria-label="Whole or decimal divisor"
-            className="tabular-nums w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 py-1.5 text-center text-sm font-black"
+            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black sm:h-9"
           />
           <button
             type="button"
             onClick={() => applyProblem(draftA, draftB)}
-            className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+            className="min-h-[40px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800 sm:min-h-[36px]"
           >
             Load
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               const next = generateDecimalDivisionProblem({ kind: 'mixed', prevKey: `${dividendStr}|${divisorStr}` });
               applyProblem(next.dividend, next.divisor);
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold sm:min-h-0"
           >
             <Dices className="h-3.5 w-3.5 text-indigo-600" />
             Random
@@ -417,7 +436,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
           <button
             type="button"
             onClick={() => setShowMultiples((v) => !v)}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+            className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
               showMultiples ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
             }`}
           >
@@ -435,7 +454,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
@@ -446,7 +465,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
         colorKey={DIV_COLOR_KEY}
       />
 
-      <section className="studio-card rounded-3xl p-4 sm:p-5">
+      <section className="studio-card rounded-3xl p-3 sm:p-5">
         {/* ==================== MODE 1: EXPLORE ==================== */}
         {mode === 'explore' && (
           <div className="space-y-4">
@@ -646,15 +665,104 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               />
             )}
 
-            <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
-                <DecimalBoxBoard
-                  solution={solution}
-                  visibility={guidedVis}
-                  activeBoxIndex={activeGuidedStep && activeGuidedStep.boxIndex >= 0 ? activeGuidedStep.boxIndex : null}
-                  activePhase={activeGuidedStep ? activeGuidedStep.phase : null}
-                />
+            <div className={`grid gap-3 sm:gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+              <div className="min-w-0 space-y-3">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
+                  <DecimalBoxBoard
+                    solution={solution}
+                    visibility={guidedVis}
+                    activeBoxIndex={activeGuidedStep && activeGuidedStep.boxIndex >= 0 ? activeGuidedStep.boxIndex : null}
+                    activePhase={activeGuidedStep ? activeGuidedStep.phase : null}
+                  />
+                </div>
+
+                {!guidedComplete && activeGuidedStep && (
+                  <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">{activeGuidedStep.promptTitle}</div>
+                        <div className="text-xs font-medium text-[var(--ink-muted)]">{activeGuidedStep.promptTip}</div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {activeGuidedStep.phase === 'shift' ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleGuidedCheck(10)}
+                              className="min-h-[44px] flex-1 rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50 sm:flex-none"
+                            >
+                              ×10 both
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleGuidedCheck(100)}
+                              className="min-h-[44px] flex-1 rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50 sm:flex-none"
+                            >
+                              ×100 both
+                            </button>
+                          </>
+                        ) : activeGuidedStep.phase === 'bringUp' ? (
+                          <button
+                            type="button"
+                            onClick={() => handleGuidedCheck()}
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-indigo-700 sm:w-auto"
+                          >
+                            <CornerUpRight className="h-4 w-4" />
+                            Bring Up {activeGuidedStep.remainder}
+                          </button>
+                        ) : (
+                          <>
+                            <input
+                              ref={guidedInputRef}
+                              type="text"
+                              inputMode="numeric"
+                              value={guidedInput}
+                              onChange={(e) => setGuidedInput(e.target.value.replace(/[^\d]/g, ''))}
+                              onKeyDown={(e) => e.key === 'Enter' && handleGuidedCheck()}
+                              placeholder="?"
+                              className="tabular-nums h-11 w-20 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleGuidedCheck()}
+                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white sm:flex-none"
+                            >
+                              Check
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound('step');
+                                setGuidedFeedback({ kind: 'info', text: activeGuidedStep.narration });
+                                setGuidedStepIdx((p) => p + 1);
+                                setGuidedInput('');
+                              }}
+                              className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold"
+                            >
+                              Show Step
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {guidedFeedback && (
+                      <div
+                        className={`mt-2.5 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                          guidedFeedback.kind === 'error'
+                            ? 'border-rose-300 bg-rose-50 text-rose-900'
+                            : guidedFeedback.kind === 'success'
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                              : 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                        }`}
+                      >
+                        {guidedFeedback.text}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
+
               {showMultiples && (
                 <MultiplesHelper
                   divisor={solution.shiftedDivisor}
@@ -666,92 +774,6 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 />
               )}
             </div>
-
-            {!guidedComplete && activeGuidedStep && (
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="text-base font-extrabold text-[var(--ink)]">{activeGuidedStep.promptTitle}</div>
-                    <div className="text-xs font-medium text-[var(--ink-muted)]">{activeGuidedStep.promptTip}</div>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {activeGuidedStep.phase === 'shift' ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleGuidedCheck(10)}
-                          className="rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50"
-                        >
-                          ×10 both
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleGuidedCheck(100)}
-                          className="rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50"
-                        >
-                          ×100 both
-                        </button>
-                      </>
-                    ) : activeGuidedStep.phase === 'bringUp' ? (
-                      <button
-                        type="button"
-                        onClick={() => handleGuidedCheck()}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-indigo-700"
-                      >
-                        <CornerUpRight className="h-4 w-4" />
-                        Bring Up {activeGuidedStep.remainder}
-                      </button>
-                    ) : (
-                      <>
-                        <input
-                          ref={guidedInputRef}
-                          type="text"
-                          inputMode="numeric"
-                          value={guidedInput}
-                          onChange={(e) => setGuidedInput(e.target.value.replace(/[^\d]/g, ''))}
-                          onKeyDown={(e) => e.key === 'Enter' && handleGuidedCheck()}
-                          placeholder="?"
-                          className="tabular-nums h-11 w-20 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleGuidedCheck()}
-                          className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
-                        >
-                          Check
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playSound('step');
-                            setGuidedFeedback({ kind: 'info', text: activeGuidedStep.narration });
-                            setGuidedStepIdx((p) => p + 1);
-                            setGuidedInput('');
-                          }}
-                          className="rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold"
-                        >
-                          Show Step
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {guidedFeedback && (
-                  <div
-                    className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
-                      guidedFeedback.kind === 'error'
-                        ? 'border-rose-300 bg-rose-50 text-rose-900'
-                        : guidedFeedback.kind === 'success'
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                          : 'border-indigo-200 bg-indigo-50 text-indigo-900'
-                    }`}
-                  >
-                    {guidedFeedback.text}
-                  </div>
-                )}
-              </div>
-            )}
 
             {guidedComplete && !guidedFinalShown && (
               <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50/80 p-4 sm:flex-row sm:items-center">

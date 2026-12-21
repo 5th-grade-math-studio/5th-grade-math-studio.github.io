@@ -252,9 +252,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
   };
 
   const renderProblemControls = (compact = false) => (
-    <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="flex rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-bold">
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-bold">
           {(['add', 'sub'] as AddSubOp[]).map((k) => (
             <button
               key={k}
@@ -264,11 +264,11 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                 const candidateB = k === 'sub' && Number(draftA) < Number(draftB) ? draftA : draftB;
                 applyProblem(candidateA, candidateB, k);
               }}
-              className={`rounded-lg px-2.5 py-1 ${
+              className={`min-h-[34px] rounded-lg px-2.5 py-1 sm:min-h-0 ${
                 op === k ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
               }`}
             >
-              {k === 'add' ? '+ Add' : '− Subtract'}
+              {k === 'add' ? '+ Add' : '− Sub'}
             </button>
           ))}
         </div>
@@ -280,7 +280,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
           onChange={(e) => setDraftA(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB, op)}
           aria-label="First decimal"
-          className="tabular-nums w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 py-1.5 text-center text-sm font-black"
+          className="tabular-nums h-10 w-[68px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-1.5 text-center text-sm font-black sm:h-9 sm:w-20"
         />
         <span className="font-black text-amber-700">{op === 'add' ? '+' : '−'}</span>
         <input
@@ -290,12 +290,12 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
           onChange={(e) => setDraftB(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB, op)}
           aria-label="Second decimal"
-          className="tabular-nums w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 py-1.5 text-center text-sm font-black"
+          className="tabular-nums h-10 w-[68px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-1.5 text-center text-sm font-black sm:h-9 sm:w-20"
         />
         <button
           type="button"
           onClick={() => applyProblem(draftA, draftB, op)}
-          className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+          className="min-h-[40px] shrink-0 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800 sm:min-h-[36px]"
         >
           Load
         </button>
@@ -309,7 +309,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               const p = generateAddSubProblem({ op });
               applyProblem(p.a, p.b, p.op);
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold hover:bg-[var(--surface-strip)]"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold hover:bg-[var(--surface-strip)] sm:min-h-0"
           >
             <Dices className="h-3.5 w-3.5 text-indigo-600" />
             Random
@@ -320,14 +320,14 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher mode={mode} onChange={handleModeChange} colorKey={ADD_SUB_COLOR_KEY} />
 
-      <section className="studio-card rounded-3xl p-4 sm:p-5">
+      <section className="studio-card rounded-3xl p-3 sm:p-5">
         {/* Preset strip for Explore / Demo / Guided */}
         {mode !== 'sprint' && (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
               Presets:
             </span>
             {ADD_SUB_PRESETS.map((p) => {
@@ -340,7 +340,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     playSound('click');
                     applyProblem(p.a, p.b, p.op);
                   }}
-                  className={`tabular-nums rounded-full border px-2.5 py-1 text-xs font-bold transition ${
+                  className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition sm:min-h-0 ${
                     active
                       ? 'border-teal-700 bg-teal-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -366,11 +366,11 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
               <button
                 type="button"
                 onClick={() => setAnnexZeros((v) => !v)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
                   annexZeros ? 'border-indigo-400 bg-indigo-100 text-indigo-950' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -379,26 +379,26 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <button
                 type="button"
                 onClick={() => setShowRegrouping((v) => !v)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
                   showRegrouping ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
-                Show Regrouping
+                Regrouping
               </button>
               <button
                 type="button"
                 onClick={() => setRevealExplore((v) => !v)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
                   revealExplore ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
-                {revealExplore ? 'Answer Shown' : 'Reveal Answer'}
+                {revealExplore ? 'Answer Shown' : 'Reveal'}
               </button>
               {solution.hundredthsGridEligible && (
                 <button
                   type="button"
                   onClick={() => setShowGridModel((v) => !v)}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
                     showGridModel ? 'border-teal-400 bg-teal-50 text-teal-900' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
