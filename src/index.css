@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+:root {
+  --bg-cream: #faf7f2;
+  --dot-grid: #e5ded2;
+  --surface-card: #ffffff;
+  --surface-strip: #f5f1ea;
+  --border-warm: #dfd7cb;
+  --ink: #1e293b;
+  --ink-muted: #475569;
+  --ink-soft: #64748b;
+  --accent: #0f766e;
+  --accent-bright: #14b8a6;
+  --accent-soft: #ccfbf1;
+
+  /* Color-coded math roles */
+  --role-slate-bg: #eef2f6;
+  --role-slate-border: #cbd5e1;
+  --role-slate-ink: #1e293b;
+
+  --role-amber-bg: #fef3c7;
+  --role-amber-border: #f59e0b;
+  --role-amber-ink: #92400e;
+
+  --role-emerald-bg: #d1fae5;
+  --role-emerald-border: #10b981;
+  --role-emerald-ink: #065f46;
+
+  --role-rose-bg: #ffe4e6;
+  --role-rose-border: #fb7185;
+  --role-rose-ink: #9f1239;
+
+  --role-indigo-bg: #e0e7ff;
+  --role-indigo-border: #6366f1;
+  --role-indigo-ink: #3730a3;
+}
+
+@theme inline {
+  --color-cream: var(--bg-cream);
+  --color-card: var(--surface-card);
+  --color-strip: var(--surface-strip);
+  --color-warm-border: var(--border-warm);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-soft: var(--ink-soft);
+  --color-accent: var(--accent);
+  --color-accent-bright: var(--accent-bright);
+  --font-sans: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+html.class-display {
+  font-size: 19px;
+  --bg-cream: #f5f0e6;
+  --dot-grid: #d4cab8;
+  --border-warm: #bfb4a2;
+  --ink: #0f172a;
+  --ink-muted: #334155;
+}
+
+body {
+  margin: 0;
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background-color: var(--bg-cream);
+  min-height: 100vh;
+}
+
+.notebook-bg {
+  background-color: var(--bg-cream);
+  background-image: radial-gradient(var(--dot-grid) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+}
+
+.studio-card {
+  background-color: var(--surface-card);
+  border: 1.5px solid var(--border-warm);
+  box-shadow: 0 2px 0 rgba(30, 41, 59, 0.04), 0 10px 28px -18px rgba(30, 41, 59, 0.16);
+}
+
+html.class-display .studio-card {
+  border-width: 2px;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.08), 0 12px 30px -16px rgba(15, 23, 42, 0.2);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Math role helpers */
+.role-slate {
+  background-color: var(--role-slate-bg);
+  border-color: var(--role-slate-border);
+  color: var(--role-slate-ink);
+}
+.role-amber {
+  background-color: var(--role-amber-bg);
+  border-color: var(--role-amber-border);
+  color: var(--role-amber-ink);
+}
+.role-emerald {
+  background-color: var(--role-emerald-bg);
+  border-color: var(--role-emerald-border);
+  color: var(--role-emerald-ink);
+}
+.role-rose {
+  background-color: var(--role-rose-bg);
+  border-color: var(--role-rose-border);
+  color: var(--role-rose-ink);
+}
+.role-indigo {
+  background-color: var(--role-indigo-bg);
+  border-color: var(--role-indigo-border);
+  color: var(--role-indigo-ink);
+}
+
+/* Tactile animations */
+@keyframes step-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes carry-in {
+  0% {
+    opacity: 0;
+    transform: translate(-10px, 12px) scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes digit-shift-left {
+  0% {
+    transform: translateX(18px);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes digit-shift-right {
+  0% {
+    transform: translateX(-18px);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-step-pop {
+  animation: step-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-carry-in {
+  animation: carry-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shift-left {
+  animation: digit-shift-left 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shift-right {
+  animation: digit-shift-right 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-step-pop,
+  .animate-carry-in,
+  .animate-shift-left,
+  .animate-shift-right {
+    animation: none;
+  }
+}
+
+/* Remove number input spinners */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Focus rings */
+:focus-visible {
+  outline: 3px solid rgba(15, 118, 110, 0.45);
+  outline-offset: 2px;
+}

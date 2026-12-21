@@ -1,0 +1,1523 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Dices,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
+import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import {
+  compareDecimals,
+  DECIMAL_PLACES,
+  decimalsEqual,
+  generateCompareQuestion,
+  generateIdentifyDigitQuestion,
+  generateRoundQuestion,
+  generateShiftQuestion,
+  getDecimalCompareFeedback,
+  getRoundingFeedback,
+  parseDecimal,
+  roundDecimal,
+  shiftDecimalPowerOf10,
+  type DecimalPlaceKey,
+  type RoundingTarget,
+} from '../../math/decimalsPlaceValue.ts';
+import { ComparisonPlaceGrid } from './components/ComparisonPlaceGrid.tsx';
+import { PlaceValueChart } from './components/PlaceValueChart.tsx';
+import { RoundingNumberLine } from './components/RoundingNumberLine.tsx';
+
+type SubTopic = 'place-value' | 'compare' | 'round';
+type SprintTopic = 'mixed' | SubTopic;
+type SpeedKey = 'slow' | 'normal' | 'fast';
+
+const SPEED_MS: Record<SpeedKey, number> = {
+  slow: 2500,
+  normal: 1600,
+  fast: 900,
+};
+
+const DECIMAL_COLOR_KEY: ColorKeyItem[] = [
+  { label: 'Whole', swatchClass: 'role-slate' },
+  { label: 'Tenths', swatchClass: 'role-amber' },
+  { label: 'Hundredths', swatchClass: 'role-emerald' },
+  { label: 'Thousandths', swatchClass: 'role-rose' },
+  { label: 'Midpoint / Carry', swatchClass: 'role-indigo' },
+];
+
+interface DecimalsPlaceValueStudioProps {
+  params: Record<string, string>;
+  updateParams: (patch: Record<string, string | undefined>) => void;
+}
+
+interface DemoSlide {
+  id: string;
+  label: string;
+  tag: string;
+  topic: SubTopic;
+  steps: Array<{
+    narration: string;
+    shiftVal?: string;
+    shiftDir?: 'left' | 'right' | null;
+    highlightPlace?: DecimalPlaceKey | null;
+    compareA?: string;
+    compareB?: string;
+    annexZeros?: boolean;
+    activeCol?: DecimalPlaceKey | null;
+    revealRelation?: boolean;
+    roundVal?: string;
+    roundTarget?: RoundingTarget;
+    revealBounds?: boolean;
+    revealMidpoint?: boolean;
+    revealMarker?: boolean;
+    revealAnswer?: boolean;
+  }>;
+}
+
+const DEMO_PRESETS: DemoSlide[] = [
+  {
+    id: 'shift-047',
+    label: '0.47 × 10',
+    tag: 'Digit Shift',
+    topic: 'place-value',
+    steps: [
+      {
+        narration: 'Start with 0.47 on the chart: 4 tenths (0.4) and 7 hundredths (0.07).',
+        shiftVal: '0.47',
+        shiftDir: null,
+        highlightPlace: null,
+      },
+      {
+        narration: 'Notice the decimal point is anchored! When we multiply by 10, every digit grows 10 times bigger.',
+        shiftVal: '0.47',
+        shiftDir: null,
+        highlightPlace: 'tenths',
+      },
+      {
+        narration: 'Shift every digit ONE place LEFT: 4 tenths becomes 4 ones, and 7 hundredths becomes 7 tenths. Result: 4.7!',
+        shiftVal: '4.7',
+        shiftDir: 'left',
+        highlightPlace: 'ones',
+      },
+    ],
+  },
+  {
+    id: 'compare-trap',
+    label: '3.4 vs 3.38',
+    tag: 'Length Trap',
+    topic: 'compare',
+    steps: [
+      {
+        narration: 'Watch out for the length trap! Many students guess 3.38 is bigger because it has more digits.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: false,
+        activeCol: null,
+        revealRelation: false,
+      },
+      {
+        narration: 'Step 1: Line up the decimal points and annex a trailing zero so 3.4 reads as 3.40.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: true,
+        activeCol: null,
+        revealRelation: false,
+      },
+      {
+        narration: 'Step 2: Compare left to right! Ones are tied (3 = 3), so move to the Tenths column.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: true,
+        activeCol: 'ones',
+        revealRelation: false,
+      },
+      {
+        narration: 'Step 3: In Tenths, 4 > 3! That decides it right away — 3.4 > 3.38.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: true,
+        activeCol: 'tenths',
+        revealRelation: true,
+      },
+    ],
+  },
+  {
+    id: 'round-4672',
+    label: 'Round 4.672',
+    tag: 'To Tenths',
+    topic: 'round',
+    steps: [
+      {
+        narration: 'We want to round 4.672 to the nearest Tenth. First find the two tenth benchmarks it sits between.',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: false,
+        revealMarker: false,
+        revealAnswer: false,
+      },
+      {
+        narration: 'Add the midpoint halfway between 4.6 and 4.7: that is 4.65.',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: false,
+        revealAnswer: false,
+      },
+      {
+        narration: 'Plot 4.672 on the line. Notice the Hundredths decider digit is 7, which is past the midpoint!',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: false,
+      },
+      {
+        narration: 'Since 7 ≥ 5, 4.672 is closer to 4.7 — round UP to 4.7!',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: true,
+      },
+    ],
+  },
+  {
+    id: 'round-carry',
+    label: 'Round 2.96',
+    tag: 'Carry-Over 9',
+    topic: 'round',
+    steps: [
+      {
+        narration: 'Rounding a 9 can feel tricky! Between which two tenths does 2.96 lie?',
+        roundVal: '2.96',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: false,
+        revealMarker: false,
+        revealAnswer: false,
+      },
+      {
+        narration: 'One tenth above 2.9 is 3.0 (ten tenths regroup into 1 whole!). The midpoint is 2.95.',
+        roundVal: '2.96',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: false,
+      },
+      {
+        narration: 'The decider digit is 6 (≥ 5), so 2.96 rounds UP to 3.0!',
+        roundVal: '2.96',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: true,
+      },
+    ],
+  },
+];
+
+function parseInitialMode(raw?: string): StudioMode {
+  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
+  return 'explore';
+}
+
+function parseInitialTab(raw?: string): SubTopic {
+  if (raw === 'place-value' || raw === 'compare' || raw === 'round') return raw;
+  return 'place-value';
+}
+
+export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlaceValueStudioProps) {
+  const { playSound, registerKeypadHandler } = useClassroom();
+  const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
+  const [tab, setTab] = useState<SubTopic>(() => parseInitialTab(params.tab));
+
+  // ---------- MODE 1: SANDBOX / EXPLORE ----------
+  const initialN = useMemo(() => {
+    const p = parseDecimal(params.n ?? '4.376');
+    return p.valid ? p.canonical : '4.376';
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [exploreVal, setExploreVal] = useState(initialN);
+  const [exploreDraft, setExploreDraft] = useState(initialN);
+  const [exploreShiftDir, setExploreShiftDir] = useState<'left' | 'right' | null>(null);
+  const [exploreShiftMsg, setExploreShiftMsg] = useState<string | null>(null);
+  const [exploreShowBlocks, setExploreShowBlocks] = useState(true);
+  const [exploreAnimKey, setExploreAnimKey] = useState(0);
+
+  // Compare sandbox
+  const [cmpA, setCmpA] = useState('3.4');
+  const [cmpB, setCmpB] = useState('3.38');
+  const [cmpAnnex, setCmpAnnex] = useState(true);
+  const [cmpCol, setCmpCol] = useState<DecimalPlaceKey | null | undefined>(undefined);
+
+  // Round sandbox
+  const [rndVal, setRndVal] = useState('4.672');
+  const [rndDraft, setRndDraft] = useState('4.672');
+  const [rndTarget, setRndTarget] = useState<RoundingTarget>('tenths');
+  const [rndSliderErr, setRndSliderErr] = useState<string | null>(null);
+
+  const cmpResult = useMemo(() => {
+    const pa = parseDecimal(cmpA);
+    const pb = parseDecimal(cmpB);
+    return compareDecimals(pa.valid ? cmpA : '0', pb.valid ? cmpB : '0');
+  }, [cmpA, cmpB]);
+
+  const rndResult = useMemo(() => {
+    const p = parseDecimal(rndVal);
+    return roundDecimal(p.valid ? rndVal : '0', rndTarget);
+  }, [rndVal, rndTarget]);
+
+  const applyExploreShift = (shift: -2 | -1 | 1 | 2) => {
+    const res = shiftDecimalPowerOf10(exploreVal, shift);
+    if (!res.valid) {
+      playSound('nudge');
+      setExploreShiftMsg(res.error ?? 'Out of chart range.');
+      return;
+    }
+    playSound('step');
+    setExploreVal(res.result);
+    setExploreDraft(res.result);
+    setExploreShiftDir(shift > 0 ? 'left' : 'right');
+    setExploreShiftMsg(`${res.original} ${res.factorLabel} = ${res.result} (${res.directionLabel})`);
+    setExploreAnimKey((k) => k + 1);
+    updateParams({ n: res.result });
+  };
+
+  // ---------- MODE 2: STEP-THROUGH DEMO ----------
+  const [demoPresetIdx, setDemoPresetIdx] = useState(0);
+  const [demoStepIdx, setDemoStepIdx] = useState(0);
+  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
+
+  const activeDemo = DEMO_PRESETS[demoPresetIdx];
+  const activeSlide = activeDemo.steps[demoStepIdx];
+  const demoAtEnd = demoStepIdx >= activeDemo.steps.length - 1;
+
+  useEffect(() => {
+    if (mode !== 'demo' || !demoPlaying) return;
+    if (demoAtEnd) {
+      setDemoPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDemoStepIdx((p) => {
+        const next = Math.min(activeDemo.steps.length - 1, p + 1);
+        playSound(next === activeDemo.steps.length - 1 ? 'complete' : 'step');
+        return next;
+      });
+    }, SPEED_MS[demoSpeed]);
+    return () => window.clearTimeout(timer);
+  }, [mode, demoPlaying, demoAtEnd, activeDemo.steps.length, demoSpeed, playSound]);
+
+  useEffect(() => {
+    if (mode !== 'demo') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setDemoPlaying(false);
+        setDemoStepIdx((p) => Math.min(activeDemo.steps.length - 1, p + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setDemoPlaying(false);
+        setDemoStepIdx((p) => Math.max(0, p - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, activeDemo.steps.length]);
+
+  // ---------- MODE 3: GUIDED BUILDER ----------
+  const [gShiftQ, setGShiftQ] = useState(() => generateShiftQuestion());
+  const [gCmpQ, setGCmpQ] = useState(() => generateCompareQuestion());
+  const [gRndQ, setGRndQ] = useState(() => generateRoundQuestion());
+  const [gStep, setGStep] = useState(0);
+  const [gInput, setGInput] = useState('');
+  const [gFeedback, setGFeedback] = useState<{ kind: 'info' | 'error' | 'success'; text: string } | null>(null);
+  const [gSolved, setGSolved] = useState(false);
+  const guidedInputRef = useRef<HTMLInputElement | null>(null);
+
+  const resetGuidedForNext = (targetTab: SubTopic = tab) => {
+    setGStep(0);
+    setGInput('');
+    setGFeedback(null);
+    setGSolved(false);
+    if (targetTab === 'place-value') setGShiftQ((q) => generateShiftQuestion(q.key));
+    if (targetTab === 'compare') setGCmpQ((q) => generateCompareQuestion(q.key));
+    if (targetTab === 'round') setGRndQ((q) => generateRoundQuestion(q.key));
+  };
+
+  const handleGuidedCheck = useCallback(() => {
+    if (gSolved) return;
+
+    if (tab === 'place-value') {
+      if (!gInput.trim()) return;
+      if (decimalsEqual(gInput, gShiftQ.answer)) {
+        playSound('complete');
+        setGSolved(true);
+        setGFeedback({
+          kind: 'success',
+          text: `Awesome! ${gShiftQ.number} ${gShiftQ.factorLabel} = ${gShiftQ.answer}. Digits shifted ${
+            gShiftQ.shift > 0 ? `${gShiftQ.shift} place(s) LEFT` : `${Math.abs(gShiftQ.shift)} place(s) RIGHT`
+          }!`,
+        });
+      } else {
+        playSound('nudge');
+        const dir = gShiftQ.shift > 0 ? 'LEFT (number gets bigger)' : 'RIGHT (number gets smaller)';
+        setGFeedback({
+          kind: 'error',
+          text: `Not quite! For ${gShiftQ.factorLabel}, shift every digit ${Math.abs(gShiftQ.shift)} place(s) ${dir}.`,
+        });
+      }
+      return;
+    }
+
+    if (tab === 'compare') {
+      if (gStep === 0) {
+        playSound('step');
+        setGStep(1);
+        setGFeedback({
+          kind: 'info',
+          text: `Now compare left to right. Click the symbol (<, =, or >) that makes the statement true!`,
+        });
+      }
+      return;
+    }
+
+    if (tab === 'round') {
+      if (!gInput.trim()) return;
+      if (gStep === 0) {
+        // Step 0: identify decider digit
+        const d = Number.parseInt(gInput.trim(), 10);
+        if (d === gRndQ.result.deciderDigit) {
+          playSound('correct');
+          setGStep(1);
+          setGInput('');
+          setGFeedback({
+            kind: 'success',
+            text: `Correct! The ${gRndQ.result.deciderLabel} digit is ${gRndQ.result.deciderDigit}. Now round ${gRndQ.value} to the nearest ${gRndQ.result.targetLabel}.`,
+          });
+          window.setTimeout(() => guidedInputRef.current?.focus(), 40);
+        } else {
+          playSound('nudge');
+          setGFeedback({
+            kind: 'error',
+            text: `Look one place to the RIGHT of the ${gRndQ.result.targetLabel} digit — what digit is in the ${gRndQ.result.deciderLabel} place?`,
+          });
+        }
+      } else {
+        // Step 1: enter rounded decimal
+        if (decimalsEqual(gInput, gRndQ.result.roundedStr)) {
+          playSound('complete');
+          setGSolved(true);
+          setGFeedback({
+            kind: 'success',
+            text: gRndQ.result.explanation,
+          });
+        } else {
+          playSound('nudge');
+          setGFeedback({
+            kind: 'error',
+            text: getRoundingFeedback(gRndQ.result, gInput),
+          });
+        }
+      }
+    }
+  }, [tab, gSolved, gInput, gShiftQ, gStep, gRndQ, playSound]);
+
+  const handleGuidedComparePick = (choice: '<' | '=' | '>') => {
+    if (gSolved) return;
+    if (choice === gCmpQ.result.relation) {
+      playSound('complete');
+      setGSolved(true);
+      setGStep(1);
+      setGFeedback({ kind: 'success', text: gCmpQ.result.explanation });
+    } else {
+      playSound('nudge');
+      setGFeedback({ kind: 'error', text: getDecimalCompareFeedback(gCmpQ.result, choice) });
+    }
+  };
+
+  // ---------- MODE 4: SPRINT ----------
+  const [sprintTopic, setSprintTopic] = useState<SprintTopic>('mixed');
+  const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
+  const [sprintInput, setSprintInput] = useState('');
+  const [sprintStatus, setSprintStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [sprintRevealed, setSprintRevealed] = useState(false);
+
+  type SprintQuestion =
+    | { kind: 'shift'; data: ReturnType<typeof generateShiftQuestion> }
+    | { kind: 'digit'; data: ReturnType<typeof generateIdentifyDigitQuestion> }
+    | { kind: 'compare'; data: ReturnType<typeof generateCompareQuestion> }
+    | { kind: 'round'; data: ReturnType<typeof generateRoundQuestion> };
+
+  const makeSprintQuestion = useCallback((topic: SprintTopic): SprintQuestion => {
+    const chosen: SubTopic =
+      topic === 'mixed'
+        ? (['place-value', 'compare', 'round'] as SubTopic[])[Math.floor(Math.random() * 3)]
+        : topic;
+    if (chosen === 'place-value') {
+      return Math.random() < 0.5
+        ? { kind: 'shift', data: generateShiftQuestion() }
+        : { kind: 'digit', data: generateIdentifyDigitQuestion() };
+    }
+    if (chosen === 'compare') {
+      return { kind: 'compare', data: generateCompareQuestion() };
+    }
+    return { kind: 'round', data: generateRoundQuestion() };
+  }, []);
+
+  const [sprintQ, setSprintQ] = useState<SprintQuestion>(() => makeSprintQuestion('mixed'));
+
+  const nextSprintQuestion = useCallback(
+    (topic: SprintTopic = sprintTopic) => {
+      playSound('click');
+      setSprintQ(makeSprintQuestion(topic));
+      setSprintInput('');
+      setSprintStatus(null);
+      setSprintRevealed(false);
+    },
+    [sprintTopic, makeSprintQuestion, playSound]
+  );
+
+  const recordSprintOutcome = useCallback(
+    (ok: boolean, message: string, pts = 25) => {
+      if (ok) {
+        playSound('correct');
+        setSprintStats((prev) => ({
+          score: prev.score + pts,
+          streak: prev.streak + 1,
+          attempts: prev.attempts + 1,
+          correct: prev.correct + 1,
+          solved: prev.solved + 1,
+        }));
+        setSprintStatus({ kind: 'ok', text: message });
+        setSprintRevealed(true);
+      } else {
+        playSound('nudge');
+        setSprintStats((prev) => ({
+          ...prev,
+          streak: 0,
+          attempts: prev.attempts + 1,
+        }));
+        setSprintStatus({ kind: 'err', text: message });
+      }
+    },
+    [playSound]
+  );
+
+  const handleSprintSubmit = useCallback(() => {
+    if (sprintRevealed || !sprintInput.trim()) return;
+    if (sprintQ.kind === 'shift') {
+      const ok = decimalsEqual(sprintInput, sprintQ.data.answer);
+      recordSprintOutcome(
+        ok,
+        ok
+          ? `Correct! ${sprintQ.data.number} ${sprintQ.data.factorLabel} = ${sprintQ.data.answer}.`
+          : `Try shifting digits ${sprintQ.data.shift > 0 ? 'LEFT' : 'RIGHT'} by ${Math.abs(sprintQ.data.shift)} place(s).`
+      );
+    } else if (sprintQ.kind === 'digit') {
+      const ok = sprintInput.trim() === sprintQ.data.answer;
+      recordSprintOutcome(
+        ok,
+        ok
+          ? `Spot on! The ${sprintQ.data.placeLabel} digit in ${sprintQ.data.number} is ${sprintQ.data.answer}.`
+          : `Check the ${sprintQ.data.placeLabel} column on the chart.`
+      );
+    } else if (sprintQ.kind === 'round') {
+      const ok = decimalsEqual(sprintInput, sprintQ.data.result.roundedStr);
+      recordSprintOutcome(
+        ok,
+        ok ? sprintQ.data.result.explanation : getRoundingFeedback(sprintQ.data.result, sprintInput)
+      );
+    }
+  }, [sprintRevealed, sprintInput, sprintQ, recordSprintOutcome]);
+
+  // Wire On-Screen Keypad to active Guided / Sprint input
+  useEffect(() => {
+    if (mode === 'guided' && !gSolved && (tab === 'place-value' || tab === 'round')) {
+      registerKeypadHandler((key: KeypadKey) => {
+        if (key === 'ENTER') handleGuidedCheck();
+        else if (key === 'BACKSPACE') setGInput((v) => v.slice(0, -1));
+        else if (key === 'CLEAR') setGInput('');
+        else if (key === '.') setGInput((v) => (v.includes('.') ? v : v + '.'));
+        else setGInput((v) => (v.length < 7 ? v + key : v));
+      });
+      return () => registerKeypadHandler(null);
+    }
+
+    if (mode === 'sprint' && !sprintRevealed && sprintQ.kind !== 'compare') {
+      registerKeypadHandler((key: KeypadKey) => {
+        if (key === 'ENTER') handleSprintSubmit();
+        else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
+        else if (key === 'CLEAR') setSprintInput('');
+        else if (key === '.') setSprintInput((v) => (v.includes('.') ? v : v + '.'));
+        else setSprintInput((v) => (v.length < 7 ? v + key : v));
+      });
+      return () => registerKeypadHandler(null);
+    }
+
+    registerKeypadHandler(null);
+  }, [mode, gSolved, tab, sprintRevealed, sprintQ.kind, handleGuidedCheck, handleSprintSubmit, registerKeypadHandler]);
+
+  const handleModeChange = (nextMode: StudioMode) => {
+    setMode(nextMode);
+    setDemoPlaying(false);
+    updateParams({ mode: nextMode });
+  };
+
+  const handleTabChange = (nextTab: SubTopic) => {
+    playSound('click');
+    setTab(nextTab);
+    setGStep(0);
+    setGInput('');
+    setGFeedback(null);
+    setGSolved(false);
+    updateParams({ tab: nextTab });
+  };
+
+  const renderSubTopicTabs = () => (
+    <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1">
+      {[
+        { id: 'place-value' as SubTopic, label: 'Place Value & ×10 / ÷10' },
+        { id: 'compare' as SubTopic, label: 'Compare Decimals' },
+        { id: 'round' as SubTopic, label: 'Round Decimals' },
+      ].map((item) => {
+        const active = tab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => handleTabChange(item.id)}
+            className={`flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:flex-none sm:text-sm ${
+              active
+                ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+            }`}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // Slider helper for Round Sandbox (maps 0..100 integer offsets inside current benchmark interval)
+  const sliderMinScaled = useMemo(() => {
+    const step = rndTarget === 'ones' ? 1000 : rndTarget === 'tenths' ? 100 : 10;
+    const p = parseDecimal(rndVal);
+    return Math.floor((p.valid ? p.scaledThousandths : 0) / step) * step;
+  }, [rndTarget, rndVal]);
+
+  const sliderStepSize = rndTarget === 'ones' ? 100 : rndTarget === 'tenths' ? 10 : 1;
+  const sliderSpan = rndTarget === 'ones' ? 1000 : rndTarget === 'tenths' ? 100 : 10;
+
+  return (
+    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+      <ModeSwitcher mode={mode} onChange={handleModeChange} colorKey={DECIMAL_COLOR_KEY} />
+
+      <section className="studio-card rounded-3xl p-4 sm:p-5">
+        {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
+        {mode === 'explore' && (
+          <div>
+            {renderSubTopicTabs()}
+
+            {tab === 'place-value' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                      Number:
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={exploreDraft}
+                      onChange={(e) => setExploreDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const p = parseDecimal(exploreDraft);
+                          if (!p.valid) {
+                            setExploreShiftMsg(p.error ?? 'Enter a valid decimal.');
+                          } else {
+                            setExploreVal(p.canonical);
+                            setExploreShiftDir(null);
+                            setExploreShiftMsg(null);
+                            updateParams({ n: p.canonical });
+                          }
+                        }
+                      }}
+                      aria-label="Decimal number to explore"
+                      className="tabular-nums w-28 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-center text-sm font-black"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const p = parseDecimal(exploreDraft);
+                        if (!p.valid) {
+                          playSound('nudge');
+                          setExploreShiftMsg(p.error ?? 'Enter a valid decimal.');
+                          return;
+                        }
+                        playSound('click');
+                        setExploreVal(p.canonical);
+                        setExploreShiftDir(null);
+                        setExploreShiftMsg(null);
+                        updateParams({ n: p.canonical });
+                      }}
+                      className="rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                    >
+                      Show
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => applyExploreShift(-2)}
+                      className="rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
+                    >
+                      ÷ 100
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyExploreShift(-1)}
+                      className="rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
+                    >
+                      ÷ 10
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyExploreShift(1)}
+                      className="rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
+                    >
+                      × 10
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyExploreShift(2)}
+                      className="rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
+                    >
+                      × 100
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExploreShowBlocks((v) => !v)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                        exploreShowBlocks
+                          ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
+                      }`}
+                    >
+                      Blocks
+                    </button>
+                  </div>
+                </div>
+
+                {exploreShiftMsg && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-bold text-indigo-900">
+                    {exploreShiftMsg}
+                  </div>
+                )}
+
+                <PlaceValueChart
+                  value={exploreVal}
+                  shiftDirection={exploreShiftDir}
+                  showBlocks={exploreShowBlocks}
+                  animationKey={exploreAnimKey}
+                />
+              </div>
+            )}
+
+            {tab === 'compare' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold uppercase text-[var(--ink-soft)]">A:</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={cmpA}
+                      onChange={(e) => setCmpA(e.target.value)}
+                      aria-label="First decimal to compare"
+                      className="tabular-nums w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
+                    />
+                    <span className="text-xs font-extrabold text-[var(--ink-soft)]">vs</span>
+                    <span className="text-xs font-extrabold uppercase text-[var(--ink-soft)]">B:</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={cmpB}
+                      onChange={(e) => setCmpB(e.target.value)}
+                      aria-label="Second decimal to compare"
+                      className="tabular-nums w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setCmpAnnex((v) => !v)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                        cmpAnnex
+                          ? 'border-indigo-400 bg-indigo-100 text-indigo-950'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
+                      }`}
+                    >
+                      Annex Trailing Zeros
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = generateCompareQuestion();
+                        setCmpA(next.a);
+                        setCmpB(next.b);
+                        setCmpCol(undefined);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-strip)]"
+                    >
+                      <Dices className="h-3.5 w-3.5 text-indigo-600" />
+                      Random Pair
+                    </button>
+                  </div>
+                </div>
+
+                <ComparisonPlaceGrid
+                  result={cmpResult}
+                  annexZeros={cmpAnnex}
+                  activeColumnPlace={cmpCol}
+                  onSelectPlace={(p) => setCmpCol((prev) => (prev === p ? undefined : p))}
+                />
+              </div>
+            )}
+
+            {tab === 'round' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold uppercase text-[var(--ink-soft)]">Number:</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={rndDraft}
+                      onChange={(e) => setRndDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const p = parseDecimal(rndDraft);
+                          if (!p.valid) {
+                            setRndSliderErr(p.error ?? 'Invalid decimal');
+                          } else {
+                            setRndVal(p.rawNormalized);
+                            setRndSliderErr(null);
+                          }
+                        }
+                      }}
+                      aria-label="Number to round"
+                      className="tabular-nums w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const p = parseDecimal(rndDraft);
+                        if (!p.valid) {
+                          setRndSliderErr(p.error ?? 'Invalid decimal');
+                          return;
+                        }
+                        playSound('click');
+                        setRndVal(p.rawNormalized);
+                        setRndSliderErr(null);
+                      }}
+                      className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                    >
+                      Plot
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-bold">
+                    {(['ones', 'tenths', 'hundredths'] as RoundingTarget[]).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          setRndTarget(t);
+                        }}
+                        className={`rounded-lg px-2.5 py-1 capitalize ${
+                          rndTarget === t ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
+                        }`}
+                      >
+                        Nearest {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {rndSliderErr && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+                    {rndSliderErr}
+                  </div>
+                )}
+
+                <RoundingNumberLine result={rndResult} />
+
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-4 py-3">
+                  <div className="mb-1 flex items-center justify-between text-xs font-bold text-[var(--ink-muted)]">
+                    <span>Slide marker along the number line:</span>
+                    <span className="tabular-nums font-black text-teal-800">{rndResult.input}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={sliderMinScaled}
+                    max={sliderMinScaled + sliderSpan}
+                    step={sliderStepSize}
+                    value={parseDecimal(rndVal).valid ? parseDecimal(rndVal).scaledThousandths : sliderMinScaled}
+                    onChange={(e) => {
+                      const scaled = Number(e.target.value);
+                      const places = rndTarget === 'ones' ? 1 : rndTarget === 'tenths' ? 2 : 3;
+                      const whole = Math.floor(scaled / 1000);
+                      const frac = String(scaled % 1000).padStart(3, '0').slice(0, places);
+                      const nextStr = `${whole}.${frac}`;
+                      setRndVal(nextStr);
+                      setRndDraft(nextStr);
+                    }}
+                    aria-label="Slide value along rounding number line"
+                    className="w-full accent-teal-700"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== MODE 2: STEP-THROUGH DEMO ==================== */}
+        {mode === 'demo' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                Worked Examples:
+              </span>
+              {DEMO_PRESETS.map((preset, idx) => {
+                const active = idx === demoPresetIdx;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      setDemoPlaying(false);
+                      setDemoPresetIdx(idx);
+                      setDemoStepIdx(0);
+                    }}
+                    className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white'
+                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                    }`}
+                  >
+                    {preset.label}{' '}
+                    <span className={`text-[10px] ${active ? 'text-teal-100' : 'text-[var(--ink-soft)]'}`}>
+                      ({preset.tag})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={demoStepIdx === 0}
+                  onClick={() => {
+                    setDemoPlaying(false);
+                    setDemoStepIdx((p) => Math.max(0, p - 1));
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={demoAtEnd}
+                  onClick={() => {
+                    setDemoPlaying(false);
+                    setDemoStepIdx((p) => Math.min(activeDemo.steps.length - 1, p + 1));
+                    playSound('step');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
+                >
+                  Next Step
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (demoAtEnd) setDemoStepIdx(0);
+                    setDemoPlaying((p) => !p);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                    demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
+                  }`}
+                >
+                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDemoPlaying(false);
+                    setDemoStepIdx(0);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="flex rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
+                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setDemoSpeed(s)}
+                      className={`rounded-md px-2 py-0.5 capitalize ${
+                        demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                  Step {demoStepIdx + 1} / {activeDemo.steps.length}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
+              {activeSlide.narration}
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+              {activeDemo.topic === 'place-value' && activeSlide.shiftVal && (
+                <PlaceValueChart
+                  value={activeSlide.shiftVal}
+                  shiftDirection={activeSlide.shiftDir ?? null}
+                  highlightPlace={activeSlide.highlightPlace ?? null}
+                  animationKey={`${activeDemo.id}-${demoStepIdx}`}
+                />
+              )}
+
+              {activeDemo.topic === 'compare' && activeSlide.compareA && activeSlide.compareB && (
+                <ComparisonPlaceGrid
+                  result={compareDecimals(activeSlide.compareA, activeSlide.compareB)}
+                  annexZeros={Boolean(activeSlide.annexZeros)}
+                  activeColumnPlace={activeSlide.activeCol ?? null}
+                  revealRelation={Boolean(activeSlide.revealRelation)}
+                />
+              )}
+
+              {activeDemo.topic === 'round' && activeSlide.roundVal && activeSlide.roundTarget && (
+                <RoundingNumberLine
+                  result={roundDecimal(activeSlide.roundVal, activeSlide.roundTarget)}
+                  revealBounds={activeSlide.revealBounds}
+                  revealMidpoint={activeSlide.revealMidpoint}
+                  revealMarker={activeSlide.revealMarker}
+                  revealAnswer={activeSlide.revealAnswer}
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== MODE 3: GUIDED BUILDER ==================== */}
+        {mode === 'guided' && (
+          <div>
+            {renderSubTopicTabs()}
+
+            {tab === 'place-value' && (
+              <div className="space-y-4">
+                <PlaceValueChart value={gShiftQ.number} showBlocks={false} showForms={false} />
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="text-base font-extrabold text-[var(--ink)]">
+                        What is <span className="tabular-nums text-teal-800">{gShiftQ.number} {gShiftQ.factorLabel}</span>?
+                      </div>
+                      <div className="text-xs font-medium text-[var(--ink-muted)]">
+                        Tip: Each ×10 shifts digits 1 place LEFT; each ÷10 shifts digits 1 place RIGHT.
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!gSolved ? (
+                        <>
+                          <input
+                            ref={guidedInputRef}
+                            type="text"
+                            inputMode="decimal"
+                            value={gInput}
+                            onChange={(e) => setGInput(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleGuidedCheck()}
+                            placeholder="Answer"
+                            className="tabular-nums h-11 w-28 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleGuidedCheck}
+                            className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800"
+                          >
+                            Check
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGSolved(true);
+                              setGFeedback({
+                                kind: 'info',
+                                text: `Solution: ${gShiftQ.number} ${gShiftQ.factorLabel} = ${gShiftQ.answer}.`,
+                              });
+                            }}
+                            className="rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)]"
+                          >
+                            Show Step
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => resetGuidedForNext('place-value')}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                        >
+                          <Dices className="h-4 w-4" />
+                          Next Problem
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {gFeedback && (
+                    <div
+                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                        gFeedback.kind === 'error'
+                          ? 'border-rose-300 bg-rose-50 text-rose-900'
+                          : gFeedback.kind === 'success'
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                            : 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                      }`}
+                    >
+                      {gFeedback.text}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === 'compare' && (
+              <div className="space-y-4">
+                <ComparisonPlaceGrid
+                  result={gCmpQ.result}
+                  annexZeros={gStep >= 1 || gSolved}
+                  revealRelation={gSolved}
+                />
+
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="text-base font-extrabold text-[var(--ink)]">
+                        Compare <span className="tabular-nums">{gCmpQ.a}</span> and{' '}
+                        <span className="tabular-nums">{gCmpQ.b}</span>
+                      </div>
+                      <div className="text-xs font-medium text-[var(--ink-muted)]">
+                        {gStep === 0
+                          ? 'Step 1: Click Annex Zeros to line up decimal places, or pick <, =, > when ready.'
+                          : 'Step 2: Choose the symbol that compares the first differing place value!'}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!gSolved && gStep === 0 && (
+                        <button
+                          type="button"
+                          onClick={handleGuidedCheck}
+                          className="rounded-xl border border-indigo-300 bg-indigo-100 px-3 py-2 text-xs font-extrabold text-indigo-950"
+                        >
+                          Annex Zeros
+                        </button>
+                      )}
+                      {!gSolved ? (
+                        (['<', '=', '>'] as const).map((sym) => (
+                          <button
+                            key={sym}
+                            type="button"
+                            onClick={() => handleGuidedComparePick(sym)}
+                            className="h-11 w-12 rounded-xl border-2 border-teal-600 bg-white text-xl font-black text-teal-900 transition hover:bg-teal-50"
+                          >
+                            {sym}
+                          </button>
+                        ))
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => resetGuidedForNext('compare')}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                        >
+                          <Dices className="h-4 w-4" />
+                          Next Pair
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {gFeedback && (
+                    <div
+                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                        gFeedback.kind === 'error'
+                          ? 'border-rose-300 bg-rose-50 text-rose-900'
+                          : gFeedback.kind === 'success'
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                            : 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                      }`}
+                    >
+                      {gFeedback.text}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === 'round' && (
+              <div className="space-y-4">
+                <RoundingNumberLine
+                  result={gRndQ.result}
+                  revealBounds={true}
+                  revealMidpoint={gStep >= 1 || gSolved}
+                  revealMarker={gStep >= 1 || gSolved}
+                  revealAnswer={gSolved}
+                />
+
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="text-base font-extrabold text-[var(--ink)]">
+                        {gStep === 0
+                          ? `Step 1: What is the decider (${gRndQ.result.deciderLabel}) digit in ${gRndQ.value}?`
+                          : `Step 2: Round ${gRndQ.value} to the nearest ${gRndQ.result.targetLabel}.`}
+                      </div>
+                      <div className="text-xs font-medium text-[var(--ink-muted)]">
+                        {gStep === 0
+                          ? `The decider is the digit immediately to the right of the ${gRndQ.result.targetLabel} place.`
+                          : `Check whether ${gRndQ.value} is below or at/above the midpoint ${gRndQ.result.midpoint}.`}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!gSolved ? (
+                        <>
+                          <input
+                            ref={guidedInputRef}
+                            type="text"
+                            inputMode="decimal"
+                            value={gInput}
+                            onChange={(e) => setGInput(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleGuidedCheck()}
+                            placeholder={gStep === 0 ? 'Digit' : 'Rounded'}
+                            className="tabular-nums h-11 w-24 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleGuidedCheck}
+                            className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                          >
+                            Check
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (gStep === 0) {
+                                setGStep(1);
+                                setGFeedback({
+                                  kind: 'info',
+                                  text: `The ${gRndQ.result.deciderLabel} digit is ${gRndQ.result.deciderDigit}. Now enter the rounded value.`,
+                                });
+                              } else {
+                                setGSolved(true);
+                                setGFeedback({ kind: 'info', text: gRndQ.result.explanation });
+                              }
+                            }}
+                            className="rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)]"
+                          >
+                            Show Step
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => resetGuidedForNext('round')}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                        >
+                          <Dices className="h-4 w-4" />
+                          Next Problem
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {gFeedback && (
+                    <div
+                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                        gFeedback.kind === 'error'
+                          ? 'border-rose-300 bg-rose-50 text-rose-900'
+                          : gFeedback.kind === 'success'
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                            : 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                      }`}
+                    >
+                      {gFeedback.text}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== MODE 4: SPRINT ==================== */}
+        {mode === 'sprint' && (
+          <div className="space-y-4">
+            <SprintScoreboard
+              stats={sprintStats}
+              onReset={() => {
+                playSound('click');
+                setSprintStats(INITIAL_SPRINT_STATS);
+              }}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-bold">
+                {(
+                  [
+                    { id: 'mixed', label: 'Mixed' },
+                    { id: 'place-value', label: 'Place Value' },
+                    { id: 'compare', label: 'Compare' },
+                    { id: 'round', label: 'Round' },
+                  ] as Array<{ id: SprintTopic; label: string }>
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSprintTopic(item.id);
+                      nextSprintQuestion(item.id);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 ${
+                      sprintTopic === item.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => nextSprintQuestion()}
+                className="rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-900"
+              >
+                New Question
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+              {sprintQ.kind === 'shift' && (
+                <div className="space-y-4 text-center">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+                    Powers of 10 Shift
+                  </div>
+                  <div className="tabular-nums text-3xl font-black text-[var(--ink)] sm:text-4xl">
+                    {sprintQ.data.number} {sprintQ.data.factorLabel} = ?
+                  </div>
+                  {!sprintRevealed && (
+                    <div className="flex items-center justify-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={sprintInput}
+                        onChange={(e) => setSprintInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSprintSubmit()}
+                        placeholder="Answer"
+                        autoFocus
+                        className="tabular-nums h-12 w-32 rounded-xl border-2 border-teal-600 bg-white text-center text-xl font-black"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSprintSubmit}
+                        className="h-12 rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white"
+                      >
+                        Check
+                      </button>
+                    </div>
+                  )}
+                  {sprintRevealed && (
+                    <PlaceValueChart value={sprintQ.data.answer} showBlocks={false} showForms={false} />
+                  )}
+                </div>
+              )}
+
+              {sprintQ.kind === 'digit' && (
+                <div className="space-y-4 text-center">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                    Identify Place Value Digit
+                  </div>
+                  <div className="text-xl font-black text-[var(--ink)] sm:text-2xl">
+                    Which digit is in the{' '}
+                    <span className="rounded-lg bg-indigo-100 px-2 py-0.5 text-indigo-900">
+                      {sprintQ.data.placeLabel}
+                    </span>{' '}
+                    place of <span className="tabular-nums">{sprintQ.data.number}</span>?
+                  </div>
+                  <PlaceValueChart
+                    value={sprintQ.data.number}
+                    highlightPlace={sprintRevealed ? sprintQ.data.place : null}
+                    showBlocks={false}
+                    showForms={false}
+                  />
+                  {!sprintRevealed && (
+                    <div className="flex items-center justify-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={sprintInput}
+                        onChange={(e) => setSprintInput(e.target.value.replace(/[^\d]/g, ''))}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSprintSubmit()}
+                        placeholder="0–9"
+                        autoFocus
+                        className="tabular-nums h-12 w-20 rounded-xl border-2 border-teal-600 bg-white text-center text-xl font-black"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSprintSubmit}
+                        className="h-12 rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white"
+                      >
+                        Check
+                      </button>
+                    </div>
+                  )}
+                  <div className="text-[11px] font-semibold text-[var(--ink-soft)]">
+                    Tip: {DECIMAL_PLACES.map((p) => p.shortLabel).join(' · ')}
+                  </div>
+                </div>
+              )}
+
+              {sprintQ.kind === 'compare' && (
+                <div className="space-y-4">
+                  <ComparisonPlaceGrid
+                    result={sprintQ.data.result}
+                    annexZeros={sprintRevealed}
+                    revealRelation={sprintRevealed}
+                  />
+                  {!sprintRevealed && (
+                    <div className="flex items-center justify-center gap-3">
+                      {(['<', '=', '>'] as const).map((sym) => (
+                        <button
+                          key={sym}
+                          type="button"
+                          onClick={() => {
+                            const ok = sym === sprintQ.data.result.relation;
+                            recordSprintOutcome(
+                              ok,
+                              ok
+                                ? sprintQ.data.result.explanation
+                                : getDecimalCompareFeedback(sprintQ.data.result, sym)
+                            );
+                          }}
+                          className="h-14 w-16 rounded-2xl border-2 border-teal-600 bg-white text-2xl font-black text-teal-900 shadow-xs transition hover:bg-teal-50"
+                        >
+                          {sym}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {sprintQ.kind === 'round' && (
+                <div className="space-y-4 text-center">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+                    Round Decimal
+                  </div>
+                  <div className="text-2xl font-black text-[var(--ink)] sm:text-3xl">
+                    Round <span className="tabular-nums text-teal-800">{sprintQ.data.value}</span> to the nearest{' '}
+                    <span className="underline decoration-amber-400 decoration-4">{sprintQ.data.result.targetLabel}</span>
+                  </div>
+                  {!sprintRevealed ? (
+                    <div className="flex items-center justify-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={sprintInput}
+                        onChange={(e) => setSprintInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSprintSubmit()}
+                        placeholder="Rounded"
+                        autoFocus
+                        className="tabular-nums h-12 w-32 rounded-xl border-2 border-teal-600 bg-white text-center text-xl font-black"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSprintSubmit}
+                        className="h-12 rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white"
+                      >
+                        Check
+                      </button>
+                    </div>
+                  ) : (
+                    <RoundingNumberLine result={sprintQ.data.result} />
+                  )}
+                </div>
+              )}
+
+              {sprintStatus && (
+                <div
+                  className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                    sprintStatus.kind === 'ok'
+                      ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+                      : 'border-rose-300 bg-rose-50 text-rose-900'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {sprintStatus.kind === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
+                    {sprintStatus.text}
+                  </span>
+                  {sprintRevealed && (
+                    <button
+                      type="button"
+                      onClick={() => nextSprintQuestion()}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Next Question
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
