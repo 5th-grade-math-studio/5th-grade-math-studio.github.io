@@ -174,3 +174,22 @@ export function generateRandomPoint(exclude?: CoordPoint): CoordPoint {
   }
   return { x: 4, y: 7 };
 }
+
+export function getPatternNextPoint(pattern: PatternPreset): {
+  given: CoordPoint[];
+  target: CoordPoint;
+} {
+  const given = pattern.points.slice(0, pattern.points.length - 1);
+  const target = pattern.points[pattern.points.length - 1];
+  return { given, target };
+}
+
+export function getPatternFeedback(pattern: PatternPreset, expected: CoordPoint, guess: CoordPoint): string {
+  if (guess.x === expected.x && guess.y === expected.y) {
+    return `Exact! ${formatPair(expected)} follows "${pattern.label}".`;
+  }
+  if (expected.x !== expected.y && guess.x === expected.y && guess.y === expected.x) {
+    return `Oops — you swapped x and y! Apply "${pattern.ruleXLabel}" for x (${expected.x}) and "${pattern.ruleYLabel}" for y (${expected.y}).`;
+  }
+  return `Check both rules on the previous row: x (${pattern.ruleXLabel}) → ${expected.x}, y (${pattern.ruleYLabel}) → ${expected.y}.`;
+}

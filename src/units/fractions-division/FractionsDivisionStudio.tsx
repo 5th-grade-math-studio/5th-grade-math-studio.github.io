@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Lightbulb, Pause, Play, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { fractionsEqual } from '../../math/fractions.ts';
 import {
@@ -44,9 +47,15 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<SubTab>(params.tab === 'whole-frac' ? 'whole-frac' : 'fair-share');
 
-  // Fair share state
-  const [a, setA] = useState(3);
-  const [b, setB] = useState(4);
+  // Fair share state (synced to URL hash for Copy Link)
+  const [a, setA] = useState(() => {
+    const n = Number.parseInt(params.a ?? '', 10);
+    return Number.isInteger(n) && n >= 1 && n <= 6 ? n : 3;
+  });
+  const [b, setB] = useState(() => {
+    const n = Number.parseInt(params.b ?? '', 10);
+    return Number.isInteger(n) && n >= 2 && n <= 8 ? n : 4;
+  });
   const [showSlices, setShowSlices] = useState(true);
   const [highlightOne, setHighlightOne] = useState(true);
 
@@ -136,6 +145,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
       const next = generateFairShareProblem(`${a}/${b}`);
       setA(next.a);
       setB(next.b);
+      updateParams({ a: String(next.a), b: String(next.b) });
     } else {
       const next = generateWholeFracProblem(`${wfW}x${wfN}/${wfD}`);
       setWfW(next.w);
@@ -173,7 +183,11 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
           : demoStep === 1
             ? `Slice each sandwich into ${b} equal pieces (so each piece is 1/${b}).`
             : fsSol.narration
-        : wfSol.narration
+        : demoStep === 0
+          ? `Start with ${wfW} equal groups of ${wfN}/${wfD}. Click Next to multiply.`
+          : demoStep === 1
+            ? `Multiply whole × numerator (${wfW} × ${wfN} = ${wfW * wfN}) and keep the denominator ${wfD}.`
+            : wfSol.narration
       : null;
 
   const guidedPrompt =
@@ -236,6 +250,25 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
       >
         Check
       </button>
+      {!isSprint && (
+        <button
+          type="button"
+          onClick={() => {
+            playSound('click');
+            setGFeedback({
+              kind: 'info',
+              text:
+                tab === 'fair-share'
+                  ? `Hint: ${a} shared among ${b} puts ${a} on TOP (numerator) and ${b} on BOTTOM (denominator).`
+                  : `Hint: Multiply ${wfW} × ${wfN} for the top number and keep ${wfD} on the bottom!`,
+            });
+          }}
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
+        >
+          <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
+          Hint
+        </button>
+      )}
     </div>
   );
 
@@ -287,6 +320,26 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
           ))}
         </div>
 
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Fractions as Quotients"
+            steps={[
+              { label: 'Spot the Division', detail: 'a ÷ b always becomes the fraction a/b (top ÷ bottom).', roleClass: 'role-slate' },
+              { label: 'Slice Equally', detail: 'Cut every whole bar into b equal pieces so 1 person gets a pieces.', roleClass: 'role-amber' },
+              { label: 'Simplify or Regroup', detail: 'Write improper fractions as mixed numbers when numerator > denominator.', roleClass: 'role-emerald' },
+            ]}
+            commonMistake="Don't flip the fraction! The number being shared (dividend) always goes on TOP."
+          />
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem(
+              tab === 'fair-share'
+                ? { kind: 'fractions-division', sub: 'fair-share', a, b }
+                : { kind: 'fractions-division', sub: 'whole-frac', w: wfW, n: wfN, d: wfD }
+            )}
+          />
+        </div>
+
         {mode === 'sprint' && (
           <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />
         )}
@@ -306,6 +359,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                       setDemoStep(0);
                       setGFeedback(null);
                       setGSolved(false);
+                      updateParams({ a: String(p.a), b: String(p.b) });
                     }}
                     className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
                       a === p.a && b === p.b ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
@@ -349,14 +403,14 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                       <span>Sandwiches (a)</span>
                       <span className="tabular-nums text-teal-800">{a}</span>
                     </div>
-                    <input type="range" min={1} max={6} value={a} onChange={(e) => setA(Number(e.target.value))} className="w-full accent-teal-700" />
+                    <input type="range" min={1} max={6} value={a} onChange={(e) => { const v = Number(e.target.value); setA(v); updateParams({ a: String(v) }); }} className="w-full accent-teal-700" />
                   </div>
                   <div>
                     <div className="mb-1 flex justify-between text-xs font-extrabold">
                       <span>People sharing (b)</span>
                       <span className="tabular-nums text-amber-800">{b}</span>
                     </div>
-                    <input type="range" min={2} max={8} value={b} onChange={(e) => setB(Number(e.target.value))} className="w-full accent-amber-500" />
+                    <input type="range" min={2} max={8} value={b} onChange={(e) => { const v = Number(e.target.value); setB(v); updateParams({ b: String(v) }); }} className="w-full accent-amber-500" />
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -484,7 +538,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                 className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
                   gFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
-                    : 'border-rose-300 bg-rose-50 text-rose-900'
+                    : gFeedback.kind === 'info'
+                      ? 'border-amber-300 bg-amber-50 text-amber-950'
+                      : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 <span>

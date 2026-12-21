@@ -1,19 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Dices, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Lightbulb, Pause, Play, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildPowersOfTenWorksheet } from './worksheet.ts';
 import {
   exactNumericStringsEqual,
+  generateRandomMetricProblem,
+  generateRandomPowerShift,
+  getMetricFeedback,
+  getPowerOfTenInfo,
   getPowerShiftFeedback,
   METRIC_PRESETS,
   POWER_SHIFT_PRESETS,
   shiftByPowerOfTen,
 } from '../../math/powersOfTen.ts';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { ExponentShiftBoard } from './components/ExponentShiftBoard.tsx';
 import { MetricLadderSvg } from './components/MetricLadderSvg.tsx';
 
@@ -53,20 +60,37 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
   const metricPreset = METRIC_PRESETS[metricIdx];
 
   const shiftSol = useMemo(() => shiftByPowerOfTen(numVal, op, exp), [numVal, op, exp]);
+  const expInfo = useMemo(() => getPowerOfTenInfo(exp), [exp]);
 
-  // Demo / Guided / Sprint state
+  // Demo (0..3 steps with Auto-Play) / Guided / Sprint state
   const [demoStep, setDemoStep] = useState(0);
+  const [demoPlaying, setDemoPlaying] = useState(false);
   const [ansInput, setAnsInput] = useState('');
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [solved, setSolved] = useState(false);
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
-  const [presetIdx, setPresetIdx] = useState(0);
 
   const resetFeedback = () => {
     setAnsInput('');
     setFeedback(null);
     setSolved(false);
   };
+
+  useEffect(() => {
+    if (mode !== 'demo' || !demoPlaying) return;
+    if (demoStep >= 3) {
+      setDemoPlaying(false);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setDemoStep((p) => {
+        const next = Math.min(3, p + 1);
+        playSound(next === 3 ? 'complete' : 'step');
+        return next;
+      });
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [mode, demoPlaying, demoStep, playSound]);
 
   const handleCheck = useCallback(() => {
     if (solved || !ansInput.trim()) return;
@@ -85,7 +109,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     } else {
       const ok = exactNumericStringsEqual(ansInput, metricPreset.result);
       playSound(ok ? 'correct' : 'nudge');
-      setFeedback({ kind: ok ? 'ok' : 'err', text: ok ? metricPreset.explanation : `Use ${metricPreset.op === 'mul' ? '×' : '÷'} 10^${metricPreset.exponent} and shift the decimal ${metricPreset.exponent} place(s)!` });
+      setFeedback({ kind: ok ? 'ok' : 'err', text: ok ? metricPreset.explanation : getMetricFeedback(metricPreset, ansInput) });
       if (ok) {
         setSolved(true);
         if (mode === 'sprint') {
@@ -97,19 +121,19 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     }
   }, [solved, ansInput, tab, shiftSol, metricPreset, mode, playSound]);
 
-  const nextPreset = () => {
+  const nextProblem = () => {
     playSound('click');
     resetFeedback();
     if (tab === 'exponents') {
-      const nextIdx = (presetIdx + 1) % POWER_SHIFT_PRESETS.length;
-      const p = POWER_SHIFT_PRESETS[nextIdx];
-      setPresetIdx(nextIdx);
+      const p = generateRandomPowerShift(`${numVal}-${op}-${exp}`);
       setNumVal(p.input);
       setNumDraft(p.input);
       setOp(p.op);
       setExp(p.exp);
     } else {
-      setMetricIdx((i) => (i + 1) % METRIC_PRESETS.length);
+      const next = generateRandomMetricProblem(metricPreset.id);
+      const idx = METRIC_PRESETS.findIndex((m) => m.id === next.id);
+      setMetricIdx(idx >= 0 ? idx : (metricIdx + 1) % METRIC_PRESETS.length);
     }
   };
 
@@ -127,17 +151,24 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     registerKeypadHandler(null);
   }, [mode, solved, handleCheck, registerKeypadHandler]);
 
-  // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
-  const feedbackSpeech = (mode === 'guided' || mode === 'sprint') ? (feedback?.text ?? null) : null;
+  const feedbackSpeech = mode === 'guided' || mode === 'sprint' ? (feedback?.text ?? null) : null;
   const demoNarration =
     mode === 'demo'
       ? tab === 'exponents'
         ? demoStep === 0
-          ? `Ready to shift ${shiftSol.input} ${shiftSol.op === 'mul' ? '×' : '÷'} ${shiftSol.powerSymbol}. Click Reveal to see digits shift.`
-          : shiftSol.narration
+          ? `Start with ${shiftSol.input} ${shiftSol.op === 'mul' ? '×' : '÷'} ${shiftSol.powerSymbol}. Click Next to expand the exponent.`
+          : demoStep === 1
+            ? `${shiftSol.powerSymbol} = ${expInfo.expanded} = ${expInfo.valueStr}. Notice there are ${exp} zeros!`
+            : demoStep === 2
+              ? `Since we ${shiftSol.op === 'mul' ? 'multiply (make BIGGER)' : 'divide (make SMALLER)'}, ${shiftSol.directionLabel.toLowerCase()}.`
+              : shiftSol.narration
         : demoStep === 0
-          ? `Convert ${metricPreset.value} ${metricPreset.fromUnit} to ${metricPreset.toUnit}. Click Reveal to see the conversion.`
-          : metricPreset.explanation
+          ? `Convert ${metricPreset.value} ${metricPreset.fromUnit} to ${metricPreset.toUnit}. Click Next to find the power of 10.`
+          : demoStep === 1
+            ? `Check the metric ladder: ${metricPreset.fromUnit} to ${metricPreset.toUnit} is ${metricPreset.exponent} step(s) — 10^${metricPreset.exponent}.`
+            : demoStep === 2
+              ? `${metricPreset.op === 'mul' ? 'Larger → smaller means multiply (shift LEFT)' : 'Smaller → larger means divide (shift RIGHT)'} ${metricPreset.exponent} place(s).`
+              : metricPreset.explanation
       : null;
   const guidedPrompt =
     mode === 'guided' || mode === 'sprint'
@@ -161,12 +192,38 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     };
   }, [setActiveSpeechText]);
 
+  const storyProblem = useMemo(
+    () =>
+      buildWordProblem(
+        tab === 'exponents'
+          ? {
+              kind: 'powers-of-ten',
+              sub: 'exponents',
+              input: shiftSol.input,
+              op: shiftSol.op,
+              exp: shiftSol.exponent,
+              powerSymbol: shiftSol.powerSymbol,
+            }
+          : {
+              kind: 'powers-of-ten',
+              sub: 'metric',
+              value: metricPreset.value,
+              fromUnit: metricPreset.fromUnit,
+              toUnit: metricPreset.toUnit,
+              op: metricPreset.op,
+              exp: metricPreset.exponent,
+            }
+      ),
+    [tab, shiftSol, metricPreset]
+  );
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
           setMode(m);
+          setDemoPlaying(false);
           setDemoStep(0);
           resetFeedback();
           updateParams({ mode: m });
@@ -189,6 +246,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
               onClick={() => {
                 playSound('click');
                 setTab(item.id);
+                setDemoPlaying(false);
                 setDemoStep(0);
                 resetFeedback();
                 updateParams({ tab: item.id });
@@ -202,6 +260,19 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
           ))}
         </div>
 
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Powers of 10 Shift Rule"
+            steps={[
+              { label: 'Count the Exponent', detail: '10³ = 10 × 10 × 10 = 1,000 (3 zeros = 3 shifts).', roleClass: 'role-slate' },
+              { label: 'Pick Direction', detail: 'Multiply = shift digits LEFT (bigger). Divide = shift RIGHT (smaller).', roleClass: 'role-amber' },
+              { label: 'Fill Empty Spots', detail: 'Drop in 0 placeholders whenever digits slide past the decimal.', roleClass: 'role-emerald' },
+            ]}
+            commonMistake="10³ is NOT 10 × 3 = 30 — it is 10 multiplied by itself 3 times (1,000)!"
+          />
+          <StoryContextCard problem={storyProblem} className="mb-3" />
+        </div>
+
         {mode === 'sprint' && (
           <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />
         )}
@@ -210,16 +281,16 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
           <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Presets:</span>
           {tab === 'exponents'
-            ? POWER_SHIFT_PRESETS.map((p, i) => (
+            ? POWER_SHIFT_PRESETS.map((p) => (
                 <button
                   key={p.label}
                   type="button"
                   onClick={() => {
-                    setPresetIdx(i);
                     setNumVal(p.input);
                     setNumDraft(p.input);
                     setOp(p.op);
                     setExp(p.exp);
+                    setDemoPlaying(false);
                     setDemoStep(0);
                     resetFeedback();
                   }}
@@ -236,6 +307,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                   type="button"
                   onClick={() => {
                     setMetricIdx(i);
+                    setDemoPlaying(false);
                     setDemoStep(0);
                     resetFeedback();
                   }}
@@ -248,8 +320,8 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
               ))}
         </div>
 
-        {/* Explore controls for exponents */}
-        {mode === 'explore' && tab === 'exponents' && (
+        {/* Custom Controls for exponents (Explore, Demo, & Guided) */}
+        {(mode === 'explore' || mode === 'demo' || mode === 'guided') && tab === 'exponents' && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3">
             <div className="flex items-center gap-1.5">
               <input
@@ -257,36 +329,53 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                 inputMode="decimal"
                 value={numDraft}
                 onChange={(e) => setNumDraft(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && setNumVal(numDraft)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setNumVal(numDraft);
+                    setDemoStep(0);
+                    resetFeedback();
+                  }
+                }}
                 aria-label="Decimal value"
                 className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black"
               />
-              <button type="button" onClick={() => setNumVal(numDraft)} className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white">Show</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNumVal(numDraft);
+                  setDemoStep(0);
+                  resetFeedback();
+                }}
+                className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white"
+              >
+                Show
+              </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
-                <button type="button" onClick={() => setOp('mul')} className={`min-h-[34px] rounded-lg px-2.5 ${op === 'mul' ? 'bg-amber-500 text-white' : ''}`}>× Multiply</button>
-                <button type="button" onClick={() => setOp('div')} className={`min-h-[34px] rounded-lg px-2.5 ${op === 'div' ? 'bg-indigo-600 text-white' : ''}`}>÷ Divide</button>
+                <button type="button" onClick={() => { setOp('mul'); setDemoStep(0); resetFeedback(); }} className={`min-h-[34px] rounded-lg px-2.5 ${op === 'mul' ? 'bg-amber-500 text-white' : ''}`}>× Multiply</button>
+                <button type="button" onClick={() => { setOp('div'); setDemoStep(0); resetFeedback(); }} className={`min-h-[34px] rounded-lg px-2.5 ${op === 'div' ? 'bg-indigo-600 text-white' : ''}`}>÷ Divide</button>
               </div>
               <div className="flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
                 {[1, 2, 3, 4].map((e) => (
-                  <button key={e} type="button" onClick={() => setExp(e)} className={`min-h-[34px] rounded-lg px-2.5 ${exp === e ? 'bg-slate-800 text-white' : ''}`}>10^{e}</button>
+                  <button key={e} type="button" onClick={() => { setExp(e); setDemoStep(0); resetFeedback(); }} className={`min-h-[34px] rounded-lg px-2.5 ${exp === e ? 'bg-slate-800 text-white' : ''}`}>10^{e}</button>
                 ))}
               </div>
             </div>
           </div>
         )}
 
-        {/* Demo controls */}
+        {/* Demo controls (4-step walkthrough with Auto-Play) */}
         {mode === 'demo' && (
           <div className="mb-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
-              <div className="flex gap-1.5">
-                <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-                <button type="button" disabled={demoStep >= 1} onClick={() => setDemoStep(1)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Reveal<ArrowRight className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+                <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.min(3, p + 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold">{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
+                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
               </div>
-              <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 1</span>
+              <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 3</span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
               <span>{demoNarration}</span>
@@ -310,9 +399,9 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         )}
 
         {tab === 'exponents' ? (
-          <ExponentShiftBoard solution={shiftSol} revealResult={mode === 'explore' || (mode === 'demo' && demoStep >= 1) || solved} />
+          <ExponentShiftBoard solution={shiftSol} revealResult={mode === 'explore' || (mode === 'demo' && demoStep >= 3) || solved} />
         ) : (
-          <MetricLadderSvg preset={metricPreset} revealResult={mode === 'explore' || (mode === 'demo' && demoStep >= 1) || solved} />
+          <MetricLadderSvg preset={metricPreset} revealResult={mode === 'explore' || (mode === 'demo' && demoStep >= 3) || solved} />
         )}
 
         {(mode === 'guided' || mode === 'sprint') && !solved && (
@@ -327,11 +416,38 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
               className="tabular-nums h-11 w-32 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
             />
             <button type="button" onClick={handleCheck} className="min-h-[44px] rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white">Check</button>
+            {mode === 'guided' && (
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setFeedback({
+                    kind: 'info',
+                    text:
+                      tab === 'exponents'
+                        ? `Hint: ${shiftSol.powerSymbol} = ${expInfo.valueStr}. Shift every digit ${exp} place(s) ${op === 'mul' ? 'LEFT' : 'RIGHT'}.`
+                        : `Hint: ${metricPreset.fromUnit} → ${metricPreset.toUnit} uses ${metricPreset.op === 'mul' ? '×' : '÷'} 10^${metricPreset.exponent}.`,
+                  });
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
+              >
+                <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
+                Hint
+              </button>
+            )}
           </div>
         )}
 
         {(mode === 'guided' || mode === 'sprint') && feedback && (
-          <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${feedback.kind === 'ok' ? 'border-emerald-400 bg-emerald-50 text-emerald-950' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
+          <div
+            className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+              feedback.kind === 'ok'
+                ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+                : feedback.kind === 'info'
+                  ? 'border-amber-300 bg-amber-50 text-amber-950'
+                  : 'border-rose-300 bg-rose-50 text-rose-900'
+            }`}
+          >
             <span>
               {feedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-700" />}
               {feedback.text}
@@ -339,7 +455,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
             <div className="flex items-center gap-2">
               <SpeakButton text={feedback.text} />
               {solved && (
-                <button type="button" onClick={nextPreset} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white">
+                <button type="button" onClick={nextProblem} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white">
                   <Dices className="h-3.5 w-3.5" />
                   Next Problem →
                 </button>

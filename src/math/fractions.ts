@@ -10,6 +10,7 @@ export interface MixedNumber {
 }
 
 export function gcd(a: number, b: number): number {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 1;
   let x = Math.abs(Math.round(a));
   let y = Math.abs(Math.round(b));
   while (y !== 0) {

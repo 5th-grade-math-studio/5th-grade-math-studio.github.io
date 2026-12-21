@@ -202,3 +202,38 @@ export function exactNumericStringsEqual(a: string, b: string): boolean {
   const nb = norm(b);
   return na !== null && nb !== null && na === nb;
 }
+
+export function getMetricFeedback(preset: MetricConversionPreset, userRaw: string): string {
+  const wrongDir = shiftByPowerOfTen(preset.value, preset.op === 'mul' ? 'div' : 'mul', preset.exponent);
+  if (exactNumericStringsEqual(userRaw, wrongDir.result)) {
+    return preset.op === 'mul'
+      ? `Wrong direction! Converting larger to smaller (${preset.fromUnit} → ${preset.toUnit}) gives MORE units — multiply by 10${SUPERSCRIPTS[preset.exponent]} (shift LEFT).`
+      : `Wrong direction! Converting smaller to larger (${preset.fromUnit} → ${preset.toUnit}) gives FEWER units — divide by 10${SUPERSCRIPTS[preset.exponent]} (shift RIGHT).`;
+  }
+  const offByOne = [preset.exponent - 1, preset.exponent + 1].filter((e) => e >= 1 && e <= 4);
+  for (const e of offByOne) {
+    const attempt = shiftByPowerOfTen(preset.value, preset.op, e);
+    if (exactNumericStringsEqual(userRaw, attempt.result)) {
+      return `Close — you shifted ${e} place(s), but ${preset.fromUnit} to ${preset.toUnit} uses 10${SUPERSCRIPTS[preset.exponent]} (${preset.exponent} places).`;
+    }
+  }
+  return `Use ${preset.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[preset.exponent]} and shift the decimal ${preset.exponent} place(s) ${preset.op === 'mul' ? 'LEFT' : 'RIGHT'}.`;
+}
+
+export function generateRandomPowerShift(excludeKey?: string): { input: string; op: 'mul' | 'div'; exp: number } {
+  const bases = ['0.06', '0.45', '1.8', '2.75', '3.08', '4.75', '6.2', '12.4', '32.4', '540', '82.5', '7.39'];
+  for (let i = 0; i < 25; i++) {
+    const input = bases[Math.floor(Math.random() * bases.length)];
+    const op: 'mul' | 'div' = Math.random() < 0.5 ? 'mul' : 'div';
+    const exp = Math.floor(Math.random() * 3) + 1; // 1..3
+    const key = `${input}-${op}-${exp}`;
+    if (key !== excludeKey) return { input, op, exp };
+  }
+  return { input: '4.75', op: 'mul', exp: 2 };
+}
+
+export function generateRandomMetricProblem(excludeId?: string): MetricConversionPreset {
+  const candidates = METRIC_PRESETS.filter((p) => p.id !== excludeId);
+  if (candidates.length === 0) return METRIC_PRESETS[0];
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}

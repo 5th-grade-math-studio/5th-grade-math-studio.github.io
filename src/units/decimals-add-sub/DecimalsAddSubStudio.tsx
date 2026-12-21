@@ -11,7 +11,9 @@ import {
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildDecimalsAddSubWorksheet } from './worksheet.ts';
@@ -624,6 +626,10 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
             {!needsAnnexStep && activeGuidedStep && (
               <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                <StoryContextCard
+                  className="mb-3"
+                  problem={buildWordProblem({ kind: 'decimals-add-sub', op, a: aStr, b: bStr })}
+                />
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
@@ -751,6 +757,14 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
             </div>
 
             <div className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+              <StoryContextCard
+                problem={buildWordProblem({
+                  kind: 'decimals-add-sub',
+                  op: sprintSol.op,
+                  a: sprintSol.aRaw,
+                  b: sprintSol.bRaw,
+                })}
+              />
               <div className="flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-wider text-teal-800">
                 <span>Solve: {sprintSol.aRaw} {sprintSol.op === 'add' ? '+' : '−'} {sprintSol.bRaw}</span>
                 <SpeakButton text={`${sprintSol.aRaw} ${sprintSol.op === 'add' ? '+' : '−'} ${sprintSol.bRaw} = ?`} />

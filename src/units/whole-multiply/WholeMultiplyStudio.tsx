@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Eye, EyeOff, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Eye, EyeOff, Pause, Play, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
   generateRandomWholeMultiply,
@@ -42,10 +45,16 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [view, setView] = useState<ViewMode>('both');
 
-  const [a, setA] = useState(34);
-  const [b, setB] = useState(26);
-  const [draftA, setDraftA] = useState('34');
-  const [draftB, setDraftB] = useState('26');
+  const initialPair = useMemo(() => {
+    const check = validateWholeMultiply(params.a ?? '', params.b ?? '');
+    if (check.valid && check.a !== undefined && check.b !== undefined) return { a: check.a, b: check.b };
+    return { a: 34, b: 26 };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [a, setA] = useState(initialPair.a);
+  const [b, setB] = useState(initialPair.b);
+  const [draftA, setDraftA] = useState(String(initialPair.a));
+  const [draftB, setDraftB] = useState(String(initialPair.b));
   const [draftErr, setDraftErr] = useState<string | null>(null);
 
   const sol = useMemo(() => solveWholeMultiply(a, b), [a, b]);
@@ -54,6 +63,23 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const [revealedCells, setRevealedCells] = useState<Set<number>>(new Set([0, 1, 2, 3]));
   // Demo step: 0 = setup, 1 = ones row, 2 = tens row, 3 = sum
   const [demoStep, setDemoStep] = useState(0);
+  const [demoPlaying, setDemoPlaying] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'demo' || !demoPlaying) return;
+    if (demoStep >= 3) {
+      setDemoPlaying(false);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setDemoStep((p) => {
+        const next = Math.min(3, p + 1);
+        playSound(next === 3 ? 'complete' : 'step');
+        return next;
+      });
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [mode, demoPlaying, demoStep, playSound]);
   // Guided step: 0 = onesRow, 1 = tensRow, 2 = total
   const [gStep, setGStep] = useState(0);
   const [gInput, setGInput] = useState('');
@@ -76,12 +102,14 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
     setDraftB(String(check.b));
     setDraftErr(null);
     setRevealedCells(new Set());
+    setDemoPlaying(false);
     setDemoStep(0);
     setGStep(0);
     setGInput('');
     setGFeedback(null);
     setGSolved(false);
     setSprintRevealed(false);
+    updateParams({ a: String(check.a), b: String(check.b) });
   };
 
   const handleCheck = useCallback(() => {
@@ -209,6 +237,18 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Area Model + Standard Algorithm"
+            steps={[
+              { label: 'Ones Row', detail: 'Multiply the ones digit by the entire top number.', roleClass: 'role-emerald' },
+              { label: 'Zero Hold + Tens Row', detail: 'Drop a 0 placeholder first, then multiply the tens digit.', roleClass: 'role-indigo' },
+              { label: 'Add Partial Products', detail: 'Sum both rows (or all area boxes) for the final product.', roleClass: 'role-amber' },
+            ]}
+            commonMistake="Forgetting the 0 placeholder in the tens row shrinks that row by 10×!"
+          />
+          <StoryContextCard problem={buildWordProblem({ kind: 'whole-multiply', a, b })} className="mb-3" />
+        </div>
         {mode === 'sprint' && (
           <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />
         )}
@@ -327,9 +367,10 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
               <div className="flex gap-1.5">
-                <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-                <button type="button" disabled={demoStep >= 3} onClick={() => setDemoStep((p) => Math.min(3, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+                <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+                <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.min(3, p + 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold">{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
+                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
               </div>
               <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 3</span>
             </div>
@@ -388,6 +429,28 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                         className="tabular-nums h-11 w-24 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
                       />
                       <button type="button" onClick={handleCheck} className="min-h-[44px] rounded-xl bg-teal-700 px-4 text-sm font-extrabold text-white">Check</button>
+                      {mode === 'guided' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('step');
+                            if (gStep === 0) {
+                              setGStep(1);
+                              setGFeedback({ kind: 'info', text: `Ones row = ${sol.onesRowProduct.toLocaleString('en-US')}. Next multiply ${sol.tensDigit * 10} × ${a}.` });
+                            } else if (gStep === 1) {
+                              setGStep(2);
+                              setGFeedback({ kind: 'info', text: `Tens row = ${sol.tensRowProduct.toLocaleString('en-US')}. Next add both rows.` });
+                            } else {
+                              setGSolved(true);
+                              setGFeedback({ kind: 'info', text: `${a} × ${b} = ${sol.product.toLocaleString('en-US')}.` });
+                            }
+                            setGInput('');
+                          }}
+                          className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
+                        >
+                          Show Step
+                        </button>
+                      )}
                     </>
                   ) : (
                     <button
@@ -405,7 +468,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                 </div>
               </div>
               {gFeedback && (
-                <div className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${gFeedback.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
+                <div className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${gFeedback.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : gFeedback.kind === 'info' ? 'border-indigo-200 bg-indigo-50 text-indigo-900' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
                   <span>
                     {gFeedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4" />}
                     {gFeedback.text}

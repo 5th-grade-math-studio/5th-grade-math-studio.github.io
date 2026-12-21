@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  generateRandomAreaFraction,
+  generateRandomScaling,
+  generateRandomUnitDiv,
   getAreaFractionFeedback,
+  getScalingFeedback,
   getUnitDivFeedback,
   solveAreaFractionMultiply,
   solveScaling,
@@ -44,5 +48,18 @@ describe('fractionsOps engine', () => {
 
     const u2 = solveUnitFractionDivision('unit-by-whole', 3, 4);
     expect(getUnitDivFeedback(u2, { num: 12, den: 1 })).toContain('TINY fraction');
+  });
+
+  it('provides scaling diagnostics and valid random generators', () => {
+    const s = solveScaling('8', { num: 3, den: 4 });
+    expect(getScalingFeedback(s, 'greater')).toContain('SMALLER');
+    const a = generateRandomAreaFraction();
+    expect(a.a.num).toBeGreaterThan(0);
+    expect(a.a.num).toBeLessThan(a.a.den);
+    const sc = generateRandomScaling();
+    expect(sc.factor.den).toBeGreaterThan(0);
+    const ud = generateRandomUnitDiv();
+    expect(ud.whole).toBeGreaterThanOrEqual(2);
+    expect(ud.unitDen).toBeGreaterThanOrEqual(2);
   });
 });

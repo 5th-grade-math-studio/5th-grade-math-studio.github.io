@@ -8,6 +8,9 @@ const OnScreenKeypad = lazy(() =>
   import('./components/OnScreenKeypad.tsx').then((m) => ({ default: m.OnScreenKeypad }))
 );
 
+const ExitTicketPage = lazy(() =>
+  import('./pages/ExitTicketPage.tsx').then((m) => ({ default: m.ExitTicketPage }))
+);
 const BoxDivisionStudio = lazy(() =>
   import('./units/box-division/BoxDivisionStudio.tsx').then((m) => ({ default: m.BoxDivisionStudio }))
 );
@@ -128,6 +131,11 @@ function MathStudioShell() {
       subtitle = 'Unit 6 · ⚡ 5.NF.A.1 & 5.NF.A.2';
       showBack = true;
       break;
+    case '/exit-ticket':
+      title = 'Exit Ticket Check';
+      subtitle = 'Stateless 3–5 Problem Quick Check';
+      showBack = true;
+      break;
     case '/unit-7/coordinate-plane':
       title = 'Coordinate Plane & Patterns';
       subtitle = 'Unit 7 · 📍 Shapes & Ordered Pairs';
@@ -168,6 +176,8 @@ function MathStudioShell() {
           <DecimalsDivideStudio params={params} updateParams={updateParams} />
         ) : path === '/unit-6/unlike-fractions' ? (
           <FractionsUnlikeStudio params={params} updateParams={updateParams} />
+        ) : path === '/exit-ticket' ? (
+          <ExitTicketPage params={params} updateParams={updateParams} />
         ) : path === '/unit-7/coordinate-plane' ? (
           <CoordinatePlaneStudio params={params} updateParams={updateParams} />
         ) : (

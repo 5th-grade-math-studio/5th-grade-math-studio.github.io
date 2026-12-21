@@ -15,7 +15,9 @@ import {
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildDecimalsDivideWorksheet } from './worksheet.ts';
@@ -735,6 +737,14 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
                 {!guidedComplete && activeGuidedStep && (
                   <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
+                    <StoryContextCard
+                      className="mb-3"
+                      problem={buildWordProblem({
+                        kind: 'decimals-divide',
+                        dividend: dividendStr,
+                        divisor: divisorStr,
+                      })}
+                    />
                     <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">

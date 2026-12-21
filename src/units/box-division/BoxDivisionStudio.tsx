@@ -13,9 +13,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
   DIVISION_PRESETS,
@@ -1041,6 +1044,21 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             )}
 
             {/* Equation + Step Pipeline Strip */}
+            <div className="flex flex-wrap items-center gap-2">
+              <QuickTipCard
+                title="5-Step Box Division Rhythm"
+                steps={[
+                  { label: 'Divide & Multiply', detail: 'Find how many groups fit using Easy Multiples, then multiply.', roleClass: 'role-emerald' },
+                  { label: 'Subtract & Check', detail: 'Subtract and check that your difference is SMALLER than the divisor.', roleClass: 'role-amber' },
+                  { label: 'Bring Up', detail: 'Carry the leftover difference into the front of the next place-value box.', roleClass: 'role-indigo' },
+                ]}
+                commonMistake="If your difference is equal to or bigger than the divisor, one more group fits!"
+              />
+              <StoryContextCard
+                className="mb-3"
+                problem={buildWordProblem({ kind: 'box-division', dividend, divisor })}
+              />
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-1.5 text-base font-black sm:text-lg">
                 <span className="role-slate tabular-nums rounded-lg border px-2.5 py-0.5">{formatInt(dividend)}</span>

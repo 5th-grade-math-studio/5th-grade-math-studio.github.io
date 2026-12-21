@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Dices, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Lightbulb, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { fractionsEqual, parseFractionInput } from '../../math/fractions.ts';
 import {
   AREA_FRAC_PRESETS,
+  generateRandomAreaFraction,
+  generateRandomScaling,
+  generateRandomUnitDiv,
   getAreaFractionFeedback,
+  getScalingFeedback,
   getUnitDivFeedback,
   SCALING_PRESETS,
   solveAreaFractionMultiply,
@@ -16,6 +22,7 @@ import {
   solveUnitFractionDivision,
   UNIT_DIV_PRESETS,
 } from '../../math/fractionsOps.ts';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { FractionAreaGridSvg } from './components/FractionAreaGridSvg.tsx';
 import { ScalingNumberLineSvg } from './components/ScalingNumberLineSvg.tsx';
@@ -49,22 +56,23 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     params.tab === 'scaling' || params.tab === 'unit-div' ? params.tab : 'area'
   );
 
-  // Area multiply state
-  const [areaIdx, setAreaIdx] = useState(0);
-  const areaPreset = AREA_FRAC_PRESETS[areaIdx];
-  const areaSol = useMemo(() => solveAreaFractionMultiply(areaPreset.a, areaPreset.b), [areaPreset]);
+  // Area multiply state (supports custom fractions too!)
+  const [areaA, setAreaA] = useState(AREA_FRAC_PRESETS[0].a);
+  const [areaB, setAreaB] = useState(AREA_FRAC_PRESETS[0].b);
+  const areaSol = useMemo(() => solveAreaFractionMultiply(areaA, areaB), [areaA, areaB]);
 
   // Scaling state
-  const [scaleIdx, setScaleIdx] = useState(0);
-  const scalePreset = SCALING_PRESETS[scaleIdx];
-  const scaleSol = useMemo(() => solveScaling(scalePreset.startValue, scalePreset.factor), [scalePreset]);
+  const [scaleStart, setScaleStart] = useState(SCALING_PRESETS[0].startValue);
+  const [scaleFactor, setScaleFactor] = useState(SCALING_PRESETS[0].factor);
+  const scaleSol = useMemo(() => solveScaling(scaleStart, scaleFactor), [scaleStart, scaleFactor]);
 
   // Unit fraction div state
-  const [divIdx, setDivIdx] = useState(0);
-  const divPreset = UNIT_DIV_PRESETS[divIdx];
+  const [divKind, setDivKind] = useState<'whole-by-unit' | 'unit-by-whole'>(UNIT_DIV_PRESETS[0].kind);
+  const [divWhole, setDivWhole] = useState(UNIT_DIV_PRESETS[0].whole);
+  const [divUnitDen, setDivUnitDen] = useState(UNIT_DIV_PRESETS[0].unitDen);
   const divSol = useMemo(
-    () => solveUnitFractionDivision(divPreset.kind, divPreset.whole, divPreset.unitDen),
-    [divPreset]
+    () => solveUnitFractionDivision(divKind, divWhole, divUnitDen),
+    [divKind, divWhole, divUnitDen]
   );
 
   // Demo step (0..3)
@@ -72,7 +80,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
 
   // Guided / Sprint shared state
   const [ansInput, setAnsInput] = useState('');
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [solved, setSolved] = useState(false);
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
 
@@ -119,9 +127,22 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
   const nextPreset = () => {
     playSound('click');
     resetFeedback();
-    if (tab === 'area') setAreaIdx((i) => (i + 1) % AREA_FRAC_PRESETS.length);
-    if (tab === 'scaling') setScaleIdx((i) => (i + 1) % SCALING_PRESETS.length);
-    if (tab === 'unit-div') setDivIdx((i) => (i + 1) % UNIT_DIV_PRESETS.length);
+    if (tab === 'area') {
+      const next = generateRandomAreaFraction();
+      setAreaA(next.a);
+      setAreaB(next.b);
+    }
+    if (tab === 'scaling') {
+      const next = generateRandomScaling();
+      setScaleStart(next.startValue);
+      setScaleFactor(next.factor);
+    }
+    if (tab === 'unit-div') {
+      const next = generateRandomUnitDiv();
+      setDivKind(next.kind);
+      setDivWhole(next.whole);
+      setDivUnitDen(next.unitDen);
+    }
   };
 
   useEffect(() => {
@@ -236,6 +257,28 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
           ))}
         </div>
 
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Multiply, Scale & Unit-Fraction Divide"
+            steps={[
+              { label: 'Area Overlap', detail: 'Shade columns for A and rows for B — overlap ÷ total gives A × B.', roleClass: 'role-indigo' },
+              { label: 'Scaling Check', detail: 'Factor < 1 shrinks, = 1 stays equal, and > 1 grows the start value.', roleClass: 'role-amber' },
+              { label: 'Watch Division Order', detail: 'Whole ÷ 1/d makes a big whole number; 1/d ÷ whole makes a tiny fraction.', roleClass: 'role-emerald' },
+            ]}
+            commonMistake="When multiplying fractions, multiply top × top and bottom × bottom — do NOT add!"
+          />
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem(
+              tab === 'area'
+                ? { kind: 'fractions-ops', sub: 'area', aLabel: areaSol.aLabel, bLabel: areaSol.bLabel }
+                : tab === 'scaling'
+                  ? { kind: 'fractions-ops', sub: 'scaling', startValue: scaleSol.startValue, factorLabel: scaleSol.factorLabel }
+                  : { kind: 'fractions-ops', sub: 'unit-div', divKind: divSol.kind, whole: divSol.whole, unitDen: divSol.unitDen }
+            )}
+          />
+        </div>
+
         {mode === 'sprint' && (
           <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />
         )}
@@ -244,51 +287,61 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
         <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
           <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Presets:</span>
           {tab === 'area' &&
-            AREA_FRAC_PRESETS.map((p, i) => (
+            AREA_FRAC_PRESETS.map((p) => (
               <button
                 key={p.label}
                 type="button"
                 onClick={() => {
-                  setAreaIdx(i);
+                  setAreaA(p.a);
+                  setAreaB(p.b);
                   setDemoStep(0);
                   resetFeedback();
                 }}
                 className={`min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
-                  areaIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
+                  areaA.num === p.a.num && areaA.den === p.a.den && areaB.num === p.b.num && areaB.den === p.b.den
+                    ? 'border-teal-700 bg-teal-700 text-white'
+                    : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
                 {p.label}
               </button>
             ))}
           {tab === 'scaling' &&
-            SCALING_PRESETS.map((p, i) => (
+            SCALING_PRESETS.map((p) => (
               <button
                 key={p.label}
                 type="button"
                 onClick={() => {
-                  setScaleIdx(i);
+                  setScaleStart(p.startValue);
+                  setScaleFactor(p.factor);
                   setDemoStep(0);
                   resetFeedback();
                 }}
                 className={`min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
-                  scaleIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
+                  scaleStart === p.startValue && scaleFactor.num === p.factor.num && scaleFactor.den === p.factor.den
+                    ? 'border-teal-700 bg-teal-700 text-white'
+                    : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
                 {p.label}
               </button>
             ))}
           {tab === 'unit-div' &&
-            UNIT_DIV_PRESETS.map((p, i) => (
+            UNIT_DIV_PRESETS.map((p) => (
               <button
                 key={p.label}
                 type="button"
                 onClick={() => {
-                  setDivIdx(i);
+                  setDivKind(p.kind);
+                  setDivWhole(p.whole);
+                  setDivUnitDen(p.unitDen);
                   setDemoStep(0);
                   resetFeedback();
                 }}
                 className={`min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
-                  divIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
+                  divKind === p.kind && divWhole === p.whole && divUnitDen === p.unitDen
+                    ? 'border-teal-700 bg-teal-700 text-white'
+                    : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
                 {p.label}
@@ -337,9 +390,27 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
             />
 
             {mode === 'explore' && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
-                <span>{areaSol.narration}</span>
-                <SpeakButton text={areaSol.narration} />
+              <div className="space-y-2.5">
+                <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-2">
+                  <div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Columns (Factor A)</span><span className="tabular-nums text-indigo-800">{areaA.num}/{areaA.den}</span></div>
+                    <div className="flex gap-2">
+                      <input type="range" min={1} max={5} value={areaA.num} onChange={(e) => setAreaA((p) => ({ ...p, num: Number(e.target.value) }))} aria-label="Factor A numerator" className="w-full accent-indigo-600" />
+                      <input type="range" min={2} max={5} value={areaA.den} onChange={(e) => setAreaA((p) => ({ ...p, den: Number(e.target.value) }))} aria-label="Factor A denominator" className="w-full accent-slate-600" />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Rows (Factor B)</span><span className="tabular-nums text-amber-800">{areaB.num}/{areaB.den}</span></div>
+                    <div className="flex gap-2">
+                      <input type="range" min={1} max={5} value={areaB.num} onChange={(e) => setAreaB((p) => ({ ...p, num: Number(e.target.value) }))} aria-label="Factor B numerator" className="w-full accent-amber-500" />
+                      <input type="range" min={2} max={5} value={areaB.den} onChange={(e) => setAreaB((p) => ({ ...p, den: Number(e.target.value) }))} aria-label="Factor B denominator" className="w-full accent-slate-600" />
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                  <span>{areaSol.narration}</span>
+                  <SpeakButton text={areaSol.narration} />
+                </div>
               </div>
             )}
 
@@ -357,6 +428,19 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 <button type="button" onClick={handleCheckText} className="min-h-[44px] rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white">
                   Check
                 </button>
+                {mode === 'guided' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      setFeedback({ kind: 'info', text: `Hint: ${areaSol.a.num} × ${areaSol.b.num} = ${areaSol.overlapSquares} overlap squares out of ${areaSol.squaresPerWhole}.` });
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
+                  >
+                    <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
+                    Hint
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -379,9 +463,21 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
             />
 
             {mode === 'explore' && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
-                <span>{scaleSol.explanation}</span>
-                <SpeakButton text={scaleSol.explanation} />
+              <div className="space-y-2.5">
+                <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-2">
+                  <div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Scaling Numerator</span><span className="tabular-nums">{scaleFactor.num}</span></div>
+                    <input type="range" min={1} max={8} value={scaleFactor.num} onChange={(e) => setScaleFactor((p) => ({ ...p, num: Number(e.target.value) }))} className="w-full accent-amber-500" />
+                  </div>
+                  <div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Scaling Denominator</span><span className="tabular-nums">{scaleFactor.den}</span></div>
+                    <input type="range" min={2} max={6} value={scaleFactor.den} onChange={(e) => setScaleFactor((p) => ({ ...p, den: Number(e.target.value) }))} className="w-full accent-indigo-600" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                  <span>{scaleSol.explanation}</span>
+                  <SpeakButton text={scaleSol.explanation} />
+                </div>
               </div>
             )}
 
@@ -399,7 +495,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     type="button"
                     onClick={() => {
                       const ok = opt.id === scaleSol.relation;
-                      recordOutcome(ok, ok ? scaleSol.explanation : `Check whether ${scaleSol.factorLabel} is < 1, = 1, or > 1!`);
+                      recordOutcome(ok, getScalingFeedback(scaleSol, opt.id));
                     }}
                     className="min-h-[48px] rounded-2xl border-2 border-teal-600 bg-white px-2 text-xs font-extrabold text-teal-900 hover:bg-teal-50 sm:text-sm"
                   >
@@ -432,9 +528,21 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
             />
 
             {mode === 'explore' && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
-                <span>{divSol.narration}</span>
-                <SpeakButton text={divSol.narration} />
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3">
+                  <div className="flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
+                    <button type="button" onClick={() => setDivKind('whole-by-unit')} className={`min-h-[34px] rounded-lg px-2.5 ${divKind === 'whole-by-unit' ? 'bg-slate-800 text-white' : ''}`}>Whole ÷ 1/d</button>
+                    <button type="button" onClick={() => setDivKind('unit-by-whole')} className={`min-h-[34px] rounded-lg px-2.5 ${divKind === 'unit-by-whole' ? 'bg-slate-800 text-white' : ''}`}>1/d ÷ Whole</button>
+                  </div>
+                  <div className="flex flex-1 items-center gap-4 text-xs font-extrabold">
+                    <label className="flex flex-1 items-center gap-2">Whole: {divWhole} <input type="range" min={2} max={6} value={divWhole} onChange={(e) => setDivWhole(Number(e.target.value))} className="w-full accent-teal-700" /></label>
+                    <label className="flex flex-1 items-center gap-2">d: {divUnitDen} <input type="range" min={2} max={6} value={divUnitDen} onChange={(e) => setDivUnitDen(Number(e.target.value))} className="w-full accent-indigo-600" /></label>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                  <span>{divSol.narration}</span>
+                  <SpeakButton text={divSol.narration} />
+                </div>
               </div>
             )}
 
@@ -452,6 +560,19 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 <button type="button" onClick={handleCheckText} className="min-h-[44px] rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white">
                   Check
                 </button>
+                {mode === 'guided' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      setFeedback({ kind: 'info', text: `Hint: ${areaSol.a.num} × ${areaSol.b.num} = ${areaSol.overlapSquares} overlap squares out of ${areaSol.squaresPerWhole}.` });
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
+                  >
+                    <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
+                    Hint
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -463,7 +584,9 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
             className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
               feedback.kind === 'ok'
                 ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
-                : 'border-rose-300 bg-rose-50 text-rose-900'
+                : feedback.kind === 'info'
+                  ? 'border-amber-300 bg-amber-50 text-amber-950'
+                  : 'border-rose-300 bg-rose-50 text-rose-900'
             }`}
           >
             <span>

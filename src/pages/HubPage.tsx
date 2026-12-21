@@ -1,6 +1,8 @@
+import { lazy, Suspense, useState } from 'react';
 import {
   ArrowRight,
   Box,
+  ClipboardCheck,
   Compass,
   Grid2x2,
   Layers,
@@ -18,6 +20,10 @@ import {
 } from 'lucide-react';
 import type { StudioMode } from '../components/ModeSwitcher.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
+
+const SchoolApprovalModal = lazy(() =>
+  import('../components/SchoolApprovalModal.tsx').then((m) => ({ default: m.SchoolApprovalModal }))
+);
 
 interface HubPageProps {
   onNavigate: (path: string, params?: Record<string, string>) => void;
@@ -241,6 +247,7 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
 
 export function HubPage({ onNavigate }: HubPageProps) {
   const { playSound } = useClassroom();
+  const [approvalOpen, setApprovalOpen] = useState(false);
 
   const launch = (path: string, mode: StudioMode) => {
     playSound('click');
@@ -270,6 +277,31 @@ export function HubPage({ onNavigate }: HubPageProps) {
               Choose any curriculum unit below for <strong>Sandbox</strong> modeling, <strong>Demo</strong> walkthroughs,{' '}
               <strong>Guided</strong> practice, or <strong>Sprint</strong> fluency.
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setApprovalOpen(true);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-1.5 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100"
+              >
+                <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                For Teachers &amp; School IT
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  onNavigate('/exit-ticket');
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800"
+              >
+                <ClipboardCheck className="h-4 w-4" />
+                Exit Ticket Builder
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
           <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:shrink-0 sm:flex-wrap sm:gap-2">
@@ -383,11 +415,33 @@ export function HubPage({ onNavigate }: HubPageProps) {
       </div>
 
       {/* Privacy Footer */}
-      <footer className="mt-8 rounded-2xl border border-[var(--border-warm)] bg-white/75 px-4 py-3 text-center text-xs font-medium text-[var(--ink-soft)]">
-        <strong className="text-[var(--ink-muted)]">Safe for School:</strong> No accounts, no cookies, no
-        analytics, no localStorage, and no external trackers. Sprint scores live only in this tab and reset
-        when closed.
+      <footer className="mt-8 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-white/75 px-4 py-3 text-center text-xs font-medium text-[var(--ink-soft)] sm:flex-row sm:text-left">
+        <span>
+          <strong className="text-[var(--ink-muted)]">Safe for School:</strong> No accounts, no cookies, no
+          analytics, no localStorage, and no external trackers. Sprint scores live only in this tab and reset
+          when closed.
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            playSound('click');
+            setApprovalOpen(true);
+          }}
+          className="shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100"
+        >
+          For Teachers &amp; School IT
+        </button>
       </footer>
+
+      {approvalOpen && (
+        <Suspense fallback={null}>
+          <SchoolApprovalModal
+            open={approvalOpen}
+            onClose={() => setApprovalOpen(false)}
+            onNavigate={onNavigate}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

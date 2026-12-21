@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
-import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { SprintScoreboard, INITIAL_SPRINT_STATS, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
   COMPOSITE_PRESETS,
@@ -682,6 +684,21 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
+              <StoryContextCard
+                className="mb-3"
+                problem={buildWordProblem(
+                  tab === 'prism'
+                    ? { kind: 'volume', l: dims.l, w: dims.w, h: dims.h }
+                    : {
+                        kind: 'volume',
+                        l: compPreset.prismA.l,
+                        w: compPreset.prismA.w,
+                        h: compPreset.prismA.h,
+                        isComposite: true,
+                        secondLabel: `${compPreset.prismB.l} × ${compPreset.prismB.w} × ${compPreset.prismB.h}`,
+                      }
+                )}
+              />
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
                   <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">

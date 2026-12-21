@@ -3,6 +3,8 @@ import {
   formatPair,
   generateRandomPoint,
   getCoordinateFeedback,
+  getPatternFeedback,
+  getPatternNextPoint,
   isValidPoint,
   PATTERN_PRESETS,
   SHAPE_PRESETS,
@@ -35,5 +37,13 @@ describe('coordinatePlane engine', () => {
     }
     const r = generateRandomPoint();
     expect(isValidPoint(r.x, r.y)).toBe(true);
+  });
+
+  it('splits patterns for guided prediction and catches swapped answers', () => {
+    const pat = PATTERN_PRESETS[0]; // y = 2x, ends at (5, 10)
+    const split = getPatternNextPoint(pat);
+    expect(split.given).toHaveLength(pat.points.length - 1);
+    expect(split.target).toEqual({ x: 5, y: 10 });
+    expect(getPatternFeedback(pat, split.target, { x: 10, y: 5 })).toContain('swapped');
   });
 });

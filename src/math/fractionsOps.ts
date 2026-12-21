@@ -166,3 +166,52 @@ export function getUnitDivFeedback(sol: UnitFractionDivSolution, user: Fraction 
   }
   return sol.narration;
 }
+
+export function getScalingFeedback(sol: ScalingSolution, guess: 'less' | 'equal' | 'greater'): string {
+  if (guess === sol.relation) return sol.explanation;
+  if (sol.relation === 'less') {
+    return `Look closely at the factor ${sol.factorLabel}: the numerator (${sol.factor.num}) is smaller than the denominator (${sol.factor.den}), so ${sol.factorLabel} < 1 — multiplying by less than 1 makes ${sol.startValue} SMALLER.`;
+  }
+  if (sol.relation === 'greater') {
+    return `Look closely at the factor ${sol.factorLabel}: the numerator (${sol.factor.num}) is bigger than the denominator (${sol.factor.den}), so ${sol.factorLabel} > 1 — multiplying by more than 1 makes ${sol.startValue} BIGGER.`;
+  }
+  return `Look closely at the factor ${sol.factorLabel}: the numerator equals the denominator, so ${sol.factorLabel} = 1 — multiplying by 1 keeps ${sol.startValue} EQUAL.`;
+}
+
+export function generateRandomAreaFraction(): { a: Fraction; b: Fraction } {
+  const dens = [2, 3, 4, 5];
+  const dA = dens[Math.floor(Math.random() * dens.length)];
+  const dB = dens[Math.floor(Math.random() * dens.length)];
+  const nA = Math.floor(Math.random() * (dA - 1)) + 1;
+  const nB = Math.floor(Math.random() * (dB - 1)) + 1;
+  return { a: { num: nA, den: dA }, b: { num: nB, den: dB } };
+}
+
+export function generateRandomScaling(): { startValue: string; factor: Fraction } {
+  const starts = ['4', '5', '6', '8', '9', '10', '12', '4.5'];
+  const factors: Fraction[] = [
+    { num: 2, den: 3 },
+    { num: 3, den: 4 },
+    { num: 2, den: 5 },
+    { num: 3, den: 3 },
+    { num: 4, den: 4 },
+    { num: 3, den: 2 },
+    { num: 5, den: 4 },
+    { num: 5, den: 3 },
+  ];
+  return {
+    startValue: starts[Math.floor(Math.random() * starts.length)],
+    factor: factors[Math.floor(Math.random() * factors.length)],
+  };
+}
+
+export function generateRandomUnitDiv(): {
+  kind: 'whole-by-unit' | 'unit-by-whole';
+  whole: number;
+  unitDen: number;
+} {
+  const kind: 'whole-by-unit' | 'unit-by-whole' = Math.random() < 0.5 ? 'whole-by-unit' : 'unit-by-whole';
+  const whole = Math.floor(Math.random() * 4) + 2; // 2..5
+  const unitDen = Math.floor(Math.random() * 4) + 2; // 2..5
+  return { kind, whole, unitDen };
+}

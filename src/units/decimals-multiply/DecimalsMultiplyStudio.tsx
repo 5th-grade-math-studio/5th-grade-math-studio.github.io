@@ -13,7 +13,9 @@ import {
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildDecimalsMultiplyWorksheet } from './worksheet.ts';
@@ -712,6 +714,10 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 />
 
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                  <StoryContextCard
+                    className="mb-3"
+                    problem={buildWordProblem({ kind: 'decimals-multiply', a: overlapSol.aStr, b: overlapSol.bStr })}
+                  />
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
@@ -805,6 +811,10 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 />
 
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
+                  <StoryContextCard
+                    className="mb-3"
+                    problem={buildWordProblem({ kind: 'decimals-multiply', a: areaSol.aStr, b: areaSol.bStr })}
+                  />
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
@@ -933,6 +943,9 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
             </div>
 
             <div className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+              <StoryContextCard
+                problem={buildWordProblem({ kind: 'decimals-multiply', a: sprintSol.aStr, b: sprintSol.bStr })}
+              />
               <div className="text-center">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
                   {sprintQ.model === 'overlap' ? 'Tenths × Tenths' : 'Decimal Area Model'}
