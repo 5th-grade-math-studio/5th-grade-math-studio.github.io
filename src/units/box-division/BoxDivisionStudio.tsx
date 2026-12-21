@@ -53,6 +53,7 @@ function buildVisibilityFromStep(solution: BoxDivisionSolution, completedStepsCo
     showCarryIn: false,
     showProduct: false,
     showRemainder: false,
+    showCheckBadge: false,
     showCarryOutArrow: false,
   }));
 
@@ -62,6 +63,7 @@ function buildVisibilityFromStep(solution: BoxDivisionSolution, completedStepsCo
     if (step.phase === 'divide') col.showQuotient = true;
     if (step.phase === 'multiply') col.showProduct = true;
     if (step.phase === 'subtract') col.showRemainder = true;
+    if (step.phase === 'check') col.showCheckBadge = true;
     if (step.phase === 'bringUp') {
       col.showCarryOutArrow = true;
       if (vis[step.boxIndex + 1]) {
@@ -114,6 +116,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       showCarryIn: false,
       showProduct: false,
       showRemainder: false,
+      showCheckBadge: false,
       showCarryOutArrow: false,
     }))
   );
@@ -155,6 +158,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         showCarryIn: false,
         showProduct: false,
         showRemainder: false,
+        showCheckBadge: false,
         showCarryOutArrow: false,
       }))
     );
@@ -297,6 +301,30 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     }
   }, [activeGuidedStep, guidedInput, guidedStepIdx, solution.steps.length, divisor, playSound]);
 
+  const handleGuidedCheckCompare = useCallback(
+    (answeredSmaller: boolean) => {
+      if (!activeGuidedStep || activeGuidedStep.phase !== 'check') return;
+      if (answeredSmaller) {
+        playSound(guidedStepIdx + 1 === solution.steps.length ? 'complete' : 'correct');
+        setGuidedFeedback({
+          kind: 'success',
+          text: `Checked! ${activeGuidedStep.remainder} < ${activeGuidedStep.divisor}, so no more groups of ${activeGuidedStep.divisor} fit${
+            guidedStepIdx + 1 < solution.steps.length ? ' — ready to Bring Up!' : '!'
+          }`,
+        });
+        setGuidedStepIdx((prev) => prev + 1);
+        setGuidedInput('');
+      } else {
+        playSound('nudge');
+        setGuidedFeedback({
+          kind: 'error',
+          text: `Compare ${activeGuidedStep.remainder} and ${activeGuidedStep.divisor}: ${activeGuidedStep.remainder} is smaller than ${activeGuidedStep.divisor} (${activeGuidedStep.remainder} < ${activeGuidedStep.divisor}), so it passes the check! Click "Yes, ${activeGuidedStep.remainder} < ${activeGuidedStep.divisor}" to continue.`,
+        });
+      }
+    },
+    [activeGuidedStep, guidedStepIdx, solution.steps.length, playSound]
+  );
+
   const handleGuidedShowStep = () => {
     if (!activeGuidedStep) return;
     playSound('step');
@@ -333,10 +361,13 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   // --- Mode 4: Sprint Logic ---
   const activeSprintStep = !sprintCompleted ? sprintSolution.steps[sprintStepIdx] : null;
 
-  const advanceSprintPastBringUp = useCallback(
+  const advanceSprintPastAutoSteps = useCallback(
     (nextIdx: number) => {
       let idx = nextIdx;
-      while (idx < sprintSolution.steps.length && sprintSolution.steps[idx].phase === 'bringUp') {
+      while (
+        idx < sprintSolution.steps.length &&
+        (sprintSolution.steps[idx].phase === 'check' || sprintSolution.steps[idx].phase === 'bringUp')
+      ) {
         idx += 1;
       }
       if (idx >= sprintSolution.steps.length) {
@@ -375,7 +406,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       setSprintError(null);
       setSprintInput('');
       playSound('correct');
-      advanceSprintPastBringUp(sprintStepIdx + 1);
+      advanceSprintPastAutoSteps(sprintStepIdx + 1);
     } else {
       setSprintStats((prev) => ({
         ...prev,
@@ -385,7 +416,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       setSprintError(getDivisionDiagnosticFeedback(activeSprintStep, userVal));
       playSound('nudge');
     }
-  }, [activeSprintStep, sprintCompleted, sprintInput, sprintStepIdx, advanceSprintPastBringUp, playSound]);
+  }, [activeSprintStep, sprintCompleted, sprintInput, sprintStepIdx, advanceSprintPastAutoSteps, playSound]);
 
   const handleNewSprintProblem = useCallback(() => {
     playSound('click');
@@ -400,7 +431,12 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   // Wire global On-Screen Keypad to active Guided or Sprint input
   useEffect(() => {
-    if (mode === 'guided' && activeGuidedStep && activeGuidedStep.phase !== 'bringUp') {
+    if (
+      mode === 'guided' &&
+      activeGuidedStep &&
+      activeGuidedStep.phase !== 'bringUp' &&
+      activeGuidedStep.phase !== 'check'
+    ) {
       registerKeypadHandler((key: KeypadKey) => {
         if (key === 'ENTER') {
           handleGuidedCheck();
@@ -446,7 +482,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   const toggleExploreCell = (
     boxIndex: number,
-    cell: 'quotient' | 'product' | 'remainder' | 'carry' | 'column'
+    cell: 'quotient' | 'product' | 'remainder' | 'check' | 'carry' | 'column'
   ) => {
     playSound('click');
     setExploreVis((prev) =>
@@ -454,7 +490,22 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         if (idx !== boxIndex) return col;
         if (cell === 'quotient') return { ...col, showQuotient: !col.showQuotient };
         if (cell === 'product') return { ...col, showProduct: !col.showProduct };
-        if (cell === 'remainder') return { ...col, showRemainder: !col.showRemainder };
+        if (cell === 'remainder') {
+          const nextRem = !col.showRemainder;
+          return {
+            ...col,
+            showRemainder: nextRem,
+            showCheckBadge: nextRem ? col.showCheckBadge : false,
+          };
+        }
+        if (cell === 'check') {
+          const nextCheck = !col.showCheckBadge;
+          return {
+            ...col,
+            showRemainder: nextCheck ? true : col.showRemainder,
+            showCheckBadge: nextCheck,
+          };
+        }
         if (cell === 'carry') return { ...col, showCarryIn: !col.showCarryIn };
         return col;
       })
@@ -469,6 +520,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         showCarryIn: visible,
         showProduct: visible,
         showRemainder: visible,
+        showCheckBadge: visible,
         showCarryOutArrow: visible,
       }))
     );
@@ -554,7 +606,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5 text-xs font-semibold text-[var(--ink-muted)]">
               <span>
-                <strong>Teacher Sandbox:</strong> Click any quotient, product, carry, or remainder cell to reveal or hide it during live modeling. Click a box border to spotlight that column.
+                <strong>Teacher Sandbox:</strong> Click any quotient, product, carry, remainder, or check cell to reveal or hide it during live modeling. Click a box border to spotlight that column.
               </span>
               {exploreSpotlightBox !== null && (
                 <button
@@ -946,7 +998,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   { n: 1, label: 'Divide', phase: 'divide' },
                   { n: 2, label: 'Multiply', phase: 'multiply' },
                   { n: 3, label: 'Subtract', phase: 'subtract' },
-                  { n: 4, label: 'Bring Up', phase: 'bringUp' },
+                  { n: 4, label: 'Check', phase: 'check' },
+                  { n: 5, label: 'Bring Up', phase: 'bringUp' },
                 ].map((item) => {
                   const isCurrent = activeGuidedStep?.phase === item.phase;
                   return (
@@ -990,8 +1043,25 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        {activeGuidedStep.phase === 'bringUp' ? (
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {activeGuidedStep.phase === 'check' ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleGuidedCheckCompare(true)}
+                              className="tabular-nums min-h-[44px] flex-1 rounded-xl border-2 border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600 hover:bg-teal-50 sm:flex-none"
+                            >
+                              Yes, {activeGuidedStep.remainder} &lt; {activeGuidedStep.divisor}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleGuidedCheckCompare(false)}
+                              className="tabular-nums min-h-[44px] flex-1 rounded-xl border-2 border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] shadow-xs transition hover:border-rose-400 hover:bg-rose-50 sm:flex-none"
+                            >
+                              No, {activeGuidedStep.remainder} ≥ {activeGuidedStep.divisor}
+                            </button>
+                          </>
+                        ) : activeGuidedStep.phase === 'bringUp' ? (
                           <button
                             type="button"
                             onClick={handleGuidedCheck}
@@ -1242,7 +1312,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 {!sprintCompleted && activeSprintStep && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-semibold text-[var(--ink-muted)]">
-                      {activeSprintStep.promptTitle} (Remainders carry automatically!)
+                      {activeSprintStep.promptTitle} (Check &amp; Bring Up happen automatically!)
                     </div>
                     <button
                       type="button"

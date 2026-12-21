@@ -5,6 +5,7 @@ export interface BoxColumnVisibility {
   showCarryIn: boolean;
   showProduct: boolean;
   showRemainder: boolean;
+  showCheckBadge: boolean;
   showCarryOutArrow: boolean;
 }
 
@@ -23,7 +24,7 @@ interface BoxAreaBoardProps {
     isError?: boolean;
   };
   /** Used in Explore mode for clicking columns/cells to toggle visibility */
-  onToggleCell?: (boxIndex: number, cell: 'quotient' | 'product' | 'remainder' | 'carry' | 'column') => void;
+  onToggleCell?: (boxIndex: number, cell: 'quotient' | 'product' | 'remainder' | 'check' | 'carry' | 'column') => void;
   spotlightBoxIndex?: number | null;
   onSelectSpotlight?: (boxIndex: number) => void;
   showHeaderPhasePill?: boolean;
@@ -33,6 +34,7 @@ const PHASE_LABELS: Record<DivisionStepPhase, string> = {
   divide: 'DIVIDE',
   multiply: 'MULTIPLY',
   subtract: 'SUBTRACT',
+  check: 'CHECK',
   bringUp: 'BRING UP',
 };
 
@@ -40,6 +42,7 @@ const PHASE_SHORT: Record<DivisionStepPhase, string> = {
   divide: 'DIV',
   multiply: 'MUL',
   subtract: 'SUB',
+  check: 'CHK',
   bringUp: '↑',
 };
 
@@ -47,6 +50,7 @@ const PHASE_PILL_STYLES: Record<DivisionStepPhase, string> = {
   divide: 'border-emerald-300 bg-emerald-100 text-emerald-900',
   multiply: 'border-rose-300 bg-rose-100 text-rose-900',
   subtract: 'border-indigo-300 bg-indigo-100 text-indigo-900',
+  check: 'border-amber-400 bg-amber-100 text-amber-950',
   bringUp: 'border-indigo-400 bg-indigo-600 text-white',
 };
 
@@ -67,6 +71,7 @@ export function BoxAreaBoard({
       showCarryIn: true,
       showProduct: true,
       showRemainder: true,
+      showCheckBadge: true,
       showCarryOutArrow: true,
     };
 
@@ -76,7 +81,11 @@ export function BoxAreaBoard({
     <div className="w-full overflow-x-auto pb-1">
       {/* Mobile compact Divisor pill above columns so all 3–4 boxes fit on screen */}
       <div className="mb-2.5 flex justify-center sm:hidden">
-        <div className="role-amber inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1 shadow-xs">
+        <div
+          className={`role-amber inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1 transition ${
+            activePhase === 'check' ? 'ring-2 ring-amber-400 shadow-md' : 'shadow-xs'
+          }`}
+        >
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
             Divisor
           </span>
@@ -89,7 +98,11 @@ export function BoxAreaBoard({
       <div className="mx-auto flex w-full items-start justify-center gap-2 sm:gap-3">
         {/* Desktop/Tablet left-side Divisor Card */}
         <div className="hidden shrink-0 flex-col items-center justify-center pt-10 sm:flex">
-          <div className="role-amber flex min-w-[92px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 shadow-sm">
+          <div
+            className={`role-amber flex min-w-[92px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 transition ${
+              activePhase === 'check' ? 'ring-2 ring-amber-400 shadow-md' : 'shadow-sm'
+            }`}
+          >
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
               Divisor
             </span>
@@ -313,7 +326,7 @@ export function BoxAreaBoard({
                         aria-label={`${box.placeLabel} remainder ${vis.showRemainder ? box.remainder : 'hidden'}`}
                         className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-black transition sm:h-10 sm:text-lg ${
                           vis.showRemainder
-                            ? 'role-indigo animate-step-pop'
+                            ? `role-indigo animate-step-pop ${isActive && activePhase === 'check' ? 'ring-2 ring-amber-400' : ''}`
                             : isActive && activePhase === 'subtract'
                               ? 'border-indigo-400 bg-indigo-50/70 text-indigo-700 ring-2 ring-indigo-200'
                               : 'border-dashed border-slate-200 bg-slate-50 text-slate-400'
@@ -323,6 +336,49 @@ export function BoxAreaBoard({
                       </button>
                     )}
                   </div>
+
+                  {/* Check Difference < Divisor Pill */}
+                  {(vis.showCheckBadge || (isActive && activePhase === 'check') || (interactiveCell && vis.showRemainder)) && (
+                    vis.showCheckBadge ? (
+                      interactiveCell ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleCell?.(idx, 'check');
+                          }}
+                          aria-label={`${box.placeLabel} check ${box.remainder} less than ${solution.divisor} verified`}
+                          className="tabular-nums animate-step-pop mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-1 py-0.5 text-[9px] font-extrabold text-emerald-900 hover:brightness-97 sm:text-[11px]"
+                        >
+                          <span className="sm:hidden">✓ &lt;{solution.divisor}</span>
+                          <span className="hidden sm:inline">✓ {box.remainder} &lt; {solution.divisor}</span>
+                        </button>
+                      ) : (
+                        <span className="tabular-nums animate-step-pop mt-1.5 flex w-full items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-1 py-0.5 text-[9px] font-extrabold text-emerald-900 sm:text-[11px]">
+                          <span className="sm:hidden">✓ &lt;{solution.divisor}</span>
+                          <span className="hidden sm:inline">✓ {box.remainder} &lt; {solution.divisor}</span>
+                        </span>
+                      )
+                    ) : isActive && activePhase === 'check' ? (
+                      <span className="tabular-nums mt-1.5 flex w-full items-center justify-center rounded-lg border-2 border-amber-400 bg-amber-50 px-1 py-0.5 text-[9px] font-extrabold text-amber-950 ring-2 ring-amber-200 sm:text-[11px]">
+                        <span className="sm:hidden">&lt;{solution.divisor}?</span>
+                        <span className="hidden sm:inline">{box.remainder} &lt; {solution.divisor}?</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleCell?.(idx, 'check');
+                        }}
+                        aria-label={`Reveal ${box.placeLabel} check less than ${solution.divisor}`}
+                        className="tabular-nums mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-1 py-0.5 text-[9px] font-bold text-amber-900 hover:bg-amber-100 sm:text-[11px]"
+                      >
+                        <span className="sm:hidden">&lt;{solution.divisor}?</span>
+                        <span className="hidden sm:inline">Check &lt; {solution.divisor}</span>
+                      </button>
+                    )
+                  )}
 
                   {idx === solution.boxes.length - 1 && vis.showRemainder && (
                     <span className="mt-1 text-center text-[9px] font-bold uppercase tracking-wide text-indigo-700 sm:mt-1.5 sm:text-[10px]">

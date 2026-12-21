@@ -48,7 +48,46 @@ describe('boxDivision engine', () => {
       product: 48,
       remainder: 0,
     });
-    expect(sol.steps).toHaveLength(11); // 4 + 4 + 3
+    expect(sol.steps).toHaveLength(14); // 5 + 5 + 4
+    expect(sol.steps.map((s) => s.phase)).toEqual([
+      'divide',
+      'multiply',
+      'subtract',
+      'check',
+      'bringUp',
+      'divide',
+      'multiply',
+      'subtract',
+      'check',
+      'bringUp',
+      'divide',
+      'multiply',
+      'subtract',
+      'check',
+    ]);
+    expect(sol.steps.map((s) => s.phaseNumber)).toEqual([
+      1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4,
+    ]);
+    expect(sol.steps[3]).toMatchObject({
+      id: 'hundreds-check',
+      phase: 'check',
+      phaseNumber: 4,
+      remainder: 7,
+      divisor: 24,
+    });
+    expect(sol.steps[3].remainder).toBeLessThan(sol.steps[3].divisor);
+    expect(sol.steps[3].promptTitle).toContain('7');
+    expect(sol.steps[3].promptTitle).toContain('24');
+    expect(sol.steps[3].narration).toContain('7 < 24');
+    expect(sol.steps[13]).toMatchObject({
+      id: 'ones-check',
+      phase: 'check',
+      phaseNumber: 4,
+      remainder: 0,
+      divisor: 24,
+    });
+    expect(sol.steps[13].remainder).toBeLessThan(sol.steps[13].divisor);
+    expect(sol.steps[13].narration).toContain('0 < 24');
     expect(sol.expandedSumLabel).toBe('30 + 2 = 32');
     expect(sol.multiplicationCheck).toBe('32 × 24 = 768');
   });
@@ -67,7 +106,7 @@ describe('boxDivision engine', () => {
     expect(exact4.digits).toBe(4);
     expect(exact4.quotient).toBe(102);
     expect(exact4.remainder).toBe(0);
-    expect(exact4.steps).toHaveLength(15); // 4 + 4 + 4 + 3
+    expect(exact4.steps).toHaveLength(19); // 5 + 5 + 5 + 4
 
     const rem4 = solveBoxDivision(4735, 18);
     expect(rem4.quotient).toBe(263);
@@ -90,11 +129,13 @@ describe('boxDivision engine', () => {
     const hundredsDivide = sol.steps[0];
     expect(getDivisionDiagnosticFeedback(hundredsDivide, 1)).toContain('Enter 0');
 
-    const tensDivide = sol.steps[4];
+    const tensDivide = sol.steps.find((s) => s.id === 'tens-divide')!;
+    expect(tensDivide.stepIndex).toBe(5);
     expect(getDivisionDiagnosticFeedback(tensDivide, 2)).toContain('Too small');
     expect(getDivisionDiagnosticFeedback(tensDivide, 4)).toContain('Too big');
 
-    const tensSubtract = sol.steps[6];
+    const tensSubtract = sol.steps.find((s) => s.id === 'tens-subtract')!;
+    expect(tensSubtract.stepIndex).toBe(7);
     expect(getDivisionDiagnosticFeedback(tensSubtract, 148)).toContain('added');
   });
 

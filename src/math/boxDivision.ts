@@ -15,7 +15,7 @@ export interface BoxColumnData {
   carriesOutToNext: boolean;
 }
 
-export type DivisionStepPhase = 'divide' | 'multiply' | 'subtract' | 'bringUp';
+export type DivisionStepPhase = 'divide' | 'multiply' | 'subtract' | 'check' | 'bringUp';
 
 export interface DivisionStep {
   id: string;
@@ -24,7 +24,7 @@ export interface DivisionStep {
   place: PlaceKey;
   placeLabel: string;
   phase: DivisionStepPhase;
-  phaseNumber: 1 | 2 | 3 | 4;
+  phaseNumber: 1 | 2 | 3 | 4 | 5;
   workingValue: number;
   divisor: number;
   quotientDigit: number;
@@ -241,18 +241,40 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
       expectedValue: remainder,
       promptTitle: `Subtract (${meta.label}): What is ${workingValue} − ${product}?`,
       promptTip: hasNext
-        ? `This leftover amount will carry up into the ${nextMeta!.label} box.`
-        : `Since this is the Ones box, anything left over is the final remainder!`,
+        ? `Next, check that your difference is smaller than the divisor (${divisor}) before bringing it up.`
+        : `Next, check that your difference is smaller than the divisor (${divisor}).`,
+      narration: `Subtract ${workingValue} − ${product} = ${remainder}. Next, check that ${remainder} is smaller than the divisor ${divisor}.`,
+    });
+
+    // Step 4: Check (verify difference < divisor)
+    steps.push({
+      id: `${meta.place}-check`,
+      stepIndex: steps.length,
+      boxIndex: i,
+      place: meta.place,
+      placeLabel: meta.label,
+      phase: 'check',
+      phaseNumber: 4,
+      workingValue,
+      divisor,
+      quotientDigit,
+      product,
+      remainder,
+      expectedValue: remainder,
+      promptTitle: `Check (${meta.label}): Is your difference (${remainder}) smaller than your divisor (${divisor})?`,
+      promptTip: hasNext
+        ? `Your difference must be smaller than ${divisor} before bringing up. Choose "Yes, ${remainder} < ${divisor}" or "No, ${remainder} ≥ ${divisor}".`
+        : `Your final remainder must be smaller than ${divisor}. Choose "Yes, ${remainder} < ${divisor}" or "No, ${remainder} ≥ ${divisor}".`,
       narration: hasNext
-        ? `Subtract ${workingValue} − ${product} = ${remainder}. That leaves ${remainder} to bring up to the ${nextMeta!.label} column.`
-        : `Subtract ${workingValue} − ${product} = ${remainder}. ${
+        ? `Check: Is ${remainder} < ${divisor}? Yes! Since ${remainder} is smaller than the divisor ${divisor}, no more groups fit — we are ready to bring up ${remainder} to the ${nextMeta!.label} box.`
+        : `Check: Is ${remainder} < ${divisor}? Yes! Since ${remainder} is smaller than the divisor ${divisor}, ${
             remainder === 0
-              ? 'Nothing is left over — it divides evenly!'
-              : `With no more boxes to the right, ${remainder} is the final remainder.`
+              ? 'nothing is left over — it divides evenly!'
+              : `${remainder} is a valid final remainder.`
           }`,
     });
 
-    // Step 4: Bring Up (only when another box follows)
+    // Step 5: Bring Up (only when another box follows)
     if (hasNext && nextMeta && nextWorking !== undefined) {
       steps.push({
         id: `${meta.place}-bringUp`,
@@ -261,7 +283,7 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
         place: meta.place,
         placeLabel: meta.label,
         phase: 'bringUp',
-        phaseNumber: 4,
+        phaseNumber: 5,
         workingValue,
         divisor,
         quotientDigit,
@@ -271,7 +293,7 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
         targetPlaceLabel: nextMeta.label,
         nextWorkingValue: nextWorking,
         promptTitle: `Bring Up: Carry ${remainder} into the ${nextMeta.label} box to make ${nextWorking}.`,
-        promptTip: `Click the Bring Up button below to move the leftover ${remainder} beside ${nextOrig}.`,
+        promptTip: `Click Bring Up ${remainder} below to move the leftover ${remainder} beside ${nextOrig}.`,
         narration: `Bring up ${remainder} to the front of ${nextOrig} in the ${nextMeta.label} box. Now our new working number is ${nextWorking}.`,
       });
     }
