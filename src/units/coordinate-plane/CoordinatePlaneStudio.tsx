@@ -283,7 +283,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
         {/* Presets for shapes & patterns */}
         {mode !== 'sprint' && tab === 'shapes' && (
-          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
             {SHAPE_PRESETS.map((s, i) => (
               <button
                 key={s.id}
@@ -303,7 +303,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         )}
 
         {mode !== 'sprint' && tab === 'patterns' && (
-          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
             {PATTERN_PRESETS.map((p, i) => (
               <button
                 key={p.id}

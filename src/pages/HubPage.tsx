@@ -310,7 +310,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
             </div>
           </div>
 
-          <div className="no-scrollbar flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 md:max-w-[19rem] md:justify-end">
+          <div className="flex min-w-0 flex-wrap gap-1.5 sm:gap-2 md:max-w-[19rem] md:justify-end">
             {[
               { label: 'Whole', cls: 'role-slate' },
               { label: 'Tenths / Divisor', cls: 'role-amber' },
@@ -327,13 +327,13 @@ export function HubPage({ onNavigate }: HubPageProps) {
       </section>
 
       {/* Quick Jump Strip for all 7 Units */}
-      <nav aria-label="Jump to unit" className="no-scrollbar mb-5 flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
+      <nav aria-label="Jump to unit" className="mb-5 flex flex-wrap gap-1.5 pb-1">
         {CURRICULUM_UNITS.map((u) => (
           <button
             key={u.id}
             type="button"
             onClick={() => scrollToUnit(u.id)}
-            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/40 hover:bg-teal-50"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/40 hover:bg-teal-50"
           >
             <span aria-hidden="true">{u.emoji}</span>
             <span>Unit {u.unitNumber}</span>

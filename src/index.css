@@ -64,6 +64,11 @@ html.class-display {
   --role-slate-border: #94a3b8;
 }
 
+html.modal-open,
+html.modal-open body {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

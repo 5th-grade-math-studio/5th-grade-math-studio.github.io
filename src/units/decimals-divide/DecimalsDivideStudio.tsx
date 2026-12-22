@@ -417,7 +417,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
   const renderPresetsAndInputs = () => (
     <div className="space-y-2.5">
-      <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
           Presets:
         </span>

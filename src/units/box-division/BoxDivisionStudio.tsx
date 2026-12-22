@@ -614,7 +614,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
         {mode === 'explore' && (
           <div className="space-y-4">
-            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 shrink-0 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                 Presets:
               </span>
@@ -786,7 +786,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         {mode === 'demo' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-1 shrink-0 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                   Presets:
                 </span>
@@ -1034,7 +1034,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 </button>
               </div>
 
-              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <div className="flex shrink-0 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-bold">
                   {(['3', '4'] as const).map((d) => (
                     <button

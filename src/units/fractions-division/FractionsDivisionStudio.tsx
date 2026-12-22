@@ -358,7 +358,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
 
         {/* Presets */}
         {mode !== 'sprint' && (
-          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
             <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Presets:</span>
             {tab === 'fair-share'
               ? FAIR_SHARE_PRESETS.map((p) => (

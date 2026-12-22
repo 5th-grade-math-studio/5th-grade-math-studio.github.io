@@ -752,7 +752,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
         {/* Presets & Word Problem Quick Strip (Explore, Demo, Guided) */}
         {mode !== 'sprint' && (
           <div className="mb-3 space-y-2">
-            <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Presets:</span>
               {UNLIKE_PRESETS.map((p) => {
                 const isSelected =
@@ -784,7 +784,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               })}
             </div>
 
-            <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase text-indigo-800">
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                 5.NF.A.2 Stories:

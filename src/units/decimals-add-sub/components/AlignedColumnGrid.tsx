@@ -149,7 +149,7 @@ export function AlignedColumnGrid({
           <div className="col-span-full my-0.5 h-[3px] rounded-full bg-slate-800" />
 
           {/* Row 5: Result Row */}
-          <div className="text-sm font-black text-emerald-700">=</div>
+          <div className="text-xl font-black text-emerald-700">=</div>
           {columns.map((col, idx) => {
             const shown = revealAllResult || revealedPlaces.has(col.place);
             return (

@@ -144,7 +144,7 @@ function MathStudioShell() {
   }
 
   return (
-    <div id="app-shell" className={`min-h-screen ${keypadOpen ? 'pb-[244px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
+    <div id="app-shell" className={`min-h-screen ${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
       <AppHeader
         title={title}
         subtitle={subtitle}

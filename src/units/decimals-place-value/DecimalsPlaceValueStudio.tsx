@@ -758,7 +758,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     </button>
                   </div>
 
-                  <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => applyExploreShift(-2)}
@@ -993,7 +993,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
         {/* ==================== MODE 2: STEP-THROUGH DEMO ==================== */}
         {mode === 'demo' && (
           <div className="space-y-4">
-            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
                 Worked:
               </span>

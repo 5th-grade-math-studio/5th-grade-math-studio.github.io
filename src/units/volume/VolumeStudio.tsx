@@ -427,7 +427,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
 
         {/* Preset Strip */}
         {mode !== 'sprint' && tab === 'prism' && (
-          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
             <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Presets:</span>
             {PRISM_PRESETS.map((p) => (
               <button
@@ -456,7 +456,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         )}
 
         {mode !== 'sprint' && tab === 'composite' && (
-          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
             <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Figures:</span>
             {COMPOSITE_PRESETS.map((p) => (
               <button

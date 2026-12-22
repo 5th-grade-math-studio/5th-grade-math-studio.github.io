@@ -410,11 +410,11 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
           </div>
 
           {/* Primary Actions */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => void handleCopyStudentLink()}
-              className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold transition sm:flex-none ${
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-extrabold transition sm:w-auto ${
                 copiedLink
                   ? 'bg-emerald-700 text-white'
                   : 'border-2 border-teal-700 bg-teal-50 text-teal-950 hover:bg-teal-100'
@@ -432,7 +432,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 resetRunner();
                 syncUrl(topic, count, seed, true);
               }}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-extrabold text-white shadow-xs hover:bg-teal-800 sm:flex-none"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-teal-700 px-4 text-sm font-extrabold text-white shadow-xs hover:bg-teal-800 sm:w-auto"
             >
               <Play className="h-4 w-4" />
               Start Student Check
