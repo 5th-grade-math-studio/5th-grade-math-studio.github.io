@@ -75,7 +75,8 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     [divKind, divWhole, divUnitDen]
   );
 
-  // Demo step (0..3)
+  // Demo step (0..demoMax)
+  const demoMax = tab === 'area' ? 3 : 2;
   const [demoStep, setDemoStep] = useState(0);
 
   // Guided / Sprint shared state
@@ -158,23 +159,32 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     registerKeypadHandler(null);
   }, [mode, solved, tab, handleCheckText, registerKeypadHandler]);
 
+  const totalWholes = areaSol.aWhole * areaSol.bWhole;
   const demoNarration =
     mode === 'demo'
       ? tab === 'area'
         ? demoStep === 0
-          ? `Start with 1 whole square for ${areaSol.aLabel} × ${areaSol.bLabel}. Click Next to shade the columns.`
+          ? `Start with ${totalWholes} whole square${totalWholes === 1 ? '' : 's'} for ${areaSol.aLabel} × ${areaSol.bLabel}. Click Next to shade the columns.`
           : demoStep === 1
             ? `Shade ${areaSol.aLabel} across the columns.`
             : demoStep === 2
               ? `Shade ${areaSol.bLabel} across the rows.`
               : areaSol.narration
         : tab === 'scaling'
-          ? demoStep < 2
-            ? `Compare ${scaleSol.startValue} × ${scaleSol.factorLabel} to ${scaleSol.startValue}. Look at whether ${scaleSol.factorLabel} is less than, equal to, or greater than 1.`
-            : scaleSol.explanation
-          : demoStep < 2
-            ? `Explore ${divSol.kind === 'whole-by-unit' ? `${divSol.whole} ÷ 1/${divSol.unitDen}` : `1/${divSol.unitDen} ÷ ${divSol.whole}`}. Click Next to see the answer.`
-            : divSol.narration
+          ? demoStep === 0
+            ? `Start at ${scaleSol.startValue} and scale by ${scaleSol.factorLabel}. Click Next to compare ${scaleSol.factorLabel} to 1.`
+            : demoStep === 1
+              ? `Compare numerator (${scaleSol.factor.num}) and denominator (${scaleSol.factor.den}): ${scaleSol.factorLabel} is ${scaleSol.relation === 'less' ? 'LESS than' : scaleSol.relation === 'greater' ? 'GREATER than' : 'EQUAL to'} 1. Click Next to plot the result.`
+              : scaleSol.explanation
+          : demoStep === 0
+            ? divSol.kind === 'whole-by-unit'
+              ? `Start with ${divSol.whole} uncut whole bars for ${divSol.whole} ÷ 1/${divSol.unitDen}. Click Next to slice each whole.`
+              : `Start with 1 whole showing 1/${divSol.unitDen} shaded amber for 1/${divSol.unitDen} ÷ ${divSol.whole}. Click Next to slice it.`
+            : demoStep === 1
+              ? divSol.kind === 'whole-by-unit'
+                ? `Slice each whole bar into ${divSol.unitDen} equal pieces of size 1/${divSol.unitDen}. Click Next to count them all.`
+                : `Slice that 1/${divSol.unitDen} amber piece into ${divSol.whole} equal smaller slices. Click Next to highlight one green slice.`
+              : divSol.narration
       : null;
 
   const guidedPrompt =
@@ -261,7 +271,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
           <QuickTipCard
             title="Multiply, Scale & Unit-Fraction Divide"
             steps={[
-              { label: 'Area Overlap', detail: 'Shade columns for A and rows for B — overlap ÷ total gives A × B.', roleClass: 'role-indigo' },
+              { label: 'Area Overlap', detail: 'Shade columns for A and rows for B — overlap ÷ squares in 1 whole gives A × B.', roleClass: 'role-indigo' },
               { label: 'Scaling Check', detail: 'Factor < 1 shrinks, = 1 stays equal, and > 1 grows the start value.', roleClass: 'role-amber' },
               { label: 'Watch Division Order', detail: 'Whole ÷ 1/d makes a big whole number; 1/d ÷ whole makes a tiny fraction.', roleClass: 'role-emerald' },
             ]}
@@ -357,11 +367,11 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
               <div className="flex gap-1.5">
                 <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-                <button type="button" disabled={demoStep >= 3} onClick={() => setDemoStep((p) => Math.min(3, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" disabled={demoStep >= demoMax} onClick={() => setDemoStep((p) => Math.min(demoMax, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
                 <button type="button" onClick={() => setDemoStep(0)} aria-label="Reset demo steps" className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
               </div>
               <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                Step {demoStep} / 3
+                Step {demoStep} / {demoMax}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 sm:text-sm">
@@ -427,6 +437,17 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                   aria-label="Fraction product answer"
                   className="tabular-nums h-11 w-28 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
                 />
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('click');
+                    setAnsInput((v) => (v.length < 7 && !v.includes('/') ? v + '/' : v));
+                  }}
+                  aria-label="Insert fraction slash"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] text-lg font-black text-[var(--ink)] hover:bg-teal-50"
+                >
+                  /
+                </button>
                 <button type="button" onClick={handleCheckText} className="min-h-[44px] rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white">
                   Check
                 </button>
@@ -470,6 +491,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
 
             <ScalingNumberLineSvg
               solution={scaleSol}
+              showComparison={mode === 'demo' && demoStep >= 1}
               revealResult={mode === 'explore' || (mode === 'demo' && demoStep >= 2) || solved}
             />
 
@@ -548,6 +570,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
 
             <UnitFractionDivSvg
               solution={divSol}
+              showSlices={mode !== 'demo' || demoStep >= 1}
               revealAnswer={mode === 'explore' || (mode === 'demo' && demoStep >= 2) || solved}
             />
 
@@ -581,6 +604,19 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                   aria-label="Unit fraction division answer"
                   className="tabular-nums h-11 w-28 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
                 />
+                {divSol.kind === 'unit-by-whole' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      setAnsInput((v) => (v.length < 7 && !v.includes('/') ? v + '/' : v));
+                    }}
+                    aria-label="Insert fraction slash"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] text-lg font-black text-[var(--ink)] hover:bg-teal-50"
+                  >
+                    /
+                  </button>
+                )}
                 <button type="button" onClick={handleCheckText} className="min-h-[44px] rounded-xl bg-teal-700 px-5 text-sm font-extrabold text-white">
                   Check
                 </button>

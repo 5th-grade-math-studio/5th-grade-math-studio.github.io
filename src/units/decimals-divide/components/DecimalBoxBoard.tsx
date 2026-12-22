@@ -204,7 +204,7 @@ export function DecimalBoxBoard({
                   </div>
 
                   {/* Curved SVG Carry Arrow */}
-                  {box.carriesOutToNext && (vis.showCarryOutArrow || (isActive && activePhase === 'bringUp')) && (
+                  {box.carriesOutToNext && box.remainder > 0 && (vis.showCarryOutArrow || (isActive && activePhase === 'bringUp')) && (
                     <svg
                       viewBox="0 0 36 128"
                       className="pointer-events-none absolute -right-[12px] top-[98px] z-10 h-[108px] w-[18px] sm:-right-[22px] sm:top-[116px] sm:h-[126px] sm:w-[28px]"

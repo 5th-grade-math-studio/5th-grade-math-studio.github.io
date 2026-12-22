@@ -97,7 +97,7 @@ describe('boxDivision engine', () => {
     expect(sol.quotient).toBe(26);
     expect(sol.remainder).toBe(25);
     expect(sol.isExact).toBe(false);
-    expect(sol.expandedSumLabel).toBe('20 + 6 = 26 R 25');
+    expect(sol.expandedSumLabel).toBe('20 + 6 = 26, remainder 25');
     expect(sol.multiplicationCheck).toBe('(26 × 32) + 25 = 857');
   });
 

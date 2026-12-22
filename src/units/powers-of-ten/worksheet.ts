@@ -125,7 +125,7 @@ export function buildPowersOfTenWorksheet(): WorksheetSpec {
 
   return {
     title: 'Powers of 10 & Metric Shifts',
-    subtitle: 'Unit 5 · 5.NBT.A.2 & 5.MD.A.1',
+    subtitle: 'Unit 6 · 5.NBT.A.2 & 5.MD.A.1',
     directions:
       'Shift every digit LEFT when multiplying by 10ⁿ or RIGHT when dividing by 10ⁿ. Keep the decimal point fixed and write zeros in any empty place.',
     columns: 2,

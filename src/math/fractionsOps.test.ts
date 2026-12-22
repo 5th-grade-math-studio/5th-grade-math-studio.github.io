@@ -21,6 +21,13 @@ describe('fractionsOps engine', () => {
     const m1 = solveAreaFractionMultiply({ num: 3, den: 2 }, { num: 2, den: 3 });
     expect(m1.aWhole).toBe(2);
     expect(m1.mixedLabel).toBe('1');
+
+    const unsimp = solveAreaFractionMultiply({ num: 2, den: 4 }, { num: 3, den: 5 });
+    expect(unsimp.aLabel).toBe('2/4');
+    expect(unsimp.narration).not.toContain('= 3/10 = 3/10');
+
+    const bigImproper = solveAreaFractionMultiply({ num: 5, den: 2 }, { num: 3, den: 4 });
+    expect(bigImproper.aWhole).toBe(3);
   });
 
   it('classifies scaling correctly without float math', () => {

@@ -2,14 +2,29 @@ import type { ScalingSolution } from '../../../math/fractionsOps.ts';
 
 interface ScalingNumberLineSvgProps {
   solution: ScalingSolution;
+  showComparison?: boolean;
   revealResult?: boolean;
 }
 
-export function ScalingNumberLineSvg({ solution, revealResult = true }: ScalingNumberLineSvgProps) {
-  const { startValue, factorLabel, relation } = solution;
-  const startX = 240;
-  const endX = relation === 'less' ? 145 : relation === 'greater' ? 335 : 240;
+export function ScalingNumberLineSvg({
+  solution,
+  showComparison = false,
+  revealResult = true,
+}: ScalingNumberLineSvgProps) {
+  const { startValue, factor, factorLabel, relation } = solution;
+  const originX = 36;
+  const maxX = 378;
+  const ratio = factor.num / factor.den;
+  const isRescaled = ratio > 2;
+  const baseStartX = 185;
+  const unitSpan = isRescaled ? (maxX - originX) / ratio : baseStartX - originX;
+  const startX = Math.round((isRescaled ? originX + unitSpan : baseStartX) * 10) / 10;
+  const rawEndX = originX + ratio * unitSpan;
+  const endX = Math.max(52, Math.min(maxX, Math.round(rawEndX * 10) / 10));
   const color = relation === 'less' ? '#e11d48' : relation === 'greater' ? '#059669' : '#4f46e5';
+  const compareSym = relation === 'less' ? '<' : relation === 'greater' ? '>' : '=';
+  const labelX = Math.max(76, Math.min(344, endX));
+  const startBoxX = Math.max(40, startX - 38);
 
   return (
     <svg
@@ -24,10 +39,43 @@ export function ScalingNumberLineSvg({ solution, revealResult = true }: ScalingN
 
       {/* Starting value N */}
       <circle cx={startX} cy="62" r="8" fill="#334155" stroke="#ffffff" strokeWidth="2.5" />
-      <rect x={startX - 38} y="74" width="76" height="22" rx="8" fill="#eef2f6" stroke="#cbd5e1" strokeWidth="1.5" />
-      <text x={startX} y="89" textAnchor="middle" className="fill-slate-900 text-[11px] font-black">
+      <rect x={startBoxX} y="74" width="76" height="22" rx="8" fill="#eef2f6" stroke="#cbd5e1" strokeWidth="1.5" />
+      <text x={startBoxX + 38} y="89" textAnchor="middle" className="fill-slate-900 text-[11px] font-black">
         Start: {startValue}
       </text>
+
+      {showComparison && !revealResult && (
+        <g>
+          <rect
+            x="95"
+            y="10"
+            width="230"
+            height="28"
+            rx="14"
+            fill="#f8fafc"
+            stroke={color}
+            strokeWidth="2"
+          />
+          <text
+            x="210"
+            y="28"
+            textAnchor="middle"
+            fill={color}
+            className="text-[11px] font-black"
+          >
+            {factor.num} {compareSym} {factor.den}, so {factorLabel} {compareSym} 1
+          </text>
+          <line
+            x1={startX}
+            y1="38"
+            x2={startX}
+            y2="52"
+            stroke={color}
+            strokeWidth="2"
+            strokeDasharray="3 2"
+          />
+        </g>
+      )}
 
       {revealResult && (
         <g>
@@ -42,7 +90,7 @@ export function ScalingNumberLineSvg({ solution, revealResult = true }: ScalingN
           )}
           <circle cx={endX} cy="62" r="8" fill={color} stroke="#ffffff" strokeWidth="2.5" />
           <text
-            x={endX}
+            x={labelX}
             y={relation === 'equal' ? 24 : 20}
             textAnchor="middle"
             fill={color}

@@ -210,7 +210,7 @@ export function BoxAreaBoard({
                     )}
                     {!isActive && box.carriedIn > 0 && vis.showCarryIn && (
                       <span className="rounded-full border border-indigo-200 bg-indigo-50 px-1 py-0.5 text-[8px] font-bold uppercase text-indigo-700 sm:px-1.5 sm:text-[9px]">
-                        +{box.carriedIn}
+                        ↗{box.carriedIn}
                       </span>
                     )}
                   </div>

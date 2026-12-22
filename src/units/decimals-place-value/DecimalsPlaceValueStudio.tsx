@@ -405,8 +405,8 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
       if (!gInput.trim()) return;
       if (gStep === 0) {
         // Step 0: identify decider digit
-        const d = Number.parseInt(gInput.trim(), 10);
-        if (d === gRndQ.result.deciderDigit) {
+        const raw = gInput.trim();
+        if (/^\d$/.test(raw) && Number(raw) === gRndQ.result.deciderDigit) {
           playSound('correct');
           setGStep(1);
           setGInput('');
@@ -628,6 +628,15 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
   const sliderStepSize = rndTarget === 'ones' ? 100 : rndTarget === 'tenths' ? 10 : 1;
   const sliderSpan = rndTarget === 'ones' ? 1000 : rndTarget === 'tenths' ? 100 : 10;
+  const sliderMaxScaled = Math.min(999999, sliderMinScaled + sliderSpan - sliderStepSize);
+
+  const gCmpHasAnnexed = useMemo(
+    () =>
+      DECIMAL_PLACES.some(
+        (m) => gCmpQ.result.alignedA[m.key].isAnnexed || gCmpQ.result.alignedB[m.key].isAnnexed
+      ),
+    [gCmpQ]
+  );
 
   // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
   const feedbackSpeech =
@@ -965,9 +974,12 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   <input
                     type="range"
                     min={sliderMinScaled}
-                    max={sliderMinScaled + sliderSpan}
+                    max={sliderMaxScaled}
                     step={sliderStepSize}
-                    value={parseDecimal(rndVal).valid ? parseDecimal(rndVal).scaledThousandths : sliderMinScaled}
+                    value={Math.min(
+                      sliderMaxScaled,
+                      parseDecimal(rndVal).valid ? parseDecimal(rndVal).scaledThousandths : sliderMinScaled
+                    )}
                     onChange={(e) => {
                       const scaled = Number(e.target.value);
                       const places = rndTarget === 'ones' ? 1 : rndTarget === 'tenths' ? 2 : 3;
@@ -1128,6 +1140,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   revealBounds={activeSlide.revealBounds}
                   revealMidpoint={activeSlide.revealMidpoint}
                   revealMarker={activeSlide.revealMarker}
+                  revealDecider={Boolean(activeSlide.revealMarker)}
                   revealAnswer={activeSlide.revealAnswer}
                 />
               )}
@@ -1142,7 +1155,13 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
             {tab === 'place-value' && (
               <div className="space-y-4">
-                <PlaceValueChart value={gShiftQ.number} showBlocks={false} showForms={false} />
+                <PlaceValueChart
+                  value={gSolved ? gShiftQ.answer : gShiftQ.number}
+                  shiftDirection={gSolved ? (gShiftQ.shift > 0 ? 'left' : 'right') : null}
+                  animationKey={gSolved ? `solved-${gShiftQ.key}` : `start-${gShiftQ.key}`}
+                  showBlocks={false}
+                  showForms={false}
+                />
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -1240,14 +1259,16 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         <SpeakButton text={`Compare ${gCmpQ.a} and ${gCmpQ.b}.`} />
                       </div>
                       <div className="text-xs font-medium text-[var(--ink-muted)]">
-                        {gStep === 0
+                        {gStep === 0 && gCmpHasAnnexed
                           ? 'Step 1: Click Annex Zeros to line up decimal places, or pick <, =, > when ready.'
-                          : 'Step 2: Choose the symbol that compares the first differing place value!'}
+                          : gCmpHasAnnexed
+                            ? 'Step 2: Choose the symbol that compares the first differing place value!'
+                            : 'Choose the symbol that compares the first differing place value!'}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {!gSolved && gStep === 0 && (
+                      {!gSolved && gStep === 0 && gCmpHasAnnexed && (
                         <button
                           type="button"
                           onClick={handleGuidedCheck}
@@ -1305,6 +1326,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   revealBounds={true}
                   revealMidpoint={gStep >= 1 || gSolved}
                   revealMarker={gStep >= 1 || gSolved}
+                  revealDecider={gStep >= 1 || gSolved}
                   revealAnswer={gSolved}
                 />
 

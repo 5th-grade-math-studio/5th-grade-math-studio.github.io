@@ -40,33 +40,39 @@ function mapDecimalToPowerCols(raw: string): Record<string, string> {
   return out;
 }
 
+const BOX_DIV_PLACE_LABELS = ['TTh', 'Th', 'H', 'T', 'O'];
+
 function PrintBoxDivision({ visual }: { visual: Extract<WorksheetVisual, { kind: 'box-division' }> }) {
+  const len = visual.digitParts.length;
   return (
     <div className="mt-1.5 flex items-start gap-2">
-      <div className="flex flex-col items-center pt-5">
+      <div className="flex flex-col items-center pt-9">
         <span className="tabular-nums rounded border border-slate-400 bg-slate-100 px-1.5 py-0.5 text-xs font-extrabold text-slate-900 print-swatch">
           {visual.divisor}
         </span>
       </div>
-      <div className={`grid flex-1 gap-1 ${PRINT_BOX_COLS[Math.max(1, Math.min(8, visual.digitParts.length))]}`}>
-        {visual.digitParts.map((digit, idx) => (
-          <div key={idx} className="flex flex-col">
-            <div className="h-5 rounded-t border border-b-0 border-slate-400 bg-slate-50 print-swatch" />
-            <div className="flex h-14 flex-col justify-between border border-slate-700 bg-white p-1">
-              <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                <span className="tabular-nums font-extrabold text-slate-900">{digit}</span>
-                {idx < visual.digitParts.length - 1 && (
-                  <span className="text-[9px] text-slate-400" aria-hidden="true">
-                    ↗
-                  </span>
-                )}
-              </div>
-              <div className="border-t border-dashed border-slate-300 pt-0.5 text-[9px] text-slate-400">
-                −
+      <div className={`grid flex-1 gap-1 ${PRINT_BOX_COLS[Math.max(1, Math.min(8, len))]}`}>
+        {visual.digitParts.map((digit, idx) => {
+          const fromRight = len - 1 - idx;
+          const label = BOX_DIV_PLACE_LABELS[BOX_DIV_PLACE_LABELS.length - 1 - fromRight] ?? '';
+          return (
+            <div key={idx} className="flex flex-col">
+              <div className="text-center text-[9px] font-bold text-slate-500">{label}</div>
+              <div className="h-5 rounded-t border border-b-0 border-slate-400 bg-slate-50 print-swatch" />
+              <div className="flex h-16 flex-col justify-between border border-slate-700 bg-white p-1">
+                <div className="flex justify-end pr-0.5 text-[11px] font-bold text-slate-700">
+                  <span className="tabular-nums font-extrabold text-slate-900">{digit}</span>
+                </div>
+                <div className="border-b border-dashed border-slate-400 pb-0.5 text-[9px] text-slate-500">
+                  −
+                </div>
+                <div className="flex h-4 items-center justify-end text-[9px] text-slate-400">
+                  {idx < len - 1 ? <span aria-hidden="true">↗</span> : null}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="self-end pb-1 text-xs font-bold text-slate-700">
         = <span className="inline-block w-14 border-b border-slate-700" />
@@ -275,9 +281,12 @@ function PrintDecimalsAddSub({ visual }: { visual: Extract<WorksheetVisual, { ki
           <tr>
             <td className="h-4 w-5" />
             {aChars.map((ch, idx) => (
-              <td key={idx} className="h-4 w-6 border border-dashed border-slate-300 text-[9px] text-slate-400">
-                {ch === '.' ? '' : ''}
-              </td>
+              <td
+                key={idx}
+                className={
+                  ch === '.' ? 'h-4 w-6' : 'h-4 w-6 border border-dashed border-slate-300 text-[9px] text-slate-400'
+                }
+              />
             ))}
           </tr>
           <tr>
@@ -554,19 +563,27 @@ function PrintFractionsOps({ visual }: { visual: Extract<WorksheetVisual, { kind
 }
 
 function PrintFractionsUnlike({ visual }: { visual: Extract<WorksheetVisual, { kind: 'fractions-unlike' }> }) {
-  const barW = 188;
+  const barW = 166;
   const barH = 15;
-  const renderBar = (den: number, num: number, fill: string, label: string, y: number) => {
+  const renderBar = (wholes: number, den: number, num: number, fill: string, label: string, y: number) => {
     const partW = barW / den;
     return (
       <g key={y}>
-        <text x="44" y={y + 11} textAnchor="end" fontSize="9" fontWeight="700" fill="#1e293b">
+        <text x="42" y={y + 11} textAnchor="end" fontSize="9" fontWeight="700" fill="#1e293b">
           {label}
         </text>
+        {wholes > 0 ? (
+          <g>
+            <rect x="46" y={y} width="20" height={barH} rx="2" fill={fill} stroke="#334155" strokeWidth="1" />
+            <text x="56" y={y + 10.5} textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">
+              {wholes}
+            </text>
+          </g>
+        ) : null}
         {Array.from({ length: den }, (_, idx) => (
           <rect
             key={idx}
-            x={48 + idx * partW}
+            x={(wholes > 0 ? 70 : 46) + idx * partW}
             y={y}
             width={partW}
             height={barH}
@@ -585,9 +602,9 @@ function PrintFractionsUnlike({ visual }: { visual: Extract<WorksheetVisual, { k
 
   return (
     <div className="mt-1.5 space-y-1.5">
-      <svg viewBox="0 0 240 42" className="w-full print-swatch" aria-label="Unlike denominator fraction bars">
-        {renderBar(visual.d1, visual.n1, '#e2e8f0', labelA, 3)}
-        {renderBar(visual.d2, visual.n2, '#fef3c7', labelB, 23)}
+      <svg viewBox="0 0 242 42" className="w-full print-swatch" aria-label="Unlike denominator fraction bars">
+        {renderBar(visual.w1, visual.d1, visual.n1, '#e2e8f0', labelA, 3)}
+        {renderBar(visual.w2, visual.d2, visual.n2, '#fef3c7', labelB, 23)}
       </svg>
       <div className="tabular-nums flex items-center justify-between text-[11px] font-bold text-slate-800">
         <span>
@@ -660,12 +677,28 @@ function PrintVolume({ visual }: { visual: Extract<WorksheetVisual, { kind: 'vol
       </svg>
       <div className="space-y-1.5 text-[10px] font-bold text-slate-700">
         <div className="text-slate-900">{visual.dimLabel}</div>
-        <div>
-          Base = <span className="inline-block w-12 border-b border-slate-700" />
-        </div>
-        <div>
-          Volume = <span className="inline-block w-12 border-b border-slate-700" />
-        </div>
+        {visual.variant === 'composite' ? (
+          <>
+            <div>
+              Prism A = <span className="inline-block w-10 border-b border-slate-700" />
+            </div>
+            <div>
+              Prism B = <span className="inline-block w-10 border-b border-slate-700" />
+            </div>
+            <div>
+              Total = <span className="inline-block w-12 border-b border-slate-700" />
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              Base = <span className="inline-block w-12 border-b border-slate-700" />
+            </div>
+            <div>
+              Volume = <span className="inline-block w-12 border-b border-slate-700" />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -755,9 +788,13 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<WorksheetVisual, { k
           ))}
       </svg>
       <div className="space-y-1.5 text-[10px] font-bold text-slate-700">
-        <div>
-          Answer: <span className="inline-block w-20 border-b border-slate-700" />
-        </div>
+        {visual.variant === 'plot' ? (
+          <div className="text-slate-600">Plot &amp; label on the grid.</div>
+        ) : (
+          <div>
+            Answer: <span className="inline-block w-20 border-b border-slate-700" />
+          </div>
+        )}
       </div>
     </div>
   );

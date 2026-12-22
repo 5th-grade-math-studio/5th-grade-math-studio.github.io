@@ -266,7 +266,9 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
         ? `Your difference must be smaller than ${divisor} before bringing up. Choose "Yes, ${remainder} < ${divisor}" or "No, ${remainder} ≥ ${divisor}".`
         : `Your final remainder must be smaller than ${divisor}. Choose "Yes, ${remainder} < ${divisor}" or "No, ${remainder} ≥ ${divisor}".`,
       narration: hasNext
-        ? `Check: Is ${remainder} < ${divisor}? Yes! Since ${remainder} is smaller than the divisor ${divisor}, no more groups fit — we are ready to bring up ${remainder} to the ${nextMeta!.label} box.`
+        ? remainder === 0
+          ? `Check: Is 0 < ${divisor}? Yes! Since 0 is left over, nothing needs to be carried into the ${nextMeta!.label} box.`
+          : `Check: Is ${remainder} < ${divisor}? Yes! Since ${remainder} is smaller than the divisor ${divisor}, no more groups fit — we are ready to bring up ${remainder} to the ${nextMeta!.label} box.`
         : `Check: Is ${remainder} < ${divisor}? Yes! Since ${remainder} is smaller than the divisor ${divisor}, ${
             remainder === 0
               ? 'nothing is left over — it divides evenly!'
@@ -292,9 +294,18 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
         expectedValue: remainder,
         targetPlaceLabel: nextMeta.label,
         nextWorkingValue: nextWorking,
-        promptTitle: `Bring Up: Carry ${remainder} into the ${nextMeta.label} box to make ${nextWorking}.`,
-        promptTip: `Click Bring Up ${remainder} below to move the leftover ${remainder} beside ${nextOrig}.`,
-        narration: `Bring up ${remainder} to the front of ${nextOrig} in the ${nextMeta.label} box. Now our new working number is ${nextWorking}.`,
+        promptTitle:
+          remainder === 0
+            ? `Bring Up (0 left over): Nothing to carry into the ${nextMeta.label} box — working number stays ${nextWorking}.`
+            : `Bring Up: Carry ${remainder} into the ${nextMeta.label} box to make ${nextWorking}.`,
+        promptTip:
+          remainder === 0
+            ? `Click Bring Up 0 below to move to the ${nextMeta.label} box with ${nextWorking}.`
+            : `Click Bring Up ${remainder} below to move the leftover ${remainder} beside ${nextOrig}.`,
+        narration:
+          remainder === 0
+            ? `Bring Up (0 left over): Since 0 is left over, nothing needs to be carried into the ${nextMeta.label} box — the working number stays ${nextWorking}.`
+            : `Bring up ${remainder} to the front of ${nextOrig} in the ${nextMeta.label} box. Now our new working number is ${nextWorking}.`,
       });
     }
 
@@ -309,9 +320,12 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
     .map((b) => b.quotientDigit * b.placeValue)
     .filter((term) => term > 0);
   const expandedTerms = nonZeroTerms.length > 0 ? nonZeroTerms : [0];
-  const expandedSumLabel = `${expandedTerms.map(formatInt).join(' + ')} = ${formatInt(quotient)}${
-    isExact ? '' : ` R ${remainder}`
-  }`;
+  const expandedSumLabel =
+    expandedTerms.length > 1
+      ? `${expandedTerms.map(formatInt).join(' + ')} = ${formatInt(quotient)}${
+          isExact ? '' : `, remainder ${remainder}`
+        }`
+      : `Quotient ${formatInt(quotient)}${isExact ? '' : `, remainder ${remainder}`}`;
   const multiplicationCheck = isExact
     ? `${formatInt(quotient)} × ${divisor} = ${formatInt(dividend)}`
     : `(${formatInt(quotient)} × ${divisor}) + ${remainder} = ${formatInt(dividend)}`;
@@ -331,7 +345,11 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
   };
 }
 
-export function getDivisionDiagnosticFeedback(step: DivisionStep, userValue: number): string {
+export function getDivisionDiagnosticFeedback(
+  step: DivisionStep,
+  userValue: number,
+  isSprint = false
+): string {
   if (!Number.isFinite(userValue)) {
     return 'Type a whole number to check your answer.';
   }
@@ -341,7 +359,9 @@ export function getDivisionDiagnosticFeedback(step: DivisionStep, userValue: num
       return `Too big! ${step.divisor} × ${userValue} = ${userValue * step.divisor}, which is larger than ${step.workingValue}. Enter 0 to hold the ${step.placeLabel.toLowerCase()} place!`;
     }
     if (userValue > 9) {
-      return 'Each box holds a single digit (0 through 9). Check the Easy Multiples helper on the right.';
+      return isSprint
+        ? 'Each box holds a single digit (0 through 9). Open Multiples Peek for reference.'
+        : 'Each box holds a single digit (0 through 9). Check the Easy Multiples helper on the right.';
     }
     if (userValue < step.quotientDigit) {
       const userProd = userValue * step.divisor;
@@ -360,7 +380,9 @@ export function getDivisionDiagnosticFeedback(step: DivisionStep, userValue: num
     if (userValue === step.workingValue) {
       return `Careful — ${step.workingValue} is the dividend in this box. Multiply ${step.quotientDigit} × ${step.divisor}.`;
     }
-    return `Not quite! Multiply ${step.quotientDigit} × ${step.divisor}. You can use or click the Easy Multiples helper on the right.`;
+    return isSprint
+      ? `Not quite! Multiply ${step.quotientDigit} × ${step.divisor}. Open Multiples Peek for reference.`
+      : `Not quite! Multiply ${step.quotientDigit} × ${step.divisor}. You can use or click the Easy Multiples helper on the right.`;
   }
 
   if (step.phase === 'subtract') {

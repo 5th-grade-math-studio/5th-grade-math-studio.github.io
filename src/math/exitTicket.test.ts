@@ -32,6 +32,23 @@ describe('exitTicket engine', () => {
     }
   });
 
+  it('never leaks opposite decimal-shift wording or raw "sub" in feedback', () => {
+    const u6 = generateExitTicket('unit-6', 5, 202605);
+    for (const q of u6) {
+      const fb = q.checkAnswer('999999').feedback;
+      expect(fb).not.toContain('Shift the decimal');
+      expect(fb).not.toMatch(/\bthen sub\./i);
+    }
+    const u2 = generateExitTicket('unit-2', 5, 202605);
+    for (const q of u2) {
+      expect(q.hint).not.toContain(`= ${q.expectedDisplay}`);
+    }
+    const u7 = generateExitTicket('unit-7', 5, 202605);
+    for (const q of u7) {
+      expect(q.hint).not.toContain(q.expectedDisplay);
+    }
+  });
+
   it('safely parses route parameters with defaults', () => {
     expect(parseExitTicketTopic('unit-4')).toBe('unit-4');
     expect(parseExitTicketTopic('bogus')).toBe('mixed');

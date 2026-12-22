@@ -18,7 +18,7 @@ export function DivisorShiftBanner({ solution, shifted }: DivisorShiftBannerProp
       </div>
 
       <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[11px] font-extrabold text-white">
-        ×{solution.shiftFactor} both
+        {shifted ? `×${solution.shiftFactor} both` : '×? both'}
         <ArrowRight className="h-3.5 w-3.5" />
       </span>
 

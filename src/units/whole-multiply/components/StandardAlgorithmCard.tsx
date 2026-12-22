@@ -5,6 +5,7 @@ interface StandardAlgorithmCardProps {
   revealOnesRow?: boolean;
   revealTensRow?: boolean;
   revealSum?: boolean;
+  activePhase?: 'ones' | 'tens' | 'sum' | null;
 }
 
 export function StandardAlgorithmCard({
@@ -12,9 +13,19 @@ export function StandardAlgorithmCard({
   revealOnesRow = true,
   revealTensRow = true,
   revealSum = true,
+  activePhase,
 }: StandardAlgorithmCardProps) {
   const onesDigit = solution.b % 10;
-  const tensBase = solution.tensRowBase.toLocaleString('en-US');
+  const tensFormatted = solution.tensRowProduct.toLocaleString('en-US');
+  const tensPrefix = tensFormatted.slice(0, -1);
+  const activeCarries =
+    activePhase === 'tens'
+      ? solution.tensCarries
+      : activePhase === 'ones'
+        ? solution.onesCarries
+        : activePhase === undefined && revealOnesRow
+          ? solution.onesCarries
+          : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[300px] flex-col rounded-2xl border-2 border-[var(--border-warm)] bg-white p-4 shadow-xs">
@@ -23,9 +34,12 @@ export function StandardAlgorithmCard({
       </div>
 
       {/* Top carries hint */}
-      {revealOnesRow && solution.onesCarries.some((c) => c > 0) && (
-        <div className="mb-0.5 flex justify-end gap-2 pr-1 text-[11px] font-black text-indigo-600 tabular-nums">
-          {solution.onesCarries.map((c, idx) => (
+      {activeCarries && activeCarries.some((c) => c > 0) && (
+        <div
+          aria-label={activePhase === 'tens' ? 'Tens row carries' : 'Ones row carries'}
+          className="mb-0.5 flex justify-end gap-2 pr-1 text-[11px] font-black text-indigo-600 tabular-nums"
+        >
+          {activeCarries.map((c, idx) => (
             <span key={idx} className="w-5 text-center">{c > 0 ? `+${c}` : ''}</span>
           ))}
         </div>
@@ -52,7 +66,7 @@ export function StandardAlgorithmCard({
         <span className="tabular-nums text-[10px] font-bold text-amber-800">{solution.tensDigit * 10} × {solution.a}</span>
         {revealTensRow ? (
           <span className="tabular-nums inline-flex items-center rounded-lg border border-amber-400 bg-amber-100 px-2 py-0.5 text-xl font-black text-amber-950">
-            <span>+{tensBase}</span>
+            <span>+{tensPrefix}</span>
             <span className="ml-0.5 rounded border border-dashed border-indigo-500 bg-indigo-100 px-1 text-indigo-800">0</span>
           </span>
         ) : (

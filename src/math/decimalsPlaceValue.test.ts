@@ -3,6 +3,7 @@ import {
   compareDecimals,
   decimalsEqual,
   decomposeDecimal,
+  getRoundingFeedback,
   parseDecimal,
   roundDecimal,
   shiftDecimalPowerOf10,
@@ -101,5 +102,12 @@ describe('decimalsPlaceValue engine', () => {
 
     expect(decimalsEqual('3.0', '3')).toBe(true);
     expect(decimalsEqual('4.60', '4.6')).toBe(true);
+    expect(getRoundingFeedback(carry2, '4.100')).toContain('Carry-over');
+  });
+
+  it('does not mark leading whole-number padding as annexed trailing zeros', () => {
+    const cmp = compareDecimals('12.4', '3.56');
+    expect(cmp.alignedB.tens).toEqual({ digit: '', isAnnexed: false });
+    expect(cmp.alignedA.hundredths).toEqual({ digit: '0', isAnnexed: true });
   });
 });

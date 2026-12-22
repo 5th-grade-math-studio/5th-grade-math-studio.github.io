@@ -229,8 +229,8 @@ export function solveDecimalDivision(dividendRaw: string, divisorRaw: string): D
       product: 0,
       remainder: 0,
       expectedValue: shiftFactor,
-      promptTitle: `Multiply BOTH numbers by ${shiftFactor === 10 ? '10' : '100'} to make the divisor a whole number!`,
-      promptTip: `Look at the divisor (${pv.normalized}): it has ${shiftPlaces} decimal place${shiftPlaces === 1 ? '' : 's'}, so shift both numbers ×${shiftFactor}.`,
+      promptTitle: `Multiply BOTH numbers by 10 or 100 to make the divisor a whole number!`,
+      promptTip: `Count the digits to the right of the decimal point in the divisor (${pv.normalized}), then choose the matching power of 10 to shift both numbers.`,
       narration: `Multiply both ${pd.normalized} and ${pv.normalized} by ${shiftFactor} to get an equivalent problem: ${shiftedDividendObj.str} ÷ ${shiftedDivisor}.`,
     });
   }
@@ -332,11 +332,19 @@ export function solveDecimalDivision(dividendRaw: string, divisorRaw: string): D
         expectedValue: remainder,
         targetPlaceLabel: nextSpec.placeLabel,
         nextWorkingValue: nextWorking,
-        promptTitle: `Bring Up: Carry ${remainder} into ${nextSpec.placeLabel} to make ${nextWorking}.`,
+        promptTitle:
+          remainder === 0
+            ? `No leftover (0) to carry into ${nextSpec.placeLabel} — move to ${nextSpec.digit}.`
+            : `Bring Up: Carry ${remainder} into ${nextSpec.placeLabel} to make ${nextWorking}.`,
         promptTip: nextSpec.isAnnexedZero
           ? `We annexed a 0 in ${nextSpec.placeLabel} so we can keep dividing cleanly!`
-          : `Click Bring Up ${remainder} below to carry over.`,
-        narration: `Bring up ${remainder} into the ${nextSpec.placeLabel} box beside ${nextSpec.digit} to make ${nextWorking}.`,
+          : remainder === 0
+            ? `Click below to move straight to ${nextSpec.placeLabel}.`
+            : `Click Bring Up ${remainder} below to carry over.`,
+        narration:
+          remainder === 0
+            ? `No leftover (0) to carry into ${nextSpec.placeLabel} — move to ${nextSpec.digit}.`
+            : `Bring up ${remainder} into the ${nextSpec.placeLabel} box beside ${nextSpec.digit} to make ${nextWorking}.`,
       });
     }
 
@@ -379,7 +387,7 @@ export function solveDecimalDivision(dividendRaw: string, divisorRaw: string): D
 export function getDecimalDivisionFeedback(step: DecimalDivStep, userValue: number): string {
   if (!Number.isFinite(userValue)) return 'Enter a number to check.';
   if (step.phase === 'shift') {
-    return `Look at how many digits are right of the decimal point in the divisor — multiply both numbers by ${step.expectedValue}.`;
+    return 'Look at how many digits are right of the decimal point in the divisor — multiply both numbers by 10 for 1 decimal place, or 100 for 2 decimal places.';
   }
   if (step.phase === 'divide') {
     if (step.quotientDigit === 0 && userValue > 0) {

@@ -2,9 +2,10 @@ import type { DecimalAddSubSolution } from '../../../math/decimalsAddSub.ts';
 
 interface HundredthsAddSubGridProps {
   solution: DecimalAddSubSolution;
+  revealAnswer?: boolean;
 }
 
-export function HundredthsAddSubGrid({ solution }: HundredthsAddSubGridProps) {
+export function HundredthsAddSubGrid({ solution, revealAnswer = true }: HundredthsAddSubGridProps) {
   if (!solution.hundredthsGridEligible) return null;
 
   const { op, aHundredths, bHundredths, resultHundredths } = solution;
@@ -103,7 +104,7 @@ export function HundredthsAddSubGrid({ solution }: HundredthsAddSubGridProps) {
             <>
               <span className="inline-flex items-center gap-1">
                 <span className="h-3 w-3 rounded border border-emerald-600 bg-emerald-300" />
-                Left: {solution.resultStr} ({resultHundredths} h)
+                Left: {revealAnswer ? `${solution.resultStr} (${resultHundredths} h)` : '?'}
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-3 w-3 rounded border border-rose-500 bg-rose-200" />

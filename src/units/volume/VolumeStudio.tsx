@@ -145,7 +145,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
           setGInput('');
           setGFeedback({
             kind: 'success',
-            text: `Yes! Bottom layer = ${dims.l} × ${dims.w} = ${prismSol.baseArea} cubes. Now multiply by ${dims.h} layers!`,
+            text: `Yes! Bottom layer = ${dims.l} × ${dims.w} = ${prismSol.baseArea} cubes. Now multiply by ${dims.h} layer${dims.h === 1 ? '' : 's'}!`,
           });
           window.setTimeout(() => guidedInputRef.current?.focus(), 30);
         } else {
@@ -282,7 +282,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
       ? tab === 'prism'
         ? demoStep === 0
           ? `Start with an empty ${dims.l} × ${dims.w} footprint. Press Next Step to stack layers of ${prismSol.baseArea} unit cubes!`
-          : `Layer ${demoStep} of ${dims.h}: ${demoStep} × ${prismSol.baseArea} = ${demoStep * prismSol.baseArea} cubic units.`
+          : `${demoStep} of ${dims.h} layer${dims.h === 1 ? '' : 's'} stacked: Base (${dims.l} × ${dims.w} = ${prismSol.baseArea}) × ${demoStep} = ${demoStep * prismSol.baseArea} cubic units.`
         : demoStep === 0
           ? `Composite figure: ${compSol.label}. Click Next Step to split into two rectangular prisms!`
           : demoStep === 1
@@ -301,7 +301,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         : tab === 'prism'
           ? gStep === 0
             ? `Step 1: How many unit cubes are in the bottom layer (${dims.l} × ${dims.w})?`
-            : `Step 2: Multiply base (${prismSol.baseArea}) × ${dims.h} layers for total volume!`
+            : `Step 2: Multiply base (${prismSol.baseArea}) × ${dims.h} layer${dims.h === 1 ? '' : 's'} for total volume!`
           : gStep === 0
             ? `Step 1: Find the volume of green Prism A (${compSol.prismA.l}×${compSol.prismA.w}×${compSol.prismA.h}).`
             : gStep === 1
@@ -391,7 +391,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
             steps={[
               { label: 'Find Base Area (B)', detail: 'Count the cubes in the bottom layer: length × width.', roleClass: 'role-indigo' },
               { label: 'Multiply by Height (h)', detail: 'Stack h equal layers: V = l × w × h = B × h.', roleClass: 'role-emerald' },
-              { label: 'Split Composite Shapes', detail: 'Break L-shapes into Prism A + Prism B, find each volume, and add!', roleClass: 'role-amber' },
+              { label: 'Split Composite Shapes', detail: 'Break composite shapes into Prism A + Prism B, find each volume, and add!', roleClass: 'role-amber' },
             ]}
             commonMistake="Add composite volumes, don't multiply them! And never count hidden back cubes as zero."
           />
@@ -691,7 +691,12 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   cubes={prismSol.cubes}
                   visibleLayers={demoStep}
                   highlightLayer={demoStep > 0 ? demoStep - 1 : null}
-                  dimensionBadge={`${dims.l} × ${dims.w} × ${dims.h}`}
+                  footprintDims={{ l: dims.l, w: dims.w }}
+                  dimensionBadge={
+                    demoStep === dims.h
+                      ? `${dims.l} × ${dims.w} × ${dims.h}`
+                      : `${dims.l} × ${dims.w} × ${demoStep} shown (target ${dims.l} × ${dims.w} × ${dims.h})`
+                  }
                 />
               ) : (
                 <IsometricPrismSvg

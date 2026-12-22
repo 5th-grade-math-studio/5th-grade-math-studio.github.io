@@ -836,8 +836,8 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                   splitA={splitA}
                   splitB={splitB}
                   showConversion={true}
-                  showBorrow={true}
-                  showResult={true}
+                  showBorrow={splitA * a.den === splitB * b.den}
+                  showResult={splitA * a.den === splitB * b.den}
                   interactive={true}
                   onSplitAChange={setSplitA}
                   onSplitBChange={setSplitB}

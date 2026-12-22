@@ -164,15 +164,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
         const colIdx = solution.columns.findIndex((c) => c.place === s.place);
         if (colIdx > 0) revealedCarries.add(solution.columns[colIdx - 1].place);
       }
-      if (s.op === 'sub' && s.borrowedChainLabels.length > 0) {
-        revealedBorrows.add(s.place);
-        const colIdx = solution.columns.findIndex((c) => c.place === s.place);
-        for (let k = colIdx - 1; k >= 0; k--) {
-          if (solution.columns[k].effectiveTop !== solution.columns[k].originalTop) {
-            revealedBorrows.add(solution.columns[k].place);
-          }
-          if (solution.columns[k].place === s.borrowedFromPlace) break;
-        }
+      if (s.op === 'sub' && s.borrowChainPlaces && s.borrowChainPlaces.length > 0) {
+        for (const p of s.borrowChainPlaces) revealedBorrows.add(p);
       }
     }
     return { revealedPlaces, revealedCarries, revealedBorrows };
@@ -183,6 +176,43 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
   const guidedDone = guidedStepIdx >= solution.steps.length;
   const activeGuidedStep = !guidedDone ? solution.steps[guidedStepIdx] : null;
   const needsAnnexStep = solution.isRagged && !guidedAnnexed && guidedStepIdx === 0;
+
+  const exploreCarries = useMemo(() => {
+    const s = new Set<AddSubPlaceKey>();
+    for (const c of solution.columns) {
+      if (c.carryIn > 0) s.add(c.place);
+    }
+    return s;
+  }, [solution]);
+
+  const exploreBorrows = useMemo(() => {
+    const s = new Set<AddSubPlaceKey>();
+    for (const c of solution.columns) {
+      if (c.effectiveTop !== c.originalTop) s.add(c.place);
+    }
+    return s;
+  }, [solution]);
+
+  const guidedBorrows = useMemo(() => {
+    const next = new Set(guidedSets.revealedBorrows);
+    if (!needsAnnexStep && activeGuidedStep?.op === 'sub' && activeGuidedStep.borrowChainPlaces) {
+      for (const p of activeGuidedStep.borrowChainPlaces) next.add(p);
+    }
+    return next;
+  }, [guidedSets.revealedBorrows, needsAnnexStep, activeGuidedStep]);
+
+  const guidedOverrideTops = useMemo(() => {
+    if (solution.op !== 'sub') return undefined;
+    if (needsAnnexStep) return {};
+    if (activeGuidedStep) return activeGuidedStep.topSnapshotAfterStep;
+    return solution.steps[solution.steps.length - 1]?.topSnapshotAfterStep;
+  }, [solution, needsAnnexStep, activeGuidedStep]);
+
+  const demoOverrideTops = useMemo(() => {
+    if (solution.op !== 'sub') return undefined;
+    if (demoStepIdx === 0) return {};
+    return solution.steps[demoStepIdx - 1]?.topSnapshotAfterStep;
+  }, [solution, demoStepIdx]);
 
   const handleGuidedCheck = useCallback(() => {
     if (!activeGuidedStep || !guidedInput.trim()) return;
@@ -499,6 +529,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               annexZeros={annexZeros}
               showRegrouping={showRegrouping}
               revealedPlaces={new Set()}
+              revealedCarries={showRegrouping ? exploreCarries : undefined}
+              revealedBorrows={showRegrouping ? exploreBorrows : undefined}
               revealAllResult={revealExplore}
             />
 
@@ -507,7 +539,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <SpeakButton text={exploreSummary} />
             </div>
 
-            {showGridModel && solution.hundredthsGridEligible && <HundredthsAddSubGrid solution={solution} />}
+            {showGridModel && solution.hundredthsGridEligible && (
+              <HundredthsAddSubGrid solution={solution} revealAnswer={revealExplore} />
+            )}
           </div>
         )}
 
@@ -604,7 +638,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               revealedPlaces={demoSets.revealedPlaces}
               revealedCarries={demoSets.revealedCarries}
               revealedBorrows={demoSets.revealedBorrows}
-              activePlace={demoStepIdx < solution.steps.length ? solution.steps[demoStepIdx].place : null}
+              overrideTops={demoOverrideTops}
+              activePlace={demoStepIdx > 0 ? solution.steps[demoStepIdx - 1].place : null}
             />
 
             {demoStepIdx >= solution.steps.length && solution.hundredthsGridEligible && (
@@ -629,7 +664,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               showRegrouping={true}
               revealedPlaces={guidedSets.revealedPlaces}
               revealedCarries={guidedSets.revealedCarries}
-              revealedBorrows={guidedSets.revealedBorrows}
+              revealedBorrows={guidedBorrows}
+              overrideTops={guidedOverrideTops}
               activePlace={activeGuidedStep && !needsAnnexStep ? activeGuidedStep.place : null}
             />
 

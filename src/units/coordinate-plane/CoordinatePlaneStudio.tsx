@@ -73,6 +73,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   const [lastGuess, setLastGuess] = useState<CoordPoint | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [solved, setSolved] = useState(false);
+  const [showShapeHint, setShowShapeHint] = useState(false);
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
 
   const resetChallenge = (newTarget = false) => {
@@ -81,6 +82,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
     setLastGuess(null);
     setFeedback(null);
     setSolved(false);
+    setShowShapeHint(false);
     if (newTarget) {
       if (tab === 'shapes') setShapeIdx((i) => (i + 1) % SHAPE_PRESETS.length);
       else if (tab === 'patterns') setPatternIdx((i) => (i + 1) % PATTERN_PRESETS.length);
@@ -89,6 +91,21 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   };
 
   const patternSplit = getPatternNextPoint(activePattern);
+  const demoMaxStep = tab === 'patterns' ? Math.max(0, activePattern.points.length - 2) : 2;
+  const demoPatternPoints = activePattern.points.slice(
+    0,
+    Math.min(activePattern.points.length, demoStep + 2)
+  );
+  const patternTablePoints =
+    mode === 'demo'
+      ? demoPatternPoints
+      : (mode === 'guided' || mode === 'sprint') && !solved
+        ? patternSplit.given
+        : activePattern.points;
+  const plotStoryPt = mode === 'explore' ? plotted[plotted.length - 1] : targetPt;
+  const showStoryCard =
+    !(tab === 'shapes' && (mode === 'explore' || mode === 'demo')) &&
+    !(tab === 'plot' && mode === 'explore' && !plotStoryPt);
 
   const evaluateGuess = useCallback(
     (guess: CoordPoint) => {
@@ -153,12 +170,17 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   }, [mode, solved, activeField, handleCheckInputs, registerKeypadHandler]);
 
   const shapeVisibleVerts =
-    mode === 'guided' || mode === 'sprint'
-      ? activeShape.vertices.filter((_, idx) => idx !== activeShape.missingIndex || solved)
-      : activeShape.vertices;
+    mode === 'demo'
+      ? demoStep === 0
+        ? activeShape.vertices.slice(0, Math.max(1, activeShape.vertices.length - 1))
+        : activeShape.vertices
+      : mode === 'guided' || mode === 'sprint'
+        ? activeShape.vertices.filter((_, idx) => idx !== activeShape.missingIndex || solved)
+        : activeShape.vertices;
 
   // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
   const feedbackSpeech = mode === 'guided' || mode === 'sprint' ? (feedback?.text ?? null) : null;
+  const finalShapeVert = activeShape.vertices[activeShape.vertices.length - 1];
   const demoNarration =
     mode === 'demo'
       ? tab === 'plot'
@@ -168,15 +190,21 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
             ? `Go RIGHT ${targetPt.x} units along the amber x-axis, then UP ${targetPt.y} units along the indigo y-axis.`
             : `Drop the point right at the intersection: ${formatPair(targetPt)}!`
         : tab === 'shapes'
-          ? `${activeShape.name}: ${activeShape.properties}`
-          : `${activePattern.label}: ${activePattern.description}`
+          ? demoStep === 0
+            ? `Step 1: Plot the first ${activeShape.vertices.length - 1} corners of the ${activeShape.name.toLowerCase()}.`
+            : demoStep === 1
+              ? `Step 2: Add the final corner ${finalShapeVert.label}${formatPair(finalShapeVert)}.`
+              : `${activeShape.name}: Connect the corners! ${activeShape.properties}`
+          : `${activePattern.label}: Showing ${demoPatternPoints.length} of ${activePattern.points.length} ordered pairs. ${activePattern.description}`
       : null;
   const guidedPrompt =
     mode === 'guided' || mode === 'sprint'
       ? tab === 'plot'
         ? `Tap the grid at ${formatPair(targetPt)}, or type the ordered pair (x, y).`
         : tab === 'shapes'
-          ? `Find the missing vertex ${activeShape.vertices[activeShape.missingIndex].label}! ${activeShape.missingHint}`
+          ? `Find the missing vertex ${activeShape.vertices[activeShape.missingIndex].label}! Tap its spot on the grid.${
+              mode === 'guided' && showShapeHint ? ` Hint: ${activeShape.missingHint}` : ''
+            }`
           : `Predict the next ordered pair in "${activePattern.label}" (x: ${activePattern.ruleXLabel}, y: ${activePattern.ruleYLabel}).`
       : null;
   const exploreSummary =
@@ -254,27 +282,29 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
             ]}
             commonMistake="(3, 7) is NOT the same as (7, 3) — walk across the hallway before riding the elevator up!"
           />
-          <StoryContextCard
-            className="mb-3"
-            problem={buildWordProblem(
-              tab === 'plot'
-                ? { kind: 'coordinate-plane', sub: 'plot', x: targetPt.x, y: targetPt.y }
-                : tab === 'shapes'
-                  ? {
-                      kind: 'coordinate-plane',
-                      sub: 'shapes',
-                      shapeName: activeShape.name,
-                      missingLabel: activeShape.vertices[activeShape.missingIndex].label ?? '?',
-                    }
-                  : {
-                      kind: 'coordinate-plane',
-                      sub: 'patterns',
-                      ruleLabel: activePattern.label,
-                      ruleX: activePattern.ruleXLabel,
-                      ruleY: activePattern.ruleYLabel,
-                    }
-            )}
-          />
+          {showStoryCard && (
+            <StoryContextCard
+              className="mb-3"
+              problem={buildWordProblem(
+                tab === 'plot'
+                  ? { kind: 'coordinate-plane', sub: 'plot', x: plotStoryPt.x, y: plotStoryPt.y }
+                  : tab === 'shapes'
+                    ? {
+                        kind: 'coordinate-plane',
+                        sub: 'shapes',
+                        shapeName: activeShape.name,
+                        missingLabel: activeShape.vertices[activeShape.missingIndex].label ?? '?',
+                      }
+                    : {
+                        kind: 'coordinate-plane',
+                        sub: 'patterns',
+                        ruleLabel: activePattern.label,
+                        ruleX: activePattern.ruleXLabel,
+                        ruleY: activePattern.ruleYLabel,
+                      }
+              )}
+            />
+          )}
         </div>
 
         {mode === 'sprint' && (
@@ -290,6 +320,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                 type="button"
                 onClick={() => {
                   setShapeIdx(i);
+                  setDemoStep(0);
                   resetChallenge(false);
                 }}
                 className={`min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
@@ -328,10 +359,10 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
             <div className="flex gap-1.5">
               <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-              <button type="button" disabled={demoStep >= 2} onClick={() => setDemoStep((p) => Math.min(2, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+              <button type="button" disabled={demoStep >= demoMaxStep} onClick={() => setDemoStep((p) => Math.min(demoMaxStep, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => setDemoStep(0)} aria-label="Reset demo steps" className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
             </div>
-            <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 2</span>
+            <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / {demoMaxStep}</span>
           </div>
         )}
 
@@ -502,7 +533,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <CoordinateGridSvg
               points={shapeVisibleVerts}
-              connectPolygon={mode === 'explore' || mode === 'demo' || solved}
+              connectPolygon={mode === 'explore' || (mode === 'demo' && demoStep >= 2) || solved}
               highlightPoint={(mode === 'guided' || mode === 'sprint') && !solved ? lastGuess : null}
               onGridClick={(mode === 'guided' || mode === 'sprint') && !solved ? evaluateGuess : undefined}
             />
@@ -510,10 +541,10 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-lg font-black text-[var(--ink)]">{activeShape.name}</div>
-                  <SpeakButton text={`${activeShape.name}: ${activeShape.properties}`} />
+                  <SpeakButton text={mode === 'demo' ? demoNarration : `${activeShape.name}: ${activeShape.properties}`} />
                 </div>
                 <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
-                  {activeShape.properties}
+                  {mode === 'demo' ? demoNarration : activeShape.properties}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {shapeVisibleVerts.map((v) => (
@@ -526,12 +557,34 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
               {(mode === 'guided' || mode === 'sprint') && !solved && (
                 <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2 rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3.5 text-xs font-bold text-teal-950">
-                    <span>
-                      <strong>Find the missing vertex {activeShape.vertices[activeShape.missingIndex].label}!</strong>{' '}
-                      Tap its spot on the grid. Hint: {activeShape.missingHint}
-                    </span>
-                    <SpeakButton text={guidedPrompt} />
+                  <div className="space-y-2 rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3.5 text-xs font-bold text-teal-950">
+                    <div className="flex items-start justify-between gap-2">
+                      <span>
+                        <strong>Find the missing vertex {activeShape.vertices[activeShape.missingIndex].label}!</strong>{' '}
+                        Tap its spot on the grid.
+                      </span>
+                      <SpeakButton text={guidedPrompt} />
+                    </div>
+                    {mode === 'guided' && (
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            setShowShapeHint((v) => !v);
+                          }}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1 text-xs font-extrabold text-amber-900 hover:bg-amber-50"
+                        >
+                          <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
+                          {showShapeHint ? 'Hide Hint' : 'Show Hint'}
+                        </button>
+                        {showShapeHint && (
+                          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+                            Hint: {activeShape.missingHint}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {mode === 'sprint' && (
                     <button
@@ -559,13 +612,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         {tab === 'patterns' && (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <CoordinateGridSvg
-              points={
-                mode === 'demo'
-                  ? activePattern.points.slice(0, Math.min(activePattern.points.length, demoStep * 2 + 2))
-                  : (mode === 'guided' || mode === 'sprint') && !solved
-                    ? patternSplit.given
-                    : activePattern.points
-              }
+              points={patternTablePoints}
               connectPolyline={true}
               highlightPoint={(mode === 'guided' || mode === 'sprint') && !solved ? lastGuess : null}
               onGridClick={(mode === 'guided' || mode === 'sprint') && !solved ? evaluateGuess : undefined}
@@ -592,7 +639,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     </tr>
                   </thead>
                   <tbody>
-                    {((mode === 'guided' || mode === 'sprint') && !solved ? patternSplit.given : activePattern.points).map((pt, idx) => (
+                    {patternTablePoints.map((pt, idx) => (
                       <tr key={idx} className="tabular-nums border-t border-[var(--border-warm)]">
                         <td className="py-1.5 text-amber-800">{pt.x}</td>
                         <td className="py-1.5 text-indigo-800">{pt.y}</td>

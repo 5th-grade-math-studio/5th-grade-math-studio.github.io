@@ -58,6 +58,25 @@ describe('decimalsAddSub engine', () => {
     expect(getAddSubDiagnosticFeedback(subSol.steps[0], 8)).toContain('upside down');
   });
 
+  it('preserves per-step regrouping snapshots on chained borrows and uses pre-borrow top in tips', () => {
+    const chained = solveDecimalAddSub('3.2', '1.45', 'sub');
+    expect(chained.resultStr).toBe('1.75');
+    // Step 0 (hundredths): Tenths gave 1 -> 1 (NOT 11 yet!)
+    expect(chained.steps[0].topSnapshotAfterStep?.tenths).toBe(1);
+    // Step 1 (tenths): Ones gave 1 -> 2, Tenths becomes 11
+    expect(chained.steps[1].topSnapshotAfterStep?.ones).toBe(2);
+    expect(chained.steps[1].topSnapshotAfterStep?.tenths).toBe(11);
+
+    const tipCheck = solveDecimalAddSub('5.42', '2.48', 'sub');
+    expect(tipCheck.steps[1].preBorrowTop).toBe(3);
+    expect(tipCheck.steps[1].promptTip).toContain('3 < 4');
+    expect(tipCheck.steps[1].promptTip).not.toContain('4 < 4');
+
+    const skipZero = solveDecimalAddSub('10.0', '3.46', 'sub');
+    expect(skipZero.resultStr).toBe('6.54');
+    expect(skipZero.steps.some((s) => s.place === 'tens')).toBe(false);
+  });
+
   it('generates valid random problems', () => {
     for (let i = 0; i < 15; i++) {
       const p = generateAddSubProblem({ op: 'mixed' });

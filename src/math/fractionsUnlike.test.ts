@@ -147,7 +147,7 @@ describe('fractionsUnlike exact engine', () => {
       'do NOT add denominators straight across'
     );
     expect(getUnlikeDiagnosticFeedback(properAdd, 'combine', { rawText: '2/5' })).toContain(
-      '6ths'
+      'sixths'
     );
     expect(getUnlikeDiagnosticFeedback(properAdd, 'lcd', 5)).toContain('do NOT add denominators');
 
@@ -184,7 +184,8 @@ describe('fractionsUnlike exact engine', () => {
     expect(getUnlikeDiagnosticFeedback(s1, 'combine', { num: 2, den: 6 })).toContain(
       'forgot to scale the numerators'
     );
-    expect(getUnlikeDiagnosticFeedback(s1, 'lcd', 12)).toContain('smallest common multiple (6)');
+    expect(getUnlikeDiagnosticFeedback(s1, 'lcd', 12)).toContain('smaller common multiple');
+    expect(getUnlikeDiagnosticFeedback(s1, 'lcd', 12)).not.toContain('(6)');
 
     const borrowSol = solveUnlikeFractions(
       'sub',

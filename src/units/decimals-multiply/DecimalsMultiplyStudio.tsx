@@ -203,7 +203,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
           setGFeedback({ kind: 'success', text: overlapSol.narration });
         } else {
           playSound('nudge');
-          setGFeedback({ kind: 'error', text: getMultiplyDiagnosticFeedback(overlapSol.productStr, gInput, 2) });
+          setGFeedback({ kind: 'error', text: getMultiplyDiagnosticFeedback(overlapSol.productStr, gInput, 2, 'overlap') });
         }
       }
       return;
@@ -220,7 +220,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
         window.setTimeout(() => guidedInputRef.current?.focus(), 40);
       } else {
         playSound('nudge');
-        setGFeedback({ kind: 'error', text: getMultiplyDiagnosticFeedback(cell.productStr, gInput) });
+        setGFeedback({ kind: 'error', text: getMultiplyDiagnosticFeedback(cell.productStr, gInput, undefined, 'partial') });
       }
     } else {
       if (decimalsEqual(gInput, areaSol.productCompact)) {
@@ -232,7 +232,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
         });
       } else {
         playSound('nudge');
-        setGFeedback({ kind: 'error', text: getMultiplyDiagnosticFeedback(areaSol.productCompact, gInput, areaSol.totalPlaces) });
+        setGFeedback({ kind: 'error', text: getMultiplyDiagnosticFeedback(areaSol.productCompact, gInput, areaSol.totalPlaces, 'sum') });
       }
     }
   }, [gSolved, gInput, tab, gStep, overlapSol, areaSol, playSound]);
@@ -267,7 +267,12 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
       setSprintStats((prev) => ({ ...prev, streak: 0, attempts: prev.attempts + 1 }));
       setSprintStatus({
         kind: 'err',
-        text: getMultiplyDiagnosticFeedback(sprintSol.productCompact, sprintInput, sprintSol.totalPlaces),
+        text: getMultiplyDiagnosticFeedback(
+          sprintSol.productCompact,
+          sprintInput,
+          sprintSol.totalPlaces,
+          sprintQ.model === 'overlap' ? 'overlap' : 'partial'
+        ),
       });
     }
   }, [sprintRevealed, sprintInput, sprintSol, playSound]);
@@ -744,7 +749,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 <DecimalAreaModelBoard
                   solution={demoAreaSol}
                   revealedCells={demoAreaSet}
-                  activeCellIndex={demoStepIdx < demoAreaSol.cells.length ? demoStepIdx : null}
+                  activeCellIndex={demoStepIdx > 0 && demoStepIdx <= demoAreaSol.cells.length ? demoStepIdx - 1 : null}
                   revealTotal={demoStepIdx >= demoAreaSol.cells.length + 1}
                 />
               )}
@@ -810,6 +815,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                           <button
                             type="button"
                             onClick={() => {
+                              playSound('step');
                               if (gStep === 0) {
                                 setGStep(1);
                                 setGFeedback({ kind: 'info', text: `${overlapSol.overlapSquares} squares overlap. Now write it as a decimal!` });
@@ -817,6 +823,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                                 setGSolved(true);
                                 setGFeedback({ kind: 'info', text: overlapSol.narration });
                               }
+                              setGInput('');
                             }}
                             className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold"
                           >

@@ -3,6 +3,7 @@ import {
   formatFraction,
   formatMixed,
   fractionsEqual,
+  gcd,
   multiplyFractions,
   type Fraction,
 } from './fractions.ts';
@@ -10,8 +11,8 @@ import {
 export interface AreaFracSolution {
   a: Fraction;
   b: Fraction;
-  aWhole: number; // grid width in wholes (1 or 2)
-  bWhole: number; // grid height in wholes (1 or 2)
+  aWhole: number; // grid width in wholes (>= 1)
+  bWhole: number; // grid height in wholes (>= 1)
   overlapSquares: number;
   squaresPerWhole: number;
   rawProduct: Fraction;
@@ -69,16 +70,23 @@ export const UNIT_DIV_PRESETS: Array<{
   { label: '1/2 ÷ 5', tag: 'Unit ÷ Whole', kind: 'unit-by-whole', whole: 5, unitDen: 2 },
 ];
 
+function formatExactAreaLabel(f: Fraction): string {
+  if (f.num < f.den || f.num % f.den === 0) return `${f.num}/${f.den}`;
+  return `${Math.floor(f.num / f.den)} ${f.num % f.den}/${f.den}`;
+}
+
 export function solveAreaFractionMultiply(a: Fraction, b: Fraction): AreaFracSolution {
-  const aWhole = Math.max(1, Math.min(2, Math.ceil(a.num / a.den)));
-  const bWhole = Math.max(1, Math.min(2, Math.ceil(b.num / b.den)));
+  const aWhole = Math.max(1, Math.ceil(a.num / a.den));
+  const bWhole = Math.max(1, Math.ceil(b.num / b.den));
   const squaresPerWhole = a.den * b.den;
   const overlapSquares = a.num * b.num;
   const rawProduct: Fraction = { num: overlapSquares, den: squaresPerWhole };
   const simplified = multiplyFractions(a, b);
   const mixedLabel = formatMixed(simplified);
-  const aLabel = formatMixed(a);
-  const bLabel = formatMixed(b);
+  const aLabel = formatExactAreaLabel(a);
+  const bLabel = formatExactAreaLabel(b);
+  const rawLabel = `${overlapSquares}/${squaresPerWhole}`;
+  const eqSuffix = mixedLabel === rawLabel ? '' : ` = ${mixedLabel}`;
 
   return {
     a,
@@ -92,7 +100,7 @@ export function solveAreaFractionMultiply(a: Fraction, b: Fraction): AreaFracSol
     mixedLabel,
     aLabel,
     bLabel,
-    narration: `${aLabel} × ${bLabel}: ${a.num} × ${b.num} = ${overlapSquares} overlap squares out of ${squaresPerWhole} per whole = ${overlapSquares}/${squaresPerWhole} = ${mixedLabel}.`,
+    narration: `${aLabel} × ${bLabel}: ${a.num} × ${b.num} = ${overlapSquares} overlap squares out of ${squaresPerWhole} per whole = ${rawLabel}${eqSuffix}.`,
   };
 }
 
@@ -182,8 +190,10 @@ export function generateRandomAreaFraction(): { a: Fraction; b: Fraction } {
   const dens = [2, 3, 4, 5];
   const dA = dens[Math.floor(Math.random() * dens.length)];
   const dB = dens[Math.floor(Math.random() * dens.length)];
-  const nA = Math.floor(Math.random() * (dA - 1)) + 1;
-  const nB = Math.floor(Math.random() * (dB - 1)) + 1;
+  const numsA = Array.from({ length: dA - 1 }, (_, i) => i + 1).filter((n) => gcd(n, dA) === 1);
+  const numsB = Array.from({ length: dB - 1 }, (_, i) => i + 1).filter((n) => gcd(n, dB) === 1);
+  const nA = numsA[Math.floor(Math.random() * numsA.length)];
+  const nB = numsB[Math.floor(Math.random() * numsB.length)];
   return { a: { num: nA, den: dA }, b: { num: nB, den: dB } };
 }
 

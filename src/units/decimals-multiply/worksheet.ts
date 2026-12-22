@@ -129,7 +129,7 @@ export function buildDecimalsMultiplyWorksheet(): WorksheetSpec {
     });
     return {
       title: 'Multiply Decimals (Grid & Area Model)',
-      subtitle: 'Unit 5 · 5.NBT.B.7',
+      subtitle: 'Unit 6 · 5.NBT.B.7',
       directions:
         'Shade rows and columns on the 10×10 grid to find hundredths overlap, or fill each partial-product box in the area model and add.',
       columns: 2,
@@ -139,7 +139,7 @@ export function buildDecimalsMultiplyWorksheet(): WorksheetSpec {
 
   return {
     title: 'Multiply Decimals (Grid & Area Model)',
-    subtitle: 'Unit 5 · 5.NBT.B.7',
+    subtitle: 'Unit 6 · 5.NBT.B.7',
     directions:
       'Shade rows and columns on the 10×10 grid to find hundredths overlap, or fill each partial-product box in the area model and add.',
     columns: 2,

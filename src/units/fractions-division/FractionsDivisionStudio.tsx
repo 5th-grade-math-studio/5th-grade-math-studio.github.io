@@ -25,6 +25,16 @@ import { buildFractionsDivisionWorksheet } from './worksheet.ts';
 
 type SubTab = 'fair-share' | 'whole-frac';
 
+const DENOM_NAMES: Record<number, string> = {
+  2: 'halves',
+  3: 'thirds',
+  4: 'fourths',
+  5: 'fifths',
+  6: 'sixths',
+  7: 'sevenths',
+  8: 'eighths',
+};
+
 const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Wholes / Dividend', swatchClass: 'role-slate' },
   { label: '1 Share / Product', swatchClass: 'role-emerald' },
@@ -50,7 +60,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   // Fair share state (synced to URL hash for Copy Link)
   const [a, setA] = useState(() => {
     const n = Number.parseInt(params.a ?? '', 10);
-    return Number.isInteger(n) && n >= 1 && n <= 6 ? n : 3;
+    return Number.isInteger(n) && n >= 1 && n <= 8 ? n : 3;
   });
   const [b, setB] = useState(() => {
     const n = Number.parseInt(params.b ?? '', 10);
@@ -179,7 +189,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
     mode === 'demo'
       ? tab === 'fair-share'
         ? demoStep === 0
-          ? `Start with ${a} whole sandwiches to share equally among ${b} people.`
+          ? `Start with ${a} whole sandwich${a === 1 ? '' : 'es'} to share equally among ${b} people.`
           : demoStep === 1
             ? `Slice each sandwich into ${b} equal pieces (so each piece is 1/${b}).`
             : fsSol.narration
@@ -333,15 +343,27 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
         </div>
 
         <div className="mb-1 flex flex-wrap items-start gap-2">
-          <QuickTipCard
-            title="Fractions as Quotients"
-            steps={[
-              { label: 'Spot the Division', detail: 'a ÷ b always becomes the fraction a/b (top ÷ bottom).', roleClass: 'role-slate' },
-              { label: 'Slice Equally', detail: 'Cut every whole bar into b equal pieces so 1 person gets a pieces.', roleClass: 'role-amber' },
-              { label: 'Simplify or Regroup', detail: 'Write improper fractions as mixed numbers when numerator > denominator.', roleClass: 'role-emerald' },
-            ]}
-            commonMistake="Don't flip the fraction! The number being shared (dividend) always goes on TOP."
-          />
+          {tab === 'fair-share' ? (
+            <QuickTipCard
+              title="Fractions as Quotients"
+              steps={[
+                { label: 'Spot the Division', detail: 'a ÷ b always becomes the fraction a/b (top ÷ bottom).', roleClass: 'role-slate' },
+                { label: 'Slice Equally', detail: 'Cut every whole bar into b equal pieces so 1 person gets a pieces.', roleClass: 'role-amber' },
+                { label: 'Simplify or Regroup', detail: 'Write improper fractions as mixed numbers when numerator > denominator.', roleClass: 'role-emerald' },
+              ]}
+              commonMistake="Don't flip the fraction! The number being shared (dividend) always goes on TOP."
+            />
+          ) : (
+            <QuickTipCard
+              title="Whole × Fraction"
+              steps={[
+                { label: 'Picture Equal Groups', detail: 'w × n/d means w equal copies of n/d placed together.', roleClass: 'role-slate' },
+                { label: 'Multiply the Numerator', detail: 'Multiply whole × numerator (w × n) to count the total shaded pieces.', roleClass: 'role-amber' },
+                { label: 'Keep the Denominator', detail: 'Piece size (d) stays the same! Simplify or regroup into mixed numbers.', roleClass: 'role-emerald' },
+              ]}
+              commonMistake="Don't multiply the denominator by the whole number! Only multiply the numerator (how many pieces), not the piece size."
+            />
+          )}
           <StoryContextCard
             className="mb-3"
             problem={buildWordProblem(
@@ -415,7 +437,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                       <span>Sandwiches (a)</span>
                       <span className="tabular-nums text-teal-800">{a}</span>
                     </div>
-                    <input type="range" min={1} max={6} value={a} onChange={(e) => { const v = Number(e.target.value); setA(v); updateParams({ a: String(v) }); }} className="w-full accent-teal-700" />
+                    <input type="range" min={1} max={8} value={a} onChange={(e) => { const v = Number(e.target.value); setA(v); updateParams({ a: String(v) }); }} className="w-full accent-teal-700" />
                   </div>
                   <div>
                     <div className="mb-1 flex justify-between text-xs font-extrabold">
@@ -431,7 +453,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                     onClick={() => setShowSlices((v) => !v)}
                     className={`min-h-[38px] rounded-xl border px-3 text-xs font-bold ${showSlices ? 'border-amber-400 bg-amber-100' : 'border-[var(--border-warm)] bg-white'}`}
                   >
-                    Slice into {b}ths
+                    Slice into {DENOM_NAMES[b] ?? `${b}ths`}
                   </button>
                   <button
                     type="button"
@@ -451,7 +473,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               <>
                 <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-3">
                   <div>
-                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Whole (n)</span><span className="tabular-nums text-teal-800">{wfW}</span></div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Whole (w)</span><span className="tabular-nums text-teal-800">{wfW}</span></div>
                     <input type="range" min={1} max={6} value={wfW} onChange={(e) => setWfW(Number(e.target.value))} className="w-full accent-teal-700" />
                   </div>
                   <div>
@@ -505,7 +527,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
             {tab === 'fair-share' ? (
               <EqualShareBarsSvg fairShare={fsSol} showSlices={demoStep >= 1} highlightPerson={demoStep >= 2} />
             ) : (
-              <EqualShareBarsSvg wholeFrac={wfSol} />
+              <EqualShareBarsSvg wholeFrac={wfSol} visibleGroups={demoStep === 0 ? 1 : wfW} revealAnswer={demoStep >= 2} />
             )}
           </div>
         )}
@@ -527,7 +549,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               (tab === 'fair-share' ? (
                 <EqualShareBarsSvg fairShare={fsSol} showSlices={true} highlightPerson={gSolved || sprintRevealed} />
               ) : (
-                <EqualShareBarsSvg wholeFrac={wfSol} />
+                <EqualShareBarsSvg wholeFrac={wfSol} revealAnswer={mode === 'sprint' ? sprintRevealed : gSolved} />
               ))}
 
             {!(mode === 'guided' ? gSolved : sprintRevealed) ? (

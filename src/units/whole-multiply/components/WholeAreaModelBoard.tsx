@@ -36,14 +36,14 @@ export function WholeAreaModelBoard({
               ×
             </div>
             {solution.colParts.map((cp) => (
-              <div key={cp.value} className="role-amber tabular-nums flex items-center justify-center rounded-xl border-2 px-2 py-2 text-lg font-black sm:text-xl">
+              <div key={cp.value} className="role-slate tabular-nums flex items-center justify-center rounded-xl border-2 px-2 py-2 text-lg font-black sm:text-xl">
                 {cp.label}
               </div>
             ))}
 
             {solution.rowParts.map((rp, rIdx) => (
               <div key={rp.value} className="contents">
-                <div className="role-slate tabular-nums flex items-center justify-center rounded-xl border-2 px-2 py-3 text-lg font-black sm:text-xl">
+                <div className="role-amber tabular-nums flex items-center justify-center rounded-xl border-2 px-2 py-3 text-lg font-black sm:text-xl">
                   {rp.label}
                 </div>
                 {solution.colParts.map((cp, cIdx) => {

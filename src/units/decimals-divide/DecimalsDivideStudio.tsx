@@ -211,7 +211,10 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
   const guidedComplete = guidedStepIdx >= solution.steps.length;
   const activeGuidedStep = !guidedComplete ? solution.steps[guidedStepIdx] : null;
-  const demoActiveStep = demoStepIdx < solution.steps.length ? solution.steps[demoStepIdx] : null;
+  const demoActiveStep =
+    demoStepIdx > 0 && demoStepIdx < solution.steps.length ? solution.steps[demoStepIdx - 1] : null;
+  const demoAwaitingShift = solution.needsShift && demoStepIdx === 0;
+  const guidedAwaitingShift = solution.needsShift && activeGuidedStep?.phase === 'shift';
 
   const handleGuidedCheck = useCallback(
     (overrideShift?: number) => {
@@ -236,7 +239,10 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
         playSound('step');
         setGuidedFeedback({
           kind: 'success',
-          text: `Carried ${activeGuidedStep.remainder} up to ${activeGuidedStep.targetPlaceLabel} to make ${activeGuidedStep.nextWorkingValue}!`,
+          text:
+            activeGuidedStep.remainder === 0
+              ? `No leftover (0) to carry — moved straight to ${activeGuidedStep.targetPlaceLabel} (${activeGuidedStep.nextWorkingValue}).`
+              : `Carried ${activeGuidedStep.remainder} up to ${activeGuidedStep.targetPlaceLabel} to make ${activeGuidedStep.nextWorkingValue}!`,
         });
         setGuidedStepIdx((p) => p + 1);
         setGuidedInput('');
@@ -719,16 +725,27 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               <DivisorShiftBanner solution={solution} shifted={demoStepIdx >= 1} />
             )}
 
-            <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
+            <div className={`grid gap-4 ${showMultiples && !demoAwaitingShift ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
               <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
-                <DecimalBoxBoard
-                  solution={solution}
-                  visibility={demoVis}
-                  activeBoxIndex={demoActiveStep && demoActiveStep.boxIndex >= 0 ? demoActiveStep.boxIndex : null}
-                  activePhase={demoActiveStep ? demoActiveStep.phase : null}
-                />
+                {demoAwaitingShift ? (
+                  <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 px-4 py-8 text-center">
+                    <div className="text-sm font-extrabold text-indigo-950 sm:text-base">
+                      Shift both numbers first to make the divisor a whole number!
+                    </div>
+                    <p className="mt-1 text-xs font-medium text-indigo-900">
+                      Click <strong>Next Step</strong> to see the shifted division boxes.
+                    </p>
+                  </div>
+                ) : (
+                  <DecimalBoxBoard
+                    solution={solution}
+                    visibility={demoVis}
+                    activeBoxIndex={demoActiveStep && demoActiveStep.boxIndex >= 0 ? demoActiveStep.boxIndex : null}
+                    activePhase={demoActiveStep ? demoActiveStep.phase : null}
+                  />
+                )}
               </div>
-              {showMultiples && (
+              {showMultiples && !demoAwaitingShift && (
                 <MultiplesHelper
                   divisor={solution.shiftedDivisor}
                   mode="demo"
@@ -757,15 +774,26 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               />
             )}
 
-            <div className={`grid gap-3 sm:gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            <div className={`grid gap-3 sm:gap-4 ${showMultiples && !guidedAwaitingShift ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0 space-y-3">
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
-                  <DecimalBoxBoard
-                    solution={solution}
-                    visibility={guidedVis}
-                    activeBoxIndex={activeGuidedStep && activeGuidedStep.boxIndex >= 0 ? activeGuidedStep.boxIndex : null}
-                    activePhase={activeGuidedStep ? activeGuidedStep.phase : null}
-                  />
+                  {guidedAwaitingShift ? (
+                    <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 px-4 py-8 text-center">
+                      <div className="text-sm font-extrabold text-indigo-950 sm:text-base">
+                        First, multiply both numbers by 10 or 100 below!
+                      </div>
+                      <p className="mt-1 text-xs font-medium text-indigo-900">
+                        The division boxes will appear once the divisor is a whole number.
+                      </p>
+                    </div>
+                  ) : (
+                    <DecimalBoxBoard
+                      solution={solution}
+                      visibility={guidedVis}
+                      activeBoxIndex={activeGuidedStep && activeGuidedStep.boxIndex >= 0 ? activeGuidedStep.boxIndex : null}
+                      activePhase={activeGuidedStep ? activeGuidedStep.phase : null}
+                    />
+                  )}
                 </div>
 
                 {!guidedComplete && activeGuidedStep && (
@@ -803,7 +831,9 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-indigo-700 sm:w-auto"
                           >
                             <CornerUpRight className="h-4 w-4" />
-                            Bring Up {activeGuidedStep.remainder}
+                            {activeGuidedStep.remainder === 0
+                              ? `Move to ${activeGuidedStep.targetPlaceLabel}`
+                              : `Bring Up ${activeGuidedStep.remainder}`}
                           </button>
                         ) : (
                           <>
@@ -859,7 +889,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 )}
               </div>
 
-              {showMultiples && (
+              {showMultiples && !guidedAwaitingShift && (
                 <MultiplesHelper
                   divisor={solution.shiftedDivisor}
                   mode="guided"

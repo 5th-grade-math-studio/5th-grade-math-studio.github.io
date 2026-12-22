@@ -60,7 +60,7 @@ export function buildDecimalsAddSubWorksheet(): WorksheetSpec {
     const finalB = chosen?.b ?? (op === 'add' ? '1.28' : '1.28');
     const sol = solveDecimalAddSub(finalA, finalB, op);
     const opSym = op === 'add' ? '+' : '−';
-    const cols = Math.max(sol.aAligned.length, sol.bAligned.length);
+    const cols = Math.max(sol.aAligned.length, sol.bAligned.length, sol.resultStr.length);
     const stepNotes = sol.steps.map((s) => `${s.label}: ${s.expectedDigit}`).join(' · ');
 
     problems.push({

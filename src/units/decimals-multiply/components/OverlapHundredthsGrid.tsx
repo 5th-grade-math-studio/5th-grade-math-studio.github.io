@@ -70,7 +70,7 @@ export function OverlapHundredthsGrid({
                 textAnchor="middle"
                 className="tabular-nums fill-indigo-800 text-[12px] font-black"
               >
-                {sol.bStr} ({sol.bTenths} tenths)
+                {sol.bStr} ({sol.bTenths} {sol.bTenths === 1 ? 'tenth' : 'tenths'})
               </text>
             </g>
           )}
@@ -185,7 +185,7 @@ export function OverlapHundredthsGrid({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded border border-emerald-700 bg-emerald-400" />
-          Overlap: {showOverlapCount ? `${sol.overlapSquares} hundredths (${sol.productStr})` : '?'}
+          Overlap: {showOverlapCount ? `${sol.overlapSquares} ${sol.overlapSquares === 1 ? 'hundredth' : 'hundredths'} (${sol.productStr})` : '?'}
         </span>
       </div>
     </div>

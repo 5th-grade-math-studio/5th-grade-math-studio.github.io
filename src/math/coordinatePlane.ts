@@ -36,7 +36,7 @@ export const SHAPE_PRESETS: ShapePreset[] = [
     ],
     properties: 'Opposite sides are equal and parallel (width 5, height 4). All 4 corners are right angles (90°).',
     missingIndex: 3,
-    missingHint: 'Vertex D lines up vertically with A (same x = 2) and horizontally with C (same y = 6).',
+    missingHint: 'Vertex D lines up vertically with A (same x) and horizontally with C (same y).',
   },
   {
     id: 'square',
@@ -50,7 +50,7 @@ export const SHAPE_PRESETS: ShapePreset[] = [
     ],
     properties: 'All 4 sides have length 4 units, with 4 right angles.',
     missingIndex: 2,
-    missingHint: 'Vertex C lines up with B (same x = 7) and D (same y = 6).',
+    missingHint: 'Vertex C lines up vertically with B (same x) and horizontally with D (same y).',
   },
   {
     id: 'tri',
@@ -63,7 +63,7 @@ export const SHAPE_PRESETS: ShapePreset[] = [
     ],
     properties: 'Forms a 90° right angle at corner A(1, 1), base 5, height 6.',
     missingIndex: 2,
-    missingHint: 'To make a right angle at A(1, 1), go straight UP from A (x = 1) to y = 7.',
+    missingHint: 'To make a right angle at A, go straight UP from A along the same x-line (height 6 units).',
   },
   {
     id: 'para',
@@ -77,7 +77,7 @@ export const SHAPE_PRESETS: ShapePreset[] = [
     ],
     properties: 'Top and bottom both have length 4. The right slant goes +2 right, +4 up — so the left slant matches!',
     missingIndex: 2,
-    missingHint: 'From B(6, 2), shift +2 right and +4 up (matching A → D) to reach C(8, 6).',
+    missingHint: 'Find how A shifts across and up to reach D, then repeat that exact same shift from B to find C.',
   },
   {
     id: 'trap',
@@ -91,7 +91,7 @@ export const SHAPE_PRESETS: ShapePreset[] = [
     ],
     properties: 'One pair of parallel sides: bottom base AB (length 8) and top base DC (length 4).',
     missingIndex: 3,
-    missingHint: 'Match the symmetry of the trapezoid: C is 2 left of B, so D is 2 right of A at (3, 6).',
+    missingHint: 'Match the symmetry of the trapezoid: C steps inward from B along the top line (same y as C), so D steps the same distance inward from A.',
   },
 ];
 
@@ -152,7 +152,7 @@ export function formatPair(p: CoordPoint): string {
 export function getCoordinateFeedback(target: CoordPoint, guess: CoordPoint): string {
   if (guess.x === target.x && guess.y === target.y) return 'Exact spot!';
   if (target.x !== target.y && guess.x === target.y && guess.y === target.x) {
-    return `Oops — you swapped x and y! Always move RIGHT first along the horizontal x-axis (${target.x}), THEN UP along the y-axis (${target.y}).`;
+    return 'Oops — you swapped x and y! Always move RIGHT first along the horizontal x-axis, THEN UP along the y-axis.';
   }
   const dx = target.x - guess.x;
   const dy = target.y - guess.y;
@@ -161,7 +161,7 @@ export function getCoordinateFeedback(target: CoordPoint, guess: CoordPoint): st
   if (dx < 0) hints.push(`move ${Math.abs(dx)} left`);
   if (dy > 0) hints.push(`move ${dy} up`);
   if (dy < 0) hints.push(`move ${Math.abs(dy)} down`);
-  return `Almost! From (${guess.x}, ${guess.y}), ${hints.join(' and ')} to reach (${target.x}, ${target.y}).`;
+  return `Almost! From (${guess.x}, ${guess.y}), ${hints.join(' and ')}.`;
 }
 
 export function generateRandomPoint(exclude?: CoordPoint): CoordPoint {
@@ -189,7 +189,7 @@ export function getPatternFeedback(pattern: PatternPreset, expected: CoordPoint,
     return `Exact! ${formatPair(expected)} follows "${pattern.label}".`;
   }
   if (expected.x !== expected.y && guess.x === expected.y && guess.y === expected.x) {
-    return `Oops — you swapped x and y! Apply "${pattern.ruleXLabel}" for x (${expected.x}) and "${pattern.ruleYLabel}" for y (${expected.y}).`;
+    return `Oops — you swapped x and y! Apply "${pattern.ruleXLabel}" for x and "${pattern.ruleYLabel}" for y.`;
   }
-  return `Check both rules on the previous row: x (${pattern.ruleXLabel}) → ${expected.x}, y (${pattern.ruleYLabel}) → ${expected.y}.`;
+  return `Check both rules on the previous row: x (${pattern.ruleXLabel}) and y (${pattern.ruleYLabel}).`;
 }

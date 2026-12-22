@@ -85,12 +85,12 @@ export function PlaceValueChart({
                   }`}
                 >
                   <span
-                    className={`text-[10px] font-extrabold uppercase tracking-wide ${
+                    className={`text-[10px] font-extrabold tracking-wide ${
                       isHighlighted ? 'text-indigo-800' : ROLE_HEADER[meta.roleClass]
                     }`}
                   >
                     <span className="sm:hidden">{meta.shortLabel}</span>
-                    <span className="hidden sm:inline">{meta.label}</span>
+                    <span className="hidden uppercase sm:inline">{meta.label}</span>
                   </span>
                   <span className="mb-1 text-[9px] font-bold opacity-75 tabular-nums sm:mb-1.5 sm:text-[10px]">
                     {meta.fractionLabel}

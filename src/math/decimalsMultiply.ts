@@ -123,7 +123,7 @@ export function solveOverlapMultiply(aTenths: number, bTenths: number): OverlapM
     bStr: `0.${b}`,
     overlapSquares,
     productStr,
-    narration: `${a} tenths × ${b} tenths = ${overlapSquares} hundredths = ${productStr}.${
+    narration: `${a} ${a === 1 ? 'tenth' : 'tenths'} × ${b} ${b === 1 ? 'tenth' : 'tenths'} = ${overlapSquares} ${overlapSquares === 1 ? 'hundredth' : 'hundredths'} = ${productStr}.${
       overlapSquares < 10 ? ' Notice the zero placeholder in the tenths place!' : ''
     }`,
   };
@@ -210,7 +210,8 @@ export function solveAreaModelMultiply(aRaw: string, bRaw: string): AreaModelMul
 export function getMultiplyDiagnosticFeedback(
   expectedStr: string,
   userStr: string,
-  totalPlaces?: number
+  totalPlaces?: number,
+  context?: 'overlap' | 'partial' | 'sum'
 ): string {
   const cleaned = userStr.trim();
   if (!cleaned) return 'Enter a number to check your answer.';
@@ -220,6 +221,9 @@ export function getMultiplyDiagnosticFeedback(
   const expDigits = expectedStr.replace('.', '').replace(/^0+/, '') || '0';
   const usrDigits = cleaned.replace('.', '').replace(/^0+/, '') || '0';
   if (expDigits === usrDigits || expDigits.replace(/0+$/, '') === usrDigits.replace(/0+$/, '')) {
+    if (context === 'sum') {
+      return 'Your digits are right, just check the decimal point! Line up the decimal points when adding the partial products.';
+    }
     return `Your digits are right, just check the decimal point!${
       totalPlaces !== undefined
         ? ` Together the factors have ${totalPlaces} decimal place${totalPlaces === 1 ? '' : 's'}, so count ${totalPlaces} place${totalPlaces === 1 ? '' : 's'} from the right.`
@@ -227,6 +231,12 @@ export function getMultiplyDiagnosticFeedback(
     }`;
   }
 
+  if (context === 'sum') {
+    return 'Not quite — double-check your addition and line up the decimal points when adding partial products.';
+  }
+  if (context === 'partial') {
+    return 'Not quite — double-check the multiplication digits and count the decimal places in both factors.';
+  }
   return `Not quite — double-check the multiplication digits and place value (${expectedStr.includes('.') ? 'tenths × tenths = hundredths' : 'whole-number value'}).`;
 }
 

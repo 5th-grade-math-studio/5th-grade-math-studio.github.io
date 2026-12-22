@@ -12,6 +12,9 @@ export interface AddSubColumn {
   bDigit: number;
   aAnnexed: boolean;
   bAnnexed: boolean;
+  aLeadingBlank: boolean;
+  bLeadingBlank: boolean;
+  resultLeadingBlank: boolean;
   carryIn: number; // for addition
   carryOut: number; // for addition
   originalTop: number; // for subtraction
@@ -31,9 +34,12 @@ export interface AddSubStep {
   carryIn: number;
   carryOut: number;
   originalTop: number;
+  preBorrowTop?: number;
   effectiveTop: number;
   borrowedFromPlace: AddSubPlaceKey | null;
   borrowedChainLabels: string[];
+  borrowChainPlaces?: AddSubPlaceKey[];
+  topSnapshotAfterStep: Partial<Record<AddSubPlaceKey, number>>;
   sumOrDiff: number;
   expectedDigit: number;
   narration: string;
@@ -152,6 +158,9 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
     const fIdx = i - 3;
     const aAnnexed = i >= 3 && fIdx >= pa.fracPart.length;
     const bAnnexed = i >= 3 && fIdx >= pb.fracPart.length;
+    const aLeadingBlank = i < 3 && i < 3 - pa.intPart.length;
+    const bLeadingBlank = i < 3 && i < 3 - pb.intPart.length;
+    const resultLeadingBlank = i < 3 && i < 3 - resWholeLen;
     columns.push({
       place: meta.key,
       label: meta.label,
@@ -160,6 +169,9 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
       bDigit: bFullDigits[i],
       aAnnexed,
       bAnnexed,
+      aLeadingBlank,
+      bLeadingBlank,
+      resultLeadingBlank,
       carryIn: 0,
       carryOut: 0,
       originalTop: aFullDigits[i],
@@ -199,6 +211,7 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
         effectiveTop: col.aDigit,
         borrowedFromPlace: null,
         borrowedChainLabels: [],
+        topSnapshotAfterStep: {},
         sumOrDiff: sum,
         expectedDigit: resultDigit,
         promptTitle: `Add (${col.label}): ${col.aDigit} + ${col.bDigit}${carryPart}`,
@@ -216,10 +229,12 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
     const workTop = columns.map((col) => col.originalTop);
     for (let c = columns.length - 1; c >= 0; c--) {
       const col = columns[c];
+      const preBorrowTop = workTop[c];
       let borrowedFromPlace: AddSubPlaceKey | null = null;
       const borrowedChainLabels: string[] = [];
+      const borrowChainPlaces: AddSubPlaceKey[] = [];
 
-      if (workTop[c] < col.bDigit) {
+      if (preBorrowTop < col.bDigit) {
         // Find nearest column to the left with > 0
         let donor = c - 1;
         while (donor >= 0 && workTop[donor] === 0) {
@@ -231,6 +246,7 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
           columns[donor].borrowedFrom = true;
           columns[donor].effectiveTop = workTop[donor];
           borrowedChainLabels.push(`${columns[donor].label} → ${workTop[donor]}`);
+          borrowChainPlaces.push(columns[donor].place);
 
           for (let mid = donor + 1; mid < c; mid++) {
             workTop[mid] += 9; // +10 then -1 lent to right
@@ -238,16 +254,30 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
             columns[mid].borrowedIn = true;
             columns[mid].effectiveTop = workTop[mid];
             borrowedChainLabels.push(`${columns[mid].label} → 9`);
+            borrowChainPlaces.push(columns[mid].place);
           }
 
           workTop[c] += 10;
           columns[c].borrowedIn = true;
+          borrowChainPlaces.push(col.place);
         }
       }
 
       col.effectiveTop = workTop[c];
       const diff = workTop[c] - col.bDigit;
       col.resultDigit = diff;
+
+      // Skip redundant leading 0 - 0 subtraction steps (e.g. Tens on 10.0 - 3.46)
+      if (col.resultLeadingBlank && workTop[c] === 0 && col.bDigit === 0 && borrowChainPlaces.length === 0) {
+        continue;
+      }
+
+      const topSnapshotAfterStep: Partial<Record<AddSubPlaceKey, number>> = {};
+      for (let k = 0; k < columns.length; k++) {
+        if (workTop[k] !== columns[k].originalTop) {
+          topSnapshotAfterStep[columns[k].place] = workTop[k];
+        }
+      }
 
       const borrowNote =
         borrowedChainLabels.length > 0
@@ -264,9 +294,12 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
         carryIn: 0,
         carryOut: 0,
         originalTop: col.originalTop,
+        preBorrowTop,
         effectiveTop: col.effectiveTop,
         borrowedFromPlace,
         borrowedChainLabels,
+        borrowChainPlaces: borrowChainPlaces.length > 0 ? borrowChainPlaces : undefined,
+        topSnapshotAfterStep,
         sumOrDiff: diff,
         expectedDigit: diff,
         promptTitle:
@@ -275,7 +308,7 @@ export function solveDecimalAddSub(aRaw: string, bRaw: string, op: AddSubOp): De
             : `Subtract (${col.label}): ${col.effectiveTop} − ${col.bDigit}`,
         promptTip:
           borrowedChainLabels.length > 0
-            ? `Because ${col.originalTop} < ${col.bDigit}, we regrouped across the left (${borrowedChainLabels.join(', ')}). Now subtract ${col.effectiveTop} − ${col.bDigit}!`
+            ? `Because ${preBorrowTop} < ${col.bDigit}, we regrouped across the left (${borrowedChainLabels.join(', ')}). Now subtract ${col.effectiveTop} − ${col.bDigit}!`
             : `Subtract top minus bottom in the ${col.label} column.`,
         narration: `${borrowNote}In the ${col.label} column: ${col.effectiveTop} − ${col.bDigit} = ${diff}.`,
       });
@@ -328,10 +361,14 @@ export function getAddSubDiagnosticFeedback(step: AddSubStep, userDigit: number)
   }
 
   // Subtraction
-  if (userDigit === Math.abs(step.originalTop - step.bDigit) && step.borrowedChainLabels.length > 0) {
+  const startTop = step.preBorrowTop ?? step.originalTop;
+  if (step.borrowedChainLabels.length > 0 && userDigit === Math.abs(startTop - step.bDigit)) {
     return `Careful — don't subtract the smaller digit from the bigger digit upside down! Regroup to ${step.effectiveTop} − ${step.bDigit}.`;
   }
-  if (userDigit === step.originalTop - step.bDigit && step.originalTop !== step.effectiveTop) {
+  if (startTop !== step.effectiveTop && userDigit === startTop - step.bDigit) {
+    return `Double-check the top digit after regrouping — this column became ${step.effectiveTop}. Subtract ${step.effectiveTop} − ${step.bDigit}.`;
+  }
+  if (step.originalTop !== step.effectiveTop && userDigit === step.originalTop - step.bDigit) {
     return `Double-check the top digit after regrouping — this column became ${step.effectiveTop}. Subtract ${step.effectiveTop} − ${step.bDigit}.`;
   }
   return `Check the ${step.label} column: ${step.effectiveTop} − ${step.bDigit}.`;

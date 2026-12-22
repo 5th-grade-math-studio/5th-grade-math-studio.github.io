@@ -1,8 +1,9 @@
-import { getLargestFittingFactor, getMultiplesTable } from '../../math/boxDivision.ts';
+import { getLargestFittingFactor, getMultiplesTable, type DivisionStepPhase } from '../../math/boxDivision.ts';
 
 interface MultiplesHelperProps {
   divisor: number;
   mode: 'guided' | 'demo' | 'peek';
+  activePhase?: DivisionStepPhase | null;
   workingValue?: number | null;
   spotlightFactor?: number | null;
   onSelectRow?: (factor: number, product: number) => void;
@@ -12,6 +13,7 @@ interface MultiplesHelperProps {
 export function MultiplesHelper({
   divisor,
   mode,
+  activePhase = null,
   workingValue = null,
   spotlightFactor = null,
   onSelectRow,
@@ -79,7 +81,9 @@ export function MultiplesHelper({
 
       <p className="mt-2 text-[11px] font-medium leading-snug text-amber-950/90">
         {mode === 'guided'
-          ? 'Green = largest fit. Tap a row to fill your answer!'
+          ? activePhase === 'divide' || activePhase === 'multiply'
+            ? 'Green = largest fit. Tap a row to fill your answer!'
+            : 'Green = largest fit. Tap any row to spotlight it.'
           : mode === 'demo'
             ? 'Tap any row to spotlight it while teaching.'
             : 'Quick reference chart while you sprint.'}

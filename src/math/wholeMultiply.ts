@@ -127,13 +127,23 @@ export function solveWholeMultiply(a: number, b: number): WholeMultiplySolution 
   };
 }
 
-export function getWholeMultiplyFeedback(expected: number, userVal: number, isTensRow = false): string {
+export function getWholeMultiplyFeedback(
+  expected: number,
+  userVal: number,
+  isTensRow = false,
+  isSumStep = false
+): string {
   if (!Number.isFinite(userVal)) return 'Enter a whole number.';
   if (isTensRow && userVal * 10 === expected) {
     return `Watch the zero placeholder! Because you're multiplying by TENS, place a 0 in the ones spot first (${expected.toLocaleString('en-US')}, not ${userVal.toLocaleString('en-US')}).`;
   }
   if (userVal * 10 === expected || userVal === expected * 10) {
     return `Close! Check the number of trailing zeros carefully.`;
+  }
+  if (isSumStep) {
+    return userVal < expected
+      ? `Too small — double-check your addition and any regrouped carries.`
+      : `Too big — double-check your addition and any regrouped carries.`;
   }
   return userVal < expected
     ? `Too small — double-check your multiplication and any regrouped carries.`

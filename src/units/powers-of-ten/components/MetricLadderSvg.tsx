@@ -1,7 +1,8 @@
-import type { MetricConversionPreset } from '../../../math/powersOfTen.ts';
+import { getPowerOfTenInfo, type MetricConversionPreset } from '../../../math/powersOfTen.ts';
 
 interface MetricLadderSvgProps {
   preset: MetricConversionPreset;
+  revealFactor?: boolean;
   revealResult?: boolean;
 }
 
@@ -11,13 +12,17 @@ const STEPS: Record<MetricConversionPreset['family'], string[]> = {
   capacity: ['L', 'mL'],
 };
 
-export function MetricLadderSvg({ preset, revealResult = true }: MetricLadderSvgProps) {
+export function MetricLadderSvg({ preset, revealFactor = true, revealResult = true }: MetricLadderSvgProps) {
   const units = STEPS[preset.family];
   const fromIdx = units.indexOf(preset.fromUnit);
   const toIdx = units.indexOf(preset.toUnit);
   const spacing = units.length === 4 ? 88 : 180;
   const startX = units.length === 4 ? 54 : 110;
   const boxY = 46;
+  const powerSym = getPowerOfTenInfo(preset.exponent).symbol;
+  const isMul = preset.op === 'mul';
+  const arrowId = isMul ? 'metric-arrow-mul' : 'metric-arrow-div';
+  const arcColor = isMul ? '#d97706' : '#4f46e5';
 
   return (
     <div className="space-y-3">
@@ -27,6 +32,20 @@ export function MetricLadderSvg({ preset, revealResult = true }: MetricLadderSvg
         role="img"
         aria-label={`Metric conversion ladder from ${preset.fromUnit} to ${preset.toUnit}`}
       >
+        <defs>
+          <marker
+            id={arrowId}
+            viewBox="0 0 10 10"
+            refX="7"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto"
+          >
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={arcColor} />
+          </marker>
+        </defs>
+
         {/* Connecting line */}
         <line
           x1={startX}
@@ -41,20 +60,21 @@ export function MetricLadderSvg({ preset, revealResult = true }: MetricLadderSvg
         {fromIdx >= 0 && toIdx >= 0 && (
           <g>
             <path
-              d={`M ${startX + fromIdx * spacing} ${boxY - 2} Q ${(startX + fromIdx * spacing + startX + toIdx * spacing) / 2} 6 ${startX + toIdx * spacing} ${boxY - 2}`}
+              d={`M ${startX + fromIdx * spacing} ${boxY - 2} Q ${(startX + fromIdx * spacing + startX + toIdx * spacing) / 2} 6 ${startX + toIdx * spacing} ${boxY - 4}`}
               fill="none"
-              stroke={preset.op === 'mul' ? '#d97706' : '#4f46e5'}
+              stroke={arcColor}
               strokeWidth="2.8"
               strokeDasharray="5 4"
+              markerEnd={`url(#${arrowId})`}
             />
             <text
               x={(startX + fromIdx * spacing + startX + toIdx * spacing) / 2}
               y={18}
               textAnchor="middle"
-              fill={preset.op === 'mul' ? '#92400e' : '#3730a3'}
+              fill={isMul ? '#92400e' : '#3730a3'}
               className="text-[11px] font-black"
             >
-              {preset.op === 'mul' ? `× 10^${preset.exponent}` : `÷ 10^${preset.exponent}`}
+              {revealFactor ? (isMul ? `× ${powerSym}` : `÷ ${powerSym}`) : '?'}
             </text>
           </g>
         )}

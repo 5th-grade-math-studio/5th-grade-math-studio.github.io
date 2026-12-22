@@ -344,7 +344,6 @@ export function compareDecimals(aRaw: string, bRaw: string): ComparisonResult {
   if (!pb.valid) throw new Error(pb.error ?? 'Invalid second decimal');
 
   const maxFracLen = Math.max(pa.fracPart.length, pb.fracPart.length);
-  const maxIntLen = Math.max(pa.intPart.length, pb.intPart.length, 1);
 
   const aIntPad = pa.intPart.padStart(3, ' ');
   const bIntPad = pb.intPart.padStart(3, ' ');
@@ -356,9 +355,8 @@ export function compareDecimals(aRaw: string, bRaw: string): ComparisonResult {
     if (idx < 3) {
       const ca = aIntPad[idx];
       const cb = bIntPad[idx];
-      const used = idx >= 3 - maxIntLen;
-      alignedA[meta.key] = { digit: ca !== ' ' ? ca : used ? '0' : '', isAnnexed: ca === ' ' && used };
-      alignedB[meta.key] = { digit: cb !== ' ' ? cb : used ? '0' : '', isAnnexed: cb === ' ' && used };
+      alignedA[meta.key] = { digit: ca !== ' ' ? ca : '', isAnnexed: false };
+      alignedB[meta.key] = { digit: cb !== ' ' ? cb : '', isAnnexed: false };
     } else {
       const fIdx = idx - 3;
       const ca = pa.fracPart[fIdx];
@@ -518,7 +516,7 @@ export function getRoundingFeedback(result: RoundingResult, userValue: string): 
       ? `Close! You rounded down, but the ${result.deciderLabel} digit is ${result.deciderDigit} (5 or more), so round UP to ${result.upperBound}.`
       : `Close! You rounded up, but the ${result.deciderLabel} digit is ${result.deciderDigit} (4 or less), so keep it at ${result.lowerBound}.`;
   }
-  if (result.direction === 'up' && result.targetDigit === 9 && result.roundedStr.endsWith('.0')) {
+  if (result.direction === 'up' && result.targetDigit === 9) {
     return `Carry-over watch! Rounding the 9 up makes 10 in that place, so regroup 1 into the next place left.`;
   }
   return `Check which benchmark ${result.input} is closest to: ${result.lowerBound} or ${result.upperBound} (midpoint is ${result.midpoint}).`;

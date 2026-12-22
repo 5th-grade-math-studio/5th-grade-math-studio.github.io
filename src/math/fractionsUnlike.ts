@@ -183,6 +183,35 @@ export const UNLIKE_WORD_PROBLEMS: UnlikeWordProblem[] = [
   },
 ];
 
+export function formatDenomName(n: number): string {
+  const named: Record<number, string> = {
+    1: 'wholes',
+    2: 'halves',
+    3: 'thirds',
+    4: 'fourths',
+    5: 'fifths',
+    6: 'sixths',
+    7: 'sevenths',
+    8: 'eighths',
+    9: 'ninths',
+    10: 'tenths',
+    11: 'elevenths',
+    12: 'twelfths',
+  };
+  if (named[n]) return named[n];
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}ths`;
+  const mod10 = n % 10;
+  if (mod10 === 1) return `${n}sts`;
+  if (mod10 === 2) return `${n}nds`;
+  if (mod10 === 3) return `${n}rds`;
+  return `${n}ths`;
+}
+
+function formatWholes(n: number): string {
+  return `${n} ${n === 1 ? 'whole' : 'wholes'}`;
+}
+
 export function formatMixedOperand(m: MixedOperand): string {
   if (m.num === 0) return String(m.whole);
   if (m.whole === 0) return `${m.num}/${m.den}`;
@@ -278,19 +307,20 @@ export function solveUnlikeFractions(op: UnlikeOp, a: MixedOperand, b: MixedOper
         : `${rawWholeResult} ${rawFracNumResult}/${lcd}`
       : `${rawFracNumResult}/${lcd}`;
 
+  const lcdName = formatDenomName(lcd);
   const combineNarration =
     op === 'add'
-      ? `Add the matching ${lcd}ths: ${aEquivNum}/${lcd} + ${bEquivNum}/${lcd} = ${rawFracNumResult}/${lcd}${
-          a.whole + b.whole > 0 ? ` (and ${a.whole} + ${b.whole} = ${a.whole + b.whole} wholes -> ${rawCombinedStr})` : ''
+      ? `Add the matching ${lcdName}: ${aEquivNum}/${lcd} + ${bEquivNum}/${lcd} = ${rawFracNumResult}/${lcd}${
+          a.whole + b.whole > 0 ? ` (and ${a.whole} + ${b.whole} = ${formatWholes(a.whole + b.whole)} → ${rawCombinedStr})` : ''
         }${
           needsCarry
-            ? `. Since ${rawFracNumResult}/${lcd} >= 1, regroup ${lcd}/${lcd} = 1 whole to get ${formattedAnswer}.`
+            ? `. Since ${rawFracNumResult}/${lcd} ≥ 1, regroup ${lcd}/${lcd} = 1 whole to get ${formattedAnswer}.`
             : wasReduced
               ? `, which simplifies to ${formattedAnswer}.`
               : `.`
         }`
-      : `Subtract the matching ${lcd}ths: ${aAfterBorrowNum}/${lcd} − ${bEquivNum}/${lcd} = ${rawFracNumResult}/${lcd}${
-          aAfterBorrowWhole > 0 || b.whole > 0 ? ` (and ${aAfterBorrowWhole} − ${b.whole} = ${rawWholeResult} wholes)` : ''
+      : `Subtract the matching ${lcdName}: ${aAfterBorrowNum}/${lcd} − ${bEquivNum}/${lcd} = ${rawFracNumResult}/${lcd}${
+          aAfterBorrowWhole > 0 || b.whole > 0 ? ` (and ${aAfterBorrowWhole} − ${b.whole} = ${formatWholes(rawWholeResult)})` : ''
         }${wasReduced ? `, which simplifies to ${formattedAnswer}.` : rawCombinedStr !== formattedAnswer ? ` = ${formattedAnswer}.` : '.'}`;
 
   const steps: UnlikeStep[] = [
@@ -333,9 +363,9 @@ export function solveUnlikeFractions(op: UnlikeOp, a: MixedOperand, b: MixedOper
 
   const combineTip =
     op === 'add'
-      ? `Add ${aEquivNum}/${lcd} + ${bEquivNum}/${lcd}${a.whole + b.whole > 0 ? ` and ${a.whole} + ${b.whole} wholes` : ''}. Regroup or simplify if needed.`
+      ? `Add ${aEquivNum}/${lcd} + ${bEquivNum}/${lcd}${a.whole + b.whole > 0 ? ` and ${a.whole} + ${b.whole} whole${a.whole + b.whole === 1 ? '' : 's'}` : ''}. Regroup or simplify if needed.`
       : `Subtract ${bEquivNum}/${lcd} from ${aAfterBorrowNum}/${lcd}${
-          aAfterBorrowWhole > 0 || b.whole > 0 ? ` and ${aAfterBorrowWhole} − ${b.whole} wholes` : ''
+          aAfterBorrowWhole > 0 || b.whole > 0 ? ` and ${aAfterBorrowWhole} − ${b.whole} whole${aAfterBorrowWhole - b.whole === 1 ? '' : 's'}` : ''
         }. Simplify if needed.`;
 
   steps.push({
@@ -348,10 +378,10 @@ export function solveUnlikeFractions(op: UnlikeOp, a: MixedOperand, b: MixedOper
   });
 
   const improperStr = formatFraction(combinedImproper, false);
-  const fullNarration = `${equationLabel}: Use LCD ${lcd} -> ${
+  const fullNarration = `${equationLabel}: Use LCD ${lcd} → ${
     a.whole > 0 ? `${a.whole} ` : ''
   }${aEquivNum}/${lcd} ${opSym} ${b.whole > 0 ? `${b.whole} ` : ''}${bEquivNum}/${lcd}${
-    needsBorrow ? ` -> borrow 1 whole to get ${aAfterBorrowWhole} ${aAfterBorrowNum}/${lcd} − ${b.whole > 0 ? `${b.whole} ` : ''}${bEquivNum}/${lcd}` : ''
+    needsBorrow ? ` → borrow 1 whole to get ${aAfterBorrowWhole} ${aAfterBorrowNum}/${lcd} − ${b.whole > 0 ? `${b.whole} ` : ''}${bEquivNum}/${lcd}` : ''
   } = ${formattedAnswer}${improperStr !== formattedAnswer && mixedResult.whole > 0 ? ` (${improperStr})` : ''}.`;
 
   return {
@@ -517,9 +547,9 @@ export function getUnlikeDiagnosticFeedback(
       return `Careful — do NOT subtract denominators. Find a common multiple that both ${sol.a.den} and ${sol.b.den} divide into evenly!`;
     }
     if (val > 0 && val % sol.a.den === 0 && val % sol.b.den === 0) {
-      return `${val} is a common multiple of ${sol.a.den} and ${sol.b.den}, so it works too — try the smallest common multiple (${sol.lcd}) for the LCD!`;
+      return `${val} is a common multiple of ${sol.a.den} and ${sol.b.den}, so it works too — try finding an even smaller common multiple for the LCD!`;
     }
-    return `List multiples of ${sol.a.den} and ${sol.b.den} — the smallest number in both lists is ${sol.lcd}.`;
+    return `List multiples of ${sol.a.den} and ${sol.b.den} and look for the smallest number that appears in both lists.`;
   }
 
   if (phase === 'convertA' || phase === 'convertB') {
@@ -544,7 +574,7 @@ export function getUnlikeDiagnosticFeedback(
     if (val === null) return 'Enter the regrouped numerator.';
     if (val === sol.aAfterBorrowNum) return 'Exact match!';
     if (val === sol.aEquivNum) {
-      return `Trade 1 whole (${sol.lcd}/${sol.lcd}) from ${sol.a.whole} and add ${sol.lcd} to ${sol.aEquivNum} so we have enough ${sol.lcd}ths to subtract ${sol.bEquivNum}/${sol.lcd}.`;
+      return `Trade 1 whole (${sol.lcd}/${sol.lcd}) from ${sol.a.whole} and add ${sol.lcd} to ${sol.aEquivNum} so we have enough ${formatDenomName(sol.lcd)} to subtract ${sol.bEquivNum}/${sol.lcd}.`;
     }
     if (val === sol.aEquivNum + 10) {
       return `Watch out — in fractions, 1 whole equals ${sol.lcd}/${sol.lcd} (not 10!). Add ${sol.lcd} to ${sol.aEquivNum}.`;
@@ -581,7 +611,7 @@ export function getUnlikeDiagnosticFeedback(
           (c) => (userFrac.num === c.num && userFrac.den === c.den) || fractionsEqual(userFrac, c)
         )
       ) {
-        return `Careful — do NOT add denominators straight across (${sol.a.den} + ${sol.b.den} = ${sumDen})! Pieces of size 1/${sol.a.den} and 1/${sol.b.den} are different sizes. Split both fractions into ${sol.lcd}ths first.`;
+        return `Careful — do NOT add denominators straight across (${sol.a.den} + ${sol.b.den} = ${sumDen})! Pieces of size 1/${sol.a.den} and 1/${sol.b.den} are different sizes. Split both fractions into ${formatDenomName(sol.lcd)} first.`;
       }
     }
   } else {
@@ -604,7 +634,7 @@ export function getUnlikeDiagnosticFeedback(
           (c) => (userFrac.num === c.num && userFrac.den === c.den) || fractionsEqual(userFrac, c)
         )
       ) {
-        return `Careful — do NOT subtract denominators straight across! Convert both fractions into ${sol.lcd}ths first so every piece is the same size.`;
+        return `Careful — do NOT subtract denominators straight across! Convert both fractions into ${formatDenomName(sol.lcd)} first so every piece is the same size.`;
       }
     }
   }
@@ -654,14 +684,26 @@ export function getUnlikeDiagnosticFeedback(
   }
 
   // 4. Carry reminder if mixed wholes weren't incremented
-  if (
-    sol.needsCarry &&
-    rawWhole === sol.a.whole + sol.b.whole &&
-    userFrac.den === sol.lcd &&
-    userFrac.num > sol.simplified.num
-  ) {
-    return `Almost! ${sol.aEquivNum}/${sol.lcd} + ${sol.bEquivNum}/${sol.lcd} = ${sol.rawFracNumResult}/${sol.lcd} is 1 whole or more — carry ${sol.lcd}/${sol.lcd} = 1 into the wholes.`;
+  if (sol.needsCarry) {
+    const forgotCarryPlusOne: Fraction = {
+      num: (sol.a.whole + sol.b.whole) * sol.lcd + (sol.rawFracNumResult - sol.lcd),
+      den: sol.lcd,
+    };
+    if (
+      fractionsEqual(userFrac, forgotCarryPlusOne) ||
+      (rawWhole === sol.a.whole + sol.b.whole &&
+        userFrac.den === sol.lcd &&
+        userFrac.num > sol.simplified.num)
+    ) {
+      return `Almost! ${sol.aEquivNum}/${sol.lcd} + ${sol.bEquivNum}/${sol.lcd} = ${sol.rawFracNumResult}/${sol.lcd} is 1 whole or more — carry ${sol.lcd}/${sol.lcd} = 1 into the wholes.`;
+    }
   }
 
-  return sol.narration;
+  return `Not quite — double-check that both fractions share a common denominator, combine the numerators carefully${
+    sol.needsBorrow
+      ? ' (check if you need to borrow 1 whole!)'
+      : sol.needsCarry
+        ? ' (check if the fraction part is 1 whole or more!)'
+        : ''
+  }, and simplify.`;
 }

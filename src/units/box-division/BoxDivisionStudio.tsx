@@ -281,7 +281,14 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
     if (guidedInput.trim() === '') {
       playSound('nudge');
-      setGuidedFeedback({ kind: 'error', text: 'Type a number or click a row in Easy Multiples first.' });
+      const mentionsMultiples =
+        activeGuidedStep.phase === 'divide' || activeGuidedStep.phase === 'multiply';
+      setGuidedFeedback({
+        kind: 'error',
+        text: mentionsMultiples
+          ? 'Type a number or click a row in Easy Multiples first.'
+          : 'Type a number first.',
+      });
       return;
     }
 
@@ -421,7 +428,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         streak: 0,
         attempts: prev.attempts + 1,
       }));
-      setSprintError(getDivisionDiagnosticFeedback(activeSprintStep, userVal));
+      setSprintError(getDivisionDiagnosticFeedback(activeSprintStep, userVal, true));
       playSound('nudge');
     }
   }, [activeSprintStep, sprintCompleted, sprintInput, sprintStepIdx, advanceSprintPastAutoSteps, playSound]);
@@ -479,7 +486,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   // Compute board props by mode
   const demoVis = useMemo(() => buildVisibilityFromStep(solution, demoStepIdx), [solution, demoStepIdx]);
-  const demoActiveStep = demoStepIdx < solution.steps.length ? solution.steps[demoStepIdx] : null;
+  const demoActiveStep = demoStepIdx > 0 && demoStepIdx <= solution.steps.length ? solution.steps[demoStepIdx - 1] : null;
   const demoCompleted = demoStepIdx >= solution.steps.length;
 
   const guidedVis = useMemo(() => buildVisibilityFromStep(solution, guidedStepIdx), [solution, guidedStepIdx]);
@@ -491,7 +498,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   const demoNarration =
     mode === 'demo'
       ? demoCompleted
-        ? `Complete! Expanded sum: ${solution.expandedSumLabel}. Multiplication check: ${solution.multiplicationCheck}.`
+        ? `${solution.steps[solution.steps.length - 1].narration} Complete! Expanded sum: ${solution.expandedSumLabel}. Multiplication check: ${solution.multiplicationCheck}.`
         : demoStepIdx === 0
           ? `Ready to walk through ${formatInt(dividend)} ÷ ${divisor}. Click Next Step (or press →) to start in the ${solution.boxes[0].placeLabel} box.`
           : solution.steps[demoStepIdx - 1].narration
@@ -540,8 +547,16 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     cell: 'quotient' | 'product' | 'remainder' | 'check' | 'carry' | 'column'
   ) => {
     playSound('click');
-    setExploreVis((prev) =>
-      prev.map((col, idx) => {
+    setExploreVis((prev) => {
+      if (cell === 'carry') {
+        const nextCarry = !prev[boxIndex].showCarryIn;
+        return prev.map((col, idx) => {
+          if (idx === boxIndex) return { ...col, showCarryIn: nextCarry };
+          if (boxIndex > 0 && idx === boxIndex - 1) return { ...col, showCarryOutArrow: nextCarry };
+          return col;
+        });
+      }
+      return prev.map((col, idx) => {
         if (idx !== boxIndex) return col;
         if (cell === 'quotient') return { ...col, showQuotient: !col.showQuotient };
         if (cell === 'product') return { ...col, showProduct: !col.showProduct };
@@ -561,10 +576,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             showCheckBadge: nextCheck,
           };
         }
-        if (cell === 'carry') return { ...col, showCarryIn: !col.showCarryIn };
         return col;
-      })
-    );
+      });
+    });
   };
 
   const setAllExploreVisible = (visible: boolean) => {
@@ -729,7 +743,11 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <span className="text-[var(--ink-soft)]">=</span>
                 <span className="role-emerald tabular-nums rounded-lg border px-2.5 py-0.5">
                   {exploreVis.every((c) => c.showQuotient)
-                    ? `${formatInt(solution.quotient)}${solution.isExact ? '' : ` R ${solution.remainder}`}`
+                    ? `${formatInt(solution.quotient)}${
+                        !solution.isExact && exploreVis[exploreVis.length - 1]?.showRemainder
+                          ? ` R ${solution.remainder}`
+                          : ''
+                      }`
                     : '?'}
                 </span>
               </div>
@@ -955,13 +973,16 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             {/* Narration Banner */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
               {demoCompleted ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span>
-                    <strong>Complete!</strong> Expanded sum: <span className="tabular-nums font-extrabold">{solution.expandedSumLabel}</span>
-                  </span>
-                  <span className="role-emerald tabular-nums rounded-lg border px-2.5 py-0.5 text-xs font-extrabold">
-                    Check: {solution.multiplicationCheck} ✓
-                  </span>
+                <div className="flex flex-col gap-1.5">
+                  <span>{solution.steps[solution.steps.length - 1].narration}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>
+                      <strong>Complete!</strong> Expanded sum: <span className="tabular-nums font-extrabold">{solution.expandedSumLabel}</span>
+                    </span>
+                    <span className="role-emerald tabular-nums rounded-lg border px-2.5 py-0.5 text-xs font-extrabold">
+                      Check: {solution.multiplicationCheck} ✓
+                    </span>
+                  </div>
                 </div>
               ) : demoStepIdx === 0 ? (
                 <span>Ready to walk through {formatInt(dividend)} ÷ {divisor}. Click Next Step (or press →) to start in the {solution.boxes[0].placeLabel} box.</span>
@@ -1253,6 +1274,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <MultiplesHelper
                   divisor={divisor}
                   mode="guided"
+                  activePhase={activeGuidedStep?.phase ?? null}
                   workingValue={activeGuidedStep?.workingValue ?? null}
                   spotlightFactor={spotlightFactor}
                   onSelectRow={handleGuidedSelectMultiple}

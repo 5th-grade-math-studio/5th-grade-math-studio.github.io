@@ -14,6 +14,8 @@ interface AlignedColumnGridProps {
   revealedBorrows?: Set<AddSubPlaceKey>;
   /** Which addition columns show carryIn badge */
   revealedCarries?: Set<AddSubPlaceKey>;
+  /** Optional snapshot of regrouped top digits for chained subtraction steps */
+  overrideTops?: Partial<Record<AddSubPlaceKey, number>>;
 }
 
 export function AlignedColumnGrid({
@@ -25,6 +27,7 @@ export function AlignedColumnGrid({
   revealAllResult = false,
   revealedBorrows,
   revealedCarries,
+  overrideTops,
 }: AlignedColumnGridProps) {
   const { columns, op } = solution;
   const decimalAfterIdx = columns.findIndex((c) => c.place === 'ones');
@@ -44,7 +47,7 @@ export function AlignedColumnGrid({
             <div key={`hdr-${col.place}`} className="contents">
               {hasDecimal && idx === decimalAfterIdx + 1 && <div />}
               <div
-                className={`rounded-lg py-0.5 text-[10px] font-extrabold uppercase tracking-tight ${
+                className={`rounded-lg py-0.5 text-[10px] font-extrabold tracking-tight ${
                   activePlace === col.place
                     ? 'bg-teal-700 text-white'
                     : 'text-[var(--ink-soft)]'
@@ -65,11 +68,17 @@ export function AlignedColumnGrid({
               showRegrouping &&
               col.carryIn > 0 &&
               (revealAllResult || revealedCarries?.has(col.place));
+            const hasOverrideTop = overrideTops !== undefined && col.place in overrideTops;
+            const displayedTop = hasOverrideTop ? overrideTops[col.place] : col.effectiveTop;
+            const isModifiedByOverride = hasOverrideTop && overrideTops[col.place] !== col.originalTop;
             const showBorrow =
               op === 'sub' &&
               showRegrouping &&
-              col.effectiveTop !== col.originalTop &&
-              (revealAllResult || revealedBorrows?.has(col.place));
+              (overrideTops !== undefined
+                ? isModifiedByOverride
+                : revealAllResult
+                  ? col.effectiveTop !== col.originalTop
+                  : col.effectiveTop !== col.originalTop && Boolean(revealedBorrows?.has(col.place)));
 
             return (
               <div key={`reg-${col.place}`} className="contents">
@@ -82,7 +91,7 @@ export function AlignedColumnGrid({
                   )}
                   {showBorrow && (
                     <span className="animate-step-pop role-indigo tabular-nums rounded-lg border px-1.5 py-0.5 text-xs font-black leading-none">
-                      {col.effectiveTop}
+                      {displayedTop}
                     </span>
                   )}
                 </div>
@@ -93,11 +102,16 @@ export function AlignedColumnGrid({
           {/* Row 3: Number A */}
           <div />
           {columns.map((col, idx) => {
+            const hasOverrideTop = overrideTops !== undefined && col.place in overrideTops;
+            const isModifiedByOverride = hasOverrideTop && overrideTops[col.place] !== col.originalTop;
             const isCrossed =
               op === 'sub' &&
               showRegrouping &&
-              col.effectiveTop !== col.originalTop &&
-              (revealAllResult || revealedBorrows?.has(col.place));
+              (overrideTops !== undefined
+                ? isModifiedByOverride
+                : revealAllResult
+                  ? col.effectiveTop !== col.originalTop
+                  : col.effectiveTop !== col.originalTop && Boolean(revealedBorrows?.has(col.place)));
             const hideAnnex = col.aAnnexed && !annexZeros;
             return (
               <div key={`a-${col.place}`} className="contents">
@@ -106,14 +120,16 @@ export function AlignedColumnGrid({
                 )}
                 <div
                   className={`tabular-nums flex h-11 items-center justify-center rounded-xl border-2 text-xl font-black transition sm:h-12 sm:text-2xl ${
-                    activePlace === col.place
-                      ? 'border-teal-500 bg-teal-50/70'
-                      : col.aAnnexed && annexZeros
-                        ? 'border-dashed border-indigo-300 bg-indigo-50/60 text-indigo-600'
-                        : 'border-slate-200 bg-slate-50 text-slate-900'
+                    col.aLeadingBlank
+                      ? 'border-transparent bg-transparent'
+                      : activePlace === col.place
+                        ? 'border-teal-500 bg-teal-50/70'
+                        : col.aAnnexed && annexZeros
+                          ? 'border-dashed border-indigo-300 bg-indigo-50/60 text-indigo-600'
+                          : 'border-slate-200 bg-slate-50 text-slate-900'
                   } ${isCrossed ? 'line-through decoration-rose-500 decoration-2 opacity-60' : ''}`}
                 >
-                  {hideAnnex ? '' : col.aDigit}
+                  {hideAnnex || col.aLeadingBlank ? '' : col.aDigit}
                 </div>
               </div>
             );
@@ -132,14 +148,16 @@ export function AlignedColumnGrid({
                 )}
                 <div
                   className={`tabular-nums flex h-11 items-center justify-center rounded-xl border-2 text-xl font-black transition sm:h-12 sm:text-2xl ${
-                    activePlace === col.place
-                      ? 'border-amber-500 bg-amber-50/80'
-                      : col.bAnnexed && annexZeros
-                        ? 'border-dashed border-indigo-300 bg-indigo-50/60 text-indigo-600'
-                        : 'border-slate-200 bg-slate-50 text-slate-900'
+                    col.bLeadingBlank
+                      ? 'border-transparent bg-transparent'
+                      : activePlace === col.place
+                        ? 'border-amber-500 bg-amber-50/80'
+                        : col.bAnnexed && annexZeros
+                          ? 'border-dashed border-indigo-300 bg-indigo-50/60 text-indigo-600'
+                          : 'border-slate-200 bg-slate-50 text-slate-900'
                   }`}
                 >
-                  {hideAnnex ? '' : col.bDigit}
+                  {hideAnnex || col.bLeadingBlank ? '' : col.bDigit}
                 </div>
               </div>
             );
@@ -152,6 +170,8 @@ export function AlignedColumnGrid({
           <div className="text-xl font-black text-emerald-700">=</div>
           {columns.map((col, idx) => {
             const shown = revealAllResult || revealedPlaces.has(col.place);
+            const hasStepForPlace = solution.steps.some((s) => s.place === col.place);
+            const renderBlankResult = col.resultLeadingBlank && (shown || !hasStepForPlace);
             return (
               <div key={`r-${col.place}`} className="contents">
                 {hasDecimal && idx === decimalAfterIdx + 1 && (
@@ -159,14 +179,16 @@ export function AlignedColumnGrid({
                 )}
                 <div
                   className={`tabular-nums flex h-11 items-center justify-center rounded-xl border-2 text-xl font-black transition sm:h-12 sm:text-2xl ${
-                    shown
-                      ? 'border-emerald-600 bg-emerald-200 text-emerald-950 animate-step-pop'
-                      : activePlace === col.place
-                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700 ring-2 ring-emerald-200'
-                        : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
+                    renderBlankResult
+                      ? 'border-transparent bg-transparent'
+                      : shown
+                        ? 'border-emerald-600 bg-emerald-200 text-emerald-950 animate-step-pop'
+                        : activePlace === col.place
+                          ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700 ring-2 ring-emerald-200'
+                          : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
                   }`}
                 >
-                  {shown ? col.resultDigit : '?'}
+                  {renderBlankResult ? '' : shown ? col.resultDigit : '?'}
                 </div>
               </div>
             );

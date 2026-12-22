@@ -6,6 +6,7 @@ interface RoundingNumberLineProps {
   revealMidpoint?: boolean;
   revealMarker?: boolean;
   revealAnswer?: boolean;
+  revealDecider?: boolean;
 }
 
 export function RoundingNumberLine({
@@ -14,6 +15,7 @@ export function RoundingNumberLine({
   revealMidpoint = true,
   revealMarker = true,
   revealAnswer = true,
+  revealDecider = true,
 }: RoundingNumberLineProps) {
   const width = 620;
   const startX = 56;
@@ -36,7 +38,7 @@ export function RoundingNumberLine({
           Target: <strong>{result.targetLabel}</strong>
         </span>
         <span className="role-indigo tabular-nums rounded-xl border px-3 py-1">
-          Decider ({result.deciderLabel}): <strong>{result.deciderDigit}</strong>
+          Decider ({result.deciderLabel}): <strong>{revealDecider ? result.deciderDigit : '?'}</strong>
         </span>
       </div>
 

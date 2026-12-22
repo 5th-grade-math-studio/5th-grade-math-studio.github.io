@@ -52,26 +52,30 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       const b = fmtInt(spec.b);
       return {
         category: 'Arrays & Area',
-        scenario: `A community garden has ${a} rows of planters with ${b} seedlings in each row. How many seedlings are planted in all?`,
-        cluePhrases: [`${a} rows`, `${b} seedlings in each row`, 'in all'],
-        clueReason: `Equal rows × items in each row gives the total: ${a} × ${b}.`,
+        scenario: `A community garden has ${b} rows of planters with ${a} seedlings in each row. How many seedlings are planted in all?`,
+        cluePhrases: [`${b} rows`, `${a} seedlings in each row`, 'in all'],
+        clueReason: `Equal rows × items in each row gives the total: ${b} × ${a} = ${a} × ${b}.`,
       };
     }
 
     case 'fractions-division': {
       if (spec.sub === 'fair-share') {
+        const subLabel = spec.a === 1 ? '1 giant sub sandwich' : `${spec.a} giant sub sandwiches`;
+        const verb = spec.a === 1 ? 'is' : 'are';
         return {
           category: 'Fair Share',
-          scenario: `${spec.a} giant sub sandwiches are shared equally among ${spec.b} teammates after soccer practice. How much sandwich does each teammate get?`,
-          cluePhrases: [`${spec.a} giant sub sandwiches`, `shared equally among ${spec.b} teammates`, 'each teammate get'],
-          clueReason: `Sharing ${spec.a} wholes equally among ${spec.b} people equals ${spec.a} ÷ ${spec.b} = ${spec.a}/${spec.b}.`,
+          scenario: `${subLabel} ${verb} shared equally among ${spec.b} teammates after soccer practice. How much sandwich does each teammate get?`,
+          cluePhrases: [subLabel, `shared equally among ${spec.b} teammates`, 'each teammate get'],
+          clueReason: `Sharing ${spec.a} whole${spec.a === 1 ? '' : 's'} equally among ${spec.b} people equals ${spec.a} ÷ ${spec.b} = ${spec.a}/${spec.b}.`,
         };
       }
+      const batchLabel = spec.w === 1 ? '1 batch' : `${spec.w} batches`;
+      const groupLabel = spec.w === 1 ? '1 equal group' : `${spec.w} equal groups`;
       return {
         category: 'Repeated Groups',
-        scenario: `Each batch of trail mix uses ${spec.n}/${spec.d} cup of dried mango. A camper makes ${spec.w} batches for a weekend hike. How many cups of dried mango are needed altogether?`,
-        cluePhrases: [`Each batch`, `${spec.n}/${spec.d} cup`, `${spec.w} batches`, 'altogether'],
-        clueReason: `${spec.w} equal groups of ${spec.n}/${spec.d} means multiply: ${spec.w} × ${spec.n}/${spec.d}.`,
+        scenario: `Each batch of trail mix uses ${spec.n}/${spec.d} cup of dried mango. A camper makes ${batchLabel} for a weekend hike. How many cups of dried mango are needed altogether?`,
+        cluePhrases: [`Each batch`, `${spec.n}/${spec.d} cup`, batchLabel, 'altogether'],
+        clueReason: `${groupLabel} of ${spec.n}/${spec.d} means multiply: ${spec.w} × ${spec.n}/${spec.d}.`,
       };
     }
 
@@ -165,8 +169,8 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       if (spec.isComposite && spec.secondLabel) {
         return {
           category: 'Shipping & Packing',
-          scenario: `A museum builder glues two block displays together: Prism A (${dims}) and Prism B (${spec.secondLabel}). How many 1-unit cubes fit inside the entire L-shaped display?`,
-          cluePhrases: [`Prism A (${dims})`, `Prism B (${spec.secondLabel})`, 'entire L-shaped display'],
+          scenario: `A museum builder glues two block displays together: Prism A (${dims}) and Prism B (${spec.secondLabel}). How many 1-unit cubes fit inside the entire composite display?`,
+          cluePhrases: [`Prism A (${dims})`, `Prism B (${spec.secondLabel})`, 'entire composite display'],
           clueReason: `Find the volume of each rectangular prism separately, then ADD them together.`,
         };
       }
@@ -179,16 +183,32 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     }
 
     case 'decimals-add-sub': {
+      const decPlaces = (s: string) => (s.includes('.') ? s.split('.')[1].length : 0);
+      const maxPlaces = Math.max(decPlaces(spec.a), decPlaces(spec.b));
       if (spec.op === 'add') {
+        if (maxPlaces === 2) {
+          const fmtMoney = (s: string) => {
+            const [w, f = ''] = s.split('.');
+            return `${w}.${f.padEnd(2, '0')}`;
+          };
+          const ma = fmtMoney(spec.a);
+          const mb = fmtMoney(spec.b);
+          return {
+            category: 'Shopping',
+            scenario: `Jordan buys a sketchbook for $${ma} and colored pencils for $${mb}. How much does Jordan spend in total?`,
+            cluePhrases: [`$${ma}`, `$${mb}`, 'in total'],
+            clueReason: `Line up the decimal points and ADD to find the total cost.`,
+          };
+        }
         return {
-          category: 'Money & Distance',
-          scenario: `Jordan buys a sketchbook for $${spec.a} and colored pencils for $${spec.b}. How much does Jordan spend in total?`,
-          cluePhrases: [`$${spec.a}`, `$${spec.b}`, 'in total'],
-          clueReason: `Line up the decimal points and ADD to find the total cost.`,
+          category: 'Length & Measurement',
+          scenario: `A hiker walks ${spec.a} kilometers before lunch and ${spec.b} kilometers after lunch. How many kilometers does the hiker walk in total?`,
+          cluePhrases: [`${spec.a} kilometers`, `${spec.b} kilometers`, 'in total'],
+          clueReason: `Line up the decimal points and ADD to find the total distance.`,
         };
       }
       return {
-        category: 'Money & Distance',
+        category: 'Capacity & Measurement',
         scenario: `A water bottle held ${spec.a} liters before lunch. Students drank ${spec.b} liters. How many liters remain in the bottle?`,
         cluePhrases: [`${spec.a} liters`, `drank ${spec.b} liters`, 'remain'],
         clueReason: `Line up the decimal points (add placeholder zeros if needed) and SUBTRACT to find what remains.`,
@@ -197,7 +217,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
 
     case 'decimals-multiply': {
       return {
-        category: 'Area & Shopping',
+        category: 'Area & Measurement',
         scenario: `A craft tile measures ${spec.a} meters wide by ${spec.b} meters long. What is the area of the tile in square meters?`,
         cluePhrases: [`${spec.a} meters wide`, `${spec.b} meters long`, 'area'],
         clueReason: `Multiply width × length (${spec.a} × ${spec.b}) and place the decimal using total decimal places.`,
@@ -205,11 +225,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     }
 
     case 'decimals-divide': {
+      const isWholeDivisor = !spec.divisor.includes('.');
+      if (isWholeDivisor) {
+        return {
+          category: 'Equal Sharing',
+          scenario: `A ribbon measures ${spec.dividend} meters long. A teacher cuts it into ${spec.divisor} equal pieces. How long is each piece in meters?`,
+          cluePhrases: [`${spec.dividend} meters long`, `${spec.divisor} equal pieces`, 'How long is each piece'],
+          clueReason: `Sharing ${spec.dividend} meters into ${spec.divisor} equal pieces means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
+        };
+      }
       return {
-        category: 'Equal Sharing',
-        scenario: `A ribbon measures ${spec.dividend} meters long. A teacher cuts it into equal pieces of ${spec.divisor} meters each. How many pieces does the teacher get?`,
-        cluePhrases: [`${spec.dividend} meters long`, `equal pieces of ${spec.divisor} meters`],
-        clueReason: `Splitting ${spec.dividend} into equal lengths of ${spec.divisor} means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
+        category: 'Equal Groups',
+        scenario: `A ribbon measures ${spec.dividend} meters long. How many ${spec.divisor}-meter lengths can be measured from the ribbon?`,
+        cluePhrases: [`${spec.dividend} meters long`, `${spec.divisor}-meter lengths`],
+        clueReason: `Finding how many ${spec.divisor}-meter groups fit inside ${spec.dividend} meters means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
       };
     }
   }

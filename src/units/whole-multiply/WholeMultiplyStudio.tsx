@@ -30,8 +30,8 @@ const SPEED_MS: Record<SpeedKey, number> = {
 };
 
 const COLOR_KEY: ColorKeyItem[] = [
-  { label: 'Row Factor', swatchClass: 'role-slate' },
-  { label: 'Col / Tens Row', swatchClass: 'role-amber' },
+  { label: 'Top / Col Factor', swatchClass: 'role-slate' },
+  { label: 'Row Factor / Tens Row', swatchClass: 'role-amber' },
   { label: 'Partial / Ones Row', swatchClass: 'role-emerald' },
   { label: 'Zero Hold / Carry', swatchClass: 'role-indigo' },
 ];
@@ -191,7 +191,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
       }
     } else {
       playSound('nudge');
-      setGFeedback({ kind: 'err', text: getWholeMultiplyFeedback(expected, val, gStep === 1) });
+      setGFeedback({ kind: 'err', text: getWholeMultiplyFeedback(expected, val, gStep === 1, gStep === 2) });
     }
   }, [gInput, mode, sprintRevealed, sol, a, b, gSolved, gStep, playSound]);
 
@@ -236,8 +236,22 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
 
   const exploreSummary =
     mode === 'explore'
-      ? `Area model and standard algorithm for ${a} × ${b}. Click any box to reveal or hide its partial product.`
+      ? view === 'standard'
+        ? `Standard algorithm for ${a} × ${b}. Use Reveal All or Hide All to show or hide partial products, or switch to Side-by-Side or Area Model to explore each box.`
+        : `Area model and standard algorithm for ${a} × ${b}. Click any box to reveal or hide its partial product.`
       : null;
+
+  const exploreOnesRowRevealed = useMemo(() => {
+    if (sol.rowParts.length === 2) {
+      return sol.cells.every((cell, idx) => cell.rowIdx !== 1 || revealedCells.has(idx));
+    }
+    return revealedCells.size === sol.cells.length;
+  }, [sol, revealedCells]);
+
+  const exploreTensRowRevealed = useMemo(
+    () => sol.cells.every((cell, idx) => cell.rowIdx !== 0 || revealedCells.has(idx)),
+    [sol, revealedCells]
+  );
 
   const activeFeedbackText =
     mode === 'guided' || mode === 'sprint' ? (gFeedback?.text ?? null) : null;
@@ -438,7 +452,12 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                 </div>
               )}
               {(view === 'both' || view === 'standard') && (
-                <StandardAlgorithmCard solution={sol} revealOnesRow={true} revealTensRow={true} revealSum={revealedCells.size === sol.cells.length} />
+                <StandardAlgorithmCard
+                  solution={sol}
+                  revealOnesRow={exploreOnesRowRevealed}
+                  revealTensRow={exploreTensRowRevealed}
+                  revealSum={revealedCells.size === sol.cells.length}
+                />
               )}
             </div>
           </div>
@@ -484,7 +503,13 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                 </div>
               )}
               {(view === 'both' || view === 'standard') && (
-                <StandardAlgorithmCard solution={sol} revealOnesRow={demoStep >= 1} revealTensRow={demoStep >= 2} revealSum={demoStep >= 3} />
+                <StandardAlgorithmCard
+                  solution={sol}
+                  revealOnesRow={demoStep >= 1}
+                  revealTensRow={demoStep >= 2}
+                  revealSum={demoStep >= 3}
+                  activePhase={demoStep === 1 ? 'ones' : demoStep === 2 ? 'tens' : demoStep === 3 ? 'sum' : null}
+                />
               )}
             </div>
           </div>
@@ -499,12 +524,15 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                   <WholeAreaModelBoard solution={sol} revealedCells={guidedRevealedCells} revealAll={gSolved} activeRowIdx={guidedActiveRowIdx} />
                 </div>
               )}
-              <StandardAlgorithmCard
-                solution={sol}
-                revealOnesRow={mode === 'sprint' ? sprintRevealed : gStep >= 1 || gSolved}
-                revealTensRow={mode === 'sprint' ? sprintRevealed : gStep >= 2 || gSolved}
-                revealSum={mode === 'sprint' ? sprintRevealed : gSolved}
-              />
+              {(mode === 'sprint' || view === 'both' || view === 'standard') && (
+                <StandardAlgorithmCard
+                  solution={sol}
+                  revealOnesRow={mode === 'sprint' ? sprintRevealed : gStep >= 1 || gSolved}
+                  revealTensRow={mode === 'sprint' ? sprintRevealed : gStep >= 2 || gSolved}
+                  revealSum={mode === 'sprint' ? sprintRevealed : gSolved}
+                  activePhase={mode === 'guided' && !gSolved ? (gStep === 0 ? 'ones' : gStep === 1 ? 'tens' : 'sum') : null}
+                />
+              )}
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">

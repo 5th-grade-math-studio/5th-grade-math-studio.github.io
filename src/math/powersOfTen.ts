@@ -181,7 +181,7 @@ export function getPowerOfTenFeedback(expectedVal: number, exp: number, userVal:
 
 export function getPowerShiftFeedback(sol: PowerShiftResult, userRaw: string): string {
   const wrongDir = shiftByPowerOfTen(sol.input, sol.op === 'mul' ? 'div' : 'mul', sol.exponent);
-  if (userRaw.trim() === wrongDir.result) {
+  if (exactNumericStringsEqual(userRaw, wrongDir.result)) {
     return sol.op === 'mul'
       ? `Wrong direction! Multiplying by ${sol.powerSymbol} makes the number BIGGER — shift digits LEFT ${sol.exponent} place(s).`
       : `Wrong direction! Dividing by ${sol.powerSymbol} makes the number SMALLER — shift digits RIGHT ${sol.exponent} place(s).`;
@@ -207,8 +207,8 @@ export function getMetricFeedback(preset: MetricConversionPreset, userRaw: strin
   const wrongDir = shiftByPowerOfTen(preset.value, preset.op === 'mul' ? 'div' : 'mul', preset.exponent);
   if (exactNumericStringsEqual(userRaw, wrongDir.result)) {
     return preset.op === 'mul'
-      ? `Wrong direction! Converting larger to smaller (${preset.fromUnit} → ${preset.toUnit}) gives MORE units — multiply by 10${SUPERSCRIPTS[preset.exponent]} (shift LEFT).`
-      : `Wrong direction! Converting smaller to larger (${preset.fromUnit} → ${preset.toUnit}) gives FEWER units — divide by 10${SUPERSCRIPTS[preset.exponent]} (shift RIGHT).`;
+      ? `Wrong direction! Converting larger to smaller (${preset.fromUnit} → ${preset.toUnit}) gives MORE units — multiply by 10${SUPERSCRIPTS[preset.exponent]} (shift digits LEFT).`
+      : `Wrong direction! Converting smaller to larger (${preset.fromUnit} → ${preset.toUnit}) gives FEWER units — divide by 10${SUPERSCRIPTS[preset.exponent]} (shift digits RIGHT).`;
   }
   const offByOne = [preset.exponent - 1, preset.exponent + 1].filter((e) => e >= 1 && e <= 4);
   for (const e of offByOne) {
@@ -217,7 +217,7 @@ export function getMetricFeedback(preset: MetricConversionPreset, userRaw: strin
       return `Close — you shifted ${e} place(s), but ${preset.fromUnit} to ${preset.toUnit} uses 10${SUPERSCRIPTS[preset.exponent]} (${preset.exponent} places).`;
     }
   }
-  return `Use ${preset.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[preset.exponent]} and shift the decimal ${preset.exponent} place(s) ${preset.op === 'mul' ? 'LEFT' : 'RIGHT'}.`;
+  return `Use ${preset.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[preset.exponent]} and shift every digit ${preset.exponent} place(s) ${preset.op === 'mul' ? 'LEFT' : 'RIGHT'}.`;
 }
 
 export function generateRandomPowerShift(excludeKey?: string): { input: string; op: 'mul' | 'div'; exp: number } {

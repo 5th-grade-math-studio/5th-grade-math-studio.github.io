@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { AreaFracSolution } from '../../../math/fractionsOps.ts';
 
 interface FractionAreaGridSvgProps {
@@ -14,6 +15,11 @@ export function FractionAreaGridSvg({
   showOverlap = true,
 }: FractionAreaGridSvgProps) {
   const { a, b, aWhole, bWhole, overlapSquares, squaresPerWhole, mixedLabel } = solution;
+  const rawId = useId();
+  const stripePatternId = `overlap-stripe-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const rawLabel = `${overlapSquares}/${squaresPerWhole}`;
+  const overlapCaption =
+    mixedLabel === rawLabel ? `Overlap: ${rawLabel}` : `Overlap: ${rawLabel} = ${mixedLabel}`;
   const cols = aWhole * a.den;
   const rows = bWhole * b.den;
   const cellW = Math.min(36, Math.floor(260 / cols));
@@ -33,6 +39,18 @@ export function FractionAreaGridSvg({
       role="img"
       aria-label={`Fraction area model ${solution.aLabel} times ${solution.bLabel}`}
     >
+      <defs>
+        <pattern
+          id={stripePatternId}
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect x="0" y="0" width="4" height="8" fill="#c7d2fe" />
+          <rect x="4" y="0" width="4" height="8" fill="#fde68a" />
+        </pattern>
+      </defs>
       {showCols && (
         <text x={gridX + (a.num * cellW) / 2} y={17} textAnchor="middle" className="fill-indigo-800 text-[11px] font-black">
           {solution.aLabel}
@@ -56,6 +74,7 @@ export function FractionAreaGridSvg({
           const inRow = showRows && r < b.num;
           let fill = '#ffffff';
           if (inCol && inRow && showOverlap) fill = '#34d399';
+          else if (inCol && inRow) fill = `url(#${stripePatternId})`;
           else if (inCol) fill = '#c7d2fe';
           else if (inRow) fill = '#fde68a';
           return (
@@ -91,7 +110,7 @@ export function FractionAreaGridSvg({
 
       <text x={svgW / 2} y={padT + totalH + 18} textAnchor="middle" className="fill-emerald-900 text-[11px] font-extrabold">
         {showOverlap
-          ? `Overlap: ${overlapSquares}/${squaresPerWhole} = ${mixedLabel}`
+          ? overlapCaption
           : `${squaresPerWhole} parts per 1×1 whole`}
       </text>
     </svg>

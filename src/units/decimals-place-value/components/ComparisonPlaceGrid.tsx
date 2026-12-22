@@ -3,11 +3,20 @@ import { DECIMAL_PLACES, type ComparisonResult, type DecimalPlaceKey } from '../
 interface ComparisonPlaceGridProps {
   result: ComparisonResult;
   annexZeros: boolean;
-  /** Which place index (0..5) is currently spotlighted, or null to show decidingPlace */
+  /** Explicitly spotlighted place column (independent of revealRelation), or undefined to use decidingPlace when revealed */
   activeColumnPlace?: DecimalPlaceKey | null;
   revealRelation?: boolean;
   onSelectPlace?: (place: DecimalPlaceKey) => void;
 }
+
+const SHORT_LABEL_NAME: Record<DecimalPlaceKey, string> = {
+  hundreds: 'Hund',
+  tens: 'Tens',
+  ones: 'Ones',
+  tenths: 'Tenths',
+  hundredths: 'Hundths',
+  thousandths: 'Thous',
+};
 
 export function ComparisonPlaceGrid({
   result,
@@ -16,7 +25,10 @@ export function ComparisonPlaceGrid({
   revealRelation = true,
   onSelectPlace,
 }: ComparisonPlaceGridProps) {
-  const highlighted = activeColumnPlace !== undefined ? activeColumnPlace : result.decidingPlace;
+  const highlighted = activeColumnPlace !== undefined ? activeColumnPlace : revealRelation ? result.decidingPlace : null;
+  const hasAnnexedZeros = DECIMAL_PLACES.some(
+    (meta) => result.alignedA[meta.key].isAnnexed || result.alignedB[meta.key].isAnnexed
+  );
 
   return (
     <div className="space-y-3">
@@ -48,7 +60,7 @@ export function ComparisonPlaceGrid({
               <span className="hidden sm:inline">Place</span>
             </div>
             {DECIMAL_PLACES.map((meta, idx) => {
-              const isDecider = revealRelation && highlighted === meta.key;
+              const isDecider = highlighted === meta.key;
               return (
                 <div key={meta.key} className="contents">
                   {idx === 3 && <div className="text-base font-black text-slate-900 sm:text-lg">.</div>}
@@ -56,14 +68,14 @@ export function ComparisonPlaceGrid({
                     type="button"
                     disabled={!onSelectPlace}
                     onClick={() => onSelectPlace?.(meta.key)}
-                    className={`min-h-[30px] rounded-lg px-0.5 py-1 text-[10px] font-extrabold uppercase tracking-tight transition sm:px-1 ${
+                    className={`min-h-[30px] rounded-lg px-0.5 py-1 text-[10px] font-extrabold tracking-tight transition sm:px-1 ${
                       isDecider
                         ? 'bg-indigo-600 text-white shadow-xs'
                         : 'text-[var(--ink-soft)] hover:bg-[var(--surface-strip)]'
                     } ${onSelectPlace ? 'cursor-pointer' : 'cursor-default'}`}
                   >
                     {meta.shortLabel}
-                    <span className="hidden sm:inline"> ({meta.label.slice(0, 4)})</span>
+                    <span className="hidden sm:inline"> ({SHORT_LABEL_NAME[meta.key]})</span>
                   </button>
                 </div>
               );
@@ -76,7 +88,7 @@ export function ComparisonPlaceGrid({
             </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const cell = result.alignedA[meta.key];
-              const isDecider = revealRelation && highlighted === meta.key;
+              const isDecider = highlighted === meta.key;
               const showDigit = cell.digit !== '' && (!cell.isAnnexed || annexZeros);
               return (
                 <div key={`a-${meta.key}`} className="contents">
@@ -103,7 +115,7 @@ export function ComparisonPlaceGrid({
             </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const cell = result.alignedB[meta.key];
-              const isDecider = revealRelation && highlighted === meta.key;
+              const isDecider = highlighted === meta.key;
               const showDigit = cell.digit !== '' && (!cell.isAnnexed || annexZeros);
               return (
                 <div key={`b-${meta.key}`} className="contents">
@@ -124,7 +136,7 @@ export function ComparisonPlaceGrid({
             })}
           </div>
 
-          {annexZeros && (
+          {annexZeros && hasAnnexedZeros && (
             <p className="mt-2 text-center text-[11px] font-semibold text-indigo-700">
               Dashed indigo <span className="font-black">0</span>s are annexed trailing zeros — they line up columns without changing value.
             </p>

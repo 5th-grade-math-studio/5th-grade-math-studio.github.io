@@ -535,18 +535,33 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
 
                 <div className="mt-5">
                   {activeQ.inputKind === 'choice' && activeQ.choices ? (
-                    <div className="grid grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-3">
-                      {activeQ.choices.map((choice) => (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-3">
+                        {activeQ.choices.map((choice) => (
+                          <button
+                            key={choice}
+                            type="button"
+                            disabled={activeSolved}
+                            onClick={() => submitAnswer(choice)}
+                            className="min-h-[48px] rounded-2xl border-2 border-teal-600 bg-white px-3 py-2 text-sm font-extrabold text-teal-950 transition hover:bg-teal-50 disabled:opacity-50"
+                          >
+                            {choice}
+                          </button>
+                        ))}
+                      </div>
+                      {!activeSolved && (
                         <button
-                          key={choice}
                           type="button"
-                          disabled={activeSolved}
-                          onClick={() => submitAnswer(choice)}
-                          className="min-h-[48px] rounded-2xl border-2 border-teal-600 bg-white px-3 py-2 text-sm font-extrabold text-teal-950 transition hover:bg-teal-50 disabled:opacity-50"
+                          onClick={() => {
+                            playSound('click');
+                            setHintOpen((v) => !v);
+                          }}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3.5 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
                         >
-                          {choice}
+                          <Lightbulb className="h-4 w-4 text-amber-600" />
+                          {hintOpen ? 'Hide Hint' : 'Show Hint'}
                         </button>
-                      ))}
+                      )}
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
@@ -602,7 +617,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                   </span>
                   <div className="flex items-center gap-2">
                     <SpeakButton text={feedback.text} />
-                    {activeSolved && currentIdx + 1 < questions.length && (
+                    {activeSolved && solvedSet.size < questions.length && (
                       <button
                         type="button"
                         onClick={() => {

@@ -27,8 +27,8 @@ export const EXIT_TICKET_TOPICS: ExitTicketTopicMeta[] = [
   { id: 'unit-2', label: 'Unit 2 · Fractions as Division', shortLabel: 'Unit 2', standards: '5.NF.B.3–4' },
   { id: 'unit-3', label: 'Unit 3 · Multiply & Divide Fractions', shortLabel: 'Unit 3', standards: '5.NF.B.4–7' },
   { id: 'unit-4', label: 'Unit 4 · Multi-Digit Whole Numbers', shortLabel: 'Unit 4', standards: '5.NBT.B.5–6' },
-  { id: 'unit-5', label: 'Unit 5 · Place Value & Decimals', shortLabel: 'Unit 5', standards: '5.NBT.A.1–4, B.7' },
-  { id: 'unit-6', label: 'Unit 6 · Unlike Fractions & Powers of 10', shortLabel: 'Unit 6', standards: '5.NF.A.1–2, 5.NBT.A.2' },
+  { id: 'unit-5', label: 'Unit 5 · Place Value & Decimals', shortLabel: 'Unit 5', standards: '5.NBT.A.3–4' },
+  { id: 'unit-6', label: 'Unit 6 · Unlike Fractions & Powers of 10', shortLabel: 'Unit 6', standards: '5.NF.A.1–2, 5.NBT.A.2, 5.MD.A.1' },
   { id: 'unit-7', label: 'Unit 7 · Coordinate Plane & Patterns', shortLabel: 'Unit 7', standards: '5.G.A.1–2, 5.OA.B.3' },
 ];
 
@@ -126,14 +126,16 @@ function buildUnit2(rng: () => number, idx: number): ExitTicketQuestion {
       unitLabel: 'Unit 2 · Fractions as Division',
       standard: '5.NF.B.3',
       prompt: `${a} sandwiches are shared equally among ${b} friends. Write each friend's share as a fraction (like a/b).`,
-      hint: `Sharing ${a} wholes among ${b} people equals ${a} ÷ ${b} = ${a}/${b}.`,
+      hint: `Sharing ${a} wholes among ${b} people equals ${a} ÷ ${b}. Put the dividend on top and the divisor on the bottom.`,
       inputKind: 'fraction',
       placeholder: 'a/b',
       expectedDisplay: display,
       checkAnswer: (raw) => {
         const parsed = parseFractionInput(raw);
         if (parsed && fractionsEqual(parsed, expected)) {
-          return { ok: true, feedback: `Right! ${a} ÷ ${b} = ${display} (${formatMixed(expected)}).` };
+          const mixedDisplay = formatMixed(expected);
+          const extra = mixedDisplay !== display ? ` (${mixedDisplay})` : '';
+          return { ok: true, feedback: `Right! ${a} ÷ ${b} = ${display}${extra}.` };
         }
         if (parsed && fractionsEqual(parsed, { num: b, den: a })) {
           return { ok: false, feedback: `Check the order: dividend (${a}) goes on TOP, divisor (${b}) goes on BOTTOM.` };
@@ -386,7 +388,7 @@ function buildUnit6(rng: () => number, idx: number): ExitTicketQuestion {
             feedback: `Exact! ${sol.aEquivNum}/${sol.lcd} ${sym} ${sol.bEquivNum}/${sol.lcd} = ${sol.formattedAnswer}.`,
           };
         }
-        return { ok: false, feedback: `Convert both fractions to denominator ${sol.lcd} first, then ${preset.op}.` };
+        return { ok: false, feedback: `Convert both fractions to denominator ${sol.lcd} first, then ${preset.op === 'add' ? 'add' : 'subtract'}.` };
       },
     };
   }
@@ -420,20 +422,23 @@ function buildUnit6(rng: () => number, idx: number): ExitTicketQuestion {
     unitLabel: 'Unit 6 · Metric Conversions',
     standard: '5.MD.A.1',
     prompt: `Convert ${m.value} ${m.fromUnit} to ${m.toUnit}.`,
-    hint: `Use ${m.op === 'mul' ? '×' : '÷'} 10^${m.exponent}.`,
+    hint: `Use ${m.op === 'mul' ? '×' : '÷'} ${getPowerOfTenInfo(m.exponent).symbol}.`,
     inputKind: 'decimal',
     placeholder: m.toUnit,
     expectedDisplay: m.result,
     checkAnswer: (raw) => {
       if (exactNumericStringsEqual(raw, m.result)) return { ok: true, feedback: m.explanation };
-      return { ok: false, feedback: `Shift the decimal ${m.exponent} place(s) ${m.op === 'mul' ? 'LEFT (bigger number)' : 'RIGHT (smaller number)'}.` };
+      return { ok: false, feedback: `Shift every digit ${m.exponent} place(s) ${m.op === 'mul' ? 'LEFT (bigger number)' : 'RIGHT (smaller number)'}.` };
     },
   };
 }
 
 function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
   if (idx % 2 === 0) {
-    const shape = pick(rng, SHAPE_PRESETS);
+    const uniqueShapes = SHAPE_PRESETS.filter(
+      (s) => s.kind === 'rectangle' || s.kind === 'square' || s.kind === 'parallelogram'
+    );
+    const shape = pick(rng, uniqueShapes);
     const target = shape.vertices[shape.missingIndex];
     const given = shape.vertices
       .filter((_, i) => i !== shape.missingIndex)
@@ -457,7 +462,7 @@ function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
           return { ok: true, feedback: `Exact corner! ${target.label}(${target.x}, ${target.y}).` };
         }
         if (target.x !== target.y && gx === target.y && gy === target.x) {
-          return { ok: false, feedback: `Swapped! Move across first (x = ${target.x}), then up (y = ${target.y}).` };
+          return { ok: false, feedback: 'Swapped! Remember (x, y) goes across (right) first, then up.' };
         }
         return { ok: false, feedback: shape.missingHint };
       },

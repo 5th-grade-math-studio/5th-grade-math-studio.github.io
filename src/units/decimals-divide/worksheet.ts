@@ -131,7 +131,7 @@ export function buildDecimalsDivideWorksheet(): WorksheetSpec {
 
   return {
     title: 'Decimal Box Division',
-    subtitle: 'Unit 5 · 5.NBT.B.7',
+    subtitle: 'Unit 6 · 5.NBT.B.7',
     directions:
       'When dividing by a decimal, shift both numbers by ×10 or ×100 first. Float the decimal point straight up above the boxes, divide box by box, and carry leftovers right.',
     columns: 2,

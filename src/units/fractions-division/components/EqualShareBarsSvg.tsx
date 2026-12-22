@@ -7,6 +7,8 @@ interface EqualShareBarsSvgProps {
   wholeFrac?: WholeTimesFractionSolution;
   showSlices?: boolean;
   highlightPerson?: boolean;
+  revealAnswer?: boolean;
+  visibleGroups?: number;
 }
 
 export function EqualShareBarsSvg({
@@ -14,16 +16,26 @@ export function EqualShareBarsSvg({
   wholeFrac,
   showSlices = true,
   highlightPerson = true,
+  revealAnswer = true,
+  visibleGroups,
 }: EqualShareBarsSvgProps) {
   if (fairShare) {
     const { sandwiches, people } = fairShare;
-    const rows = Math.min(sandwiches, 6);
+    const rows = Math.min(sandwiches, 8);
     const barW = 280;
     const barH = 26;
     const gap = 10;
     const startX = 64;
     const startY = 18;
     const svgH = startY + rows * (barH + gap) + 28;
+    const fairRaw = `${fairShare.sandwiches}/${people}`;
+    const fairCaption = !showSlices
+      ? `${sandwiches} whole bar${sandwiches === 1 ? '' : 's'} ready to share among ${people} people`
+      : highlightPerson
+        ? `1 person gets green: 1/${people} from each bar = ${fairRaw}${
+            fairShare.mixedLabel === fairRaw ? '' : ` (${fairShare.mixedLabel})`
+          }`
+        : `${sandwiches} whole bar${sandwiches === 1 ? '' : 's'} split into ${people} equal shares`;
 
     return (
       <div className="space-y-2.5">
@@ -68,9 +80,7 @@ export function EqualShareBarsSvg({
             </text>
           )}
           <text x="204" y={svgH - 8} textAnchor="middle" className="fill-emerald-900 text-[11px] font-extrabold">
-            {highlightPerson
-              ? `1 person gets green: 1/${people} from each bar = ${fairShare.sandwiches}/${people} (${fairShare.mixedLabel})`
-              : `${sandwiches} whole bars split into ${people} equal shares`}
+            {fairCaption}
           </text>
         </svg>
       </div>
@@ -80,13 +90,23 @@ export function EqualShareBarsSvg({
   if (wholeFrac) {
     const { whole, frac } = wholeFrac;
     const totalWholes = Math.max(1, Math.ceil((whole * frac.num) / frac.den));
-    const shownWholes = Math.min(totalWholes, 4);
+    const shownWholes = Math.min(totalWholes, 6);
     const barW = 280;
     const barH = 30;
     const gap = 12;
     const startX = 56;
     const startY = 18;
     const totalPieces = whole * frac.num;
+    const shownGroups = visibleGroups !== undefined ? Math.min(whole, Math.max(0, visibleGroups)) : whole;
+    const shadedPieces = shownGroups * frac.num;
+    const rawFracLabel = `${totalPieces}/${frac.den}`;
+    const wholeCaption = !revealAnswer
+      ? visibleGroups === 1
+        ? `1 copy of ${frac.num}/${frac.den} — count the shaded 1/${frac.den} pieces`
+        : `${whole} copies of ${frac.num}/${frac.den} — count the shaded 1/${frac.den} pieces`
+      : `${totalPieces} shaded pieces of 1/${frac.den} = ${rawFracLabel}${
+          wholeFrac.mixedLabel === rawFracLabel ? '' : ` (${wholeFrac.mixedLabel})`
+        }`;
     const svgH = startY + shownWholes * (barH + gap) + 26;
 
     return (
@@ -106,7 +126,7 @@ export function EqualShareBarsSvg({
               </text>
               {Array.from({ length: frac.den }).map((__, p) => {
                 const globalIdx = wIdx * frac.den + p;
-                const filled = globalIdx < totalPieces;
+                const filled = globalIdx < shadedPieces;
                 const copyIdx = Math.floor(globalIdx / frac.num);
                 return (
                   <rect
@@ -125,7 +145,7 @@ export function EqualShareBarsSvg({
           );
         })}
         <text x="196" y={svgH - 8} textAnchor="middle" className="fill-teal-900 text-[11px] font-extrabold">
-          {totalPieces} shaded pieces of 1/{frac.den} = {totalPieces}/{frac.den} ({wholeFrac.mixedLabel})
+          {wholeCaption}
         </text>
       </svg>
     );

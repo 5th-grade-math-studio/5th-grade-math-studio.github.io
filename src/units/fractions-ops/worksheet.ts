@@ -1,5 +1,5 @@
 import type { WorksheetProblem, WorksheetSpec } from '../../components/worksheet/types.ts';
-import type { Fraction } from '../../math/fractions.ts';
+import { gcd, type Fraction } from '../../math/fractions.ts';
 import {
   solveAreaFractionMultiply,
   solveScaling,
@@ -34,6 +34,7 @@ export function buildFractionsOpsWorksheet(): WorksheetSpec {
       const denB = randInt(2, 5);
       const numA = randInt(1, denA - 1);
       const numB = randInt(1, denB - 1);
+      if (gcd(numA, denA) !== 1 || gcd(numB, denB) !== 1) continue;
       const a: Fraction = { num: numA, den: denA };
       const b: Fraction = { num: numB, den: denB };
       const sol = solveAreaFractionMultiply(a, b);

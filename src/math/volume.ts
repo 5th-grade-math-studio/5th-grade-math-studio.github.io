@@ -123,7 +123,7 @@ export function solveSinglePrism(dims: PrismDims): PrismVolumeSolution {
     baseArea,
     volume,
     formulaLabel: `${dims.l} × ${dims.w} × ${dims.h} = ${volume} cubic units`,
-    baseFormulaLabel: `Base ${baseArea} × ${dims.h} layers = ${volume} cubic units`,
+    baseFormulaLabel: `Base ${baseArea} × ${dims.h} layer${dims.h === 1 ? '' : 's'} = ${volume} cubic units`,
     cubes: sortCubesForIsometric(cubes),
   };
 }
@@ -185,7 +185,7 @@ export function getVolumeDiagnosticFeedback(dims: PrismDims, userValue: number):
     return `Almost! ${base} is just ONE bottom layer (Base = ${dims.l} × ${dims.w}). Multiply by the ${dims.h} layers!`;
   }
   if (userValue < vol) {
-    return `Too small — remember Volume = Length × Width × Height (${base} cubes per layer × ${dims.h} layers).`;
+    return `Too small — remember Volume = Length × Width × Height (${base} cubes per layer × ${dims.h} layer${dims.h === 1 ? '' : 's'}).`;
   }
   return `Too big — count the bottom layer (${dims.l} × ${dims.w} = ${base}), then multiply by height (${dims.h}).`;
 }

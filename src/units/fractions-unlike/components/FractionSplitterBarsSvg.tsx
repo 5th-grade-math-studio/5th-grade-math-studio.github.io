@@ -1,4 +1,4 @@
-import type { UnlikeFractionSolution } from '../../../math/fractionsUnlike.ts';
+import { formatDenomName, type UnlikeFractionSolution } from '../../../math/fractionsUnlike.ts';
 
 export interface FractionSplitterBarsSvgProps {
   solution: UnlikeFractionSolution;
@@ -22,15 +22,96 @@ function renderWholeBadges(
   highlightLastIndigo = false
 ) {
   if (count <= 0) return null;
-  const shown = Math.min(count, 4);
   const boxW = 18;
   const boxH = 14;
   const gap = 4;
 
+  if (count > 4) {
+    if (highlightLastIndigo) {
+      return (
+        <g>
+          <rect
+            x={xStart}
+            y={y}
+            width={boxW}
+            height={boxH}
+            rx="3"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.2"
+          />
+          <text
+            x={xStart + boxW / 2}
+            y={y + 10.5}
+            textAnchor="middle"
+            className="fill-slate-800 text-[9px] font-black"
+          >
+            1
+          </text>
+          <text
+            x={xStart + boxW + 3}
+            y={y + 10.5}
+            className="fill-slate-600 text-[10px] font-extrabold tabular-nums"
+          >
+            ×{count - 1}
+          </text>
+          <rect
+            x={xStart + boxW + 24}
+            y={y}
+            width={boxW}
+            height={boxH}
+            rx="3"
+            fill="#e0e7ff"
+            stroke="#6366f1"
+            strokeWidth="1.8"
+            strokeDasharray="3 2"
+          />
+          <text
+            x={xStart + boxW + 24 + boxW / 2}
+            y={y + 10.5}
+            textAnchor="middle"
+            className="fill-indigo-800 text-[9px] font-black"
+          >
+            1
+          </text>
+        </g>
+      );
+    }
+    return (
+      <g>
+        <rect
+          x={xStart}
+          y={y}
+          width={boxW}
+          height={boxH}
+          rx="3"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth="1.2"
+        />
+        <text
+          x={xStart + boxW / 2}
+          y={y + 10.5}
+          textAnchor="middle"
+          className="fill-slate-800 text-[9px] font-black"
+        >
+          1
+        </text>
+        <text
+          x={xStart + boxW + 4}
+          y={y + 10.5}
+          className="fill-slate-600 text-[10px] font-extrabold tabular-nums"
+        >
+          ×{count}
+        </text>
+      </g>
+    );
+  }
+
   return (
     <g>
-      {Array.from({ length: shown }).map((_, idx) => {
-        const isBorrowedLast = highlightLastIndigo && idx === shown - 1 && count <= 4;
+      {Array.from({ length: count }).map((_, idx) => {
+        const isBorrowedLast = highlightLastIndigo && idx === count - 1;
         return (
           <g key={idx}>
             <rect
@@ -55,15 +136,6 @@ function renderWholeBadges(
           </g>
         );
       })}
-      {count > 4 && (
-        <text
-          x={xStart + shown * (boxW + gap) + 4}
-          y={y + 10.5}
-          className="fill-slate-600 text-[10px] font-extrabold"
-        >
-          ×{count}
-        </text>
-      )}
     </g>
   );
 }
@@ -605,7 +677,7 @@ export function FractionSplitterBarsSvg({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
               <div className="flex items-center justify-between text-xs font-extrabold text-indigo-900">
-                <span>Split 1st Bar ({a.den}ths)</span>
+                <span>Split 1st Bar ({formatDenomName(a.den)})</span>
                 <span className="tabular-nums">
                   ×{effSplitA} → {partsA} parts
                 </span>
@@ -623,7 +695,7 @@ export function FractionSplitterBarsSvg({
 
             <label className="block space-y-1">
               <div className="flex items-center justify-between text-xs font-extrabold text-amber-900">
-                <span>Split 2nd Bar ({b.den}ths)</span>
+                <span>Split 2nd Bar ({formatDenomName(b.den)})</span>
                 <span className="tabular-nums">
                   ×{effSplitB} → {partsB} parts
                 </span>
@@ -643,7 +715,7 @@ export function FractionSplitterBarsSvg({
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--ink-muted)]">
               {barsAligned
-                ? `Great! Both bars are split into matching ${partsA}ths.`
+                ? `Great! Both bars are split into matching ${formatDenomName(partsA)}.`
                 : `Try sliding until ${a.den} × split = ${b.den} × split.`}
             </span>
             {onSnapToLcd && (
@@ -652,7 +724,7 @@ export function FractionSplitterBarsSvg({
                 onClick={onSnapToLcd}
                 className="min-h-[38px] rounded-xl border border-teal-700 bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-800"
               >
-                Snap to Common Denominator (÷{lcd})
+                Snap to Common Denominator (LCD = {lcd})
               </button>
             )}
           </div>
