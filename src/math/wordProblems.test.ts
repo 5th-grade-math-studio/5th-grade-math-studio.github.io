@@ -42,4 +42,12 @@ describe('wordProblems generator', () => {
     const res = buildWordProblem({ kind: 'fractions-division', sub: 'fair-share', a: 3, b: 4 });
     expect(res.scenario).not.toContain('— wait');
   });
+
+  it('uses continuous ribbon context for box division with remainders and crates for exact division', () => {
+    const exact = buildWordProblem({ kind: 'box-division', dividend: 768, divisor: 24 });
+    expect(exact.scenario).toContain('books');
+    const rem = buildWordProblem({ kind: 'box-division', dividend: 857, divisor: 32 });
+    expect(rem.scenario).toContain('meters of craft ribbon');
+    expect(rem.scenario).toContain('fraction of a meter');
+  });
 });

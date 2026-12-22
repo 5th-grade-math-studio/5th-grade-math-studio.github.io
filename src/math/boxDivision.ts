@@ -1,3 +1,5 @@
+import { gcd } from './fractions.ts';
+
 export type PlaceKey = 'thousands' | 'hundreds' | 'tens' | 'ones';
 
 export interface BoxColumnData {
@@ -15,7 +17,7 @@ export interface BoxColumnData {
   carriesOutToNext: boolean;
 }
 
-export type DivisionStepPhase = 'divide' | 'multiply' | 'subtract' | 'check' | 'bringUp';
+export type DivisionStepPhase = 'divide' | 'multiply' | 'subtract' | 'check' | 'bringUp' | 'fractionRemainder';
 
 export interface DivisionStep {
   id: string;
@@ -24,7 +26,7 @@ export interface DivisionStep {
   place: PlaceKey;
   placeLabel: string;
   phase: DivisionStepPhase;
-  phaseNumber: 1 | 2 | 3 | 4 | 5;
+  phaseNumber: 1 | 2 | 3 | 4 | 5 | 6;
   workingValue: number;
   divisor: number;
   quotientDigit: number;
@@ -47,8 +49,14 @@ export interface BoxDivisionSolution {
   quotient: number;
   remainder: number;
   isExact: boolean;
+  fractionNumerator: number;
+  fractionDenominator: number;
+  simplifiedFraction: { num: number; den: number } | null;
+  fractionLabel: string; // "" when exact, else e.g. "25/32"
+  answerShortLabel: string; // e.g. "26 25/32" or "32"
+  answerLabel: string; // e.g. "26 24/32 (26 3/4)" or "26 25/32" or "32"
   expandedTerms: number[]; // e.g. [0, 30, 2] or [30, 2]
-  expandedSumLabel: string; // e.g. "30 + 2 = 32"
+  expandedSumLabel: string; // e.g. "30 + 2 = 32" or "20 + 6 + 25/32 = 26 25/32"
   multiplicationCheck: string; // e.g. "32 × 24 = 768"
 }
 
@@ -315,17 +323,51 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
   const quotient = Math.floor(dividend / divisor);
   const remainder = dividend % divisor;
   const isExact = remainder === 0;
+  const fracGcd = !isExact ? gcd(remainder, divisor) : 1;
+  const simplifiedFraction =
+    !isExact && fracGcd > 1 ? { num: remainder / fracGcd, den: divisor / fracGcd } : null;
+  const fractionLabel = isExact ? '' : `${remainder}/${divisor}`;
+  const answerShortLabel = isExact ? formatInt(quotient) : `${formatInt(quotient)} ${fractionLabel}`;
+  const answerLabel =
+    isExact
+      ? formatInt(quotient)
+      : simplifiedFraction
+        ? `${answerShortLabel} (${formatInt(quotient)} ${simplifiedFraction.num}/${simplifiedFraction.den})`
+        : answerShortLabel;
+
+  if (!isExact) {
+    const lastBox = boxes[boxes.length - 1];
+    steps.push({
+      id: 'ones-fractionRemainder',
+      stepIndex: steps.length,
+      boxIndex: digits - 1,
+      place: 'ones',
+      placeLabel: 'Ones',
+      phase: 'fractionRemainder',
+      phaseNumber: 6,
+      workingValue: lastBox.workingValue,
+      divisor,
+      quotientDigit: lastBox.quotientDigit,
+      product: lastBox.product,
+      remainder,
+      expectedValue: remainder,
+      promptTitle: `Write Remainder as Fraction: Turn R ${remainder} into a fraction over the divisor (${divisor}).`,
+      promptTip: `Put the leftover remainder (${remainder}) on top and the divisor (${divisor}) on the bottom to complete ${formatInt(quotient)} ?/?.`,
+      narration: `Turn the leftover remainder ${remainder} into a fraction over the divisor ${divisor}: R ${remainder} → ${remainder}/${divisor}. Combine with ${formatInt(quotient)} to get ${answerLabel}!`,
+    });
+  }
 
   const nonZeroTerms = boxes
     .map((b) => b.quotientDigit * b.placeValue)
     .filter((term) => term > 0);
   const expandedTerms = nonZeroTerms.length > 0 ? nonZeroTerms : [0];
-  const expandedSumLabel =
-    expandedTerms.length > 1
-      ? `${expandedTerms.map(formatInt).join(' + ')} = ${formatInt(quotient)}${
-          isExact ? '' : `, remainder ${remainder}`
-        }`
-      : `Quotient ${formatInt(quotient)}${isExact ? '' : `, remainder ${remainder}`}`;
+  const expandedSumLabel = isExact
+    ? expandedTerms.length > 1
+      ? `${expandedTerms.map(formatInt).join(' + ')} = ${formatInt(quotient)}`
+      : `Quotient ${formatInt(quotient)}`
+    : expandedTerms.length > 1
+      ? `${expandedTerms.map(formatInt).join(' + ')} + ${fractionLabel} = ${answerLabel}`
+      : `${formatInt(quotient)} + ${fractionLabel} = ${answerLabel}`;
   const multiplicationCheck = isExact
     ? `${formatInt(quotient)} × ${divisor} = ${formatInt(dividend)}`
     : `(${formatInt(quotient)} × ${divisor}) + ${remainder} = ${formatInt(dividend)}`;
@@ -339,6 +381,12 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
     quotient,
     remainder,
     isExact,
+    fractionNumerator: remainder,
+    fractionDenominator: divisor,
+    simplifiedFraction,
+    fractionLabel,
+    answerShortLabel,
+    answerLabel,
     expandedTerms,
     expandedSumLabel,
     multiplicationCheck,
@@ -399,6 +447,29 @@ export function getDivisionDiagnosticFeedback(
   }
 
   return `Check your step and try again.`;
+}
+
+export function getFractionRemainderFeedback(
+  sol: BoxDivisionSolution,
+  userNum: number,
+  userDen: number
+): string {
+  if (!Number.isInteger(userNum) || !Number.isInteger(userDen) || userNum <= 0 || userDen <= 0) {
+    return 'Enter whole numbers for both the top (numerator) and bottom (denominator) of the fraction.';
+  }
+  if (userNum === sol.divisor && userDen === sol.remainder) {
+    return `Almost — it's flipped! Put the leftover remainder (${sol.remainder}) on TOP and the divisor (${sol.divisor}) on the BOTTOM.`;
+  }
+  if (userNum === sol.quotient) {
+    return `Careful — ${formatInt(sol.quotient)} is the whole-number quotient (already written on the left). Put the leftover remainder (${sol.remainder}) on top.`;
+  }
+  if (userNum !== sol.remainder && userDen === sol.divisor) {
+    return `Good bottom number (${sol.divisor})! Now put the leftover remainder from the Ones box (${sol.remainder}) on top.`;
+  }
+  if (userNum === sol.remainder && userDen !== sol.divisor) {
+    return `Good top number (${sol.remainder})! Now put the divisor (${sol.divisor}) on the bottom.`;
+  }
+  return `Write the leftover remainder (${sol.remainder}) over the divisor (${sol.divisor}) as a fraction.`;
 }
 
 function randomInt(min: number, max: number): number {

@@ -37,7 +37,7 @@ export function buildBoxDivisionWorksheet(): WorksheetSpec {
 
     seenPrompts.add(prompt);
     const sol = solveBoxDivision(prob.dividend, prob.divisor);
-    const ans = sol.isExact ? formatInt(sol.quotient) : `${formatInt(sol.quotient)} R ${sol.remainder}`;
+    const ans = sol.answerLabel;
     problems.push({
       id: problems.length + 1,
       prompt,
@@ -56,7 +56,8 @@ export function buildBoxDivisionWorksheet(): WorksheetSpec {
   return {
     title: 'Box Division Practice',
     subtitle: 'Unit 4 · Elementary Math · Grade 5 (5.NBT.B.6)',
-    directions: 'For each place-value box: Divide, Multiply, Subtract, Check that remainder < divisor, and Bring Up to the next box.',
+    directions:
+      'For each place-value box: Divide, Multiply, Subtract, Check that remainder < divisor, and Bring Up to the next box. Write any final remainder as a fraction over the divisor (quotient r/d).',
     columns: 2,
     problems,
   };

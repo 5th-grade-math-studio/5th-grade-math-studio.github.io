@@ -7,6 +7,7 @@ export interface BoxColumnVisibility {
   showRemainder: boolean;
   showCheckBadge: boolean;
   showCarryOutArrow: boolean;
+  showFractionBadge?: boolean;
 }
 
 interface BoxAreaBoardProps {
@@ -36,6 +37,7 @@ const PHASE_LABELS: Record<DivisionStepPhase, string> = {
   subtract: 'SUBTRACT',
   check: 'CHECK',
   bringUp: 'BRING UP',
+  fractionRemainder: 'FRACTION',
 };
 
 const PHASE_SHORT: Record<DivisionStepPhase, string> = {
@@ -44,6 +46,7 @@ const PHASE_SHORT: Record<DivisionStepPhase, string> = {
   subtract: 'SUB',
   check: 'CHK',
   bringUp: '↑',
+  fractionRemainder: 'r/d',
 };
 
 const PHASE_PILL_STYLES: Record<DivisionStepPhase, string> = {
@@ -52,6 +55,7 @@ const PHASE_PILL_STYLES: Record<DivisionStepPhase, string> = {
   subtract: 'border-indigo-300 bg-indigo-100 text-indigo-900',
   check: 'border-amber-400 bg-amber-100 text-amber-950',
   bringUp: 'border-indigo-400 bg-indigo-600 text-white',
+  fractionRemainder: 'border-indigo-400 bg-indigo-100 text-indigo-950',
 };
 
 export function BoxAreaBoard({
@@ -73,6 +77,7 @@ export function BoxAreaBoard({
       showRemainder: true,
       showCheckBadge: true,
       showCarryOutArrow: true,
+      showFractionBadge: true,
     };
 
   const is4Digit = solution.digits === 4;
@@ -83,7 +88,7 @@ export function BoxAreaBoard({
       <div className="mb-2.5 flex justify-center sm:hidden">
         <div
           className={`role-amber inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1 transition ${
-            activePhase === 'check' ? 'ring-2 ring-amber-400 shadow-md' : 'shadow-xs'
+            activePhase === 'check' || activePhase === 'fractionRemainder' ? 'ring-2 ring-amber-400 shadow-md' : 'shadow-xs'
           }`}
         >
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
@@ -100,7 +105,7 @@ export function BoxAreaBoard({
         <div className="hidden shrink-0 flex-col items-center justify-center pt-10 sm:flex">
           <div
             className={`role-amber flex min-w-[92px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 transition ${
-              activePhase === 'check' ? 'ring-2 ring-amber-400 shadow-md' : 'shadow-sm'
+              activePhase === 'check' || activePhase === 'fractionRemainder' ? 'ring-2 ring-amber-400 shadow-md' : 'shadow-sm'
             }`}
           >
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/90">
@@ -381,9 +386,23 @@ export function BoxAreaBoard({
                   )}
 
                   {idx === solution.boxes.length - 1 && vis.showRemainder && (
-                    <span className="mt-1 text-center text-[9px] font-bold uppercase tracking-wide text-indigo-700 sm:mt-1.5 sm:text-[10px]">
-                      {box.remainder === 0 ? 'Exact' : `R = ${box.remainder}`}
-                    </span>
+                    box.remainder === 0 ? (
+                      <span className="mt-1 text-center text-[9px] font-bold uppercase tracking-wide text-indigo-700 sm:mt-1.5 sm:text-[10px]">
+                        Exact
+                      </span>
+                    ) : vis.showFractionBadge ? (
+                      <span className="tabular-nums animate-step-pop mt-1.5 inline-flex w-full items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 px-1 py-0.5 text-[9px] font-extrabold text-indigo-900 sm:text-[11px]">
+                        R {box.remainder} → {box.remainder}/{solution.divisor}
+                      </span>
+                    ) : isActive && activePhase === 'fractionRemainder' ? (
+                      <span className="tabular-nums mt-1.5 inline-flex w-full items-center justify-center rounded-lg border-2 border-indigo-500 bg-indigo-50 px-1 py-0.5 text-[9px] font-extrabold text-indigo-950 ring-2 ring-indigo-200 sm:text-[11px]">
+                        R {box.remainder} → ?/?
+                      </span>
+                    ) : (
+                      <span className="mt-1 text-center text-[9px] font-bold uppercase tracking-wide text-indigo-700 sm:mt-1.5 sm:text-[10px]">
+                        R = {box.remainder}
+                      </span>
+                    )
                   )}
                 </div>
 

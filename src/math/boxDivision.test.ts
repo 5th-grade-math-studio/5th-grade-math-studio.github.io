@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   generateRandomDivisionProblem,
   getDivisionDiagnosticFeedback,
+  getFractionRemainderFeedback,
   getLargestFittingFactor,
   getMultiplesTable,
   solveBoxDivision,
@@ -92,13 +93,37 @@ describe('boxDivision engine', () => {
     expect(sol.multiplicationCheck).toBe('32 × 24 = 768');
   });
 
-  it('solves 3-digit division with remainder 857 ÷ 32', () => {
+  it('solves 3-digit division with remainder 857 ÷ 32 as mixed number', () => {
     const sol = solveBoxDivision(857, 32);
     expect(sol.quotient).toBe(26);
     expect(sol.remainder).toBe(25);
     expect(sol.isExact).toBe(false);
-    expect(sol.expandedSumLabel).toBe('20 + 6 = 26, remainder 25');
+    expect(sol.fractionLabel).toBe('25/32');
+    expect(sol.simplifiedFraction).toBeNull();
+    expect(sol.answerShortLabel).toBe('26 25/32');
+    expect(sol.answerLabel).toBe('26 25/32');
+    expect(sol.expandedSumLabel).toBe('20 + 6 + 25/32 = 26 25/32');
     expect(sol.multiplicationCheck).toBe('(26 × 32) + 25 = 857');
+    expect(sol.steps[sol.steps.length - 1]).toMatchObject({
+      id: 'ones-fractionRemainder',
+      phase: 'fractionRemainder',
+      phaseNumber: 6,
+      remainder: 25,
+      divisor: 32,
+    });
+  });
+
+  it('shows simplified mixed number in parentheses when remainder/divisor reduces (856 ÷ 32)', () => {
+    const sol = solveBoxDivision(856, 32);
+    expect(sol.quotient).toBe(26);
+    expect(sol.remainder).toBe(24);
+    expect(sol.simplifiedFraction).toEqual({ num: 3, den: 4 });
+    expect(sol.answerShortLabel).toBe('26 24/32');
+    expect(sol.answerLabel).toBe('26 24/32 (26 3/4)');
+    expect(sol.expandedSumLabel).toBe('20 + 6 + 24/32 = 26 24/32 (26 3/4)');
+    expect(getFractionRemainderFeedback(sol, 32, 24)).toContain('flipped');
+    expect(getFractionRemainderFeedback(sol, 20, 32)).toContain('Good bottom');
+    expect(getFractionRemainderFeedback(sol, 24, 16)).toContain('Good top');
   });
 
   it('solves 4-digit exact and remainder presets accurately', () => {
@@ -106,12 +131,15 @@ describe('boxDivision engine', () => {
     expect(exact4.digits).toBe(4);
     expect(exact4.quotient).toBe(102);
     expect(exact4.remainder).toBe(0);
+    expect(exact4.answerLabel).toBe('102');
     expect(exact4.steps).toHaveLength(19); // 5 + 5 + 5 + 4
 
     const rem4 = solveBoxDivision(4735, 18);
     expect(rem4.quotient).toBe(263);
     expect(rem4.remainder).toBe(1);
     expect(rem4.isExact).toBe(false);
+    expect(rem4.answerLabel).toBe('263 1/18');
+    expect(rem4.steps).toHaveLength(20); // 5 + 5 + 5 + 4 + 1 fraction step
   });
 
   it('builds multiples table and finds largest fitting factor', () => {

@@ -25,6 +25,7 @@ import {
   formatInt,
   generateRandomDivisionProblem,
   getDivisionDiagnosticFeedback,
+  getFractionRemainderFeedback,
   solveBoxDivision,
   validateDivisionProblem,
   type BoxDivisionSolution,
@@ -62,6 +63,7 @@ function buildVisibilityFromStep(solution: BoxDivisionSolution, completedStepsCo
     showRemainder: false,
     showCheckBadge: false,
     showCarryOutArrow: false,
+    showFractionBadge: false,
   }));
 
   for (let i = 0; i < Math.min(completedStepsCount, solution.steps.length); i++) {
@@ -71,6 +73,7 @@ function buildVisibilityFromStep(solution: BoxDivisionSolution, completedStepsCo
     if (step.phase === 'multiply') col.showProduct = true;
     if (step.phase === 'subtract') col.showRemainder = true;
     if (step.phase === 'check') col.showCheckBadge = true;
+    if (step.phase === 'fractionRemainder') col.showFractionBadge = true;
     if (step.phase === 'bringUp') {
       col.showCarryOutArrow = true;
       if (vis[step.boxIndex + 1]) {
@@ -126,6 +129,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       showRemainder: false,
       showCheckBadge: false,
       showCarryOutArrow: false,
+      showFractionBadge: false,
     }))
   );
   const [exploreSpotlightBox, setExploreSpotlightBox] = useState<number | null>(null);
@@ -139,9 +143,14 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   // Mode 3: Guided Builder state
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
   const [guidedInput, setGuidedInput] = useState('');
+  const [guidedFracNum, setGuidedFracNum] = useState('');
+  const [guidedFracDen, setGuidedFracDen] = useState('');
+  const [guidedFracField, setGuidedFracField] = useState<'num' | 'den'>('num');
   const [guidedFeedback, setGuidedFeedback] = useState<{ kind: 'info' | 'error' | 'success'; text: string } | null>(null);
   const [guidedFinalShown, setGuidedFinalShown] = useState(false);
   const guidedInputRef = useRef<HTMLInputElement | null>(null);
+  const guidedFracNumRef = useRef<HTMLInputElement | null>(null);
+  const guidedFracDenRef = useRef<HTMLInputElement | null>(null);
 
   // Mode 4: Sprint state (in-memory only!)
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
@@ -168,6 +177,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         showRemainder: false,
         showCheckBadge: false,
         showCarryOutArrow: false,
+        showFractionBadge: false,
       }))
     );
     setExploreSpotlightBox(null);
@@ -176,6 +186,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     setIsAutoPlaying(false);
     setGuidedStepIdx(0);
     setGuidedInput('');
+    setGuidedFracNum('');
+    setGuidedFracDen('');
+    setGuidedFracField('num');
     setGuidedFeedback(null);
     setGuidedFinalShown(false);
   }, []);
@@ -268,6 +281,43 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   const handleGuidedCheck = useCallback(() => {
     if (!activeGuidedStep) return;
+    if (activeGuidedStep.phase === 'fractionRemainder') {
+      if (!guidedFracNum.trim() || !guidedFracDen.trim()) {
+        playSound('nudge');
+        setGuidedFeedback({
+          kind: 'error',
+          text: 'Enter both the numerator (top) and denominator (bottom) for the remainder fraction.',
+        });
+        return;
+      }
+      const userNum = Number.parseInt(guidedFracNum.trim(), 10);
+      const userDen = Number.parseInt(guidedFracDen.trim(), 10);
+      const isEquivalent =
+        Number.isInteger(userNum) &&
+        Number.isInteger(userDen) &&
+        userNum > 0 &&
+        userDen > 0 &&
+        userNum * solution.divisor === solution.remainder * userDen;
+      if (isEquivalent) {
+        playSound('complete');
+        setGuidedFeedback({
+          kind: 'success',
+          text: `Awesome! R ${solution.remainder} → ${solution.fractionLabel}. Full answer: ${solution.answerLabel}!`,
+        });
+        setGuidedStepIdx((prev) => prev + 1);
+        setGuidedFracNum('');
+        setGuidedFracDen('');
+        setGuidedFracField('num');
+      } else {
+        playSound('nudge');
+        setGuidedFeedback({
+          kind: 'error',
+          text: getFractionRemainderFeedback(solution, userNum, userDen),
+        });
+      }
+      return;
+    }
+
     if (activeGuidedStep.phase === 'bringUp') {
       playSound('step');
       setGuidedFeedback({
@@ -314,7 +364,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         text: getDivisionDiagnosticFeedback(activeGuidedStep, userVal),
       });
     }
-  }, [activeGuidedStep, guidedInput, guidedStepIdx, solution.steps.length, divisor, playSound]);
+  }, [activeGuidedStep, guidedInput, guidedFracNum, guidedFracDen, guidedStepIdx, solution, divisor, playSound]);
 
   const handleGuidedCheckCompare = useCallback(
     (answeredSmaller: boolean) => {
@@ -349,6 +399,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     });
     setGuidedStepIdx((prev) => prev + 1);
     setGuidedInput('');
+    setGuidedFracNum('');
+    setGuidedFracDen('');
+    setGuidedFracField('num');
   };
 
   const handleGuidedSelectMultiple = (factor: number, product: number) => {
@@ -381,7 +434,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       let idx = nextIdx;
       while (
         idx < sprintSolution.steps.length &&
-        (sprintSolution.steps[idx].phase === 'check' || sprintSolution.steps[idx].phase === 'bringUp')
+        (sprintSolution.steps[idx].phase === 'check' ||
+          sprintSolution.steps[idx].phase === 'bringUp' ||
+          sprintSolution.steps[idx].phase === 'fractionRemainder')
       ) {
         idx += 1;
       }
@@ -446,6 +501,24 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   // Wire global On-Screen Keypad to active Guided or Sprint input
   useEffect(() => {
+    if (mode === 'guided' && activeGuidedStep?.phase === 'fractionRemainder') {
+      registerKeypadHandler((key: KeypadKey) => {
+        if (key === 'ENTER') {
+          handleGuidedCheck();
+        } else if (key === 'BACKSPACE') {
+          if (guidedFracField === 'num') setGuidedFracNum((v) => v.slice(0, -1));
+          else setGuidedFracDen((v) => v.slice(0, -1));
+        } else if (key === 'CLEAR') {
+          if (guidedFracField === 'num') setGuidedFracNum('');
+          else setGuidedFracDen('');
+        } else if (key !== '.') {
+          if (guidedFracField === 'num') setGuidedFracNum((v) => (v.length < 3 ? v + key : v));
+          else setGuidedFracDen((v) => (v.length < 3 ? v + key : v));
+        }
+      });
+      return () => registerKeypadHandler(null);
+    }
+
     if (
       mode === 'guided' &&
       activeGuidedStep &&
@@ -482,7 +555,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     }
 
     registerKeypadHandler(null);
-  }, [mode, activeGuidedStep, activeSprintStep, sprintCompleted, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+  }, [mode, activeGuidedStep, activeSprintStep, sprintCompleted, guidedFracField, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
 
   // Compute board props by mode
   const demoVis = useMemo(() => buildVisibilityFromStep(solution, demoStepIdx), [solution, demoStepIdx]);
@@ -515,7 +588,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
           : null
       : mode === 'sprint'
         ? sprintCompleted
-          ? `Awesome! ${sprintSolution.multiplicationCheck}`
+          ? `Awesome! ${formatInt(sprintProblem.dividend)} ÷ ${sprintProblem.divisor} = ${sprintSolution.answerLabel}. Check: ${sprintSolution.multiplicationCheck}`
           : activeSprintStep
             ? activeSprintStep.promptTitle
             : null
@@ -566,6 +639,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             ...col,
             showRemainder: nextRem,
             showCheckBadge: nextRem ? col.showCheckBadge : false,
+            showFractionBadge: idx === solution.boxes.length - 1 ? nextRem : col.showFractionBadge,
           };
         }
         if (cell === 'check') {
@@ -574,6 +648,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             ...col,
             showRemainder: nextCheck ? true : col.showRemainder,
             showCheckBadge: nextCheck,
+            showFractionBadge:
+              idx === solution.boxes.length - 1 && nextCheck ? true : col.showFractionBadge,
           };
         }
         return col;
@@ -591,6 +667,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         showRemainder: visible,
         showCheckBadge: visible,
         showCarryOutArrow: visible,
+        showFractionBadge: visible,
       }))
     );
   };
@@ -607,11 +684,11 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       <section className="studio-card rounded-3xl p-3 sm:p-5">
         <div className="mb-1 flex flex-wrap items-start gap-2">
           <QuickTipCard
-            title="5-Step Box Division Rhythm"
+            title="Box Division Rhythm"
             steps={[
               { label: 'Divide & Multiply', detail: 'Find how many groups fit using Easy Multiples, then multiply.', roleClass: 'role-emerald' },
               { label: 'Subtract & Check', detail: 'Subtract and check that your difference is SMALLER than the divisor.', roleClass: 'role-amber' },
-              { label: 'Bring Up', detail: 'Carry the leftover difference into the front of the next place-value box.', roleClass: 'role-indigo' },
+              { label: 'Bring Up & Fraction', detail: 'Carry leftovers to the next box; write any final remainder as remainder/divisor.', roleClass: 'role-indigo' },
             ]}
             commonMistake="If your difference is equal to or bigger than the divisor, one more group fits!"
           />
@@ -742,13 +819,12 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <span className="role-amber tabular-nums rounded-lg border px-2.5 py-0.5">{divisor}</span>
                 <span className="text-[var(--ink-soft)]">=</span>
                 <span className="role-emerald tabular-nums rounded-lg border px-2.5 py-0.5">
-                  {exploreVis.every((c) => c.showQuotient)
-                    ? `${formatInt(solution.quotient)}${
-                        !solution.isExact && exploreVis[exploreVis.length - 1]?.showRemainder
-                          ? ` R ${solution.remainder}`
-                          : ''
-                      }`
-                    : '?'}
+                  {exploreVis.every((c) => c.showQuotient) &&
+                  (solution.isExact || exploreVis[exploreVis.length - 1]?.showRemainder)
+                    ? solution.answerLabel
+                    : exploreVis.every((c) => c.showQuotient)
+                      ? `${formatInt(solution.quotient)} ?/?`
+                      : '?'}
                 </span>
               </div>
 
@@ -1129,9 +1205,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <span className="role-amber tabular-nums rounded-lg border px-2.5 py-0.5">{divisor}</span>
                 <span className="text-[var(--ink-soft)]">=</span>
                 <span className="role-emerald tabular-nums rounded-lg border px-2.5 py-0.5">
-                  {guidedComplete
-                    ? `${formatInt(solution.quotient)}${solution.isExact ? '' : ` R ${solution.remainder}`}`
-                    : '?'}
+                  {guidedComplete ? solution.answerLabel : '?'}
                 </span>
               </div>
 
@@ -1142,6 +1216,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   { n: 3, label: 'Subtract', phase: 'subtract' },
                   { n: 4, label: 'Check', phase: 'check' },
                   { n: 5, label: 'Bring Up', phase: 'bringUp' },
+                  ...(!solution.isExact ? [{ n: 6, label: 'Fraction', phase: 'fractionRemainder' }] : []),
                 ].map((item) => {
                   const isCurrent = activeGuidedStep?.phase === item.phase;
                   return (
@@ -1204,6 +1279,59 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                               No, {activeGuidedStep.remainder} ≥ {activeGuidedStep.divisor}
                             </button>
                           </>
+                        ) : activeGuidedStep.phase === 'fractionRemainder' ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex items-center gap-2 rounded-xl border border-indigo-300 bg-white px-2.5 py-1.5">
+                              <span className="tabular-nums text-lg font-black text-emerald-900">
+                                {formatInt(solution.quotient)}
+                              </span>
+                              <div className="flex flex-col items-center gap-1">
+                                <input
+                                  ref={guidedFracNumRef}
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={guidedFracNum}
+                                  onFocus={() => setGuidedFracField('num')}
+                                  onChange={(e) => setGuidedFracNum(e.target.value.replace(/[^\d]/g, ''))}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleGuidedCheck();
+                                  }}
+                                  aria-label="Remainder fraction numerator"
+                                  placeholder="r"
+                                  className="tabular-nums h-11 w-14 rounded-lg border-2 border-indigo-500 bg-indigo-50/50 text-center text-base font-black text-indigo-950 outline-none focus:border-teal-600"
+                                />
+                                <div className="h-[2.5px] w-14 rounded-full bg-slate-800" />
+                                <input
+                                  ref={guidedFracDenRef}
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={guidedFracDen}
+                                  onFocus={() => setGuidedFracField('den')}
+                                  onChange={(e) => setGuidedFracDen(e.target.value.replace(/[^\d]/g, ''))}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleGuidedCheck();
+                                  }}
+                                  aria-label="Remainder fraction denominator"
+                                  placeholder="d"
+                                  className="tabular-nums h-11 w-14 rounded-lg border-2 border-amber-500 bg-amber-50/50 text-center text-base font-black text-amber-950 outline-none focus:border-teal-600"
+                                />
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleGuidedCheck}
+                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800 sm:flex-none"
+                            >
+                              Check
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleGuidedShowStep}
+                              className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"
+                            >
+                              Show Step
+                            </button>
+                          </div>
                         ) : activeGuidedStep.phase === 'bringUp' ? (
                           <button
                             type="button"
@@ -1480,12 +1608,14 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 {sprintCompleted && (
                   <div className="animate-step-pop mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-3.5">
                     <div>
-                      <div className="text-sm font-extrabold text-emerald-950">
-                        Awesome! {sprintSolution.multiplicationCheck} ✓
-                      </div>
-                      <div className="text-xs font-bold text-emerald-800">
-                        {sprintLastPoints ? `+${sprintLastPoints} completion bonus!` : ''}
-                      </div>
+                    <div className="text-sm font-extrabold text-emerald-950">
+                      Awesome! {formatInt(sprintProblem.dividend)} ÷ {sprintProblem.divisor} ={' '}
+                      <span className="tabular-nums">{sprintSolution.answerLabel}</span>
+                    </div>
+                    <div className="tabular-nums text-xs font-bold text-emerald-900">
+                      Check: {sprintSolution.multiplicationCheck} ✓
+                      {sprintLastPoints ? ` · +${sprintLastPoints} completion bonus!` : ''}
+                    </div>
                     </div>
                     <button
                       type="button"

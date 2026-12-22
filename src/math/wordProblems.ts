@@ -39,11 +39,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     case 'box-division': {
       const a = fmtInt(spec.dividend);
       const b = fmtInt(spec.divisor);
+      const isExact = spec.dividend % spec.divisor === 0;
+      if (isExact) {
+        return {
+          category: 'Equal Groups',
+          scenario: `A school library is packing ${a} books into crates. Each crate holds ${b} books. How many full crates can they pack?`,
+          cluePhrases: [`${a} books`, `Each crate holds ${b} books`, 'How many full crates'],
+          clueReason: `Splitting ${a} total items into equal groups of ${b} means divide: ${a} ÷ ${b}.`,
+        };
+      }
       return {
-        category: 'Equal Groups',
-        scenario: `A school library is packing ${a} books into crates. Each crate holds ${b} books. How many full crates can they pack, and how many books are left over?`,
-        cluePhrases: [`${a} books`, `Each crate holds ${b} books`, 'How many full crates'],
-        clueReason: `Splitting ${a} total items into equal groups of ${b} means divide: ${a} ÷ ${b}. Any leftover is the remainder.`,
+        category: 'Equal Sharing',
+        scenario: `A school makerspace has ${a} meters of craft ribbon to share equally among ${b} art tables. How many meters of ribbon does each table get? Write any leftover as a fraction of a meter.`,
+        cluePhrases: [`${a} meters of craft ribbon`, `share equally among ${b} art tables`, 'fraction of a meter'],
+        clueReason: `Sharing ${a} meters equally among ${b} tables means divide: ${a} ÷ ${b}. Write the leftover remainder over the divisor (${b}) as a fraction.`,
       };
     }
 
