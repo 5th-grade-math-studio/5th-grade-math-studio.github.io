@@ -137,7 +137,7 @@ export function buildVolumeWorksheet(): WorksheetSpec {
 
   return {
     title: 'Volume & Composite Prisms Practice',
-    subtitle: 'Unit 1 · 5th-Grade Math Studio (5.MD.C.3 – 5.MD.C.5)',
+    subtitle: 'Unit 1 · Elementary Math · Grade 5 (5.MD.C.3 – 5.MD.C.5)',
     directions: 'Find the area of the base layer (B = l × w) and multiply by height (h), or split composite figures into Prism A + Prism B.',
     columns: 2,
     problems,

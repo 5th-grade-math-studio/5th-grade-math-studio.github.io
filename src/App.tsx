@@ -61,7 +61,7 @@ function StudioLoadingCard() {
         className="studio-card flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-3xl p-6 text-center"
       >
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-[var(--border-warm)] border-t-teal-700" />
-        <p className="text-sm font-extrabold text-[var(--ink-muted)]">Loading Math Studio...</p>
+        <p className="text-sm font-extrabold text-[var(--ink-muted)]">Loading Elementary Math...</p>
       </div>
     </main>
   );
@@ -71,8 +71,8 @@ function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
   const { keypadOpen } = useClassroom();
 
-  let title = '5th-Grade Math Studio';
-  let subtitle = '7-Unit Interactive Math Curriculum Lab';
+  let title = 'Elementary Math';
+  let subtitle = 'Interactive Visual Math Lab · Grade 5';
   let showBack = false;
 
   switch (path) {

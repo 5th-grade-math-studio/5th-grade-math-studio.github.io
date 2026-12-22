@@ -98,7 +98,7 @@ export function buildFractionsDivisionWorksheet(): WorksheetSpec {
 
   return {
     title: 'Fractions as Division & Whole × Fraction',
-    subtitle: 'Unit 2 · 5th-Grade Math Studio (5.NF.B.3 & 5.NF.B.4)',
+    subtitle: 'Unit 2 · Elementary Math · Grade 5 (5.NF.B.3 & 5.NF.B.4)',
     directions: 'Use the segmented fraction bars to shade each fair share (a ÷ b = a/b) or repeated fraction group (w × n/d).',
     columns: 2,
     problems,

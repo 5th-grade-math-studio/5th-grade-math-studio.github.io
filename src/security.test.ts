@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../index.html?raw';
 import viteConfig from '../vite.config.ts?raw';
+import cloudflareHeaders from '../public/_headers?raw';
 import { buildHash, parseHash } from './hooks/useHashRoute.ts';
 
 const sourceFiles = import.meta.glob<string>(
@@ -10,7 +11,7 @@ const sourceFiles = import.meta.glob<string>(
 );
 
 const ALLOWED_SVG_NS = /http:\/\/www\.w3\.org\/2000\/svg/g;
-const CANONICAL_URL = 'https://5th-grade-math-studio.github.io/';
+const CANONICAL_URL = 'https://elementarymath.org/';
 
 describe('security and privacy guardrails', () => {
   it('scans all non-test source files', () => {
@@ -90,6 +91,23 @@ describe('security and privacy guardrails', () => {
     expect(viteConfig).toContain("style-src 'self'");
     expect(viteConfig).not.toContain('unsafe-inline');
     expect(viteConfig).toContain('sha384');
+  });
+
+  it('configures Tier 2 HTTP security headers in public/_headers for Cloudflare Pages', () => {
+    expect(cloudflareHeaders).toContain("frame-ancestors 'none'");
+    expect(cloudflareHeaders).toContain('X-Frame-Options: DENY');
+    expect(cloudflareHeaders).toContain('X-Content-Type-Options: nosniff');
+    expect(cloudflareHeaders).toContain('Referrer-Policy: no-referrer');
+    expect(cloudflareHeaders).toContain('Permissions-Policy:');
+    expect(cloudflareHeaders).toContain('camera=()');
+    expect(cloudflareHeaders).toContain('microphone=()');
+    expect(cloudflareHeaders).toContain('geolocation=()');
+    expect(cloudflareHeaders).toContain('Cross-Origin-Opener-Policy: same-origin');
+    expect(cloudflareHeaders).toContain('Cross-Origin-Resource-Policy: same-origin');
+    expect(cloudflareHeaders).toContain('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
+    expect(cloudflareHeaders).toContain("connect-src 'none'");
+    expect(cloudflareHeaders).toContain("style-src 'self'");
+    expect(cloudflareHeaders).not.toContain('unsafe-inline');
   });
 
   it('hardens URL hash parsing against prototype pollution, oversized hashes, and malformed encodings', () => {

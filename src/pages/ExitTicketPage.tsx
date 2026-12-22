@@ -89,7 +89,7 @@ function ExitTicketPrintSheet({
       <div className="print-page-break">
         <div className="border-b-2 border-slate-900 pb-2.5">
           <h1 className="text-xl font-black">Teacher Answer Key — {topicLabel}</h1>
-          <p className="text-xs font-semibold text-slate-600">5th-Grade Math Studio · Stateless Exit Ticket Key</p>
+          <p className="text-xs font-semibold text-slate-600">Elementary Math · Stateless Exit Ticket Key</p>
         </div>
 
         <div className="mt-4 space-y-2.5">

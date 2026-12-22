@@ -1,4 +1,4 @@
 Contact: https://github.com/5th-grade-math-studio/5th-grade-math-studio.github.io/security/advisories/new
 Expires: 2027-12-31T23:59:59.000Z
-Canonical: https://5th-grade-math-studio.github.io/.well-known/security.txt
+Canonical: https://elementarymath.org/.well-known/security.txt
 Preferred-Languages: en

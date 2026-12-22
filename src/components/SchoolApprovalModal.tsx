@@ -37,17 +37,17 @@ const PRIVACY_ITEMS = [
   { title: 'Zero Client Storage', detail: 'Never writes to localStorage, sessionStorage, IndexedDB, Cache API, or cookies.' },
   { title: 'Zero Analytics or Trackers', detail: 'No third-party beacons, ad scripts, telemetry, or error-reporting SDKs.' },
   { title: 'Zero External Network Calls', detail: 'All fonts, icons, SVGs, Web Audio chimes, and Speech Synthesis run locally in-browser.' },
-  { title: 'Strict Content Security Policy', detail: "Production builds enforce connect-src 'none', script-src 'self', object-src 'none', and form-action 'none'." },
-  { title: 'HTTPS & Transport Security', detail: 'Served over TLS 1.3 with forced 301 HTTP→HTTPS redirect, 1-year HSTS, and no-referrer policy.' },
+  { title: 'Strict Content Security Policy', detail: "Production builds enforce connect-src 'none', script-src 'self', style-src 'self', frame-ancestors 'none', object-src 'none', form-action 'none', and SHA-384 Subresource Integrity." },
+  { title: 'HTTPS & Transport Security', detail: 'Served over TLS 1.3 with forced HTTPS redirect, 1-year HSTS (preload), no-referrer, X-Frame-Options: DENY, X-Content-Type-Options: nosniff, and locked-down Permissions-Policy.' },
 ];
 
 function ItSummaryPrintSheet() {
   return (
     <div id="print-worksheet-root" className="print-only mx-auto bg-white p-6 text-slate-900">
       <div className="border-b-2 border-slate-900 pb-3">
-        <h1 className="text-xl font-black">5th-Grade Math Studio — School IT &amp; Privacy Approval Summary</h1>
+        <h1 className="text-xl font-black">Elementary Math — School IT &amp; Privacy Approval Summary</h1>
         <p className="mt-1 text-xs font-semibold text-slate-700">
-          Public URL: 5th-grade-math-studio.github.io (HTTPS / TLS 1.3) · Cost: $0/month · Grade: 5th Grade CCSS Math
+          Public URL: elementarymath.org (HTTPS / TLS 1.3) · Cost: $0/month · Grade 5 CCSS Math
         </p>
       </div>
 
@@ -209,7 +209,7 @@ export function SchoolApprovalModal({ open, onClose, onNavigate }: SchoolApprova
             {tab === 'privacy' && (
               <div className="space-y-4">
                 <p className="text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
-                  <strong>5th-Grade Math Studio</strong> is designed specifically for strict school networks and
+                  <strong>Elementary Math</strong> is designed specifically for strict school networks and
                   district privacy reviews. Everything runs 100% client-side with no backend database, no accounts, and
                   no outbound network calls.
                 </p>

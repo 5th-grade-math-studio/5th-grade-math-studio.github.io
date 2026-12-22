@@ -160,7 +160,7 @@ export function buildFractionsOpsWorksheet(): WorksheetSpec {
 
   return {
     title: 'Multiply & Divide Fractions Practice',
-    subtitle: 'Unit 3 · 5th-Grade Math Studio (5.NF.B.4 – 5.NF.B.7)',
+    subtitle: 'Unit 3 · Elementary Math · Grade 5 (5.NF.B.4 – 5.NF.B.7)',
     directions: 'Use area overlap grids for fraction multiplication, scaling reasoning (<, =, >), and bar splitting for unit-fraction division.',
     columns: 2,
     problems,

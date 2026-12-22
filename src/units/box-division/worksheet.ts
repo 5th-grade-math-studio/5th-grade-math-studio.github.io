@@ -55,7 +55,7 @@ export function buildBoxDivisionWorksheet(): WorksheetSpec {
 
   return {
     title: 'Box Division Practice',
-    subtitle: 'Unit 4 · 5th-Grade Math Studio (5.NBT.B.6)',
+    subtitle: 'Unit 4 · Elementary Math · Grade 5 (5.NBT.B.6)',
     directions: 'For each place-value box: Divide, Multiply, Subtract, Check that remainder < divisor, and Bring Up to the next box.',
     columns: 2,
     problems,

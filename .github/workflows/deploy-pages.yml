@@ -37,6 +37,7 @@ jobs:
           grep -q "upgrade-insecure-requests" dist/index.html
           grep -q 'integrity="sha384-' dist/index.html
           test -f dist/.well-known/security.txt
+          test -f dist/_headers
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist

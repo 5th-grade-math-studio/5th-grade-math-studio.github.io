@@ -65,7 +65,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
                 playSound('click');
                 onBack();
               }}
-              aria-label="Back to Math Studio Hub"
+              aria-label="Back to Elementary Math Hub"
               className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50 hover:text-teal-800"
             >
               <ArrowLeft className="h-4 w-4" />

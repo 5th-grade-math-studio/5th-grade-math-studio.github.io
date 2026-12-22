@@ -274,10 +274,10 @@ export function HubPage({ onNavigate }: HubPageProps) {
           <div className="min-w-0 flex-1 max-w-2xl">
             <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:mb-2 sm:px-3 sm:py-1 sm:text-xs">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Zero Student Data Saved · All 7 Units Active
+              Zero Student Data Saved · Grade 5 (All 7 Units Active)
             </div>
             <h1 className="text-xl font-black tracking-tight text-[var(--ink)] sm:text-4xl">
-              5th-Grade Math Studio
+              Elementary Math
             </h1>
             <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2 sm:text-base">
               Choose any curriculum unit below for <strong>Sandbox</strong> modeling, <strong>Demo</strong> walkthroughs,{' '}

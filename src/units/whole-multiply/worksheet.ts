@@ -48,7 +48,7 @@ export function buildWholeMultiplyWorksheet(): WorksheetSpec {
 
   return {
     title: 'Multi-Digit Multiplication Practice',
-    subtitle: 'Unit 4 · 5th-Grade Math Studio (5.NBT.B.5)',
+    subtitle: 'Unit 4 · Elementary Math · Grade 5 (5.NBT.B.5)',
     directions: 'Fill in each partial product box in the area model, then align ones and tens rows (with the 0 placeholder) in the standard algorithm.',
     columns: 2,
     problems,
