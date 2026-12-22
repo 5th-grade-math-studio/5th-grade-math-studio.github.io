@@ -30,17 +30,14 @@ export function AlignedColumnGrid({
   const decimalAfterIdx = columns.findIndex((c) => c.place === 'ones');
   const hasDecimal = solution.fracPlaces > 0 && decimalAfterIdx >= 0;
 
-  const colTemplate = hasDecimal
-    ? `46px repeat(${decimalAfterIdx + 1}, minmax(44px, 60px)) 18px repeat(${columns.length - decimalAfterIdx - 1}, minmax(44px, 60px))`
-    : `46px repeat(${columns.length}, minmax(44px, 60px))`;
+  const wholeCols = Math.max(1, Math.min(4, hasDecimal ? decimalAfterIdx + 1 : columns.length));
+  const fracCols = Math.max(0, Math.min(3, hasDecimal ? columns.length - decimalAfterIdx - 1 : 0));
+  const gridClass = `aligned-grid-w${wholeCols}-f${fracCols}`;
 
   return (
     <div className="w-full overflow-x-auto px-1 pb-2">
       <div className="mx-auto w-fit rounded-2xl border-2 border-[var(--border-warm)] bg-white p-3 sm:p-4">
-        <div
-          className="grid items-center gap-x-1.5 gap-y-1.5 text-center"
-          style={{ gridTemplateColumns: colTemplate }}
-        >
+        <div className={`grid items-center gap-x-1.5 gap-y-1.5 text-center ${gridClass}`}>
           {/* Row 1: Place headers */}
           <div />
           {columns.map((col, idx) => (

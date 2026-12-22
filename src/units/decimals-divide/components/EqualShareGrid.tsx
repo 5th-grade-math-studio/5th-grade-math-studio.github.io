@@ -5,6 +5,7 @@ interface EqualShareGridProps {
 }
 
 const GROUP_COLORS = ['#34d399', '#fbbf24', '#818cf8', '#fb7185', '#2dd4bf'];
+const GROUP_BG_CLASS = ['bg-[#34d399]', 'bg-[#fbbf24]', 'bg-[#818cf8]', 'bg-[#fb7185]', 'bg-[#2dd4bf]'];
 const GROUP_TEXT = ['text-emerald-900', 'text-amber-900', 'text-indigo-900', 'text-rose-900', 'text-teal-900'];
 
 export function EqualShareGrid({ solution }: EqualShareGridProps) {
@@ -64,8 +65,7 @@ export function EqualShareGrid({ solution }: EqualShareGridProps) {
         {Array.from({ length: groups }).map((_, g) => (
           <span key={g} className={`inline-flex items-center gap-1.5 text-xs font-bold ${GROUP_TEXT[g % GROUP_TEXT.length]}`}>
             <span
-              className="h-3.5 w-3.5 rounded border border-black/20"
-              style={{ backgroundColor: GROUP_COLORS[g % GROUP_COLORS.length] }}
+              className={`h-3.5 w-3.5 rounded border border-black/20 ${GROUP_BG_CLASS[g % GROUP_BG_CLASS.length]}`}
             />
             Group {g + 1}: {solution.quotientCompact}
           </span>

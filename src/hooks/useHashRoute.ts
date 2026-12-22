@@ -5,27 +5,42 @@ export interface ParsedHashRoute {
   params: Record<string, string>;
 }
 
-function parseHash(rawHash: string): ParsedHashRoute {
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_HASH_LENGTH = 2048;
+const MAX_PARAMS = 24;
+const MAX_KEY_LENGTH = 32;
+const MAX_VALUE_LENGTH = 64;
+
+export function parseHash(rawHash: string): ParsedHashRoute {
+  if (rawHash.length > MAX_HASH_LENGTH) {
+    return { path: '/', params: Object.create(null) as Record<string, string> };
+  }
   const cleaned = rawHash.replace(/^#/, '') || '/';
   const qIdx = cleaned.indexOf('?');
   const pathPart = qIdx === -1 ? cleaned : cleaned.slice(0, qIdx);
   const queryPart = qIdx === -1 ? '' : cleaned.slice(qIdx + 1);
   const path = pathPart.startsWith('/') ? pathPart : `/${pathPart}`;
-  const params: Record<string, string> = {};
+  const params = Object.create(null) as Record<string, string>;
   if (queryPart) {
     const sp = new URLSearchParams(queryPart);
-    sp.forEach((value, key) => {
+    let count = 0;
+    for (const [key, value] of sp.entries()) {
+      if (count >= MAX_PARAMS) break;
+      if (!key || FORBIDDEN_KEYS.has(key) || key.length > MAX_KEY_LENGTH) continue;
+      if (value.length > MAX_VALUE_LENGTH) continue;
+      if (!(key in params)) count++;
       params[key] = value;
-    });
+    }
   }
   return { path, params };
 }
 
-function buildHash(path: string, params?: Record<string, string | undefined>): string {
+export function buildHash(path: string, params?: Record<string, string | undefined>): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   if (!params) return `#${normalizedPath}`;
   const sp = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
+    if (FORBIDDEN_KEYS.has(key)) return;
     if (value !== undefined && value !== '') {
       sp.set(key, value);
     }

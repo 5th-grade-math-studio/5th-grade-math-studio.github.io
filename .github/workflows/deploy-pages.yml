@@ -5,10 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -17,32 +14,42 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
         env:
           VITE_ENFORCE_HTTPS: 'true'
-      - name: Verify production CSP in dist/index.html
+      - name: Verify production CSP, SRI, and security.txt in dist
         run: |
           grep -q "Content-Security-Policy" dist/index.html
           grep -q "connect-src 'none'" dist/index.html
+          grep -q "style-src 'self'" dist/index.html
+          ! grep -q "unsafe-inline" dist/index.html
           grep -q "upgrade-insecure-requests" dist/index.html
-      - uses: actions/upload-pages-artifact@v3
+          grep -q 'integrity="sha384-' dist/index.html
+          test -f dist/.well-known/security.txt
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

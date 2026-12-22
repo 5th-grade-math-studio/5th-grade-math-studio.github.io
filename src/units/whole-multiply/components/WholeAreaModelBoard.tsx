@@ -8,6 +8,14 @@ interface WholeAreaModelBoardProps {
   onToggleCell?: (idx: number) => void;
 }
 
+const WHOLE_AREA_GRID_CLASS: Record<number, string> = {
+  1: 'whole-area-grid-1',
+  2: 'whole-area-grid-2',
+  3: 'whole-area-grid-3',
+  4: 'whole-area-grid-4',
+  5: 'whole-area-grid-5',
+};
+
 export function WholeAreaModelBoard({
   solution,
   revealedCells,
@@ -16,13 +24,14 @@ export function WholeAreaModelBoard({
   onToggleCell,
 }: WholeAreaModelBoardProps) {
   const cols = solution.colParts.length;
-  const colTemplate = `minmax(48px, 68px) repeat(${cols}, minmax(68px, 128px))`;
+  const clampedCols = Math.max(1, Math.min(5, cols));
+  const gridClass = WHOLE_AREA_GRID_CLASS[clampedCols];
 
   return (
     <div className="space-y-3">
       <div className="w-full overflow-x-auto pb-1">
         <div className="mx-auto w-fit">
-          <div className="grid items-stretch gap-1.5 sm:gap-2" style={{ gridTemplateColumns: colTemplate }}>
+          <div className={`grid items-stretch gap-1.5 sm:gap-2 ${gridClass}`}>
             <div className="flex items-center justify-center rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] text-xl font-black text-[var(--ink-soft)]">
               ×
             </div>

@@ -2,6 +2,25 @@ import type { UnitCubeCoord, WorksheetSpec, WorksheetVisual } from './types.ts';
 
 const POWER_COLS = ['TTh', 'Th', 'H', 'T', 'O', '.', 't', 'h', 'th'] as const;
 
+const PRINT_BOX_COLS: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+  6: 'grid-cols-6',
+  7: 'grid-cols-7',
+  8: 'grid-cols-8',
+};
+
+const PRINT_AREA_COLS: Record<number, string> = {
+  1: 'print-area-cols-1',
+  2: 'print-area-cols-2',
+  3: 'print-area-cols-3',
+  4: 'print-area-cols-4',
+  5: 'print-area-cols-5',
+};
+
 function mapDecimalToPowerCols(raw: string): Record<string, string> {
   const cleaned = raw.trim().replace(/,/g, '');
   const [intPartRaw, fracPart = ''] = cleaned.split('.');
@@ -29,7 +48,7 @@ function PrintBoxDivision({ visual }: { visual: Extract<WorksheetVisual, { kind:
           {visual.divisor}
         </span>
       </div>
-      <div className="grid flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${visual.digitParts.length}, minmax(0, 1fr))` }}>
+      <div className={`grid flex-1 gap-1 ${PRINT_BOX_COLS[Math.max(1, Math.min(8, visual.digitParts.length))]}`}>
         {visual.digitParts.map((digit, idx) => (
           <div key={idx} className="flex flex-col">
             <div className="h-5 rounded-t border border-b-0 border-slate-400 bg-slate-50 print-swatch" />
@@ -61,8 +80,7 @@ function PrintWholeMultiply({ visual }: { visual: Extract<WorksheetVisual, { kin
     <div className="mt-1.5 flex items-start gap-3">
       <div className="flex-1">
         <div
-          className="grid border-collapse text-center text-[10px]"
-          style={{ gridTemplateColumns: `36px repeat(${visual.colLabels.length}, minmax(0, 1fr))` }}
+          className={`grid border-collapse text-center text-[10px] ${PRINT_AREA_COLS[Math.max(1, Math.min(5, visual.colLabels.length))]}`}
         >
           <div className="flex items-center justify-center font-bold text-slate-500">×</div>
           {visual.colLabels.map((c, idx) => (
@@ -299,8 +317,7 @@ function PrintDecimalsMultiply({ visual }: { visual: Extract<WorksheetVisual, { 
     return (
       <div className="mt-1.5 space-y-1">
         <div
-          className="grid text-center text-[10px]"
-          style={{ gridTemplateColumns: `36px repeat(${visual.colLabels.length}, minmax(0, 1fr))` }}
+          className={`grid text-center text-[10px] ${PRINT_AREA_COLS[Math.max(1, Math.min(5, visual.colLabels.length))]}`}
         >
           <div className="font-bold text-slate-500">×</div>
           {visual.colLabels.map((c, idx) => (
@@ -363,8 +380,7 @@ function PrintDecimalsDivide({ visual }: { visual: Extract<WorksheetVisual, { ki
           </span>
         </div>
         <div
-          className="grid flex-1 gap-0.5"
-          style={{ gridTemplateColumns: `repeat(${visual.boxes.length}, minmax(0, 1fr))` }}
+          className={`grid flex-1 gap-0.5 ${PRINT_BOX_COLS[Math.max(1, Math.min(8, visual.boxes.length))]}`}
         >
           {visual.boxes.map((box, idx) => (
             <div key={idx} className="relative flex flex-col">

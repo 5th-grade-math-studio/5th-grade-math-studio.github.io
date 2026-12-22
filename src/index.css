@@ -94,6 +94,42 @@ html.class-display .studio-card {
   font-variant-numeric: tabular-nums;
 }
 
+/* Static grid templates (avoid inline style attributes for strict style-src 'self' CSP) */
+.whole-area-grid-1 { grid-template-columns: minmax(48px, 68px) repeat(1, minmax(68px, 128px)); }
+.whole-area-grid-2 { grid-template-columns: minmax(48px, 68px) repeat(2, minmax(68px, 128px)); }
+.whole-area-grid-3 { grid-template-columns: minmax(48px, 68px) repeat(3, minmax(68px, 128px)); }
+.whole-area-grid-4 { grid-template-columns: minmax(48px, 68px) repeat(4, minmax(68px, 128px)); }
+.whole-area-grid-5 { grid-template-columns: minmax(48px, 68px) repeat(5, minmax(68px, 128px)); }
+
+.decimal-area-grid-1 { grid-template-columns: minmax(62px, 84px) repeat(1, minmax(96px, 148px)); }
+.decimal-area-grid-2 { grid-template-columns: minmax(62px, 84px) repeat(2, minmax(96px, 148px)); }
+.decimal-area-grid-3 { grid-template-columns: minmax(62px, 84px) repeat(3, minmax(96px, 148px)); }
+.decimal-area-grid-4 { grid-template-columns: minmax(62px, 84px) repeat(4, minmax(96px, 148px)); }
+.decimal-area-grid-5 { grid-template-columns: minmax(62px, 84px) repeat(5, minmax(96px, 148px)); }
+
+.aligned-grid-w1-f0 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)); }
+.aligned-grid-w2-f0 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)); }
+.aligned-grid-w3-f0 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)); }
+.aligned-grid-w4-f0 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)); }
+.aligned-grid-w1-f1 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
+.aligned-grid-w2-f1 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
+.aligned-grid-w3-f1 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
+.aligned-grid-w4-f1 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
+.aligned-grid-w1-f2 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
+.aligned-grid-w2-f2 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
+.aligned-grid-w3-f2 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
+.aligned-grid-w4-f2 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
+.aligned-grid-w1-f3 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
+.aligned-grid-w2-f3 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
+.aligned-grid-w3-f3 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
+.aligned-grid-w4-f3 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
+
+.print-area-cols-1 { grid-template-columns: 36px repeat(1, minmax(0, 1fr)); }
+.print-area-cols-2 { grid-template-columns: 36px repeat(2, minmax(0, 1fr)); }
+.print-area-cols-3 { grid-template-columns: 36px repeat(3, minmax(0, 1fr)); }
+.print-area-cols-4 { grid-template-columns: 36px repeat(4, minmax(0, 1fr)); }
+.print-area-cols-5 { grid-template-columns: 36px repeat(5, minmax(0, 1fr)); }
+
 /* Math role helpers */
 .role-slate {
   background-color: var(--role-slate-bg);

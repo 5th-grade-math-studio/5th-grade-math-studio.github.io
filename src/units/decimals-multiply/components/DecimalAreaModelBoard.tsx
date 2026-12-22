@@ -10,6 +10,14 @@ interface DecimalAreaModelBoardProps {
   onToggleCell?: (cellIndex: number) => void;
 }
 
+const DECIMAL_AREA_GRID_CLASS: Record<number, string> = {
+  1: 'decimal-area-grid-1',
+  2: 'decimal-area-grid-2',
+  3: 'decimal-area-grid-3',
+  4: 'decimal-area-grid-4',
+  5: 'decimal-area-grid-5',
+};
+
 export function DecimalAreaModelBoard({
   solution,
   revealedCells,
@@ -19,13 +27,14 @@ export function DecimalAreaModelBoard({
   onToggleCell,
 }: DecimalAreaModelBoardProps) {
   const cols = solution.colParts.length;
-  const colTemplate = `minmax(62px, 84px) repeat(${cols}, minmax(96px, 148px))`;
+  const clampedCols = Math.max(1, Math.min(5, cols));
+  const gridClass = DECIMAL_AREA_GRID_CLASS[clampedCols];
 
   return (
     <div className="space-y-4">
       <div className="w-full overflow-x-auto px-1 pb-2">
         <div className="mx-auto w-fit">
-          <div className="grid items-stretch gap-2" style={{ gridTemplateColumns: colTemplate }}>
+          <div className={`grid items-stretch gap-2 ${gridClass}`}>
             {/* Top-left × symbol */}
             <div className="flex items-center justify-center rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] text-2xl font-black text-[var(--ink-soft)]">
               ×

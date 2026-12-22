@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../index.html?raw';
 import viteConfig from '../vite.config.ts?raw';
+import { buildHash, parseHash } from './hooks/useHashRoute.ts';
 
 const sourceFiles = import.meta.glob<string>(
   ['./**/*.ts', './**/*.tsx', './**/*.css', '!./**/*.test.ts'],
@@ -47,9 +48,10 @@ describe('security and privacy guardrails', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('contains zero unsafe dynamic code or HTML injection sinks', () => {
+  it('contains zero unsafe dynamic code or DOM HTML injection sinks', () => {
     const offenders: string[] = [];
-    const sinkPattern = /\beval\s*\(|new\s+Function\s*\(|dangerouslySetInnerHTML/;
+    const sinkPattern =
+      /\beval\s*\(|new\s+Function\s*\(|dangerouslySetInnerHTML|\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write/;
     for (const [file, content] of Object.entries(sourceFiles)) {
       if (sinkPattern.test(content)) {
         offenders.push(file);
@@ -58,8 +60,63 @@ describe('security and privacy guardrails', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('enforces strict offline CSP in vite.config.ts', () => {
+  it('contains zero runtime network exfiltration APIs', () => {
+    const offenders: string[] = [];
+    const networkPattern = /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|navigator\.sendBeacon|\bEventSource\b/;
+    for (const [file, content] of Object.entries(sourceFiles)) {
+      if (!file.endsWith('.ts') && !file.endsWith('.tsx')) continue;
+      if (networkPattern.test(content)) {
+        offenders.push(file);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('contains zero inline style attributes so CSP can enforce style-src self', () => {
+    const offenders: string[] = [];
+    const inlineStylePattern = /\bstyle\s*=\s*(?:\{\{|["'])/;
+    for (const [file, content] of Object.entries(sourceFiles)) {
+      if (!file.endsWith('.ts') && !file.endsWith('.tsx')) continue;
+      if (inlineStylePattern.test(content)) {
+        offenders.push(file);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('enforces strict offline CSP without unsafe-inline and generates SHA-384 SRI in vite.config.ts', () => {
     expect(viteConfig).toContain("default-src 'none'");
     expect(viteConfig).toContain("connect-src 'none'");
+    expect(viteConfig).toContain("style-src 'self'");
+    expect(viteConfig).not.toContain('unsafe-inline');
+    expect(viteConfig).toContain('sha384');
+  });
+
+  it('hardens URL hash parsing against prototype pollution, oversized hashes, and malformed encodings', () => {
+    const polluted = parseHash('#/?__proto__=polluted&constructor=bad&prototype=1&mode=guided');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(polluted.params)).toBeNull();
+    expect(polluted.params['__proto__']).toBeUndefined();
+    expect(polluted.params['constructor']).toBeUndefined();
+    expect(polluted.params['prototype']).toBeUndefined();
+    expect(polluted.params.mode).toBe('guided');
+
+    const oversized = parseHash(`#/division?a=${'1'.repeat(5000)}`);
+    expect(oversized.path).toBe('/');
+    expect(Object.keys(oversized.params)).toEqual([]);
+
+    const malformed = parseHash('#/division?a=%E0%A4%A&b=<script>alert(1)</script>');
+    expect(malformed.path).toBe('/division');
+    expect(malformed.params.b).toBe('<script>alert(1)</script>');
+
+    const tooMany = parseHash(`#/?${Array.from({ length: 40 }, (_, i) => `k${i}=${i}`).join('&')}`);
+    expect(Object.keys(tooMany.params).length).toBe(24);
+
+    const longVal = parseHash(`#/division?a=${'9'.repeat(100)}&b=12`);
+    expect(longVal.params.a).toBeUndefined();
+    expect(longVal.params.b).toBe('12');
+
+    const built = buildHash('/division', { __proto__: 'bad', constructor: 'nope', a: '768', b: '24' });
+    expect(built).toBe('#/division?a=768&b=24');
   });
 });
