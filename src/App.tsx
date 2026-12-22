@@ -1,16 +1,37 @@
 import { lazy, Suspense } from 'react';
 import { AppHeader } from './components/AppHeader.tsx';
 import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx';
+import { getRouteMeta } from './data/curriculum.ts';
 import { useHashRoute } from './hooks/useHashRoute.ts';
-import { HubPage } from './pages/HubPage.tsx';
+import { LaunchPage } from './pages/LaunchPage.tsx';
 
 const OnScreenKeypad = lazy(() =>
   import('./components/OnScreenKeypad.tsx').then((m) => ({ default: m.OnScreenKeypad }))
 );
 
+const GradeHubPage = lazy(() =>
+  import('./pages/GradeHubPage.tsx').then((m) => ({ default: m.GradeHubPage }))
+);
 const ExitTicketPage = lazy(() =>
   import('./pages/ExitTicketPage.tsx').then((m) => ({ default: m.ExitTicketPage }))
 );
+
+// Grade 3 · Unit 1
+const G3EqualGroupsStudio = lazy(() =>
+  import('./units/g3-equal-groups/EqualGroupsStudio.tsx').then((m) => ({ default: m.EqualGroupsStudio }))
+);
+const G3ScaledGraphsStudio = lazy(() =>
+  import('./units/g3-scaled-graphs/ScaledGraphsStudio.tsx').then((m) => ({ default: m.ScaledGraphsStudio }))
+);
+
+// Grade 4 · Unit 1
+const G4FactorsMultiplesStudio = lazy(() =>
+  import('./units/g4-factors-multiples/FactorsMultiplesStudio.tsx').then((m) => ({
+    default: m.FactorsMultiplesStudio,
+  }))
+);
+
+// Grade 5 · All 7 Units
 const BoxDivisionStudio = lazy(() =>
   import('./units/box-division/BoxDivisionStudio.tsx').then((m) => ({ default: m.BoxDivisionStudio }))
 );
@@ -71,90 +92,42 @@ function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
   const { keypadOpen } = useClassroom();
 
-  let title = 'Elementary Math';
-  let subtitle = 'Interactive Visual Math Lab · Grade 5';
-  let showBack = false;
+  const meta = getRouteMeta(path);
+  let backPath = meta.backPath;
+  let backLabel =
+    meta.backPath === '/' ? 'Back to All Grades' : meta.grade ? `Back to Grade ${meta.grade} Hub` : 'Back';
 
-  switch (path) {
-    case '/unit-1/volume':
-      title = 'Volume & Composite Prisms';
-      subtitle = 'Unit 1 · 📦 Volume';
-      showBack = true;
-      break;
-    case '/unit-2/fractions-division':
-      title = 'Fractions as Division';
-      subtitle = 'Unit 2 · 🥪 Quotients & Multiplication';
-      showBack = true;
-      break;
-    case '/unit-3/fraction-ops':
-      title = 'Multiply & Divide Fractions';
-      subtitle = 'Unit 3 · 📐 Area, Scaling & Unit ÷';
-      showBack = true;
-      break;
-    case '/unit-4/multiply':
-      title = 'Multi-Digit Multiplication';
-      subtitle = 'Unit 4 · 🔢 Partial Products & Standard';
-      showBack = true;
-      break;
-    case '/division':
-      title = 'Box Division Studio';
-      subtitle = 'Unit 4 · 🔢 Multi-Digit Whole Numbers';
-      showBack = true;
-      break;
-    case '/decimals/place-value':
-      title = 'Place Value, Compare & Round';
-      subtitle = 'Unit 5 · 🔍 Place Value & Decimals';
-      showBack = true;
-      break;
-    case '/decimals/add-subtract':
-      title = 'Add & Subtract Decimals';
-      subtitle = 'Unit 5 · 🔍 Place Value & Decimals';
-      showBack = true;
-      break;
-    case '/unit-6/powers-of-10':
-      title = 'Powers of 10 & Exponents';
-      subtitle = 'Unit 6 · ⚡ Decimal & Fraction Ops';
-      showBack = true;
-      break;
-    case '/decimals/multiply':
-      title = 'Multiply Decimals';
-      subtitle = 'Unit 6 · ⚡ Decimal & Fraction Ops';
-      showBack = true;
-      break;
-    case '/decimals/divide':
-      title = 'Divide Decimals';
-      subtitle = 'Unit 6 · ⚡ Decimal & Fraction Ops';
-      showBack = true;
-      break;
-    case '/unit-6/unlike-fractions':
-      title = 'Add & Subtract Unlike Fractions';
-      subtitle = 'Unit 6 · ⚡ 5.NF.A.1 & 5.NF.A.2';
-      showBack = true;
-      break;
-    case '/exit-ticket':
-      title = 'Exit Ticket Check';
-      subtitle = 'Stateless 3–5 Problem Quick Check';
-      showBack = true;
-      break;
-    case '/unit-7/coordinate-plane':
-      title = 'Coordinate Plane & Patterns';
-      subtitle = 'Unit 7 · 📍 Shapes & Ordered Pairs';
-      showBack = true;
-      break;
+  if (path === '/exit-ticket' && (params.grade === '3' || params.grade === '4' || params.grade === '5')) {
+    backPath = `/grade-${params.grade}`;
+    backLabel = `Back to Grade ${params.grade} Hub`;
   }
 
   return (
     <div id="app-shell" className={`min-h-screen ${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
       <AppHeader
-        title={title}
-        subtitle={subtitle}
-        showBack={showBack}
-        onBack={() => navigate('/')}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        showBack={meta.showBack}
+        onBack={() => navigate(backPath)}
+        onHome={() => navigate('/')}
+        backLabel={backLabel}
         shareUrl={getShareUrl()}
       />
 
       <Suspense fallback={<StudioLoadingCard />}>
-        {path === '/unit-1/volume' ? (
+        {path === '/grade-3' ? (
+          <GradeHubPage grade={3} onNavigate={navigate} />
+        ) : path === '/grade-4' ? (
+          <GradeHubPage grade={4} onNavigate={navigate} />
+        ) : path === '/grade-5' ? (
+          <GradeHubPage grade={5} onNavigate={navigate} />
+        ) : path === '/g3/unit-1/equal-groups' ? (
+          <G3EqualGroupsStudio params={params} updateParams={updateParams} />
+        ) : path === '/g3/unit-1/scaled-graphs' ? (
+          <G3ScaledGraphsStudio params={params} updateParams={updateParams} />
+        ) : path === '/g4/unit-1/factors-multiples' ? (
+          <G4FactorsMultiplesStudio params={params} updateParams={updateParams} />
+        ) : path === '/unit-1/volume' ? (
           <VolumeStudio params={params} updateParams={updateParams} />
         ) : path === '/unit-2/fractions-division' ? (
           <FractionsDivisionStudio params={params} updateParams={updateParams} />
@@ -181,7 +154,7 @@ function MathStudioShell() {
         ) : path === '/unit-7/coordinate-plane' ? (
           <CoordinatePlaneStudio params={params} updateParams={updateParams} />
         ) : (
-          <HubPage onNavigate={navigate} />
+          <LaunchPage onNavigate={navigate} />
         )}
       </Suspense>
 

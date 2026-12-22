@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
-import hubPage from './pages/HubPage.tsx?raw';
+import curriculum from './data/curriculum.ts?raw';
 import boxAreaBoard from './units/box-division/BoxAreaBoard.tsx?raw';
 import decimalBoxBoard from './units/decimals-divide/components/DecimalBoxBoard.tsx?raw';
 import wholeAreaModelBoard from './units/whole-multiply/components/WholeAreaModelBoard.tsx?raw';
@@ -50,15 +50,15 @@ describe('visual parity and cross-mode regression guards', () => {
     expect(exponentShiftBoard).not.toContain('bg-amber-600');
   });
 
-  it('enforces uniform CCSS standard pills and harmonized accessible palette on HubPage', () => {
-    const standardTags = hubPage.match(/standardTag:\s*'[^']+'/g) ?? [];
-    expect(standardTags).toHaveLength(12);
-    expect(hubPage).not.toMatch(/\btag:\s*'New'/);
-    expect(hubPage).not.toMatch(/\b(?:bg|border|text)-orange-/);
-    expect(hubPage).not.toMatch(/\bbg-amber-600\b/);
-    const explorePrimary = hubPage.match(/primaryMode:\s*'explore'/g) ?? [];
-    expect(explorePrimary).toHaveLength(12);
-    expect(hubPage).not.toContain("primaryMode: 'guided'");
+  it('enforces uniform CCSS standard pills and harmonized accessible palette in curriculum registry', () => {
+    const standardTags = curriculum.match(/standardTag:\s*'[^']+'/g) ?? [];
+    expect(standardTags).toHaveLength(15);
+    expect(curriculum).not.toMatch(/\btag:\s*'New'/);
+    expect(curriculum).not.toMatch(/\b(?:bg|border|text)-orange-/);
+    expect(curriculum).not.toMatch(/\bbg-amber-600\b/);
+    const explorePrimary = curriculum.match(/primaryMode:\s*'explore'/g) ?? [];
+    expect(explorePrimary).toHaveLength(15);
+    expect(curriculum).not.toContain("primaryMode: 'guided'");
   });
 
   it('initializes revealed partial-product cell sets dynamically in Whole and Decimal Multiply studios', () => {

@@ -800,6 +800,199 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<WorksheetVisual, { k
   );
 }
 
+function PrintG3EqualGroups({ visual }: { visual: Extract<WorksheetVisual, { kind: 'g3-equal-groups' }> }) {
+  if (visual.variant === 'array') {
+    const rows = Math.max(1, Math.min(10, visual.groups));
+    const cols = Math.max(1, Math.min(10, visual.size));
+    const cell = 11;
+    const gap = 2;
+    const padX = 24;
+    const padY = 16;
+    const w = padX + cols * (cell + gap) + 6;
+    const h = padY + rows * (cell + gap) + 6;
+    return (
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <svg viewBox={`0 0 ${w} ${h}`} className="h-24 w-auto max-w-[160px]" role="img" aria-label={`${rows} by ${cols} array`}>
+          <text x={padX + (cols * (cell + gap)) / 2} y={11} textAnchor="middle" fontSize="9" fontWeight="700" fill="#334155">
+            {cols}
+          </text>
+          <text x={10} y={padY + (rows * (cell + gap)) / 2 + 3} textAnchor="middle" fontSize="9" fontWeight="700" fill="#334155">
+            {rows}
+          </text>
+          {Array.from({ length: rows }, (_, r) =>
+            Array.from({ length: cols }, (_, c) => (
+              <rect
+                key={`${r}-${c}`}
+                x={padX + c * (cell + gap)}
+                y={padY + r * (cell + gap)}
+                width={cell}
+                height={cell}
+                rx={2}
+                fill="#fef3c7"
+                stroke="#d97706"
+                strokeWidth={0.9}
+              />
+            ))
+          )}
+        </svg>
+        <div className="flex flex-1 flex-col gap-1.5 text-[10px] font-bold text-slate-700">
+          <div>Rows × Cols: ____ × ____</div>
+          <div>Equation: ______________</div>
+        </div>
+      </div>
+    );
+  }
+
+  const groupCount = Math.max(1, Math.min(10, visual.groups));
+  const dotCount = Math.max(1, Math.min(10, visual.size));
+  return (
+    <div className="mt-1.5 space-y-1.5">
+      <div className="flex flex-wrap gap-1.5">
+        {Array.from({ length: groupCount }, (_, gIdx) => (
+          <div key={gIdx} className="flex min-w-[34px] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-slate-500 bg-slate-50 p-1 print-swatch">
+            {Array.from({ length: dotCount }, (_, dIdx) => (
+              <span key={dIdx} className="h-2 w-2 rounded-full border border-amber-700 bg-amber-200 print-swatch" />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="text-[10px] font-bold text-slate-700">
+        Skip-count: ___________________ &nbsp; Equation: ____________
+      </div>
+    </div>
+  );
+}
+
+function PrintG3ScaledGraphs({ visual }: { visual: Extract<WorksheetVisual, { kind: 'g3-scaled-graphs' }> }) {
+  const cats = visual.categories;
+  const maxIcons = Math.max(4, ...cats.map((c) => c.iconCount));
+  const rowH = 18;
+  const labelW = 54;
+  const chartW = 148;
+  const svgW = labelW + chartW + 10;
+  const svgH = cats.length * rowH + (visual.graphType === 'bar' ? 20 : 8);
+
+  return (
+    <div className="mt-1.5 space-y-1">
+      <div className="flex items-center justify-between gap-2 text-[9px] font-bold text-slate-700">
+        <span className="truncate">{visual.title}</span>
+        <span className="tabular-nums shrink-0 rounded border border-amber-500 bg-amber-50 px-1.5 py-0.5 font-extrabold text-amber-950 print-swatch">
+          Key: 1 {visual.graphType === 'picture' ? '●' : 'step'} = {visual.scale}
+        </span>
+      </div>
+      <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" role="img" aria-label={visual.title}>
+        {cats.map((cat, idx) => {
+          const y = idx * rowH + 3;
+          const stepW = chartW / maxIcons;
+          return (
+            <g key={cat.label}>
+              <text x={labelW - 4} y={y + 11} textAnchor="end" fontSize="8.5" fontWeight="700" fill="#1e293b">
+                {cat.label}
+              </text>
+              {visual.graphType === 'picture' ? (
+                Array.from({ length: cat.iconCount }, (_, i) => (
+                  <circle
+                    key={i}
+                    cx={labelW + i * stepW + stepW / 2}
+                    cy={y + 8}
+                    r={4.5}
+                    fill="#fef3c7"
+                    stroke="#b45309"
+                    strokeWidth={1}
+                  />
+                ))
+              ) : (
+                <>
+                  {Array.from({ length: maxIcons + 1 }, (_, g) => (
+                    <line
+                      key={g}
+                      x1={labelW + g * stepW}
+                      y1={y}
+                      x2={labelW + g * stepW}
+                      y2={y + rowH - 2}
+                      stroke="#cbd5e1"
+                      strokeWidth={0.7}
+                    />
+                  ))}
+                  <rect
+                    x={labelW}
+                    y={y + 2}
+                    width={cat.iconCount * stepW}
+                    height={rowH - 6}
+                    rx={2}
+                    fill="#cbd5e1"
+                    stroke="#334155"
+                    strokeWidth={0.9}
+                  />
+                </>
+              )}
+            </g>
+          );
+        })}
+        {visual.graphType === 'bar' &&
+          Array.from({ length: maxIcons + 1 }, (_, g) => {
+            const x = labelW + g * (chartW / maxIcons);
+            return (
+              <text key={g} x={x} y={svgH - 4} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+                {g * visual.scale}
+              </text>
+            );
+          })}
+      </svg>
+      <div className="text-[10px] font-bold text-slate-700">Answer: ___________________ {visual.symbolLabel}</div>
+    </div>
+  );
+}
+
+function PrintG4FactorsMultiples({ visual }: { visual: Extract<WorksheetVisual, { kind: 'g4-factors-multiples' }> }) {
+  if (visual.variant === 'multiples') {
+    const label = visual.secondNumber
+      ? `Multiples of ${visual.number} and ${visual.secondNumber}`
+      : `Multiples of ${visual.number}`;
+    return (
+      <div className="mt-1.5 space-y-1.5">
+        <div className="text-[10px] font-bold text-slate-600">{label}</div>
+        <div className="grid grid-cols-6 gap-1">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex h-7 items-center justify-center rounded border border-slate-500 bg-white text-[9px] text-slate-400">
+              {i === 0 ? visual.number : ''}
+            </div>
+          ))}
+        </div>
+        {visual.secondNumber ? (
+          <div className="text-[10px] font-bold text-slate-700">
+            Common: ____________ &nbsp; LCM: ______
+          </div>
+        ) : (
+          <div className="text-[10px] font-bold text-slate-700">Skip-count rule: + {visual.number} each jump</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-1.5 space-y-1.5">
+      <div className="flex items-center gap-2">
+        <div className="tabular-nums flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-indigo-600 bg-indigo-50 text-sm font-black text-indigo-950 print-swatch">
+          {visual.number}
+        </div>
+        <div className="flex-1 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-1.5 text-[10px] font-bold text-slate-600 print-swatch">
+          <div>Factor pairs (rows × cols):</div>
+          <div className="mt-2 h-5 border-b border-slate-400" />
+        </div>
+      </div>
+      {visual.variant === 'prime' ? (
+        <div className="flex gap-3 text-[10px] font-bold text-slate-800">
+          <span>☐ Prime (only 1 × {visual.number})</span>
+          <span>☐ Composite (2+ pairs)</span>
+        </div>
+      ) : (
+        <div className="text-[10px] font-bold text-slate-700">All factors: _________________________</div>
+      )}
+    </div>
+  );
+}
+
 function ProblemVisual({ visual }: { visual: WorksheetVisual }) {
   switch (visual.kind) {
     case 'box-division':
@@ -826,6 +1019,12 @@ function ProblemVisual({ visual }: { visual: WorksheetVisual }) {
       return <PrintVolume visual={visual} />;
     case 'coordinate-plane':
       return <PrintCoordinatePlane visual={visual} />;
+    case 'g3-equal-groups':
+      return <PrintG3EqualGroups visual={visual} />;
+    case 'g3-scaled-graphs':
+      return <PrintG3ScaledGraphs visual={visual} />;
+    case 'g4-factors-multiples':
+      return <PrintG4FactorsMultiples visual={visual} />;
   }
 }
 

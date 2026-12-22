@@ -19,10 +19,20 @@ interface AppHeaderProps {
   subtitle: string;
   showBack?: boolean;
   onBack?: () => void;
+  onHome?: () => void;
+  backLabel?: string;
   shareUrl: string;
 }
 
-export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHeaderProps) {
+export function AppHeader({
+  title,
+  subtitle,
+  showBack,
+  onBack,
+  onHome,
+  backLabel,
+  shareUrl,
+}: AppHeaderProps) {
   const {
     classDisplay,
     toggleClassDisplay,
@@ -78,7 +88,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
                 playSound('click');
                 onBack();
               }}
-              aria-label="Back to Elementary Math Hub"
+              aria-label={backLabel ?? 'Back'}
               className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50 hover:text-teal-800 md:min-h-[38px] md:min-w-[38px]"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -87,9 +97,10 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
           <button
             type="button"
             onClick={() => {
-              if (onBack) {
+              const homeAction = onHome ?? onBack;
+              if (homeAction) {
                 playSound('click');
-                onBack();
+                homeAction();
               }
             }}
             className="flex min-w-0 flex-1 items-center gap-2 text-left"

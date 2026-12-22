@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildFactorsDemoSteps,
+  buildMultiplesDemoSteps,
+  classifyPrimeComposite,
+  FACTOR_PRESETS,
+  generateG4Unit1SprintProblem,
+  getCommonMultiples,
+  getFactorCheckFeedback,
+  getFactorPairs,
+  getFactors,
+  getLcm,
+  getMultipleCheckFeedback,
+  getMultiplesUpTo,
+  getPrimeClassificationFeedback,
+  isPrime,
+  MULTIPLE_PAIR_PRESETS,
+  PRIME_PRESETS,
+} from './g4FactorsMultiples.ts';
+
+function makeSeededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+describe('g4FactorsMultiples math engine', () => {
+  it('computes exact sorted factor pairs for 12, 13, 16, 24, and 36', () => {
+    expect(getFactorPairs(12)).toEqual([
+      [1, 12],
+      [2, 6],
+      [3, 4],
+    ]);
+    expect(getFactorPairs(13)).toEqual([[1, 13]]);
+    expect(getFactorPairs(16)).toEqual([
+      [1, 16],
+      [2, 8],
+      [4, 4],
+    ]);
+    expect(getFactorPairs(24)).toEqual([
+      [1, 24],
+      [2, 12],
+      [3, 8],
+      [4, 6],
+    ]);
+    expect(getFactorPairs(36)).toEqual([
+      [1, 36],
+      [2, 18],
+      [3, 12],
+      [4, 9],
+      [6, 6],
+    ]);
+    expect(getFactorPairs(0)).toEqual([]);
+    expect(getFactorPairs(-6)).toEqual([]);
+  });
+
+  it('returns unique sorted factors including perfect squares', () => {
+    expect(getFactors(16)).toEqual([1, 2, 4, 8, 16]);
+    expect(getFactors(36)).toEqual([1, 2, 3, 4, 6, 9, 12, 18, 36]);
+    expect(getFactors(13)).toEqual([1, 13]);
+    expect(getFactors(1)).toEqual([1]);
+  });
+
+  it('classifies prime, composite, and neither accurately', () => {
+    const cases: Array<[number, boolean, 'prime' | 'composite' | 'neither']> = [
+      [1, false, 'neither'],
+      [2, true, 'prime'],
+      [3, true, 'prime'],
+      [9, false, 'composite'],
+      [13, true, 'prime'],
+      [15, false, 'composite'],
+      [21, false, 'composite'],
+      [25, false, 'composite'],
+      [27, false, 'composite'],
+      [29, true, 'prime'],
+      [35, false, 'composite'],
+    ];
+
+    for (const [n, prime, cls] of cases) {
+      expect(isPrime(n)).toBe(prime);
+      expect(classifyPrimeComposite(n)).toBe(cls);
+    }
+
+    expect(isPrime(0)).toBe(false);
+    expect(isPrime(-5)).toBe(false);
+    expect(isPrime(2.5)).toBe(false);
+  });
+
+  it('computes multiples and common multiples up to 100', () => {
+    expect(getMultiplesUpTo(12, 100)).toEqual([12, 24, 36, 48, 60, 72, 84, 96]);
+    expect(getMultiplesUpTo(25, 100)).toEqual([25, 50, 75, 100]);
+    expect(getCommonMultiples(4, 6, 100)).toEqual([12, 24, 36, 48, 60, 72, 84, 96]);
+    expect(getCommonMultiples(3, 5, 100)).toEqual([15, 30, 45, 60, 75, 90]);
+    expect(getLcm(6, 8)).toBe(24);
+  });
+
+  it('exposes the expected Grade 4 presets', () => {
+    expect(FACTOR_PRESETS).toEqual([12, 18, 24, 16, 20, 36]);
+    expect(PRIME_PRESETS).toEqual([2, 9, 13, 15, 17, 21, 25, 27]);
+    expect(MULTIPLE_PAIR_PRESETS).toEqual([
+      [3, 4],
+      [4, 6],
+      [2, 5],
+      [3, 5],
+      [6, 8],
+    ]);
+  });
+
+  it('returns misconception-aware diagnostic feedback', () => {
+    // Factor vs multiple trap
+    const factorOk = getFactorCheckFeedback(12, 3);
+    expect(factorOk.ok).toBe(true);
+    expect(factorOk.kind).toBe('factor');
+
+    const multNotFactor = getFactorCheckFeedback(12, 24);
+    expect(multNotFactor.ok).toBe(false);
+    expect(multNotFactor.kind).toBe('is-multiple-not-factor');
+    expect(multNotFactor.message.toLowerCase()).toContain('multiple');
+
+    const notFactor = getFactorCheckFeedback(12, 5);
+    expect(notFactor.ok).toBe(false);
+    expect(notFactor.kind).toBe('not-factor');
+
+    const factorInvalid = getFactorCheckFeedback(12, 0);
+    expect(factorInvalid.kind).toBe('invalid');
+
+    // Odd-composite trap
+    for (const oddComp of [9, 15, 21]) {
+      const fb = getPrimeClassificationFeedback(oddComp, 'prime');
+      expect(fb.ok).toBe(false);
+      expect(fb.kind).toBe('odd-composite-trap');
+      expect(fb.message).toContain('Not every odd number is prime');
+    }
+
+    // Even-2 trap
+    const twoFb = getPrimeClassificationFeedback(2, 'composite');
+    expect(twoFb.ok).toBe(false);
+    expect(twoFb.kind).toBe('even-two-trap');
+    expect(twoFb.message).toContain('only even prime');
+
+    // Factor-not-multiple trap
+    const factorNotMult = getMultipleCheckFeedback(12, 3);
+    expect(factorNotMult.ok).toBe(false);
+    expect(factorNotMult.kind).toBe('is-factor-not-multiple');
+    expect(factorNotMult.message.toLowerCase()).toContain('factor');
+
+    const multOk = getMultipleCheckFeedback(6, 24);
+    expect(multOk.ok).toBe(true);
+    expect(multOk.kind).toBe('correct');
+  });
+
+  it('builds coherent demo steps for factors and multiples', () => {
+    const fSteps = buildFactorsDemoSteps(12);
+    expect(fSteps.length).toBe(5); // intro + 3 pairs + summary
+    expect(fSteps[fSteps.length - 1].highlightPrime).toBe(true);
+
+    const pSteps = buildFactorsDemoSteps(13);
+    expect(pSteps.length).toBe(3); // intro + 1x13 + prime summary
+    expect(pSteps[pSteps.length - 1].title).toContain('Prime');
+
+    const mSteps = buildMultiplesDemoSteps(4, 6);
+    expect(mSteps.length).toBe(4);
+    expect(mSteps[3].focusCommon).toBe(true);
+    expect(mSteps[3].narration).toContain('12');
+  });
+
+  it('generates valid sprint problems across all 3 tabs', () => {
+    const rng = makeSeededRng(42);
+    const seenKinds = new Set<string>();
+
+    for (let i = 0; i < 20; i++) {
+      const fp = generateG4Unit1SprintProblem('factors', rng);
+      expect(fp.kind).toBe('factor-pair');
+      if (fp.kind === 'factor-pair') {
+        expect(fp.knownFactor * fp.answer).toBe(fp.target);
+        expect(fp.validFactors).toContain(fp.answer);
+        seenKinds.add(fp.kind);
+      }
+
+      const pc = generateG4Unit1SprintProblem('prime', rng);
+      expect(pc.kind).toBe('prime-check');
+      if (pc.kind === 'prime-check') {
+        expect(pc.answer).toBe(isPrime(pc.target) ? 'prime' : 'composite');
+        seenKinds.add(pc.kind);
+      }
+
+      const mp = generateG4Unit1SprintProblem('multiples', rng);
+      expect(['multiple-check', 'common-multiple']).toContain(mp.kind);
+      if (mp.kind === 'multiple-check') {
+        expect(mp.answer).toBe(mp.base * mp.multipleIndex);
+      } else if (mp.kind === 'common-multiple') {
+        expect(mp.answer % mp.a).toBe(0);
+        expect(mp.answer % mp.b).toBe(0);
+        expect(mp.answer).toBe(getLcm(mp.a, mp.b));
+      }
+      seenKinds.add(mp.kind);
+    }
+
+    expect(seenKinds.has('factor-pair')).toBe(true);
+    expect(seenKinds.has('prime-check')).toBe(true);
+    expect(seenKinds.has('multiple-check')).toBe(true);
+    expect(seenKinds.has('common-multiple')).toBe(true);
+  });
+});

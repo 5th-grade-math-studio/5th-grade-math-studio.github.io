@@ -97,6 +97,27 @@ export type WorksheetVisual =
       variant: 'read' | 'plot' | 'missing-vertex';
       points: Array<{ x: number; y: number; label?: string }>;
       connectPolygon?: boolean;
+    }
+  | {
+      kind: 'g3-equal-groups';
+      variant: 'groups' | 'array';
+      groups: number;
+      size: number;
+      itemLabel: string;
+    }
+  | {
+      kind: 'g3-scaled-graphs';
+      graphType: 'picture' | 'bar';
+      scale: 2 | 5 | 10;
+      title: string;
+      symbolLabel: string;
+      categories: Array<{ label: string; iconCount: number }>;
+    }
+  | {
+      kind: 'g4-factors-multiples';
+      variant: 'factors' | 'prime' | 'multiples';
+      number: number;
+      secondNumber?: number;
     };
 
 export interface WorksheetProblem {

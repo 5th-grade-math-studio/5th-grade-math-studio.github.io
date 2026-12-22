@@ -1,0 +1,218 @@
+import { lazy, Suspense, useState } from 'react';
+import { ArrowRight, ClipboardCheck, ShieldCheck } from 'lucide-react';
+import { useClassroom } from '../context/ClassroomContext.tsx';
+import { GRADE_LIST, type GradeCurriculum } from '../data/curriculum.ts';
+
+const SchoolApprovalModal = lazy(() =>
+  import('../components/SchoolApprovalModal.tsx').then((m) => ({ default: m.SchoolApprovalModal }))
+);
+
+interface LaunchPageProps {
+  onNavigate: (path: string, params?: Record<string, string>) => void;
+}
+
+function getStatusSummary(grade: GradeCurriculum): string {
+  const activeUnits = grade.units.filter((u) => !u.comingSoon);
+  const comingSoonUnits = grade.units.filter((u) => u.comingSoon);
+  const studioCount = activeUnits.reduce((sum, u) => sum + u.studios.length, 0);
+
+  if (comingSoonUnits.length === 0) {
+    return `All ${activeUnits.length} Units Active · ${studioCount} Studios`;
+  }
+  const activeLabel =
+    activeUnits.length === 1
+      ? `Unit ${activeUnits[0].unitNumber} Active`
+      : `${activeUnits.length} Units Active`;
+  const studioLabel = studioCount === 1 ? '1 Studio' : `${studioCount} Studios`;
+  const firstSoon = comingSoonUnits[0].unitNumber;
+  const lastSoon = comingSoonUnits[comingSoonUnits.length - 1].unitNumber;
+  const soonLabel = firstSoon === lastSoon ? `Unit ${firstSoon} Coming Soon` : `Units ${firstSoon}–${lastSoon} Coming Soon`;
+  return `${activeLabel} · ${studioLabel} · ${soonLabel}`;
+}
+
+export function LaunchPage({ onNavigate }: LaunchPageProps) {
+  const { playSound } = useClassroom();
+  const [approvalOpen, setApprovalOpen] = useState(false);
+
+  const openGrade = (path: string) => {
+    playSound('click');
+    onNavigate(path);
+  };
+
+  return (
+    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-7">
+      {/* Hero Banner */}
+      <section className="studio-card mb-5 rounded-3xl p-4 sm:mb-6 sm:p-7">
+        <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0 max-w-2xl flex-1">
+            <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:mb-2 sm:px-3 sm:py-1 sm:text-xs">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              Zero Student Data Saved · Grades 3–5
+            </div>
+            <h1 className="text-2xl font-black tracking-tight text-[var(--ink)] sm:text-4xl">
+              Elementary Math
+            </h1>
+            <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2 sm:text-base">
+              Pick your grade below to launch interactive visual math studios with <strong>Sandbox</strong>,{' '}
+              <strong>Demo</strong>, <strong>Guided</strong>, and <strong>Sprint</strong> modes. Teachers can
+              bookmark direct grade links:{' '}
+              <code className="rounded bg-[var(--surface-strip)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
+                #/grade-3
+              </code>
+              ,{' '}
+              <code className="rounded bg-[var(--surface-strip)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
+                #/grade-4
+              </code>
+              , or{' '}
+              <code className="rounded bg-[var(--surface-strip)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
+                #/grade-5
+              </code>
+              .
+            </p>
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setApprovalOpen(true);
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100 sm:min-h-[40px] sm:py-1.5"
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
+                For Teachers &amp; School IT
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  onNavigate('/exit-ticket');
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:py-1.5"
+              >
+                <ClipboardCheck className="h-4 w-4 shrink-0" />
+                Exit Ticket Builder
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-wrap gap-1.5 sm:gap-2 md:max-w-[19rem] md:justify-end">
+            {[
+              { label: 'Whole', cls: 'role-slate' },
+              { label: 'Tenths / Divisor', cls: 'role-amber' },
+              { label: 'Hundredths / Answer', cls: 'role-emerald' },
+              { label: 'Subtracted / Shrink', cls: 'role-rose' },
+              { label: 'Carry / Pattern', cls: 'role-indigo' },
+            ].map((chip) => (
+              <span
+                key={chip.label}
+                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold sm:text-[11px] ${chip.cls}`}
+              >
+                {chip.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Grade Selector Cards */}
+      <section aria-label="Choose a grade level" className="grid gap-4 md:grid-cols-3">
+        {GRADE_LIST.map((grade) => {
+          const activeStudios = grade.units.flatMap((u) => u.studios);
+          const previewStudios = activeStudios.slice(0, 3);
+          const extraCount = activeStudios.length - previewStudios.length;
+
+          return (
+            <button
+              key={grade.grade}
+              type="button"
+              onClick={() => openGrade(grade.hubPath)}
+              className={`studio-card group flex h-full w-full flex-col justify-between rounded-3xl p-5 text-left transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:p-6 ${grade.ringCls}`}
+            >
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <span
+                    className={`inline-flex items-center rounded-xl px-3 py-1 text-xs font-black uppercase tracking-wider shadow-xs ${grade.badgeCls}`}
+                  >
+                    {grade.label}
+                  </span>
+                  <span
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 text-2xl font-black tabular-nums shadow-2xs ${grade.accentBorder} ${grade.accentBg} ${grade.accentText}`}
+                    aria-hidden="true"
+                  >
+                    {grade.grade}
+                  </span>
+                </div>
+
+                <h2 className="mt-4 text-xl font-black tracking-tight text-[var(--ink)] sm:text-2xl">
+                  {grade.label} Math
+                </h2>
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+                  {grade.tagline}
+                </p>
+
+                <div
+                  className={`mt-3 inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-[11px] font-extrabold leading-snug ${grade.accentBorder} ${grade.accentBg} ${grade.accentText}`}
+                >
+                  {getStatusSummary(grade)}
+                </div>
+
+                <div className="mt-3.5 flex flex-wrap gap-1.5">
+                  {previewStudios.map((studio) => (
+                    <span
+                      key={studio.path}
+                      className="rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-muted)]"
+                    >
+                      {studio.title}
+                    </span>
+                  ))}
+                  {extraCount > 0 && (
+                    <span className="rounded-lg border border-[var(--border-warm)] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[var(--ink-soft)] tabular-nums">
+                      +{extraCount} more
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <span
+                className={`mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-extrabold shadow-xs transition ${grade.buttonCls}`}
+              >
+                <span>Open {grade.label}</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Privacy Footer */}
+      <footer className="mt-8 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-white/75 px-4 py-3 text-center text-xs font-medium text-[var(--ink-soft)] sm:flex-row sm:text-left">
+        <span>
+          <strong className="text-[var(--ink-muted)]">Safe for School:</strong> No accounts, no cookies, no
+          analytics, no localStorage, and no external trackers. Sprint scores live only in this tab and reset
+          when closed.
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            playSound('click');
+            setApprovalOpen(true);
+          }}
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100 sm:min-h-[38px]"
+        >
+          For Teachers &amp; School IT
+        </button>
+      </footer>
+
+      {approvalOpen && (
+        <Suspense fallback={null}>
+          <SchoolApprovalModal
+            open={approvalOpen}
+            onClose={() => setApprovalOpen(false)}
+            onNavigate={onNavigate}
+          />
+        </Suspense>
+      )}
+    </main>
+  );
+}

@@ -3,8 +3,22 @@ import { exactNumericStringsEqual, getPowerOfTenInfo, METRIC_PRESETS, shiftByPow
 import { compareDecimals, decimalsEqual, roundDecimal } from './decimalsPlaceValue.ts';
 import { solveUnlikeFractions } from './fractionsUnlike.ts';
 import { PATTERN_PRESETS, SHAPE_PRESETS } from './coordinatePlane.ts';
+import { generateEqualGroupsSprintProblem, getEqualGroupsFeedback } from './g3EqualGroups.ts';
+import { generateScaledGraphSprintItem, getScaledGraphFeedback } from './g3ScaledGraphs.ts';
+import {
+  getFactorPairs,
+  getLcm,
+  getPrimeClassificationFeedback,
+  isPrime,
+  MULTIPLE_PAIR_PRESETS,
+  PRIME_PRESETS,
+} from './g4FactorsMultiples.ts';
+
+export type ExitTicketGrade = 3 | 4 | 5;
 
 export type ExitTicketTopic =
+  | 'g3-unit-1'
+  | 'g4-unit-1'
   | 'unit-1'
   | 'unit-2'
   | 'unit-3'
@@ -16,21 +30,43 @@ export type ExitTicketTopic =
 
 export interface ExitTicketTopicMeta {
   id: ExitTicketTopic;
+  grade: ExitTicketGrade;
   label: string;
   shortLabel: string;
   standards: string;
 }
 
 export const EXIT_TICKET_TOPICS: ExitTicketTopicMeta[] = [
-  { id: 'mixed', label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 5th-Grade CCSS' },
-  { id: 'unit-1', label: 'Unit 1 · Volume', shortLabel: 'Unit 1', standards: '5.MD.C.3–5' },
-  { id: 'unit-2', label: 'Unit 2 · Fractions as Division', shortLabel: 'Unit 2', standards: '5.NF.B.3–4' },
-  { id: 'unit-3', label: 'Unit 3 · Multiply & Divide Fractions', shortLabel: 'Unit 3', standards: '5.NF.B.4–7' },
-  { id: 'unit-4', label: 'Unit 4 · Multi-Digit Whole Numbers', shortLabel: 'Unit 4', standards: '5.NBT.B.5–6' },
-  { id: 'unit-5', label: 'Unit 5 · Place Value & Decimals', shortLabel: 'Unit 5', standards: '5.NBT.A.3–4' },
-  { id: 'unit-6', label: 'Unit 6 · Unlike Fractions & Powers of 10', shortLabel: 'Unit 6', standards: '5.NF.A.1–2, 5.NBT.A.2, 5.MD.A.1' },
-  { id: 'unit-7', label: 'Unit 7 · Coordinate Plane & Patterns', shortLabel: 'Unit 7', standards: '5.G.A.1–2, 5.OA.B.3' },
+  { id: 'g3-unit-1', grade: 3, label: 'Unit 1 · Equal Groups, Arrays & Scaled Graphs', shortLabel: 'Unit 1', standards: '3.OA.A.1–3, 3.MD.B.3' },
+  { id: 'g4-unit-1', grade: 4, label: 'Unit 1 · Factors, Primes & Multiples', shortLabel: 'Unit 1', standards: '4.OA.B.4' },
+  { id: 'mixed', grade: 5, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 5th-Grade CCSS' },
+  { id: 'unit-1', grade: 5, label: 'Unit 1 · Volume', shortLabel: 'Unit 1', standards: '5.MD.C.3–5' },
+  { id: 'unit-2', grade: 5, label: 'Unit 2 · Fractions as Division', shortLabel: 'Unit 2', standards: '5.NF.B.3–4' },
+  { id: 'unit-3', grade: 5, label: 'Unit 3 · Multiply & Divide Fractions', shortLabel: 'Unit 3', standards: '5.NF.B.4–7' },
+  { id: 'unit-4', grade: 5, label: 'Unit 4 · Multi-Digit Whole Numbers', shortLabel: 'Unit 4', standards: '5.NBT.B.5–6' },
+  { id: 'unit-5', grade: 5, label: 'Unit 5 · Place Value & Decimals', shortLabel: 'Unit 5', standards: '5.NBT.A.3–4' },
+  { id: 'unit-6', grade: 5, label: 'Unit 6 · Unlike Fractions & Powers of 10', shortLabel: 'Unit 6', standards: '5.NF.A.1–2, 5.NBT.A.2, 5.MD.A.1' },
+  { id: 'unit-7', grade: 5, label: 'Unit 7 · Coordinate Plane & Patterns', shortLabel: 'Unit 7', standards: '5.G.A.1–2, 5.OA.B.3' },
 ];
+
+export function getExitTicketTopicsForGrade(grade: ExitTicketGrade): ExitTicketTopicMeta[] {
+  return EXIT_TICKET_TOPICS.filter((t) => t.grade === grade);
+}
+
+export function getDefaultTopicForGrade(grade: ExitTicketGrade): ExitTicketTopic {
+  if (grade === 3) return 'g3-unit-1';
+  if (grade === 4) return 'g4-unit-1';
+  return 'mixed';
+}
+
+export function parseExitTicketGrade(raw?: string, fallbackTopic?: string): ExitTicketGrade {
+  if (raw === '3') return 3;
+  if (raw === '4') return 4;
+  if (raw === '5') return 5;
+  if (fallbackTopic === 'g3-unit-1') return 3;
+  if (fallbackTopic === 'g4-unit-1') return 4;
+  return 5;
+}
 
 export type ExitTicketInputKind = 'number' | 'decimal' | 'fraction' | 'pair' | 'choice';
 
@@ -70,10 +106,26 @@ export function randomSeed(): number {
   return Math.floor(Math.random() * 899999) + 100000;
 }
 
-export function parseExitTicketTopic(raw?: string): ExitTicketTopic {
-  const valid: ExitTicketTopic[] = ['unit-1', 'unit-2', 'unit-3', 'unit-4', 'unit-5', 'unit-6', 'unit-7', 'mixed'];
-  if (raw && valid.includes(raw as ExitTicketTopic)) return raw as ExitTicketTopic;
-  return 'mixed';
+export function parseExitTicketTopic(raw?: string, grade?: ExitTicketGrade): ExitTicketTopic {
+  const valid: ExitTicketTopic[] = [
+    'g3-unit-1',
+    'g4-unit-1',
+    'unit-1',
+    'unit-2',
+    'unit-3',
+    'unit-4',
+    'unit-5',
+    'unit-6',
+    'unit-7',
+    'mixed',
+  ];
+  if (raw && valid.includes(raw as ExitTicketTopic)) {
+    const match = EXIT_TICKET_TOPICS.find((t) => t.id === raw);
+    if (!grade || !match || match.grade === grade) {
+      return raw as ExitTicketTopic;
+    }
+  }
+  return grade ? getDefaultTopicForGrade(grade) : 'mixed';
 }
 
 export function parseExitTicketCount(raw?: string): 3 | 4 | 5 {
@@ -494,7 +546,154 @@ function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
   };
 }
 
+function buildG3Unit1(rng: () => number, idx: number): ExitTicketQuestion {
+  if (idx % 2 === 0) {
+    const prob = generateEqualGroupsSprintProblem(rng);
+    const prompt =
+      prob.questionKind === 'array'
+        ? `An array has ${prob.groups} rows with ${prob.size} tiles in each row. How many tiles are there in all?`
+        : prob.storyPrompt;
+    return {
+      id: `g3u1-${idx}`,
+      unitLabel: 'Grade 3 · Unit 1A · Equal Groups & Arrays',
+      standard: '3.OA.A.1–3',
+      prompt,
+      hint: `Skip-count by ${prob.size} for ${prob.groups} groups instead of adding ${prob.groups} + ${prob.size}.`,
+      inputKind: 'number',
+      placeholder: 'Total',
+      expectedDisplay: String(prob.product),
+      checkAnswer: (raw) => {
+        const fb = getEqualGroupsFeedback(raw, prob.groups, prob.size);
+        return { ok: fb.ok, feedback: fb.message };
+      },
+    };
+  }
+
+  const item = generateScaledGraphSprintItem(rng);
+  const scaleLine = item.dataset.categories
+    .map((c) => `${c.label}: ${c.iconCount} ${c.iconCount === 1 ? 'symbol' : 'symbols'}`)
+    .join(', ');
+  const keyText = `Each symbol = ${item.dataset.scale} ${item.dataset.unitWord}.`;
+  return {
+    id: `g3u1-${idx}`,
+    unitLabel: 'Grade 3 · Unit 1B · Scaled Graphs',
+    standard: '3.MD.B.3',
+    prompt: `Picture graph — ${item.dataset.title} (${keyText} ${scaleLine}). ${item.question.prompt}`,
+    hint: `Multiply each symbol count by the scale key (${item.dataset.scale}) before answering.`,
+    inputKind: 'number',
+    placeholder: item.dataset.unitWord,
+    expectedDisplay: String(item.question.answer),
+    checkAnswer: (raw) => {
+      const fb = getScaledGraphFeedback(raw, item.question, item.dataset.scale);
+      return { ok: fb.ok, feedback: fb.message };
+    },
+  };
+}
+
+function buildG4Unit1(rng: () => number, idx: number): ExitTicketQuestion {
+  const mode = idx % 3;
+  if (mode === 0) {
+    const pool = [12, 16, 18, 20, 24, 28, 30, 36];
+    const n = pick(rng, pool);
+    const pairs = getFactorPairs(n);
+    return {
+      id: `g4u1-${idx}`,
+      unitLabel: 'Grade 4 · Unit 1 · Factor Pairs',
+      standard: '4.OA.B.4',
+      prompt: `How many different factor pairs (rectangles) can you make with an area of ${n}?`,
+      hint: `Test widths 1, 2, 3, ... up to where the pairs repeat. Every rectangle that divides ${n} evenly counts as 1 pair.`,
+      inputKind: 'number',
+      placeholder: 'Number of pairs',
+      expectedDisplay: String(pairs.length),
+      checkAnswer: (raw) => {
+        const cleaned = raw.trim();
+        if (!/^\d+$/.test(cleaned)) {
+          return { ok: false, feedback: 'Enter a whole number for how many factor pairs exist.' };
+        }
+        const g = Number.parseInt(cleaned, 10);
+        if (g === pairs.length) {
+          return {
+            ok: true,
+            feedback: `Exact! ${n} has ${pairs.length} factor pairs: ${pairs.map(([a, b]) => `${a}×${b}`).join(', ')}.`,
+          };
+        }
+        if (g === n) {
+          return { ok: false, feedback: `Count the pairs (like 1×${n}), not the area itself.` };
+        }
+        return {
+          ok: false,
+          feedback: `Not quite. Try listing pairs starting with 1×${n}, then check 2, 3, 4... up to the middle.`,
+        };
+      },
+    };
+  }
+
+  if (mode === 1) {
+    const n = pick(rng, PRIME_PRESETS);
+    const expected = isPrime(n) ? 'Prime' : 'Composite';
+    return {
+      id: `g4u1-${idx}`,
+      unitLabel: 'Grade 4 · Unit 1 · Prime vs. Composite',
+      standard: '4.OA.B.4',
+      prompt: `Is the number ${n} prime or composite?`,
+      hint: 'Check whether you can build any rectangle besides 1 × the number.',
+      inputKind: 'choice',
+      choices: ['Prime', 'Composite'],
+      expectedDisplay: expected,
+      checkAnswer: (raw) => {
+        const norm = raw.trim().toLowerCase();
+        if (norm !== 'prime' && norm !== 'composite') {
+          return { ok: false, feedback: 'Choose either Prime or Composite.' };
+        }
+        const fb = getPrimeClassificationFeedback(n, norm);
+        return { ok: fb.ok, feedback: fb.message };
+      },
+    };
+  }
+
+  const [a, b] = pick(rng, MULTIPLE_PAIR_PRESETS);
+  const lcm = getLcm(a, b);
+  return {
+    id: `g4u1-${idx}`,
+    unitLabel: 'Grade 4 · Unit 1 · Common Multiples',
+    standard: '4.OA.B.4',
+    prompt: `What is the smallest common multiple (LCM) of ${a} and ${b}?`,
+    hint: `Skip-count by ${a} and by ${b} until both lists land on the same number.`,
+    inputKind: 'number',
+    placeholder: 'LCM',
+    expectedDisplay: String(lcm),
+    checkAnswer: (raw) => {
+      const cleaned = raw.trim();
+      if (!/^\d+$/.test(cleaned)) {
+        return { ok: false, feedback: 'Enter a positive whole number.' };
+      }
+      const g = Number.parseInt(cleaned, 10);
+      if (g === lcm) {
+        return { ok: true, feedback: `Spot on! ${lcm} is the first multiple that ${a} and ${b} share.` };
+      }
+      if (g > 0 && g < lcm && (a % g === 0 || b % g === 0)) {
+        return {
+          ok: false,
+          feedback: `Careful — ${g} is a factor, not a common multiple! Skip-count forward by ${a} and ${b}.`,
+        };
+      }
+      if (g > lcm && g % a === 0 && g % b === 0) {
+        return {
+          ok: false,
+          feedback: `${g} is a common multiple, but there is a smaller one! Keep checking earlier skip-counts.`,
+        };
+      }
+      return {
+        ok: false,
+        feedback: `Try listing the first few multiples of ${a} and ${b} and find the first match.`,
+      };
+    },
+  };
+}
+
 const UNIT_BUILDERS: Record<Exclude<ExitTicketTopic, 'mixed'>, (rng: () => number, idx: number) => ExitTicketQuestion> = {
+  'g3-unit-1': buildG3Unit1,
+  'g4-unit-1': buildG4Unit1,
   'unit-1': buildUnit1,
   'unit-2': buildUnit2,
   'unit-3': buildUnit3,

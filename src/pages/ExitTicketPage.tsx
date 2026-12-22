@@ -20,10 +20,14 @@ import { useClassroom, type KeypadKey } from '../context/ClassroomContext.tsx';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
+  getDefaultTopicForGrade,
+  getExitTicketTopicsForGrade,
   parseExitTicketCount,
+  parseExitTicketGrade,
   parseExitTicketSeed,
   parseExitTicketTopic,
   randomSeed,
+  type ExitTicketGrade,
   type ExitTicketQuestion,
   type ExitTicketTopic,
 } from '../math/exitTicket.ts';
@@ -118,7 +122,10 @@ function ExitTicketPrintSheet({
 export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
 
-  const [topic, setTopic] = useState<ExitTicketTopic>(() => parseExitTicketTopic(params.u));
+  const [grade, setGrade] = useState<ExitTicketGrade>(() => parseExitTicketGrade(params.grade, params.u));
+  const [topic, setTopic] = useState<ExitTicketTopic>(() =>
+    parseExitTicketTopic(params.u, parseExitTicketGrade(params.grade, params.u))
+  );
   const [count, setCount] = useState<3 | 4 | 5>(() => parseExitTicketCount(params.n));
   const [seed, setSeed] = useState<number>(() => parseExitTicketSeed(params.s));
   const [studentMode, setStudentMode] = useState<boolean>(() => params.go === '1');
@@ -134,8 +141,9 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   const [solvedSet, setSolvedSet] = useState<Set<number>>(new Set());
   const [firstTryWrong, setFirstTryWrong] = useState<Set<number>>(new Set());
 
+  const gradeTopics = useMemo(() => getExitTicketTopicsForGrade(grade), [grade]);
   const questions = useMemo(() => generateExitTicket(topic, count, seed), [topic, count, seed]);
-  const topicMeta = EXIT_TICKET_TOPICS.find((t) => t.id === topic) ?? EXIT_TICKET_TOPICS[0];
+  const topicMeta = EXIT_TICKET_TOPICS.find((t) => t.id === topic) ?? gradeTopics[0] ?? EXIT_TICKET_TOPICS[0];
 
   const allComplete = studentMode && solvedSet.size >= questions.length;
   const activeQ = studentMode && !allComplete ? questions[currentIdx] : null;
@@ -150,16 +158,26 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   }, [questions.length, solvedSet, firstTryWrong]);
 
   const syncUrl = useCallback(
-    (nextTopic: ExitTicketTopic, nextCount: 3 | 4 | 5, nextSeed: number, go: boolean) => {
+    (nextTopic: ExitTicketTopic, nextCount: 3 | 4 | 5, nextSeed: number, go: boolean, nextGrade: ExitTicketGrade = grade) => {
       updateParams({
+        grade: String(nextGrade),
         u: nextTopic,
         n: String(nextCount),
         s: String(nextSeed),
         go: go ? '1' : undefined,
       });
     },
-    [updateParams]
+    [grade, updateParams]
   );
+
+  const handleSelectGrade = (nextGrade: ExitTicketGrade) => {
+    playSound('click');
+    const nextTopic = getDefaultTopicForGrade(nextGrade);
+    setGrade(nextGrade);
+    setTopic(nextTopic);
+    resetRunner();
+    syncUrl(nextTopic, count, seed, false, nextGrade);
+  };
 
   const resetRunner = () => {
     setCurrentIdx(0);
@@ -181,7 +199,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   const handleCopyStudentLink = async () => {
     playSound('click');
     const base = window.location.href.split('#')[0];
-    const url = `${base}#/exit-ticket?u=${encodeURIComponent(topic)}&n=${count}&s=${seed}&go=1`;
+    const url = `${base}#/exit-ticket?grade=${grade}&u=${encodeURIComponent(topic)}&n=${count}&s=${seed}&go=1`;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
@@ -325,14 +343,44 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
             </div>
           </div>
 
-          {/* Topic Selector */}
+          {/* Grade & Topic Selector */}
           <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5">
             <div>
               <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                1. Choose Topic
+                1. Choose Grade
+              </div>
+              <div role="tablist" aria-label="Exit ticket grade" className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                {([3, 4, 5] as const).map((g) => {
+                  const activeCls =
+                    g === 3
+                      ? 'bg-amber-700 text-white shadow-xs'
+                      : g === 4
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-teal-700 text-white shadow-xs';
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      role="tab"
+                      aria-selected={grade === g}
+                      onClick={() => handleSelectGrade(g)}
+                      className={`min-h-[38px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                        grade === g ? activeCls : 'text-[var(--ink-muted)] hover:bg-slate-100'
+                      }`}
+                    >
+                      Grade {g}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                2. Choose Topic
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {EXIT_TICKET_TOPICS.map((item) => (
+                {gradeTopics.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -340,7 +388,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                       playSound('click');
                       setTopic(item.id);
                       resetRunner();
-                      syncUrl(item.id, count, seed, false);
+                      syncUrl(item.id, count, seed, false, grade);
                     }}
                     className={`min-h-[38px] rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
                       topic === item.id
@@ -358,7 +406,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                  2. Problem Count
+                  3. Problem Count
                 </div>
                 <div className="inline-flex flex-wrap gap-0.5 rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
                   {([3, 4, 5] as const).map((n) => (

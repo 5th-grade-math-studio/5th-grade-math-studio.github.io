@@ -10,6 +10,9 @@ import { buildDecimalsPlaceValueWorksheet } from './decimals-place-value/workshe
 import { buildFractionsDivisionWorksheet } from './fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from './fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from './fractions-unlike/worksheet.ts';
+import { buildG3EqualGroupsWorksheet } from './g3-equal-groups/worksheet.ts';
+import { buildG3ScaledGraphsWorksheet } from './g3-scaled-graphs/worksheet.ts';
+import { buildG4FactorsMultiplesWorksheet } from './g4-factors-multiples/worksheet.ts';
 import { buildPowersOfTenWorksheet } from './powers-of-ten/worksheet.ts';
 import { buildVolumeWorksheet } from './volume/worksheet.ts';
 import { buildWholeMultiplyWorksheet } from './whole-multiply/worksheet.ts';
@@ -33,6 +36,9 @@ const WORKSHEET_BUILDERS: BuilderEntry[] = [
   { name: 'decimals-multiply', expectedKind: 'decimals-multiply', build: buildDecimalsMultiplyWorksheet },
   { name: 'decimals-divide', expectedKind: 'decimals-divide', build: buildDecimalsDivideWorksheet },
   { name: 'coordinate-plane', expectedKind: 'coordinate-plane', build: buildCoordinatePlaneWorksheet },
+  { name: 'g3-equal-groups', expectedKind: 'g3-equal-groups', build: buildG3EqualGroupsWorksheet },
+  { name: 'g3-scaled-graphs', expectedKind: 'g3-scaled-graphs', build: buildG3ScaledGraphsWorksheet },
+  { name: 'g4-factors-multiples', expectedKind: 'g4-factors-multiples', build: buildG4FactorsMultiplesWorksheet },
 ];
 
 function sheetSignature(spec: WorksheetSpec): string {

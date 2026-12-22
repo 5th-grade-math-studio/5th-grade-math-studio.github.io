@@ -1,0 +1,514 @@
+export type GraphScale = 2 | 5 | 10;
+export type GraphViewMode = 'picture' | 'bar';
+export type CategoryRole = 'slate' | 'amber' | 'emerald' | 'indigo';
+export type GraphQuestionKind = 'read' | 'compare' | 'total';
+
+export interface ScaledGraphCategory {
+  id: string;
+  label: string;
+  iconCount: number; // integer 1..8
+  role: CategoryRole;
+}
+
+export interface ScaledGraphDataset {
+  id: string;
+  title: string;
+  symbolName: string;
+  symbolPlural: string;
+  unitWord: string;
+  scale: GraphScale;
+  categories: ScaledGraphCategory[];
+}
+
+export const GRAPH_SCALES: readonly GraphScale[] = [2, 5, 10] as const;
+
+export const SCALED_GRAPH_DATASETS: readonly ScaledGraphDataset[] = [
+  {
+    id: 'fruit',
+    title: 'Favorite Fruit',
+    symbolName: 'dot',
+    symbolPlural: 'dots',
+    unitWord: 'students',
+    scale: 5,
+    categories: [
+      { id: 'apples', label: 'Apples', iconCount: 6, role: 'slate' },
+      { id: 'bananas', label: 'Bananas', iconCount: 4, role: 'amber' },
+      { id: 'grapes', label: 'Grapes', iconCount: 7, role: 'emerald' },
+      { id: 'oranges', label: 'Oranges', iconCount: 3, role: 'indigo' },
+    ],
+  },
+  {
+    id: 'pets',
+    title: 'Class Pets',
+    symbolName: 'dot',
+    symbolPlural: 'dots',
+    unitWord: 'pets',
+    scale: 2,
+    categories: [
+      { id: 'dogs', label: 'Dogs', iconCount: 7, role: 'amber' },
+      { id: 'cats', label: 'Cats', iconCount: 5, role: 'emerald' },
+      { id: 'fish', label: 'Fish', iconCount: 4, role: 'indigo' },
+      { id: 'birds', label: 'Birds', iconCount: 2, role: 'slate' },
+    ],
+  },
+  {
+    id: 'books',
+    title: 'Books Read This Week',
+    symbolName: 'dot',
+    symbolPlural: 'dots',
+    unitWord: 'books',
+    scale: 5,
+    categories: [
+      { id: 'maya', label: 'Maya', iconCount: 5, role: 'emerald' },
+      { id: 'leo', label: 'Leo', iconCount: 8, role: 'amber' },
+      { id: 'sam', label: 'Sam', iconCount: 3, role: 'slate' },
+      { id: 'nia', label: 'Nia', iconCount: 6, role: 'indigo' },
+    ],
+  },
+  {
+    id: 'trips',
+    title: 'Field Trip Votes',
+    symbolName: 'dot',
+    symbolPlural: 'dots',
+    unitWord: 'votes',
+    scale: 10,
+    categories: [
+      { id: 'zoo', label: 'Zoo', iconCount: 6, role: 'amber' },
+      { id: 'museum', label: 'Museum', iconCount: 4, role: 'slate' },
+      { id: 'farm', label: 'Farm', iconCount: 3, role: 'emerald' },
+      { id: 'park', label: 'Park', iconCount: 7, role: 'indigo' },
+    ],
+  },
+] as const;
+
+export function getDatasetById(id?: string): ScaledGraphDataset {
+  const found = SCALED_GRAPH_DATASETS.find((d) => d.id === id);
+  return found ?? SCALED_GRAPH_DATASETS[0];
+}
+
+export function cloneDataset(
+  dataset: ScaledGraphDataset,
+  scaleOverride?: GraphScale
+): ScaledGraphDataset {
+  return {
+    ...dataset,
+    scale: scaleOverride ?? dataset.scale,
+    categories: dataset.categories.map((c) => ({ ...c })),
+  };
+}
+
+export function clampIconCount(value: number): number {
+  const rounded = Math.round(value);
+  if (rounded < 1) return 1;
+  if (rounded > 8) return 8;
+  return rounded;
+}
+
+export function getCategoryValue(cat: ScaledGraphCategory, scale: GraphScale): number {
+  return cat.iconCount * scale;
+}
+
+export function getCategoryIconSum(dataset: ScaledGraphDataset): number {
+  return dataset.categories.reduce((sum, c) => sum + c.iconCount, 0);
+}
+
+export function getDatasetTotal(dataset: ScaledGraphDataset): number {
+  return getCategoryIconSum(dataset) * dataset.scale;
+}
+
+export interface GraphQuestion {
+  kind: GraphQuestionKind;
+  prompt: string;
+  targetIds: string[];
+  answer: number;
+  iconCountAnswer: number;
+  explanation: string;
+  wrongOpAdd?: number;
+  wrongOpSub?: number;
+}
+
+export function buildGraphQuestion(
+  dataset: ScaledGraphDataset,
+  kind: GraphQuestionKind,
+  catAIdx: number,
+  catBIdx?: number
+): GraphQuestion {
+  const cats = dataset.categories;
+  const count = cats.length;
+  const safeA = ((Math.trunc(catAIdx) % count) + count) % count;
+  const catA = cats[safeA];
+  const scale = dataset.scale;
+
+  if (kind === 'read') {
+    const val = getCategoryValue(catA, scale);
+    const symWord = catA.iconCount === 1 ? 'symbol' : 'symbols';
+    return {
+      kind: 'read',
+      prompt:
+        dataset.id === 'books'
+          ? `How many books did ${catA.label} read?`
+          : `How many ${dataset.unitWord} are shown for ${catA.label}?`,
+      targetIds: [catA.id],
+      answer: val,
+      iconCountAnswer: catA.iconCount,
+      explanation: `${catA.label} has ${catA.iconCount} ${symWord} × ${scale} = ${val} ${dataset.unitWord}.`,
+    };
+  }
+
+  if (kind === 'compare') {
+    let safeB =
+      catBIdx === undefined ? (safeA + 1) % count : ((Math.trunc(catBIdx) % count) + count) % count;
+    if (safeB === safeA && count > 1) {
+      safeB = (safeA + 1) % count;
+    }
+    const catB = cats[safeB];
+    const [high, low] = catA.iconCount >= catB.iconCount ? [catA, catB] : [catB, catA];
+    const highVal = getCategoryValue(high, scale);
+    const lowVal = getCategoryValue(low, scale);
+    const diffIcons = high.iconCount - low.iconCount;
+    const answer = highVal - lowVal;
+
+    const prompt =
+      dataset.id === 'books'
+        ? `How many more books did ${high.label} read than ${low.label}?`
+        : dataset.id === 'trips'
+          ? `How many more ${dataset.unitWord} went to ${high.label} than ${low.label}?`
+          : `How many more ${dataset.unitWord} chose ${high.label} than ${low.label}?`;
+
+    return {
+      kind: 'compare',
+      prompt,
+      targetIds: [high.id, low.id],
+      answer,
+      iconCountAnswer: diffIcons,
+      wrongOpAdd: highVal + lowVal,
+      explanation: `${high.label} (${high.iconCount} × ${scale} = ${highVal}) − ${low.label} (${low.iconCount} × ${scale} = ${lowVal}) = ${answer} more ${dataset.unitWord}.`,
+    };
+  }
+
+  // kind === 'total'
+  if (catBIdx !== undefined && count > 1) {
+    const safeB = ((Math.trunc(catBIdx) % count) + count) % count;
+    if (safeB !== safeA) {
+      const catB = cats[safeB];
+      const valA = getCategoryValue(catA, scale);
+      const valB = getCategoryValue(catB, scale);
+      const iconSum = catA.iconCount + catB.iconCount;
+      const answer = iconSum * scale;
+      const prompt =
+        dataset.id === 'books'
+          ? `How many books did ${catA.label} and ${catB.label} read altogether?`
+          : `How many ${dataset.unitWord} are in ${catA.label} and ${catB.label} altogether?`;
+
+      return {
+        kind: 'total',
+        prompt,
+        targetIds: [catA.id, catB.id],
+        answer,
+        iconCountAnswer: iconSum,
+        wrongOpSub: Math.abs(valA - valB),
+        explanation: `${catA.label} (${valA}) + ${catB.label} (${valB}) = ${answer} ${dataset.unitWord} altogether (${iconSum} × ${scale} = ${answer}).`,
+      };
+    }
+  }
+
+  const iconSum = getCategoryIconSum(dataset);
+  const answer = iconSum * scale;
+  return {
+    kind: 'total',
+    prompt: `How many ${dataset.unitWord} are there in all across the graph?`,
+    targetIds: cats.map((c) => c.id),
+    answer,
+    iconCountAnswer: iconSum,
+    explanation: `Add all categories: ${cats.map((c) => c.iconCount).join(' + ')} = ${iconSum} symbols, then ${iconSum} × ${scale} = ${answer} ${dataset.unitWord}.`,
+  };
+}
+
+export interface ScaledGraphFeedback {
+  ok: boolean;
+  kind: 'correct' | 'unscaled-count' | 'wrong-op-add' | 'wrong-op-sub' | 'invalid' | 'wrong';
+  message: string;
+}
+
+export function getScaledGraphFeedback(
+  userAnswer: string,
+  q: GraphQuestion,
+  scale: GraphScale
+): ScaledGraphFeedback {
+  const trimmed = userAnswer.trim();
+  if (!trimmed || !/^-?\d+$/.test(trimmed)) {
+    return {
+      ok: false,
+      kind: 'invalid',
+      message: 'Enter a whole number to check your answer.',
+    };
+  }
+
+  const parsed = Number.parseInt(trimmed, 10);
+
+  if (parsed === q.answer) {
+    return {
+      ok: true,
+      kind: 'correct',
+      message: `Spot on! ${q.explanation}`,
+    };
+  }
+
+  if (parsed === q.iconCountAnswer) {
+    return {
+      ok: false,
+      kind: 'unscaled-count',
+      message: `Watch the scale key! ${parsed} is the count of symbols or grid steps, not the scaled total. Each symbol or gridline is worth ${scale}, so multiply ${parsed} × ${scale}.`,
+    };
+  }
+
+  if (q.kind === 'compare' && q.wrongOpAdd !== undefined && parsed === q.wrongOpAdd) {
+    return {
+      ok: false,
+      kind: 'wrong-op-add',
+      message:
+        'You added the two categories together! "How many more" asks for the difference — subtract the smaller value from the larger value.',
+    };
+  }
+
+  if (q.kind === 'total' && q.wrongOpSub !== undefined && parsed === q.wrongOpSub) {
+    return {
+      ok: false,
+      kind: 'wrong-op-sub',
+      message:
+        'You subtracted instead of adding! "Altogether" means combine the categories by adding them together.',
+    };
+  }
+
+  return {
+    ok: false,
+    kind: 'wrong',
+    message: `Not quite (${parsed}). Check the scale key (×${scale}), recount the highlighted categories, and try again.`,
+  };
+}
+
+export interface GraphDemoStep {
+  stepNumber: number;
+  title: string;
+  narration: string;
+  focusKey: boolean;
+  focusIds: string[];
+  showMultiply: boolean;
+  showAnswer: boolean;
+  formulaText: string;
+}
+
+export function buildGraphDemoSteps(
+  dataset: ScaledGraphDataset,
+  q: GraphQuestion
+): GraphDemoStep[] {
+  const scale = dataset.scale;
+  const targets = dataset.categories.filter((c) => q.targetIds.includes(c.id));
+  const targetNames = targets.map((c) => c.label).join(' and ');
+
+  const keyFormula = `Key: 1 symbol = ${scale} ${dataset.unitWord}`;
+
+  let countNarration = '';
+  let countFormula = '';
+  let multiplyNarration = '';
+  let multiplyFormula = '';
+
+  if (q.kind === 'read' && targets[0]) {
+    const cat = targets[0];
+    countNarration = `Count the symbols (or follow the bar to the gridlines) for ${cat.label}: there are ${cat.iconCount}.`;
+    countFormula = `${cat.label} = ${cat.iconCount} ${cat.iconCount === 1 ? 'symbol' : 'symbols'}`;
+    multiplyNarration = `Each symbol represents ${scale} ${dataset.unitWord}, so multiply ${cat.iconCount} × ${scale}.`;
+    multiplyFormula = `${cat.iconCount} × ${scale} = ${q.answer}`;
+  } else if (q.kind === 'compare' && targets.length >= 2) {
+    const [high, low] =
+      targets[0].iconCount >= targets[1].iconCount
+        ? [targets[0], targets[1]]
+        : [targets[1], targets[0]];
+    const highVal = getCategoryValue(high, scale);
+    const lowVal = getCategoryValue(low, scale);
+    countNarration = `Count both categories: ${high.label} has ${high.iconCount} symbols and ${low.label} has ${low.iconCount} symbols. That is ${q.iconCountAnswer} more symbols.`;
+    countFormula = `${high.iconCount} − ${low.iconCount} = ${q.iconCountAnswer} more symbols`;
+    multiplyNarration = `Multiply by the scale (${scale}): ${high.label} is ${highVal} and ${low.label} is ${lowVal}. Or multiply ${q.iconCountAnswer} × ${scale}.`;
+    multiplyFormula = `${highVal} − ${lowVal} = ${q.iconCountAnswer} × ${scale} = ${q.answer}`;
+  } else {
+    const countsList = targets.map((c) => `${c.label} (${c.iconCount})`).join(', ');
+    const sumExpr = targets.map((c) => c.iconCount).join(' + ');
+    countNarration = `Count the symbols for ${targets.length === dataset.categories.length ? 'every category' : targetNames}: ${countsList}. Add them: ${sumExpr} = ${q.iconCountAnswer}.`;
+    countFormula = `${sumExpr} = ${q.iconCountAnswer} symbols`;
+    multiplyNarration = `Each symbol is worth ${scale} ${dataset.unitWord}, so multiply the total symbols by ${scale}: ${q.iconCountAnswer} × ${scale}.`;
+    multiplyFormula = `${q.iconCountAnswer} × ${scale} = ${q.answer}`;
+  }
+
+  return [
+    {
+      stepNumber: 1,
+      title: 'Read the Scale Key',
+      narration: `Always check the key first! Each symbol (or one grid step on the bar graph) equals ${scale} ${dataset.unitWord}.`,
+      focusKey: true,
+      focusIds: [],
+      showMultiply: false,
+      showAnswer: false,
+      formulaText: keyFormula,
+    },
+    {
+      stepNumber: 2,
+      title: 'Count Symbols or Read Gridlines',
+      narration: countNarration,
+      focusKey: false,
+      focusIds: q.targetIds,
+      showMultiply: false,
+      showAnswer: false,
+      formulaText: countFormula,
+    },
+    {
+      stepNumber: 3,
+      title: 'Multiply by the Scale',
+      narration: multiplyNarration,
+      focusKey: true,
+      focusIds: q.targetIds,
+      showMultiply: true,
+      showAnswer: false,
+      formulaText: multiplyFormula,
+    },
+    {
+      stepNumber: 4,
+      title: 'Answer the Question',
+      narration: q.explanation,
+      focusKey: false,
+      focusIds: q.targetIds,
+      showMultiply: true,
+      showAnswer: true,
+      formulaText: `Answer: ${q.answer} ${dataset.unitWord}`,
+    },
+  ];
+}
+
+export interface CuratedGraphDemo {
+  id: string;
+  label: string;
+  datasetId: string;
+  scale: GraphScale;
+  graphType: GraphViewMode;
+  kind: GraphQuestionKind;
+  catAIdx: number;
+  catBIdx?: number;
+}
+
+export const CURATED_GRAPH_DEMOS: readonly CuratedGraphDemo[] = [
+  {
+    id: 'demo-fruit-read',
+    label: 'Fruit (×5 Read)',
+    datasetId: 'fruit',
+    scale: 5,
+    graphType: 'picture',
+    kind: 'read',
+    catAIdx: 2, // Grapes (7 × 5 = 35)
+  },
+  {
+    id: 'demo-pets-compare',
+    label: 'Pets (×2 Compare)',
+    datasetId: 'pets',
+    scale: 2,
+    graphType: 'bar',
+    kind: 'compare',
+    catAIdx: 0, // Dogs (7)
+    catBIdx: 3, // Birds (2)
+  },
+  {
+    id: 'demo-books-total',
+    label: 'Books (×5 Total)',
+    datasetId: 'books',
+    scale: 5,
+    graphType: 'picture',
+    kind: 'total',
+    catAIdx: 0, // Maya (5)
+    catBIdx: 1, // Leo (8)
+  },
+  {
+    id: 'demo-trips-compare',
+    label: 'Trips (×10 Compare)',
+    datasetId: 'trips',
+    scale: 10,
+    graphType: 'bar',
+    kind: 'compare',
+    catAIdx: 3, // Park (7)
+    catBIdx: 2, // Farm (3)
+  },
+] as const;
+
+export interface ScaledGraphSprintItem {
+  dataset: ScaledGraphDataset;
+  graphType: GraphViewMode;
+  question: GraphQuestion;
+}
+
+export function generateScaledGraphSprintItem(
+  rng: () => number = Math.random
+): ScaledGraphSprintItem {
+  const datasetTemplate =
+    SCALED_GRAPH_DATASETS[Math.floor(rng() * SCALED_GRAPH_DATASETS.length) % SCALED_GRAPH_DATASETS.length];
+  const scale = GRAPH_SCALES[Math.floor(rng() * GRAPH_SCALES.length) % GRAPH_SCALES.length];
+  const graphType: GraphViewMode = rng() < 0.5 ? 'picture' : 'bar';
+  const kinds: readonly GraphQuestionKind[] = ['read', 'compare', 'total'];
+  const kind = kinds[Math.floor(rng() * kinds.length) % kinds.length];
+
+  const categories = datasetTemplate.categories.map((cat) => ({
+    ...cat,
+    iconCount: Math.min(8, Math.max(1, Math.floor(rng() * 8) + 1)),
+  }));
+
+  // Ensure at least two categories differ so compare questions are meaningful
+  if (categories.length >= 2 && categories.every((c) => c.iconCount === categories[0].iconCount)) {
+    categories[0].iconCount = categories[0].iconCount < 8 ? categories[0].iconCount + 1 : categories[0].iconCount - 1;
+  }
+
+  const dataset: ScaledGraphDataset = {
+    ...datasetTemplate,
+    scale,
+    categories,
+  };
+
+  const count = categories.length;
+  const catAIdx = Math.floor(rng() * count) % count;
+
+  if (kind === 'read') {
+    return {
+      dataset,
+      graphType,
+      question: buildGraphQuestion(dataset, 'read', catAIdx),
+    };
+  }
+
+  if (kind === 'compare') {
+    let catBIdx = Math.floor(rng() * count) % count;
+    if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
+    // Try to avoid a 0 difference when possible
+    if (categories[catAIdx].iconCount === categories[catBIdx].iconCount) {
+      const diffIdx = categories.findIndex((c) => c.iconCount !== categories[catAIdx].iconCount);
+      if (diffIdx >= 0) catBIdx = diffIdx;
+    }
+    return {
+      dataset,
+      graphType,
+      question: buildGraphQuestion(dataset, 'compare', catAIdx, catBIdx),
+    };
+  }
+
+  // total: mix 2-category totals and full-graph totals
+  const useTwoCats = rng() < 0.7;
+  if (useTwoCats) {
+    let catBIdx = Math.floor(rng() * count) % count;
+    if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
+    return {
+      dataset,
+      graphType,
+      question: buildGraphQuestion(dataset, 'total', catAIdx, catBIdx),
+    };
+  }
+
+  return {
+    dataset,
+    graphType,
+    question: buildGraphQuestion(dataset, 'total', catAIdx),
+  };
+}
