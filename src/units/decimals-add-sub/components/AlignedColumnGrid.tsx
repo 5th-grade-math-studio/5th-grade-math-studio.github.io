@@ -166,7 +166,7 @@ export function AlignedColumnGrid({
                       ? 'border-emerald-600 bg-emerald-200 text-emerald-950 animate-step-pop'
                       : activePlace === col.place
                         ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700 ring-2 ring-emerald-200'
-                        : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+                        : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
                   }`}
                 >
                   {shown ? col.resultDigit : '?'}

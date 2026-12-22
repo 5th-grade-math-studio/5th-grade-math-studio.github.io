@@ -105,7 +105,7 @@ export function DecimalBoxBoard({
                         ? 'role-emerald animate-step-pop shadow-xs'
                         : isActive && activePhase === 'divide'
                           ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700 ring-2 ring-emerald-300/70'
-                          : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+                          : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
                     } ${interactive ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                   >
                     {vis.showQuotient ? box.quotientDigit : '?'}
@@ -168,12 +168,12 @@ export function DecimalBoxBoard({
                         type="button"
                         disabled={!interactive}
                         onClick={() => onToggleCell?.(idx, 'product')}
-                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border text-sm font-extrabold transition sm:h-10 sm:text-lg ${
+                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:h-10 sm:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop border-rose-300'
                             : isActive && activePhase === 'multiply'
-                              ? 'border-2 border-rose-400 bg-rose-50/70 text-rose-700 ring-2 ring-rose-200'
-                              : 'border-transparent text-slate-400'
+                              ? 'border-rose-400 bg-rose-50/70 text-rose-700 ring-2 ring-rose-200'
+                              : 'border-dashed border-rose-300/80 bg-rose-50/35 text-rose-700/80'
                         }`}
                       >
                         {vis.showProduct ? `−${box.product}` : '− ?'}
@@ -190,7 +190,7 @@ export function DecimalBoxBoard({
                           ? 'role-indigo animate-step-pop'
                           : isActive && activePhase === 'subtract'
                             ? 'border-indigo-400 bg-indigo-50/70 text-indigo-700 ring-2 ring-indigo-200'
-                            : 'border-dashed border-slate-200 bg-slate-50 text-slate-400'
+                            : 'border-dashed border-indigo-300/80 bg-indigo-50/35 text-indigo-700/80'
                       }`}
                     >
                       {vis.showRemainder ? box.remainder : '?'}

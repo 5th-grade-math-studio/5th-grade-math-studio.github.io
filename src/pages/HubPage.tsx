@@ -44,7 +44,7 @@ interface StudioCardDef {
   accentBox: string;
   primaryBtn: string;
   icon: typeof Box;
-  tag?: string;
+  standardTag: string;
 }
 
 interface CurriculumUnitDef {
@@ -68,7 +68,7 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     studios: [
       {
         title: 'Volume & Composite Prisms',
-        tag: 'New',
+        standardTag: '5.MD.C',
         desc: 'Interactive 3D isometric unit cubes, layer slicing (B × h), and splitting composite figures into Prism A + B.',
         path: '/unit-1/volume',
         primaryMode: 'explore',
@@ -84,16 +84,16 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     emoji: '🥪',
     title: 'Fractions as Quotients & Multiplication',
     summary: 'Connecting division to fractions and solving whole-number division problems with fractional answers.',
-    badgeCls: 'bg-amber-600 text-white',
+    badgeCls: 'bg-amber-700 text-white',
     studios: [
       {
         title: 'Fractions as Division & Whole × Fraction',
-        tag: 'New',
+        standardTag: '5.NF.B.3–4',
         desc: 'Fair-share sandwich bars (a ÷ b = a/b) with mixed-number regrouping and whole × fraction bar copies.',
         path: '/unit-2/fractions-division',
         primaryMode: 'explore',
         accentBox: 'border-amber-300 bg-amber-50 text-amber-800',
-        primaryBtn: 'bg-amber-600 hover:bg-amber-700',
+        primaryBtn: 'bg-amber-700 hover:bg-amber-800',
         icon: Sandwich,
       },
     ],
@@ -108,7 +108,7 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     studios: [
       {
         title: 'Multiply & Divide Fractions',
-        tag: 'New',
+        standardTag: '5.NF.B.4–7',
         desc: 'Fractional area overlap grids, scaling intuition (< 1, = 1, > 1), and unit-fraction division bar models.',
         path: '/unit-3/fraction-ops',
         primaryMode: 'explore',
@@ -128,21 +128,22 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     studios: [
       {
         title: 'Multi-Digit Multiplication',
-        tag: 'New',
+        standardTag: '5.NBT.B.5',
         desc: 'Side-by-side Area Model partial products and Standard Algorithm with carries and zero placeholders.',
         path: '/unit-4/multiply',
-        primaryMode: 'guided',
+        primaryMode: 'explore',
         accentBox: 'border-teal-300 bg-teal-50 text-teal-800',
         primaryBtn: 'bg-teal-700 hover:bg-teal-800',
         icon: X,
       },
       {
         title: 'Box Division Studio',
+        standardTag: '5.NBT.B.6',
         desc: '3-digit and 4-digit place-value area model with clickable Easy Multiples and multiplication check.',
         path: '/division',
-        primaryMode: 'guided',
+        primaryMode: 'explore',
         accentBox: 'border-amber-300 bg-amber-50 text-amber-800',
-        primaryBtn: 'bg-teal-700 hover:bg-teal-800',
+        primaryBtn: 'bg-amber-700 hover:bg-amber-800',
         icon: Grid2x2,
       },
     ],
@@ -157,6 +158,7 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     studios: [
       {
         title: 'Place Value, Compare & Round',
+        standardTag: '5.NBT.A',
         desc: 'Hundreds–Thousandths chart with ×10/÷10 digit shifts, Base-10 blocks, length-trap grid, and rounding line.',
         path: '/decimals/place-value',
         primaryMode: 'explore',
@@ -166,9 +168,10 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
       },
       {
         title: 'Add & Subtract Decimals',
+        standardTag: '5.NBT.B.7',
         desc: 'Decimal-aligned column grids with animated carrying, borrowing across zeros, and 10×10 hundredths grids.',
         path: '/decimals/add-subtract',
-        primaryMode: 'guided',
+        primaryMode: 'explore',
         accentBox: 'border-emerald-300 bg-emerald-50 text-emerald-800',
         primaryBtn: 'bg-emerald-700 hover:bg-emerald-800',
         icon: Plus,
@@ -186,7 +189,7 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     studios: [
       {
         title: 'Add & Subtract Unlike Fractions',
-        tag: 'New',
+        standardTag: '5.NF.A.1–2',
         desc: 'Interactive Equivalent-Denominator Bar Splitter, mixed-number regrouping, and 5.NF.A.2 word problems.',
         path: '/unit-6/unlike-fractions',
         primaryMode: 'explore',
@@ -196,27 +199,30 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
       },
       {
         title: 'Powers of 10 & Exponents',
+        standardTag: '5.NBT.A.2',
         desc: 'Interactive exponent expansion (10¹–10⁴), exact decimal shifts, and a visual metric conversion ladder.',
         path: '/unit-6/powers-of-10',
         primaryMode: 'explore',
         accentBox: 'border-amber-300 bg-amber-50 text-amber-800',
-        primaryBtn: 'bg-amber-600 hover:bg-amber-700',
+        primaryBtn: 'bg-amber-700 hover:bg-amber-800',
         icon: Zap,
       },
       {
         title: 'Multiply Decimals',
+        standardTag: '5.NBT.B.7',
         desc: '10×10 overlap area grids (0.4 × 0.6) plus color-coded multi-digit box area models.',
         path: '/decimals/multiply',
         primaryMode: 'explore',
-        accentBox: 'border-orange-300 bg-orange-50 text-orange-800',
-        primaryBtn: 'bg-orange-600 hover:bg-orange-700',
+        accentBox: 'border-teal-300 bg-teal-50 text-teal-800',
+        primaryBtn: 'bg-teal-700 hover:bg-teal-800',
         icon: X,
       },
       {
         title: 'Divide Decimals',
+        standardTag: '5.NBT.B.7',
         desc: 'Decimal Box Division with floating decimal points, ×10/×100 divisor shifting, and equal-sharing grids.',
         path: '/decimals/divide',
-        primaryMode: 'guided',
+        primaryMode: 'explore',
         accentBox: 'border-rose-300 bg-rose-50 text-rose-800',
         primaryBtn: 'bg-rose-700 hover:bg-rose-800',
         icon: Slash,
@@ -233,7 +239,7 @@ const CURRICULUM_UNITS: CurriculumUnitDef[] = [
     studios: [
       {
         title: 'Coordinate Plane & 2D Patterns',
-        tag: 'New',
+        standardTag: '5.G.A / 5.OA.B',
         desc: 'Interactive first-quadrant grid, tap-to-plot (x, y), missing-vertex 2D shape puzzles, and rule tables.',
         path: '/unit-7/coordinate-plane',
         primaryMode: 'explore',
@@ -265,7 +271,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
       {/* Hero Banner */}
       <section className="studio-card mb-4 rounded-3xl p-4 sm:mb-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="max-w-2xl">
+          <div className="min-w-0 flex-1 max-w-2xl">
             <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:mb-2 sm:px-3 sm:py-1 sm:text-xs">
               <ShieldCheck className="h-3.5 w-3.5" />
               Zero Student Data Saved · All 7 Units Active
@@ -304,7 +310,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
             </div>
           </div>
 
-          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:shrink-0 sm:flex-wrap sm:gap-2">
+          <div className="no-scrollbar flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 md:max-w-[19rem] md:justify-end">
             {[
               { label: 'Whole', cls: 'role-slate' },
               { label: 'Tenths / Divisor', cls: 'role-amber' },
@@ -372,11 +378,9 @@ export function HubPage({ onNavigate }: HubPageProps) {
                           <h3 className="text-base font-black leading-snug text-[var(--ink)] sm:text-lg">
                             {studio.title}
                           </h3>
-                          {studio.tag && (
-                            <span className="role-indigo rounded-full border px-2 py-0.5 text-[10px] font-extrabold">
-                              {studio.tag}
-                            </span>
-                          )}
+                          <span className="role-slate inline-block whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold">
+                            {studio.standardTag}
+                          </span>
                         </div>
                         <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
                           {studio.desc}
@@ -384,7 +388,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
                       </div>
                     </div>
 
-                    <div className={`grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center ${isSingle ? 'lg:flex-nowrap' : ''}`}>
+                    <div className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${isSingle ? 'lg:flex lg:shrink-0 lg:items-center' : ''}`}>
                       {MODE_BUTTONS.map((m) => {
                         const ModeIcon = m.icon;
                         const isPrimary = m.id === studio.primaryMode;
@@ -427,7 +431,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
             playSound('click');
             setApprovalOpen(true);
           }}
-          className="shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100"
+          className="inline-flex min-h-[38px] shrink-0 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100"
         >
           For Teachers &amp; School IT
         </button>

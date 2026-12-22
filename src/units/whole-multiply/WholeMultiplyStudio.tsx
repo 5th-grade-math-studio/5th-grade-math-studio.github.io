@@ -21,6 +21,13 @@ import { WholeAreaModelBoard } from './components/WholeAreaModelBoard.tsx';
 import { buildWholeMultiplyWorksheet } from './worksheet.ts';
 
 type ViewMode = 'both' | 'area' | 'standard';
+type SpeedKey = 'slow' | 'normal' | 'fast';
+
+const SPEED_MS: Record<SpeedKey, number> = {
+  slow: 2300,
+  normal: 1500,
+  fast: 850,
+};
 
 const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Row Factor', swatchClass: 'role-slate' },
@@ -60,10 +67,13 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const sol = useMemo(() => solveWholeMultiply(a, b), [a, b]);
 
   // Explore
-  const [revealedCells, setRevealedCells] = useState<Set<number>>(new Set([0, 1, 2, 3]));
+  const [revealedCells, setRevealedCells] = useState<Set<number>>(
+    () => new Set(sol.cells.map((_, i) => i))
+  );
   // Demo step: 0 = setup, 1 = ones row, 2 = tens row, 3 = sum
   const [demoStep, setDemoStep] = useState(0);
   const [demoPlaying, setDemoPlaying] = useState(false);
+  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
 
   useEffect(() => {
     if (mode !== 'demo' || !demoPlaying) return;
@@ -77,9 +87,35 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         playSound(next === 3 ? 'complete' : 'step');
         return next;
       });
-    }, 1500);
+    }, SPEED_MS[demoSpeed]);
     return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStep, playSound]);
+  }, [mode, demoPlaying, demoStep, demoSpeed, playSound]);
+
+  useEffect(() => {
+    if (mode !== 'demo') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setDemoPlaying(false);
+        setDemoStep((p) => {
+          const next = Math.min(3, p + 1);
+          if (next !== p) playSound(next === 3 ? 'complete' : 'step');
+          return next;
+        });
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setDemoPlaying(false);
+        setDemoStep((p) => {
+          const next = Math.max(0, p - 1);
+          if (next !== p) playSound('click');
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, playSound]);
   // Guided step: 0 = onesRow, 1 = tensRow, 2 = total
   const [gStep, setGStep] = useState(0);
   const [gInput, setGInput] = useState('');
@@ -96,12 +132,13 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
       setDraftErr(check.error ?? 'Check your numbers.');
       return;
     }
+    const nextSol = solveWholeMultiply(check.a, check.b);
     setA(check.a);
     setB(check.b);
     setDraftA(String(check.a));
     setDraftB(String(check.b));
     setDraftErr(null);
-    setRevealedCells(new Set());
+    setRevealedCells(mode === 'explore' ? new Set(nextSol.cells.map((_, i) => i)) : new Set());
     setDemoPlaying(false);
     setDemoStep(0);
     setGStep(0);
@@ -205,6 +242,47 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const activeFeedbackText =
     mode === 'guided' || mode === 'sprint' ? (gFeedback?.text ?? null) : null;
 
+  const demoRevealedCells = useMemo(() => {
+    const s = new Set<number>();
+    if (sol.rowParts.length === 2) {
+      sol.cells.forEach((cell, idx) => {
+        if ((cell.rowIdx === 1 && demoStep >= 1) || (cell.rowIdx === 0 && demoStep >= 2)) {
+          s.add(idx);
+        }
+      });
+    } else if (demoStep >= 2) {
+      sol.cells.forEach((_, idx) => s.add(idx));
+    }
+    return s;
+  }, [sol, demoStep]);
+
+  const demoActiveRowIdx = useMemo(() => {
+    if (demoStep === 1) return sol.rowParts.length === 2 ? 1 : null;
+    if (demoStep === 2) return 0;
+    return null;
+  }, [sol.rowParts.length, demoStep]);
+
+  const guidedRevealedCells = useMemo(() => {
+    const s = new Set<number>();
+    if (sol.rowParts.length === 2) {
+      sol.cells.forEach((cell, idx) => {
+        if ((cell.rowIdx === 1 && (gStep >= 1 || gSolved)) || (cell.rowIdx === 0 && (gStep >= 2 || gSolved))) {
+          s.add(idx);
+        }
+      });
+    } else if (gStep >= 2 || gSolved) {
+      sol.cells.forEach((_, idx) => s.add(idx));
+    }
+    return s;
+  }, [sol, gStep, gSolved]);
+
+  const guidedActiveRowIdx = useMemo(() => {
+    if (gSolved) return null;
+    if (gStep === 0) return sol.rowParts.length === 2 ? 1 : null;
+    if (gStep === 1) return 0;
+    return null;
+  }, [sol.rowParts.length, gStep, gSolved]);
+
   const activeSpeechText = activeFeedbackText ?? demoNarration ?? guidedPrompt ?? exploreSummary;
 
   useEffect(() => {
@@ -224,12 +302,16 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         mode={mode}
         onChange={(m) => {
           setMode(m);
+          setDemoPlaying(false);
           setDemoStep(0);
           setGStep(0);
           setGInput('');
           setGFeedback(null);
           setGSolved(false);
           setSprintRevealed(false);
+          if (m === 'explore' && revealedCells.size === 0) {
+            setRevealedCells(new Set(sol.cells.map((_, i) => i)));
+          }
           updateParams({ mode: m });
         }}
         colorKey={COLOR_KEY}
@@ -262,7 +344,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                 key={p.label}
                 type="button"
                 onClick={() => applyCustom(p.a, p.b)}
-                className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
+                className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
                   a === p.a && b === p.b ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -276,10 +358,10 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           {mode !== 'sprint' ? (
             <div className="flex items-center gap-1.5">
-              <input type="text" inputMode="numeric" value={draftA} onChange={(e) => setDraftA(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="First factor" className="tabular-nums h-10 w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black sm:h-9" />
+              <input type="text" inputMode="numeric" value={draftA} onChange={(e) => setDraftA(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="First factor" className="tabular-nums h-[38px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
               <span className="font-black text-[var(--ink-soft)]">×</span>
-              <input type="text" inputMode="numeric" value={draftB} onChange={(e) => setDraftB(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="Second factor" className="tabular-nums h-10 w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black sm:h-9" />
-              <button type="button" onClick={() => applyCustom(draftA, draftB)} className="min-h-[40px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white sm:min-h-[36px]">Load</button>
+              <input type="text" inputMode="numeric" value={draftB} onChange={(e) => setDraftB(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="Second factor" className="tabular-nums h-[38px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
+              <button type="button" onClick={() => applyCustom(draftA, draftB)} className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800">Load</button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
@@ -293,7 +375,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                       const n = generateRandomWholeMultiply(k);
                       applyCustom(n.a, n.b);
                     }}
-                    className={`min-h-[34px] rounded-lg px-2.5 py-1 sm:min-h-0 ${sprintFilter === k ? 'bg-white shadow-xs' : 'text-[var(--ink-soft)]'}`}
+                    className={`min-h-[38px] rounded-lg px-2.5 py-1 ${sprintFilter === k ? 'bg-white shadow-xs' : 'text-[var(--ink-soft)]'}`}
                   >
                     {k} Digit
                   </button>
@@ -316,7 +398,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                   key={v.id}
                   type="button"
                   onClick={() => setView(v.id)}
-                  className={`min-h-[34px] rounded-lg px-2.5 py-1 sm:min-h-0 ${view === v.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'}`}
+                  className={`min-h-[38px] rounded-lg px-2.5 py-1 ${view === v.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'}`}
                 >
                   {v.label}
                 </button>
@@ -365,14 +447,29 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         {/* Demo */}
         {mode === 'demo' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
-              <div className="flex gap-1.5">
-                <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-                <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.min(3, p + 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold">{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
-                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); playSound('click'); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink)] disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+                <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => { const n = Math.min(3, p + 1); playSound(n === 3 ? 'complete' : 'step'); return n; }); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'}`}>{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
+                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); playSound('click'); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Reset</button>
               </div>
-              <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 3</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
+                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setDemoSpeed(s)}
+                      className={`min-h-[34px] rounded-md px-2 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 3</span>
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">Keys: ← →</span>
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
@@ -383,7 +480,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
             <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_310px]' : ''}`}>
               {(view === 'both' || view === 'area') && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
-                  <WholeAreaModelBoard solution={sol} revealedCells={new Set()} revealAll={demoStep >= 3} />
+                  <WholeAreaModelBoard solution={sol} revealedCells={demoRevealedCells} revealAll={demoStep >= 3} activeRowIdx={demoActiveRowIdx} />
                 </div>
               )}
               {(view === 'both' || view === 'standard') && (
@@ -399,7 +496,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
             <div className={`grid gap-4 ${mode === 'guided' && view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_310px]' : ''}`}>
               {mode === 'guided' && (view === 'both' || view === 'area') && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
-                  <WholeAreaModelBoard solution={sol} revealedCells={new Set()} revealAll={gSolved} />
+                  <WholeAreaModelBoard solution={sol} revealedCells={guidedRevealedCells} revealAll={gSolved} activeRowIdx={guidedActiveRowIdx} />
                 </div>
               )}
               <StandardAlgorithmCard

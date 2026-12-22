@@ -342,7 +342,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                       resetRunner();
                       syncUrl(item.id, count, seed, false);
                     }}
-                    className={`min-h-[36px] rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
+                    className={`min-h-[38px] rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
                       topic === item.id
                         ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-teal-50'
@@ -360,7 +360,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                   2. Problem Count
                 </div>
-                <div className="inline-flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
+                <div className="inline-flex flex-wrap gap-0.5 rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
                   {([3, 4, 5] as const).map((n) => (
                     <button
                       key={n}
@@ -371,7 +371,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                         resetRunner();
                         syncUrl(topic, n, seed, false);
                       }}
-                      className={`min-h-[34px] rounded-lg px-3.5 py-1 ${
+                      className={`min-h-[38px] rounded-lg px-2.5 py-1 sm:px-3.5 ${
                         count === n ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -487,7 +487,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                       setHintOpen(false);
                       setFeedback(null);
                     }}
-                    className={`tabular-nums flex h-9 w-9 items-center justify-center rounded-xl border-2 text-xs font-black transition ${
+                    className={`tabular-nums flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border-2 text-xs font-black transition ${
                       isDone
                         ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
                         : isCurrent
@@ -535,14 +535,14 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
 
                 <div className="mt-5">
                   {activeQ.inputKind === 'choice' && activeQ.choices ? (
-                    <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+                    <div className="grid grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-3">
                       {activeQ.choices.map((choice) => (
                         <button
                           key={choice}
                           type="button"
                           disabled={activeSolved}
                           onClick={() => submitAnswer(choice)}
-                          className="min-h-[48px] rounded-2xl border-2 border-teal-600 bg-white px-2 text-sm font-extrabold text-teal-950 transition hover:bg-teal-50 disabled:opacity-50"
+                          className="min-h-[48px] rounded-2xl border-2 border-teal-600 bg-white px-3 py-2 text-sm font-extrabold text-teal-950 transition hover:bg-teal-50 disabled:opacity-50"
                         >
                           {choice}
                         </button>

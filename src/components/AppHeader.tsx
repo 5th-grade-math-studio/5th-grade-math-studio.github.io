@@ -66,7 +66,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
                 onBack();
               }}
               aria-label="Back to Math Studio Hub"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50 hover:text-teal-800"
+              className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50 hover:text-teal-800"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -118,7 +118,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             }}
             aria-pressed={classDisplay}
             aria-label={classDisplay ? 'Class Display Mode On — click to turn off' : 'Class Display Mode Off — click to enlarge for projector'}
-            className={`inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
+            className={`inline-flex h-[38px] w-[38px] items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:min-h-[38px] md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
               classDisplay
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -133,7 +133,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             onClick={toggleSound}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Muted — click to enable'}
-            className={`inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
+            className={`inline-flex h-[38px] w-[38px] items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:min-h-[38px] md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
               soundEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-soft)] hover:border-slate-300 hover:bg-slate-50'
@@ -159,7 +159,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
                 ? 'Read Aloud On — click to turn off'
                 : 'Read Aloud Off — click to read prompts and feedback aloud'
             }
-            className={`inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
+            className={`inline-flex h-[38px] w-[38px] items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:min-h-[38px] md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
               readAloudEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -177,7 +177,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             }}
             aria-pressed={keypadOpen}
             aria-label="Toggle on-screen keypad"
-            className={`inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
+            className={`inline-flex h-[38px] w-[38px] items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:min-h-[38px] md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
               keypadOpen
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400 hover:bg-indigo-50/70'
@@ -191,7 +191,7 @@ export function AppHeader({ title, subtitle, showBack, onBack, shareUrl }: AppHe
             type="button"
             onClick={() => void handleCopyLink()}
             aria-label="Copy stateless link to this lesson"
-            className={`inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
+            className={`inline-flex h-[38px] w-[38px] items-center justify-center gap-1.5 rounded-full border text-xs font-bold transition md:h-auto md:min-h-[38px] md:w-auto md:px-2.5 md:py-1.5 lg:px-3 ${
               copied
                 ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'

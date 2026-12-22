@@ -31,7 +31,7 @@ export function ModeSwitcher({ mode, onChange, colorKey, labels, onPrintWorkshee
       <div
         role="tablist"
         aria-label="Studio learning modes"
-        className="grid w-full shrink-0 grid-cols-4 gap-1 rounded-2xl border-[1.5px] border-[var(--border-warm)] bg-white p-1 shadow-xs sm:flex sm:w-auto lg:flex-nowrap"
+        className="grid w-full min-w-0 shrink-0 grid-cols-4 gap-1 rounded-2xl border-[1.5px] border-[var(--border-warm)] bg-white p-1 shadow-xs sm:flex sm:w-auto lg:flex-nowrap"
       >
         {DEFAULT_MODES.map((m) => {
           const Icon = m.icon;
@@ -83,7 +83,7 @@ export function ModeSwitcher({ mode, onChange, colorKey, labels, onPrintWorkshee
                 playSound('click');
                 onPrintWorksheet();
               }}
-              className="no-print inline-flex shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70 hover:text-teal-900"
+              className="no-print inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70 hover:text-teal-900"
             >
               <Printer className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
               <span>Print Worksheet</span>

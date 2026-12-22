@@ -228,7 +228,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
           onKeyDown={(e) => e.key === 'Enter' && handleCheck(isSprint)}
           placeholder="top"
           aria-label="Numerator"
-          className="tabular-nums h-11 w-16 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
+          className={`tabular-nums h-11 w-16 rounded-xl border-2 bg-white text-center text-lg font-black ${
+            activeField === 'num' ? 'border-teal-700 ring-2 ring-teal-600/20' : 'border-teal-600/60'
+          }`}
         />
         <div className="my-1 h-[3px] w-16 rounded-full bg-slate-800" />
         <input
@@ -240,7 +242,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
           onKeyDown={(e) => e.key === 'Enter' && handleCheck(isSprint)}
           placeholder="bot"
           aria-label="Denominator"
-          className="tabular-nums h-11 w-16 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
+          className={`tabular-nums h-11 w-16 rounded-xl border-2 bg-white text-center text-lg font-black ${
+            activeField === 'den' ? 'border-teal-700 ring-2 ring-teal-600/20' : 'border-teal-600/60'
+          }`}
         />
       </div>
       <button
@@ -250,7 +254,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
       >
         Check
       </button>
-      {!isSprint && (
+      {!isSprint ? (
         <button
           type="button"
           onClick={() => {
@@ -267,6 +271,14 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
         >
           <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
           Hint
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => nextProblem()}
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+        >
+          New Problem
         </button>
       )}
     </div>
@@ -289,7 +301,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
         onPrintWorksheet={triggerPrint}
       />
 
-      <section className="studio-card rounded-3xl p-3 sm:p-5">
+      <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1">
           {(
             [
@@ -361,7 +373,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                       setGSolved(false);
                       updateParams({ a: String(p.a), b: String(p.b) });
                     }}
-                    className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
+                    className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
                       a === p.a && b === p.b ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
                     }`}
                   >
@@ -380,7 +392,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                       setGFeedback(null);
                       setGSolved(false);
                     }}
-                    className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
+                    className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
                       wfW === p.w && wfN === p.n && wfD === p.d
                         ? 'border-teal-700 bg-teal-700 text-white'
                         : 'border-[var(--border-warm)] bg-white'
@@ -439,15 +451,15 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               <>
                 <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-3">
                   <div>
-                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Whole (n)</span><span>{wfW}</span></div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Whole (n)</span><span className="tabular-nums text-teal-800">{wfW}</span></div>
                     <input type="range" min={1} max={6} value={wfW} onChange={(e) => setWfW(Number(e.target.value))} className="w-full accent-teal-700" />
                   </div>
                   <div>
-                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Numerator</span><span>{wfN}</span></div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Numerator</span><span className="tabular-nums text-amber-800">{wfN}</span></div>
                     <input type="range" min={1} max={Math.max(1, wfD - 1)} value={wfN} onChange={(e) => setWfN(Number(e.target.value))} className="w-full accent-amber-500" />
                   </div>
                   <div>
-                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Denominator</span><span>{wfD}</span></div>
+                    <div className="mb-1 flex justify-between text-xs font-extrabold"><span>Denominator</span><span className="tabular-nums text-indigo-800">{wfD}</span></div>
                     <input
                       type="range"
                       min={2}
@@ -480,7 +492,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                 <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
                 <button type="button" disabled={demoStep >= 2} onClick={() => setDemoStep((p) => Math.min(2, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
                 <button type="button" onClick={() => { if (demoStep >= 2) setDemoStep(0); setDemoPlaying((p) => !p); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold">{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
-                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); }} aria-label="Reset demo steps" className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
               </div>
               <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 2</span>
             </div>

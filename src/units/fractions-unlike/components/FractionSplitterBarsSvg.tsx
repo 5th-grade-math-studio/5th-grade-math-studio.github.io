@@ -650,7 +650,7 @@ export function FractionSplitterBarsSvg({
               <button
                 type="button"
                 onClick={onSnapToLcd}
-                className="rounded-xl border border-teal-700 bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-800"
+                className="min-h-[38px] rounded-xl border border-teal-700 bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-800"
               >
                 Snap to Common Denominator (÷{lcd})
               </button>

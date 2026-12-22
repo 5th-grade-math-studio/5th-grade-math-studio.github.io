@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
@@ -605,7 +606,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
             key={item.id}
             type="button"
             onClick={() => handleTabChange(item.id)}
-            className={`flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:flex-none sm:text-sm ${
+            className={`min-h-[38px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:flex-none sm:text-sm ${
               active
                 ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20'
                 : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -681,6 +682,28 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
+        <QuickTipCard
+          title="Decimal Place Value, Compare & Round"
+          steps={[
+            {
+              label: 'Value & ×10 / ÷10',
+              detail: 'Each place left is 10× bigger; each place right is 1/10 as big.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Compare Left to Right',
+              detail: 'Annex trailing zeros to match length, then compare the largest place first.',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Round Using Midpoint',
+              detail: 'Check the next digit right: 5 or more rounds UP, 4 or less stays.',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="3.4 is GREATER than 3.38 (3.40 > 3.38) — more digits after the decimal does NOT mean bigger!"
+        />
+
         {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
         {mode === 'explore' && (
           <div>
@@ -712,7 +735,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         }
                       }}
                       aria-label="Decimal number to explore"
-                      className="tabular-nums w-28 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-center text-sm font-black"
+                      className="tabular-nums h-10 w-28 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-center text-sm font-black"
                     />
                     <button
                       type="button"
@@ -729,7 +752,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         setExploreShiftMsg(null);
                         updateParams({ n: p.canonical });
                       }}
-                      className="rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                      className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
                     >
                       Show
                     </button>
@@ -739,35 +762,35 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     <button
                       type="button"
                       onClick={() => applyExploreShift(-2)}
-                      className="min-h-[38px] shrink-0 rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100 sm:min-h-0"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
                     >
                       ÷ 100
                     </button>
                     <button
                       type="button"
                       onClick={() => applyExploreShift(-1)}
-                      className="min-h-[38px] shrink-0 rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100 sm:min-h-0"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
                     >
                       ÷ 10
                     </button>
                     <button
                       type="button"
                       onClick={() => applyExploreShift(1)}
-                      className="min-h-[38px] shrink-0 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200 sm:min-h-0"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
                     >
                       × 10
                     </button>
                     <button
                       type="button"
                       onClick={() => applyExploreShift(2)}
-                      className="min-h-[38px] shrink-0 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200 sm:min-h-0"
+                      className="min-h-[38px] shrink-0 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
                     >
                       × 100
                     </button>
                     <button
                       type="button"
                       onClick={() => setExploreShowBlocks((v) => !v)}
-                      className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
+                      className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                         exploreShowBlocks
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -810,7 +833,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       value={cmpA}
                       onChange={(e) => setCmpA(e.target.value)}
                       aria-label="First decimal to compare"
-                      className="tabular-nums w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
+                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
                     />
                     <span className="text-xs font-extrabold text-[var(--ink-soft)]">vs</span>
                     <span className="text-xs font-extrabold uppercase text-[var(--ink-soft)]">B:</span>
@@ -820,7 +843,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       value={cmpB}
                       onChange={(e) => setCmpB(e.target.value)}
                       aria-label="Second decimal to compare"
-                      className="tabular-nums w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
+                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
                     />
                   </div>
 
@@ -828,7 +851,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     <button
                       type="button"
                       onClick={() => setCmpAnnex((v) => !v)}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                      className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
                         cmpAnnex
                           ? 'border-indigo-400 bg-indigo-100 text-indigo-950'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -844,7 +867,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         setCmpB(next.b);
                         setCmpCol(undefined);
                       }}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-strip)]"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-strip)]"
                     >
                       <Dices className="h-3.5 w-3.5 text-indigo-600" />
                       Random Pair
@@ -887,7 +910,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         }
                       }}
                       aria-label="Number to round"
-                      className="tabular-nums w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
+                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-black"
                     />
                     <button
                       type="button"
@@ -901,7 +924,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         setRndVal(p.rawNormalized);
                         setRndSliderErr(null);
                       }}
-                      className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                      className="min-h-[38px] rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
                     >
                       Plot
                     </button>
@@ -916,7 +939,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                           playSound('click');
                           setRndTarget(t);
                         }}
-                        className={`rounded-lg px-2.5 py-1 capitalize ${
+                        className={`min-h-[38px] rounded-lg px-2.5 py-1 capitalize ${
                           rndTarget === t ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                         }`}
                       >
@@ -986,7 +1009,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       setDemoPresetIdx(idx);
                       setDemoStepIdx(0);
                     }}
-                    className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition sm:min-h-0 ${
+                    className={`min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition ${
                       active
                         ? 'border-teal-700 bg-teal-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -1010,7 +1033,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     setDemoPlaying(false);
                     setDemoStepIdx((p) => Math.max(0, p - 1));
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Previous
@@ -1023,7 +1046,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     setDemoStepIdx((p) => Math.min(activeDemo.steps.length - 1, p + 1));
                     playSound('step');
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -1034,7 +1057,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     if (demoAtEnd) setDemoStepIdx(0);
                     setDemoPlaying((p) => !p);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
@@ -1047,7 +1070,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     setDemoPlaying(false);
                     setDemoStepIdx(0);
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -1149,7 +1172,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                           <button
                             type="button"
                             onClick={handleGuidedCheck}
-                            className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800"
+                            className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800"
                           >
                             Check
                           </button>
@@ -1162,7 +1185,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                                 text: `Solution: ${gShiftQ.number} ${gShiftQ.factorLabel} = ${gShiftQ.answer}.`,
                               });
                             }}
-                            className="rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)]"
+                            className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)]"
                           >
                             Show Step
                           </button>
@@ -1171,7 +1194,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         <button
                           type="button"
                           onClick={() => resetGuidedForNext('place-value')}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
                         >
                           <Dices className="h-4 w-4" />
                           Next Problem
@@ -1228,7 +1251,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         <button
                           type="button"
                           onClick={handleGuidedCheck}
-                          className="rounded-xl border border-indigo-300 bg-indigo-100 px-3 py-2 text-xs font-extrabold text-indigo-950"
+                          className="min-h-[44px] rounded-xl border border-indigo-300 bg-indigo-100 px-3 py-2 text-xs font-extrabold text-indigo-950"
                         >
                           Annex Zeros
                         </button>
@@ -1248,7 +1271,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         <button
                           type="button"
                           onClick={() => resetGuidedForNext('compare')}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
                         >
                           <Dices className="h-4 w-4" />
                           Next Pair
@@ -1325,7 +1348,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                           <button
                             type="button"
                             onClick={handleGuidedCheck}
-                            className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                            className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
                           >
                             Check
                           </button>
@@ -1343,7 +1366,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                                 setGFeedback({ kind: 'info', text: gRndQ.result.explanation });
                               }
                             }}
-                            className="rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)]"
+                            className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)]"
                           >
                             Show Step
                           </button>
@@ -1352,7 +1375,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         <button
                           type="button"
                           onClick={() => resetGuidedForNext('round')}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
                         >
                           <Dices className="h-4 w-4" />
                           Next Problem
@@ -1409,7 +1432,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       setSprintTopic(item.id);
                       nextSprintQuestion(item.id);
                     }}
-                    className={`rounded-lg px-2.5 py-1 ${
+                    className={`min-h-[38px] rounded-lg px-2.5 py-1 ${
                       sprintTopic === item.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                     }`}
                   >
@@ -1421,7 +1444,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
               <button
                 type="button"
                 onClick={() => nextSprintQuestion()}
-                className="rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                className="min-h-[38px] rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-900"
               >
                 New Question
               </button>
@@ -1607,7 +1630,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       <button
                         type="button"
                         onClick={() => nextSprintQuestion()}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         Next Question

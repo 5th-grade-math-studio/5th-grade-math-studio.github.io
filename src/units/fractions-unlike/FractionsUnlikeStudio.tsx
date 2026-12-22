@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
@@ -529,7 +530,8 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
     setN: (v: string) => void,
     setD: (v: string) => void,
     onSubmit: () => void,
-    submitLabel: string
+    submitLabel: string,
+    extraAction?: ReactNode
   ) => (
     <div className="flex flex-wrap items-center justify-center gap-3">
       <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2">
@@ -588,6 +590,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
       >
         {submitLabel}
       </button>
+      {extraAction}
     </div>
   );
 
@@ -608,7 +611,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 setDraftOp(item.id);
                 setDraftErr(null);
               }}
-              className={`min-h-[34px] rounded-lg px-3 text-xs font-extrabold transition ${
+              className={`min-h-[38px] rounded-lg px-3 text-xs font-extrabold transition ${
                 draftOp === item.id ? 'bg-slate-800 text-white' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
@@ -689,7 +692,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
           <button
             type="button"
             onClick={handleLoadDraft}
-            className="min-h-[36px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white transition hover:bg-teal-800"
+            className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white transition hover:bg-teal-800"
           >
             Load Problem
           </button>
@@ -720,6 +723,28 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
       />
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
+        <QuickTipCard
+          title="Add & Subtract Unlike Fractions"
+          steps={[
+            {
+              label: 'Find a Common Denominator',
+              detail: 'Split both bars into equal-size pieces using the Least Common Multiple (LCD).',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Rewrite Equivalent Fractions',
+              detail: 'Multiply top and bottom of each fraction by the same factor so denominators match.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Combine & Simplify',
+              detail: 'Add or subtract the numerators (regroup 1 whole if needed) and simplify.',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Never add or subtract denominators straight across! Only combine numerators after the pieces are the same size."
+        />
+
         {mode === 'sprint' && (
           <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />
         )}
@@ -747,7 +772,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       playSound('click');
                       applyProblem(p.op, p.a, p.b, null);
                     }}
-                    className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition sm:min-h-0 ${
+                    className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
                       isSelected
                         ? 'border-teal-700 bg-teal-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:border-teal-600/40'
@@ -774,7 +799,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       playSound('click');
                       applyProblem(wp.op, wp.a, wp.b, wp);
                     }}
-                    className={`min-h-[34px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition sm:min-h-0 ${
+                    className={`min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
                       isSelected
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-indigo-200 bg-indigo-50/70 text-indigo-900 hover:bg-indigo-100'
@@ -947,7 +972,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       key={spd}
                       type="button"
                       onClick={() => setDemoSpeed(spd)}
-                      className={`rounded-lg px-2 py-1 capitalize ${
+                      className={`min-h-[38px] rounded-lg px-2.5 py-1 capitalize ${
                         demoSpeed === spd ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1129,7 +1154,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                     setSprintFilter(f.id);
                     handleNextSprintProblem(f.id);
                   }}
-                  className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                     sprintFilter === f.id
                       ? 'border-teal-700 bg-teal-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1171,7 +1196,14 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 setSprintNumIn,
                 setSprintDenIn,
                 handleCheckSprint,
-                'Check'
+                'Check',
+                <button
+                  type="button"
+                  onClick={() => handleNextSprintProblem()}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                >
+                  New Problem
+                </button>
               )
             ) : (
               <div className="flex justify-center">

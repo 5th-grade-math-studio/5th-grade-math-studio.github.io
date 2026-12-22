@@ -70,7 +70,7 @@ export function DecimalAreaModelBoard({
                           ? 'border-teal-600 bg-teal-50/70 shadow-md ring-2 ring-teal-300/70'
                           : shown
                             ? 'role-emerald animate-step-pop shadow-xs'
-                            : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+                            : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
                       } ${onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
                       <span className="tabular-nums text-[11px] font-bold opacity-75">
@@ -99,7 +99,7 @@ export function DecimalAreaModelBoard({
                 {i > 0 && <span className="text-[var(--ink-soft)]">+</span>}
                 <span
                   className={`tabular-nums rounded-lg border px-2 py-0.5 ${
-                    shown ? 'role-emerald' : 'border-dashed border-[var(--border-warm)] bg-white text-[var(--ink-soft)]'
+                    shown ? 'role-emerald' : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
                   }`}
                 >
                   {shown ? cell.productStr : '?'}
@@ -112,7 +112,7 @@ export function DecimalAreaModelBoard({
             className={`tabular-nums rounded-lg border-2 px-2.5 py-0.5 font-black ${
               revealTotal
                 ? 'border-emerald-600 bg-emerald-600 text-white'
-                : 'border-dashed border-[var(--border-warm)] bg-white text-[var(--ink-soft)]'
+                : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
             }`}
           >
             {revealTotal ? solution.productCompact : '?'}

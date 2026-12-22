@@ -29,7 +29,7 @@ export function ComparisonPlaceGrid({
           className={`flex h-12 w-12 items-center justify-center rounded-2xl border-2 text-2xl font-black ${
             revealRelation
               ? 'role-emerald animate-step-pop'
-              : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+              : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
           }`}
         >
           {revealRelation ? result.relation : '?'}

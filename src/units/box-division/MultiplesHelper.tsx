@@ -27,12 +27,12 @@ export function MultiplesHelper({
       className="flex flex-col rounded-2xl border-2 border-amber-300 bg-[#fffdf8] p-2.5 shadow-xs sm:p-3"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-extrabold text-amber-900">Multiples of {divisor}</h3>
+        <h3 className="text-sm font-extrabold text-amber-950">Multiples of {divisor}</h3>
         {onHide && (
           <button
             type="button"
             onClick={onHide}
-            className="min-h-[32px] rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-50 sm:min-h-0 sm:px-2 sm:py-0.5"
+            className="min-h-[32px] rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-extrabold text-amber-950 hover:bg-amber-50"
           >
             Hide
           </button>
@@ -60,7 +60,7 @@ export function MultiplesHelper({
                   : isBestFit
                     ? 'border-emerald-500 bg-emerald-100 text-emerald-950 shadow-xs'
                     : isTooBig
-                      ? 'border-slate-200/70 bg-slate-50/70 text-slate-400'
+                      ? 'border-slate-300/80 bg-slate-50 text-slate-500'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
               } ${clickable ? 'cursor-pointer hover:border-teal-500 hover:bg-teal-50/60' : 'cursor-default'}`}
             >
@@ -77,7 +77,7 @@ export function MultiplesHelper({
         })}
       </div>
 
-      <p className="mt-2 text-[11px] leading-snug text-amber-900/80">
+      <p className="mt-2 text-[11px] font-medium leading-snug text-amber-950/90">
         {mode === 'guided'
           ? 'Green = largest fit. Tap a row to fill your answer!'
           : mode === 'demo'

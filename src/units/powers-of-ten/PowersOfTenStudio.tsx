@@ -277,48 +277,50 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
           <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />
         )}
 
-        {/* Presets */}
-        <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
-          <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Presets:</span>
-          {tab === 'exponents'
-            ? POWER_SHIFT_PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => {
-                    setNumVal(p.input);
-                    setNumDraft(p.input);
-                    setOp(p.op);
-                    setExp(p.exp);
-                    setDemoPlaying(false);
-                    setDemoStep(0);
-                    resetFeedback();
-                  }}
-                  className={`min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
-                    numVal === p.input && op === p.op && exp === p.exp ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))
-            : METRIC_PRESETS.map((p, i) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    setMetricIdx(i);
-                    setDemoPlaying(false);
-                    setDemoStep(0);
-                    resetFeedback();
-                  }}
-                  className={`min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
-                    metricIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
-                  }`}
-                >
-                  {p.value} {p.fromUnit} → {p.toUnit}
-                </button>
-              ))}
-        </div>
+        {/* Presets (hidden in Sprint) */}
+        {mode !== 'sprint' && (
+          <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+            <span className="shrink-0 text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Presets:</span>
+            {tab === 'exponents'
+              ? POWER_SHIFT_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      setNumVal(p.input);
+                      setNumDraft(p.input);
+                      setOp(p.op);
+                      setExp(p.exp);
+                      setDemoPlaying(false);
+                      setDemoStep(0);
+                      resetFeedback();
+                    }}
+                    className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
+                      numVal === p.input && op === p.op && exp === p.exp ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))
+              : METRIC_PRESETS.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setMetricIdx(i);
+                      setDemoPlaying(false);
+                      setDemoStep(0);
+                      resetFeedback();
+                    }}
+                    className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
+                      metricIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
+                    }`}
+                  >
+                    {p.value} {p.fromUnit} → {p.toUnit}
+                  </button>
+                ))}
+          </div>
+        )}
 
         {/* Custom Controls for exponents (Explore, Demo, & Guided) */}
         {(mode === 'explore' || mode === 'demo' || mode === 'guided') && tab === 'exponents' && (
@@ -353,12 +355,12 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
-                <button type="button" onClick={() => { setOp('mul'); setDemoStep(0); resetFeedback(); }} className={`min-h-[34px] rounded-lg px-2.5 ${op === 'mul' ? 'bg-amber-500 text-white' : ''}`}>× Multiply</button>
-                <button type="button" onClick={() => { setOp('div'); setDemoStep(0); resetFeedback(); }} className={`min-h-[34px] rounded-lg px-2.5 ${op === 'div' ? 'bg-indigo-600 text-white' : ''}`}>÷ Divide</button>
+                <button type="button" onClick={() => { setOp('mul'); setDemoStep(0); resetFeedback(); }} className={`min-h-[38px] rounded-lg px-2.5 ${op === 'mul' ? 'bg-amber-500 text-white' : ''}`}>× Multiply</button>
+                <button type="button" onClick={() => { setOp('div'); setDemoStep(0); resetFeedback(); }} className={`min-h-[38px] rounded-lg px-2.5 ${op === 'div' ? 'bg-indigo-600 text-white' : ''}`}>÷ Divide</button>
               </div>
               <div className="flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
                 {[1, 2, 3, 4].map((e) => (
-                  <button key={e} type="button" onClick={() => { setExp(e); setDemoStep(0); resetFeedback(); }} className={`min-h-[34px] rounded-lg px-2.5 ${exp === e ? 'bg-slate-800 text-white' : ''}`}>10^{e}</button>
+                  <button key={e} type="button" onClick={() => { setExp(e); setDemoStep(0); resetFeedback(); }} className={`min-h-[38px] rounded-lg px-2.5 ${exp === e ? 'bg-slate-800 text-white' : ''}`}>10^{e}</button>
                 ))}
               </div>
             </div>
@@ -373,7 +375,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                 <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
                 <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => Math.min(3, p + 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
                 <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold">{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
-                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" />Reset</button>
               </div>
               <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 3</span>
             </div>
@@ -433,6 +435,15 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
               >
                 <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
                 Hint
+              </button>
+            )}
+            {mode === 'sprint' && (
+              <button
+                type="button"
+                onClick={nextProblem}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+              >
+                New Problem
               </button>
             )}
           </div>

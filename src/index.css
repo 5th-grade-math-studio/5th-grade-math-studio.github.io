@@ -54,12 +54,14 @@ html {
 }
 
 html.class-display {
-  font-size: 19px;
+  font-size: 20px;
   --bg-cream: #f5f0e6;
   --dot-grid: #d4cab8;
-  --border-warm: #bfb4a2;
+  --border-warm: #afa38f;
   --ink: #0f172a;
   --ink-muted: #334155;
+  --ink-soft: #475569;
+  --role-slate-border: #94a3b8;
 }
 
 body {
@@ -84,6 +86,7 @@ body {
 
 html.class-display .studio-card {
   border-width: 2px;
+  border-color: #9e917d;
   box-shadow: 0 3px 0 rgba(15, 23, 42, 0.08), 0 12px 30px -16px rgba(15, 23, 42, 0.2);
 }
 

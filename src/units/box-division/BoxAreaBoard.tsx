@@ -133,9 +133,9 @@ export function BoxAreaBoard({
             return (
               <div
                 key={box.place}
-                className={`relative flex min-w-0 flex-1 flex-col items-center transition-opacity duration-200 ${
-                  is4Digit ? 'max-w-[146px]' : 'max-w-[146px]'
-                } ${isDimmed ? 'opacity-70' : 'opacity-100'}`}
+                className={`relative flex min-w-0 flex-1 max-w-[146px] flex-col items-center transition-opacity duration-200 ${
+                  isDimmed ? 'opacity-70' : 'opacity-100'
+                }`}
               >
                 {/* Top short label + Quotient cell */}
                 <span className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)] sm:text-[11px]">
@@ -175,7 +175,7 @@ export function BoxAreaBoard({
                           ? 'role-emerald animate-step-pop shadow-xs'
                           : isActive && activePhase === 'divide'
                             ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700 ring-2 ring-emerald-300/70'
-                            : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+                            : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
                       } ${interactiveCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
                       {vis.showQuotient ? box.quotientDigit : '?'}
@@ -277,12 +277,12 @@ export function BoxAreaBoard({
                           }
                         }}
                         aria-label={`${box.placeLabel} product ${vis.showProduct ? box.product : 'hidden'}`}
-                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border text-sm font-extrabold transition sm:h-10 sm:text-lg ${
+                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:h-10 sm:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop border-rose-300'
                             : isActive && activePhase === 'multiply'
-                              ? 'border-2 border-rose-400 bg-rose-50/70 text-rose-700 ring-2 ring-rose-200'
-                              : 'border-transparent bg-transparent text-slate-400'
+                              ? 'border-rose-400 bg-rose-50/70 text-rose-700 ring-2 ring-rose-200'
+                              : 'border-dashed border-rose-300/80 bg-rose-50/35 text-rose-700/80'
                         } ${interactiveCell ? 'cursor-pointer hover:bg-rose-50/60' : 'cursor-default'}`}
                       >
                         {vis.showProduct ? `−${box.product}` : '− ?'}
@@ -329,7 +329,7 @@ export function BoxAreaBoard({
                             ? `role-indigo animate-step-pop ${isActive && activePhase === 'check' ? 'ring-2 ring-amber-400' : ''}`
                             : isActive && activePhase === 'subtract'
                               ? 'border-indigo-400 bg-indigo-50/70 text-indigo-700 ring-2 ring-indigo-200'
-                              : 'border-dashed border-slate-200 bg-slate-50 text-slate-400'
+                              : 'border-dashed border-indigo-300/80 bg-indigo-50/35 text-indigo-700/80'
                         } ${interactiveCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                       >
                         {vis.showRemainder ? box.remainder : '?'}
@@ -338,7 +338,7 @@ export function BoxAreaBoard({
                   </div>
 
                   {/* Check Difference < Divisor Pill */}
-                  {(vis.showCheckBadge || (isActive && activePhase === 'check') || (interactiveCell && vis.showRemainder)) && (
+                  {(vis.showCheckBadge || (isActive && activePhase === 'check') || interactiveCell) && (
                     vis.showCheckBadge ? (
                       interactiveCell ? (
                         <button
@@ -372,7 +372,7 @@ export function BoxAreaBoard({
                           onToggleCell?.(idx, 'check');
                         }}
                         aria-label={`Reveal ${box.placeLabel} check less than ${solution.divisor}`}
-                        className="tabular-nums mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-1 py-0.5 text-[9px] font-bold text-amber-900 hover:bg-amber-100 sm:text-[11px]"
+                        className="tabular-nums mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50/40 px-1 py-0.5 text-[9px] font-bold text-amber-800/80 hover:bg-amber-100 sm:text-[11px]"
                       >
                         <span className="sm:hidden">&lt;{solution.divisor}?</span>
                         <span className="hidden sm:inline">Check &lt; {solution.divisor}</span>

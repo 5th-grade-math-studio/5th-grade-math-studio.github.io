@@ -41,29 +41,29 @@ export function StandardAlgorithmCard({
 
       {/* Ones partial product */}
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-[10px] font-bold text-emerald-800">{onesDigit} × {solution.a}</span>
-        <span className={`tabular-nums rounded-lg px-2 py-0.5 text-xl font-black ${revealOnesRow ? 'role-emerald border' : 'text-slate-300'}`}>
+        <span className="tabular-nums text-[10px] font-bold text-emerald-800">{onesDigit} × {solution.a}</span>
+        <span className={`tabular-nums rounded-lg px-2 py-0.5 text-xl font-black ${revealOnesRow ? 'role-emerald border' : 'border border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-700/70'}`}>
           {revealOnesRow ? solution.onesRowProduct.toLocaleString('en-US') : '????'}
         </span>
       </div>
 
       {/* Tens partial product with highlighted 0 placeholder */}
       <div className="mt-1.5 flex items-center justify-between gap-2 border-b-[3px] border-slate-800 pb-2">
-        <span className="text-[10px] font-bold text-amber-800">{solution.tensDigit * 10} × {solution.a}</span>
+        <span className="tabular-nums text-[10px] font-bold text-amber-800">{solution.tensDigit * 10} × {solution.a}</span>
         {revealTensRow ? (
           <span className="tabular-nums inline-flex items-center rounded-lg border border-amber-400 bg-amber-100 px-2 py-0.5 text-xl font-black text-amber-950">
             <span>+{tensBase}</span>
             <span className="ml-0.5 rounded border border-dashed border-indigo-500 bg-indigo-100 px-1 text-indigo-800">0</span>
           </span>
         ) : (
-          <span className="tabular-nums text-xl font-black text-slate-300">????</span>
+          <span className="tabular-nums rounded-lg border border-dashed border-amber-300 bg-amber-50/40 px-2 py-0.5 text-xl font-black text-amber-700/70">????</span>
         )}
       </div>
 
       {/* Grand Total */}
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="text-[10px] font-extrabold uppercase text-slate-600">Total</span>
-        <span className={`tabular-nums text-2xl font-black ${revealSum ? 'text-emerald-800' : 'text-slate-300'}`}>
+        <span className={`tabular-nums rounded-lg px-2 py-0.5 text-2xl font-black ${revealSum ? 'text-emerald-800' : 'border border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-700/70'}`}>
           {revealSum ? solution.product.toLocaleString('en-US') : '????'}
         </span>
       </div>

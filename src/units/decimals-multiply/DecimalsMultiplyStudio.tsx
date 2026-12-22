@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
@@ -66,12 +67,17 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
   const [ovShowCount, setOvShowCount] = useState(true);
 
   // Area model state
-  const [aStr, setAStr] = useState(params.a && validateMultiplyProblem(params.a, params.b ?? '1.3').valid ? params.a : '2.4');
-  const [bStr, setBStr] = useState(params.b && validateMultiplyProblem(params.a ?? '2.4', params.b).valid ? params.b : '1.3');
-  const [draftA, setDraftA] = useState(aStr);
-  const [draftB, setDraftB] = useState(bStr);
+  const initAreaA = params.a && validateMultiplyProblem(params.a, params.b ?? '1.3').valid ? params.a : '2.4';
+  const initAreaB = params.b && validateMultiplyProblem(params.a ?? '2.4', params.b).valid ? params.b : '1.3';
+  const initialAreaSol = useMemo(() => solveAreaModelMultiply(initAreaA, initAreaB), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [aStr, setAStr] = useState(initAreaA);
+  const [bStr, setBStr] = useState(initAreaB);
+  const [draftA, setDraftA] = useState(initAreaA);
+  const [draftB, setDraftB] = useState(initAreaB);
   const [draftErr, setDraftErr] = useState<string | null>(null);
-  const [exploreCells, setExploreCells] = useState<Set<number>>(new Set([0, 1, 2, 3]));
+  const [exploreCells, setExploreCells] = useState<Set<number>>(
+    () => new Set(initialAreaSol.cells.map((_, i) => i))
+  );
 
   const areaSol = useMemo(() => solveAreaModelMultiply(aStr, bStr), [aStr, bStr]);
   const overlapSol = useMemo(() => solveOverlapMultiply(ovA, ovB), [ovA, ovB]);
@@ -138,10 +144,12 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
       setOvB(Number(q.b.split('.')[1]));
     } else {
       const q = generateMultiplyProblem({ model: 'area', prevKey: `a|${aStr}|${bStr}` });
+      const nextSol = solveAreaModelMultiply(q.a, q.b);
       setAStr(q.a);
       setBStr(q.b);
       setDraftA(q.a);
       setDraftB(q.b);
+      setExploreCells(mode === 'explore' ? new Set(nextSol.cells.map((_, i) => i)) : new Set());
     }
   };
 
@@ -152,12 +160,13 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
       setDraftErr(check.error ?? 'Check your factors.');
       return;
     }
+    const nextSol = solveAreaModelMultiply(nextA, nextB);
     setAStr(nextA);
     setBStr(nextB);
     setDraftA(nextA);
     setDraftB(nextB);
     setDraftErr(null);
-    setExploreCells(new Set());
+    setExploreCells(mode === 'explore' ? new Set(nextSol.cells.map((_, i) => i)) : new Set());
     setGStep(0);
     setGInput('');
     setGFeedback(null);
@@ -315,7 +324,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
             setGSolved(false);
             updateParams({ tab: item.id });
           }}
-          className={`flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:flex-none sm:text-sm ${
+          className={`min-h-[38px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:flex-none sm:text-sm ${
             tab === item.id ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20' : 'text-[var(--ink-muted)]'
           }`}
         >
@@ -398,6 +407,15 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
     };
   }, [setActiveSpeechText]);
 
+  const storyTarget =
+    mode === 'sprint'
+      ? { a: sprintSol.aStr, b: sprintSol.bStr }
+      : mode === 'demo'
+        ? { a: demoAreaSol.aStr, b: demoAreaSol.bStr }
+        : tab === 'overlap'
+          ? { a: overlapSol.aStr, b: overlapSol.bStr }
+          : { a: areaSol.aStr, b: areaSol.bStr };
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
@@ -405,6 +423,14 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
         onChange={(m) => {
           setMode(m);
           setDemoPlaying(false);
+          if (
+            m === 'explore' &&
+            (exploreCells.size === 0 ||
+              exploreCells.size !== areaSol.cells.length ||
+              Array.from(exploreCells).some((i) => i >= areaSol.cells.length))
+          ) {
+            setExploreCells(new Set(areaSol.cells.map((_, i) => i)));
+          }
           updateParams({ mode: m });
         }}
         colorKey={MULT_COLOR_KEY}
@@ -412,6 +438,34 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="How Decimal Multiplication Works"
+            steps={[
+              {
+                label: 'Split Place Values',
+                detail: 'Break each factor into whole, tenths, and hundredths parts (or shade the 10×10 grid).',
+                roleClass: 'role-slate',
+              },
+              {
+                label: 'Find Partial Products',
+                detail: 'Multiply each part: tenths × tenths = hundredths (0.1 × 0.1 = 0.01).',
+                roleClass: 'role-emerald',
+              },
+              {
+                label: 'Place the Decimal',
+                detail: 'Add partial products and check: total decimal places in factors = places in product.',
+                roleClass: 'role-indigo',
+              },
+            ]}
+            commonMistake="0.2 × 0.3 is 0.06 (6 hundredths), NOT 0.6 — count the decimal places in both factors!"
+          />
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem({ kind: 'decimals-multiply', a: storyTarget.a, b: storyTarget.b })}
+          />
+        </div>
+
         {/* ==================== MODE 1: EXPLORE ==================== */}
         {mode === 'explore' && (
           <div>
@@ -456,21 +510,21 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                   <button
                     type="button"
                     onClick={() => setOvShowRows((v) => !v)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${ovShowRows ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'}`}
+                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${ovShowRows ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'}`}
                   >
                     Rows ({overlapSol.aStr})
                   </button>
                   <button
                     type="button"
                     onClick={() => setOvShowCols((v) => !v)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${ovShowCols ? 'border-indigo-400 bg-indigo-100 text-indigo-950' : 'border-[var(--border-warm)] bg-white'}`}
+                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${ovShowCols ? 'border-indigo-400 bg-indigo-100 text-indigo-950' : 'border-[var(--border-warm)] bg-white'}`}
                   >
                     Columns ({overlapSol.bStr})
                   </button>
                   <button
                     type="button"
                     onClick={() => setOvShowCount((v) => !v)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${ovShowCount ? 'border-emerald-400 bg-emerald-100 text-emerald-950' : 'border-[var(--border-warm)] bg-white'}`}
+                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${ovShowCount ? 'border-emerald-400 bg-emerald-100 text-emerald-950' : 'border-[var(--border-warm)] bg-white'}`}
                   >
                     Show Overlap
                   </button>
@@ -500,7 +554,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                       onChange={(e) => setDraftA(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && applyAreaCustom(draftA, draftB)}
                       aria-label="Factor A"
-                      className="tabular-nums w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 py-1.5 text-center text-sm font-black"
+                      className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
                     />
                     <span className="font-black text-[var(--ink-soft)]">×</span>
                     <input
@@ -510,12 +564,12 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                       onChange={(e) => setDraftB(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && applyAreaCustom(draftA, draftB)}
                       aria-label="Factor B"
-                      className="tabular-nums w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 py-1.5 text-center text-sm font-black"
+                      className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
                     />
                     <button
                       type="button"
                       onClick={() => applyAreaCustom(draftA, draftB)}
-                      className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white"
+                      className="min-h-[38px] rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white"
                     >
                       Build
                     </button>
@@ -525,7 +579,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     <button
                       type="button"
                       onClick={() => setExploreCells(new Set(areaSol.cells.map((_, i) => i)))}
-                      className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       Reveal All
@@ -533,7 +587,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     <button
                       type="button"
                       onClick={() => setExploreCells(new Set())}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold"
                     >
                       <EyeOff className="h-3.5 w-3.5" />
                       Hide All
@@ -587,7 +641,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     setDemoPresetIdx(idx);
                     setDemoStepIdx(0);
                   }}
-                  className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold sm:min-h-0 ${
+                  className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
                     idx === demoPresetIdx
                       ? 'border-teal-700 bg-teal-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -610,7 +664,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     setDemoPlaying(false);
                     setDemoStepIdx((p) => Math.max(0, p - 1));
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Previous
@@ -623,7 +677,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     setDemoStepIdx((p) => Math.min(demoMaxSteps, p + 1));
                     playSound('step');
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -634,7 +688,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     if (demoStepIdx >= demoMaxSteps) setDemoStepIdx(0);
                     setDemoPlaying((p) => !p);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
@@ -647,7 +701,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                     setDemoPlaying(false);
                     setDemoStepIdx(0);
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -714,10 +768,6 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 />
 
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                  <StoryContextCard
-                    className="mb-3"
-                    problem={buildWordProblem({ kind: 'decimals-multiply', a: overlapSol.aStr, b: overlapSol.bStr })}
-                  />
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
@@ -753,7 +803,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                           <button
                             type="button"
                             onClick={handleGuidedCheck}
-                            className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                            className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
                           >
                             Check
                           </button>
@@ -768,7 +818,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                                 setGFeedback({ kind: 'info', text: overlapSol.narration });
                               }
                             }}
-                            className="rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold"
+                            className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold"
                           >
                             Show Step
                           </button>
@@ -777,7 +827,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                         <button
                           type="button"
                           onClick={() => resetGuided('overlap')}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
                         >
                           <Dices className="h-4 w-4" />
                           Next Problem
@@ -811,10 +861,6 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                 />
 
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                  <StoryContextCard
-                    className="mb-3"
-                    problem={buildWordProblem({ kind: 'decimals-multiply', a: areaSol.aStr, b: areaSol.bStr })}
-                  />
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
@@ -850,7 +896,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                           <button
                             type="button"
                             onClick={handleGuidedCheck}
-                            className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                            className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white"
                           >
                             Check
                           </button>
@@ -867,7 +913,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                               }
                               setGInput('');
                             }}
-                            className="rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold"
+                            className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2.5 text-xs font-bold"
                           >
                             Show Step
                           </button>
@@ -876,7 +922,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                         <button
                           type="button"
                           onClick={() => resetGuided('area')}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white"
                         >
                           <Dices className="h-4 w-4" />
                           Next Problem
@@ -925,7 +971,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                       setSprintFilter(item.id);
                       nextSprintQuestion(item.id);
                     }}
-                    className={`rounded-lg px-2.5 py-1 ${
+                    className={`min-h-[38px] rounded-lg px-2.5 py-1 ${
                       sprintFilter === item.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                     }`}
                   >
@@ -936,16 +982,13 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
               <button
                 type="button"
                 onClick={() => nextSprintQuestion()}
-                className="rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                className="min-h-[38px] rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white"
               >
                 New Problem
               </button>
             </div>
 
             <div className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
-              <StoryContextCard
-                problem={buildWordProblem({ kind: 'decimals-multiply', a: sprintSol.aStr, b: sprintSol.bStr })}
-              />
               <div className="text-center">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
                   {sprintQ.model === 'overlap' ? 'Tenths × Tenths' : 'Decimal Area Model'}
@@ -1010,7 +1053,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                       <button
                         type="button"
                         onClick={() => nextSprintQuestion()}
-                        className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                        className="min-h-[38px] rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
                       >
                         Next Problem →
                       </button>

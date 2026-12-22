@@ -215,7 +215,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         onPrintWorksheet={triggerPrint}
       />
 
-      <section className="studio-card rounded-3xl p-3 sm:p-5">
+      <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5">
           {(
             [
@@ -282,7 +282,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         )}
 
         {/* Presets for shapes & patterns */}
-        {tab === 'shapes' && (
+        {mode !== 'sprint' && tab === 'shapes' && (
           <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
             {SHAPE_PRESETS.map((s, i) => (
               <button
@@ -292,7 +292,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                   setShapeIdx(i);
                   resetChallenge(false);
                 }}
-                className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold sm:min-h-0 ${
+                className={`min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
                   shapeIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -302,7 +302,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
           </div>
         )}
 
-        {tab === 'patterns' && (
+        {mode !== 'sprint' && tab === 'patterns' && (
           <div className="no-scrollbar mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
             {PATTERN_PRESETS.map((p, i) => (
               <button
@@ -313,7 +313,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                   setDemoStep(0);
                   resetChallenge(false);
                 }}
-                className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold sm:min-h-0 ${
+                className={`min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
                   patternIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -329,7 +329,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
             <div className="flex gap-1.5">
               <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
               <button type="button" disabled={demoStep >= 2} onClick={() => setDemoStep((p) => Math.min(2, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={() => setDemoStep(0)} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => setDemoStep(0)} aria-label="Reset demo steps" className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
             </div>
             <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 2</span>
           </div>
@@ -430,7 +430,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                   <p className="text-xs font-medium text-[var(--ink-muted)]">
                     Or type the ordered pair (x, y) below:
                   </p>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-lg font-black">(</span>
                     <input
                       type="text"
@@ -439,7 +439,10 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       onFocus={() => setActiveField('x')}
                       onChange={(e) => setGuessX(e.target.value.replace(/[^\d]/g, ''))}
                       placeholder="x"
-                      className="tabular-nums h-11 w-12 rounded-xl border-2 border-amber-500 bg-white text-center text-base font-black"
+                      aria-label="x coordinate"
+                      className={`tabular-nums h-11 w-12 rounded-xl border-2 border-amber-500 bg-white text-center text-base font-black ${
+                        activeField === 'x' ? 'ring-2 ring-amber-400/50' : ''
+                      }`}
                     />
                     <span className="text-lg font-black">,</span>
                     <input
@@ -449,7 +452,10 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       onFocus={() => setActiveField('y')}
                       onChange={(e) => setGuessY(e.target.value.replace(/[^\d]/g, ''))}
                       placeholder="y"
-                      className="tabular-nums h-11 w-12 rounded-xl border-2 border-indigo-500 bg-white text-center text-base font-black"
+                      aria-label="y coordinate"
+                      className={`tabular-nums h-11 w-12 rounded-xl border-2 border-indigo-500 bg-white text-center text-base font-black ${
+                        activeField === 'y' ? 'ring-2 ring-indigo-400/50' : ''
+                      }`}
                     />
                     <span className="text-lg font-black">)</span>
                     <button type="button" onClick={handleCheckInputs} className="min-h-[44px] rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white">Check</button>
@@ -470,6 +476,15 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       </button>
                     )}
                   </div>
+                  {mode === 'sprint' && !solved && (
+                    <button
+                      type="button"
+                      onClick={() => resetChallenge(true)}
+                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                    >
+                      New Problem
+                    </button>
+                  )}
                   {solved && (
                     <button type="button" onClick={() => resetChallenge(true)} className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-sm font-extrabold text-white">
                       <Dices className="h-4 w-4" />
@@ -510,12 +525,23 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               </div>
 
               {(mode === 'guided' || mode === 'sprint') && !solved && (
-                <div className="flex items-start justify-between gap-2 rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3.5 text-xs font-bold text-teal-950">
-                  <span>
-                    <strong>Find the missing vertex {activeShape.vertices[activeShape.missingIndex].label}!</strong>{' '}
-                    Tap its spot on the grid. Hint: {activeShape.missingHint}
-                  </span>
-                  <SpeakButton text={guidedPrompt} />
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2 rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3.5 text-xs font-bold text-teal-950">
+                    <span>
+                      <strong>Find the missing vertex {activeShape.vertices[activeShape.missingIndex].label}!</strong>{' '}
+                      Tap its spot on the grid. Hint: {activeShape.missingHint}
+                    </span>
+                    <SpeakButton text={guidedPrompt} />
+                  </div>
+                  {mode === 'sprint' && (
+                    <button
+                      type="button"
+                      onClick={() => resetChallenge(true)}
+                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                    >
+                      New Problem
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -589,7 +615,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                   <div className="text-xs font-extrabold text-teal-950">
                     Tap the next point on the grid or enter (x, y):
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-base font-black">(</span>
                     <input
                       type="text"
@@ -599,7 +625,9 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       onChange={(e) => setGuessX(e.target.value.replace(/[^\d]/g, ''))}
                       placeholder="x"
                       aria-label="Next pattern x value"
-                      className="tabular-nums h-10 w-12 rounded-xl border-2 border-amber-500 bg-white text-center text-sm font-black"
+                      className={`tabular-nums h-11 w-12 rounded-xl border-2 border-amber-500 bg-white text-center text-sm font-black ${
+                        activeField === 'x' ? 'ring-2 ring-amber-400/50' : ''
+                      }`}
                     />
                     <span className="text-base font-black">,</span>
                     <input
@@ -610,13 +638,24 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       onChange={(e) => setGuessY(e.target.value.replace(/[^\d]/g, ''))}
                       placeholder="y"
                       aria-label="Next pattern y value"
-                      className="tabular-nums h-10 w-12 rounded-xl border-2 border-indigo-500 bg-white text-center text-sm font-black"
+                      className={`tabular-nums h-11 w-12 rounded-xl border-2 border-indigo-500 bg-white text-center text-sm font-black ${
+                        activeField === 'y' ? 'ring-2 ring-indigo-400/50' : ''
+                      }`}
                     />
                     <span className="text-base font-black">)</span>
-                    <button type="button" onClick={handleCheckInputs} className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white">
+                    <button type="button" onClick={handleCheckInputs} className="min-h-[44px] rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white">
                       Check
                     </button>
                   </div>
+                  {mode === 'sprint' && (
+                    <button
+                      type="button"
+                      onClick={() => resetChallenge(true)}
+                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                    >
+                      New Problem
+                    </button>
+                  )}
                 </div>
               )}
 

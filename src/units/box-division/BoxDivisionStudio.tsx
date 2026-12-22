@@ -591,9 +591,58 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="5-Step Box Division Rhythm"
+            steps={[
+              { label: 'Divide & Multiply', detail: 'Find how many groups fit using Easy Multiples, then multiply.', roleClass: 'role-emerald' },
+              { label: 'Subtract & Check', detail: 'Subtract and check that your difference is SMALLER than the divisor.', roleClass: 'role-amber' },
+              { label: 'Bring Up', detail: 'Carry the leftover difference into the front of the next place-value box.', roleClass: 'role-indigo' },
+            ]}
+            commonMistake="If your difference is equal to or bigger than the divisor, one more group fits!"
+          />
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem(
+              mode === 'sprint'
+                ? { kind: 'box-division', dividend: sprintProblem.dividend, divisor: sprintProblem.divisor }
+                : { kind: 'box-division', dividend, divisor }
+            )}
+          />
+        </div>
+
         {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
         {mode === 'explore' && (
           <div className="space-y-4">
+            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+              <span className="mr-1 shrink-0 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                Presets:
+              </span>
+              {DIVISION_PRESETS.map((preset) => {
+                const active = dividend === preset.dividend && divisor === preset.divisor;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      applyProblem(preset.dividend, preset.divisor);
+                    }}
+                    className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white'
+                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                    }`}
+                  >
+                    {preset.label}
+                    <span className={`ml-1 text-[10px] ${active ? 'text-teal-100' : 'text-[var(--ink-soft)]'}`}>
+                      ({preset.tag})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
@@ -606,7 +655,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDividend(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Custom dividend"
-                  className="tabular-nums w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-extrabold"
+                  className="tabular-nums h-[38px] w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 text-center text-sm font-extrabold"
                 />
                 <span className="font-black text-[var(--ink-muted)]">÷</span>
                 <input
@@ -616,14 +665,22 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDivisor(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Custom divisor"
-                  className="tabular-nums w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-center text-sm font-extrabold"
+                  className="tabular-nums h-[38px] w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 text-center text-sm font-extrabold"
                 />
                 <button
                   type="button"
                   onClick={handleBuildCustom}
-                  className="rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                  className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
                 >
                   Load
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRandomProblem}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-strip)]"
+                >
+                  <Dices className="h-3.5 w-3.5 text-indigo-600" />
+                  Random
                 </button>
               </div>
 
@@ -631,7 +688,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={() => setAllExploreVisible(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Reveal All
@@ -639,7 +696,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={() => setAllExploreVisible(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]"
                 >
                   <EyeOff className="h-3.5 w-3.5" />
                   Hide All
@@ -647,7 +704,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={() => setShowMultiples((v) => !v)}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                     showMultiples
                       ? 'border-amber-400 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -664,17 +721,29 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5 text-xs font-semibold text-[var(--ink-muted)]">
-              <span>
-                <strong>Teacher Sandbox:</strong> Click any quotient, product, carry, remainder, or check cell to reveal or hide it during live modeling. Click a box border to spotlight that column.
-              </span>
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-base font-black sm:text-lg">
+                <span className="role-slate tabular-nums rounded-lg border px-2.5 py-0.5">{formatInt(dividend)}</span>
+                <span className="text-[var(--ink-soft)]">÷</span>
+                <span className="role-amber tabular-nums rounded-lg border px-2.5 py-0.5">{divisor}</span>
+                <span className="text-[var(--ink-soft)]">=</span>
+                <span className="role-emerald tabular-nums rounded-lg border px-2.5 py-0.5">
+                  {exploreVis.every((c) => c.showQuotient)
+                    ? `${formatInt(solution.quotient)}${solution.isExact ? '' : ` R ${solution.remainder}`}`
+                    : '?'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                <span>
+                  <strong>Teacher Sandbox:</strong> Tap any cell to reveal or hide, or tap a box to spotlight.
+                </span>
                 <SpeakButton text={exploreSummary} />
                 {exploreSpotlightBox !== null && (
                   <button
                     type="button"
                     onClick={() => setExploreSpotlightBox(null)}
-                    className="rounded-lg bg-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-950"
+                    className="min-h-[38px] rounded-xl border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-950"
                   >
                     Clear Spotlight
                   </button>
@@ -683,19 +752,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             </div>
 
             <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-center gap-2 text-lg font-black">
-                  <span className="role-slate tabular-nums rounded-xl border px-3 py-1">{formatInt(dividend)}</span>
-                  <span className="text-[var(--ink-soft)]">÷</span>
-                  <span className="role-amber tabular-nums rounded-xl border px-3 py-1">{divisor}</span>
-                  <span className="text-[var(--ink-soft)]">=</span>
-                  <span className="role-emerald tabular-nums rounded-xl border px-3 py-1">
-                    {exploreVis.every((c) => c.showQuotient)
-                      ? `${formatInt(solution.quotient)}${solution.isExact ? '' : ` R ${solution.remainder}`}`
-                      : '?'}
-                  </span>
-                </div>
-
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
                 <BoxAreaBoard
                   solution={solution}
                   visibility={exploreVis}
@@ -729,8 +786,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         {mode === 'demo' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+                <span className="mr-1 shrink-0 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                   Presets:
                 </span>
                 {DIVISION_PRESETS.map((preset) => {
@@ -743,7 +800,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                         playSound('click');
                         applyProblem(preset.dividend, preset.divisor);
                       }}
-                      className={`tabular-nums rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition ${
                         active
                           ? 'border-teal-700 bg-teal-700 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -766,7 +823,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDividend(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Demo dividend"
-                  className="tabular-nums w-16 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-bold"
+                  className="tabular-nums h-[38px] w-16 rounded-lg border border-[var(--border-warm)] bg-white px-2 text-center text-xs font-bold"
                 />
                 <span className="text-xs font-black text-[var(--ink-soft)]">÷</span>
                 <input
@@ -776,19 +833,19 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDivisor(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Demo divisor"
-                  className="tabular-nums w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-bold"
+                  className="tabular-nums h-[38px] w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 text-center text-xs font-bold"
                 />
                 <button
                   type="button"
                   onClick={handleBuildCustom}
-                  className="rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-teal-800"
+                  className="min-h-[38px] rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-800"
                 >
                   Load
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowMultiples((v) => !v)}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                  className={`min-h-[38px] rounded-lg border px-3 py-1.5 text-xs font-bold ${
                     showMultiples
                       ? 'border-amber-400 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -816,7 +873,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     playSound('click');
                     setDemoStepIdx((p) => Math.max(0, p - 1));
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] disabled:opacity-40"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Previous
@@ -832,7 +889,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       return n;
                     });
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -847,7 +904,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       setIsAutoPlaying((p) => !p);
                     }
                   }}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     isAutoPlaying
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
@@ -864,7 +921,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     playSound('click');
                   }}
                   aria-label="Reset demo"
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -878,7 +935,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       key={s}
                       type="button"
                       onClick={() => setSpeed(s)}
-                      className={`rounded-md px-2 py-0.5 capitalize ${
+                      className={`min-h-[34px] rounded-md px-2 py-0.5 capitalize ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -915,7 +972,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             </div>
 
             <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
                 <BoxAreaBoard
                   solution={solution}
                   visibility={demoVis}
@@ -971,7 +1028,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={handleBuildCustom}
-                  className="min-h-[40px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800 sm:min-h-[36px]"
+                  className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
                 >
                   Build Box
                 </button>
@@ -984,7 +1041,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       key={d}
                       type="button"
                       onClick={() => setDigitFilter(d)}
-                      className={`min-h-[34px] rounded-lg px-2.5 py-1 sm:min-h-0 ${
+                      className={`min-h-[36px] rounded-lg px-2.5 py-1 ${
                         digitFilter === d ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -999,7 +1056,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       key={r}
                       type="button"
                       onClick={() => setRemFilter(r)}
-                      className={`min-h-[34px] rounded-lg px-2.5 py-1 capitalize sm:min-h-0 ${
+                      className={`min-h-[36px] rounded-lg px-2.5 py-1 capitalize ${
                         remFilter === r ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1011,7 +1068,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={handleRandomProblem}
-                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-strip)] sm:min-h-0"
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-strip)]"
                 >
                   <Dices className="h-3.5 w-3.5 text-indigo-600" />
                   Random
@@ -1019,7 +1076,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={() => setShowMultiples((v) => !v)}
-                  className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
+                  className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     showMultiples
                       ? 'border-amber-400 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1030,7 +1087,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={() => resetProgressForProblem(solution)}
-                  className="min-h-[38px] shrink-0 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-[var(--surface-strip)] sm:min-h-0"
+                  className="min-h-[38px] shrink-0 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]"
                 >
                   Restart
                 </button>
@@ -1044,21 +1101,6 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             )}
 
             {/* Equation + Step Pipeline Strip */}
-            <div className="flex flex-wrap items-center gap-2">
-              <QuickTipCard
-                title="5-Step Box Division Rhythm"
-                steps={[
-                  { label: 'Divide & Multiply', detail: 'Find how many groups fit using Easy Multiples, then multiply.', roleClass: 'role-emerald' },
-                  { label: 'Subtract & Check', detail: 'Subtract and check that your difference is SMALLER than the divisor.', roleClass: 'role-amber' },
-                  { label: 'Bring Up', detail: 'Carry the leftover difference into the front of the next place-value box.', roleClass: 'role-indigo' },
-                ]}
-                commonMistake="If your difference is equal to or bigger than the divisor, one more group fits!"
-              />
-              <StoryContextCard
-                className="mb-3"
-                problem={buildWordProblem({ kind: 'box-division', dividend, divisor })}
-              />
-            </div>
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-1.5 text-base font-black sm:text-lg">
                 <span className="role-slate tabular-nums rounded-lg border px-2.5 py-0.5">{formatInt(dividend)}</span>
@@ -1234,7 +1276,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     playSound('complete');
                     setGuidedFinalShown(true);
                   }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   See Final Answer ✓
@@ -1264,7 +1306,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   <button
                     type="button"
                     onClick={handleRandomProblem}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800"
                   >
                     <Dices className="h-4 w-4" />
                     Next Random Problem
@@ -1294,7 +1336,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       key={d}
                       type="button"
                       onClick={() => setDigitFilter(d)}
-                      className={`rounded-lg px-2.5 py-1 ${
+                      className={`min-h-[38px] rounded-lg px-2.5 py-1 ${
                         digitFilter === d ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1308,7 +1350,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       key={r}
                       type="button"
                       onClick={() => setRemFilter(r)}
-                      className={`rounded-lg px-2.5 py-1 capitalize ${
+                      className={`min-h-[38px] rounded-lg px-2.5 py-1 capitalize ${
                         remFilter === r ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1322,7 +1364,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={() => setSprintShowPeek((v) => !v)}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     sprintShowPeek
                       ? 'border-amber-400 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1333,7 +1375,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   onClick={handleNewSprintProblem}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-900"
                 >
                   New Problem
                 </button>
@@ -1341,7 +1383,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             </div>
 
             <div className={`grid gap-4 ${sprintShowPeek ? 'lg:grid-cols-[minmax(0,1fr)_210px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="tabular-nums text-lg font-black text-[var(--ink)]">
                     {formatInt(sprintProblem.dividend)} ÷ {sprintProblem.divisor}
@@ -1399,7 +1441,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     <button
                       type="button"
                       onClick={handleSprintCheck}
-                      className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white hover:bg-teal-800"
+                      className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white hover:bg-teal-800"
                     >
                       Check Answer
                     </button>
@@ -1426,7 +1468,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     <button
                       type="button"
                       onClick={handleNewSprintProblem}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-emerald-800"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-emerald-800"
                     >
                       Next Problem
                       <ArrowRight className="h-4 w-4" />

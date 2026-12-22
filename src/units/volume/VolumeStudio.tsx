@@ -10,6 +10,7 @@ import {
   Scissors,
 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { SprintScoreboard, INITIAL_SPRINT_STATS, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
@@ -381,8 +382,48 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         onPrintWorksheet={triggerPrint}
       />
 
-      <section className="studio-card rounded-3xl p-3 sm:p-5">
+      <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {mode !== 'sprint' && renderTabs()}
+
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Volume of Rectangular Prisms"
+            steps={[
+              { label: 'Find Base Area (B)', detail: 'Count the cubes in the bottom layer: length × width.', roleClass: 'role-indigo' },
+              { label: 'Multiply by Height (h)', detail: 'Stack h equal layers: V = l × w × h = B × h.', roleClass: 'role-emerald' },
+              { label: 'Split Composite Shapes', detail: 'Break L-shapes into Prism A + Prism B, find each volume, and add!', roleClass: 'role-amber' },
+            ]}
+            commonMistake="Add composite volumes, don't multiply them! And never count hidden back cubes as zero."
+          />
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem(
+              mode === 'sprint'
+                ? sprintQ.kind === 'prism' && sprintQ.dims
+                  ? { kind: 'volume', l: sprintQ.dims.l, w: sprintQ.dims.w, h: sprintQ.dims.h }
+                  : sprintCompSol
+                    ? {
+                        kind: 'volume',
+                        l: sprintCompSol.prismA.l,
+                        w: sprintCompSol.prismA.w,
+                        h: sprintCompSol.prismA.h,
+                        isComposite: true,
+                        secondLabel: `${sprintCompSol.prismB.l} × ${sprintCompSol.prismB.w} × ${sprintCompSol.prismB.h}`,
+                      }
+                    : { kind: 'volume', l: dims.l, w: dims.w, h: dims.h }
+                : tab === 'prism'
+                  ? { kind: 'volume', l: dims.l, w: dims.w, h: dims.h }
+                  : {
+                      kind: 'volume',
+                      l: compPreset.prismA.l,
+                      w: compPreset.prismA.w,
+                      h: compPreset.prismA.h,
+                      isComposite: true,
+                      secondLabel: `${compPreset.prismB.l} × ${compPreset.prismB.w} × ${compPreset.prismB.h}`,
+                    }
+            )}
+          />
+        </div>
 
         {/* Preset Strip */}
         {mode !== 'sprint' && tab === 'prism' && (
@@ -402,7 +443,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   setGFeedback(null);
                   setGSolved(false);
                 }}
-                className={`tabular-nums min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
+                className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
                   dims.l === p.dims.l && dims.w === p.dims.w && dims.h === p.dims.h
                     ? 'border-teal-700 bg-teal-700 text-white'
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -431,7 +472,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   setGFeedback(null);
                   setGSolved(false);
                 }}
-                className={`min-h-[36px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold sm:min-h-0 ${
+                className={`min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
                   compPreset.id === p.id
                     ? 'border-teal-700 bg-teal-700 text-white'
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -627,7 +668,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                       key={s}
                       type="button"
                       onClick={() => setDemoSpeed(s)}
-                      className={`rounded-md px-2 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      className={`min-h-[38px] rounded-md px-2.5 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>
@@ -684,21 +725,6 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
-              <StoryContextCard
-                className="mb-3"
-                problem={buildWordProblem(
-                  tab === 'prism'
-                    ? { kind: 'volume', l: dims.l, w: dims.w, h: dims.h }
-                    : {
-                        kind: 'volume',
-                        l: compPreset.prismA.l,
-                        w: compPreset.prismA.w,
-                        h: compPreset.prismA.h,
-                        isComposite: true,
-                        secondLabel: `${compPreset.prismB.l} × ${compPreset.prismB.w} × ${compPreset.prismB.h}`,
-                      }
-                )}
-              />
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
                   <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
@@ -706,7 +732,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   </div>
                   <SpeakButton text={guidedPromptText} />
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {!gSolved ? (
                     <>
                       <input
@@ -809,7 +835,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                       setSprintKind(item.id);
                       nextSprintQ(item.id);
                     }}
-                    className={`min-h-[34px] rounded-lg px-2.5 py-1 sm:min-h-0 ${
+                    className={`min-h-[38px] rounded-lg px-2.5 py-1 ${
                       sprintKind === item.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                     }`}
                   >
@@ -827,6 +853,18 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
             </div>
 
             <div className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs font-extrabold text-teal-950 sm:text-sm">
+                <span className="tabular-nums">
+                  Sprint:{' '}
+                  {sprintQ.kind === 'prism' && sprintQ.dims
+                    ? `Find the volume of the ${sprintQ.dims.l} × ${sprintQ.dims.w} × ${sprintQ.dims.h} rectangular prism.`
+                    : sprintCompSol
+                      ? `Find the total volume of Prism A (${sprintCompSol.prismA.l}×${sprintCompSol.prismA.w}×${sprintCompSol.prismA.h}) + Prism B (${sprintCompSol.prismB.l}×${sprintCompSol.prismB.w}×${sprintCompSol.prismB.h}).`
+                      : ''}
+                </span>
+                <SpeakButton text={guidedPromptText} />
+              </div>
+
               {sprintQ.kind === 'prism' && sprintPrismSol ? (
                 <IsometricPrismSvg
                   cubes={sprintPrismSol.cubes}
@@ -841,7 +879,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               ) : null}
 
               {!sprintRevealed && (
-                <div className="flex justify-center gap-2">
+                <div className="flex flex-wrap justify-center gap-2">
                   <input
                     type="text"
                     inputMode="numeric"

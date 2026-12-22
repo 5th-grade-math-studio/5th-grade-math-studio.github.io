@@ -165,7 +165,7 @@ export function SchoolApprovalModal({ open, onClose, onNavigate }: SchoolApprova
                 type="button"
                 onClick={onClose}
                 aria-label="Close Teachers and School IT dialog"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100"
+                className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -259,10 +259,10 @@ export function SchoolApprovalModal({ open, onClose, onNavigate }: SchoolApprova
                     <tbody>
                       {STANDARDS_ROWS.map((row) => (
                         <tr key={row.path} className="border-t border-[var(--border-warm)]/70 hover:bg-slate-50/70">
-                          <td className="px-3 py-2 font-extrabold text-[var(--ink)]">{row.unit}</td>
+                          <td className="whitespace-nowrap px-3 py-2 font-extrabold text-[var(--ink)]">{row.unit}</td>
                           <td className="px-3 py-2 font-bold text-[var(--ink)]">{row.studio}</td>
                           <td className="px-3 py-2">
-                            <span className="role-indigo rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-bold">
+                            <span className="role-indigo inline-block whitespace-nowrap rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-bold">
                               {row.standards}
                             </span>
                           </td>
@@ -275,7 +275,7 @@ export function SchoolApprovalModal({ open, onClose, onNavigate }: SchoolApprova
                                 onClose();
                                 onNavigate(row.path);
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-teal-600/30 bg-teal-50 px-2 py-1 text-[11px] font-extrabold text-teal-900 hover:bg-teal-100"
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-teal-600/30 bg-teal-50 px-2.5 py-1 text-[11px] font-extrabold text-teal-900 hover:bg-teal-100"
                             >
                               Go
                               <ArrowRight className="h-3 w-3" />

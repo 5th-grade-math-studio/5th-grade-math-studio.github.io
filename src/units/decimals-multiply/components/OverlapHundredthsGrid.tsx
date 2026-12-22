@@ -37,7 +37,7 @@ export function OverlapHundredthsGrid({
             className={`tabular-nums rounded-xl border-2 px-3 py-1 ${
               showOverlapCount
                 ? 'role-emerald animate-step-pop'
-                : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+                : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
             }`}
           >
             {showOverlapCount ? sol.productStr : '?'}

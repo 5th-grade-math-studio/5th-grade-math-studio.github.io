@@ -28,7 +28,7 @@ export function ExponentShiftBoard({ solution, revealResult = true }: ExponentSh
         </div>
 
         <div className="flex flex-col items-center">
-          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-white ${isMul ? 'bg-amber-600' : 'bg-indigo-600'}`}>
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-white ${isMul ? 'bg-amber-700' : 'bg-indigo-600'}`}>
             {isMul ? <ArrowLeft className="h-3.5 w-3.5" /> : null}
             {isMul ? '×' : '÷'} {info.symbol}
             {!isMul ? <ArrowRight className="h-3.5 w-3.5" /> : null}
@@ -40,7 +40,7 @@ export function ExponentShiftBoard({ solution, revealResult = true }: ExponentSh
 
         <div
           className={`tabular-nums rounded-2xl border-2 px-4 py-2 text-2xl font-black sm:text-3xl ${
-            revealResult ? 'role-emerald animate-step-pop' : 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-soft)]'
+            revealResult ? 'role-emerald animate-step-pop' : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
           }`}
         >
           {revealResult ? solution.result : '?'}
