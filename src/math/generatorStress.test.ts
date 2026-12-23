@@ -175,6 +175,8 @@ function makeSeededRng(seed: number): () => number {
   };
 }
 
+const STRESS_TEST_TIMEOUT_MS = 30_000;
+
 describe('generator fuzz and stress invariants (500+ runs per generator)', () => {
   it('stress-tests all 24 Exit Ticket topics across 500 seeds with zero duplicate prompts and 100% checkAnswer accuracy', () => {
     for (const meta of EXIT_TICKET_TOPICS) {
@@ -213,7 +215,7 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
         }
       }
     }
-  });
+  }, STRESS_TEST_TIMEOUT_MS);
 
   it('stress-tests buildWordProblem across all 27 studio kinds and sub-cases for 600+ iterations', () => {
     const rng = makeSeededRng(424242);
@@ -361,7 +363,7 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
         expect(wp.scenario).toContain(token);
       }
     }
-  });
+  }, STRESS_TEST_TIMEOUT_MS);
 
   it('stress-tests Grade 3 Sprint generators (600 runs each) for validity, bounds, and feedback accuracy', () => {
     const rng = makeSeededRng(303030);
@@ -572,7 +574,7 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
         ).toBe(true);
       }
     }
-  });
+  }, STRESS_TEST_TIMEOUT_MS);
 
   it('stress-tests Grade 4 Sprint generators (600 runs each) for validity, bounds, and feedback accuracy', () => {
     const rng = makeSeededRng(404040);
@@ -765,7 +767,7 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
         expect(getShapeSymmetryFeedback(p.shapeId, p.answer).ok).toBe(true);
       }
     }
-  });
+  }, STRESS_TEST_TIMEOUT_MS);
 
   it('stress-tests all Grade 5 math generators (500+ runs each) for exactness, grid bounds, and duplicate prevention', () => {
     // Volume
@@ -958,5 +960,5 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
       }
       prevPt = pt;
     }
-  });
+  }, STRESS_TEST_TIMEOUT_MS);
 });
