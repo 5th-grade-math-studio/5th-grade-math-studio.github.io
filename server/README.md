@@ -2,7 +2,7 @@
 
 Stateless, scale-to-zero Node.js + TypeScript service that powers:
 
-- **Story Remix & Themed Word Problems** (`POST /api/v1/stories/remix`, `POST /api/v1/stories/worksheet`) — math-verified narratives backed by Gemini (`gemini-2.5-flash`) with deterministic number checking and automatic fallback.
+- **Story Remix & Themed Word Problems** (`POST /api/v1/stories/remix`, `POST /api/v1/stories/worksheet`) — math-verified narratives backed by Gemini (`gemini-3.5-flash-lite`) with deterministic number checking and automatic fallback.
 - **Printable Vector PDF Worksheets** (`POST /api/v1/pdf/worksheet`) — fast `pdfkit` PDF generation with Student Sheet + Teacher Answer Key pages (zero Chromium, 256Mi RAM).
 
 Zero student PII, zero database, zero cookies, zero accounts, and zero request-body logging.
@@ -64,7 +64,7 @@ gcloud run deploy elementarymath-api \
   --concurrency 20 \
   --timeout 30s \
   --set-secrets GEMINI_API_KEY=GEMINI_API_KEY:latest \
-  --set-env-vars NODE_ENV=production,GEMINI_MODEL=gemini-2.5-flash,ALLOWED_ORIGINS=https://elementarymath.org,https://5th-grade-math-studio.github.io
+  --set-env-vars NODE_ENV=production,GEMINI_MODEL=gemini-3.5-flash-lite,ALLOWED_ORIGINS=https://elementarymath.org,https://5th-grade-math-studio.github.io
 ```
 
 5. **Connect the frontend**:

@@ -65,7 +65,7 @@ const LEVEL_GUIDANCE: Record<ReadingLevel, string> = {
 
 export function createGeminiStoryClient(
   apiKey = process.env.GEMINI_API_KEY ?? '',
-  model = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+  model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 ): StoryModelClient | null {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) return null;
