@@ -157,6 +157,7 @@ import {
   solveSinglePrism,
 } from './volume.ts';
 import {
+  buildWholeMultiplyAlgoSteps,
   generateRandomWholeMultiply,
   solveWholeMultiply,
 } from './wholeMultiply.ts';
@@ -959,6 +960,62 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
         expect(pt.x === prevPt.x && pt.y === prevPt.y).toBe(false);
       }
       prevPt = pt;
+    }
+  }, STRESS_TEST_TIMEOUT_MS);
+
+  it('stress-tests buildWholeMultiplyAlgoSteps reconstruction across 500 random problems', () => {
+    const toNumber = (aligned: Array<number | null>): number => {
+      const digits = aligned.filter((d): d is number => d !== null);
+      return digits.length > 0 ? Number(digits.join('')) : 0;
+    };
+
+    for (let i = 0; i < 500; i++) {
+      const { a, b } = generateRandomWholeMultiply(i % 2 === 0 ? '2x2' : '3x2');
+      const sol = solveWholeMultiply(a, b);
+      const plan = buildWholeMultiplyAlgoSteps(sol);
+
+      expect(plan.totalCols).toBe(sol.totalCols);
+      expect(plan.hasTensPhase).toBe(sol.tensDigit > 0);
+
+      const onesRowAligned: Array<number | null> = new Array(plan.totalCols).fill(null);
+      const tensRowAligned: Array<number | null> = new Array(plan.totalCols).fill(null);
+      const sumAligned: Array<number | null> = new Array(plan.totalCols).fill(null);
+      const onesCarriesAligned: number[] = new Array(plan.totalCols).fill(0);
+      const tensCarriesAligned: number[] = new Array(plan.totalCols).fill(0);
+      const additionCarries: number[] = new Array(plan.totalCols).fill(0);
+
+      for (let idx = 0; idx < plan.steps.length; idx++) {
+        const step = plan.steps[idx];
+        expect(step.index).toBe(idx);
+
+        if (step.phase === 'ones') {
+          onesRowAligned[step.writeCol] = step.writeDigit;
+          if (step.spillCol !== null) onesRowAligned[step.spillCol] = step.spillDigit;
+          if (step.carryOut > 0) onesCarriesAligned[step.carryTargetCol!] = step.carryOut;
+        } else if (step.phase === 'tens') {
+          tensRowAligned[step.writeCol] = step.writeDigit;
+          if (step.spillCol !== null) tensRowAligned[step.spillCol] = step.spillDigit;
+          if (step.carryOut > 0) tensCarriesAligned[step.carryTargetCol!] = step.carryOut;
+        } else {
+          sumAligned[step.writeCol] = step.writeDigit;
+          if (step.spillCol !== null) sumAligned[step.spillCol] = step.spillDigit;
+          if (step.carryOut > 0) additionCarries[step.carryTargetCol!] = step.carryOut;
+        }
+
+        if (step.areaCellIdx !== null) {
+          expect(sol.cells[step.areaCellIdx]).toBeDefined();
+        }
+      }
+
+      expect(onesRowAligned).toEqual(sol.onesRowAligned);
+      expect(tensRowAligned).toEqual(sol.tensRowAligned);
+      expect(sumAligned).toEqual(sol.sumAligned);
+      expect(onesCarriesAligned).toEqual(sol.onesCarriesAligned);
+      expect(tensCarriesAligned).toEqual(sol.tensCarriesAligned);
+      expect(additionCarries).toEqual(sol.additionCarries);
+      expect(toNumber(onesRowAligned)).toBe(sol.onesRowProduct);
+      expect(toNumber(tensRowAligned)).toBe(sol.tensRowProduct);
+      expect(toNumber(sumAligned)).toBe(sol.product);
     }
   }, STRESS_TEST_TIMEOUT_MS);
 });

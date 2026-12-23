@@ -10,11 +10,16 @@ import { buildWordProblem } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
+  buildWholeMultiplyAlgoSteps,
   generateRandomWholeMultiply,
   getWholeMultiplyFeedback,
+  getWholeMultiplyStepFeedback,
   solveWholeMultiply,
   validateWholeMultiply,
   WHOLE_MULT_PRESETS,
+  type WholeMultiplyAlgoPhase,
+  type WholeMultiplyAlgoPlan,
+  type WholeMultiplyAlgoStep,
 } from '../../math/wholeMultiply.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { StandardAlgorithmCard } from './components/StandardAlgorithmCard.tsx';
@@ -47,6 +52,97 @@ function parseMode(raw?: string): StudioMode {
   return 'explore';
 }
 
+interface AlgoRevealState {
+  revealedOnesCols: Set<number>;
+  revealedOnesCarries: Set<number>;
+  revealedTensCols: Set<number>;
+  revealedTensCarries: Set<number>;
+  revealedSumCols: Set<number>;
+  revealedAddCarries: Set<number>;
+  revealedAreaCells: Set<number>;
+  crossOutOnesCarries: boolean;
+}
+
+function computeRevealState(
+  plan: WholeMultiplyAlgoPlan,
+  completedCount: number,
+  activeStep: WholeMultiplyAlgoStep | null = null
+): AlgoRevealState {
+  const revealedOnesCols = new Set<number>();
+  const revealedOnesCarries = new Set<number>();
+  const revealedTensCols = new Set<number>();
+  const revealedTensCarries = new Set<number>();
+  const revealedSumCols = new Set<number>();
+  const revealedAddCarries = new Set<number>();
+  const revealedAreaCells = new Set<number>();
+
+  const limit = Math.max(0, Math.min(completedCount, plan.steps.length));
+  for (let i = 0; i < limit; i++) {
+    const step = plan.steps[i];
+    if (step.phase === 'ones') {
+      revealedOnesCols.add(step.writeCol);
+      if (step.spillCol !== null) revealedOnesCols.add(step.spillCol);
+      if (step.carryOut > 0 && step.carryTargetCol !== null) {
+        revealedOnesCarries.add(step.carryTargetCol);
+      }
+    } else if (step.phase === 'tens') {
+      revealedTensCols.add(step.writeCol);
+      if (step.spillCol !== null) revealedTensCols.add(step.spillCol);
+      if (step.carryOut > 0 && step.carryTargetCol !== null) {
+        revealedTensCarries.add(step.carryTargetCol);
+      }
+    } else {
+      revealedSumCols.add(step.writeCol);
+      if (step.spillCol !== null) revealedSumCols.add(step.spillCol);
+      if (step.carryOut > 0 && step.carryTargetCol !== null) {
+        revealedAddCarries.add(step.carryTargetCol);
+      }
+    }
+    if (step.areaCellIdx !== null) {
+      revealedAreaCells.add(step.areaCellIdx);
+    }
+  }
+
+  const latestCompleted = limit > 0 ? plan.steps[limit - 1] : null;
+  const crossOutOnesCarries =
+    latestCompleted?.phase === 'tens' ||
+    latestCompleted?.phase === 'sum' ||
+    activeStep?.phase === 'tens' ||
+    activeStep?.phase === 'sum';
+
+  return {
+    revealedOnesCols,
+    revealedOnesCarries,
+    revealedTensCols,
+    revealedTensCarries,
+    revealedSumCols,
+    revealedAddCarries,
+    revealedAreaCells,
+    crossOutOnesCarries,
+  };
+}
+
+function getActiveCols(step: WholeMultiplyAlgoStep | null): number[] | undefined {
+  if (!step) return undefined;
+  return step.spillCol !== null ? [step.writeCol, step.spillCol] : [step.writeCol];
+}
+
+function getActiveAreaRowIdx(
+  phase: WholeMultiplyAlgoPhase | null | undefined,
+  rowCount: number
+): number | null {
+  if (!phase) return null;
+  if (rowCount === 2) {
+    if (phase === 'ones') return 1;
+    if (phase === 'tens') return 0;
+    return null;
+  }
+  if (rowCount === 1) {
+    return phase === 'tens' ? 0 : null;
+  }
+  return null;
+}
+
 export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, printOverlay } = useWorksheetPrint(buildWholeMultiplyWorksheet);
@@ -66,31 +162,31 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const [draftErr, setDraftErr] = useState<string | null>(null);
 
   const sol = useMemo(() => solveWholeMultiply(a, b), [a, b]);
+  const algoPlan = useMemo(() => buildWholeMultiplyAlgoSteps(sol), [sol]);
+  const totalSteps = algoPlan.steps.length;
 
   // Explore
   const [revealedCells, setRevealedCells] = useState<Set<number>>(
     () => new Set(sol.cells.map((_, i) => i))
   );
-  // Demo step: 0 = setup, 1 = ones row, 2 = tens row, 3 = sum
+  // Demo step: 0 = setup, 1..totalSteps = digit-by-digit standard algorithm steps
   const [demoStep, setDemoStep] = useState(0);
   const [demoPlaying, setDemoPlaying] = useState(false);
   const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
 
   useEffect(() => {
     if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStep >= 3) {
+    if (demoStep >= totalSteps) {
       setDemoPlaying(false);
       return;
     }
+    const next = Math.min(totalSteps, demoStep + 1);
     const t = window.setTimeout(() => {
-      setDemoStep((p) => {
-        const next = Math.min(3, p + 1);
-        playSound(next === 3 ? 'complete' : 'step');
-        return next;
-      });
+      setDemoStep(next);
+      playSound(next === totalSteps ? 'complete' : 'step');
     }, SPEED_MS[demoSpeed]);
     return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStep, demoSpeed, playSound]);
+  }, [mode, demoPlaying, demoStep, demoSpeed, totalSteps, playSound]);
 
   useEffect(() => {
     if (mode !== 'demo') return;
@@ -99,25 +195,25 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setDemoPlaying(false);
-        setDemoStep((p) => {
-          const next = Math.min(3, p + 1);
-          if (next !== p) playSound(next === 3 ? 'complete' : 'step');
-          return next;
-        });
+        if (demoStep < totalSteps) {
+          const next = Math.min(totalSteps, demoStep + 1);
+          setDemoStep(next);
+          playSound(next === totalSteps ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setDemoPlaying(false);
-        setDemoStep((p) => {
-          const next = Math.max(0, p - 1);
-          if (next !== p) playSound('click');
-          return next;
-        });
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, playSound]);
-  // Guided step: 0 = onesRow, 1 = tensRow, 2 = total
+  }, [mode, demoStep, totalSteps, playSound]);
+
+  // Guided step: 0..totalSteps-1 (single-input-per-step)
   const [gStep, setGStep] = useState(0);
   const [gInput, setGInput] = useState('');
   const [gFeedback, setGFeedback] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
@@ -126,6 +222,26 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
   const [sprintFilter, setSprintFilter] = useState<'2x2' | '3x2'>('2x2');
   const [sprintRevealed, setSprintRevealed] = useState(false);
+
+  const currentDemoStep = useMemo(
+    () => (demoStep > 0 ? (algoPlan.steps[demoStep - 1] ?? null) : null),
+    [algoPlan, demoStep]
+  );
+
+  const currentGuidedStep = useMemo(
+    () => (mode === 'guided' && !gSolved ? (algoPlan.steps[gStep] ?? null) : null),
+    [mode, gSolved, algoPlan, gStep]
+  );
+
+  const demoRevealState = useMemo(
+    () => computeRevealState(algoPlan, demoStep),
+    [algoPlan, demoStep]
+  );
+
+  const guidedRevealState = useMemo(
+    () => computeRevealState(algoPlan, gSolved ? totalSteps : gStep, currentGuidedStep),
+    [algoPlan, gSolved, totalSteps, gStep, currentGuidedStep]
+  );
 
   const applyCustom = (nextA: string | number, nextB: string | number) => {
     const check = validateWholeMultiply(nextA, nextB);
@@ -175,26 +291,33 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
       return;
     }
 
-    if (gSolved) return;
-    const expected = gStep === 0 ? sol.onesRowProduct : gStep === 1 ? sol.tensRowProduct : sol.product;
-    if (val === expected) {
-      playSound(gStep === 2 ? 'complete' : 'correct');
+    if (gSolved || !currentGuidedStep) return;
+    if (val === currentGuidedStep.expectedInput) {
+      const isLastStep = gStep + 1 >= totalSteps;
+      playSound(isLastStep ? 'complete' : 'correct');
       setGInput('');
-      if (gStep === 0) {
-        setGStep(1);
-        setGFeedback({ kind: 'ok', text: `Nice! Ones row = ${sol.onesRowProduct.toLocaleString('en-US')}. Now multiply by the TENS (${sol.tensDigit * 10} × ${a}).` });
-      } else if (gStep === 1) {
-        setGStep(2);
-        setGFeedback({ kind: 'ok', text: `Yes! Tens row = ${sol.tensRowProduct.toLocaleString('en-US')} (with the 0 placeholder!). Now add both rows.` });
-      } else {
+      if (isLastStep) {
         setGSolved(true);
-        setGFeedback({ kind: 'ok', text: `Solved! ${a} × ${b} = ${sol.product.toLocaleString('en-US')}` });
+        setGFeedback({
+          kind: 'ok',
+          text: `Solved! ${a} × ${b} = ${sol.product.toLocaleString('en-US')}`,
+        });
+      } else {
+        const nextStep = algoPlan.steps[gStep + 1];
+        setGStep(gStep + 1);
+        setGFeedback({
+          kind: 'ok',
+          text: `${currentGuidedStep.narration} Next: ${nextStep.promptTitle}`,
+        });
       }
     } else {
       playSound('nudge');
-      setGFeedback({ kind: 'err', text: getWholeMultiplyFeedback(expected, val, gStep === 1, gStep === 2) });
+      setGFeedback({
+        kind: 'err',
+        text: getWholeMultiplyStepFeedback(currentGuidedStep, val),
+      });
     }
-  }, [gInput, mode, sprintRevealed, sol, a, b, gSolved, gStep, playSound]);
+  }, [gInput, mode, sprintRevealed, sol, a, b, gSolved, currentGuidedStep, gStep, totalSteps, algoPlan, playSound]);
 
   useEffect(() => {
     if ((mode === 'guided' && !gSolved) || (mode === 'sprint' && !sprintRevealed)) {
@@ -212,12 +335,8 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const demoNarration =
     mode === 'demo'
       ? demoStep === 0
-        ? `Start with ${a} × ${b}. Click Next to compute the ones-row partial product.`
-        : demoStep === 1
-          ? `Step 1 (Ones): ${b % 10} × ${a} = ${sol.onesRowProduct.toLocaleString('en-US')}.`
-          : demoStep === 2
-            ? `Step 2 (Tens): Put a 0 placeholder first! ${sol.tensDigit * 10} × ${a} = ${sol.tensRowProduct.toLocaleString('en-US')}.`
-            : `Step 3 (Sum): ${sol.onesRowProduct.toLocaleString('en-US')} + ${sol.tensRowProduct.toLocaleString('en-US')} = ${sol.product.toLocaleString('en-US')}!`
+        ? `Start with ${sol.a} × ${sol.b}. Click Next to multiply the ones digit (${sol.b % 10}).`
+        : (algoPlan.steps[demoStep - 1]?.narration ?? '')
       : null;
 
   const guidedPrompt =
@@ -228,11 +347,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
       : mode === 'guided'
         ? gSolved
           ? `${a} × ${b} = ${sol.product.toLocaleString('en-US')}`
-          : gStep === 0
-            ? `Step 1 (Ones Row): What is ${b % 10} × ${a}?`
-            : gStep === 1
-              ? `Step 2 (Tens Row): What is ${sol.tensDigit * 10} × ${a}? (Don't forget the 0!)`
-              : `Step 3 (Total): Add ${sol.onesRowProduct.toLocaleString('en-US')} + ${sol.tensRowProduct.toLocaleString('en-US')}`
+          : (currentGuidedStep?.promptTitle ?? '')
         : null;
 
   const exploreSummary =
@@ -257,46 +372,21 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const activeFeedbackText =
     mode === 'guided' || mode === 'sprint' ? (gFeedback?.text ?? null) : null;
 
-  const demoRevealedCells = useMemo(() => {
-    const s = new Set<number>();
-    if (sol.rowParts.length === 2) {
-      sol.cells.forEach((cell, idx) => {
-        if ((cell.rowIdx === 1 && demoStep >= 1) || (cell.rowIdx === 0 && demoStep >= 2)) {
-          s.add(idx);
-        }
-      });
-    } else if (demoStep >= 2) {
-      sol.cells.forEach((_, idx) => s.add(idx));
-    }
-    return s;
-  }, [sol, demoStep]);
+  const demoActiveRowIdx = useMemo(
+    () =>
+      demoStep >= totalSteps
+        ? null
+        : getActiveAreaRowIdx(currentDemoStep?.phase, sol.rowParts.length),
+    [demoStep, totalSteps, currentDemoStep, sol.rowParts.length]
+  );
 
-  const demoActiveRowIdx = useMemo(() => {
-    if (demoStep === 1) return sol.rowParts.length === 2 ? 1 : null;
-    if (demoStep === 2) return 0;
-    return null;
-  }, [sol.rowParts.length, demoStep]);
-
-  const guidedRevealedCells = useMemo(() => {
-    const s = new Set<number>();
-    if (sol.rowParts.length === 2) {
-      sol.cells.forEach((cell, idx) => {
-        if ((cell.rowIdx === 1 && (gStep >= 1 || gSolved)) || (cell.rowIdx === 0 && (gStep >= 2 || gSolved))) {
-          s.add(idx);
-        }
-      });
-    } else if (gStep >= 2 || gSolved) {
-      sol.cells.forEach((_, idx) => s.add(idx));
-    }
-    return s;
-  }, [sol, gStep, gSolved]);
-
-  const guidedActiveRowIdx = useMemo(() => {
-    if (gSolved) return null;
-    if (gStep === 0) return sol.rowParts.length === 2 ? 1 : null;
-    if (gStep === 1) return 0;
-    return null;
-  }, [sol.rowParts.length, gStep, gSolved]);
+  const guidedActiveRowIdx = useMemo(
+    () =>
+      gSolved
+        ? null
+        : getActiveAreaRowIdx(currentGuidedStep?.phase, sol.rowParts.length),
+    [gSolved, currentGuidedStep, sol.rowParts.length]
+  );
 
   const activeSpeechText = activeFeedbackText ?? demoNarration ?? guidedPrompt ?? exploreSummary;
 
@@ -310,6 +400,8 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
       stopSpeaking();
     };
   }, [setActiveSpeechText]);
+
+  const showGuidedArea = mode === 'guided' && (view === 'both' || view === 'area');
 
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
@@ -338,11 +430,23 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
           <QuickTipCard
             title="Area Model + Standard Algorithm"
             steps={[
-              { label: 'Ones Row', detail: 'Multiply the ones digit by the entire top number.', roleClass: 'role-emerald' },
-              { label: 'Zero Hold + Tens Row', detail: 'Drop a 0 placeholder first, then multiply the tens digit.', roleClass: 'role-indigo' },
-              { label: 'Add Partial Products', detail: 'Sum both rows (or all area boxes) for the final product.', roleClass: 'role-amber' },
+              {
+                label: 'Multiply Ones Digit',
+                detail: 'Multiply right-to-left by the ones digit, writing ones and carrying tens above.',
+                roleClass: 'role-emerald',
+              },
+              {
+                label: 'Zero Hold + Tens Digit',
+                detail: 'Place a 0 in the ones spot first, then multiply right-to-left by the tens digit.',
+                roleClass: 'role-indigo',
+              },
+              {
+                label: 'Add Right-to-Left',
+                detail: 'Add both partial product rows column by column (including any +1 carries).',
+                roleClass: 'role-amber',
+              },
             ]}
-            commonMistake="Forgetting the 0 placeholder in the tens row shrinks that row by 10×!"
+            commonMistake="Watch Out: Don't forget the 0 placeholder in Row 2, and always add carried digits after multiplying — even when a middle digit is 0!"
           />
           <StoryContextCard problem={buildWordProblem({ kind: 'whole-multiply', a, b })} className="mb-3" />
         </div>
@@ -434,7 +538,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
               </div>
               <SpeakButton text={exploreSummary} />
             </div>
-            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_310px]' : ''}`}>
+            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
               {(view === 'both' || view === 'area') && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
                   <WholeAreaModelBoard
@@ -469,10 +573,58 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); playSound('click'); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink)] disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-                <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => { const n = Math.min(3, p + 1); playSound(n === 3 ? 'complete' : 'step'); return n; }); }} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'}`}>{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
-                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); playSound('click'); }} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Reset</button>
+                <button
+                  type="button"
+                  disabled={demoStep === 0}
+                  onClick={() => {
+                    setDemoPlaying(false);
+                    if (demoStep > 0) {
+                      playSound('click');
+                      setDemoStep(demoStep - 1);
+                    }
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink)] disabled:opacity-40"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={demoStep >= totalSteps}
+                  onClick={() => {
+                    setDemoPlaying(false);
+                    if (demoStep < totalSteps) {
+                      const next = Math.min(totalSteps, demoStep + 1);
+                      setDemoStep(next);
+                      playSound(next === totalSteps ? 'complete' : 'step');
+                    }
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40"
+                >
+                  Next<ArrowRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={demoPlaying}
+                  onClick={() => {
+                    if (demoStep >= totalSteps) setDemoStep(0);
+                    setDemoPlaying((p) => !p);
+                  }}
+                  className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'}`}
+                >
+                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDemoPlaying(false);
+                    setDemoStep(0);
+                    playSound('click');
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />Reset
+                </button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
@@ -480,6 +632,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                     <button
                       key={s}
                       type="button"
+                      aria-pressed={demoSpeed === s}
                       onClick={() => setDemoSpeed(s)}
                       className={`min-h-[44px] rounded-md px-2 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
@@ -487,7 +640,9 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                     </button>
                   ))}
                 </div>
-                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / 3</span>
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                  Step {demoStep} / {totalSteps}
+                </span>
                 <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">Keys: ← →</span>
               </div>
             </div>
@@ -497,19 +652,34 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
               <SpeakButton text={demoNarration} />
             </div>
 
-            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_310px]' : ''}`}>
+            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
               {(view === 'both' || view === 'area') && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
-                  <WholeAreaModelBoard solution={sol} revealedCells={demoRevealedCells} revealAll={demoStep >= 3} activeRowIdx={demoActiveRowIdx} />
+                  <WholeAreaModelBoard
+                    solution={sol}
+                    revealedCells={demoRevealState.revealedAreaCells}
+                    revealAll={demoStep >= totalSteps}
+                    activeRowIdx={demoActiveRowIdx}
+                  />
                 </div>
               )}
               {(view === 'both' || view === 'standard') && (
                 <StandardAlgorithmCard
                   solution={sol}
-                  revealOnesRow={demoStep >= 1}
-                  revealTensRow={demoStep >= 2}
-                  revealSum={demoStep >= 3}
-                  activePhase={demoStep === 1 ? 'ones' : demoStep === 2 ? 'tens' : demoStep === 3 ? 'sum' : null}
+                  revealedOnesCols={demoRevealState.revealedOnesCols}
+                  revealedOnesCarries={demoRevealState.revealedOnesCarries}
+                  revealedTensCols={demoRevealState.revealedTensCols}
+                  revealedTensCarries={demoRevealState.revealedTensCarries}
+                  revealedSumCols={demoRevealState.revealedSumCols}
+                  revealedAddCarries={demoRevealState.revealedAddCarries}
+                  revealOnesRow={false}
+                  revealTensRow={false}
+                  revealSum={demoStep >= totalSteps}
+                  crossOutOnesCarries={demoRevealState.crossOutOnesCarries}
+                  activePhase={currentDemoStep?.phase ?? null}
+                  activeCols={getActiveCols(currentDemoStep)}
+                  activeFactorACol={currentDemoStep?.aCol ?? null}
+                  activeFactorBCol={currentDemoStep?.bCol ?? null}
                 />
               )}
             </div>
@@ -519,28 +689,62 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         {/* Guided & Sprint */}
         {(mode === 'guided' || mode === 'sprint') && (
           <div className="space-y-4">
-            <div className={`grid gap-4 ${mode === 'guided' && view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_310px]' : ''}`}>
-              {mode === 'guided' && (view === 'both' || view === 'area') && (
+            <div className={`grid gap-4 ${showGuidedArea ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
+              {showGuidedArea && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
-                  <WholeAreaModelBoard solution={sol} revealedCells={guidedRevealedCells} revealAll={gSolved} activeRowIdx={guidedActiveRowIdx} />
+                  <WholeAreaModelBoard
+                    solution={sol}
+                    revealedCells={guidedRevealState.revealedAreaCells}
+                    revealAll={gSolved}
+                    activeRowIdx={guidedActiveRowIdx}
+                  />
                 </div>
               )}
-              {(mode === 'sprint' || view === 'both' || view === 'standard') && (
+              {mode === 'guided' ? (
                 <StandardAlgorithmCard
                   solution={sol}
-                  revealOnesRow={mode === 'sprint' ? sprintRevealed : gStep >= 1 || gSolved}
-                  revealTensRow={mode === 'sprint' ? sprintRevealed : gStep >= 2 || gSolved}
-                  revealSum={mode === 'sprint' ? sprintRevealed : gSolved}
-                  activePhase={mode === 'guided' && !gSolved ? (gStep === 0 ? 'ones' : gStep === 1 ? 'tens' : 'sum') : null}
+                  revealedOnesCols={guidedRevealState.revealedOnesCols}
+                  revealedOnesCarries={guidedRevealState.revealedOnesCarries}
+                  revealedTensCols={guidedRevealState.revealedTensCols}
+                  revealedTensCarries={guidedRevealState.revealedTensCarries}
+                  revealedSumCols={guidedRevealState.revealedSumCols}
+                  revealedAddCarries={guidedRevealState.revealedAddCarries}
+                  revealOnesRow={false}
+                  revealTensRow={false}
+                  revealSum={gSolved}
+                  crossOutOnesCarries={guidedRevealState.crossOutOnesCarries}
+                  activePhase={currentGuidedStep?.phase ?? null}
+                  activeCols={getActiveCols(currentGuidedStep)}
+                  activeFactorACol={currentGuidedStep?.aCol ?? null}
+                  activeFactorBCol={currentGuidedStep?.bCol ?? null}
+                />
+              ) : (
+                <StandardAlgorithmCard
+                  solution={sol}
+                  revealOnesRow={sprintRevealed}
+                  revealTensRow={sprintRevealed}
+                  revealSum={sprintRevealed}
                 />
               )}
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
-                  <span>{guidedPrompt}</span>
-                  <SpeakButton text={guidedPrompt} />
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                    {mode === 'guided' && !gSolved && (
+                      <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-0.5 text-xs font-extrabold text-[var(--ink-soft)]">
+                        Step {gStep + 1} / {totalSteps}
+                      </span>
+                    )}
+                    <span>{guidedPrompt}</span>
+                    <SpeakButton text={guidedPrompt} />
+                  </div>
+                  {mode === 'guided' && !gSolved && currentGuidedStep && (
+                    <p className="text-xs font-semibold text-[var(--ink-soft)]">
+                      {currentGuidedStep.promptTip}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {!(mode === 'guided' ? gSolved : sprintRevealed) ? (
@@ -560,18 +764,16 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                         <button
                           type="button"
                           onClick={() => {
-                            playSound('step');
-                            if (gStep === 0) {
-                              setGStep(1);
-                              setGFeedback({ kind: 'info', text: `Ones row = ${sol.onesRowProduct.toLocaleString('en-US')}. Next multiply ${sol.tensDigit * 10} × ${a}.` });
-                            } else if (gStep === 1) {
-                              setGStep(2);
-                              setGFeedback({ kind: 'info', text: `Tens row = ${sol.tensRowProduct.toLocaleString('en-US')}. Next add both rows.` });
-                            } else {
-                              setGSolved(true);
-                              setGFeedback({ kind: 'info', text: `${a} × ${b} = ${sol.product.toLocaleString('en-US')}.` });
-                            }
+                            if (!currentGuidedStep) return;
+                            const isLastStep = gStep + 1 >= totalSteps;
+                            playSound(isLastStep ? 'complete' : 'step');
                             setGInput('');
+                            if (isLastStep) {
+                              setGSolved(true);
+                            } else {
+                              setGStep(gStep + 1);
+                            }
+                            setGFeedback({ kind: 'info', text: currentGuidedStep.narration });
                           }}
                           className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
                         >

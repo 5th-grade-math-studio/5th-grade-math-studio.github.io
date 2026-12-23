@@ -106,11 +106,12 @@ function PrintWholeMultiply({ visual }: { visual: Extract<WorksheetVisual, { kin
           ))}
         </div>
       </div>
-      <div className="tabular-nums flex w-20 flex-col items-end border-l border-dashed border-slate-300 pl-2 text-xs font-bold text-slate-800">
+      <div className="tabular-nums flex w-24 flex-col items-end border-l border-dashed border-slate-300 pl-3 text-xs font-bold text-slate-800">
+        <div className="h-5" aria-hidden="true" />
         <div>{visual.a}</div>
         <div className="w-full border-b border-slate-700 text-right">× {visual.b}</div>
-        <div className="h-8" />
-        <div className="w-full border-t border-slate-700" />
+        <div className="h-14" aria-hidden="true" />
+        <div className="h-5 w-full border-t border-slate-700" aria-hidden="true" />
       </div>
     </div>
   );
