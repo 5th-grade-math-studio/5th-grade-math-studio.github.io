@@ -139,9 +139,7 @@ export class CloudApiError extends Error {
 }
 
 function readEnvApiBaseUrl(): string | undefined {
-  if (typeof import.meta === 'undefined') return undefined;
-  const meta = import.meta as { env?: Record<string, string | undefined> };
-  return meta.env?.VITE_API_BASE_URL;
+  return import.meta.env.VITE_API_BASE_URL;
 }
 
 const STRICT_HOSTNAME_REGEX =

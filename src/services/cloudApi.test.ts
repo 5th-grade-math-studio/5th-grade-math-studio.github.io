@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import cloudApiSource from './cloudApi.ts?raw';
 import {
   CloudApiError,
   READING_LEVEL_OPTIONS,
@@ -158,6 +159,11 @@ describe('cloudApi', () => {
       vi.stubEnv('VITE_API_BASE_URL', 'https://api.elementarymath.org/base/');
       expect(resolveApiBaseUrl()).toBe('https://api.elementarymath.org');
       expect(isCloudServiceEnabled()).toBe(true);
+    });
+
+    it('reads import.meta.env.VITE_API_BASE_URL directly so Vite inlines it at build time', () => {
+      expect(cloudApiSource).toContain('return import.meta.env.VITE_API_BASE_URL;');
+      expect(cloudApiSource).not.toMatch(/\bconst\s+\w+\s*=\s*import\.meta\b/);
     });
   });
 
