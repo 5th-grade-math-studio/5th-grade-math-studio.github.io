@@ -118,6 +118,65 @@ export type WorksheetVisual =
       variant: 'factors' | 'prime' | 'multiples';
       number: number;
       secondNumber?: number;
+    }
+  | {
+      kind: 'g4-fraction-equivalence';
+      variant: 'equivalent' | 'compare' | 'benchmark';
+      aNum: number;
+      aDen: number;
+      bNum?: number;
+      bDen?: number;
+      multiplier?: number;
+    }
+  | {
+      kind: 'g4-fraction-operations';
+      variant: 'add-sub' | 'mixed' | 'whole-times';
+      op: 'add' | 'sub' | 'mul';
+      w1: number;
+      n1: number;
+      d1: number;
+      w2: number;
+      n2: number;
+      d2: number;
+      times?: number;
+    }
+  | {
+      kind: 'g4-place-value-decimals';
+      variant: 'place-value' | 'round-whole' | 'hundredths-grid';
+      value: string;
+      secondValue?: string;
+      roundTo?: number;
+      lower?: string;
+      mid?: string;
+      upper?: string;
+    }
+  | {
+      kind: 'g4-comparison-measurement';
+      variant: 'tape-diagram' | 'conversion-table';
+      baseVal?: number;
+      times?: number;
+      unitFrom?: string;
+      unitTo?: string;
+      conversionFactor?: number;
+      inputAmount?: number;
+    }
+  | {
+      kind: 'g4-multi-digit-ops';
+      variant: 'area-1d' | 'area-2d' | 'box-div-1d';
+      a: number;
+      b: number;
+      colLabels?: string[];
+      rowLabels?: string[];
+      digitParts?: number[];
+    }
+  | {
+      kind: 'g4-angles-shapes';
+      variant: 'protractor' | 'angle-sum' | 'shape-symmetry';
+      angleA: number;
+      angleB?: number;
+      totalAngle?: number;
+      shapeId?: string;
+      shapeLabel?: string;
     };
 
 export interface WorksheetProblem {

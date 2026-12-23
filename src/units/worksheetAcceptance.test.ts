@@ -12,7 +12,13 @@ import { buildFractionsOpsWorksheet } from './fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from './fractions-unlike/worksheet.ts';
 import { buildG3EqualGroupsWorksheet } from './g3-equal-groups/worksheet.ts';
 import { buildG3ScaledGraphsWorksheet } from './g3-scaled-graphs/worksheet.ts';
+import { buildG4AnglesShapesWorksheet } from './g4-angles-shapes/worksheet.ts';
+import { buildG4ComparisonMeasurementWorksheet } from './g4-comparison-measurement/worksheet.ts';
 import { buildG4FactorsMultiplesWorksheet } from './g4-factors-multiples/worksheet.ts';
+import { buildG4FractionEquivalenceWorksheet } from './g4-fraction-equivalence/worksheet.ts';
+import { buildG4FractionOperationsWorksheet } from './g4-fraction-operations/worksheet.ts';
+import { buildG4MultiDigitOpsWorksheet } from './g4-multi-digit-ops/worksheet.ts';
+import { buildG4PlaceValueDecimalsWorksheet } from './g4-place-value-decimals/worksheet.ts';
 import { buildPowersOfTenWorksheet } from './powers-of-ten/worksheet.ts';
 import { buildVolumeWorksheet } from './volume/worksheet.ts';
 import { buildWholeMultiplyWorksheet } from './whole-multiply/worksheet.ts';
@@ -39,6 +45,12 @@ const WORKSHEET_BUILDERS: BuilderEntry[] = [
   { name: 'g3-equal-groups', expectedKind: 'g3-equal-groups', build: buildG3EqualGroupsWorksheet },
   { name: 'g3-scaled-graphs', expectedKind: 'g3-scaled-graphs', build: buildG3ScaledGraphsWorksheet },
   { name: 'g4-factors-multiples', expectedKind: 'g4-factors-multiples', build: buildG4FactorsMultiplesWorksheet },
+  { name: 'g4-fraction-equivalence', expectedKind: 'g4-fraction-equivalence', build: buildG4FractionEquivalenceWorksheet },
+  { name: 'g4-fraction-operations', expectedKind: 'g4-fraction-operations', build: buildG4FractionOperationsWorksheet },
+  { name: 'g4-place-value-decimals', expectedKind: 'g4-place-value-decimals', build: buildG4PlaceValueDecimalsWorksheet },
+  { name: 'g4-comparison-measurement', expectedKind: 'g4-comparison-measurement', build: buildG4ComparisonMeasurementWorksheet },
+  { name: 'g4-multi-digit-ops', expectedKind: 'g4-multi-digit-ops', build: buildG4MultiDigitOpsWorksheet },
+  { name: 'g4-angles-shapes', expectedKind: 'g4-angles-shapes', build: buildG4AnglesShapesWorksheet },
 ];
 
 function sheetSignature(spec: WorksheetSpec): string {

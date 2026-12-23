@@ -24,10 +24,40 @@ const G3ScaledGraphsStudio = lazy(() =>
   import('./units/g3-scaled-graphs/ScaledGraphsStudio.tsx').then((m) => ({ default: m.ScaledGraphsStudio }))
 );
 
-// Grade 4 · Unit 1
+// Grade 4 · All 7 Units
 const G4FactorsMultiplesStudio = lazy(() =>
   import('./units/g4-factors-multiples/FactorsMultiplesStudio.tsx').then((m) => ({
     default: m.FactorsMultiplesStudio,
+  }))
+);
+const G4FractionEquivalenceStudio = lazy(() =>
+  import('./units/g4-fraction-equivalence/FractionEquivalenceStudio.tsx').then((m) => ({
+    default: m.FractionEquivalenceStudio,
+  }))
+);
+const G4FractionOperationsStudio = lazy(() =>
+  import('./units/g4-fraction-operations/FractionOperationsStudio.tsx').then((m) => ({
+    default: m.FractionOperationsStudio,
+  }))
+);
+const G4PlaceValueDecimalsStudio = lazy(() =>
+  import('./units/g4-place-value-decimals/PlaceValueDecimalsStudio.tsx').then((m) => ({
+    default: m.PlaceValueDecimalsStudio,
+  }))
+);
+const G4ComparisonMeasurementStudio = lazy(() =>
+  import('./units/g4-comparison-measurement/ComparisonMeasurementStudio.tsx').then((m) => ({
+    default: m.ComparisonMeasurementStudio,
+  }))
+);
+const G4MultiDigitOpsStudio = lazy(() =>
+  import('./units/g4-multi-digit-ops/MultiDigitOpsStudio.tsx').then((m) => ({
+    default: m.MultiDigitOpsStudio,
+  }))
+);
+const G4AnglesShapesStudio = lazy(() =>
+  import('./units/g4-angles-shapes/AnglesShapesStudio.tsx').then((m) => ({
+    default: m.AnglesShapesStudio,
   }))
 );
 
@@ -127,6 +157,18 @@ function MathStudioShell() {
           <G3ScaledGraphsStudio params={params} updateParams={updateParams} />
         ) : path === '/g4/unit-1/factors-multiples' ? (
           <G4FactorsMultiplesStudio params={params} updateParams={updateParams} />
+        ) : path === '/g4/unit-2/fraction-equivalence' ? (
+          <G4FractionEquivalenceStudio params={params} updateParams={updateParams} />
+        ) : path === '/g4/unit-3/fraction-operations' ? (
+          <G4FractionOperationsStudio params={params} updateParams={updateParams} />
+        ) : path === '/g4/unit-4/place-value-decimals' ? (
+          <G4PlaceValueDecimalsStudio params={params} updateParams={updateParams} />
+        ) : path === '/g4/unit-5/comparison-measurement' ? (
+          <G4ComparisonMeasurementStudio params={params} updateParams={updateParams} />
+        ) : path === '/g4/unit-6/multi-digit-ops' ? (
+          <G4MultiDigitOpsStudio params={params} updateParams={updateParams} />
+        ) : path === '/g4/unit-7/angles-shapes' ? (
+          <G4AnglesShapesStudio params={params} updateParams={updateParams} />
         ) : path === '/unit-1/volume' ? (
           <VolumeStudio params={params} updateParams={updateParams} />
         ) : path === '/unit-2/fractions-division' ? (
