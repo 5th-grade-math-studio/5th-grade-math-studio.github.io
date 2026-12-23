@@ -1,6 +1,7 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { resetFailedLazyModules, retryableLazy } from '../utils/retryableLazy.ts';
 import { isChunkLoadError, StudioErrorBoundary } from './StudioErrorBoundary.tsx';
 
 describe('StudioErrorBoundary', () => {
@@ -68,8 +69,8 @@ describe('StudioErrorBoundary', () => {
     expect(chunkHtml).toContain('role="alert"');
     expect(chunkHtml).toContain('This lesson needs a quick refresh');
     expect(chunkHtml).toContain('Reload Page');
+    expect(chunkHtml).toContain('Try Again');
     expect(chunkHtml).toContain('Back to All Grades');
-    expect(chunkHtml).not.toContain('Try Again');
     expect(chunkHtml).not.toMatch(/\sstyle\s*=/i);
 
     const genericBoundary = new StudioErrorBoundary({
@@ -101,7 +102,7 @@ describe('StudioErrorBoundary', () => {
 
   it('clears error state when resetKey changes so navigating via AppHeader recovers cleanly', () => {
     const boundary = new StudioErrorBoundary({
-      resetKey: '/',
+      resetKey: '/#0',
       onGoHome: () => {},
       children: createElement('div', null, 'Home'),
     });
@@ -116,12 +117,37 @@ describe('StudioErrorBoundary', () => {
     }) as typeof boundary.setState;
 
     // Same resetKey should not clear error
-    boundary.componentDidUpdate({ resetKey: '/', children: null });
+    boundary.componentDidUpdate({ resetKey: '/#0', children: null });
     expect(clearedState).toBeNull();
 
-    // Changing resetKey (e.g., from /grade-5 to /) clears error
-    boundary.componentDidUpdate({ resetKey: '/grade-5', children: null });
+    // Changing resetKey (e.g., same path with incremented Home-logo reset nonce /#0 -> /#1) clears error
+    boundary.componentDidUpdate({ resetKey: '/#1', children: null });
     expect(clearedState).toEqual({ error: null });
     expect(boundary.state.error).toBeNull();
+  });
+
+  it('resets failed retryableLazy modules on recovery and silent unmount', async () => {
+    const FailingComp = retryableLazy(async () => {
+      throw new TypeError('Failed to fetch dynamically imported module');
+    });
+    const el = (FailingComp as unknown as (props: Record<string, never>) => ReactElement)({});
+    const lazyType = el.type as unknown as { _init: (p: unknown) => unknown; _payload: unknown };
+    try {
+      await (lazyType._init(lazyType._payload) as Promise<unknown>);
+    } catch {
+      // expected
+    }
+
+    // Unmounting a silent boundary (e.g. toggling OnScreenKeypad off after a failed chunk) resets failed lazy modules
+    const silentBoundary = new StudioErrorBoundary({
+      resetKey: '/#0',
+      silent: true,
+      children: null,
+    });
+    silentBoundary.state = StudioErrorBoundary.getDerivedStateFromError(
+      new TypeError('Failed to fetch dynamically imported module')
+    );
+    silentBoundary.componentWillUnmount();
+    expect(resetFailedLazyModules()).toBe(0);
   });
 });

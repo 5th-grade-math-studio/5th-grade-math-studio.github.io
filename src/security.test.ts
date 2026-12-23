@@ -98,6 +98,9 @@ describe('security and privacy guardrails', () => {
     expect(viteConfig).toContain('resolveConnectSrc');
     expect(viteConfig).toContain('existsSync');
     expect(viteConfig).toContain('_headers');
+    expect(viteConfig).toContain("entryFileNames: 'assets/[name]-v2-[hash].js'");
+    expect(viteConfig).toContain("chunkFileNames: 'assets/[name]-v2-[hash].js'");
+    expect(viteConfig).toContain("assetFileNames: 'assets/[name]-v2-[hash][extname]'");
     expect(viteConfig).not.toContain('unsafe-inline');
     expect(viteConfig).toContain('sha384');
 
@@ -147,11 +150,14 @@ describe('security and privacy guardrails', () => {
     expect(cloudflareHeaders).not.toContain('unsafe-inline');
     expect(cloudflareHeaders).toMatch(/^\/\r?\n\s+Cache-Control:\s*no-cache/m);
     expect(cloudflareHeaders).toMatch(/^\/index\.html\r?\n\s+Cache-Control:\s*no-cache/m);
+    expect(cloudflareHeaders).toMatch(/^\/404\.html\r?\n\s+Cache-Control:\s*no-store/m);
     // Prevent Cloudflare CDN from caching transient missing-asset responses under /assets/* for 1 year.
     expect(cloudflareHeaders).not.toMatch(/\/assets\/\*[\s\S]*immutable/i);
   });
 
   it('ships a strict-CSP-compliant public/404.html so missing JS chunks return HTTP 404 instead of SPA HTML', () => {
+    expect(notFoundHtml).toContain('http-equiv="Content-Security-Policy"');
+    expect(notFoundHtml).toContain("default-src 'none'");
     expect(notFoundHtml).toContain('<meta name="referrer" content="no-referrer"');
     expect(notFoundHtml).toContain('href="/"');
     expect(notFoundHtml).not.toMatch(/<style\b|\sstyle\s*=/i);

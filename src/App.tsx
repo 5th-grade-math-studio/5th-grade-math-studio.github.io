@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { AppHeader } from './components/AppHeader.tsx';
 import { BookmarkToast } from './components/BookmarkToast.tsx';
 import { NotebookScribblesLayer } from './components/NotebookScribblesLayer.tsx';
@@ -7,135 +7,136 @@ import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx'
 import { getRouteMeta, type GradeId } from './data/curriculum.ts';
 import { useHashRoute } from './hooks/useHashRoute.ts';
 import { LaunchPage } from './pages/LaunchPage.tsx';
+import { retryableLazy } from './utils/retryableLazy.ts';
 
-const OnScreenKeypad = lazy(() =>
+const OnScreenKeypad = retryableLazy(() =>
   import('./components/OnScreenKeypad.tsx').then((m) => ({ default: m.OnScreenKeypad }))
 );
 
-const GradeHubPage = lazy(() =>
+const GradeHubPage = retryableLazy(() =>
   import('./pages/GradeHubPage.tsx').then((m) => ({ default: m.GradeHubPage }))
 );
-const ExitTicketPage = lazy(() =>
+const ExitTicketPage = retryableLazy(() =>
   import('./pages/ExitTicketPage.tsx').then((m) => ({ default: m.ExitTicketPage }))
 );
-const WordProblemStudioPage = lazy(() =>
+const WordProblemStudioPage = retryableLazy(() =>
   import('./pages/WordProblemStudioPage.tsx').then((m) => ({ default: m.WordProblemStudioPage }))
 );
 
 // Grade 3 · All 7 Units
-const G3EqualGroupsStudio = lazy(() =>
+const G3EqualGroupsStudio = retryableLazy(() =>
   import('./units/g3-equal-groups/EqualGroupsStudio.tsx').then((m) => ({ default: m.EqualGroupsStudio }))
 );
-const G3ScaledGraphsStudio = lazy(() =>
+const G3ScaledGraphsStudio = retryableLazy(() =>
   import('./units/g3-scaled-graphs/ScaledGraphsStudio.tsx').then((m) => ({ default: m.ScaledGraphsStudio }))
 );
-const G3AreaMultiplicationStudio = lazy(() =>
+const G3AreaMultiplicationStudio = retryableLazy(() =>
   import('./units/g3-area-multiplication/AreaMultiplicationStudio.tsx').then((m) => ({
     default: m.AreaMultiplicationStudio,
   }))
 );
-const G3AddSub1000Studio = lazy(() =>
+const G3AddSub1000Studio = retryableLazy(() =>
   import('./units/g3-add-sub-1000/AddSub1000Studio.tsx').then((m) => ({
     default: m.AddSub1000Studio,
   }))
 );
-const G3MultiplicationDivisionStudio = lazy(() =>
+const G3MultiplicationDivisionStudio = retryableLazy(() =>
   import('./units/g3-multiplication-division/MultiplicationDivisionStudio.tsx').then((m) => ({
     default: m.MultiplicationDivisionStudio,
   }))
 );
-const G3FractionsNumberLineStudio = lazy(() =>
+const G3FractionsNumberLineStudio = retryableLazy(() =>
   import('./units/g3-fractions-number-line/FractionsNumberLineStudio.tsx').then((m) => ({
     default: m.FractionsNumberLineStudio,
   }))
 );
-const G3MeasurementTimeStudio = lazy(() =>
+const G3MeasurementTimeStudio = retryableLazy(() =>
   import('./units/g3-measurement-time/MeasurementTimeStudio.tsx').then((m) => ({
     default: m.MeasurementTimeStudio,
   }))
 );
-const G3ShapesPerimeterStudio = lazy(() =>
+const G3ShapesPerimeterStudio = retryableLazy(() =>
   import('./units/g3-shapes-perimeter/ShapesPerimeterStudio.tsx').then((m) => ({
     default: m.ShapesPerimeterStudio,
   }))
 );
 
 // Grade 4 · All 7 Units
-const G4FactorsMultiplesStudio = lazy(() =>
+const G4FactorsMultiplesStudio = retryableLazy(() =>
   import('./units/g4-factors-multiples/FactorsMultiplesStudio.tsx').then((m) => ({
     default: m.FactorsMultiplesStudio,
   }))
 );
-const G4FractionEquivalenceStudio = lazy(() =>
+const G4FractionEquivalenceStudio = retryableLazy(() =>
   import('./units/g4-fraction-equivalence/FractionEquivalenceStudio.tsx').then((m) => ({
     default: m.FractionEquivalenceStudio,
   }))
 );
-const G4FractionOperationsStudio = lazy(() =>
+const G4FractionOperationsStudio = retryableLazy(() =>
   import('./units/g4-fraction-operations/FractionOperationsStudio.tsx').then((m) => ({
     default: m.FractionOperationsStudio,
   }))
 );
-const G4PlaceValueDecimalsStudio = lazy(() =>
+const G4PlaceValueDecimalsStudio = retryableLazy(() =>
   import('./units/g4-place-value-decimals/PlaceValueDecimalsStudio.tsx').then((m) => ({
     default: m.PlaceValueDecimalsStudio,
   }))
 );
-const G4ComparisonMeasurementStudio = lazy(() =>
+const G4ComparisonMeasurementStudio = retryableLazy(() =>
   import('./units/g4-comparison-measurement/ComparisonMeasurementStudio.tsx').then((m) => ({
     default: m.ComparisonMeasurementStudio,
   }))
 );
-const G4MultiDigitOpsStudio = lazy(() =>
+const G4MultiDigitOpsStudio = retryableLazy(() =>
   import('./units/g4-multi-digit-ops/MultiDigitOpsStudio.tsx').then((m) => ({
     default: m.MultiDigitOpsStudio,
   }))
 );
-const G4AnglesShapesStudio = lazy(() =>
+const G4AnglesShapesStudio = retryableLazy(() =>
   import('./units/g4-angles-shapes/AnglesShapesStudio.tsx').then((m) => ({
     default: m.AnglesShapesStudio,
   }))
 );
 
 // Grade 5 · All 7 Units
-const BoxDivisionStudio = lazy(() =>
+const BoxDivisionStudio = retryableLazy(() =>
   import('./units/box-division/BoxDivisionStudio.tsx').then((m) => ({ default: m.BoxDivisionStudio }))
 );
-const CoordinatePlaneStudio = lazy(() =>
+const CoordinatePlaneStudio = retryableLazy(() =>
   import('./units/coordinate-plane/CoordinatePlaneStudio.tsx').then((m) => ({ default: m.CoordinatePlaneStudio }))
 );
-const DecimalsAddSubStudio = lazy(() =>
+const DecimalsAddSubStudio = retryableLazy(() =>
   import('./units/decimals-add-sub/DecimalsAddSubStudio.tsx').then((m) => ({ default: m.DecimalsAddSubStudio }))
 );
-const DecimalsDivideStudio = lazy(() =>
+const DecimalsDivideStudio = retryableLazy(() =>
   import('./units/decimals-divide/DecimalsDivideStudio.tsx').then((m) => ({ default: m.DecimalsDivideStudio }))
 );
-const DecimalsMultiplyStudio = lazy(() =>
+const DecimalsMultiplyStudio = retryableLazy(() =>
   import('./units/decimals-multiply/DecimalsMultiplyStudio.tsx').then((m) => ({ default: m.DecimalsMultiplyStudio }))
 );
-const DecimalsPlaceValueStudio = lazy(() =>
+const DecimalsPlaceValueStudio = retryableLazy(() =>
   import('./units/decimals-place-value/DecimalsPlaceValueStudio.tsx').then((m) => ({
     default: m.DecimalsPlaceValueStudio,
   }))
 );
-const FractionsDivisionStudio = lazy(() =>
+const FractionsDivisionStudio = retryableLazy(() =>
   import('./units/fractions-division/FractionsDivisionStudio.tsx').then((m) => ({
     default: m.FractionsDivisionStudio,
   }))
 );
-const FractionsOpsStudio = lazy(() =>
+const FractionsOpsStudio = retryableLazy(() =>
   import('./units/fractions-ops/FractionsOpsStudio.tsx').then((m) => ({ default: m.FractionsOpsStudio }))
 );
-const FractionsUnlikeStudio = lazy(() =>
+const FractionsUnlikeStudio = retryableLazy(() =>
   import('./units/fractions-unlike/FractionsUnlikeStudio.tsx').then((m) => ({ default: m.FractionsUnlikeStudio }))
 );
-const PowersOfTenStudio = lazy(() =>
+const PowersOfTenStudio = retryableLazy(() =>
   import('./units/powers-of-ten/PowersOfTenStudio.tsx').then((m) => ({ default: m.PowersOfTenStudio }))
 );
-const VolumeStudio = lazy(() =>
+const VolumeStudio = retryableLazy(() =>
   import('./units/volume/VolumeStudio.tsx').then((m) => ({ default: m.VolumeStudio }))
 );
-const WholeMultiplyStudio = lazy(() =>
+const WholeMultiplyStudio = retryableLazy(() =>
   import('./units/whole-multiply/WholeMultiplyStudio.tsx').then((m) => ({ default: m.WholeMultiplyStudio }))
 );
 
@@ -158,6 +159,14 @@ function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
   const { keypadOpen } = useClassroom();
   const [bookmarkToastGrade, setBookmarkToastGrade] = useState<GradeId | null>(null);
+  const [boundaryResetSeq, setBoundaryResetSeq] = useState(0);
+
+  const navigateAndReset = (nextPath: string, nextParams?: Record<string, string>) => {
+    setBoundaryResetSeq((seq) => seq + 1);
+    navigate(nextPath, nextParams);
+  };
+
+  const boundaryResetKey = `${path}#${boundaryResetSeq}`;
 
   const meta = getRouteMeta(path);
 
@@ -195,15 +204,15 @@ function MathStudioShell() {
         title={meta.title}
         subtitle={meta.subtitle}
         showBack={meta.showBack}
-        onBack={() => navigate(backPath)}
-        onHome={() => navigate('/')}
+        onBack={() => navigateAndReset(backPath)}
+        onHome={() => navigateAndReset('/')}
         backLabel={backLabel}
         shareUrl={getShareUrl()}
       />
 
       <div className="relative z-10">
-        <StudioErrorBoundary resetKey={path} onGoHome={() => navigate('/')}>
-        <Suspense fallback={<StudioLoadingCard />}>
+        <StudioErrorBoundary resetKey={boundaryResetKey} onGoHome={() => navigateAndReset('/')}>
+          <Suspense fallback={<StudioLoadingCard />}>
         {path === '/grade-3' ? (
           <GradeHubPage grade={3} onNavigate={navigate} />
         ) : path === '/grade-4' ? (
@@ -271,7 +280,7 @@ function MathStudioShell() {
         ) : (
           <LaunchPage onNavigate={navigate} onBookmarkGrade={setBookmarkToastGrade} />
         )}
-        </Suspense>
+          </Suspense>
         </StudioErrorBoundary>
       </div>
 
@@ -284,7 +293,7 @@ function MathStudioShell() {
       )}
 
       {keypadOpen && (
-        <StudioErrorBoundary resetKey={path} silent>
+        <StudioErrorBoundary resetKey={boundaryResetKey} silent>
           <Suspense fallback={null}>
             <OnScreenKeypad />
           </Suspense>

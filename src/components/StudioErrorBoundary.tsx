@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Home, RefreshCw } from 'lucide-react';
+import { resetFailedLazyModules } from '../utils/retryableLazy.ts';
 
 export interface StudioErrorBoundaryProps {
   resetKey: string;
@@ -50,7 +51,14 @@ export class StudioErrorBoundary extends Component<StudioErrorBoundaryProps, Stu
 
   componentDidUpdate(prevProps: StudioErrorBoundaryProps) {
     if (this.state.error !== null && prevProps.resetKey !== this.props.resetKey) {
+      resetFailedLazyModules();
       this.setState({ error: null });
+    }
+  }
+
+  componentWillUnmount() {
+    if (this.state.error !== null) {
+      resetFailedLazyModules();
     }
   }
 
@@ -61,10 +69,12 @@ export class StudioErrorBoundary extends Component<StudioErrorBoundaryProps, Stu
   };
 
   private handleRetry = () => {
+    resetFailedLazyModules();
     this.setState({ error: null });
   };
 
   private handleGoHome = () => {
+    resetFailedLazyModules();
     this.setState({ error: null });
     this.props.onGoHome?.();
   };
@@ -114,15 +124,13 @@ export class StudioErrorBoundary extends Component<StudioErrorBoundaryProps, Stu
               <span>Reload Page</span>
             </button>
 
-            {!chunkError && (
-              <button
-                type="button"
-                onClick={this.handleRetry}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-4 py-2 text-sm font-extrabold text-[var(--ink)] shadow-2xs transition hover:bg-[var(--surface-strip)] sm:w-auto"
-              >
-                <span>Try Again</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={this.handleRetry}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-4 py-2 text-sm font-extrabold text-[var(--ink)] shadow-2xs transition hover:bg-[var(--surface-strip)] sm:w-auto"
+            >
+              <span>Try Again</span>
+            </button>
 
             {this.props.onGoHome && (
               <button

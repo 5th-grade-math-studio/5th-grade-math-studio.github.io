@@ -85,6 +85,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // Versioned asset filenames under assets/ guarantee zero collision with
+        // any pre-fix URLs previously pinned as immutable in browser/CDN caches.
+        entryFileNames: 'assets/[name]-v2-[hash].js',
+        chunkFileNames: 'assets/[name]-v2-[hash].js',
+        assetFileNames: 'assets/[name]-v2-[hash][extname]',
         manualChunks: {
           'react-vendor': ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'],
         },

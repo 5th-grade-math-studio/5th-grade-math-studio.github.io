@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState, type MouseEvent } from 'react';
+import { Suspense, useState, type MouseEvent } from 'react';
 import { ArrowRight, Bookmark, BookOpen, ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import { GRADE_LIST, type GradeCurriculum, type GradeId } from '../data/curriculum.ts';
+import { retryableLazy } from '../utils/retryableLazy.ts';
 
-const SchoolApprovalModal = lazy(() =>
+const SchoolApprovalModal = retryableLazy(() =>
   import('../components/SchoolApprovalModal.tsx').then((m) => ({ default: m.SchoolApprovalModal }))
 );
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,8 +13,9 @@ import {
 import type { StudioMode } from '../components/ModeSwitcher.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import { CURRICULUM_BY_GRADE, GRADE_LIST, type GradeId } from '../data/curriculum.ts';
+import { retryableLazy } from '../utils/retryableLazy.ts';
 
-const SchoolApprovalModal = lazy(() =>
+const SchoolApprovalModal = retryableLazy(() =>
   import('../components/SchoolApprovalModal.tsx').then((m) => ({ default: m.SchoolApprovalModal }))
 );
 
