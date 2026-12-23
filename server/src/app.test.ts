@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
@@ -66,11 +68,137 @@ describe('API routes', () => {
     variationSeed: 1,
   };
 
-  it('returns health status', async () => {
+  it('returns health status on both /healthz and /api/v1/health', async () => {
     const app = createApp({ storyClient: null });
-    const res = await request(app).get('/healthz');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, storyServiceReady: false, pdfReady: true });
+    for (const healthPath of ['/healthz', '/api/v1/health']) {
+      const res = await request(app).get(healthPath);
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({ ok: true, storyServiceReady: false, pdfReady: true });
+    }
+  });
+
+  it('allows CORS preflight and POST requests from all three deployed site origins', async () => {
+    const generateJson = vi.fn<StoryModelClient['generateJson']>().mockResolvedValue({
+      scenario: 'A space research team packs 768 star charts into 24 boxes. How many charts per box?',
+      cluePhrases: ['768 star charts', '24 boxes'],
+      clueReason: 'Divide 768 by 24.',
+      vocab: [],
+    });
+    const app = createApp({ storyClient: { generateJson }, isProduction: true });
+
+    const deployedOrigins = [
+      'https://elementarymath.org',
+      'https://www.elementarymath.org',
+      'https://5th-grade-math-studio.github.io',
+    ];
+
+    for (const origin of deployedOrigins) {
+      for (const route of ['/api/v1/stories/remix', '/api/v1/stories/worksheet', '/api/v1/pdf/worksheet']) {
+        const preflight = await request(app)
+          .options(route)
+          .set('Origin', origin)
+          .set('Access-Control-Request-Method', 'POST')
+          .set('Access-Control-Request-Headers', 'content-type');
+        expect(preflight.status, `preflight ${route} from ${origin}`).toBe(204);
+        expect(preflight.headers['access-control-allow-origin']).toBe(origin);
+      }
+
+      const postRes = await request(app)
+        .post('/api/v1/stories/remix')
+        .set('Origin', origin)
+        .send({ ...baseRemixPayload, variationSeed: 10 });
+      expect(postRes.status).toBe(200);
+      expect(postRes.headers['access-control-allow-origin']).toBe(origin);
+      expect(postRes.body.usedFallback).toBe(false);
+    }
+  });
+
+  it('normalizes configured origins and rejects unauthorized or insecure origins in production', async () => {
+    const app = createApp({
+      storyClient: null,
+      isProduction: true,
+      allowedOrigins: ['  HTTPS://WWW.ElementaryMath.org/  '],
+    });
+
+    const okPreflight = await request(app)
+      .options('/api/v1/stories/remix')
+      .set('Origin', 'https://www.elementarymath.org')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type');
+    expect(okPreflight.status).toBe(204);
+    expect(okPreflight.headers['access-control-allow-origin']).toBe('https://www.elementarymath.org');
+
+    const rejectedOrigins = [
+      'https://evil.example.com',
+      'http://www.elementarymath.org',
+      'https://www.elementarymath.org.evil.com',
+      'http://localhost:5173',
+    ];
+    for (const badOrigin of rejectedOrigins) {
+      const preflight = await request(app)
+        .options('/api/v1/stories/remix')
+        .set('Origin', badOrigin)
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'content-type');
+      expect(preflight.headers['access-control-allow-origin'], `rejected ${badOrigin}`).toBeUndefined();
+    }
+
+    const devApp = createApp({ storyClient: null, isProduction: false });
+    const devPreflight = await request(devApp)
+      .options('/api/v1/stories/remix')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(devPreflight.status).toBe(204);
+    expect(devPreflight.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+  });
+
+  it('parses ALLOWED_ORIGINS from env and falls back to defaults when blank or comma-only', async () => {
+    const prev = process.env.ALLOWED_ORIGINS;
+    try {
+      process.env.ALLOWED_ORIGINS = ' , , ';
+      const fallbackApp = createApp({ storyClient: null, isProduction: true });
+      const fallbackRes = await request(fallbackApp)
+        .options('/api/v1/stories/remix')
+        .set('Origin', 'https://www.elementarymath.org')
+        .set('Access-Control-Request-Method', 'POST');
+      expect(fallbackRes.status).toBe(204);
+      expect(fallbackRes.headers['access-control-allow-origin']).toBe('https://www.elementarymath.org');
+
+      process.env.ALLOWED_ORIGINS =
+        '"https://elementarymath.org/", "https://www.elementarymath.org" , , https://5th-grade-math-studio.github.io';
+      const envApp = createApp({ storyClient: null, isProduction: true });
+      for (const origin of [
+        'https://elementarymath.org',
+        'https://www.elementarymath.org',
+        'https://5th-grade-math-studio.github.io',
+      ]) {
+        const res = await request(envApp)
+          .options('/api/v1/stories/remix')
+          .set('Origin', origin)
+          .set('Access-Control-Request-Method', 'POST');
+        expect(res.status).toBe(204);
+        expect(res.headers['access-control-allow-origin']).toBe(origin);
+      }
+
+      const blankOptionApp = createApp({
+        storyClient: null,
+        isProduction: true,
+        allowedOrigins: ['  ', 'https://www.elementarymath.org/'],
+      });
+      const blankOptionRes = await request(blankOptionApp)
+        .options('/api/v1/stories/remix')
+        .set('Origin', 'https://www.elementarymath.org')
+        .set('Access-Control-Request-Method', 'POST');
+      expect(blankOptionRes.status).toBe(204);
+      expect(blankOptionRes.headers['access-control-allow-origin']).toBe('https://www.elementarymath.org');
+    } finally {
+      if (prev === undefined) {
+        delete process.env.ALLOWED_ORIGINS;
+      } else {
+        process.env.ALLOWED_ORIGINS = prev;
+      }
+    }
   });
 
   it('rejects invalid theme or free-text oversized payloads with 400', async () => {
@@ -256,8 +384,30 @@ describe('API routes', () => {
 
     const first = await request(app).post('/api/v1/pdf/worksheet').send(payload);
     expect(first.status).toBe(200);
-    const second = await request(app).post('/api/v1/pdf/worksheet').send(payload);
+    const second = await request(app)
+      .post('/api/v1/pdf/worksheet')
+      .set('Origin', 'https://www.elementarymath.org')
+      .send(payload);
     expect(second.status).toBe(429);
     expect(second.headers['retry-after']).toBeDefined();
+    expect(second.headers['access-control-allow-origin']).toBe('https://www.elementarymath.org');
+  });
+
+  it('preserves CORS headers on 503 responses and documents valid gcloud ^@^ delimiter in README', async () => {
+    const app = createApp({ storyClient: null, isProduction: true });
+    const res = await request(app)
+      .post('/api/v1/stories/remix')
+      .set('Origin', 'https://www.elementarymath.org')
+      .send(baseRemixPayload);
+    expect(res.status).toBe(503);
+    expect(res.headers['access-control-allow-origin']).toBe('https://www.elementarymath.org');
+
+    const readme = readFileSync(resolve(process.cwd(), 'README.md'), 'utf8');
+    expect(readme).toContain(
+      '--set-env-vars "^@^NODE_ENV=production@GEMINI_MODEL=gemini-3.5-flash-lite@ALLOWED_ORIGINS=https://elementarymath.org,https://www.elementarymath.org,https://5th-grade-math-studio.github.io"'
+    );
+    expect(readme).toContain(
+      '--update-env-vars "^@^ALLOWED_ORIGINS=https://elementarymath.org,https://www.elementarymath.org,https://5th-grade-math-studio.github.io"'
+    );
   });
 });

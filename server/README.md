@@ -64,7 +64,15 @@ gcloud run deploy elementarymath-api \
   --concurrency 20 \
   --timeout 30s \
   --set-secrets GEMINI_API_KEY=GEMINI_API_KEY:latest \
-  --set-env-vars NODE_ENV=production,GEMINI_MODEL=gemini-3.5-flash-lite,ALLOWED_ORIGINS=https://elementarymath.org,https://5th-grade-math-studio.github.io
+  --set-env-vars "^@^NODE_ENV=production@GEMINI_MODEL=gemini-3.5-flash-lite@ALLOWED_ORIGINS=https://elementarymath.org,https://www.elementarymath.org,https://5th-grade-math-studio.github.io"
+```
+
+To update `ALLOWED_ORIGINS` on an existing Cloud Run service without rebuilding:
+
+```bash
+gcloud run services update elementarymath-api \
+  --region us-central1 \
+  --update-env-vars "^@^ALLOWED_ORIGINS=https://elementarymath.org,https://www.elementarymath.org,https://5th-grade-math-studio.github.io"
 ```
 
 5. **Connect the frontend**:

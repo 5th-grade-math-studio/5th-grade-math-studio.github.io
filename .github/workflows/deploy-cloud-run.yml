@@ -63,4 +63,4 @@ jobs:
             --concurrency=20 \
             --timeout=30s \
             --set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest \
-            --set-env-vars="^@^NODE_ENV=production@GEMINI_MODEL=gemini-3.5-flash-lite@ALLOWED_ORIGINS=https://elementarymath.org,https://5th-grade-math-studio.github.io"
+            --set-env-vars="^@^NODE_ENV=production@GEMINI_MODEL=gemini-3.5-flash-lite@ALLOWED_ORIGINS=https://elementarymath.org,https://www.elementarymath.org,https://5th-grade-math-studio.github.io"

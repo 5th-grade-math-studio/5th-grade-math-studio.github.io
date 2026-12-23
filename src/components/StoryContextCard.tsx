@@ -4,6 +4,7 @@ import { useClassroom } from '../context/ClassroomContext.tsx';
 import type { WordProblemContext } from '../math/wordProblems.ts';
 import {
   CloudApiError,
+  formatStoryRemixErrorNotice,
   isCloudServiceEnabled,
   READING_LEVEL_OPTIONS,
   remixStory,
@@ -109,6 +110,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
   const [readingLevel, setReadingLevel] = useState<ReadingLevel>('standard');
   const [variationSeed, setVariationSeed] = useState(1);
   const [remixed, setRemixed] = useState<RemixedStoryResult | null>(null);
+  const [remixedMeta, setRemixedMeta] = useState<{ theme: StoryTheme; readingLevel: ReadingLevel } | null>(null);
   const [loading, setLoading] = useState(false);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -121,6 +123,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
     abortRef.current?.abort();
     abortRef.current = null;
     setRemixed(null);
+    setRemixedMeta(null);
     setLoading(false);
     setFallbackNotice(null);
   }, [problem.scenario, problem.operationSummary, problem.category]);
@@ -147,6 +150,8 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const requestedTheme = theme;
+    const requestedLevel = readingLevel;
     const nextSeed = (variationSeed % 999) + 1;
     setVariationSeed(nextSeed);
     setLoading(true);
@@ -162,8 +167,8 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
           requiredNumbers: problem.requiredNumbers.slice(0, 8),
           baseScenario: problem.scenario.slice(0, 500),
           baseClueReason: problem.clueReason.slice(0, 300),
-          theme,
-          readingLevel,
+          theme: requestedTheme,
+          readingLevel: requestedLevel,
           variationSeed: nextSeed,
         },
         { signal: controller.signal }
@@ -173,9 +178,11 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
 
       if (result.usedFallback) {
         setRemixed(null);
+        setRemixedMeta(null);
         setFallbackNotice(FALLBACK_NOTICE);
       } else {
         setRemixed(result);
+        setRemixedMeta({ theme: requestedTheme, readingLevel: requestedLevel });
         setFallbackNotice(null);
       }
     } catch (err) {
@@ -183,8 +190,13 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
         return;
       }
       if (controller.signal.aborted) return;
-      setRemixed(null);
-      setFallbackNotice(FALLBACK_NOTICE);
+      const isRetryableTransient =
+        err instanceof CloudApiError && (err.code === 'RATE_LIMITED' || err.code === 'TIMEOUT');
+      if (!isRetryableTransient) {
+        setRemixed(null);
+        setRemixedMeta(null);
+      }
+      setFallbackNotice(formatStoryRemixErrorNotice(err, false));
     } finally {
       if (abortRef.current === controller) {
         setLoading(false);
@@ -198,6 +210,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
     abortRef.current?.abort();
     abortRef.current = null;
     setRemixed(null);
+    setRemixedMeta(null);
     setLoading(false);
     setFallbackNotice(null);
   };
@@ -273,8 +286,9 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
             </span>
             {remixed && (
               <span className="rounded-full border border-teal-300 bg-teal-100 px-2 py-0.5 text-[10px] font-extrabold text-teal-900">
-                {STORY_THEME_OPTIONS.find((t) => t.id === theme)?.label ?? 'Theme'} ·{' '}
-                {READING_LEVEL_OPTIONS.find((l) => l.id === readingLevel)?.label ?? 'Standard'}
+                {STORY_THEME_OPTIONS.find((t) => t.id === (remixedMeta?.theme ?? theme))?.label ?? 'Theme'} ·{' '}
+                {READING_LEVEL_OPTIONS.find((l) => l.id === (remixedMeta?.readingLevel ?? readingLevel))?.label ??
+                  'Standard'}
               </span>
             )}
           </div>

@@ -31,6 +31,7 @@ import {
 import {
   CloudApiError,
   downloadWorksheetPdf,
+  formatStoryRemixErrorNotice,
   generateWorksheetStories,
   isCloudServiceEnabled,
   READING_LEVEL_OPTIONS,
@@ -208,6 +209,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
   const [highlightClues, setHighlightClues] = useState(false);
   const [remixedById, setRemixedById] = useState<Record<string, WorksheetStoryResultItem>>({});
+  const [remixedMeta, setRemixedMeta] = useState<{ theme: StoryTheme; readingLevel: ReadingLevel } | null>(null);
   const [vocab, setVocab] = useState<VocabItem[]>([]);
   const [variationSeed, setVariationSeed] = useState(1);
   const [remixLoading, setRemixLoading] = useState(false);
@@ -225,6 +227,11 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
   const themeLabel = STORY_THEME_OPTIONS.find((t) => t.id === theme)?.label ?? 'Space';
   const readingLevelLabel = READING_LEVEL_OPTIONS.find((l) => l.id === readingLevel)?.label ?? 'Standard';
+  const activeRemixedThemeLabel =
+    STORY_THEME_OPTIONS.find((t) => t.id === (remixedMeta?.theme ?? theme))?.label ?? themeLabel;
+  const activeRemixedLevelLabel =
+    READING_LEVEL_OPTIONS.find((l) => l.id === (remixedMeta?.readingLevel ?? readingLevel))?.label ??
+    readingLevelLabel;
 
   // Abort in-flight remix/PDF requests and reset remixed stories when math parameters change
   useEffect(() => {
@@ -233,6 +240,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     pdfAbortRef.current?.abort();
     pdfAbortRef.current = null;
     setRemixedById({});
+    setRemixedMeta(null);
     setVocab([]);
     setRemixLoading(false);
     setRemixNotice(null);
@@ -359,6 +367,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
     if (eligibleItems.length === 0) {
       setRemixedById({});
+      setRemixedMeta(null);
       setVocab([]);
       setRemixNotice(REMIX_FALLBACK_NOTICE);
       return;
@@ -368,6 +377,8 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     const controller = new AbortController();
     remixAbortRef.current = controller;
 
+    const requestedTheme = theme;
+    const requestedLevel = readingLevel;
     const nextSeed = (variationSeed % 999) + 1;
     setVariationSeed(nextSeed);
     setRemixLoading(true);
@@ -378,8 +389,8 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         {
           grade,
           topicLabel: topicMeta.label.slice(0, 80),
-          theme,
-          readingLevel,
+          theme: requestedTheme,
+          readingLevel: requestedLevel,
           variationSeed: nextSeed,
           items: eligibleItems,
         },
@@ -397,10 +408,12 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
       if (Object.keys(nextMap).length === 0) {
         setRemixedById({});
+        setRemixedMeta(null);
         setVocab([]);
         setRemixNotice(REMIX_FALLBACK_NOTICE);
       } else {
         setRemixedById(nextMap);
+        setRemixedMeta({ theme: requestedTheme, readingLevel: requestedLevel });
         setVocab((result.vocab ?? []).slice(0, 6));
         setRemixNotice(
           result.usedFallbackCount > 0 || eligibleItems.length < questions.length
@@ -413,9 +426,14 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         return;
       }
       if (controller.signal.aborted) return;
-      setRemixedById({});
-      setVocab([]);
-      setRemixNotice(REMIX_FALLBACK_NOTICE);
+      const isRetryableTransient =
+        err instanceof CloudApiError && (err.code === 'RATE_LIMITED' || err.code === 'TIMEOUT');
+      if (!isRetryableTransient) {
+        setRemixedById({});
+        setRemixedMeta(null);
+        setVocab([]);
+      }
+      setRemixNotice(formatStoryRemixErrorNotice(err, true));
     } finally {
       if (remixAbortRef.current === controller) {
         setRemixLoading(false);
@@ -429,6 +447,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     remixAbortRef.current?.abort();
     remixAbortRef.current = null;
     setRemixedById({});
+    setRemixedMeta(null);
     setVocab([]);
     setRemixLoading(false);
     setRemixNotice(null);
@@ -450,8 +469,8 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       subtitle: `${topicMeta.label} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
       directions: 'Read each problem carefully, highlight key numbers, and show your steps in the workspace.',
       grade,
-      themeLabel: hasRemixed ? themeLabel.slice(0, 40) : 'Built-In Classroom',
-      readingLevelLabel: hasRemixed ? readingLevelLabel.slice(0, 40) : 'Standard',
+      themeLabel: hasRemixed ? activeRemixedThemeLabel.slice(0, 40) : 'Built-In Classroom',
+      readingLevelLabel: hasRemixed ? activeRemixedLevelLabel.slice(0, 40) : 'Standard',
       includeAnswerKey: showKey,
       vocab: vocab.slice(0, 6),
       problems: resolvedProblems.slice(0, 8).map((item) => ({
@@ -832,7 +851,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   </span>
                   {item.isRemixed && (
                     <span className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-900">
-                      {themeLabel} · {readingLevelLabel}
+                      {activeRemixedThemeLabel} · {activeRemixedLevelLabel}
                     </span>
                   )}
                 </div>

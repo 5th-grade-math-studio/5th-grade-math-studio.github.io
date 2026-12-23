@@ -26,22 +26,33 @@ export interface CreateAppOptions {
   };
 }
 
-const DEFAULT_ALLOWED_ORIGINS = [
+export const DEFAULT_ALLOWED_ORIGINS = [
   'https://elementarymath.org',
+  'https://www.elementarymath.org',
   'https://5th-grade-math-studio.github.io',
 ];
 
+function normalizeOrigin(origin: string): string {
+  return origin
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .trim()
+    .replace(/\/+$/, '')
+    .toLowerCase();
+}
+
 function parseAllowedOrigins(envVal?: string): string[] {
   if (!envVal || !envVal.trim()) return DEFAULT_ALLOWED_ORIGINS;
-  return envVal
+  const parsed = envVal
     .split(',')
-    .map((o) => o.trim().replace(/\/+$/, ''))
+    .map(normalizeOrigin)
     .filter(Boolean);
+  return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_ORIGINS;
 }
 
 function isOriginAllowed(origin: string | undefined, allowed: string[], isProduction: boolean): boolean {
   if (!origin) return true; // Non-browser curl / server healthchecks
-  const normalized = origin.replace(/\/+$/, '');
+  const normalized = normalizeOrigin(origin);
   if (allowed.includes(normalized)) return true;
   if (!isProduction && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(normalized)) {
     return true;
@@ -61,7 +72,11 @@ function toSafeFilename(raw: string): string {
 export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   const isProduction = options.isProduction ?? process.env.NODE_ENV === 'production';
-  const allowedOrigins = options.allowedOrigins ?? parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
+  const allowedOrigins = (
+    options.allowedOrigins ?? parseAllowedOrigins(process.env.ALLOWED_ORIGINS)
+  )
+    .map(normalizeOrigin)
+    .filter(Boolean);
   const storyClient = options.storyClient ?? null;
 
   app.set('trust proxy', 1);
@@ -94,23 +109,26 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(express.json({ limit: '32kb' }));
 
   const remixLimiter = createRateLimiter(
-    options.rateLimits?.storyRemix ?? { windowMs: 15 * 60 * 1000, maxRequests: 20 }
+    options.rateLimits?.storyRemix ?? { windowMs: 15 * 60 * 1000, maxRequests: 60 }
   );
   const worksheetStoryLimiter = createRateLimiter(
-    options.rateLimits?.storyWorksheet ?? { windowMs: 15 * 60 * 1000, maxRequests: 15 }
+    options.rateLimits?.storyWorksheet ?? { windowMs: 15 * 60 * 1000, maxRequests: 30 }
   );
   const pdfLimiter = createRateLimiter(
-    options.rateLimits?.pdf ?? { windowMs: 15 * 60 * 1000, maxRequests: 15 }
+    options.rateLimits?.pdf ?? { windowMs: 15 * 60 * 1000, maxRequests: 30 }
   );
 
-  app.get('/healthz', (_req, res) => {
+  const sendHealth = (_req: express.Request, res: express.Response) => {
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({
       ok: true,
       storyServiceReady: Boolean(storyClient),
       pdfReady: true,
     });
-  });
+  };
+
+  app.get('/healthz', sendHealth);
+  app.get('/api/v1/health', sendHealth);
 
   app.post('/api/v1/stories/remix', remixLimiter, async (req, res) => {
     const parsed = StoryRemixRequestSchema.safeParse(req.body);

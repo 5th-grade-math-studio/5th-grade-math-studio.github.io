@@ -138,6 +138,20 @@ export class CloudApiError extends Error {
   }
 }
 
+export function formatStoryRemixErrorNotice(err: unknown, plural = false): string {
+  if (err instanceof CloudApiError) {
+    if (err.code === 'RATE_LIMITED') {
+      return 'Too many Story Remix requests right now — please wait a moment and try again.';
+    }
+    if (err.code === 'TIMEOUT') {
+      return 'Story Remix took too long to respond — please try again.';
+    }
+  }
+  return plural
+    ? 'Story Remix is unavailable right now — showing built-in stories.'
+    : 'Story Remix is unavailable right now — showing built-in story.';
+}
+
 function readEnvApiBaseUrl(): string | undefined {
   return import.meta.env.VITE_API_BASE_URL;
 }

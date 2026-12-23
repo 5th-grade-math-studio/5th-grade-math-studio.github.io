@@ -5,6 +5,7 @@ import {
   READING_LEVEL_OPTIONS,
   STORY_THEME_OPTIONS,
   downloadWorksheetPdf,
+  formatStoryRemixErrorNotice,
   generateWorksheetStories,
   isCloudServiceEnabled,
   remixStory,
@@ -278,6 +279,24 @@ describe('cloudApi', () => {
       status: 0,
       code: 'NETWORK',
     });
+  });
+
+  it('formats distinct, AI-free Story Remix error notices for rate limits, timeouts, and fallback errors', () => {
+    const rateMsg = formatStoryRemixErrorNotice(new CloudApiError(429, 'RATE_LIMITED', 'Rate limit'));
+    const timeoutMsg = formatStoryRemixErrorNotice(new CloudApiError(0, 'TIMEOUT', 'Timeout'));
+    const netSingular = formatStoryRemixErrorNotice(new CloudApiError(0, 'NETWORK', 'Network'), false);
+    const netPlural = formatStoryRemixErrorNotice(new CloudApiError(503, 'HTTP_ERROR', 'Unavailable'), true);
+    const unknownMsg = formatStoryRemixErrorNotice(new Error('boom'), false);
+
+    expect(rateMsg).toContain('Too many Story Remix requests');
+    expect(timeoutMsg).toContain('took too long');
+    expect(netSingular).toBe('Story Remix is unavailable right now — showing built-in story.');
+    expect(netPlural).toBe('Story Remix is unavailable right now — showing built-in stories.');
+    expect(unknownMsg).toBe('Story Remix is unavailable right now — showing built-in story.');
+
+    for (const msg of [rateMsg, timeoutMsg, netSingular, netPlural, unknownMsg]) {
+      expect(msg).not.toMatch(FORBIDDEN_AI_WORDS);
+    }
   });
 
   it('distinguishes timeout from caller abort and cleans up abort listener and timer', async () => {

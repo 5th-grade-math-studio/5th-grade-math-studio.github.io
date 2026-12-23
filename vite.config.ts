@@ -6,10 +6,18 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { resolveConnectSrc } from './src/services/cspPolicy';
 
-function getCspEnv(): { enforceHttps: boolean; connectSrc: string } {
-  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-  const enforceHttps = env?.VITE_ENFORCE_HTTPS === 'true';
-  const connectSrc = resolveConnectSrc(env?.VITE_API_BASE_URL, { enforceHttps });
+function getCspEnv(resolvedEnv?: Record<string, unknown>): { enforceHttps: boolean; connectSrc: string } {
+  const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  const rawEnforceHttps =
+    typeof resolvedEnv?.VITE_ENFORCE_HTTPS === 'string'
+      ? resolvedEnv.VITE_ENFORCE_HTTPS
+      : procEnv?.VITE_ENFORCE_HTTPS;
+  const rawApiBaseUrl =
+    typeof resolvedEnv?.VITE_API_BASE_URL === 'string'
+      ? resolvedEnv.VITE_API_BASE_URL
+      : procEnv?.VITE_API_BASE_URL;
+  const enforceHttps = rawEnforceHttps === 'true';
+  const connectSrc = resolveConnectSrc(rawApiBaseUrl, { enforceHttps });
   return { enforceHttps, connectSrc };
 }
 
@@ -19,14 +27,16 @@ function computeSri(content: string | Uint8Array): string {
 
 function productionSecurityCspPlugin(): Plugin {
   let outDir = 'dist';
+  let resolvedEnv: Record<string, unknown> | undefined;
   return {
     name: 'production-security-csp',
     apply: 'build',
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
+      resolvedEnv = config.env;
     },
     transformIndexHtml(html) {
-      const { enforceHttps, connectSrc } = getCspEnv();
+      const { enforceHttps, connectSrc } = getCspEnv(resolvedEnv);
       const directives = [
         "default-src 'none'",
         "script-src 'self'",
@@ -70,7 +80,7 @@ function productionSecurityCspPlugin(): Plugin {
 
       const headersPath = resolve(outDir, '_headers');
       if (existsSync(headersPath)) {
-        const { connectSrc } = getCspEnv();
+        const { connectSrc } = getCspEnv(resolvedEnv);
         const headersContent = readFileSync(headersPath, 'utf8');
         const updatedHeaders = headersContent.replace(/connect-src 'none'/g, connectSrc);
         writeFileSync(headersPath, updatedHeaders, 'utf8');
