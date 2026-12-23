@@ -224,6 +224,7 @@ export type SprintTopicFilter = 'all' | G3Unit4Tab;
 
 export interface MultiplicationDivisionSprintProblem {
   id: string;
+  key: string;
   topic: G3Unit4Tab;
   variant: 'fact-triangle' | 'equal-share' | 'equal-group' | 'unknown-factor';
   factorA: number;
@@ -819,106 +820,125 @@ export function getMultiplicationDivisionFeedback(args: {
 
 export function generateG3Unit4SprintProblem(
   filter: SprintTopicFilter = 'all',
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): MultiplicationDivisionSprintProblem {
   const randInt = (min: number, max: number) =>
     Math.floor(rng() * (max - min + 1)) + min;
-
-  const factorA = randInt(2, 9);
-  const factorB = randInt(2, 9);
-  const product = factorA * factorB;
-  const theme = SHARE_GROUP_THEME_LIST[randInt(0, SHARE_GROUP_THEME_LIST.length - 1)];
-
   const topics: G3Unit4Tab[] = ['fact-family', 'share-group', 'unknown-factor'];
-  const topic: G3Unit4Tab = filter === 'all' ? topics[randInt(0, topics.length - 1)] : filter;
 
-  if (topic === 'fact-family') {
-    const unknownRoll = randInt(0, 2);
-    const unknown: UnknownRole =
-      unknownRoll === 0 ? 'product' : unknownRoll === 1 ? 'factorA' : 'factorB';
-    const expected = unknown === 'product' ? product : unknown === 'factorA' ? factorA : factorB;
-    const knownValue = unknown === 'factorA' ? factorB : factorA;
-    const prompt =
-      unknown === 'product'
-        ? `Complete the Fact Triangle: ${factorA} × ${factorB} = ?`
-        : unknown === 'factorA'
-          ? `Use the Fact Triangle to complete: ${product} ÷ ${factorB} = ?`
-          : `Use the Fact Triangle to complete: ${product} ÷ ${factorA} = ?`;
+  const buildOne = (bump: number): MultiplicationDivisionSprintProblem => {
+    const factorA = randInt(2, 9);
+    const rawB = randInt(2, 9);
+    const factorB = bump === 0 ? rawB : ((rawB - 2 + bump) % 8) + 2;
+    const product = factorA * factorB;
+    const theme = SHARE_GROUP_THEME_LIST[randInt(0, SHARE_GROUP_THEME_LIST.length - 1)];
 
-    return {
-      id: `ff-${factorA}-${factorB}-${unknown}`,
-      topic,
-      variant: 'fact-triangle',
-      factorA,
-      factorB,
-      product,
-      divisor: knownValue,
-      unknown,
-      theme: theme.id,
-      prompt,
-      expected,
-      knownValue,
-      equationHint: `${factorA} × ${factorB} = ${product}`,
-    };
-  }
+    const topic: G3Unit4Tab =
+      filter === 'all' ? topics[(randInt(0, topics.length - 1) + bump) % topics.length] : filter;
 
-  if (topic === 'share-group') {
-    const kind: DivisionKind = rng() < 0.5 ? 'share' : 'group';
-    if (kind === 'share') {
-      const interp = buildDivisionInterpretation(product, factorA, 'share', theme.id);
+    if (topic === 'fact-family') {
+      const unknownRoll = (randInt(0, 2) + bump) % 3;
+      const unknown: UnknownRole =
+        unknownRoll === 0 ? 'product' : unknownRoll === 1 ? 'factorA' : 'factorB';
+      const expected = unknown === 'product' ? product : unknown === 'factorA' ? factorA : factorB;
+      const knownValue = unknown === 'factorA' ? factorB : factorA;
+      const prompt =
+        unknown === 'product'
+          ? `Complete the Fact Triangle: ${factorA} × ${factorB} = ?`
+          : unknown === 'factorA'
+            ? `Use the Fact Triangle to complete: ${product} ÷ ${factorB} = ?`
+            : `Use the Fact Triangle to complete: ${product} ÷ ${factorA} = ?`;
+      const key = `ff-${factorA}-${factorB}-${unknown}`;
+
       return {
-        id: `sg-share-${product}-${factorA}`,
+        id: key,
+        key,
         topic,
-        variant: 'equal-share',
+        variant: 'fact-triangle',
         factorA,
         factorB,
         product,
-        divisor: factorA,
-        unknown: 'factorB',
+        divisor: knownValue,
+        unknown,
+        theme: theme.id,
+        prompt,
+        expected,
+        knownValue,
+        equationHint: `${factorA} × ${factorB} = ${product}`,
+      };
+    }
+
+    if (topic === 'share-group') {
+      const kind: DivisionKind = (rng() < 0.5 ? 0 : 1) ^ (bump % 2) ? 'group' : 'share';
+      if (kind === 'share') {
+        const interp = buildDivisionInterpretation(product, factorA, 'share', theme.id);
+        const key = `sg-share-${product}-${factorA}`;
+        return {
+          id: key,
+          key,
+          topic,
+          variant: 'equal-share',
+          factorA,
+          factorB,
+          product,
+          divisor: factorA,
+          unknown: 'factorB',
+          theme: theme.id,
+          prompt: interp.questionPrompt,
+          expected: factorB,
+          knownValue: factorA,
+          oppositeAnswer: factorA,
+          equationHint: interp.equation,
+        };
+      }
+
+      const interp = buildDivisionInterpretation(product, factorB, 'group', theme.id);
+      const key = `sg-group-${product}-${factorB}`;
+      return {
+        id: key,
+        key,
+        topic,
+        variant: 'equal-group',
+        factorA,
+        factorB,
+        product,
+        divisor: factorB,
+        unknown: 'factorA',
         theme: theme.id,
         prompt: interp.questionPrompt,
-        expected: factorB,
-        knownValue: factorA,
-        oppositeAnswer: factorA,
+        expected: factorA,
+        knownValue: factorB,
+        oppositeAnswer: factorB,
         equationHint: interp.equation,
       };
     }
 
-    const interp = buildDivisionInterpretation(product, factorB, 'group', theme.id);
+    // unknown-factor
+    const missing: UnknownRole = (rng() < 0.5 ? 0 : 1) ^ (bump % 2) ? 'factorB' : 'factorA';
+    const prob = buildUnknownFactorProblem(factorA, factorB, missing);
+    const key = `uf-${factorA}-${factorB}-${missing}`;
     return {
-      id: `sg-group-${product}-${factorB}`,
+      id: key,
+      key,
       topic,
-      variant: 'equal-group',
+      variant: 'unknown-factor',
       factorA,
       factorB,
       product,
-      divisor: factorB,
-      unknown: 'factorA',
+      divisor: prob.knownFactor,
+      unknown: missing,
       theme: theme.id,
-      prompt: interp.questionPrompt,
-      expected: factorA,
-      knownValue: factorB,
-      oppositeAnswer: factorB,
-      equationHint: interp.equation,
+      prompt: `Find the unknown factor: ${prob.multiplicationEquation} (Think: ${prob.divisionEquation})`,
+      expected: prob.answer,
+      knownValue: prob.knownFactor,
+      equationHint: prob.completedDivision,
     };
-  }
-
-  // unknown-factor
-  const missing: UnknownRole = rng() < 0.5 ? 'factorA' : 'factorB';
-  const prob = buildUnknownFactorProblem(factorA, factorB, missing);
-  return {
-    id: `uf-${factorA}-${factorB}-${missing}`,
-    topic,
-    variant: 'unknown-factor',
-    factorA,
-    factorB,
-    product,
-    divisor: prob.knownFactor,
-    unknown: missing,
-    theme: theme.id,
-    prompt: `Find the unknown factor: ${prob.multiplicationEquation} (Think: ${prob.divisionEquation})`,
-    expected: prob.answer,
-    knownValue: prob.knownFactor,
-    equationHint: prob.completedDivision,
   };
+
+  let candidate = buildOne(0);
+  for (let attempt = 1; attempt <= 12 && prevKey !== undefined && candidate.key === prevKey; attempt += 1) {
+    candidate = buildOne(attempt > 8 ? attempt - 8 : 0);
+  }
+  return candidate;
 }

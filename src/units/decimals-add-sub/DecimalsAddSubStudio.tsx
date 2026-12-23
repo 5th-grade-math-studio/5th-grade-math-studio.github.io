@@ -16,6 +16,7 @@ import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildDecimalsAddSubWorksheet } from './worksheet.ts';
 import {
@@ -138,7 +139,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setDemoPlaying(false);
@@ -343,7 +344,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                 const candidateB = k === 'sub' && Number(draftA) < Number(draftB) ? draftA : draftB;
                 applyProblem(candidateA, candidateB, k);
               }}
-              className={`min-h-[38px] rounded-lg px-2.5 py-1 ${
+              className={`min-h-[44px] rounded-lg px-2.5 py-1 ${
                 op === k ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
               }`}
             >
@@ -374,7 +375,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
         <button
           type="button"
           onClick={() => applyProblem(draftA, draftB, op)}
-          className="min-h-[38px] shrink-0 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+          className="min-h-[44px] shrink-0 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
         >
           Load
         </button>
@@ -388,7 +389,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               const p = generateAddSubProblem({ op });
               applyProblem(p.a, p.b, p.op);
             }}
-            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold hover:bg-[var(--surface-strip)]"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold hover:bg-[var(--surface-strip)]"
           >
             <Dices className="h-3.5 w-3.5 text-indigo-600" />
             Random
@@ -457,7 +458,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     playSound('click');
                     applyProblem(p.a, p.b, p.op);
                   }}
-                  className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
+                  className={`tabular-nums min-h-[44px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
                     active
                       ? 'border-teal-700 bg-teal-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -478,7 +479,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
           <div className="space-y-4">
             {renderProblemControls()}
             {draftErr && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+              <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
                 {draftErr}
               </div>
             )}
@@ -487,7 +488,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <button
                 type="button"
                 onClick={() => setAnnexZeros((v) => !v)}
-                className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                className={`min-h-[44px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                   annexZeros ? 'border-indigo-400 bg-indigo-100 text-indigo-950' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -496,7 +497,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <button
                 type="button"
                 onClick={() => setShowRegrouping((v) => !v)}
-                className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                className={`min-h-[44px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                   showRegrouping ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -505,7 +506,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <button
                 type="button"
                 onClick={() => setRevealExplore((v) => !v)}
-                className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                className={`min-h-[44px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                   revealExplore ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -515,7 +516,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                 <button
                   type="button"
                   onClick={() => setShowGridModel((v) => !v)}
-                  className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`min-h-[44px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     showGridModel ? 'border-teal-400 bg-teal-50 text-teal-900' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
@@ -550,7 +551,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
           <div className="space-y-4">
             {renderProblemControls(true)}
             {draftErr && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+              <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
                 {draftErr}
               </div>
             )}
@@ -564,7 +565,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     setDemoPlaying(false);
                     setDemoStepIdx((p) => Math.max(0, p - 1));
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Previous
@@ -577,7 +578,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     setDemoStepIdx((p) => Math.min(solution.steps.length, p + 1));
                     playSound('step');
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -588,7 +589,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     if (demoStepIdx >= solution.steps.length) setDemoStepIdx(0);
                     setDemoPlaying((p) => !p);
                   }}
-                  className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
@@ -601,7 +602,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     setDemoPlaying(false);
                     setDemoStepIdx(0);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -614,7 +615,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                       key={s}
                       type="button"
                       onClick={() => setDemoSpeed(s)}
-                      className={`rounded-md px-2 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>
@@ -653,7 +654,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
           <div className="space-y-4">
             {renderProblemControls()}
             {draftErr && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+              <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
                 {draftErr}
               </div>
             )}
@@ -741,6 +742,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
                 {guidedFeedback && (
                   <div
+                    role="status"
+                    aria-live="polite"
                     className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                       guidedFeedback.kind === 'error'
                         ? 'border-rose-300 bg-rose-50 text-rose-900'
@@ -805,7 +808,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                       setSprintOpFilter(item.id);
                       nextSprintProblem(item.id);
                     }}
-                    className={`min-h-[38px] rounded-lg px-2.5 py-1 ${
+                    className={`min-h-[44px] rounded-lg px-2.5 py-1 ${
                       sprintOpFilter === item.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                     }`}
                   >
@@ -816,7 +819,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <button
                 type="button"
                 onClick={() => nextSprintProblem()}
-                className="min-h-[38px] rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                className="min-h-[44px] rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white"
               >
                 New Problem
               </button>
@@ -844,6 +847,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                     onChange={(e) => setSprintInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSprintCheck()}
                     placeholder="Answer"
+                    aria-label="Decimal sum or difference answer"
                     autoFocus
                     className="tabular-nums h-12 w-32 rounded-xl border-2 border-teal-600 bg-white text-center text-xl font-black"
                   />
@@ -859,6 +863,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
               {sprintStatus && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
                     sprintStatus.kind === 'ok'
                       ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
@@ -875,7 +881,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                       <button
                         type="button"
                         onClick={() => nextSprintProblem()}
-                        className="min-h-[38px] rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                        className="min-h-[44px] rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
                       >
                         Next Problem →
                       </button>

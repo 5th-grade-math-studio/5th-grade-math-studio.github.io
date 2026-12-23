@@ -291,11 +291,10 @@ export function checkEquivalentGuess(
 
   if (guessDen % baseDen === 0) {
     const k = guessDen / baseDen;
-    const expectedNum = baseNum * k;
     return {
       ok: false,
       kind: 'wrong-scale',
-      message: `To turn ${baseDen} into ${guessDen}, we multiply by ${k}. Multiply the numerator ${baseNum} × ${k} = ${expectedNum} (not ${guessNum})!`,
+      message: `To turn ${baseDen} into ${guessDen}, we multiply by ${k}. Multiply the numerator ${baseNum} by ${k} too (instead of ${guessNum})!`,
     };
   }
 
@@ -380,29 +379,11 @@ export function getBenchmarkCompareFeedback(
     };
   }
 
-  if (actualSymbol === '=') {
-    return {
-      ok: false,
-      actualSymbol,
-      classification,
-      message: `Look closely at ${num}/${den}: ${num} is half of ${den} (2 × ${num} = ${den}), so ${num}/${den} is equal to 1/2!`,
-    };
-  }
-
-  if (actualSymbol === '<') {
-    return {
-      ok: false,
-      actualSymbol,
-      classification,
-      message: `Watch out! Compare the numerator ${num} to half of ${den} (2 × ${num} = ${2 * num} < ${den}). Since ${num}/${den} doesn't reach the 1/2 mark, ${num}/${den} < 1/2!`,
-    };
-  }
-
   return {
     ok: false,
     actualSymbol,
     classification,
-    message: `Look at the 1/2 benchmark: 2 × ${num} = ${2 * num}, which is greater than ${den}. That means ${num}/${den} passes the halfway mark, so ${num}/${den} > 1/2!`,
+    message: `Compare ${num} to half of ${den} (${halfNumLabel}): check how 2 × ${num} = ${2 * num} compares to ${den} — is ${num}/${den} before, right on, or past the 1/2 mark?`,
   };
 }
 
@@ -477,7 +458,7 @@ export function getFractionCompareFeedback(
         ok: false,
         kind: 'larger-den-trap',
         actualSymbol,
-        message: `Watch out for the denominator trap! Cutting a whole into ${biggerDenFrac.den} pieces makes SMALLER pieces than cutting it into ${smallerDenFrac.den} pieces. Since both have ${a.num} ${a.num === 1 ? 'piece' : 'pieces'}, ${smallerDenFrac.num}/${smallerDenFrac.den} > ${biggerDenFrac.num}/${biggerDenFrac.den}!`,
+        message: `Watch out for the denominator trap! Cutting a whole into ${biggerDenFrac.den} pieces makes SMALLER pieces than cutting it into ${smallerDenFrac.den} pieces. Since both have ${a.num} ${a.num === 1 ? 'piece' : 'pieces'}, compare the piece sizes rather than the larger denominator!`,
       };
     }
     return {
@@ -520,7 +501,7 @@ export function getFractionCompareFeedback(
       ok: false,
       kind: 'wrong',
       actualSymbol,
-      message: `Look at the strips and number line: ${a.num}/${a.den} and ${b.num}/${b.den} both equal ${summary.scaledANum}/${summary.commonDen}, so they are EQUAL (=)!`,
+      message: `Look closely at the strips and number line: rewrite both fractions with common denominator ${summary.commonDen} (${a.num}/${a.den} = ${summary.scaledANum}/${summary.commonDen} and ${b.num}/${b.den} = ${summary.scaledBNum}/${summary.commonDen}) and check whether they cover the exact same length.`,
     };
   }
 
@@ -528,7 +509,7 @@ export function getFractionCompareFeedback(
     ok: false,
     kind: 'wrong',
     actualSymbol,
-    message: `Not quite. ${summary.explanation} ${summary.benchmarkHint}`,
+    message: `Not quite. ${summary.benchmarkHint} Or compare using common denominator ${summary.commonDen}: ${a.num}/${a.den} = ${summary.scaledANum}/${summary.commonDen} and ${b.num}/${b.den} = ${summary.scaledBNum}/${summary.commonDen}.`,
   };
 }
 
@@ -718,9 +699,17 @@ const SPRINT_COMPARE_POOL: Array<{ a: Fraction; b: Fraction }> = [
   { a: { num: 5, den: 12 }, b: { num: 1, den: 2 } },
 ];
 
-export function generateG4Unit2SprintProblem(
-  tab?: G4Unit2Tab,
-  rng: () => number = Math.random
+export function getG4Unit2SprintKey(p: G4Unit2SprintProblem): string {
+  if (p.kind === 'equivalent-missing') return `eq-${p.baseNum}-${p.baseDen}-${p.targetDen}`;
+  if (p.kind === 'benchmark-sort') return `bm-${p.num}-${p.den}`;
+  const left = `${p.a.num}-${p.a.den}`;
+  const right = `${p.b.num}-${p.b.den}`;
+  return left <= right ? `cmp-${left}-${right}` : `cmp-${right}-${left}`;
+}
+
+function generateG4Unit2SprintCandidate(
+  tab: G4Unit2Tab | undefined,
+  rng: () => number
 ): G4Unit2SprintProblem {
   const chosenTab: G4Unit2Tab = tab ?? pick(['equivalent', 'benchmarks', 'compare'] as const, rng);
   const idSuffix = Math.floor(rng() * 1_000_000).toString(36);
@@ -773,4 +762,35 @@ export function generateG4Unit2SprintProblem(
     prompt: `Compare: ${a.num}/${a.den}  [ ? ]  ${b.num}/${b.den}`,
     explanation: summary.explanation,
   };
+}
+
+export function generateG4Unit2SprintProblem(
+  tab?: G4Unit2Tab,
+  rng: () => number = Math.random,
+  prevKey?: string
+): G4Unit2SprintProblem {
+  let candidate = generateG4Unit2SprintCandidate(tab, rng);
+  if (!prevKey) return candidate;
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const key = getG4Unit2SprintKey(candidate);
+    const cmpPrefixA =
+      candidate.kind === 'compare-pair'
+        ? `cmp-${candidate.a.num}-${candidate.a.den}-${candidate.b.num}-${candidate.b.den}-`
+        : '';
+    const cmpPrefixB =
+      candidate.kind === 'compare-pair'
+        ? `cmp-${candidate.b.num}-${candidate.b.den}-${candidate.a.num}-${candidate.a.den}-`
+        : '';
+    if (
+      candidate.id !== prevKey &&
+      key !== prevKey &&
+      !prevKey.startsWith(`${key}-`) &&
+      (!cmpPrefixA || (!prevKey.startsWith(cmpPrefixA) && !prevKey.startsWith(cmpPrefixB)))
+    ) {
+      return candidate;
+    }
+    candidate = generateG4Unit2SprintCandidate(tab, rng);
+  }
+  return candidate;
 }

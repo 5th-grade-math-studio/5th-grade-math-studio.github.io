@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { CornerDownLeft, Delete, X } from 'lucide-react';
 import { useClassroom, type KeypadKey } from '../context/ClassroomContext.tsx';
 
@@ -17,6 +18,17 @@ const MOBILE_KEYS: KeypadKey[] = [
 export function OnScreenKeypad() {
   const { keypadOpen, closeKeypad, dispatchKeypadKey } = useClassroom();
 
+  useEffect(() => {
+    if (!keypadOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeKeypad();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [keypadOpen, closeKeypad]);
+
   if (!keypadOpen) return null;
 
   return (
@@ -33,9 +45,9 @@ export function OnScreenKeypad() {
           onMouseDown={(e) => e.preventDefault()}
           onClick={closeKeypad}
           aria-label="Close touch keypad"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100 sm:h-7 sm:w-7"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100"
         >
-          <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+          <X className="h-4 w-4" />
         </button>
       </div>
 
@@ -106,7 +118,7 @@ export function OnScreenKeypad() {
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => dispatchKeypadKey('CLEAR')}
-            className="h-10 rounded-xl border border-rose-200 bg-rose-50 text-xs font-extrabold text-rose-800 transition hover:bg-rose-100"
+            className="min-h-[44px] rounded-xl border border-rose-200 bg-rose-50 text-xs font-extrabold text-rose-800 transition hover:bg-rose-100"
           >
             Clear
           </button>
@@ -114,7 +126,7 @@ export function OnScreenKeypad() {
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => dispatchKeypadKey('ENTER')}
-            className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-teal-700 text-sm font-extrabold text-white shadow-[0_2px_0_rgba(15,118,110,0.4)] transition hover:bg-teal-800 active:translate-y-[1px]"
+            className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 text-sm font-extrabold text-white shadow-[0_2px_0_rgba(15,118,110,0.4)] transition hover:bg-teal-800 active:translate-y-[1px]"
           >
             <span>Enter</span>
             <CornerDownLeft className="h-4 w-4" />

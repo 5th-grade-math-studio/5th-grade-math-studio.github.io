@@ -544,7 +544,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                 type="button"
                 disabled={pdfLoading}
                 onClick={() => void handleDownloadPdf()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Download className={`h-4 w-4 ${pdfLoading ? 'animate-pulse' : ''}`} aria-hidden="true" />
                 <span>{pdfLoading ? 'Creating PDF...' : 'Download PDF'}</span>
@@ -553,7 +553,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70"
             >
               <Printer className="h-4 w-4 text-teal-700" aria-hidden="true" />
               <span>Print</span>
@@ -596,7 +596,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                     role="tab"
                     aria-selected={grade === g}
                     onClick={() => handleSelectGrade(g)}
-                    className={`min-h-[38px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
                       grade === g ? activeCls : 'text-[var(--ink-muted)] hover:bg-slate-100'
                     }`}
                   >
@@ -621,7 +621,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                     playSound('click');
                     syncParams({ topic: item.id });
                   }}
-                  className={`min-h-[38px] rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
                     topic === item.id
                       ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-teal-50'
@@ -649,7 +649,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                       playSound('click');
                       syncParams({ count: n });
                     }}
-                    className={`min-h-[38px] rounded-lg px-2.5 py-1 sm:px-3.5 ${
+                    className={`min-h-[44px] rounded-lg px-2.5 py-1 sm:px-3.5 ${
                       count === n ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                     }`}
                   >
@@ -666,7 +666,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
               <button
                 type="button"
                 onClick={handleShuffle}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-50"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-50"
               >
                 <Shuffle className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
                 <span>Shuffle Problems</span>
@@ -690,7 +690,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                       playSound('click');
                       syncParams({ theme: opt.id });
                     }}
-                    className={`min-h-[34px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                       theme === opt.id
                         ? 'border-teal-700 bg-teal-700 text-white shadow-2xs'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-teal-50'
@@ -716,7 +716,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                       playSound('click');
                       syncParams({ level: opt.id });
                     }}
-                    className={`min-h-[34px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                       readingLevel === opt.id
                         ? 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-indigo-50'
@@ -737,7 +737,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   type="button"
                   disabled={remixLoading}
                   onClick={() => void handleGenerateStories()}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {remixLoading ? (
                     <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -758,7 +758,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                 <button
                   type="button"
                   onClick={handleResetStories}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Reset Stories</span>
@@ -774,7 +774,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   playSound('click');
                   setHighlightClues((v) => !v);
                 }}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition ${
                   highlightClues
                     ? 'border-amber-400 bg-amber-100 text-amber-950'
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -791,7 +791,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   playSound('click');
                   syncParams({ key: !showKey });
                 }}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition ${
                   showKey
                     ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-50'

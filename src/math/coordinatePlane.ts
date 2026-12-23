@@ -157,11 +157,11 @@ export function getCoordinateFeedback(target: CoordPoint, guess: CoordPoint): st
   const dx = target.x - guess.x;
   const dy = target.y - guess.y;
   const hints: string[] = [];
-  if (dx > 0) hints.push(`move ${dx} right`);
-  if (dx < 0) hints.push(`move ${Math.abs(dx)} left`);
-  if (dy > 0) hints.push(`move ${dy} up`);
-  if (dy < 0) hints.push(`move ${Math.abs(dy)} down`);
-  return `Almost! From (${guess.x}, ${guess.y}), ${hints.join(' and ')}.`;
+  if (dx > 0) hints.push('x is too small — move right');
+  if (dx < 0) hints.push('x is too big — move left');
+  if (dy > 0) hints.push('y is too small — move up');
+  if (dy < 0) hints.push('y is too big — move down');
+  return `Almost! From (${guess.x}, ${guess.y}): ${hints.join(', and ')}.`;
 }
 
 export function generateRandomPoint(exclude?: CoordPoint): CoordPoint {

@@ -603,22 +603,66 @@ function buildUnit6(rng: () => number, idx: number): ExitTicketQuestion {
 }
 
 function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
-  if (idx % 2 === 0) {
-    const uniqueShapes = SHAPE_PRESETS.filter(
-      (s) => s.kind === 'rectangle' || s.kind === 'square' || s.kind === 'parallelogram'
-    );
-    const shape = pick(rng, uniqueShapes);
-    const target = shape.vertices[shape.missingIndex];
-    const given = shape.vertices
-      .filter((_, i) => i !== shape.missingIndex)
+  const mode = idx % 3;
+
+  if (mode === 0) {
+    if (idx < 3) {
+      const shape = pick(rng, SHAPE_PRESETS);
+      const target = shape.vertices[shape.missingIndex];
+      const given = shape.vertices
+        .filter((_, i) => i !== shape.missingIndex)
+        .map((v) => `${v.label}(${v.x}, ${v.y})`)
+        .join(', ');
+      return {
+        id: `u7-${idx}`,
+        unitLabel: 'Unit 7 · Coordinate Shapes',
+        standard: '5.G.A.2',
+        prompt: `A ${shape.name} has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
+        hint: shape.missingHint,
+        inputKind: 'pair',
+        placeholder: 'x, y',
+        expectedDisplay: `(${target.x}, ${target.y})`,
+        checkAnswer: (raw) => {
+          const m = raw.replace(/[()]/g, '').trim().match(/^(\d+)\s*,\s*(\d+)$/);
+          if (!m) return { ok: false, feedback: 'Enter two whole numbers separated by a comma, like 3, 6.' };
+          const gx = Number.parseInt(m[1], 10);
+          const gy = Number.parseInt(m[2], 10);
+          if (gx === target.x && gy === target.y) {
+            return { ok: true, feedback: `Exact corner! ${target.label}(${target.x}, ${target.y}).` };
+          }
+          if (target.x !== target.y && gx === target.y && gy === target.x) {
+            return { ok: false, feedback: 'Swapped! Remember (x, y) goes across (right) first, then up.' };
+          }
+          return { ok: false, feedback: shape.missingHint };
+        },
+      };
+    }
+
+    const x0 = randInt(rng, 1, 4);
+    const y0 = randInt(rng, 1, 4);
+    const w = randInt(rng, 2, 5);
+    const h = randInt(rng, 2, 5);
+    const shapeName = w === h ? 'square' : 'rectangle';
+    const vertices = [
+      { label: 'A', x: x0, y: y0 },
+      { label: 'B', x: x0 + w, y: y0 },
+      { label: 'C', x: x0 + w, y: y0 + h },
+      { label: 'D', x: x0, y: y0 + h },
+    ];
+    const missingIndex = randInt(rng, 0, 3);
+    const target = vertices[missingIndex];
+    const given = vertices
+      .filter((_, i) => i !== missingIndex)
       .map((v) => `${v.label}(${v.x}, ${v.y})`)
       .join(', ');
+    const hintText = `Opposite sides of a ${shapeName} align: match x with the vertical neighbor and y with the horizontal neighbor.`;
+
     return {
       id: `u7-${idx}`,
       unitLabel: 'Unit 7 · Coordinate Shapes',
       standard: '5.G.A.2',
-      prompt: `A ${shape.name} has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
-      hint: shape.missingHint,
+      prompt: `A ${shapeName} on a coordinate grid has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
+      hint: hintText,
       inputKind: 'pair',
       placeholder: 'x, y',
       expectedDisplay: `(${target.x}, ${target.y})`,
@@ -633,32 +677,140 @@ function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
         if (target.x !== target.y && gx === target.y && gy === target.x) {
           return { ok: false, feedback: 'Swapped! Remember (x, y) goes across (right) first, then up.' };
         }
-        return { ok: false, feedback: shape.missingHint };
+        return { ok: false, feedback: hintText };
       },
     };
   }
-  const pat = pick(rng, PATTERN_PRESETS);
-  const shown = pat.points.slice(0, pat.points.length - 1);
-  const next = pat.points[pat.points.length - 1];
-  const shownStr = shown.map((p) => `(${p.x}, ${p.y})`).join(', ');
+
+  if (mode === 1) {
+    if (idx < 3) {
+      const pat = pick(rng, PATTERN_PRESETS);
+      const shown = pat.points.slice(0, pat.points.length - 1);
+      const next = pat.points[pat.points.length - 1];
+      const shownStr = shown.map((p) => `(${p.x}, ${p.y})`).join(', ');
+      return {
+        id: `u7-${idx}`,
+        unitLabel: 'Unit 7 · Number Patterns',
+        standard: '5.OA.B.3',
+        prompt: `Find the next ordered pair in the pattern "${pat.label}": ${shownStr}, ___`,
+        hint: `Rule for x: ${pat.ruleXLabel}. Rule for y: ${pat.ruleYLabel}.`,
+        inputKind: 'pair',
+        placeholder: 'x, y',
+        expectedDisplay: `(${next.x}, ${next.y})`,
+        checkAnswer: (raw) => {
+          const m = raw.replace(/[()]/g, '').trim().match(/^(\d+)\s*,\s*(\d+)$/);
+          if (!m) return { ok: false, feedback: 'Enter two whole numbers separated by a comma, like 5, 10.' };
+          const gx = Number.parseInt(m[1], 10);
+          const gy = Number.parseInt(m[2], 10);
+          if (gx === next.x && gy === next.y) {
+            return { ok: true, feedback: `Exact! Next point is (${next.x}, ${next.y}).` };
+          }
+          if (next.x !== next.y && gx === next.y && gy === next.x) {
+            return { ok: false, feedback: 'Swapped! Put x first and y second.' };
+          }
+          return { ok: false, feedback: `Apply ${pat.ruleXLabel} to x and ${pat.ruleYLabel} to y.` };
+        },
+      };
+    }
+
+    const stepX = pick(rng, [1, 2]);
+    const stepY = randInt(rng, 2, 4);
+    const startX = randInt(rng, 0, 2);
+    const startY = randInt(rng, 0, 3);
+    const points = Array.from({ length: 4 }, (_, k) => ({
+      x: startX + k * stepX,
+      y: startY + k * stepY,
+    }));
+    const shown = points.slice(0, 3);
+    const next = points[3];
+    const shownStr = shown.map((p) => `(${p.x}, ${p.y})`).join(', ');
+    const ruleXLabel = `Start ${startX}, +${stepX}`;
+    const ruleYLabel = `Start ${startY}, +${stepY}`;
+
+    return {
+      id: `u7-${idx}`,
+      unitLabel: 'Unit 7 · Number Patterns',
+      standard: '5.OA.B.3',
+      prompt: `Find the next ordered pair in the pattern (x: ${ruleXLabel}; y: ${ruleYLabel}): ${shownStr}, ___`,
+      hint: `Add +${stepX} to the previous x-coordinate and +${stepY} to the previous y-coordinate.`,
+      inputKind: 'pair',
+      placeholder: 'x, y',
+      expectedDisplay: `(${next.x}, ${next.y})`,
+      checkAnswer: (raw) => {
+        const m = raw.replace(/[()]/g, '').trim().match(/^(\d+)\s*,\s*(\d+)$/);
+        if (!m) return { ok: false, feedback: 'Enter two whole numbers separated by a comma, like 5, 10.' };
+        const gx = Number.parseInt(m[1], 10);
+        const gy = Number.parseInt(m[2], 10);
+        if (gx === next.x && gy === next.y) {
+          return { ok: true, feedback: `Exact! Next point is (${next.x}, ${next.y}).` };
+        }
+        if (next.x !== next.y && gx === next.y && gy === next.x) {
+          return { ok: false, feedback: 'Swapped! Put x first and y second.' };
+        }
+        return { ok: false, feedback: `Apply ${ruleXLabel} to x and ${ruleYLabel} to y.` };
+      },
+    };
+  }
+
+  // mode === 2: First-quadrant grid navigation & ordered-pair interpretation (5.G.A.1)
+  if (rng() < 0.5) {
+    const sx = randInt(rng, 0, 4);
+    const sy = randInt(rng, 0, 4);
+    const dx = randInt(rng, 1, 5);
+    const dy = randInt(rng, 1, 5);
+    const tx = sx + dx;
+    const ty = sy + dy;
+    const hintText = 'Add the rightward shift to the x-coordinate and the upward shift to the y-coordinate.';
+    return {
+      id: `u7-${idx}`,
+      unitLabel: 'Unit 7 · Coordinate Grid',
+      standard: '5.G.A.1',
+      prompt: `Start at (${sx}, ${sy}) on a coordinate grid. Move ${dx} ${dx === 1 ? 'unit' : 'units'} right along the x-axis and ${dy} ${dy === 1 ? 'unit' : 'units'} up along the y-axis. What ordered pair (x, y) do you land on?`,
+      hint: hintText,
+      inputKind: 'pair',
+      placeholder: 'x, y',
+      expectedDisplay: `(${tx}, ${ty})`,
+      checkAnswer: (raw) => {
+        const m = raw.replace(/[()]/g, '').trim().match(/^(\d+)\s*,\s*(\d+)$/);
+        if (!m) return { ok: false, feedback: 'Enter two whole numbers separated by a comma, like 4, 7.' };
+        const gx = Number.parseInt(m[1], 10);
+        const gy = Number.parseInt(m[2], 10);
+        if (gx === tx && gy === ty) {
+          return { ok: true, feedback: `Spot on! (${sx} + ${dx}, ${sy} + ${dy}) = (${tx}, ${ty}).` };
+        }
+        if (tx !== ty && gx === ty && gy === tx) {
+          return { ok: false, feedback: 'Swapped! Remember (x, y) lists right (x) first, then up (y).' };
+        }
+        return { ok: false, feedback: hintText };
+      },
+    };
+  }
+
+  const tx = randInt(rng, 1, 9);
+  let ty = randInt(rng, 1, 9);
+  if (ty === tx) ty = (tx % 9) + 1;
+  const hintText = 'In (x, y), the first number is distance right along the x-axis and the second number is distance up along the y-axis.';
   return {
     id: `u7-${idx}`,
-    unitLabel: 'Unit 7 · Number Patterns',
-    standard: '5.OA.B.3',
-    prompt: `Find the next ordered pair in the pattern "${pat.label}": ${shownStr}, ___`,
-    hint: `Rule for x: ${pat.ruleXLabel}. Rule for y: ${pat.ruleYLabel}.`,
+    unitLabel: 'Unit 7 · Coordinate Grid',
+    standard: '5.G.A.1',
+    prompt: `Starting from the origin (0, 0), a point is ${tx} ${tx === 1 ? 'unit' : 'units'} right along the x-axis and ${ty} ${ty === 1 ? 'unit' : 'units'} up along the y-axis. Write its ordered pair (x, y).`,
+    hint: hintText,
     inputKind: 'pair',
     placeholder: 'x, y',
-    expectedDisplay: `(${next.x}, ${next.y})`,
+    expectedDisplay: `(${tx}, ${ty})`,
     checkAnswer: (raw) => {
       const m = raw.replace(/[()]/g, '').trim().match(/^(\d+)\s*,\s*(\d+)$/);
-      if (!m) return { ok: false, feedback: 'Enter two whole numbers separated by a comma, like 5, 10.' };
+      if (!m) return { ok: false, feedback: 'Enter two whole numbers separated by a comma, like 4, 7.' };
       const gx = Number.parseInt(m[1], 10);
       const gy = Number.parseInt(m[2], 10);
-      if (gx === next.x && gy === next.y) {
-        return { ok: true, feedback: `Exact! Next point is (${next.x}, ${next.y}).` };
+      if (gx === tx && gy === ty) {
+        return { ok: true, feedback: `Exact! Right ${tx}, up ${ty} lands at (${tx}, ${ty}).` };
       }
-      return { ok: false, feedback: `Apply ${pat.ruleXLabel} to x and ${pat.ruleYLabel} to y.` };
+      if (gx === ty && gy === tx) {
+        return { ok: false, feedback: 'Swapped! Always move RIGHT first along the x-axis, then UP along the y-axis.' };
+      }
+      return { ok: false, feedback: hintText };
     },
   };
 }
@@ -2512,7 +2664,7 @@ export function generateExitTicket(
   for (let i = 0; i < safeCount; i++) {
     const unitKey: SingleTopic = isMixed ? spiralOrder[i % spiralOrder.length] : topic;
     let q = UNIT_BUILDERS[unitKey](rng, i);
-    for (let attempt = 0; attempt < 8 && usedPrompts.has(q.prompt); attempt++) {
+    for (let attempt = 0; attempt < 24 && usedPrompts.has(q.prompt); attempt++) {
       q = UNIT_BUILDERS[unitKey](rng, i + attempt + 1);
     }
     usedPrompts.add(q.prompt);

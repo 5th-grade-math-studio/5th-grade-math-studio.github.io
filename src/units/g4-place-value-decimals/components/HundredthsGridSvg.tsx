@@ -53,8 +53,25 @@ export function HundredthsGridSvg({
         fill={fill}
         stroke={stroke}
         strokeWidth="1"
+        role={onToggleSquare ? 'button' : undefined}
+        tabIndex={onToggleSquare ? 0 : undefined}
+        aria-label={
+          onToggleSquare
+            ? `Hundredth square ${oneBased} of 100${isTenth || isHund ? ', shaded' : ''}`
+            : undefined
+        }
         className={onToggleSquare ? 'cursor-pointer transition-opacity hover:opacity-80' : undefined}
         onClick={onToggleSquare ? () => onToggleSquare(oneBased) : undefined}
+        onKeyDown={
+          onToggleSquare
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onToggleSquare(oneBased);
+                }
+              }
+            : undefined
+        }
       />
     );
   }
@@ -100,7 +117,7 @@ export function HundredthsGridSvg({
         <svg
           viewBox={`0 0 ${vbSize} ${vbSize}`}
           className={compact ? 'h-40 w-40 max-w-full select-none' : 'h-56 w-56 max-w-full select-none sm:h-64 sm:w-64'}
-          role="img"
+          role={onToggleSquare ? 'group' : 'img'}
           aria-label={`10 by 10 hundredths grid with ${safeTenths + safeHund} shaded squares${
             safeWhole > 0 ? ` and ${safeWhole} whole unit blocks` : ''
           }`}

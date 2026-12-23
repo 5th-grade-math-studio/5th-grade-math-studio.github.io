@@ -13,6 +13,7 @@ import {
   generateG4Unit2SprintProblem,
   getBenchmarkCompareFeedback,
   getFractionCompareFeedback,
+  getG4Unit2SprintKey,
   getSimplificationDivisors,
   validateFractionInput,
 } from './g4FractionEquivalence.ts';
@@ -83,6 +84,14 @@ describe('g4FractionEquivalence math engine', () => {
     const same = checkEquivalentGuess(2, 3, 2, 3);
     expect(same.ok).toBe(false);
     expect(same.kind).toBe('same-fraction');
+
+    // Wrong scale must not spoil expected numerator (= 8)
+    const wrongScale = checkEquivalentGuess(2, 3, 5, 12);
+    expect(wrongScale.ok).toBe(false);
+    expect(wrongScale.kind).toBe('wrong-scale');
+    expect(wrongScale.message).toContain('multiply by 4');
+    expect(wrongScale.message).not.toContain('= 8');
+    expect(wrongScale.message).not.toContain('2 × 4 = 8');
   });
 
   it('classifies benchmarks using exact integer arithmetic (no floats)', () => {
@@ -99,7 +108,18 @@ describe('g4FractionEquivalence math engine', () => {
 
     expect(benchmarkLabel('half')).toBe('Equal to 1/2');
     expect(getBenchmarkCompareFeedback(3, 8, '<').ok).toBe(true);
-    expect(getBenchmarkCompareFeedback(3, 8, '>').ok).toBe(false);
+    const bmWrongLt = getBenchmarkCompareFeedback(3, 8, '>');
+    expect(bmWrongLt.ok).toBe(false);
+    expect(bmWrongLt.message).toContain('half of 8');
+    expect(bmWrongLt.message).not.toContain('< 1/2');
+
+    const bmWrongEq = getBenchmarkCompareFeedback(4, 8, '<');
+    expect(bmWrongEq.ok).toBe(false);
+    expect(bmWrongEq.message).not.toContain('is equal to 1/2');
+
+    const bmWrongGt = getBenchmarkCompareFeedback(5, 8, '<');
+    expect(bmWrongGt.ok).toBe(false);
+    expect(bmWrongGt.message).not.toContain('> 1/2');
 
     // Regression: odd denominators must use plain-language halfway phrasing, never "2.5/5"
     const oddLt = getBenchmarkCompareFeedback(2, 5, '<');
@@ -167,6 +187,28 @@ describe('g4FractionEquivalence math engine', () => {
     expect(onePieceTrap.kind).toBe('larger-den-trap');
     expect(onePieceTrap.message).toContain('1 piece');
     expect(onePieceTrap.message).not.toContain('1 pieces');
+    expect(onePieceTrap.message).not.toContain('1/4 > 1/6');
+
+    // Regression: fallback wrong and equal-pair wrong messages do not spoil < / = / >
+    const wrongCmp = getFractionCompareFeedback(
+      { num: 2, den: 3 },
+      { num: 3, den: 5 },
+      '='
+    );
+    expect(wrongCmp.ok).toBe(false);
+    expect(wrongCmp.kind).toBe('wrong');
+    expect(wrongCmp.message).toContain('15');
+    expect(wrongCmp.message).not.toContain('2/3 (10/15) > 3/5 (9/15)');
+    expect(wrongCmp.message).not.toContain('>');
+
+    const wrongEq = getFractionCompareFeedback(
+      { num: 2, den: 6 },
+      { num: 1, den: 3 },
+      '<'
+    );
+    expect(wrongEq.ok).toBe(false);
+    expect(wrongEq.kind).toBe('wrong');
+    expect(wrongEq.message).not.toContain('EQUAL (=)');
   });
 
   it('builds 4-step demo sequences for all three tabs', () => {
@@ -207,6 +249,18 @@ describe('g4FractionEquivalence math engine', () => {
       expect(cmp.kind).toBe('compare-pair');
       if (cmp.kind === 'compare-pair') {
         expect(cmp.answer).toBe(compareTwoFractions(cmp.a, cmp.b).symbol);
+      }
+    }
+
+    // Consecutive diversity regression with prevKey / prevId exclusion
+    for (const tab of ['equivalent', 'benchmarks', 'compare'] as const) {
+      let prev = generateG4Unit2SprintProblem(tab, rng);
+      for (let i = 0; i < 20; i += 1) {
+        const next = generateG4Unit2SprintProblem(tab, rng, getG4Unit2SprintKey(prev));
+        expect(getG4Unit2SprintKey(next)).not.toBe(getG4Unit2SprintKey(prev));
+        const nextById = generateG4Unit2SprintProblem(tab, rng, next.id);
+        expect(getG4Unit2SprintKey(nextById)).not.toBe(getG4Unit2SprintKey(next));
+        prev = nextById;
       }
     }
   });

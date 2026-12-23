@@ -181,9 +181,10 @@ describe('fractionsUnlike exact engine', () => {
     expect(getUnlikeDiagnosticFeedback(s1, 'convertB', 1)).toContain(
       'multiply the numerator too'
     );
-    expect(getUnlikeDiagnosticFeedback(s1, 'combine', { num: 2, den: 6 })).toContain(
-      'forgot to scale the numerators'
-    );
+    const scaleFb = getUnlikeDiagnosticFeedback(s1, 'combine', { num: 2, den: 6 });
+    expect(scaleFb).toContain('forgot to scale the numerators');
+    expect(scaleFb).not.toContain('3/6');
+    expect(scaleFb).not.toContain('2/6');
     expect(getUnlikeDiagnosticFeedback(s1, 'lcd', 12)).toContain('smaller common multiple');
     expect(getUnlikeDiagnosticFeedback(s1, 'lcd', 12)).not.toContain('(6)');
 
@@ -195,9 +196,9 @@ describe('fractionsUnlike exact engine', () => {
     expect(getUnlikeDiagnosticFeedback(borrowSol, 'borrow', 3)).toContain('Trade 1 whole');
     expect(getUnlikeDiagnosticFeedback(borrowSol, 'borrow', 13)).toContain('not 10!');
     // Flipped subtraction without borrowing: (3 - 1) and (8 - 3)/12 = 2 5/12
-    expect(
-      getUnlikeDiagnosticFeedback(borrowSol, 'combine', { whole: 2, num: 5, den: 12 })
-    ).toContain("don't flip them");
+    const flippedFb = getUnlikeDiagnosticFeedback(borrowSol, 'combine', { whole: 2, num: 5, den: 12 });
+    expect(flippedFb).toContain("don't flip them");
+    expect(flippedFb).not.toContain('2 15/12');
     // Borrowed into numerator but forgot to decrement whole: (3 - 1) and (15 - 8)/12 = 2 7/12
     expect(
       getUnlikeDiagnosticFeedback(borrowSol, 'combine', { whole: 2, num: 7, den: 12 })

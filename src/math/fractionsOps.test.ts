@@ -46,15 +46,26 @@ describe('fractionsOps engine', () => {
     expect(s2.equationLabel).toBe('1/4 ÷ 3 = 1/12');
   });
 
-  it('catches adding-across and reversed unit-fraction division errors', () => {
+  it('catches adding-across and reversed unit-fraction division errors without spoiling answers', () => {
     const area = solveAreaFractionMultiply({ num: 2, den: 3 }, { num: 3, den: 4 });
     expect(getAreaFractionFeedback(area, { num: 5, den: 7 })).toContain('do NOT add');
+    const areaFb = getAreaFractionFeedback(area, { num: 1, den: 5 });
+    expect(areaFb).not.toContain('= 6');
+    expect(areaFb).not.toContain('= 12');
 
     const u1 = solveUnitFractionDivision('whole-by-unit', 3, 4);
-    expect(getUnitDivFeedback(u1, { num: 1, den: 12 })).toContain('BIG whole number');
+    const u1Opp = getUnitDivFeedback(u1, { num: 1, den: 12 });
+    expect(u1Opp).toContain('BIG whole number');
+    expect(u1Opp).not.toContain('12');
+    const u1Fallback = getUnitDivFeedback(u1, { num: 7, den: 1 });
+    expect(u1Fallback).not.toContain('12');
 
     const u2 = solveUnitFractionDivision('unit-by-whole', 3, 4);
-    expect(getUnitDivFeedback(u2, { num: 12, den: 1 })).toContain('TINY fraction');
+    const u2Opp = getUnitDivFeedback(u2, { num: 12, den: 1 });
+    expect(u2Opp).toContain('TINY fraction');
+    expect(u2Opp).not.toContain('1/12');
+    const u2Fallback = getUnitDivFeedback(u2, { num: 1, den: 7 });
+    expect(u2Fallback).not.toContain('1/12');
   });
 
   it('provides scaling diagnostics and valid random generators', () => {

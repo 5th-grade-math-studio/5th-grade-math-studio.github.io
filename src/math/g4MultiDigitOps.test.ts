@@ -8,6 +8,7 @@ import {
   generateMultiply2dProblem,
   getDivisionSprintFeedback,
   getDivisionStepFeedback,
+  getG4Unit6SprintKey,
   getMultiplyDiagnosticFeedback,
   solveDivide1d,
   solveMultiply1d,
@@ -151,6 +152,15 @@ describe('g4MultiDigitOps box division solver & diagnostics', () => {
     const sprintMsg = getDivisionSprintFeedback(sol, 210, 7);
     expect(sprintMsg.ok).toBe(false);
     expect(sprintMsg.message).toContain('still have 7 left');
+
+    // Regression: bringUp / fallback division step feedback references placeLabel, workingValue, and divisor
+    const bringUpStep = sol.steps.find((s) => s.phase === 'bringUp');
+    expect(bringUpStep).toBeDefined();
+    const bringUpMsg = getDivisionStepFeedback(bringUpStep!, 99);
+    expect(bringUpMsg).not.toBe('Double-check your step and try again.');
+    expect(bringUpMsg).toContain(bringUpStep!.placeLabel);
+    expect(bringUpMsg).toContain(String(bringUpStep!.workingValue));
+    expect(bringUpMsg).toContain(String(bringUpStep!.divisor));
   });
 
   it('accepts exact Q and R in sprint check', () => {
@@ -185,5 +195,20 @@ describe('g4MultiDigitOps random problem generators', () => {
     expect(sprint1.kind).toBe('multiply-1d');
     expect(sprint2.kind).toBe('multiply-2d');
     expect(sprint3.kind).toBe('divide-1d');
+
+    // Consecutive diversity regression with prevKey exclusion
+    let seed = 101;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (const tab of ['multiply-1d', 'multiply-2d', 'divide-1d'] as const) {
+      let prev = generateG4Unit6SprintProblem(tab, rng);
+      for (let i = 0; i < 20; i++) {
+        const next = generateG4Unit6SprintProblem(tab, rng, getG4Unit6SprintKey(prev));
+        expect(getG4Unit6SprintKey(next)).not.toBe(getG4Unit6SprintKey(prev));
+        prev = next;
+      }
+    }
   });
 });

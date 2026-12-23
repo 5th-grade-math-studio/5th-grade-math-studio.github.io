@@ -44,8 +44,8 @@ export function QuarterInchRulerSvg({
       <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
         <svg
           viewBox="0 0 632 148"
-          className="h-36 w-[590px] shrink-0 sm:w-full sm:max-w-[632px]"
-          role="img"
+          className="h-auto w-full max-w-[632px]"
+          role={interactive && onSelectQuarters ? 'group' : 'img'}
           aria-label={
             hideMeasurementLabel
               ? `Quarter-inch ruler measuring ${itemLabel}`
@@ -121,11 +121,27 @@ export function QuarterInchRulerSvg({
             const tickH = isWhole ? 30 : isHalf ? 22 : 14;
             const isTarget = q === clampedQ && clampedQ > 0;
 
+            const clickable = Boolean(interactive && onSelectQuarters);
+
             return (
               <g
                 key={q}
-                onClick={interactive && onSelectQuarters ? () => onSelectQuarters(q) : undefined}
-                className={interactive ? 'cursor-pointer' : undefined}
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                aria-label={clickable ? `Select ${formatQuarterInches(q)} inches` : undefined}
+                aria-pressed={clickable ? isTarget : undefined}
+                onClick={clickable ? () => onSelectQuarters?.(q) : undefined}
+                onKeyDown={
+                  clickable
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectQuarters?.(q);
+                        }
+                      }
+                    : undefined
+                }
+                className={clickable ? 'cursor-pointer' : undefined}
               >
                 {/* Invisible wider hit target when interactive */}
                 {interactive && (
@@ -250,8 +266,8 @@ export function QuarterInchLinePlotSvg({
       <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
         <svg
           viewBox={`0 0 632 ${svgH}`}
-          className="w-[580px] shrink-0 sm:w-full sm:max-w-[632px]"
-          role="img"
+          className="h-auto w-full max-w-[632px]"
+          role={interactive && (onAddQuarter || onRemoveQuarter) ? 'group' : 'img'}
           aria-label={`Line plot titled ${title}`}
         >
           {/* Baseline */}
@@ -328,11 +344,25 @@ export function QuarterInchLinePlotSvg({
                 {/* Stacked X marks */}
                 {Array.from({ length: count }, (_, sIdx) => {
                   const yPos = baseY - 14 - sIdx * rowH;
+                  const canRemove = Boolean(interactive && onRemoveQuarter);
                   return (
                     <g
                       key={sIdx}
-                      onClick={interactive && onRemoveQuarter ? () => onRemoveQuarter(q) : undefined}
-                      className={interactive ? 'cursor-pointer' : undefined}
+                      role={canRemove ? 'button' : undefined}
+                      tabIndex={canRemove ? 0 : undefined}
+                      aria-label={canRemove ? `Remove X at ${formatQuarterInches(q)} inches` : undefined}
+                      onClick={canRemove ? () => onRemoveQuarter?.(q) : undefined}
+                      onKeyDown={
+                        canRemove
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onRemoveQuarter?.(q);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={canRemove ? 'cursor-pointer' : undefined}
                     >
                       <text
                         x={x}
@@ -350,7 +380,19 @@ export function QuarterInchLinePlotSvg({
 
                 {/* Interactive add hotspot near axis tick */}
                 {interactive && onAddQuarter && q > 0 && (
-                  <g onClick={() => onAddQuarter(q)} className="cursor-pointer">
+                  <g
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Add X at ${formatQuarterInches(q)} inches`}
+                    onClick={() => onAddQuarter(q)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onAddQuarter(q);
+                      }
+                    }}
+                    className="cursor-pointer"
+                  >
                     <rect
                       x={x - Math.min(12, qStep * 0.4)}
                       y={baseY - 10}

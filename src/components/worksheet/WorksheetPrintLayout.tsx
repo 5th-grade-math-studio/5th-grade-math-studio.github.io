@@ -207,7 +207,7 @@ function PrintDecimalsPlaceValue({
   if (visual.variant === 'round') {
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 44" className="h-11 w-full" aria-label="Rounding number line">
+        <svg viewBox="0 0 240 44" className="h-11 w-full" role="img" aria-label="Rounding number line">
           <line x1="16" y1="20" x2="224" y2="20" stroke="#334155" strokeWidth="1.5" />
           <line x1="20" y1="13" x2="20" y2="27" stroke="#334155" strokeWidth="1.5" />
           <line x1="120" y1="14" x2="120" y2="26" stroke="#64748b" strokeWidth="1.2" strokeDasharray="2 2" />
@@ -354,7 +354,7 @@ function PrintDecimalsMultiply({ visual }: { visual: Extract<WorksheetVisual, { 
 
   return (
     <div className="mt-1.5 flex items-center gap-3">
-      <svg viewBox="0 0 104 104" className="h-20 w-20 shrink-0 print-swatch" aria-label="10 by 10 hundredths grid">
+      <svg viewBox="0 0 104 104" className="h-20 w-20 shrink-0 print-swatch" role="img" aria-label="10 by 10 hundredths grid">
         <rect x="2" y="2" width="100" height="100" fill="#ffffff" stroke="#1e293b" strokeWidth="1.5" />
         {Array.from({ length: 9 }, (_, idx) => {
           const pos = 2 + (idx + 1) * 10;
@@ -426,7 +426,7 @@ function PrintFractionsDivision({ visual }: { visual: Extract<WorksheetVisual, {
 
   return (
     <div className="mt-1.5 space-y-1">
-      <svg viewBox={`0 0 ${barW + 10} ${totalH}`} className="w-full max-w-[230px]" aria-label="Fraction division bars">
+      <svg viewBox={`0 0 ${barW + 10} ${totalH}`} className="w-full max-w-[230px]" role="img" aria-label="Fraction division bars">
         {Array.from({ length: barCount }, (_, r) => {
           const y = 2 + r * (barH + gap);
           const partW = barW / parts;
@@ -462,7 +462,7 @@ function PrintFractionsOps({ visual }: { visual: Extract<WorksheetVisual, { kind
     const size = 90;
     return (
       <div className="mt-1.5 flex items-center gap-3">
-        <svg viewBox="0 0 100 100" className="h-20 w-20 shrink-0" aria-label="Fraction area grid">
+        <svg viewBox="0 0 100 100" className="h-20 w-20 shrink-0" role="img" aria-label="Fraction area grid">
           <rect x="5" y="5" width={size} height={size} fill="#ffffff" stroke="#1e293b" strokeWidth="1.4" />
           {Array.from({ length: cols - 1 }, (_, c) => (
             <line
@@ -500,7 +500,7 @@ function PrintFractionsOps({ visual }: { visual: Extract<WorksheetVisual, { kind
   if (visual.variant === 'scaling') {
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 230 38" className="h-9 w-full" aria-label="Fraction scaling comparison">
+        <svg viewBox="0 0 230 38" className="h-9 w-full" role="img" aria-label="Fraction scaling comparison">
           <line x1="15" y1="16" x2="215" y2="16" stroke="#334155" strokeWidth="1.4" />
           <line x1="20" y1="10" x2="20" y2="22" stroke="#334155" strokeWidth="1.4" />
           <line x1="130" y1="10" x2="130" y2="22" stroke="#334155" strokeWidth="1.4" />
@@ -529,6 +529,7 @@ function PrintFractionsOps({ visual }: { visual: Extract<WorksheetVisual, { kind
       <svg
         viewBox={`0 0 ${barW + 10} ${wholeCount * 19 + 4}`}
         className="w-full max-w-[230px]"
+        role="img"
         aria-label="Unit fraction division bar"
       >
         {Array.from({ length: wholeCount }, (_, r) => {
@@ -602,7 +603,7 @@ function PrintFractionsUnlike({ visual }: { visual: Extract<WorksheetVisual, { k
 
   return (
     <div className="mt-1.5 space-y-1.5">
-      <svg viewBox="0 0 242 42" className="w-full print-swatch" aria-label="Unlike denominator fraction bars">
+      <svg viewBox="0 0 242 42" className="w-full print-swatch" role="img" aria-label="Unlike denominator fraction bars">
         {renderBar(visual.w1, visual.d1, visual.n1, '#e2e8f0', labelA, 3)}
         {renderBar(visual.w2, visual.d2, visual.n2, '#fef3c7', labelB, 23)}
       </svg>
@@ -656,7 +657,7 @@ function PrintVolume({ visual }: { visual: Extract<WorksheetVisual, { kind: 'vol
 
   return (
     <div className="mt-1 flex items-center gap-3">
-      <svg viewBox={vb} className="h-24 w-32 shrink-0 print-swatch" aria-label={`Isometric prism ${visual.dimLabel}`}>
+      <svg viewBox={vb} className="h-24 w-32 shrink-0 print-swatch" role="img" aria-label={`Isometric prism ${visual.dimLabel}`}>
         {projected.map((c, idx) => {
           const isB = c.group === 'B';
           const topFill = isB ? '#fef3c7' : '#f8fafc';
@@ -721,7 +722,7 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<WorksheetVisual, { k
 
   return (
     <div className="mt-1 flex items-center gap-3">
-      <svg viewBox={`0 0 ${vbW} ${vbH}`} className="h-28 w-28 shrink-0 print-swatch" aria-label="First quadrant coordinate grid">
+      <svg viewBox={`0 0 ${vbW} ${vbH}`} className="h-28 w-28 shrink-0 print-swatch" role="img" aria-label="First quadrant coordinate grid">
         {Array.from({ length: 11 }, (_, i) => {
           const x = toSvgX(i);
           const y = toSvgY(i);
@@ -1005,7 +1006,7 @@ function PrintG4FractionEquivalence({
     const hasSecond = visual.bNum !== undefined && visual.bDen !== undefined && visual.bDen > 0;
     return (
       <div className="mt-1.5 space-y-1.5">
-        <svg viewBox="0 0 240 46" className="h-11 w-full print-swatch" aria-label="0 to 1 benchmark number line">
+        <svg viewBox="0 0 240 46" className="h-11 w-full print-swatch" role="img" aria-label="0 to 1 benchmark number line">
           <line x1="20" y1="22" x2="220" y2="22" stroke="#334155" strokeWidth="1.5" />
           <line x1="20" y1="15" x2="20" y2="29" stroke="#0f172a" strokeWidth="1.6" />
           <line x1="120" y1="8" x2="120" y2="30" stroke="#d97706" strokeWidth="1.4" strokeDasharray="3 2" />
@@ -1067,7 +1068,7 @@ function PrintG4FractionEquivalence({
     const bottomLabel = visual.bNum !== undefined ? `${visual.bNum}/${targetDen}` : `?/${targetDen}`;
     return (
       <div className="mt-1.5 space-y-1.5">
-        <svg viewBox="0 0 220 38" className="w-full print-swatch" aria-label="Equivalent fraction strips">
+        <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Equivalent fraction strips">
           {renderStrip(aDen, aNum, '#e0e7ff', `${visual.aNum}/${aDen}`, 2)}
           {renderStrip(targetDen, bNum, '#d1fae5', bottomLabel, 20)}
         </svg>
@@ -1081,7 +1082,7 @@ function PrintG4FractionEquivalence({
 
   return (
     <div className="mt-1.5 space-y-1.5">
-      <svg viewBox="0 0 220 38" className="w-full print-swatch" aria-label="Fraction comparison strips">
+      <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Fraction comparison strips">
         {renderStrip(aDen, aNum, '#e0e7ff', `${visual.aNum}/${aDen}`, 2)}
         {renderStrip(targetDen, bNum, '#fef3c7', `${visual.bNum ?? 0}/${targetDen}`, 20)}
       </svg>
@@ -1121,7 +1122,7 @@ function PrintG4FractionOperations({
 
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full print-swatch" aria-label="Whole times fraction bars">
+        <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full print-swatch" role="img" aria-label="Whole times fraction bars">
           {Array.from({ length: copies }, (_, cIdx) => {
             const col = cols === 2 ? cIdx % 2 : 0;
             const row = cols === 2 ? Math.floor(cIdx / 2) : cIdx;
@@ -1222,7 +1223,7 @@ function PrintG4FractionOperations({
 
   return (
     <div className="mt-1.5 space-y-1.5">
-      <svg viewBox="0 0 230 38" className="w-full print-swatch" aria-label="Fraction operations bars">
+      <svg viewBox="0 0 230 38" className="w-full print-swatch" role="img" aria-label="Fraction operations bars">
         {renderMixedRow(visual.w1, visual.n1, d1, '#e2e8f0', label1, 2)}
         {renderMixedRow(visual.w2, visual.n2, d2, visual.op === 'sub' ? '#ffe4e6' : '#fef3c7', label2, 20)}
       </svg>
@@ -1253,7 +1254,7 @@ function PrintG4PlaceValueDecimals({
   if (visual.variant === 'round-whole') {
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 44" className="h-11 w-full" aria-label="Whole number rounding benchmark line">
+        <svg viewBox="0 0 240 44" className="h-11 w-full" role="img" aria-label="Whole number rounding benchmark line">
           <line x1="16" y1="20" x2="224" y2="20" stroke="#334155" strokeWidth="1.5" />
           <line x1="22" y1="13" x2="22" y2="27" stroke="#334155" strokeWidth="1.5" />
           <line x1="120" y1="14" x2="120" y2="26" stroke="#64748b" strokeWidth="1.2" strokeDasharray="2 2" />
@@ -1299,7 +1300,7 @@ function PrintG4PlaceValueDecimals({
             ))}
           </div>
         )}
-        <svg viewBox="0 0 104 104" className="h-20 w-20 shrink-0 print-swatch" aria-label="10 by 10 hundredths grid">
+        <svg viewBox="0 0 104 104" className="h-20 w-20 shrink-0 print-swatch" role="img" aria-label="10 by 10 hundredths grid">
           <rect x="2" y="2" width="100" height="100" fill="#ffffff" stroke="#1e293b" strokeWidth="1.5" />
           {Array.from({ length: 9 }, (_, idx) => {
             const pos = 2 + (idx + 1) * 10;
@@ -1433,7 +1434,7 @@ function PrintG4ComparisonMeasurement({
 
   return (
     <div className="mt-1.5 space-y-1">
-      <svg viewBox="0 0 236 46" className="w-full print-swatch" aria-label="Multiplicative comparison tape diagram">
+      <svg viewBox="0 0 236 46" className="w-full print-swatch" role="img" aria-label="Multiplicative comparison tape diagram">
         <text x="31" y="14" textAnchor="end" fontSize="8.5" fontWeight="700" fill="#334155">
           Base
         </text>
@@ -1590,7 +1591,7 @@ function PrintG4AnglesShapes({
 
     return (
       <div className="mt-1 space-y-1">
-        <svg viewBox="0 0 220 96" className="h-24 w-full print-swatch" aria-label={`Protractor showing ${deg} degree angle`}>
+        <svg viewBox="0 0 220 96" className="h-24 w-full print-swatch" role="img" aria-label={`Protractor showing ${deg} degree angle`}>
           <path
             d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z`}
             fill="#f8fafc"
@@ -1685,7 +1686,7 @@ function PrintG4AnglesShapes({
 
     return (
       <div className="mt-1 space-y-1">
-        <svg viewBox="0 0 210 90" className="h-22 w-full print-swatch" aria-label="Adjacent angle sum diagram">
+        <svg viewBox="0 0 210 90" className="h-22 w-full print-swatch" role="img" aria-label="Adjacent angle sum diagram">
           <path
             d={`M ${cx} ${cy} L ${cx + 26} ${cy} A 26 26 0 0 0 ${cx + 26 * Math.cos(radA)} ${cy - 26 * Math.sin(radA)} Z`}
             fill="#fef3c7"
@@ -1762,7 +1763,7 @@ function PrintG4AnglesShapes({
 
   return (
     <div className="mt-1.5 flex items-center gap-3">
-      <svg viewBox="0 0 120 92" className="h-20 w-24 shrink-0 print-swatch" aria-label={displayLabel}>
+      <svg viewBox="0 0 120 92" className="h-20 w-24 shrink-0 print-swatch" role="img" aria-label={displayLabel}>
         <polygon
           points={shape.points}
           fill="#eef2ff"
@@ -1807,6 +1808,7 @@ function PrintG3AreaMultiplication({
         <svg
           viewBox={`0 0 ${w} ${h}`}
           className="h-24 w-auto max-w-[148px] shrink-0 print-swatch"
+          role="img"
           aria-label={`${rows} by ${cols} rectangle split into ${leftCols} and ${rightCols}`}
         >
           <text
@@ -1895,6 +1897,7 @@ function PrintG3AreaMultiplication({
         <svg
           viewBox={`0 0 ${w} ${h}`}
           className="h-24 w-auto max-w-[152px] shrink-0 print-swatch"
+          role="img"
           aria-label={`L-shape inside ${rows} by ${cols} grid`}
         >
           {Array.from({ length: rows }, (_, r) =>
@@ -1952,6 +1955,7 @@ function PrintG3AreaMultiplication({
       <svg
         viewBox={`0 0 ${w} ${h}`}
         className="h-24 w-auto max-w-[148px] shrink-0 print-swatch"
+        role="img"
         aria-label={`${rows} by ${cols} unit square rectangle`}
       >
         <text x={ox + (cols * cell) / 2} y={11} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#1e293b">
@@ -1997,7 +2001,7 @@ function PrintG3AddSub1000({ visual }: { visual: Extract<WorksheetVisual, { kind
     const placeLabel = visual.variant === 'round-10' ? '10' : '100';
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 48" className="h-12 w-full" aria-label={`Rounding number line to nearest ${placeLabel}`}>
+        <svg viewBox="0 0 240 48" className="h-12 w-full" role="img" aria-label={`Rounding number line to nearest ${placeLabel}`}>
           <line x1="16" y1="22" x2="224" y2="22" stroke="#334155" strokeWidth="1.5" />
           {Array.from({ length: 11 }, (_, i) => {
             const x = 20 + i * 20;
@@ -2158,7 +2162,7 @@ function PrintG3MultiplicationDivision({
 
   return (
     <div className="mt-1.5 flex items-center gap-3">
-      <svg viewBox="0 0 116 92" className="h-22 w-26 shrink-0 print-swatch" aria-label="Multiplication and division fact triangle">
+      <svg viewBox="0 0 116 92" className="h-22 w-26 shrink-0 print-swatch" role="img" aria-label="Multiplication and division fact triangle">
         <polygon points="58,14 14,80 102,80" fill="#f8fafc" stroke="#334155" strokeWidth="1.4" strokeLinejoin="round" />
         <rect x="44" y="42" width="28" height="16" rx="4" fill="#ffffff" stroke="#94a3b8" strokeWidth="0.8" />
         <text x="58" y="53" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#334155">
@@ -2216,7 +2220,7 @@ function PrintG3FractionsNumberLine({
 
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 52" className="h-13 w-full print-swatch" aria-label={`Fraction number line 0 to ${maxWhole}`}>
+        <svg viewBox="0 0 240 52" className="h-13 w-full print-swatch" role="img" aria-label={`Fraction number line 0 to ${maxWhole}`}>
           <line x1={startX - 4} y1="28" x2={endX + 4} y2="28" stroke="#334155" strokeWidth="1.5" />
           {Array.from({ length: totalTicks + 1 }, (_, i) => {
             const x = startX + i * step;
@@ -2311,7 +2315,7 @@ function PrintG3FractionsNumberLine({
     const bottomLabel = visual.numB !== undefined ? `${visual.numB}/${denB}` : `?/${denB}`;
     return (
       <div className="mt-1.5 space-y-1.5">
-        <svg viewBox="0 0 220 38" className="w-full print-swatch" aria-label="Equivalent fraction strips">
+        <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Equivalent fraction strips">
           {renderStrip(denA, visual.numA, '#e0e7ff', `${visual.numA}/${denA}`, 2)}
           {renderStrip(denB, visual.numB ?? 0, '#d1fae5', bottomLabel, 20)}
         </svg>
@@ -2325,7 +2329,7 @@ function PrintG3FractionsNumberLine({
   // variant === 'compare'
   return (
     <div className="mt-1.5 space-y-1.5">
-      <svg viewBox="0 0 220 38" className="w-full print-swatch" aria-label="Fraction comparison strips">
+      <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Fraction comparison strips">
         {renderStrip(denA, visual.numA, '#e0e7ff', `${visual.numA}/${denA}`, 2)}
         {renderStrip(denB, visual.numB ?? 0, '#fef3c7', `${visual.numB ?? 0}/${denB}`, 20)}
       </svg>
@@ -2365,7 +2369,7 @@ function PrintG3MeasurementTime({
 
     return (
       <div className="mt-1.5 flex items-center gap-3">
-        <svg viewBox="0 0 100 100" className="h-22 w-22 shrink-0 print-swatch" aria-label="Analog clock">
+        <svg viewBox="0 0 100 100" className="h-22 w-22 shrink-0 print-swatch" role="img" aria-label="Analog clock">
           <circle cx={cx} cy={cy} r="44" fill="#ffffff" stroke="#1e293b" strokeWidth="1.6" />
           {Array.from({ length: 60 }, (_, idx) => {
             const ang = ((idx * 6 - 90) * Math.PI) / 180;
@@ -2442,7 +2446,7 @@ function PrintG3MeasurementTime({
 
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 50" className="h-12 w-full print-swatch" aria-label="Elapsed time number line">
+        <svg viewBox="0 0 240 50" className="h-12 w-full print-swatch" role="img" aria-label="Elapsed time number line">
           <line x1="20" y1="31" x2="220" y2="31" stroke="#334155" strokeWidth="1.5" />
           <line x1="28" y1="24" x2="28" y2="38" stroke="#0f172a" strokeWidth="1.6" />
           <line x1="212" y1="24" x2="212" y2="38" stroke="#0f172a" strokeWidth="1.6" />
@@ -2473,7 +2477,7 @@ function PrintG3MeasurementTime({
 
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 54" className="h-14 w-full print-swatch" aria-label="Quarter-inch ruler">
+        <svg viewBox="0 0 240 54" className="h-14 w-full print-swatch" role="img" aria-label="Quarter-inch ruler">
           {quarters > 0 && (
             <rect
               x={startX}
@@ -2550,7 +2554,7 @@ function PrintG3MeasurementTime({
 
     return (
       <div className="mt-1 space-y-1">
-        <svg viewBox={`0 0 240 ${svgH}`} className="w-full" aria-label={visual.linePlotLabel ?? 'Quarter-inch line plot'}>
+        <svg viewBox={`0 0 240 ${svgH}`} className="w-full" role="img" aria-label={visual.linePlotLabel ?? 'Quarter-inch line plot'}>
           <line x1={startX - 4} y1={baseY} x2={startX + axisW + 4} y2={baseY} stroke="#1e293b" strokeWidth="1.4" />
           {Array.from({ length: spanQ + 1 }, (_, idx) => {
             const q = minQ + idx;
@@ -2679,7 +2683,7 @@ function PrintG3MeasurementTime({
     const svgW = vals.length === 2 ? 162 : 90;
     return (
       <div className="mt-1.5 flex items-center gap-3">
-        <svg viewBox={`0 0 ${svgW} 80`} className="h-20 w-auto shrink-0 print-swatch" aria-label={`Graduated beaker in ${unit}`}>
+        <svg viewBox={`0 0 ${svgW} 80`} className="h-20 w-auto shrink-0 print-swatch" role="img" aria-label={`Graduated beaker in ${unit}`}>
           {vals.length === 2 ? (
             <>
               {renderBeaker(vals[0], 28, 'A')}
@@ -2776,7 +2780,7 @@ function PrintG3MeasurementTime({
   const dialSvgW = vals.length === 2 ? 186 : 96;
   return (
     <div className="mt-1.5 flex items-center gap-3">
-      <svg viewBox={`0 0 ${dialSvgW} 90`} className="h-22 w-auto shrink-0 print-swatch" aria-label={`Dial scale in ${unit}`}>
+      <svg viewBox={`0 0 ${dialSvgW} 90`} className="h-22 w-auto shrink-0 print-swatch" role="img" aria-label={`Dial scale in ${unit}`}>
         {vals.length === 2 ? (
           <>
             {renderDial(vals[0], 42, 'A')}
@@ -2923,7 +2927,7 @@ function PrintG3ShapesPerimeter({
 
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-20 w-full print-swatch" aria-label="Two rectangles comparison">
+        <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-20 w-full print-swatch" role="img" aria-label="Two rectangles comparison">
           <text x={oxA + wA / 2} y="11" textAnchor="middle" fontSize="8" fontWeight="800" fill="#92400e">
             A: {rA} × {cA}
           </text>
@@ -2975,7 +2979,7 @@ function PrintG3ShapesPerimeter({
     const shape = G3_PRINT_SHAPES[key];
     return (
       <div className="mt-1.5 flex items-center gap-3">
-        <svg viewBox="0 0 120 84" className="h-20 w-28 shrink-0 print-swatch" aria-label={`Polygon ${key}`}>
+        <svg viewBox="0 0 120 84" className="h-20 w-28 shrink-0 print-swatch" role="img" aria-label={`Polygon ${key}`}>
           <polygon
             points={shape.pts.map((p) => p.join(',')).join(' ')}
             fill="#fef3c7"
@@ -3012,7 +3016,7 @@ function PrintG3ShapesPerimeter({
 
   return (
     <div className="mt-1.5 flex items-center gap-2.5">
-      <svg viewBox="0 0 128 92" className="h-22 w-30 shrink-0 print-swatch" aria-label="Polygon with labeled side lengths">
+      <svg viewBox="0 0 128 92" className="h-22 w-30 shrink-0 print-swatch" role="img" aria-label="Polygon with labeled side lengths">
         <polygon
           points={pts.map((p) => `${p[0] + 4},${p[1] + 4}`).join(' ')}
           fill="#f8fafc"

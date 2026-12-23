@@ -224,16 +224,15 @@ export function getPrimeClassificationFeedback(
     return {
       ok: false,
       kind: 'even-two-trap',
-      message: 'Watch out! 2 is the only even prime number because 1 × 2 is its only rectangle — it has no middle factors.',
+      message: 'Watch out! Even numbers greater than 2 share a factor of 2, so check whether 2 itself builds any rectangle besides 1 × 2 (test factor pairs of 2).',
     };
   }
 
   if (n % 2 === 1 && actual === 'composite' && guess === 'prime') {
-    const middlePair = pairs.find(([a]) => a > 1) ?? pairs[0];
     return {
       ok: false,
       kind: 'odd-composite-trap',
-      message: `Careful! Not every odd number is prime! ${n} is composite because ${middlePair[0]} × ${middlePair[1]} = ${n}.`,
+      message: `Careful! Not every odd number has only 1 × ${n} — test small divisors (2, 3, 5, 7) to see if ${n} builds more than 1 rectangle.`,
     };
   }
 
@@ -241,15 +240,14 @@ export function getPrimeClassificationFeedback(
     return {
       ok: false,
       kind: 'wrong',
-      message: `${n} is actually prime — try checking smaller numbers. Only 1 × ${n} divides evenly with no leftovers.`,
+      message: `Test small divisors (2, 3, 5, 7) up to the middle to check whether ${n} has any factor pairs besides 1 × ${n}.`,
     };
   }
 
-  const middlePair = pairs.find(([a]) => a > 1) ?? pairs[0];
   return {
     ok: false,
     kind: 'wrong',
-    message: `${n} is actually composite because ${middlePair[0]} × ${middlePair[1]} = ${n}.`,
+    message: `Test factor pairs and small divisors (2, 3, 5, 7) — remember even numbers > 2 share factor 2, and odd numbers can still divide by 3, 5, or 7.`,
   };
 }
 
@@ -398,9 +396,16 @@ const SPRINT_COMMON_PAIRS: Array<[number, number]> = [
   [6, 9],
 ];
 
-export function generateG4Unit1SprintProblem(
-  tab?: G4Unit1Tab,
-  rng: () => number = Math.random
+export function getG4Unit1SprintKey(p: G4SprintProblem): string {
+  if (p.kind === 'factor-pair') return `fp-${p.target}-${p.knownFactor}`;
+  if (p.kind === 'prime-check') return `pc-${p.target}`;
+  if (p.kind === 'multiple-check') return `mc-${p.base}-${p.multipleIndex}`;
+  return `cm-${p.a}-${p.b}`;
+}
+
+function generateG4Unit1SprintCandidate(
+  tab: G4Unit1Tab | undefined,
+  rng: () => number
 ): G4SprintProblem {
   const chosenTab: G4Unit1Tab = tab ?? pick(['factors', 'prime', 'multiples'] as const, rng);
   const idSuffix = Math.floor(rng() * 1_000_000).toString(36);
@@ -481,4 +486,26 @@ export function generateG4Unit1SprintProblem(
     commonMultiples,
     explanation: `Multiples of ${a} and ${b} first meet at ${answer} (${commonMultiples.slice(0, 3).join(', ')}…).`,
   };
+}
+
+export function generateG4Unit1SprintProblem(
+  tab?: G4Unit1Tab,
+  rng: () => number = Math.random,
+  prevKey?: string
+): G4SprintProblem {
+  let candidate = generateG4Unit1SprintCandidate(tab, rng);
+  if (!prevKey) return candidate;
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const key = getG4Unit1SprintKey(candidate);
+    if (
+      candidate.id !== prevKey &&
+      key !== prevKey &&
+      !prevKey.startsWith(`${key}-`)
+    ) {
+      return candidate;
+    }
+    candidate = generateG4Unit1SprintCandidate(tab, rng);
+  }
+  return candidate;
 }

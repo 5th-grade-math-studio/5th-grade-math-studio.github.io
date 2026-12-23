@@ -103,6 +103,47 @@ describe('g3MeasurementTime — Time & Elapsed Time (3.MD.A.1)', () => {
     expect(checkTimeAnswer({ hour: 12, minute: 15 }, '12', '15').ok).toBe(true);
     expect(checkElapsedMinutesAnswer({ hour: 4, minute: 25 }, { hour: 5, minute: 10 }, 45, '45').ok).toBe(true);
   });
+
+  it('rejects alphanumeric garbage and non-digit inputs strictly (P0-2)', () => {
+    expect(checkTimeAnswer({ hour: 3, minute: 25 }, '3abc', '25')).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+    expect(checkTimeAnswer({ hour: 3, minute: 25 }, '3', '25abc')).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+    expect(checkTimeAnswer({ hour: 3, minute: 25 }, '-3', '25')).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+
+    expect(checkElapsedMinutesAnswer({ hour: 2, minute: 0 }, { hour: 2, minute: 25 }, 25, '25abc')).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+    expect(checkElapsedMinutesAnswer({ hour: 2, minute: 0 }, { hour: 2, minute: 25 }, 25, '25.5')).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+
+    expect(parseSeparateQuarterInputs('2abc', '3', '4').valid).toBe(false);
+    expect(parseSeparateQuarterInputs('2', '3abc', '4').valid).toBe(false);
+    expect(parseSeparateQuarterInputs('2', '3', '4abc').valid).toBe(false);
+    expect(checkQuarterInchAnswer(11, '2abc', '3', '4')).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+
+    expect(checkMeasureAnswer(650, 'mL', '650abc', { op: 'read', valueA: 650 })).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+    expect(checkMeasureAnswer(650, 'mL', '-650', { op: 'read', valueA: 650 })).toMatchObject({
+      ok: false,
+      kind: 'invalid',
+    });
+  });
 });
 
 describe('g3MeasurementTime — Ruler & Line Plots (3.MD.B.4)', () => {
@@ -240,6 +281,15 @@ describe('g3MeasurementTime — Sprint Problem Generator', () => {
         } else {
           expect(p.expected).toBeGreaterThan(0);
         }
+      }
+    }
+
+    for (const filter of [undefined, 'time', 'ruler-plot', 'volume-mass'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 10; i += 1) {
+        const p = generateG3Unit6SprintProblem(filter, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
       }
     }
   });

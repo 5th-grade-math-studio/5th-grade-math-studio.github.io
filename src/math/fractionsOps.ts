@@ -157,7 +157,7 @@ export function getAreaFractionFeedback(sol: AreaFracSolution, user: Fraction | 
   if (user.num === sol.a.num + sol.b.num && user.den === sol.a.den + sol.b.den) {
     return 'Careful — multiply straight across (top × top, bottom × bottom), do NOT add!';
   }
-  return `Multiply numerators (${sol.a.num} × ${sol.b.num} = ${sol.overlapSquares}) and denominators (${sol.a.den} × ${sol.b.den} = ${sol.squaresPerWhole}).`;
+  return `Multiply the numerators (${sol.a.num} × ${sol.b.num}) and the denominators (${sol.a.den} × ${sol.b.den}) straight across, then simplify if needed.`;
 }
 
 export function getUnitDivFeedback(sol: UnitFractionDivSolution, user: Fraction | null): string {
@@ -169,10 +169,12 @@ export function getUnitDivFeedback(sol: UnitFractionDivSolution, user: Fraction 
       : { num: sol.whole * sol.unitDen, den: 1 };
   if (fractionsEqual(user, opposite)) {
     return sol.kind === 'whole-by-unit'
-      ? `Watch the order! ${sol.whole} ÷ 1/${sol.unitDen} asks how many tiny 1/${sol.unitDen} pieces fit inside ${sol.whole} wholes — that's a BIG whole number (${sol.whole * sol.unitDen}).`
-      : `Watch the order! 1/${sol.unitDen} ÷ ${sol.whole} shares a small piece among ${sol.whole} — that makes a TINY fraction (1/${sol.whole * sol.unitDen}).`;
+      ? `Watch the order! ${sol.whole} ÷ 1/${sol.unitDen} asks how many tiny 1/${sol.unitDen} pieces fit inside ${sol.whole} wholes — that's a BIG whole number, not a fraction.`
+      : `Watch the order! 1/${sol.unitDen} ÷ ${sol.whole} shares a small piece equally among ${sol.whole} — that makes a TINY fraction, not a whole number.`;
   }
-  return sol.narration;
+  return sol.kind === 'whole-by-unit'
+    ? `Count how many 1/${sol.unitDen} pieces fit inside ${sol.whole} wholes (each whole holds ${sol.unitDen} pieces).`
+    : `Picture splitting one 1/${sol.unitDen} piece into ${sol.whole} equal slices — what fraction of the whole is one slice?`;
 }
 
 export function getScalingFeedback(sol: ScalingSolution, guess: 'less' | 'equal' | 'greater'): string {

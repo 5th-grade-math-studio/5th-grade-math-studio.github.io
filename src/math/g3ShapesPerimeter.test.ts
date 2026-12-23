@@ -100,14 +100,26 @@ describe('g3ShapesPerimeter — Quadrilateral classification (3.G.A.1)', () => {
     expect(getQuadsInCategory('quadrilateral')).toHaveLength(6);
   });
 
-  it('diagnoses non-inclusive square/rectangle/rhombus traps', () => {
+  it('diagnoses non-inclusive square/rectangle/rhombus traps without naming missing/extra category checkboxes', () => {
     const sqTrap = getQuadClassifyFeedback('square', ['quadrilateral', 'square']);
     expect(sqTrap.ok).toBe(false);
     expect(sqTrap.kind).toBe('non-inclusive-trap');
+    expect(sqTrap.message).toMatch(/right angles/i);
+    expect(sqTrap.message).toMatch(/parallel/i);
+    expect(sqTrap.message).not.toMatch(/rectangle|rhombus|parallelogram/i);
 
     const rectTrap = getQuadClassifyFeedback('rectangle', ['quadrilateral', 'rectangle']);
     expect(rectTrap.ok).toBe(false);
     expect(rectTrap.kind).toBe('non-inclusive-trap');
+    expect(rectTrap.message).toMatch(/right angles/i);
+    expect(rectTrap.message).toMatch(/parallel/i);
+    expect(rectTrap.message).not.toMatch(/parallelogram/i);
+
+    const missingTrap = getQuadClassifyFeedback('trapezoid', ['quadrilateral']);
+    expect(missingTrap.ok).toBe(false);
+    expect(missingTrap.kind).toBe('missing-choice');
+    expect(missingTrap.message).toMatch(/parallel/i);
+    expect(missingTrap.message).not.toMatch(/trapezoid/i);
 
     const rhomOk = getQuadClassifyFeedback('rhombus', ['quadrilateral', 'parallelogram', 'rhombus']);
     expect(rhomOk.ok).toBe(true);
@@ -116,6 +128,8 @@ describe('g3ShapesPerimeter — Quadrilateral classification (3.G.A.1)', () => {
     const extra = getQuadClassifyFeedback('trapezoid', ['quadrilateral', 'trapezoid', 'parallelogram']);
     expect(extra.ok).toBe(false);
     expect(extra.kind).toBe('extra-choice');
+    expect(extra.message).toMatch(/parallel/i);
+    expect(extra.message).not.toMatch(/parallelogram/i);
   });
 });
 
@@ -158,10 +172,13 @@ describe('g3ShapesPerimeter — Perimeter & missing sides (3.MD.D.8)', () => {
     const halfPerim = getPerimeterFeedback([9, 5, 9, 5], 14, 'rectangle');
     expect(halfPerim.ok).toBe(false);
     expect(halfPerim.kind).toBe('half-perimeter-trap');
+    expect(halfPerim.message).not.toContain('28');
 
     const areaTrap = getPerimeterFeedback([9, 5, 9, 5], 45, 'rectangle');
     expect(areaTrap.ok).toBe(false);
     expect(areaTrap.kind).toBe('area-instead-of-perimeter-trap');
+    expect(areaTrap.message).toMatch(/AREA/);
+    expect(areaTrap.message).not.toContain('28');
 
     const okPerim = getPerimeterFeedback([9, 5, 9, 5], 28, 'rectangle');
     expect(okPerim.ok).toBe(true);
@@ -180,6 +197,14 @@ describe('g3ShapesPerimeter — Perimeter & missing sides (3.MD.D.8)', () => {
 
     const okMiss = getMissingSideFeedback(28, [9, 5, 9], 5);
     expect(okMiss.ok).toBe(true);
+    for (const tab of ['classify', 'perimeter', 'area-perim'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 10; i += 1) {
+        const p = generateG3Unit7SprintProblem(tab, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
+      }
+    }
   });
 });
 
@@ -218,17 +243,30 @@ describe('g3ShapesPerimeter — Same Perimeter vs Same Area (3.MD.D.8)', () => {
     const half = getSameAreaPerimFeedback({ targetMetric: 'perimeter', rows: 2, cols: 6, guess: 8 });
     expect(half.ok).toBe(false);
     expect(half.kind).toBe('half-perimeter-trap');
+    expect(half.message).not.toContain('16');
 
     const areaForPerim = getSameAreaPerimFeedback({ targetMetric: 'perimeter', rows: 2, cols: 6, guess: 12 });
     expect(areaForPerim.ok).toBe(false);
     expect(areaForPerim.kind).toBe('area-instead-of-perimeter-trap');
+    expect(areaForPerim.message).toMatch(/AREA/);
+    expect(areaForPerim.message).not.toContain('16');
 
     const perimForArea = getSameAreaPerimFeedback({ targetMetric: 'area', rows: 2, cols: 6, guess: 16 });
     expect(perimForArea.ok).toBe(false);
     expect(perimForArea.kind).toBe('area-instead-of-perimeter-trap');
+    expect(perimForArea.message).toMatch(/PERIMETER/);
+    expect(perimForArea.message).not.toContain('= 12');
 
     expect(getSameAreaPerimFeedback({ targetMetric: 'area', rows: 2, cols: 6, guess: 12 }).ok).toBe(true);
     expect(getSameAreaPerimFeedback({ targetMetric: 'perimeter', rows: 2, cols: 6, guess: 16 }).ok).toBe(true);
+    for (const tab of ['classify', 'perimeter', 'area-perim'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 10; i += 1) {
+        const p = generateG3Unit7SprintProblem(tab, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
+      }
+    }
   });
 });
 
@@ -258,6 +296,14 @@ describe('g3ShapesPerimeter — Demo steps and Sprint generator', () => {
         expect(pCmp.answer).toBeGreaterThan(0);
         expect(validateRectDims(pCmp.rowsA, pCmp.colsA).valid).toBe(true);
         expect(validateRectDims(pCmp.rowsB, pCmp.colsB).valid).toBe(true);
+      }
+    }
+    for (const tab of ['classify', 'perimeter', 'area-perim'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 10; i += 1) {
+        const p = generateG3Unit7SprintProblem(tab, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
       }
     }
   });

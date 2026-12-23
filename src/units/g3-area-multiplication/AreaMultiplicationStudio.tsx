@@ -42,6 +42,7 @@ import {
   type G3Unit2SprintProblem,
   type G3Unit2Tab,
 } from '../../math/g3AreaMultiplication.ts';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { AreaGridSvg } from './components/AreaGridSvg.tsx';
 import { buildG3AreaMultiplicationWorksheet } from './worksheet.ts';
@@ -290,16 +291,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target;
-      const active = document.activeElement;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -694,7 +686,11 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
 
   const handleNextSprintProblem = (filterOverride?: G3Unit2SprintFilter) => {
     playSound('click');
-    const next = generateG3Unit2SprintProblem(filterOverride ?? sprintFilter);
+    const next = generateG3Unit2SprintProblem(
+      filterOverride ?? sprintFilter,
+      Math.random,
+      sprintProblem.key
+    );
     setSprintProblem(next);
     if (next.kind === 'composite') {
       setSprintCutMode(next.cutMode);
@@ -1498,7 +1494,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                 </div>
 
                 {demoError && (
-                  <div className="role-rose rounded-xl border px-3 py-2 text-xs font-bold">{demoError}</div>
+                  <div role="status" aria-live="polite" className="role-rose rounded-xl border px-3 py-2 text-xs font-bold">{demoError}</div>
                 )}
 
                 {/* Narration Banner */}
@@ -1656,6 +1652,8 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
 
                 {guidedFeedback && (
                   <div
+                    role="status"
+                    aria-live="polite"
                     className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                       guidedFeedback.ok
                         ? 'role-emerald'
@@ -1729,6 +1727,8 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
 
                 {sprintFeedback && (
                   <div
+                    role="status"
+                    aria-live="polite"
                     className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                       sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}

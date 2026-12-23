@@ -159,7 +159,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
             setOpen((v) => !v);
           }}
           aria-pressed={open}
-          className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
             open
               ? 'border-indigo-400 bg-indigo-100 text-indigo-950 shadow-xs'
               : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400/70 hover:bg-indigo-50/70 hover:text-indigo-900'
@@ -179,7 +179,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                 setShowClues((v) => !v);
               }}
               aria-pressed={showClues}
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                 showClues
                   ? 'border-amber-400 bg-amber-100 text-amber-950'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -198,7 +198,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                 }}
                 aria-expanded={remixDrawerOpen}
                 aria-pressed={remixDrawerOpen}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
                   remixDrawerOpen || remixed
                     ? 'border-teal-600 bg-teal-50 text-teal-950'
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/50 hover:bg-teal-50/70 hover:text-teal-900'
@@ -242,7 +242,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                         setTheme(opt.id);
                       }}
                       aria-pressed={theme === opt.id}
-                      className={`min-h-[30px] rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold transition ${
+                      className={`min-h-[44px] rounded-full border px-3 py-1.5 text-[11px] font-extrabold transition ${
                         theme === opt.id
                           ? 'border-teal-700 bg-teal-700 text-white'
                           : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-teal-50'
@@ -268,7 +268,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                         setReadingLevel(opt.id);
                       }}
                       aria-pressed={readingLevel === opt.id}
-                      className={`min-h-[30px] rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold transition ${
+                      className={`min-h-[44px] rounded-full border px-3 py-1.5 text-[11px] font-extrabold transition ${
                         readingLevel === opt.id
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-indigo-50'
@@ -285,7 +285,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                   type="button"
                   disabled={loading}
                   onClick={() => void handleFreshStory()}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1 text-xs font-extrabold text-white shadow-2xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
                   <span>{loading ? 'Writing Story...' : 'Fresh Story'}</span>
@@ -295,7 +295,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                   <button
                     type="button"
                     onClick={handleResetStory}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink-muted)] transition hover:bg-slate-50"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink-muted)] transition hover:bg-slate-50"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Reset Story</span>

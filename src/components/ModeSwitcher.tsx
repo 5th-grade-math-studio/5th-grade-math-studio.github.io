@@ -46,7 +46,7 @@ export function ModeSwitcher({ mode, onChange, colorKey, labels, onPrintWorkshee
                 playSound('click');
                 onChange(m.id);
               }}
-              className={`inline-flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition sm:min-h-[40px] sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm ${
+              className={`inline-flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-sm ${
                 isActive
                   ? 'bg-slate-800 text-white shadow-sm'
                   : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)] hover:text-[var(--ink)]'
@@ -83,7 +83,7 @@ export function ModeSwitcher({ mode, onChange, colorKey, labels, onPrintWorkshee
                 playSound('click');
                 onPrintWorksheet();
               }}
-              className="no-print inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70 hover:text-teal-900"
+              className="no-print inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70 hover:text-teal-900"
             >
               <Printer className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
               <span>Print Worksheet</span>

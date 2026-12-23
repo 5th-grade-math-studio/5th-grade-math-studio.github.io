@@ -9,6 +9,7 @@ import {
   getFactorCheckFeedback,
   getFactorPairs,
   getFactors,
+  getG4Unit1SprintKey,
   getLcm,
   getMultipleCheckFeedback,
   getMultiplesUpTo,
@@ -126,19 +127,32 @@ describe('g4FactorsMultiples math engine', () => {
     const factorInvalid = getFactorCheckFeedback(12, 0);
     expect(factorInvalid.kind).toBe('invalid');
 
-    // Odd-composite trap
+    // Odd-composite trap (non-spoiling)
     for (const oddComp of [9, 15, 21]) {
       const fb = getPrimeClassificationFeedback(oddComp, 'prime');
       expect(fb.ok).toBe(false);
       expect(fb.kind).toBe('odd-composite-trap');
-      expect(fb.message).toContain('Not every odd number is prime');
+      expect(fb.message).toContain('Not every odd number');
+      expect(fb.message).not.toContain('is composite');
+      expect(fb.message).not.toContain(`= ${oddComp}`);
     }
 
-    // Even-2 trap
+    // Even-2 trap (non-spoiling)
     const twoFb = getPrimeClassificationFeedback(2, 'composite');
     expect(twoFb.ok).toBe(false);
     expect(twoFb.kind).toBe('even-two-trap');
-    expect(twoFb.message).toContain('only even prime');
+    expect(twoFb.message).toContain('factor of 2');
+    expect(twoFb.message).not.toContain('only even prime');
+
+    // Wrong guess on prime and composite must not spoil answer
+    const primeWrong = getPrimeClassificationFeedback(13, 'composite');
+    expect(primeWrong.ok).toBe(false);
+    expect(primeWrong.message).not.toContain('is actually prime');
+
+    const compWrong = getPrimeClassificationFeedback(12, 'prime');
+    expect(compWrong.ok).toBe(false);
+    expect(compWrong.message).not.toContain('is actually composite');
+    expect(compWrong.message).not.toContain('= 12');
 
     // Factor-not-multiple trap
     const factorNotMult = getMultipleCheckFeedback(12, 3);
@@ -209,5 +223,17 @@ describe('g4FactorsMultiples math engine', () => {
     expect(seenKinds.has('prime-check')).toBe(true);
     expect(seenKinds.has('multiple-check')).toBe(true);
     expect(seenKinds.has('common-multiple')).toBe(true);
+
+    // Consecutive diversity regression with prevKey / prevId exclusion
+    for (const tab of ['factors', 'prime', 'multiples'] as const) {
+      let prev = generateG4Unit1SprintProblem(tab, rng);
+      for (let i = 0; i < 20; i++) {
+        const next = generateG4Unit1SprintProblem(tab, rng, getG4Unit1SprintKey(prev));
+        expect(getG4Unit1SprintKey(next)).not.toBe(getG4Unit1SprintKey(prev));
+        const nextById = generateG4Unit1SprintProblem(tab, rng, next.id);
+        expect(getG4Unit1SprintKey(nextById)).not.toBe(getG4Unit1SprintKey(next));
+        prev = nextById;
+      }
+    }
   });
 });

@@ -5,6 +5,7 @@ import {
   checkFractionOpsAttempt,
   formatMixedLike,
   generateG4Unit3SprintProblem,
+  getG4Unit3SprintKey,
   LIKE_DENOMS,
   normalizeMixed,
   parseMixedFields,
@@ -210,6 +211,24 @@ describe('g4FractionOperations math engine', () => {
     expect(zeroBorrowTrap.ok).toBe(false);
     expect(zeroBorrowTrap.kind).toBe('mixed-borrow-forgot');
 
+    // Trap 2c: Borrowed 10 instead of d/d from whole number (3 1/4 - 1 3/4 -> 1 8/4)
+    const borrow10Trap = checkFractionOpsAttempt(
+      { tab: 'mixed', op: 'sub', w1: 3, n1: 1, d: 4, w2: 1, n2: 3, expected: { num: 6, den: 4 } },
+      { wholeStr: '1', numStr: '8', denStr: '4' }
+    );
+    expect(borrow10Trap.ok).toBe(false);
+    expect(borrow10Trap.kind).toBe('mixed-borrow-10-trap');
+    expect(borrow10Trap.message).toContain('4/4');
+    expect(borrow10Trap.message).toContain('not 10');
+
+    // Trap 2d: When d === 10, borrowing 10 IS borrowing 10/10, not a borrow-10 trap
+    const tenthsSub = checkFractionOpsAttempt(
+      { tab: 'mixed', op: 'sub', w1: 3, n1: 1, d: 10, w2: 1, n2: 3, expected: { num: 18, den: 10 } },
+      { wholeStr: '1', numStr: '7', denStr: '10' }
+    );
+    expect(tenthsSub.ok).toBe(false);
+    expect(tenthsSub.kind).not.toBe('mixed-borrow-10-trap');
+
     // Trap 3: Multiplied denominator in k × a/d
     const mulDenomTrap = checkFractionOpsAttempt(
       { tab: 'whole-times', op: 'mul', w1: 3, n1: 2, d: 5, w2: 0, n2: 0, k: 3, expected: { num: 6, den: 5 } },
@@ -235,6 +254,23 @@ describe('g4FractionOperations math engine', () => {
       if (p3.tab === 'whole-times') {
         expect(p3.k).toBeGreaterThanOrEqual(2);
         expect(p3.k).toBeLessThanOrEqual(6);
+      }
+    }
+
+    // Consecutive diversity regression with prevKey / prevId exclusion
+    let seed = 77;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (const tab of ['add-sub', 'mixed', 'whole-times'] as const) {
+      let prev = generateG4Unit3SprintProblem(tab, rng);
+      for (let i = 0; i < 20; i++) {
+        const next = generateG4Unit3SprintProblem(tab, rng, getG4Unit3SprintKey(prev));
+        expect(getG4Unit3SprintKey(next)).not.toBe(getG4Unit3SprintKey(prev));
+        const nextById = generateG4Unit3SprintProblem(tab, rng, next.id);
+        expect(getG4Unit3SprintKey(nextById)).not.toBe(getG4Unit3SprintKey(next));
+        prev = nextById;
       }
     }
   });

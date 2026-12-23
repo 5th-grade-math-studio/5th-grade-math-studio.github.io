@@ -50,6 +50,7 @@ export function DualFractionStripsSvg({
   const alignX = barX + (safeNumA * barW) / safeDenA;
   const partWA = barW / safeDenA;
   const partWB = barW / safeDenB;
+  const isInteractive = Boolean(onTopPartClick || onBottomPartClick);
 
   return (
     <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
@@ -57,7 +58,7 @@ export function DualFractionStripsSvg({
         width={totalW}
         height={totalH}
         viewBox={`0 0 ${totalW} ${totalH}`}
-        role="img"
+        role={isInteractive ? 'group' : 'img'}
         aria-label={
           showBottom && bottom
             ? `Fraction strips comparing ${safeNumA}/${safeDenA} and ${bottomLabel ?? `${safeNumB}/${safeDenB}`}`
@@ -92,7 +93,24 @@ export function DualFractionStripsSvg({
               fill={shaded ? topFill : '#ffffff'}
               stroke={topStroke}
               strokeWidth={1.5}
+              role={onTopPartClick ? 'button' : undefined}
+              tabIndex={onTopPartClick ? 0 : undefined}
+              aria-label={
+                onTopPartClick
+                  ? `Top strip part ${idx + 1} of ${safeDenA}${shaded ? ', shaded' : ''}`
+                  : undefined
+              }
               onClick={onTopPartClick ? () => onTopPartClick(idx) : undefined}
+              onKeyDown={
+                onTopPartClick
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onTopPartClick(idx);
+                      }
+                    }
+                  : undefined
+              }
               className={onTopPartClick ? 'cursor-pointer transition hover:opacity-85' : undefined}
             />
           );
@@ -155,7 +173,24 @@ export function DualFractionStripsSvg({
                   fill={shaded ? bottomFill : bottomUnshadedHint ? '#f8fafc' : '#ffffff'}
                   stroke={bottomStroke}
                   strokeWidth={1.35}
+                  role={onBottomPartClick ? 'button' : undefined}
+                  tabIndex={onBottomPartClick ? 0 : undefined}
+                  aria-label={
+                    onBottomPartClick
+                      ? `Bottom strip part ${idx + 1} of ${safeDenB}${shaded ? ', shaded' : ''}`
+                      : undefined
+                  }
                   onClick={onBottomPartClick ? () => onBottomPartClick(idx) : undefined}
+                  onKeyDown={
+                    onBottomPartClick
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onBottomPartClick(idx);
+                          }
+                        }
+                      : undefined
+                  }
                   className={onBottomPartClick ? 'cursor-pointer transition hover:opacity-85' : undefined}
                 />
               );

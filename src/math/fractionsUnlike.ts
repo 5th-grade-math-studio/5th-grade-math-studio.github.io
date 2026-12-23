@@ -590,7 +590,7 @@ export function getUnlikeDiagnosticFeedback(
 
   if (fractionsEqual(userFrac, sol.simplified)) {
     if (options?.requireSimplified && isUnsimplifiedOrImproper(sol, userFrac, rawWhole)) {
-      return `Equivalent! Now simplify or regroup ${formatFraction(userFrac, false)} to ${sol.formattedAnswer}.`;
+      return `Equivalent! Now simplify or regroup ${formatFraction(userFrac, false)} into simplest mixed-number form.`;
     }
     return 'Exact match!';
   }
@@ -655,7 +655,7 @@ export function getUnlikeDiagnosticFeedback(
     fractionsEqual(userFrac, unscaledCombined) ||
     (unscaledWholePart > 0 && fractionsEqual(userFrac, unscaledOnly))
   ) {
-    return `You found the common denominator ${sol.lcd}, but forgot to scale the numerators! Multiply ${sol.a.num}/${sol.a.den} by ${sol.aScale}/${sol.aScale} (= ${sol.aEquivNum}/${sol.lcd}) and ${sol.b.num}/${sol.b.den} by ${sol.bScale}/${sol.bScale} (= ${sol.bEquivNum}/${sol.lcd}).`;
+    return `You found the common denominator ${sol.lcd}, but forgot to scale the numerators! Multiply top and bottom of ${sol.a.num}/${sol.a.den} by ${sol.aScale} and top and bottom of ${sol.b.num}/${sol.b.den} by ${sol.bScale} before combining.`;
   }
 
   // 3. Forgot-to-borrow / flipped fractional subtraction trap
@@ -679,7 +679,7 @@ export function getUnlikeDiagnosticFeedback(
       fractionsEqual(userFrac, flippedWithWholes) ||
       fractionsEqual(userFrac, flippedFracOnly)
     ) {
-      return `Watch out — ${sol.aEquivNum}/${sol.lcd} is smaller than ${sol.bEquivNum}/${sol.lcd}, so don't flip them! Borrow 1 whole (${sol.lcd}/${sol.lcd}) from ${sol.a.whole} to get ${sol.aAfterBorrowWhole} ${sol.aAfterBorrowNum}/${sol.lcd} first.`;
+      return `Watch out — ${sol.aEquivNum}/${sol.lcd} is smaller than ${sol.bEquivNum}/${sol.lcd}, so don't flip them! Borrow 1 whole (${sol.lcd}/${sol.lcd}) from ${sol.a.whole} first.`;
     }
   }
 
@@ -695,7 +695,7 @@ export function getUnlikeDiagnosticFeedback(
         userFrac.den === sol.lcd &&
         userFrac.num > sol.simplified.num)
     ) {
-      return `Almost! ${sol.aEquivNum}/${sol.lcd} + ${sol.bEquivNum}/${sol.lcd} = ${sol.rawFracNumResult}/${sol.lcd} is 1 whole or more — carry ${sol.lcd}/${sol.lcd} = 1 into the wholes.`;
+      return `Almost! Your fraction sum is 1 whole or more — carry ${sol.lcd}/${sol.lcd} = 1 into the wholes.`;
     }
   }
 

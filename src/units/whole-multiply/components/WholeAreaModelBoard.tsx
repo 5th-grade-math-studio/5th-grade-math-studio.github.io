@@ -90,7 +90,7 @@ export function WholeAreaModelBoard({
           </span>
         ))}
         <span className="text-[var(--ink-soft)]">=</span>
-        <span className={`tabular-nums rounded-md border-2 px-2 py-0.5 font-black ${revealAll ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800/80'}`}>
+        <span className={`tabular-nums rounded-md border-2 px-2 py-0.5 font-black ${revealAll ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800/80'}`}>
           {revealAll ? solution.product.toLocaleString('en-US') : '?'}
         </span>
       </div>

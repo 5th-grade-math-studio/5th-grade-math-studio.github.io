@@ -31,6 +31,7 @@ import {
   type EqualGroupsSprintProblem,
   type EqualGroupsTheme,
 } from '../../math/g3EqualGroups.ts';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildG3EqualGroupsWorksheet } from './worksheet.ts';
 
@@ -290,7 +291,7 @@ function TileArrayBoard({
         <svg
           viewBox={`0 0 ${vbW} ${vbH}`}
           className="h-auto w-full max-w-[440px]"
-          role="img"
+          role={interactive && onRowClick ? 'group' : 'img'}
           aria-label={`Tile array showing ${hideGroupCount ? 'unknown' : rows} rows and ${
             hideGroupSize ? 'unknown' : cols
           } columns${showProduct ? `, total ${rows * cols} tiles` : ''}`}
@@ -365,8 +366,26 @@ function TileArrayBoard({
             return (
               <g
                 key={rowNum}
+                role={interactive && onRowClick ? 'button' : undefined}
+                tabIndex={interactive && onRowClick ? 0 : undefined}
+                aria-label={
+                  interactive && onRowClick
+                    ? `Row ${rowNum} of ${rows}, ${cols} tiles, cumulative ${cumulative}`
+                    : undefined
+                }
+                aria-pressed={interactive && onRowClick ? isHighlighted : undefined}
                 className={interactive ? 'cursor-pointer' : undefined}
                 onClick={interactive ? () => onRowClick?.(rowNum) : undefined}
+                onKeyDown={
+                  interactive && onRowClick
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onRowClick(rowNum);
+                        }
+                      }
+                    : undefined
+                }
               >
                 {Array.from({ length: cols }, (_, cIdx) => {
                   const x = leftPad + cIdx * (cell + gap);
@@ -590,8 +609,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const active = document.activeElement;
-      if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setIsAutoPlaying(false);
@@ -719,7 +737,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
 
   const handleNextSprintProblem = () => {
     playSound('click');
-    setSprintProblem(generateEqualGroupsSprintProblem());
+    setSprintProblem((prev) => generateEqualGroupsSprintProblem(Math.random, prev.key));
     setSprintInput('');
     setSprintFeedback(null);
     setSprintSolved(false);
@@ -1249,6 +1267,8 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
 
             {guidedFeedback && (
               <div
+                role="status"
+                aria-live="polite"
                 className={`mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                   guidedFeedback.kind === 'ok'
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
@@ -1319,6 +1339,8 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
 
             {sprintFeedback && (
               <div
+                role="status"
+                aria-live="polite"
                 className={`mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-950'

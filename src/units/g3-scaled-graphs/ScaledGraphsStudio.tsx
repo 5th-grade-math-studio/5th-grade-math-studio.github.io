@@ -40,6 +40,7 @@ import {
   type ScaledGraphDataset,
   type ScaledGraphSprintItem,
 } from '../../math/g3ScaledGraphs.ts';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildG3ScaledGraphsWorksheet } from './worksheet.ts';
 
@@ -177,7 +178,7 @@ function ScaledGraphSvg({
                 x={cx}
                 y="56"
                 textAnchor="middle"
-                fill="#94a3b8"
+                fill="#475569"
                 fontSize="11"
                 fontWeight="700"
               >
@@ -663,7 +664,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -783,7 +784,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
       setGuidedScaleInput(String(guidedItem.dataset.scale));
       setGuidedFeedback({
         ok: true,
-        message: `Scale Key filled in: ${guidedItem.dataset.scale}. Now click Check Step or type Step 2.`,
+        message: `Scale Key filled in: ${guidedItem.dataset.scale}. Now click Check Step ${guidedStage} or type Step 2.`,
       });
     } else if (guidedStage === 2) {
       setGuidedCountInput(String(guidedItem.question.iconCountAnswer));
@@ -804,7 +805,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   // Sprint handlers
   const loadNextSprint = useCallback(() => {
     playSound('click');
-    setSprintItem(generateScaledGraphSprintItem());
+    setSprintItem((prev) => generateScaledGraphSprintItem(Math.random, prev.key));
     setSprintInput('');
     setSprintFeedback(null);
     setSprintSolved(false);
@@ -885,18 +886,31 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
       );
     } else if (mode === 'guided') {
       setActiveSpeechText(
-        `${guidedItem.dataset.title}. Scale key: each ${guidedItem.graphType === 'picture' ? 'dot' : 'grid step'} equals ${guidedItem.dataset.scale} ${guidedItem.dataset.unitWord}. ${guidedItem.question.prompt}`
+        guidedFeedback?.message ??
+          `${guidedItem.dataset.title}. Scale key: each ${guidedItem.graphType === 'picture' ? 'dot' : 'grid step'} equals ${guidedItem.dataset.scale} ${guidedItem.dataset.unitWord}. ${guidedItem.question.prompt}`
       );
     } else if (mode === 'sprint') {
       setActiveSpeechText(
-        `${sprintItem.dataset.title}. Scale key: each ${sprintItem.graphType === 'picture' ? 'dot' : 'grid step'} equals ${sprintItem.dataset.scale} ${sprintItem.dataset.unitWord}. ${sprintItem.question.prompt}`
+        sprintFeedback?.message ??
+          `${sprintItem.dataset.title}. Scale key: each ${sprintItem.graphType === 'picture' ? 'dot' : 'grid step'} equals ${sprintItem.dataset.scale} ${sprintItem.dataset.unitWord}. ${sprintItem.question.prompt}`
       );
     } else {
       setActiveSpeechText(
         `${exploreDataset.title}. Each ${graphType === 'picture' ? 'dot' : 'grid step'} equals ${exploreDataset.scale} ${exploreDataset.unitWord}. Total is ${getDatasetTotal(exploreDataset)} ${exploreDataset.unitWord}.`
       );
     }
-  }, [mode, demoQuestion, currentDemoStep, guidedItem, sprintItem, exploreDataset, graphType, setActiveSpeechText]);
+  }, [
+    mode,
+    demoQuestion,
+    currentDemoStep,
+    guidedItem,
+    guidedFeedback,
+    sprintItem,
+    sprintFeedback,
+    exploreDataset,
+    graphType,
+    setActiveSpeechText,
+  ]);
 
   const exploreTotal = getDatasetTotal(exploreDataset);
   const exploreIconSum = getCategoryIconSum(exploreDataset);
@@ -1441,18 +1455,23 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
           {/* Feedback */}
           {guidedFeedback && (
             <div
-              className={`animate-step-pop mt-4 flex items-start gap-2 rounded-2xl border px-4 py-3 text-sm font-bold ${
+              role="status"
+              aria-live="polite"
+              className={`animate-step-pop mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm font-bold ${
                 guidedFeedback.ok
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                   : 'border-rose-300 bg-rose-50 text-rose-950'
               }`}
             >
-              {guidedFeedback.ok ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-              ) : (
-                <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
-              )}
-              <span>{guidedFeedback.message}</span>
+              <div className="flex items-start gap-2">
+                {guidedFeedback.ok ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+                ) : (
+                  <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
+                )}
+                <span>{guidedFeedback.message}</span>
+              </div>
+              <SpeakButton text={guidedFeedback.message} />
             </div>
           )}
 
@@ -1486,7 +1505,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               onClick={loadNextGuided}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-extrabold transition ${
                 guidedSolved
-                  ? 'bg-emerald-600 text-white shadow-xs hover:bg-emerald-700'
+                  ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
                   : 'border-[1.5px] border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink)] hover:bg-slate-200/70'
               }`}
             >
@@ -1570,7 +1589,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               <button
                 type="button"
                 onClick={loadNextSprint}
-                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
+                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-emerald-800"
               >
                 <span>Next Question</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1580,18 +1599,23 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
           {sprintFeedback && (
             <div
-              className={`animate-step-pop mt-4 flex items-start gap-2 rounded-2xl border px-4 py-3 text-sm font-bold ${
+              role="status"
+              aria-live="polite"
+              className={`animate-step-pop mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm font-bold ${
                 sprintFeedback.ok
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                   : 'border-rose-300 bg-rose-50 text-rose-950'
               }`}
             >
-              {sprintFeedback.ok ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-              ) : (
-                <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
-              )}
-              <span>{sprintFeedback.message}</span>
+              <div className="flex items-start gap-2">
+                {sprintFeedback.ok ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+                ) : (
+                  <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
+                )}
+                <span>{sprintFeedback.message}</span>
+              </div>
+              <SpeakButton text={sprintFeedback.message} />
             </div>
           )}
         </section>

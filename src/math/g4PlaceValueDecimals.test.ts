@@ -10,6 +10,7 @@ import {
   formatHundredths,
   formatWholeComma,
   generateG4Unit4SprintProblem,
+  getG4Unit4SprintKey,
   getHundredthsCompareFeedback,
   getTenthsHundredthsAddFeedback,
   getWholePlaceValueFeedback,
@@ -146,10 +147,31 @@ describe('g4PlaceValueDecimals exact math engine', () => {
     const trap1 = getTenthsHundredthsAddFeedback(3, 27, '30', '100');
     expect(trap1.ok).toBe(false);
     expect(trap1.kind).toBe('numerator-denom-trap');
+    expect(trap1.message).not.toContain('57');
+    expect(trap1.message).not.toContain('0.57');
 
     const trap2 = getTenthsHundredthsAddFeedback(3, 27, '30', '110');
     expect(trap2.ok).toBe(false);
     expect(trap2.kind).toBe('numerator-denom-trap');
+    expect(trap2.message).not.toContain('57');
+
+    const wrongNum = getTenthsHundredthsAddFeedback(3, 27, '45', '100');
+    expect(wrongNum.ok).toBe(false);
+    expect(wrongNum.kind).toBe('wrong');
+    expect(wrongNum.message).not.toContain('57');
+
+    // P0-2 regression: reject malformed alphanumeric inputs before parseInt
+    for (const [badNum, badDen] of [
+      ['57abc', '100'],
+      ['57', '100abc'],
+      ['30px', '100'],
+      ['-5', '100'],
+      ['5.7', '100'],
+    ]) {
+      const invalid = getTenthsHundredthsAddFeedback(3, 27, badNum, badDen);
+      expect(invalid.ok).toBe(false);
+      expect(invalid.kind).toBe('invalid');
+    }
 
     const ok = getTenthsHundredthsAddFeedback(3, 27, '57', '100');
     expect(ok.ok).toBe(true);
@@ -181,6 +203,23 @@ describe('g4PlaceValueDecimals exact math engine', () => {
     expect(pv.tab).toBe('place-value');
     expect(rw.tab).toBe('round-whole');
     expect(dc.tab).toBe('decimals');
+
+    // Consecutive diversity regression with prevKey / prevId exclusion
+    let seed = 17;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (const tab of ['place-value', 'round-whole', 'decimals'] as const) {
+      let prev = generateG4Unit4SprintProblem(tab, rng);
+      for (let i = 0; i < 20; i++) {
+        const next = generateG4Unit4SprintProblem(tab, rng, getG4Unit4SprintKey(prev));
+        expect(getG4Unit4SprintKey(next)).not.toBe(getG4Unit4SprintKey(prev));
+        const nextById = generateG4Unit4SprintProblem(tab, rng, next.id);
+        expect(getG4Unit4SprintKey(nextById)).not.toBe(getG4Unit4SprintKey(next));
+        prev = nextById;
+      }
+    }
   });
 
   it('does not claim Hundred Thousands is filled when building demo steps for 0', () => {

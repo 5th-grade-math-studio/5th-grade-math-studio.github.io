@@ -85,7 +85,7 @@ export function RoundingNumberLineSvg({
       <div className="flex justify-start overflow-x-auto px-1 pb-1 sm:justify-center">
         <svg
           viewBox={`0 0 ${width} 196`}
-          className="h-auto w-full min-w-[420px] max-w-[660px] select-none"
+          className="h-auto w-full max-w-[660px] select-none"
           role="img"
           aria-label={`Rounding number line from ${result.lower} to ${result.upper} with midpoint ${result.midpoint}`}
         >

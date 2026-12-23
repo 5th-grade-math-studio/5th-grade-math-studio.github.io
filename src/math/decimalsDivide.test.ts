@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   generateDecimalDivisionProblem,
+  getDecimalDivisionFeedback,
   solveDecimalDivision,
   validateDecimalDivision,
 } from './decimalsDivide.ts';
@@ -50,6 +51,23 @@ describe('decimalsDivide engine', () => {
     expect(s100.shiftedDividendStr).toBe('375');
     expect(s100.shiftedDivisor).toBe(25);
     expect(s100.quotientCompact).toBe('15');
+  });
+
+  it('formats quotientStr as 2.5 (not 2.50) when neededFracPlaces is 1 (10 ÷ 4)', () => {
+    const sol = solveDecimalDivision('10', '4');
+    expect(sol.quotientStr).toBe('2.5');
+    expect(sol.quotientCompact).toBe('2.5');
+    expect(sol.boxes).toHaveLength(3);
+  });
+
+  it('gives phase/place guidance instead of generic Try again! fallback', () => {
+    const sol = solveDecimalDivision('7.68', '4');
+    const bringUpStep = sol.steps.find((s) => s.phase === 'bringUp')!;
+    const fb = getDecimalDivisionFeedback(bringUpStep, 0);
+    expect(fb).not.toBe('Try again!');
+    expect(fb).toContain(bringUpStep.placeLabel);
+    expect(fb).toContain(String(bringUpStep.workingValue));
+    expect(fb).toContain(String(bringUpStep.divisor));
   });
 
   it('generates valid mixed decimal division problems', () => {

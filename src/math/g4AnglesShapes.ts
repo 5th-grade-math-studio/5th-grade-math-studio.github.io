@@ -234,7 +234,7 @@ export function getAngleMeasureFeedback(actualDeg: number, guessDeg: number): An
     return {
       ok: false,
       kind: 'opposite-scale-trap',
-      message: `Watch out — you read the opposite protractor scale! Look at the angle opening: since ${actual}° is ${cls} (${comparePhrase}), it measures ${actual}°, not ${guessDeg}°!`,
+      message: `Watch out — you read the opposite protractor scale! Look at the angle opening: since this angle is ${cls} (${comparePhrase}), follow the scale starting at 0° on the right ray instead of ${guessDeg}°!`,
     };
   }
   const actualCls = classifyAngle(actual);
@@ -369,7 +369,7 @@ export function getAngleSumFeedback(params: {
     return {
       ok: false,
       kind: 'added-instead-of-subtracted',
-      message: `You added the two angles instead of subtracting! Since the whole angle is ${total}° and one part is ${known}°, subtract ${total}° − ${known}° = ${expected}°.`,
+      message: `You added the two angles instead of subtracting! Since the whole angle is ${total}° and one part is ${known}°, subtract ${total}° − ${known}° to find the missing part.`,
     };
   }
   if (unknown === 'total') {
@@ -377,7 +377,7 @@ export function getAngleSumFeedback(params: {
     return {
       ok: false,
       kind: 'wrong',
-      message: `Not quite. Add the two adjacent parts together: ${known}° + ${other}° = ${expected}°.`,
+      message: `Not quite. Add the two adjacent parts together: ${known}° + ${other}°.`,
     };
   }
   return {
@@ -1030,27 +1030,27 @@ export function getShapeSymmetryFeedback(shapeId: ShapeId, guessCount: number): 
     return {
       ok: false,
       kind: 'rectangle-diagonal-trap',
-      message: `Watch out for the rectangle diagonal trap! A rectangle has only 2 lines of symmetry (its horizontal and vertical midlines) — its diagonals do NOT fold corners onto corners.`,
+      message: `Watch out for the rectangle diagonal trap! A non-square rectangle folds evenly across its horizontal and vertical midlines — its diagonals do NOT fold corners onto corners.`,
     };
   }
   if (shape.id === 'parallelogram' && (guessCount === 2 || guessCount === 1 || guessCount === 4)) {
     return {
       ok: false,
       kind: 'parallelogram-trap',
-      message: `Careful! A slanted parallelogram has 0 lines of symmetry. Even though opposite sides match, folding along midlines or diagonals leaves corners sticking out!`,
+      message: `Careful! Even though opposite sides of a slanted parallelogram match, folding along midlines or diagonals leaves corners sticking out — test the fold lines to check how many align!`,
     };
   }
   if (shape.id === 'rhombus' && guessCount !== 2) {
     return {
       ok: false,
       kind: 'rhombus-trap',
-      message: `Look closely at the rhombus! Folding across its 2 diagonals matches both halves perfectly, while side midlines do not — so a non-square rhombus has 2 lines of symmetry.`,
+      message: `Look closely at the rhombus! Test folding across its diagonals versus its side midlines to count which folds align both halves perfectly.`,
     };
   }
   return {
     ok: false,
     kind: 'wrong',
-    message: `Not quite — a ${shape.name} has ${shape.symmetryCount} ${shape.symmetryCount === 1 ? 'line' : 'lines'} of symmetry, not ${guessCount}. ${shape.summary}`,
+    message: `Not quite — ${guessCount} does not match the fold lines for a ${shape.name}. Test folding along midlines and diagonals to count which folds align corner-to-corner.`,
   };
 }
 
@@ -1211,9 +1211,16 @@ function pick<T>(arr: readonly T[], rng: () => number): T {
 const SPRINT_PROTRACTOR_ANGLES = [20, 25, 30, 35, 40, 45, 50, 60, 65, 70, 75, 80, 90, 100, 110, 115, 120, 130, 135, 140, 150, 160];
 const SPRINT_CLASSIFY_ANGLES = [25, 35, 45, 75, 90, 105, 120, 135, 160, 180];
 
-export function generateG4Unit7SprintProblem(
-  tab?: G4Unit7Tab,
-  rng: () => number = Math.random
+export function getG4Unit7SprintKey(p: G4Unit7SprintProblem): string {
+  if (p.kind === 'protractor-measure') return `pm-${p.deg}`;
+  if (p.kind === 'protractor-classify') return `pc-${p.deg}`;
+  if (p.kind === 'angle-sum') return `as-${p.partA}-${p.partB}-${p.unknown}`;
+  return `ss-${p.shapeId}`;
+}
+
+function generateG4Unit7SprintCandidate(
+  tab: G4Unit7Tab | undefined,
+  rng: () => number
 ): G4Unit7SprintProblem {
   const chosenTab: G4Unit7Tab = tab ?? pick(['protractor', 'angle-sums', 'shapes-symmetry'] as const, rng);
   const idSuffix = Math.floor(rng() * 1_000_000).toString(36);
@@ -1309,4 +1316,26 @@ export function generateG4Unit7SprintProblem(
     answer: shape.symmetryCount,
     explanation: shape.summary,
   };
+}
+
+export function generateG4Unit7SprintProblem(
+  tab?: G4Unit7Tab,
+  rng: () => number = Math.random,
+  prevKey?: string
+): G4Unit7SprintProblem {
+  let candidate = generateG4Unit7SprintCandidate(tab, rng);
+  if (!prevKey) return candidate;
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const key = getG4Unit7SprintKey(candidate);
+    if (
+      candidate.id !== prevKey &&
+      key !== prevKey &&
+      !prevKey.startsWith(`${key}-`)
+    ) {
+      return candidate;
+    }
+    candidate = generateG4Unit7SprintCandidate(tab, rng);
+  }
+  return candidate;
 }

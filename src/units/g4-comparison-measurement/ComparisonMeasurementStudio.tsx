@@ -16,6 +16,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
   buildComparisonDemoSteps,
@@ -29,6 +30,7 @@ import {
   generateConversionProblem,
   generateG4Unit5SprintProblem,
   getConversionSpec,
+  getG4Unit5SprintKey,
   METRIC_CONVERSIONS,
   type G4Unit5SprintProblem,
   type G4Unit5Tab,
@@ -240,13 +242,15 @@ export function ComparisonMeasurementStudio({
 
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit5Tab) => {
-      setSprintProblem(generateG4Unit5SprintProblem(nextTab ?? tab));
+      setSprintProblem(
+        generateG4Unit5SprintProblem(nextTab ?? tab, Math.random, getG4Unit5SprintKey(sprintProblem))
+      );
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
       setSprintRuleShown(false);
     },
-    [tab]
+    [tab, sprintProblem]
   );
 
   const handleCheckGuidedCmp = useCallback(() => {
@@ -349,7 +353,7 @@ export function ComparisonMeasurementStudio({
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -931,6 +935,7 @@ export function ComparisonMeasurementStudio({
                       min={2}
                       max={25}
                       value={baseVal}
+                      aria-label="Base amount"
                       onChange={(e) =>
                         switchComparisonParams(Number.parseInt(e.target.value, 10), timesVal)
                       }
@@ -968,6 +973,7 @@ export function ComparisonMeasurementStudio({
                       min={2}
                       max={12}
                       value={timesVal}
+                      aria-label="Times as many multiplier"
                       onChange={(e) =>
                         switchComparisonParams(baseVal, Number.parseInt(e.target.value, 10))
                       }
@@ -1178,6 +1184,7 @@ export function ComparisonMeasurementStudio({
                     min={1}
                     max={15}
                     value={Math.min(15, majorAmt)}
+                    aria-label={`${activeConvSpec.fromPlural} amount`}
                     onChange={(e) =>
                       switchConversionParams(
                         convId,

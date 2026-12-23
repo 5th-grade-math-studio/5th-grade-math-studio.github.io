@@ -99,9 +99,9 @@ export function getFairShareFeedback(sol: FairShareSolution, user: Fraction | nu
   if (!user) return 'Enter a fraction using the numerator and denominator boxes.';
   if (fractionsEqual(user, sol.rawFraction)) return 'Exact match!';
   if (fractionsEqual(user, { num: sol.people, den: sol.sandwiches })) {
-    return `Careful — flipped! The number being shared (${sol.sandwiches}) goes on TOP (numerator), and the number of people (${sol.people}) goes on BOTTOM (denominator): ${sol.sandwiches}/${sol.people}.`;
+    return `Careful — flipped! The number being shared (${sol.sandwiches}) goes on TOP (numerator), and the number of people (${sol.people}) goes on BOTTOM (denominator).`;
   }
-  return `Think: ${sol.sandwiches} divided by ${sol.people} = ${sol.sandwiches}/${sol.people} (dividend on top, divisor on bottom).`;
+  return `Think: ${sol.sandwiches} divided by ${sol.people} puts the dividend (${sol.sandwiches}) on top as the numerator and the divisor (${sol.people}) on bottom as the denominator.`;
 }
 
 export function getWholeTimesFractionFeedback(sol: WholeTimesFractionSolution, user: Fraction | null): string {

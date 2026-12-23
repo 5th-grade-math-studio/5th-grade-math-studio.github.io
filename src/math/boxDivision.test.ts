@@ -121,9 +121,26 @@ describe('boxDivision engine', () => {
     expect(sol.answerShortLabel).toBe('26 24/32');
     expect(sol.answerLabel).toBe('26 24/32 (26 3/4)');
     expect(sol.expandedSumLabel).toBe('20 + 6 + 24/32 = 26 24/32 (26 3/4)');
-    expect(getFractionRemainderFeedback(sol, 32, 24)).toContain('flipped');
-    expect(getFractionRemainderFeedback(sol, 20, 32)).toContain('Good bottom');
-    expect(getFractionRemainderFeedback(sol, 24, 16)).toContain('Good top');
+    const flippedFb = getFractionRemainderFeedback(sol, 32, 24);
+    expect(flippedFb).toContain('flipped');
+    expect(flippedFb).not.toContain('(24)');
+    expect(flippedFb).not.toContain('(32)');
+
+    const goodBotFb = getFractionRemainderFeedback(sol, 20, 32);
+    expect(goodBotFb).toContain('Good bottom');
+    expect(goodBotFb).not.toContain('(24)');
+    expect(goodBotFb).not.toContain('(32)');
+
+    const goodTopFb = getFractionRemainderFeedback(sol, 24, 16);
+    expect(goodTopFb).toContain('Good top');
+    expect(goodTopFb).not.toContain('(24)');
+    expect(goodTopFb).not.toContain('(32)');
+
+    const otherFb = getFractionRemainderFeedback(sol, 5, 7);
+    expect(otherFb).toContain('remainder on top');
+    expect(otherFb).toContain('divisor on the bottom');
+    expect(otherFb).not.toContain('(24)');
+    expect(otherFb).not.toContain('(32)');
   });
 
   it('solves 4-digit exact and remainder presets accurately', () => {
@@ -165,6 +182,13 @@ describe('boxDivision engine', () => {
     const tensSubtract = sol.steps.find((s) => s.id === 'tens-subtract')!;
     expect(tensSubtract.stepIndex).toBe(7);
     expect(getDivisionDiagnosticFeedback(tensSubtract, 148)).toContain('added');
+
+    const tensCheck = sol.steps.find((s) => s.id === 'tens-check')!;
+    const fallbackFb = getDivisionDiagnosticFeedback(tensCheck, 0);
+    expect(fallbackFb).not.toBe('Check your step and try again.');
+    expect(fallbackFb).toContain(tensCheck.placeLabel);
+    expect(fallbackFb).toContain(String(tensCheck.workingValue));
+    expect(fallbackFb).toContain(String(tensCheck.divisor));
   });
 
   it('generates valid random problems honoring digits and remainder constraints', () => {

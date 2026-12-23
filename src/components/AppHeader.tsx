@@ -103,13 +103,13 @@ export function AppHeader({
                 homeAction();
               }
             }}
-            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+            className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left"
           >
             <span
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm sm:h-10 sm:w-10"
               aria-hidden="true"
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
                 <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor" fillOpacity="0.95" />
                 <rect x="13" y="3" width="8" height="8" rx="2" fill="#D1FAE5" />
                 <rect x="3" y="13" width="8" height="8" rx="2" fill="#FEF3C7" />
@@ -141,7 +141,7 @@ export function AppHeader({
             aria-label="Copy stateless link to this lesson"
             className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border transition ${
               copied
-                ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
             }`}
           >
@@ -257,7 +257,7 @@ export function AppHeader({
             aria-label="Copy stateless link to this lesson"
             className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition lg:px-3 ${
               copied
-                ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
             }`}
           >

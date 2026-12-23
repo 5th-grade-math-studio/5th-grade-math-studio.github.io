@@ -8,7 +8,7 @@
   --border-warm: #dfd7cb;
   --ink: #1e293b;
   --ink-muted: #475569;
-  --ink-soft: #64748b;
+  --ink-soft: #475569;
   --accent: #0f766e;
   --accent-bright: #14b8a6;
   --accent-soft: #ccfbf1;
@@ -57,11 +57,15 @@ html.class-display {
   font-size: 20px;
   --bg-cream: #f5f0e6;
   --dot-grid: #d4cab8;
-  --border-warm: #afa38f;
+  --border-warm: #7c705e;
   --ink: #0f172a;
   --ink-muted: #334155;
   --ink-soft: #475569;
-  --role-slate-border: #94a3b8;
+  --role-slate-border: #64748b;
+  --role-amber-border: #b45309;
+  --role-emerald-border: #047857;
+  --role-rose-border: #e11d48;
+  --role-indigo-border: #4f46e5;
 }
 
 html.modal-open,
@@ -91,7 +95,7 @@ body {
 
 html.class-display .studio-card {
   border-width: 2px;
-  border-color: #9e917d;
+  border-color: #736654;
   box-shadow: 0 3px 0 rgba(15, 23, 42, 0.08), 0 12px 30px -16px rgba(15, 23, 42, 0.2);
 }
 
@@ -100,34 +104,34 @@ html.class-display .studio-card {
 }
 
 /* Static grid templates (avoid inline style attributes for strict style-src 'self' CSP) */
-.whole-area-grid-1 { grid-template-columns: minmax(48px, 68px) repeat(1, minmax(68px, 128px)); }
-.whole-area-grid-2 { grid-template-columns: minmax(48px, 68px) repeat(2, minmax(68px, 128px)); }
-.whole-area-grid-3 { grid-template-columns: minmax(48px, 68px) repeat(3, minmax(68px, 128px)); }
-.whole-area-grid-4 { grid-template-columns: minmax(48px, 68px) repeat(4, minmax(68px, 128px)); }
-.whole-area-grid-5 { grid-template-columns: minmax(48px, 68px) repeat(5, minmax(68px, 128px)); }
+.whole-area-grid-1 { grid-template-columns: minmax(3rem, 4.25rem) repeat(1, minmax(4.25rem, 8rem)); }
+.whole-area-grid-2 { grid-template-columns: minmax(3rem, 4.25rem) repeat(2, minmax(4.25rem, 8rem)); }
+.whole-area-grid-3 { grid-template-columns: minmax(3rem, 4.25rem) repeat(3, minmax(4.25rem, 8rem)); }
+.whole-area-grid-4 { grid-template-columns: minmax(3rem, 4.25rem) repeat(4, minmax(4.25rem, 8rem)); }
+.whole-area-grid-5 { grid-template-columns: minmax(3rem, 4.25rem) repeat(5, minmax(4.25rem, 8rem)); }
 
-.decimal-area-grid-1 { grid-template-columns: minmax(62px, 84px) repeat(1, minmax(96px, 148px)); }
-.decimal-area-grid-2 { grid-template-columns: minmax(62px, 84px) repeat(2, minmax(96px, 148px)); }
-.decimal-area-grid-3 { grid-template-columns: minmax(62px, 84px) repeat(3, minmax(96px, 148px)); }
-.decimal-area-grid-4 { grid-template-columns: minmax(62px, 84px) repeat(4, minmax(96px, 148px)); }
-.decimal-area-grid-5 { grid-template-columns: minmax(62px, 84px) repeat(5, minmax(96px, 148px)); }
+.decimal-area-grid-1 { grid-template-columns: minmax(3.875rem, 5.25rem) repeat(1, minmax(6rem, 9.25rem)); }
+.decimal-area-grid-2 { grid-template-columns: minmax(3.875rem, 5.25rem) repeat(2, minmax(6rem, 9.25rem)); }
+.decimal-area-grid-3 { grid-template-columns: minmax(3.875rem, 5.25rem) repeat(3, minmax(6rem, 9.25rem)); }
+.decimal-area-grid-4 { grid-template-columns: minmax(3.875rem, 5.25rem) repeat(4, minmax(6rem, 9.25rem)); }
+.decimal-area-grid-5 { grid-template-columns: minmax(3.875rem, 5.25rem) repeat(5, minmax(6rem, 9.25rem)); }
 
-.aligned-grid-w1-f0 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)); }
-.aligned-grid-w2-f0 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)); }
-.aligned-grid-w3-f0 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)); }
-.aligned-grid-w4-f0 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)); }
-.aligned-grid-w1-f1 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
-.aligned-grid-w2-f1 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
-.aligned-grid-w3-f1 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
-.aligned-grid-w4-f1 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)) 18px repeat(1, minmax(44px, 60px)); }
-.aligned-grid-w1-f2 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
-.aligned-grid-w2-f2 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
-.aligned-grid-w3-f2 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
-.aligned-grid-w4-f2 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)) 18px repeat(2, minmax(44px, 60px)); }
-.aligned-grid-w1-f3 { grid-template-columns: 46px repeat(1, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
-.aligned-grid-w2-f3 { grid-template-columns: 46px repeat(2, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
-.aligned-grid-w3-f3 { grid-template-columns: 46px repeat(3, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
-.aligned-grid-w4-f3 { grid-template-columns: 46px repeat(4, minmax(44px, 60px)) 18px repeat(3, minmax(44px, 60px)); }
+.aligned-grid-w1-f0 { grid-template-columns: 2.875rem repeat(1, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w2-f0 { grid-template-columns: 2.875rem repeat(2, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w3-f0 { grid-template-columns: 2.875rem repeat(3, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w4-f0 { grid-template-columns: 2.875rem repeat(4, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w1-f1 { grid-template-columns: 2.875rem repeat(1, minmax(2.75rem, 3.75rem)) 1.125rem repeat(1, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w2-f1 { grid-template-columns: 2.875rem repeat(2, minmax(2.75rem, 3.75rem)) 1.125rem repeat(1, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w3-f1 { grid-template-columns: 2.875rem repeat(3, minmax(2.75rem, 3.75rem)) 1.125rem repeat(1, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w4-f1 { grid-template-columns: 2.875rem repeat(4, minmax(2.75rem, 3.75rem)) 1.125rem repeat(1, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w1-f2 { grid-template-columns: 2.875rem repeat(1, minmax(2.75rem, 3.75rem)) 1.125rem repeat(2, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w2-f2 { grid-template-columns: 2.875rem repeat(2, minmax(2.75rem, 3.75rem)) 1.125rem repeat(2, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w3-f2 { grid-template-columns: 2.875rem repeat(3, minmax(2.75rem, 3.75rem)) 1.125rem repeat(2, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w4-f2 { grid-template-columns: 2.875rem repeat(4, minmax(2.75rem, 3.75rem)) 1.125rem repeat(2, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w1-f3 { grid-template-columns: 2.875rem repeat(1, minmax(2.75rem, 3.75rem)) 1.125rem repeat(3, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w2-f3 { grid-template-columns: 2.875rem repeat(2, minmax(2.75rem, 3.75rem)) 1.125rem repeat(3, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w3-f3 { grid-template-columns: 2.875rem repeat(3, minmax(2.75rem, 3.75rem)) 1.125rem repeat(3, minmax(2.75rem, 3.75rem)); }
+.aligned-grid-w4-f3 { grid-template-columns: 2.875rem repeat(4, minmax(2.75rem, 3.75rem)) 1.125rem repeat(3, minmax(2.75rem, 3.75rem)); }
 
 .print-area-cols-1 { grid-template-columns: 36px repeat(1, minmax(0, 1fr)); }
 .print-area-cols-2 { grid-template-columns: 36px repeat(2, minmax(0, 1fr)); }

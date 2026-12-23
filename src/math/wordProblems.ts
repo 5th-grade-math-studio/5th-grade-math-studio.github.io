@@ -34,6 +34,10 @@ function fmtInt(n: number): string {
   return Math.round(n).toLocaleString('en-US');
 }
 
+function pluralize(valStr: string, singular: string, plural: string): string {
+  return valStr.trim() === '1' ? singular : plural;
+}
+
 function powerValueStr(exp: number): string {
   const e = Math.max(1, Math.min(5, Math.round(exp)));
   return (10 ** e).toLocaleString('en-US');
@@ -152,6 +156,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         };
       }
       if (spec.sub === 'scaling') {
+        const mileWord = pluralize(spec.startValue, 'mile', 'miles');
         return {
           category: 'Scaling & Comparison',
           grade: 5,
@@ -161,21 +166,22 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             ...extractNumberTokens(spec.startValue),
             ...extractNumberTokens(spec.factorLabel),
           ]),
-          scenario: `A bike trail is ${spec.startValue} miles long. Maya plans to ride ${spec.factorLabel} of the trail today. Without calculating, is her ride shorter than, equal to, or longer than ${spec.startValue} miles?`,
-          cluePhrases: [`${spec.startValue} miles`, `${spec.factorLabel} of the trail`, 'shorter than, equal to, or longer than'],
+          scenario: `A bike trail is ${spec.startValue} ${mileWord} long. Maya plans to ride ${spec.factorLabel} of the trail today. Without calculating, is her ride shorter than, equal to, or longer than ${spec.startValue} ${mileWord}?`,
+          cluePhrases: [`${spec.startValue} ${mileWord}`, `${spec.factorLabel} of the trail`, 'shorter than, equal to, or longer than'],
           clueReason: `Multiplying ${spec.startValue} by a fraction less than 1 shrinks it, equal to 1 keeps it the same, and greater than 1 stretches it.`,
         };
       }
       if (spec.divKind === 'whole-by-unit') {
+        const cupWord = pluralize(String(spec.whole), 'cup', 'cups');
         return {
           category: 'Measuring Pieces',
           grade: 5,
           standard: '5.NF.B.7',
           operationSummary: clampSummary(`${spec.whole} ÷ 1/${spec.unitDen}`),
           requiredNumbers: uniqueTokens([String(spec.whole), `1/${spec.unitDen}`]),
-          scenario: `A baker has ${spec.whole} cups of frosting and puts 1/${spec.unitDen} cup on every cupcake. How many cupcakes can the baker frost?`,
-          cluePhrases: [`${spec.whole} cups`, `1/${spec.unitDen} cup on every cupcake`, 'How many cupcakes'],
-          clueReason: `Finding how many 1/${spec.unitDen} scoops fit inside ${spec.whole} cups means divide: ${spec.whole} ÷ 1/${spec.unitDen}.`,
+          scenario: `A baker has ${spec.whole} ${cupWord} of frosting and puts 1/${spec.unitDen} cup on every cupcake. How many cupcakes can the baker frost?`,
+          cluePhrases: [`${spec.whole} ${cupWord}`, `1/${spec.unitDen} cup on every cupcake`, 'How many cupcakes'],
+          clueReason: `Finding how many 1/${spec.unitDen} scoops fit inside ${spec.whole} ${cupWord} means divide: ${spec.whole} ÷ 1/${spec.unitDen}.`,
         };
       }
       return {
@@ -205,14 +211,15 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             clueReason: `Enlarging by ${spec.powerSymbol} means multiply by 10${SUPERSCRIPTS[spec.exp]} (${expVal}) — shift every digit ${spec.exp} place${spec.exp === 1 ? '' : 's'} LEFT.`,
           };
         }
+        const gramWord = pluralize(spec.input, 'gram', 'grams');
         return {
           category: 'Place-Value Scaling',
           grade: 5,
           standard: '5.NBT.A.2',
           operationSummary: clampSummary(`${spec.input} ÷ ${spec.powerSymbol} (${expVal})`),
           requiredNumbers: uniqueTokens([spec.input, expVal]),
-          scenario: `A robotics club splits ${spec.input} grams of clay evenly among ${spec.powerSymbol} (${expVal}) tiny test trays. How many grams go in each tray?`,
-          cluePhrases: [`${spec.input} grams`, `splits`, `evenly among ${spec.powerSymbol}`],
+          scenario: `A robotics club splits ${spec.input} ${gramWord} of clay evenly among ${spec.powerSymbol} (${expVal}) tiny test trays. How many grams go in each tray?`,
+          cluePhrases: [`${spec.input} ${gramWord}`, `splits`, `evenly among ${spec.powerSymbol}`],
           clueReason: `Splitting evenly into ${spec.powerSymbol} (${expVal}) groups means divide — shift every digit ${spec.exp} place${spec.exp === 1 ? '' : 's'} RIGHT.`,
         };
       }
@@ -320,38 +327,48 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             clueReason: `Line up the decimal points and ADD to find the total cost.`,
           };
         }
+        const kmA = pluralize(spec.a, 'kilometer', 'kilometers');
+        const kmB = pluralize(spec.b, 'kilometer', 'kilometers');
         return {
           category: 'Length & Measurement',
           grade: 5,
           standard: '5.NBT.B.7',
           operationSummary: clampSummary(`${spec.a} + ${spec.b}`),
           requiredNumbers: uniqueTokens([spec.a, spec.b]),
-          scenario: `A hiker walks ${spec.a} kilometers before lunch and ${spec.b} kilometers after lunch. How many kilometers does the hiker walk in total?`,
-          cluePhrases: [`${spec.a} kilometers`, `${spec.b} kilometers`, 'in total'],
+          scenario: `A hiker walks ${spec.a} ${kmA} before lunch and ${spec.b} ${kmB} after lunch. How many kilometers does the hiker walk in total?`,
+          cluePhrases: [`${spec.a} ${kmA}`, `${spec.b} ${kmB}`, 'in total'],
           clueReason: `Line up the decimal points and ADD to find the total distance.`,
         };
       }
+      const literA = pluralize(spec.a, 'liter', 'liters');
+      const literB = pluralize(spec.b, 'liter', 'liters');
+      const numA = Number.parseFloat(spec.a);
+      const isBottle = Number.isFinite(numA) && numA <= 2.5;
+      const containerFull = isBottle ? 'water bottle' : 'water jug';
+      const containerShort = isBottle ? 'bottle' : 'jug';
       return {
         category: 'Capacity & Measurement',
         grade: 5,
         standard: '5.NBT.B.7',
         operationSummary: clampSummary(`${spec.a} - ${spec.b}`),
         requiredNumbers: uniqueTokens([spec.a, spec.b]),
-        scenario: `A water bottle held ${spec.a} liters before lunch. Students drank ${spec.b} liters. How many liters remain in the bottle?`,
-        cluePhrases: [`${spec.a} liters`, `drank ${spec.b} liters`, 'remain'],
+        scenario: `A ${containerFull} held ${spec.a} ${literA} before lunch. Students drank ${spec.b} ${literB}. How many liters remain in the ${containerShort}?`,
+        cluePhrases: [`${spec.a} ${literA}`, `drank ${spec.b} ${literB}`, 'remain'],
         clueReason: `Line up the decimal points (add placeholder zeros if needed) and SUBTRACT to find what remains.`,
       };
     }
 
     case 'decimals-multiply': {
+      const mA = pluralize(spec.a, 'meter', 'meters');
+      const mB = pluralize(spec.b, 'meter', 'meters');
       return {
         category: 'Area & Measurement',
         grade: 5,
         standard: '5.NBT.B.7',
         operationSummary: clampSummary(`${spec.a} × ${spec.b}`),
         requiredNumbers: uniqueTokens([spec.a, spec.b]),
-        scenario: `A craft tile measures ${spec.a} meters wide by ${spec.b} meters long. What is the area of the tile in square meters?`,
-        cluePhrases: [`${spec.a} meters wide`, `${spec.b} meters long`, 'area'],
+        scenario: `A craft tile measures ${spec.a} ${mA} wide by ${spec.b} ${mB} long. What is the area of the tile in square meters?`,
+        cluePhrases: [`${spec.a} ${mA} wide`, `${spec.b} ${mB} long`, 'area'],
         clueReason: `Multiply width × length (${spec.a} × ${spec.b}) and place the decimal using total decimal places.`,
       };
     }
@@ -359,26 +376,28 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     case 'decimals-divide': {
       const isWholeDivisor = !spec.divisor.includes('.');
       if (isWholeDivisor) {
+        const literWord = pluralize(spec.dividend, 'liter', 'liters');
         return {
           category: 'Equal Sharing',
           grade: 5,
           standard: '5.NBT.B.7',
           operationSummary: clampSummary(`${spec.dividend} ÷ ${spec.divisor}`),
           requiredNumbers: uniqueTokens([spec.dividend, spec.divisor]),
-          scenario: `A ribbon measures ${spec.dividend} meters long. A teacher cuts it into ${spec.divisor} equal pieces. How long is each piece in meters?`,
-          cluePhrases: [`${spec.dividend} meters long`, `${spec.divisor} equal pieces`, 'How long is each piece'],
-          clueReason: `Sharing ${spec.dividend} meters into ${spec.divisor} equal pieces means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
+          scenario: `A chef has ${spec.dividend} ${literWord} of soup to pour equally into ${spec.divisor} bowls. How many liters of soup go into each bowl?`,
+          cluePhrases: [`${spec.dividend} ${literWord}`, `${spec.divisor} bowls`, 'equally'],
+          clueReason: `Sharing ${spec.dividend} ${literWord} equally among ${spec.divisor} bowls means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
         };
       }
+      const meterWord = pluralize(spec.dividend, 'meter', 'meters');
       return {
         category: 'Equal Groups',
         grade: 5,
         standard: '5.NBT.B.7',
         operationSummary: clampSummary(`${spec.dividend} ÷ ${spec.divisor}`),
         requiredNumbers: uniqueTokens([spec.dividend, spec.divisor]),
-        scenario: `A ribbon measures ${spec.dividend} meters long. How many ${spec.divisor}-meter lengths can be measured from the ribbon?`,
-        cluePhrases: [`${spec.dividend} meters long`, `${spec.divisor}-meter lengths`],
-        clueReason: `Finding how many ${spec.divisor}-meter groups fit inside ${spec.dividend} meters means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
+        scenario: `A roll of copper wire is ${spec.dividend} ${meterWord} long. How many ${spec.divisor}-meter pieces can be cut from the roll?`,
+        cluePhrases: [`${spec.dividend} ${meterWord} long`, `${spec.divisor}-meter pieces`],
+        clueReason: `Finding how many ${spec.divisor}-meter groups fit inside ${spec.dividend} ${meterWord} means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
       };
     }
   }

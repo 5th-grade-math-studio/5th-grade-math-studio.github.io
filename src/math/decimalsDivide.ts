@@ -375,7 +375,12 @@ export function solveDecimalDivision(dividendRaw: string, divisorRaw: string): D
     boxes,
     decimalAfterBoxIndex,
     steps,
-    quotientStr: neededFracPlaces === 0 ? quotientCompact : quotientFull,
+    quotientStr:
+      neededFracPlaces === 0
+        ? quotientCompact
+        : neededFracPlaces === 1
+          ? formatScaled(Math.round(quotientScaled / 10), 1)
+          : quotientFull,
     quotientCompact,
     multiplicationCheck: `${quotientCompact} × ${pv.normalized} = ${pd.normalized}`,
     equalShareEligible,
@@ -406,7 +411,7 @@ export function getDecimalDivisionFeedback(step: DecimalDivStep, userValue: numb
   if (step.phase === 'subtract') {
     return `Check ${step.workingValue} − ${step.product} carefully.`;
   }
-  return 'Try again!';
+  return `Check the ${step.placeLabel} place: work with ${step.workingValue} and divisor ${step.divisor} to complete this ${step.phase} step.`;
 }
 
 const WHOLE_DIV_POOL: Array<[string, string]> = [

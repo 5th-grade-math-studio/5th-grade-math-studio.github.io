@@ -446,7 +446,7 @@ export function getDivisionDiagnosticFeedback(
     return `Not quite! Check ${step.workingValue} − ${step.product} carefully (you can count up from ${step.product} to ${step.workingValue}).`;
   }
 
-  return `Check your step and try again.`;
+  return `Check the ${step.placeLabel} box (${step.workingValue} ÷ ${step.divisor}) for this ${step.phase} step.`;
 }
 
 export function getFractionRemainderFeedback(
@@ -458,18 +458,18 @@ export function getFractionRemainderFeedback(
     return 'Enter whole numbers for both the top (numerator) and bottom (denominator) of the fraction.';
   }
   if (userNum === sol.divisor && userDen === sol.remainder) {
-    return `Almost — it's flipped! Put the leftover remainder (${sol.remainder}) on TOP and the divisor (${sol.divisor}) on the BOTTOM.`;
+    return `Almost — it's flipped! Put the leftover remainder on TOP and the divisor on the BOTTOM.`;
   }
   if (userNum === sol.quotient) {
-    return `Careful — ${formatInt(sol.quotient)} is the whole-number quotient (already written on the left). Put the leftover remainder (${sol.remainder}) on top.`;
+    return `Careful — ${formatInt(sol.quotient)} is the whole-number quotient (already written on the left). Put the leftover remainder on top and the divisor on the bottom.`;
   }
   if (userNum !== sol.remainder && userDen === sol.divisor) {
-    return `Good bottom number (${sol.divisor})! Now put the leftover remainder from the Ones box (${sol.remainder}) on top.`;
+    return `Good bottom number! Now put the leftover remainder from the Ones box on top.`;
   }
   if (userNum === sol.remainder && userDen !== sol.divisor) {
-    return `Good top number (${sol.remainder})! Now put the divisor (${sol.divisor}) on the bottom.`;
+    return `Good top number! Now put the divisor on the bottom.`;
   }
-  return `Write the leftover remainder (${sol.remainder}) over the divisor (${sol.divisor}) as a fraction.`;
+  return `Write the leftover remainder on top and the divisor on the bottom as a fraction.`;
 }
 
 function randomInt(min: number, max: number): number {

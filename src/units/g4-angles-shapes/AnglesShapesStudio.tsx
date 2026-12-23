@@ -18,6 +18,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
   ANGLE_SUM_PRESETS,
@@ -32,6 +33,7 @@ import {
   generateG4Unit7SprintProblem,
   getAngleMeasureFeedback,
   getAngleSumFeedback,
+  getG4Unit7SprintKey,
   getShapeById,
   getShapeSymmetryFeedback,
   PROTRACTOR_PRESETS,
@@ -266,15 +268,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       } else {
         setProtFeedback({
           ok: false,
-          message: `Check the angle opening: ${activeGuidedProtDeg}° is ${
-            activeGuidedProtDeg < 90
-              ? 'smaller than 90° (acute)'
-              : activeGuidedProtDeg === 90
-                ? 'equal to 90° (right)'
-                : activeGuidedProtDeg < 180
-                  ? 'between 91° and 179° (obtuse)'
-                  : 'equal to 180° (straight)'
-          }.`,
+          message: `Check the angle opening for ${activeGuidedProtDeg}°: compare it to a 90° square corner and a 180° flat straight line (acute is less than 90°, right is 90°, obtuse is 91°–179°, straight is 180°).`,
         });
         playSound('nudge');
       }
@@ -384,12 +378,14 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   // Sprint handlers
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit7Tab) => {
-      setSprintProblem(generateG4Unit7SprintProblem(nextTab ?? tab));
+      setSprintProblem(
+        generateG4Unit7SprintProblem(nextTab ?? tab, Math.random, getG4Unit7SprintKey(sprintProblem))
+      );
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
     },
-    [tab]
+    [tab, sprintProblem]
   );
 
   const handleSprintSubmitNumeric = useCallback(() => {
@@ -447,7 +443,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
         ok,
         message: ok
           ? `Exact! ${sprintProblem.explanation}`
-          : `Not quite — ${sprintProblem.deg}° is ${sprintProblem.answer}. ${sprintProblem.explanation}`,
+          : `Not quite — compare ${sprintProblem.deg}° against a 90° square corner and a 180° flat straight line (acute < 90°, right = 90°, obtuse between 90° and 180°, straight = 180°).`,
       });
       playSound(ok ? 'correct' : 'nudge');
       if (ok) {
@@ -483,7 +479,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -835,6 +831,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleSprintSubmitNumeric();
                         }}
+                        aria-label="Enter numeric answer"
                         placeholder="Answer..."
                         className="tabular-nums h-12 w-32 rounded-xl border-2 border-indigo-300 bg-white px-3 text-center text-lg font-black text-[var(--ink)]"
                       />
@@ -989,6 +986,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       max={180}
                       step={5}
                       value={deg}
+                      aria-label="Custom angle degrees"
                       onChange={(e) => switchProtractorDeg(Number.parseInt(e.target.value, 10))}
                       className="w-full accent-indigo-600"
                     />

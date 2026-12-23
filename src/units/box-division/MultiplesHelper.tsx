@@ -34,7 +34,7 @@ export function MultiplesHelper({
           <button
             type="button"
             onClick={onHide}
-            className="min-h-[32px] rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-extrabold text-amber-950 hover:bg-amber-50"
+            className="min-h-[44px] rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-extrabold text-amber-950 hover:bg-amber-50"
           >
             Hide
           </button>
@@ -56,7 +56,7 @@ export function MultiplesHelper({
               type="button"
               disabled={!clickable}
               onClick={() => onSelectRow?.(factor, product)}
-              className={`tabular-nums flex min-h-[42px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition lg:min-h-0 lg:flex-row lg:justify-between lg:px-3 lg:text-sm ${
+              className={`tabular-nums flex min-h-[44px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition lg:min-h-0 lg:flex-row lg:justify-between lg:px-3 lg:text-sm ${
                 isSpotlit
                   ? 'border-amber-500 bg-amber-200/80 text-amber-950 ring-2 ring-amber-300'
                   : isBestFit

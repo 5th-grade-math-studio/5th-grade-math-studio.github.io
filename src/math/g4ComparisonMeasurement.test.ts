@@ -12,6 +12,7 @@ import {
   generateConversionProblem,
   generateG4Unit5SprintProblem,
   getConversionSpec,
+  getG4Unit5SprintKey,
   METRIC_CONVERSIONS,
   UNIT_CONVERSIONS,
 } from './g4ComparisonMeasurement.ts';
@@ -46,18 +47,26 @@ describe('g4ComparisonMeasurement math engine', () => {
       expect(trapTotal.ok).toBe(false);
       expect(trapTotal.kind).toBe('additive-trap');
       expect(trapTotal.message).toContain('additive trap');
+      expect(trapTotal.message).not.toContain('= 24');
 
       // unknown times: 24 - 6 = 18 instead of 4
       const trapTimes = checkMultiplicativeComparisonGuess(6, 4, 'times', 18);
       expect(trapTimes.ok).toBe(false);
       expect(trapTimes.kind).toBe('additive-trap');
       expect(trapTimes.message).toContain('additive trap');
+      expect(trapTimes.message).not.toContain('= 4');
 
       // unknown base: 24 - 4 = 20 instead of 6
       const trapBase = checkMultiplicativeComparisonGuess(6, 4, 'base', 20);
       expect(trapBase.ok).toBe(false);
       expect(trapBase.kind).toBe('additive-trap');
       expect(trapBase.message).toContain('additive trap');
+      expect(trapBase.message).not.toContain('= 6');
+
+      // generic wrong guesses must not spoil the answer
+      expect(checkMultiplicativeComparisonGuess(6, 4, 'total', 99).message).not.toContain('= 24');
+      expect(checkMultiplicativeComparisonGuess(6, 4, 'times', 99).message).not.toContain('= 4');
+      expect(checkMultiplicativeComparisonGuess(6, 4, 'base', 99).message).not.toContain('= 6');
     });
 
     it('rejects invalid non-positive or non-integer guesses', () => {
@@ -129,30 +138,44 @@ describe('g4ComparisonMeasurement math engine', () => {
       const concatTrap = checkConversionGuess('m-cm', 2, 5, 25);
       expect(concatTrap.ok).toBe(false);
       expect(concatTrap.kind).toBe('mixed-concat');
+      expect(concatTrap.message).not.toContain('200 cm');
+      expect(concatTrap.message).not.toContain('205 cm');
 
       // Customary mixed-unit concatenation: 3 ft 4 in -> 34 instead of 40
       const custConcat = checkConversionGuess('ft-in', 3, 4, 34);
       expect(custConcat.ok).toBe(false);
       expect(custConcat.kind).toBe('mixed-concat');
+      expect(custConcat.message).not.toContain('40 in');
 
       // Forgot minor units: 2 m 35 cm -> 200
       const forgotMinor = checkConversionGuess('m-cm', 2, 35, 200);
       expect(forgotMinor.ok).toBe(false);
       expect(forgotMinor.kind).toBe('forgot-minor');
+      expect(forgotMinor.message).not.toContain('235 cm');
 
       // Wrong base-10 multiplier on customary/time: 3 ft -> 30 in, 3 hr -> 300 min
       const wrongBase10Ft = checkConversionGuess('ft-in', 3, 0, 30);
       expect(wrongBase10Ft.ok).toBe(false);
       expect(wrongBase10Ft.kind).toBe('wrong-base10');
+      expect(wrongBase10Ft.message).not.toContain('36 in');
 
       const wrongBase10Hr = checkConversionGuess('hr-min', 3, 0, 300);
       expect(wrongBase10Hr.ok).toBe(false);
       expect(wrongBase10Hr.kind).toBe('wrong-base10');
+      expect(wrongBase10Hr.message).not.toContain('180 min');
 
       // Wrong base-10 power on metric: 4 m -> 40 cm or 4000 cm
       const wrongMetricPow = checkConversionGuess('m-cm', 4, 0, 40);
       expect(wrongMetricPow.ok).toBe(false);
       expect(wrongMetricPow.kind).toBe('wrong-base10');
+      expect(wrongMetricPow.message).not.toContain('400 cm');
+
+      // Generic wrong conversion must not spoil product or total
+      const genericWrong = checkConversionGuess('m-cm', 2, 35, 999);
+      expect(genericWrong.ok).toBe(false);
+      expect(genericWrong.kind).toBe('wrong');
+      expect(genericWrong.message).not.toContain('200');
+      expect(genericWrong.message).not.toContain('235');
 
       // Divided or unchanged: 5 yd -> 1 ft or 5 ft
       const dividedTrap = checkConversionGuess('yd-ft', 5, 0, 1);
@@ -203,6 +226,18 @@ describe('g4ComparisonMeasurement math engine', () => {
 
       const pureConv = generateConversionProblem('metric', rng, false);
       expect(pureConv.minor).toBe(0);
+
+      // Consecutive diversity regression with prevKey / prevId exclusion
+      for (const tab of ['times-as-many', 'metric', 'customary'] as const) {
+        let prev = generateG4Unit5SprintProblem(tab, rng);
+        for (let i = 0; i < 20; i++) {
+          const next = generateG4Unit5SprintProblem(tab, rng, getG4Unit5SprintKey(prev));
+          expect(getG4Unit5SprintKey(next)).not.toBe(getG4Unit5SprintKey(prev));
+          const nextById = generateG4Unit5SprintProblem(tab, rng, next.id);
+          expect(getG4Unit5SprintKey(nextById)).not.toBe(getG4Unit5SprintKey(next));
+          prev = nextById;
+        }
+      }
     });
   });
 

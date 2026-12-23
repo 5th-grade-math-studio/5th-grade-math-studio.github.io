@@ -336,7 +336,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
         if (key === 'ENTER') submitAnswer(input);
         else if (key === 'BACKSPACE') setInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setInput('');
-        else setInput((v) => (v.length < 10 ? v + key : v));
+        else setInput((v) => (v.length < 12 ? v + key : v));
       });
       return () => registerKeypadHandler(null);
     }
@@ -371,7 +371,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
               setStudentMode(false);
               syncUrl(topic, count, seed, false);
             }}
-            className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+            className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
               !studentMode ? 'bg-slate-800 text-white shadow-xs' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
             }`}
           >
@@ -385,7 +385,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
               resetRunner();
               syncUrl(topic, count, seed, true);
             }}
-            className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+            className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
               studentMode ? 'bg-teal-700 text-white shadow-xs' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
             }`}
           >
@@ -399,7 +399,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
               type="button"
               disabled={pdfLoading}
               onClick={() => void handleDownloadPdf()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Download className={`h-4 w-4 ${pdfLoading ? 'animate-pulse' : ''}`} />
               <span>{pdfLoading ? 'Creating PDF...' : 'Download PDF'}</span>
@@ -408,7 +408,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs hover:border-teal-600/50 hover:bg-teal-50/70"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs hover:border-teal-600/50 hover:bg-teal-50/70"
           >
             <Printer className="h-4 w-4 text-teal-700" />
             Print Exit Ticket
@@ -463,7 +463,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                       role="tab"
                       aria-selected={grade === g}
                       onClick={() => handleSelectGrade(g)}
-                      className={`min-h-[38px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                      className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
                         grade === g ? activeCls : 'text-[var(--ink-muted)] hover:bg-slate-100'
                       }`}
                     >
@@ -489,7 +489,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                       resetRunner();
                       syncUrl(item.id, count, seed, false, grade);
                     }}
-                    className={`min-h-[38px] rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
                       topic === item.id
                         ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-teal-50'
@@ -518,7 +518,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                         resetRunner();
                         syncUrl(topic, n, seed, false);
                       }}
-                      className={`min-h-[38px] rounded-lg px-2.5 py-1 sm:px-3.5 ${
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 sm:px-3.5 ${
                         count === n ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -535,7 +535,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 <button
                   type="button"
                   onClick={handleShuffle}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-50"
                 >
                   <Shuffle className="h-3.5 w-3.5 text-indigo-600" />
                   Shuffle Problems
@@ -547,7 +547,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                     setShowKey((v) => !v);
                   }}
                   aria-pressed={showKey}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
                 >
                   {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   {showKey ? 'Hide Answer Key' : 'Show Answer Key'}
@@ -634,7 +634,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                       setHintOpen(false);
                       setFeedback(null);
                     }}
-                    className={`tabular-nums flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border-2 text-xs font-black transition ${
+                    className={`tabular-nums flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 text-xs font-black transition ${
                       isDone
                         ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
                         : isCurrent
@@ -728,6 +728,34 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                         aria-label={`Answer for problem ${currentIdx + 1}`}
                         className="tabular-nums h-12 w-40 rounded-xl border-2 border-teal-600 bg-white px-3 text-center text-lg font-black text-[var(--ink)] disabled:bg-emerald-50"
                       />
+                      {!activeSolved && activeQ.inputKind === 'fraction' && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            playSound('click');
+                            setInput((v) => (v.length < 12 ? `${v}/` : v));
+                          }}
+                          aria-label="Insert fraction slash /"
+                          className="tabular-nums flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-[var(--border-warm)] bg-white px-3 text-lg font-black text-[var(--ink)] shadow-2xs transition hover:border-teal-600/50 hover:bg-teal-50"
+                        >
+                          /
+                        </button>
+                      )}
+                      {!activeSolved && activeQ.inputKind === 'pair' && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            playSound('click');
+                            setInput((v) => (v.length < 12 ? `${v},` : v));
+                          }}
+                          aria-label="Insert comma ,"
+                          className="tabular-nums flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-[var(--border-warm)] bg-white px-3 text-lg font-black text-[var(--ink)] shadow-2xs transition hover:border-teal-600/50 hover:bg-teal-50"
+                        >
+                          ,
+                        </button>
+                      )}
                       {!activeSolved && (
                         <button
                           type="button"
@@ -782,7 +810,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                           setHintOpen(false);
                           setFeedback(null);
                         }}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white hover:bg-emerald-800"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white hover:bg-emerald-800"
                       >
                         Next Problem
                         <ArrowRight className="h-3.5 w-3.5" />

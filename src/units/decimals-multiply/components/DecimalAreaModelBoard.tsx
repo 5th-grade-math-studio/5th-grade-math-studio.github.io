@@ -120,7 +120,7 @@ export function DecimalAreaModelBoard({
           <span
             className={`tabular-nums rounded-lg border-2 px-2.5 py-0.5 font-black ${
               revealTotal
-                ? 'border-emerald-600 bg-emerald-600 text-white'
+                ? 'border-emerald-700 bg-emerald-700 text-white'
                 : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
             }`}
           >

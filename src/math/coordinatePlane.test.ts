@@ -19,9 +19,12 @@ describe('coordinatePlane engine', () => {
     expect(formatPair({ x: 3, y: 7 })).toBe('(3, 7)');
   });
 
-  it('catches swapped (x, y) vs (y, x) mistakes', () => {
+  it('catches swapped (x, y) vs (y, x) mistakes and gives directional hints without delta counts', () => {
     expect(getCoordinateFeedback({ x: 3, y: 7 }, { x: 7, y: 3 })).toContain('swapped');
-    expect(getCoordinateFeedback({ x: 3, y: 7 }, { x: 2, y: 5 })).toContain('1 right');
+    const fb = getCoordinateFeedback({ x: 3, y: 7 }, { x: 2, y: 5 });
+    expect(fb).toContain('move right');
+    expect(fb).toContain('move up');
+    expect(fb).not.toMatch(/move \d+/);
   });
 
   it('defines valid vertices for all shape and pattern presets', () => {

@@ -285,20 +285,20 @@ export function getQuadClassifyFeedback(
         ok: false,
         kind: 'non-inclusive-trap',
         message:
-          'Watch out for the Square trap! Because a square has 4 right angles, it IS a rectangle. Because it has 4 equal sides, it IS a rhombus. And because it has 2 parallel pairs, it IS a parallelogram!',
+          'Watch out for the Square trap! A single shape can belong to multiple categories. Re-check its 4 right angles, 4 equal side lengths, and 2 pairs of parallel sides — every matching category rule applies!',
       };
     }
     if ((quadId === 'rectangle' || quadId === 'rhombus') && missing.includes('parallelogram')) {
       return {
         ok: false,
         kind: 'non-inclusive-trap',
-        message: `Remember inclusive rules: a ${quad.name.toLowerCase()} has 2 pairs of parallel sides, so it is ALSO a Parallelogram and a Quadrilateral!`,
+        message: `Remember inclusive rules! Re-check right angles (${quad.anglesSummary}), equal side lengths (${quad.sidesSummary}), and parallel sides (${quad.parallelSummary}) — select every category whose rule fits.`,
       };
     }
     return {
       ok: false,
       kind: 'missing-choice',
-      message: `You missed ${missing.map(getCategoryLabel).join(' and ')}. Check all attributes — ${quad.sidesSummary}, ${quad.anglesSummary}, ${quad.parallelSummary}.`,
+      message: `You are missing at least one valid category. Re-check all attributes — right angles (${quad.anglesSummary}), equal side lengths (${quad.sidesSummary}), and parallel sides (${quad.parallelSummary}).`,
     };
   }
 
@@ -306,14 +306,14 @@ export function getQuadClassifyFeedback(
     return {
       ok: false,
       kind: 'extra-choice',
-      message: `This ${quad.name.toLowerCase()} has 2 pairs of parallel sides (making it a parallelogram), whereas our trapezoid rule looks for exactly 1 pair of parallel sides.`,
+      message: `Check the parallel-sides rule carefully! This shape has 2 pairs of parallel sides, whereas one of your selected categories requires exactly 1 pair of parallel sides. Re-check right angles, equal side lengths, and parallel sides.`,
     };
   }
 
   return {
     ok: false,
     kind: 'extra-choice',
-    message: `Check the attributes carefully: ${quad.name} does NOT qualify as ${extra.map(getCategoryLabel).join(' or ')} (${quad.sidesSummary}; ${quad.anglesSummary}; ${quad.parallelSummary}).`,
+    message: `At least one selected category does not match this shape's attributes. Re-check right angles (${quad.anglesSummary}), equal side lengths (${quad.sidesSummary}), and parallel sides (${quad.parallelSummary}).`,
   };
 }
 
@@ -594,14 +594,14 @@ export function getPerimeterFeedback(
       return {
         ok: false,
         kind: 'half-perimeter-trap',
-        message: `Half-perimeter trap! ${l} + ${w} = ${l + w} only covers 2 sides. Walk all the way around all 4 sides: ${l} + ${w} + ${l} + ${w} = ${res.perimeter}!`,
+        message: `Half-perimeter trap! ${l} + ${w} = ${l + w} only covers 2 sides. Walk all the way around and add all 4 sides (${l} + ${w} + ${l} + ${w})!`,
       };
     }
     if (guess === l * w) {
       return {
         ok: false,
         kind: 'area-instead-of-perimeter-trap',
-        message: `That's the AREA (${l} × ${w} = ${l * w} square units inside)! Perimeter measures the distance AROUND the outside: ${l} + ${w} + ${l} + ${w} = ${res.perimeter}.`,
+        message: `That's the AREA (${l} × ${w} = ${l * w} square units inside)! Perimeter measures the distance AROUND the outside — add all 4 outside sides (${l} + ${w} + ${l} + ${w}).`,
       };
     }
   }
@@ -858,14 +858,14 @@ export function getSameAreaPerimFeedback(params: {
       return {
         ok: false,
         kind: 'half-perimeter-trap',
-        message: `Careful! ${rows} + ${cols} = ${rows + cols} only adds 2 sides. A rectangle has 4 sides: 2 × (${rows} + ${cols}) = ${metrics.perimeter}.`,
+        message: `Careful! ${rows} + ${cols} = ${rows + cols} only adds 2 sides. A rectangle has 4 sides — add all 4 outside edges (${rows} + ${cols} + ${rows} + ${cols}).`,
       };
     }
     if (guess === metrics.area) {
       return {
         ok: false,
         kind: 'area-instead-of-perimeter-trap',
-        message: `${metrics.area} is the AREA (${rows} × ${cols} squares inside). For PERIMETER, trace all 4 outside edges: ${rows} + ${cols} + ${rows} + ${cols} = ${metrics.perimeter}!`,
+        message: `${metrics.area} is the AREA (${rows} × ${cols} squares inside). For PERIMETER, trace and add all 4 outside edges (${rows} + ${cols} + ${rows} + ${cols})!`,
       };
     }
   } else {
@@ -873,7 +873,7 @@ export function getSameAreaPerimFeedback(params: {
       return {
         ok: false,
         kind: 'area-instead-of-perimeter-trap',
-        message: `${metrics.perimeter} is the PERIMETER around the outside. For AREA, multiply rows × columns (${rows} × ${cols} = ${metrics.area} sq units).`,
+        message: `${metrics.perimeter} is the PERIMETER around the outside. For AREA, multiply rows × columns (${rows} × ${cols}) to count the square units inside.`,
       };
     }
   }
@@ -1077,6 +1077,7 @@ export type G3Unit7SprintProblem =
   | {
       kind: 'quad-classify';
       id: string;
+      key: string;
       tab: 'classify';
       quadId: QuadId;
       category: QuadCategory;
@@ -1087,6 +1088,7 @@ export type G3Unit7SprintProblem =
   | {
       kind: 'perimeter';
       id: string;
+      key: string;
       tab: 'perimeter';
       polygonKind: PolygonKind;
       sides: number[];
@@ -1097,6 +1099,7 @@ export type G3Unit7SprintProblem =
   | {
       kind: 'missing-side';
       id: string;
+      key: string;
       tab: 'perimeter';
       polygonKind: PolygonKind;
       sides: number[];
@@ -1109,6 +1112,7 @@ export type G3Unit7SprintProblem =
   | {
       kind: 'same-area-perim';
       id: string;
+      key: string;
       tab: 'area-perim';
       rowsA: number;
       colsA: number;
@@ -1127,7 +1131,8 @@ function pickInt(min: number, max: number, rng: () => number): number {
 
 export function generateG3Unit7SprintProblem(
   filter?: G3Unit7Tab,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): G3Unit7SprintProblem {
   const uid = `${Date.now()}-${Math.floor(rng() * 1_000_000)}`;
   const tabs: G3Unit7Tab[] = ['classify', 'perimeter', 'area-perim'];
@@ -1135,11 +1140,9 @@ export function generateG3Unit7SprintProblem(
 
   if (chosenTab === 'classify') {
     const quadPool: QuadId[] = ['square', 'rectangle', 'rhombus', 'parallelogram', 'trapezoid', 'general-quad'];
-    const quadId = quadPool[pickInt(0, quadPool.length - 1, rng)];
-    const quad = getQuadById(quadId);
     const catPool: QuadCategory[] = ['quadrilateral', 'parallelogram', 'rectangle', 'rhombus', 'square', 'trapezoid'];
-    // Bias toward instructive inclusive cases for square/rectangle/rhombus
-    const category: QuadCategory =
+    let quadId = quadPool[pickInt(0, quadPool.length - 1, rng)];
+    let category: QuadCategory =
       quadId === 'square' && rng() < 0.7
         ? (['rectangle', 'rhombus', 'parallelogram', 'quadrilateral'] as QuadCategory[])[pickInt(0, 3, rng)]
         : quadId === 'rectangle' && rng() < 0.65
@@ -1147,11 +1150,20 @@ export function generateG3Unit7SprintProblem(
           : quadId === 'rhombus' && rng() < 0.65
             ? (['parallelogram', 'square', 'rectangle'] as QuadCategory[])[pickInt(0, 2, rng)]
             : catPool[pickInt(0, catPool.length - 1, rng)];
+
+    for (let attempt = 0; attempt < 10 && `classify-${quadId}-${category}` === prevKey; attempt += 1) {
+      quadId = quadPool[(quadPool.indexOf(quadId) + 1 + attempt) % quadPool.length];
+      category = catPool[(catPool.indexOf(category) + 1) % catPool.length];
+    }
+
+    const key = `classify-${quadId}-${category}`;
+    const quad = getQuadById(quadId);
     const answer = isQuadInCategory(quadId, category);
     const catLabel = getCategoryLabel(category);
     return {
       kind: 'quad-classify',
       id: uid,
+      key,
       tab: 'classify',
       quadId,
       category,
@@ -1164,43 +1176,58 @@ export function generateG3Unit7SprintProblem(
   }
 
   if (chosenTab === 'perimeter') {
-    const isMissing = rng() < 0.5;
     const polyChoices: PolygonKind[] = ['triangle', 'rectangle', 'general-quad', 'pentagon', 'hexagon'];
-    const polyKind = polyChoices[pickInt(0, polyChoices.length - 1, rng)];
-    let sides: number[];
-    if (polyKind === 'rectangle') {
-      const l = pickInt(4, 14, rng);
-      const w = pickInt(2, 9, rng);
-      sides = [l, w, l, w];
-    } else if (polyKind === 'triangle') {
-      const a = pickInt(4, 10, rng);
-      const b = pickInt(4, 10, rng);
-      const c = pickInt(Math.max(3, Math.abs(a - b) + 2), a + b - 2, rng);
-      sides = [a, b, c];
-    } else if (polyKind === 'pentagon') {
-      const s = pickInt(3, 9, rng);
-      sides = [s, s, s, s, s];
-    } else if (polyKind === 'hexagon') {
-      const s = pickInt(2, 8, rng);
-      sides = [s, s, s, s, s, s];
-    } else {
-      const a = pickInt(4, 9, rng);
-      const b = pickInt(3, 8, rng);
-      const c = pickInt(5, 11, rng);
-      const d = pickInt(3, 8, rng);
-      sides = [a, b, c, d];
+    const makePerimCandidate = (isMissing: boolean, polyKind: PolygonKind) => {
+      let sides: number[];
+      if (polyKind === 'rectangle') {
+        const l = pickInt(4, 14, rng);
+        const w = pickInt(2, 9, rng);
+        sides = [l, w, l, w];
+      } else if (polyKind === 'triangle') {
+        const a = pickInt(4, 10, rng);
+        const b = pickInt(4, 10, rng);
+        const c = pickInt(Math.max(3, Math.abs(a - b) + 2), a + b - 2, rng);
+        sides = [a, b, c];
+      } else if (polyKind === 'pentagon') {
+        const s = pickInt(3, 9, rng);
+        sides = [s, s, s, s, s];
+      } else if (polyKind === 'hexagon') {
+        const s = pickInt(2, 8, rng);
+        sides = [s, s, s, s, s, s];
+      } else {
+        const a = pickInt(4, 9, rng);
+        const b = pickInt(3, 8, rng);
+        const c = pickInt(5, 11, rng);
+        const d = pickInt(3, 8, rng);
+        sides = [a, b, c, d];
+      }
+      const missingIndex = isMissing ? pickInt(0, sides.length - 1, rng) : -1;
+      const key = isMissing
+        ? `miss-${polyKind}-${sides.join('-')}-${missingIndex}`
+        : `perim-${polyKind}-${sides.join('-')}`;
+      return { isMissing, polyKind, sides, missingIndex, key };
+    };
+
+    let candidate = makePerimCandidate(
+      rng() < 0.5,
+      polyChoices[pickInt(0, polyChoices.length - 1, rng)]
+    );
+    for (let attempt = 0; attempt < 10 && candidate.key === prevKey; attempt += 1) {
+      const nextPoly = polyChoices[(polyChoices.indexOf(candidate.polyKind) + 1) % polyChoices.length];
+      candidate = makePerimCandidate(!candidate.isMissing, nextPoly);
     }
 
+    const { isMissing, polyKind, sides, missingIndex, key } = candidate;
     const total = sides.reduce((acc, v) => acc + v, 0);
     const polyName = POLYGON_TEMPLATES[polyKind].name;
 
     if (isMissing) {
-      const missingIndex = pickInt(0, sides.length - 1, rng);
       const missingVal = sides[missingIndex];
       const known = sides.filter((_, i) => i !== missingIndex);
       return {
         kind: 'missing-side',
         id: uid,
+        key,
         tab: 'perimeter',
         polygonKind: polyKind,
         sides,
@@ -1215,6 +1242,7 @@ export function generateG3Unit7SprintProblem(
     return {
       kind: 'perimeter',
       id: uid,
+      key,
       tab: 'perimeter',
       polygonKind: polyKind,
       sides,
@@ -1225,7 +1253,12 @@ export function generateG3Unit7SprintProblem(
   }
 
   // area-perim
-  const preset = RECT_COMPARE_PRESETS[pickInt(0, RECT_COMPARE_PRESETS.length - 1, rng)];
+  const filteredPresets = RECT_COMPARE_PRESETS.filter(
+    (p) => `cmp-${p.id}-${p.kind}` !== prevKey
+  );
+  const presetPool = filteredPresets.length > 0 ? filteredPresets : RECT_COMPARE_PRESETS;
+  const preset = presetPool[pickInt(0, presetPool.length - 1, rng)];
+  const key = `cmp-${preset.id}-${preset.kind}`;
   const rectA = computeRectMetrics(preset.rowsA, preset.colsA);
   const rectB = computeRectMetrics(preset.rowsB, preset.colsB);
 
@@ -1233,6 +1266,7 @@ export function generateG3Unit7SprintProblem(
     return {
       kind: 'same-area-perim',
       id: uid,
+      key,
       tab: 'area-perim',
       rowsA: preset.rowsA,
       colsA: preset.colsA,
@@ -1249,6 +1283,7 @@ export function generateG3Unit7SprintProblem(
   return {
     kind: 'same-area-perim',
     id: uid,
+    key,
     tab: 'area-perim',
     rowsA: preset.rowsA,
     colsA: preset.colsA,

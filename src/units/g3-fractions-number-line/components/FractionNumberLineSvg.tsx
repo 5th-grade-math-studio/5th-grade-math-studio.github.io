@@ -47,7 +47,7 @@ export function FractionNumberLineSvg({
         width={svgW}
         height={svgH}
         viewBox={`0 0 ${svgW} ${svgH}`}
-        role="img"
+        role={onSelectTick ? 'group' : 'img'}
         aria-label={`Interactive fraction number line from 0 to ${maxWhole} divided into ${safeDen} equal parts per whole`}
         className="h-auto max-w-full shrink-0"
       >

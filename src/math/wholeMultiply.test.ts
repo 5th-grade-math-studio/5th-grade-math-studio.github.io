@@ -31,8 +31,11 @@ describe('wholeMultiply engine', () => {
     expect(sol.product).toBe(14280);
   });
 
-  it('detects missing tens zero placeholder in diagnostic feedback', () => {
-    expect(getWholeMultiplyFeedback(6840, 684, true)).toContain('zero placeholder');
+  it('detects missing tens zero placeholder in diagnostic feedback without spoiling expected product', () => {
+    const fb = getWholeMultiplyFeedback(6840, 684, true);
+    expect(fb).toContain('zero placeholder');
+    expect(fb).not.toContain('6,840');
+    expect(fb).not.toContain('6840');
   });
 
   it('generates valid random problems', () => {

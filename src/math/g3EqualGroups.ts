@@ -124,6 +124,7 @@ export interface EqualGroupsFeedback {
 export type EqualGroupsQuestionKind = 'groups' | 'array' | 'story';
 
 export interface EqualGroupsSprintProblem extends EqualGroupsProblem {
+  key: string;
   questionKind: EqualGroupsQuestionKind;
   theme: EqualGroupsTheme;
 }
@@ -279,19 +280,32 @@ export function getEqualGroupsFeedback(
 }
 
 export function generateEqualGroupsSprintProblem(
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): EqualGroupsSprintProblem {
   const randInt = (min: number, max: number) =>
     Math.floor(rng() * (max - min + 1)) + min;
-  const groups = randInt(2, 9);
-  const size = randInt(2, 9);
-  const theme = THEME_LIST[randInt(0, THEME_LIST.length - 1)].id;
   const kinds: readonly EqualGroupsQuestionKind[] = ['groups', 'array', 'story'];
-  const questionKind = kinds[randInt(0, kinds.length - 1)];
 
-  return {
-    ...buildEqualGroupsProblem(groups, size, theme),
-    questionKind,
-    theme,
+  const buildOne = (bump: number): EqualGroupsSprintProblem => {
+    const groups = randInt(2, 9);
+    const rawSize = randInt(2, 9);
+    const size = bump === 0 ? rawSize : ((rawSize - 2 + bump) % 8) + 2;
+    const theme = THEME_LIST[randInt(0, THEME_LIST.length - 1)].id;
+    const questionKind = kinds[(randInt(0, kinds.length - 1) + bump) % kinds.length];
+    const key = `${questionKind}-${groups}x${size}`;
+
+    return {
+      ...buildEqualGroupsProblem(groups, size, theme),
+      key,
+      questionKind,
+      theme,
+    };
   };
+
+  let candidate = buildOne(0);
+  for (let attempt = 1; attempt <= 12 && prevKey !== undefined && candidate.key === prevKey; attempt += 1) {
+    candidate = buildOne(attempt > 8 ? attempt - 8 : 0);
+  }
+  return candidate;
 }

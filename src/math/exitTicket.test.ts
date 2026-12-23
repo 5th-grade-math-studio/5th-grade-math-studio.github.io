@@ -431,4 +431,30 @@ describe('exitTicket engine', () => {
     expect(parseExitTicketSeed('555123')).toBe(555123);
     expect(parseExitTicketSeed('-5')).toBe(202605);
   });
+
+  it('never emits duplicate prompts in 5-question unit-7 tickets across 1,000 seeds and passes checkAnswer across all 24 topics', () => {
+    for (let seed = 100001; seed < 101001; seed++) {
+      const qs = generateExitTicket('unit-7', 5, seed);
+      expect(qs).toHaveLength(5);
+      const prompts = qs.map((q) => q.prompt);
+      expect(new Set(prompts).size, `unit-7 seed=${seed} emitted duplicate prompt`).toBe(5);
+      for (const q of qs) {
+        expect(q.checkAnswer(q.expectedDisplay).ok, `unit-7 seed=${seed} failed checkAnswer`).toBe(true);
+      }
+    }
+
+    for (const meta of EXIT_TICKET_TOPICS) {
+      for (let i = 0; i < 45; i++) {
+        const seed = 200000 + i * 7919;
+        const qs = generateExitTicket(meta.id, 5, seed);
+        expect(qs).toHaveLength(5);
+        for (const q of qs) {
+          expect(
+            q.checkAnswer(q.expectedDisplay).ok,
+            `${meta.id} seed=${seed} (${q.id}) expectedDisplay=${q.expectedDisplay} failed`
+          ).toBe(true);
+        }
+      }
+    }
+  });
 });

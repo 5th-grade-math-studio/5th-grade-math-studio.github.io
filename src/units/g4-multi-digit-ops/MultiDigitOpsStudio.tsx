@@ -18,6 +18,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import {
   buildMultiplyDemoSteps,
   DIV_1D_PRESETS,
@@ -28,6 +29,7 @@ import {
   generateMultiply2dProblem,
   getDivisionSprintFeedback,
   getDivisionStepFeedback,
+  getG4Unit6SprintKey,
   getMultiplyDiagnosticFeedback,
   MULT_1D_PRESETS,
   MULT_2D_PRESETS,
@@ -308,7 +310,9 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit6Tab) => {
       const targetTab = nextTab ?? tab;
-      setSprintProblem(generateG4Unit6SprintProblem(targetTab));
+      setSprintProblem(
+        generateG4Unit6SprintProblem(targetTab, Math.random, getG4Unit6SprintKey(sprintProblem))
+      );
       setSprintInput('');
       setSprintQuotientInput('');
       setSprintRemInput('');
@@ -316,7 +320,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       setSprintFeedback(null);
       setSprintSolved(false);
     },
-    [tab]
+    [tab, sprintProblem]
   );
 
   const handleModeChange = (nextMode: StudioMode) => {
@@ -376,7 +380,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);

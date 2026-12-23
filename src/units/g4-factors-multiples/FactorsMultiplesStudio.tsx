@@ -19,6 +19,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
   buildFactorsDemoSteps,
@@ -29,6 +30,7 @@ import {
   getFactorCheckFeedback,
   getFactorPairs,
   getFactors,
+  getG4Unit1SprintKey,
   getLcm,
   getMultipleCheckFeedback,
   getMultiplesUpTo,
@@ -509,7 +511,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
         message =
           fb.kind === 'is-multiple-not-factor'
             ? fb.message
-            : `Not quite. Try ${sprintProblem.target} ÷ ${sprintProblem.knownFactor}. ${sprintProblem.explanation}`;
+            : `Not quite. Think multiplication: ${sprintProblem.knownFactor} × ? = ${sprintProblem.target} (or divide ${sprintProblem.target} ÷ ${sprintProblem.knownFactor}).`;
       }
     } else if (sprintProblem.kind === 'multiple-check') {
       ok = val === sprintProblem.answer;
@@ -517,23 +519,25 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
         message = `Correct! ${sprintProblem.explanation}`;
       } else {
         const fb = getMultipleCheckFeedback(sprintProblem.base, val);
+        const ordinal =
+          sprintProblem.multipleIndex === 3 ? '3rd' : `${sprintProblem.multipleIndex}th`;
         message =
           fb.kind === 'is-factor-not-multiple'
             ? fb.message
-            : `Not quite. ${sprintProblem.explanation}`;
+            : `Not quite. Skip-count by ${sprintProblem.base} (or multiply ${sprintProblem.base} × ${sprintProblem.multipleIndex}) to find the ${ordinal} multiple.`;
       }
     } else if (sprintProblem.kind === 'common-multiple') {
       ok = val === sprintProblem.answer;
       if (ok) {
         message = `Correct! ${sprintProblem.explanation}`;
       } else if (val % sprintProblem.a === 0 && val % sprintProblem.b === 0 && val > sprintProblem.answer) {
-        message = `${val} is a common multiple, but we want the SMALLEST one! ${sprintProblem.explanation}`;
+        message = `${val} is a common multiple of ${sprintProblem.a} and ${sprintProblem.b}, but we want the SMALLEST one! Check earlier skip-counts of ${sprintProblem.a} and ${sprintProblem.b}.`;
       } else {
         const fbA = getMultipleCheckFeedback(sprintProblem.a, val);
         message =
           fbA.kind === 'is-factor-not-multiple'
             ? fbA.message
-            : `Not quite. ${sprintProblem.explanation}`;
+            : `Not quite. Skip-count by ${sprintProblem.a} and by ${sprintProblem.b} until both lists land on the very first matching number.`;
       }
     }
 
@@ -577,12 +581,14 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit1Tab) => {
-      setSprintProblem(generateG4Unit1SprintProblem(nextTab ?? tab));
+      setSprintProblem(
+        generateG4Unit1SprintProblem(nextTab ?? tab, Math.random, getG4Unit1SprintKey(sprintProblem))
+      );
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
     },
-    [tab]
+    [tab, sprintProblem]
   );
 
   // Auto-play demo timer
@@ -602,7 +608,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -831,7 +837,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[42px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
                   active
                     ? 'bg-indigo-700 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-indigo-900'
@@ -1355,6 +1361,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         min={1}
                         max={activeMaxDim}
                         value={rectRows}
+                        aria-label="Rectangle rows"
                         onChange={(e) => setRectRows(Number.parseInt(e.target.value, 10))}
                         className="w-full accent-indigo-700"
                       />
@@ -1388,6 +1395,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         min={1}
                         max={activeMaxDim}
                         value={rectCols}
+                        aria-label="Rectangle columns"
                         onChange={(e) => setRectCols(Number.parseInt(e.target.value, 10))}
                         className="w-full accent-indigo-700"
                       />

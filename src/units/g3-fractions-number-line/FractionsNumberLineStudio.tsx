@@ -41,6 +41,7 @@ import {
   type G3Unit5SprintProblem,
   type G3Unit5Tab,
 } from '../../math/g3FractionsNumberLine.ts';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { FractionNumberLineSvg } from './components/FractionNumberLineSvg.tsx';
 import { FractionStripCompareSvg } from './components/FractionStripCompareSvg.tsx';
@@ -483,7 +484,11 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
   const nextSprintProblem = useCallback(
     (overrideFilter?: G3Unit5Tab | 'all') => {
       const f = overrideFilter ?? sprintFilter;
-      const next = generateG3Unit5SprintProblem(f === 'all' ? undefined : f);
+      const next = generateG3Unit5SprintProblem(
+        f === 'all' ? undefined : f,
+        Math.random,
+        sprintProblem.key
+      );
       setSprintProblem(next);
       setSprintNumInput('');
       setSprintDenInput(next.kind === 'equivalence' ? String(next.targetDen) : '');
@@ -491,7 +496,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setSprintFeedback(null);
       setActiveField('num');
     },
-    [sprintFilter]
+    [sprintFilter, sprintProblem.key]
   );
 
   const handleSprintNumericCheck = useCallback(() => {
@@ -594,14 +599,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        document.activeElement instanceof HTMLInputElement ||
-        document.activeElement instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -1599,6 +1597,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       {guidedStep1Feedback && (
                         <div
                           role="status"
+                          aria-live="polite"
                           className={`mt-2.5 rounded-xl border p-2.5 text-xs font-bold ${
                             guidedStep1Feedback.ok ? 'role-emerald' : 'role-rose'
                           }`}
@@ -1651,6 +1650,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       {guidedNlFeedback && (
                         <div
                           role="status"
+                          aria-live="polite"
                           className={`mt-3 rounded-xl border-2 p-3 text-sm font-bold ${
                             guidedNlFeedback.ok ? 'role-emerald' : 'role-rose'
                           }`}
@@ -1983,6 +1983,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     {guidedEqFeedback && (
                       <div
                         role="status"
+                        aria-live="polite"
                         className={`mb-3 rounded-xl border-2 p-3 text-sm font-bold ${
                           guidedEqFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
@@ -2246,6 +2247,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     {guidedCmpFeedback && (
                       <div
                         role="status"
+                        aria-live="polite"
                         className={`mb-3 rounded-xl border-2 p-3 text-sm font-bold ${
                           guidedCmpFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}

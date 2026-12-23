@@ -309,6 +309,9 @@ export function checkTimeAnswer(
   if (!hTrim || !mTrim) {
     return { ok: false, kind: 'invalid', message: 'Enter both the hour and the minutes.' };
   }
+  if (!/^\d+$/.test(hTrim) || !/^\d+$/.test(mTrim)) {
+    return { ok: false, kind: 'invalid', message: 'Use whole numbers for hour and minutes.' };
+  }
   const h = Number.parseInt(hTrim, 10);
   const m = Number.parseInt(mTrim, 10);
   if (!Number.isInteger(h) || !Number.isInteger(m)) {
@@ -407,6 +410,9 @@ export function checkElapsedMinutesAnswer(
   if (!trimmed) {
     return { ok: false, kind: 'invalid', message: 'Enter the number of elapsed minutes.' };
   }
+  if (!/^\d+$/.test(trimmed)) {
+    return { ok: false, kind: 'invalid', message: 'Enter a whole number of minutes.' };
+  }
   const val = Number.parseInt(trimmed, 10);
   if (!Number.isInteger(val) || val < 0) {
     return { ok: false, kind: 'invalid', message: 'Enter a whole number of minutes.' };
@@ -499,6 +505,9 @@ export function parseSeparateQuarterInputs(
     return { valid: false, error: 'Enter a whole number, fraction, or mixed number.' };
   }
 
+  if (wTrim && !/^\d+$/.test(wTrim)) {
+    return { valid: false, error: 'Whole inches must be 0 or more.' };
+  }
   const whole = wTrim ? Number.parseInt(wTrim, 10) : 0;
   if (wTrim && (!Number.isInteger(whole) || whole < 0)) {
     return { valid: false, error: 'Whole inches must be 0 or more.' };
@@ -513,6 +522,9 @@ export function parseSeparateQuarterInputs(
     return { valid: false, error: 'Enter both a numerator and a denominator for the fraction part.' };
   }
 
+  if (!/^\d+$/.test(nTrim) || !/^\d+$/.test(dTrim)) {
+    return { valid: false, error: 'Numerator and denominator must be positive whole numbers.' };
+  }
   const num = Number.parseInt(nTrim, 10);
   const den = Number.parseInt(dTrim, 10);
   if (!Number.isInteger(num) || !Number.isInteger(den) || num < 0 || den <= 0) {
@@ -853,6 +865,9 @@ export function checkMeasureAnswer(
   if (!trimmed) {
     return { ok: false, kind: 'invalid', message: `Enter a whole number in ${unit}.` };
   }
+  if (!/^\d+$/.test(trimmed)) {
+    return { ok: false, kind: 'invalid', message: 'Enter a non-negative whole number.' };
+  }
   const val = Number.parseInt(trimmed, 10);
   if (!Number.isInteger(val) || val < 0) {
     return { ok: false, kind: 'invalid', message: 'Enter a non-negative whole number.' };
@@ -928,6 +943,7 @@ export function checkMeasureAnswer(
 export type G3Unit6SprintProblem =
   | {
       id: string;
+      key: string;
       tab: 'time';
       kind: 'clock-read' | 'add-time';
       prompt: string;
@@ -939,6 +955,7 @@ export type G3Unit6SprintProblem =
     }
   | {
       id: string;
+      key: string;
       tab: 'time';
       kind: 'elapsed-minutes';
       prompt: string;
@@ -952,6 +969,7 @@ export type G3Unit6SprintProblem =
     }
   | {
       id: string;
+      key: string;
       tab: 'ruler-plot';
       kind: 'read-ruler';
       prompt: string;
@@ -961,6 +979,7 @@ export type G3Unit6SprintProblem =
     }
   | {
       id: string;
+      key: string;
       tab: 'ruler-plot';
       kind: 'line-plot-query';
       queryKind: 'range' | 'mode' | 'count-at';
@@ -974,6 +993,7 @@ export type G3Unit6SprintProblem =
     }
   | {
       id: string;
+      key: string;
       tab: 'volume-mass';
       kind: 'measure-read' | 'measure-story';
       prompt: string;
@@ -992,253 +1012,296 @@ function randInt(min: number, max: number, rng: () => number): number {
 
 export function generateG3Unit6SprintProblem(
   filter?: G3Unit6Tab,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): G3Unit6SprintProblem {
   const tabs: G3Unit6Tab[] = filter ? [filter] : ['time', 'ruler-plot', 'volume-mass'];
-  const chosenTab = tabs[randInt(0, tabs.length - 1, rng)];
 
-  if (chosenTab === 'time') {
-    const roll = randInt(0, 2, rng);
-    if (roll === 0) {
-      const hour = randInt(1, 12, rng);
-      const minute = randInt(0, 59, rng);
+  const buildOne = (bump: number): G3Unit6SprintProblem => {
+    const chosenTab = tabs[(randInt(0, tabs.length - 1, rng) + bump) % tabs.length];
+
+    if (chosenTab === 'time') {
+      const roll = (randInt(0, 2, rng) + bump) % 3;
+      if (roll === 0) {
+        const hour = ((randInt(1, 12, rng) - 1 + bump) % 12) + 1;
+        const minute = (randInt(0, 59, rng) + bump) % 60;
+        const key = `time-read-${hour}-${minute}`;
+        return {
+          id: `${key}-${randInt(1, 999, rng)}`,
+          key,
+          tab: 'time',
+          kind: 'clock-read',
+          prompt: 'What time is shown on the analog clock?',
+          startHour: hour,
+          startMinute: minute,
+          elapsedMinutes: 0,
+          expectedTime: { hour, minute },
+          answerInputType: 'time',
+        };
+      }
+      if (roll === 1) {
+        const startHour = ((randInt(1, 12, rng) - 1 + bump) % 12) + 1;
+        const startMinute = randInt(1, 11, rng) * 5;
+        const elapsedMinutes = randInt(3, 17, rng) * 5; // 15..85 min
+        const end = addMinutes(startHour, startMinute, elapsedMinutes);
+        const key = `time-add-${startHour}-${startMinute}-${elapsedMinutes}`;
+        return {
+          id: `${key}-${randInt(1, 999, rng)}`,
+          key,
+          tab: 'time',
+          kind: 'add-time',
+          prompt: `A class activity starts at ${formatTime(startHour, startMinute)} and lasts ${elapsedMinutes} minutes. What time does it end?`,
+          startHour,
+          startMinute,
+          elapsedMinutes,
+          expectedTime: end,
+          answerInputType: 'time',
+        };
+      }
+      const startHour = ((randInt(1, 11, rng) - 1 + bump) % 11) + 1;
+      const startMinute = randInt(2, 10, rng) * 5;
+      const elapsedMinutes = randInt(4, 16, rng) * 5;
+      const end = addMinutes(startHour, startMinute, elapsedMinutes);
+      const key = `time-elapsed-${startHour}-${startMinute}-${elapsedMinutes}`;
       return {
-        id: `time-read-${hour}-${minute}-${randInt(1, 999, rng)}`,
+        id: `${key}-${randInt(1, 999, rng)}`,
+        key,
         tab: 'time',
-        kind: 'clock-read',
-        prompt: 'What time is shown on the analog clock?',
-        startHour: hour,
-        startMinute: minute,
-        elapsedMinutes: 0,
-        expectedTime: { hour, minute },
-        answerInputType: 'time',
+        kind: 'elapsed-minutes',
+        prompt: `How many minutes pass from ${formatTime(startHour, startMinute)} to ${formatTime(end.hour, end.minute)}?`,
+        startHour,
+        startMinute,
+        endHour: end.hour,
+        endMinute: end.minute,
+        expectedMinutes: elapsedMinutes,
+        answerInputType: 'single',
+        unitLabel: 'min',
+      };
+    }
+
+    if (chosenTab === 'ruler-plot') {
+      const roll = (randInt(0, 1, rng) + bump) % 2;
+      if (roll === 0) {
+        const quarters = ((randInt(2, 19, rng) - 2 + bump) % 18) + 2;
+        const items = ['sticker strip', 'chalk piece', 'paper strip', 'bookmark', 'eraser'];
+        const itemName = items[(randInt(0, items.length - 1, rng) + bump) % items.length];
+        const key = `ruler-${quarters}`;
+        return {
+          id: `${key}-${randInt(1, 999, rng)}`,
+          key,
+          tab: 'ruler-plot',
+          kind: 'read-ruler',
+          prompt: `Measure the ${itemName} to the nearest quarter inch.`,
+          quarters,
+          itemName,
+          answerInputType: 'quarters',
+        };
+      }
+      const base =
+        LINE_PLOT_DATASETS[(randInt(0, LINE_PLOT_DATASETS.length - 1, rng) + bump) % LINE_PLOT_DATASETS.length];
+      // Slightly vary a dataset so consecutive sprint problems feel fresh
+      const shift = randInt(-1, 1, rng);
+      const variedQuarters = base.quarters.map((q) => Math.max(2, Math.min(18, q + shift)));
+      const dataset: LinePlotDataset = { ...base, quarters: variedQuarters };
+      const analysis = analyzeLinePlot(dataset.quarters);
+
+      // Ensure unique mode for mode queries
+      const queryKinds: Array<'range' | 'mode' | 'count-at'> =
+        analysis.mostCommonQuarters.length === 1 ? ['range', 'mode', 'count-at'] : ['range', 'count-at'];
+      const queryKind = queryKinds[(randInt(0, queryKinds.length - 1, rng) + bump) % queryKinds.length];
+
+      if (queryKind === 'range') {
+        const key = `plot-range-${dataset.id}-${shift}`;
+        return {
+          id: `plot-range-${randInt(1, 9999, rng)}`,
+          key,
+          tab: 'ruler-plot',
+          kind: 'line-plot-query',
+          queryKind: 'range',
+          prompt: `Use the "${dataset.title}" line plot. What is the difference between the longest and shortest ${dataset.itemLabel}?`,
+          dataset,
+          expectedQuarters: analysis.rangeQuarters,
+          answerInputType: 'quarters',
+          unitLabel: 'inches',
+        };
+      }
+      if (queryKind === 'mode') {
+        const key = `plot-mode-${dataset.id}-${shift}`;
+        return {
+          id: `plot-mode-${randInt(1, 9999, rng)}`,
+          key,
+          tab: 'ruler-plot',
+          kind: 'line-plot-query',
+          queryKind: 'mode',
+          prompt: `Use the "${dataset.title}" line plot. Which length appears most often?`,
+          dataset,
+          expectedQuarters: analysis.mostCommon,
+          answerInputType: 'quarters',
+          unitLabel: 'inches',
+        };
+      }
+      const uniqueValues = Object.keys(analysis.counts).map(Number);
+      const targetQuarters = uniqueValues[(randInt(0, uniqueValues.length - 1, rng) + bump) % uniqueValues.length];
+      const key = `plot-count-${dataset.id}-${shift}-${targetQuarters}`;
+      return {
+        id: `plot-count-${randInt(1, 9999, rng)}`,
+        key,
+        tab: 'ruler-plot',
+        kind: 'line-plot-query',
+        queryKind: 'count-at',
+        prompt: `Use the "${dataset.title}" line plot. How many ${dataset.itemLabel} measure exactly ${formatQuarterInches(targetQuarters)} inches?`,
+        dataset,
+        targetQuarters,
+        expectedCount: analysis.counts[targetQuarters] ?? 0,
+        answerInputType: 'single',
+        unitLabel: dataset.itemLabel,
+      };
+    }
+
+    // volume-mass
+    const roll = (randInt(0, 4, rng) + bump) % 5;
+    if (roll === 0) {
+      const unit: MeasureUnit = rng() < 0.5 ? 'mL' : 'L';
+      const val = unit === 'mL' ? (((randInt(2, 19, rng) - 2 + bump) % 18) + 2) * 50 : ((randInt(2, 9, rng) - 2 + bump) % 8) + 2;
+      const key = `vm-beaker-${unit}-${val}`;
+      return {
+        id: `${key}-${randInt(1, 999, rng)}`,
+        key,
+        tab: 'volume-mass',
+        kind: 'measure-read',
+        prompt: `How much liquid is in the graduated beaker (in ${unit})?`,
+        unit,
+        op: 'read',
+        valueA: val,
+        expected: val,
+        answerInputType: 'single',
+        unitLabel: unit,
       };
     }
     if (roll === 1) {
-      const startHour = randInt(1, 12, rng);
-      const startMinute = randInt(1, 11, rng) * 5;
-      const elapsedMinutes = randInt(3, 17, rng) * 5; // 15..85 min
-      const end = addMinutes(startHour, startMinute, elapsedMinutes);
+      const unit: MeasureUnit = rng() < 0.5 ? 'g' : 'kg';
+      const val = unit === 'g' ? (((randInt(2, 19, rng) - 2 + bump) % 18) + 2) * 50 : ((randInt(2, 18, rng) - 2 + bump) % 17) + 2;
+      const key = `vm-scale-${unit}-${val}`;
       return {
-        id: `time-add-${startHour}-${startMinute}-${elapsedMinutes}-${randInt(1, 999, rng)}`,
-        tab: 'time',
-        kind: 'add-time',
-        prompt: `A class activity starts at ${formatTime(startHour, startMinute)} and lasts ${elapsedMinutes} minutes. What time does it end?`,
-        startHour,
-        startMinute,
-        elapsedMinutes,
-        expectedTime: end,
-        answerInputType: 'time',
+        id: `${key}-${randInt(1, 999, rng)}`,
+        key,
+        tab: 'volume-mass',
+        kind: 'measure-read',
+        prompt: `What mass does the scale show (in ${unit})?`,
+        unit,
+        op: 'read',
+        valueA: val,
+        expected: val,
+        answerInputType: 'single',
+        unitLabel: unit,
       };
     }
-    const startHour = randInt(1, 11, rng);
-    const startMinute = randInt(2, 10, rng) * 5;
-    const elapsedMinutes = randInt(4, 16, rng) * 5;
-    const end = addMinutes(startHour, startMinute, elapsedMinutes);
-    return {
-      id: `time-elapsed-${startHour}-${startMinute}-${elapsedMinutes}-${randInt(1, 999, rng)}`,
-      tab: 'time',
-      kind: 'elapsed-minutes',
-      prompt: `How many minutes pass from ${formatTime(startHour, startMinute)} to ${formatTime(end.hour, end.minute)}?`,
-      startHour,
-      startMinute,
-      endHour: end.hour,
-      endMinute: end.minute,
-      expectedMinutes: elapsedMinutes,
-      answerInputType: 'single',
-      unitLabel: 'min',
-    };
-  }
-
-  if (chosenTab === 'ruler-plot') {
-    const roll = randInt(0, 1, rng);
-    if (roll === 0) {
-      const quarters = randInt(2, 19, rng);
-      const items = ['sticker strip', 'chalk piece', 'paper strip', 'bookmark', 'eraser'];
-      const itemName = items[randInt(0, items.length - 1, rng)];
+    if (roll === 2) {
+      const unit: MeasureUnit = rng() < 0.5 ? 'mL' : 'g';
+      const a = (((randInt(3, 10, rng) - 3 + bump) % 8) + 3) * 50;
+      const b = randInt(2, 9, rng) * 50;
+      const key = `vm-add-${unit}-${a}-${b}`;
       return {
-        id: `ruler-${quarters}-${randInt(1, 999, rng)}`,
-        tab: 'ruler-plot',
-        kind: 'read-ruler',
-        prompt: `Measure the ${itemName} to the nearest quarter inch.`,
-        quarters,
-        itemName,
-        answerInputType: 'quarters',
+        id: `${key}-${randInt(1, 999, rng)}`,
+        key,
+        tab: 'volume-mass',
+        kind: 'measure-story',
+        prompt:
+          unit === 'mL'
+            ? `A lab pitcher has ${a} mL of juice and you pour in ${b} mL more. How many mL are in the pitcher now?`
+            : `A rock has a mass of ${a} g and a shell has a mass of ${b} g. What is their combined mass in g?`,
+        unit,
+        op: 'add',
+        valueA: a,
+        valueB: b,
+        expected: a + b,
+        answerInputType: 'single',
+        unitLabel: unit,
       };
     }
-    const base = LINE_PLOT_DATASETS[randInt(0, LINE_PLOT_DATASETS.length - 1, rng)];
-    // Slightly vary a dataset so consecutive sprint problems feel fresh
-    const shift = randInt(-1, 1, rng);
-    const variedQuarters = base.quarters.map((q) => Math.max(2, Math.min(18, q + shift)));
-    const dataset: LinePlotDataset = { ...base, quarters: variedQuarters };
-    const analysis = analyzeLinePlot(dataset.quarters);
-
-    // Ensure unique mode for mode queries
-    const queryKinds: Array<'range' | 'mode' | 'count-at'> =
-      analysis.mostCommonQuarters.length === 1 ? ['range', 'mode', 'count-at'] : ['range', 'count-at'];
-    const queryKind = queryKinds[randInt(0, queryKinds.length - 1, rng)];
-
-    if (queryKind === 'range') {
+    if (roll === 3) {
+      const unit: MeasureUnit = rng() < 0.5 ? 'mL' : 'g';
+      const b = randInt(2, 8, rng) * 50;
+      const diff = (((randInt(2, 8, rng) - 2 + bump) % 7) + 2) * 50;
+      const a = b + diff;
+      const key = `vm-sub-${unit}-${a}-${b}`;
       return {
-        id: `plot-range-${randInt(1, 9999, rng)}`,
-        tab: 'ruler-plot',
-        kind: 'line-plot-query',
-        queryKind: 'range',
-        prompt: `Use the "${dataset.title}" line plot. What is the difference between the longest and shortest ${dataset.itemLabel}?`,
-        dataset,
-        expectedQuarters: analysis.rangeQuarters,
-        answerInputType: 'quarters',
-        unitLabel: 'inches',
+        id: `${key}-${randInt(1, 999, rng)}`,
+        key,
+        tab: 'volume-mass',
+        kind: 'measure-story',
+        prompt:
+          unit === 'mL'
+            ? `A beaker starts with ${a} mL of water. You pour out ${b} mL. How many mL remain?`
+            : `A pumpkin weighs ${a} g and a melon weighs ${b} g. How many more grams does the pumpkin weigh?`,
+        unit,
+        op: 'sub',
+        valueA: a,
+        valueB: b,
+        expected: diff,
+        answerInputType: 'single',
+        unitLabel: unit,
       };
     }
-    if (queryKind === 'mode') {
+
+    // mul or div with L or kg
+    if (rng() < 0.5) {
+      const groups = ((randInt(3, 7, rng) - 3 + bump) % 5) + 3;
+      const each = randInt(2, 6, rng);
+      const unit: MeasureUnit = rng() < 0.5 ? 'L' : 'kg';
+      const key = `vm-mul-${unit}-${groups}-${each}`;
       return {
-        id: `plot-mode-${randInt(1, 9999, rng)}`,
-        tab: 'ruler-plot',
-        kind: 'line-plot-query',
-        queryKind: 'mode',
-        prompt: `Use the "${dataset.title}" line plot. Which length appears most often?`,
-        dataset,
-        expectedQuarters: analysis.mostCommon,
-        answerInputType: 'quarters',
-        unitLabel: 'inches',
+        id: `${key}-${randInt(1, 999, rng)}`,
+        key,
+        tab: 'volume-mass',
+        kind: 'measure-story',
+        prompt:
+          unit === 'L'
+            ? `${groups} water jugs each hold ${each} L. How many liters of water is that in all?`
+            : `${groups} backpacks each have a mass of ${each} kg. What is the total mass in kg?`,
+        unit,
+        op: 'mul',
+        valueA: groups,
+        valueB: each,
+        expected: groups * each,
+        answerInputType: 'single',
+        unitLabel: unit,
       };
     }
-    const uniqueValues = Object.keys(analysis.counts).map(Number);
-    const targetQuarters = uniqueValues[randInt(0, uniqueValues.length - 1, rng)];
-    return {
-      id: `plot-count-${randInt(1, 9999, rng)}`,
-      tab: 'ruler-plot',
-      kind: 'line-plot-query',
-      queryKind: 'count-at',
-      prompt: `Use the "${dataset.title}" line plot. How many ${dataset.itemLabel} measure exactly ${formatQuarterInches(targetQuarters)} inches?`,
-      dataset,
-      targetQuarters,
-      expectedCount: analysis.counts[targetQuarters] ?? 0,
-      answerInputType: 'single',
-      unitLabel: dataset.itemLabel,
-    };
-  }
 
-  // volume-mass
-  const roll = randInt(0, 4, rng);
-  if (roll === 0) {
-    const unit: MeasureUnit = rng() < 0.5 ? 'mL' : 'L';
-    const val = unit === 'mL' ? randInt(2, 19, rng) * 50 : randInt(2, 9, rng);
-    return {
-      id: `vm-beaker-${val}-${randInt(1, 999, rng)}`,
-      tab: 'volume-mass',
-      kind: 'measure-read',
-      prompt: `How much liquid is in the graduated beaker (in ${unit})?`,
-      unit,
-      op: 'read',
-      valueA: val,
-      expected: val,
-      answerInputType: 'single',
-      unitLabel: unit,
-    };
-  }
-  if (roll === 1) {
-    const unit: MeasureUnit = rng() < 0.5 ? 'g' : 'kg';
-    const val = unit === 'g' ? randInt(2, 19, rng) * 50 : randInt(2, 18, rng);
-    return {
-      id: `vm-scale-${val}-${randInt(1, 999, rng)}`,
-      tab: 'volume-mass',
-      kind: 'measure-read',
-      prompt: `What mass does the scale show (in ${unit})?`,
-      unit,
-      op: 'read',
-      valueA: val,
-      expected: val,
-      answerInputType: 'single',
-      unitLabel: unit,
-    };
-  }
-  if (roll === 2) {
-    const unit: MeasureUnit = rng() < 0.5 ? 'mL' : 'g';
-    const a = randInt(3, 10, rng) * 50;
-    const b = randInt(2, 9, rng) * 50;
-    return {
-      id: `vm-add-${a}-${b}-${randInt(1, 999, rng)}`,
-      tab: 'volume-mass',
-      kind: 'measure-story',
-      prompt:
-        unit === 'mL'
-          ? `A lab pitcher has ${a} mL of juice and you pour in ${b} mL more. How many mL are in the pitcher now?`
-          : `A rock has a mass of ${a} g and a shell has a mass of ${b} g. What is their combined mass in g?`,
-      unit,
-      op: 'add',
-      valueA: a,
-      valueB: b,
-      expected: a + b,
-      answerInputType: 'single',
-      unitLabel: unit,
-    };
-  }
-  if (roll === 3) {
-    const unit: MeasureUnit = rng() < 0.5 ? 'mL' : 'g';
-    const b = randInt(2, 8, rng) * 50;
-    const diff = randInt(2, 8, rng) * 50;
-    const a = b + diff;
-    return {
-      id: `vm-sub-${a}-${b}-${randInt(1, 999, rng)}`,
-      tab: 'volume-mass',
-      kind: 'measure-story',
-      prompt:
-        unit === 'mL'
-          ? `A beaker starts with ${a} mL of water. You pour out ${b} mL. How many mL remain?`
-          : `A pumpkin weighs ${a} g and a melon weighs ${b} g. How many more grams does the pumpkin weigh?`,
-      unit,
-      op: 'sub',
-      valueA: a,
-      valueB: b,
-      expected: diff,
-      answerInputType: 'single',
-      unitLabel: unit,
-    };
-  }
-
-  // mul or div with L or kg
-  if (rng() < 0.5) {
-    const groups = randInt(3, 7, rng);
-    const each = randInt(2, 6, rng);
+    const divisor = ((randInt(2, 6, rng) - 2 + bump) % 5) + 2;
+    const quotient = randInt(2, 7, rng);
+    const total = divisor * quotient;
     const unit: MeasureUnit = rng() < 0.5 ? 'L' : 'kg';
+    const key = `vm-div-${unit}-${total}-${divisor}`;
     return {
-      id: `vm-mul-${groups}-${each}-${randInt(1, 999, rng)}`,
+      id: `${key}-${randInt(1, 999, rng)}`,
+      key,
       tab: 'volume-mass',
       kind: 'measure-story',
       prompt:
         unit === 'L'
-          ? `${groups} water jugs each hold ${each} L. How many liters of water is that in all?`
-          : `${groups} backpacks each have a mass of ${each} kg. What is the total mass in kg?`,
+          ? `${total} L of lemonade is poured equally into ${divisor} pitchers. How many liters are in each pitcher?`
+          : `${total} kg of flour is divided equally into ${divisor} bags. How many kg are in each bag?`,
       unit,
-      op: 'mul',
-      valueA: groups,
-      valueB: each,
-      expected: groups * each,
+      op: 'div',
+      valueA: total,
+      valueB: divisor,
+      expected: quotient,
       answerInputType: 'single',
       unitLabel: unit,
     };
-  }
-
-  const divisor = randInt(2, 6, rng);
-  const quotient = randInt(2, 7, rng);
-  const total = divisor * quotient;
-  const unit: MeasureUnit = rng() < 0.5 ? 'L' : 'kg';
-  return {
-    id: `vm-div-${total}-${divisor}-${randInt(1, 999, rng)}`,
-    tab: 'volume-mass',
-    kind: 'measure-story',
-    prompt:
-      unit === 'L'
-        ? `${total} L of lemonade is poured equally into ${divisor} pitchers. How many liters are in each pitcher?`
-        : `${total} kg of flour is divided equally into ${divisor} bags. How many kg are in each bag?`,
-    unit,
-    op: 'div',
-    valueA: total,
-    valueB: divisor,
-    expected: quotient,
-    answerInputType: 'single',
-    unitLabel: unit,
   };
+
+  let candidate = buildOne(0);
+  for (
+    let attempt = 1;
+    attempt <= 12 &&
+    prevKey !== undefined &&
+    (candidate.key === prevKey || prevKey.startsWith(`${candidate.key}-`));
+    attempt += 1
+  ) {
+    candidate = buildOne(attempt > 8 ? attempt - 8 : 0);
+  }
+  return candidate;
 }

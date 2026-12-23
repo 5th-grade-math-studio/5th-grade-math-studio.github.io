@@ -37,7 +37,7 @@ export function QuickTipCard({ title, steps, commonMistake }: QuickTipCardProps)
             setOpen((v) => !v);
           }}
           aria-expanded={open}
-          className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
             open
               ? 'border-amber-400 bg-amber-100 text-amber-950 shadow-xs'
               : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-400/70 hover:bg-amber-50/70 hover:text-amber-950'

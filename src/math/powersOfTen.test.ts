@@ -37,10 +37,33 @@ describe('powersOfTen engine', () => {
     }
   });
 
-  it('catches 10^3 = 30 and wrong-direction shift mistakes', () => {
+  it('catches 10^3 = 30 and wrong-direction shift mistakes without spoiling answer', () => {
     expect(getPowerOfTenFeedback(1000, 3, 30)).toContain('NOT 10 × 3');
+    const fb = getPowerOfTenFeedback(1000, 3, 99);
+    expect(fb).toContain('3 zeros');
+    expect(fb).not.toContain('1,000');
     const sol = shiftByPowerOfTen('4.75', 'mul', 2);
     expect(getPowerShiftFeedback(sol, '0.0475')).toContain('LEFT');
+  });
+
+  it('keeps generateRandomPowerShift within TTh..th bounds across many runs', () => {
+    let prevKey: string | undefined;
+    for (let i = 0; i < 200; i++) {
+      const p = generateRandomPowerShift(prevKey);
+      const key = `${p.input}-${p.op}-${p.exp}`;
+      expect(key).not.toBe(prevKey);
+      prevKey = key;
+
+      const res = shiftByPowerOfTen(p.input, p.op, p.exp);
+      expect(res.valid).toBe(true);
+
+      const [inWhole = '0', inFrac = ''] = res.input.split('.');
+      const [outWhole = '0', outFrac = ''] = res.result.split('.');
+      expect(inWhole.length).toBeLessThanOrEqual(5);
+      expect(inFrac.length).toBeLessThanOrEqual(3);
+      expect(outWhole.length).toBeLessThanOrEqual(5);
+      expect(outFrac.length).toBeLessThanOrEqual(3);
+    }
   });
 
   it('diagnoses metric direction/shift errors and generates random problems', () => {

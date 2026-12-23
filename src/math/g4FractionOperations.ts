@@ -129,6 +129,7 @@ export interface FracOpsAttemptFeedback {
     | 'correct'
     | 'denom-added'
     | 'mixed-borrow-forgot'
+    | 'mixed-borrow-10-trap'
     | 'whole-times-denom'
     | 'invalid'
     | 'wrong';
@@ -812,6 +813,21 @@ export function checkFractionOpsAttempt(
     };
   }
 
+  // Diagnostic 2b: Borrow-10 trap when borrowing from a whole number in subtraction
+  if (
+    ctx.tab === 'mixed' &&
+    ctx.op === 'sub' &&
+    ctx.n1 < ctx.n2 &&
+    ctx.d !== 10 &&
+    parsedNum === ctx.n1 + 10 - ctx.n2
+  ) {
+    return {
+      ok: false,
+      kind: 'mixed-borrow-10-trap',
+      message: `Watch out for the borrow-10 trap! Borrowing 1 whole adds ${ctx.d}/${ctx.d} (not 10) because 1 whole = ${ctx.d}/${ctx.d}. Regroup ${ctx.w1} ${ctx.n1}/${ctx.d} to ${ctx.w1 - 1} ${ctx.n1 + ctx.d}/${ctx.d} before subtracting.`,
+    };
+  }
+
   // Diagnostic 3: Added or subtracted denominators in add/sub/mixed
   if ((ctx.op === 'add' || ctx.op === 'sub') && parsedDen !== ctx.d && parsedDen !== 1) {
     if (parsedDen === ctx.d + ctx.d) {
@@ -852,9 +868,15 @@ function pickRandom<T>(arr: readonly T[], rng: () => number): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
-export function generateG4Unit3SprintProblem(
-  tabFilter?: G4Unit3Tab,
-  rng: () => number = Math.random
+export function getG4Unit3SprintKey(p: G4Unit3SprintProblem): string {
+  if (p.tab === 'add-sub') return `addsub-${p.op}-${p.aNum}-${p.bNum}-${p.den}`;
+  if (p.tab === 'mixed') return `mixed-${p.op}-${p.a.whole}-${p.a.num}-${p.b.whole}-${p.b.num}-${p.den}`;
+  return `mul-${p.k}-${p.num}-${p.den}`;
+}
+
+function generateG4Unit3SprintCandidate(
+  tabFilter: G4Unit3Tab | undefined,
+  rng: () => number
 ): G4Unit3SprintProblem {
   const tabs: G4Unit3Tab[] = tabFilter ? [tabFilter] : ['add-sub', 'mixed', 'whole-times'];
   const chosenTab = pickRandom(tabs, rng);
@@ -943,4 +965,26 @@ export function generateG4Unit3SprintProblem(
     formattedAnswer: sol.formattedSimplified,
     explanation: `${k} × ${num}/${den} = ${sol.totalNum}/${den} = ${sol.formattedSimplified}.`,
   };
+}
+
+export function generateG4Unit3SprintProblem(
+  tabFilter?: G4Unit3Tab,
+  rng: () => number = Math.random,
+  prevKey?: string
+): G4Unit3SprintProblem {
+  let candidate = generateG4Unit3SprintCandidate(tabFilter, rng);
+  if (!prevKey) return candidate;
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const key = getG4Unit3SprintKey(candidate);
+    if (
+      candidate.id !== prevKey &&
+      key !== prevKey &&
+      !prevKey.startsWith(`${key}-`)
+    ) {
+      return candidate;
+    }
+    candidate = generateG4Unit3SprintCandidate(tabFilter, rng);
+  }
+  return candidate;
 }

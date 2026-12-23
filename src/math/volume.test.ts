@@ -42,9 +42,21 @@ describe('volume engine', () => {
     expect(getVolumeDiagnosticFeedback(dims, 9)).toContain('added');
     expect(getVolumeDiagnosticFeedback(dims, 6)).toContain('ONE bottom layer');
 
-    const comp = solveCompositePrism(COMPOSITE_PRESETS[0]);
-    expect(getCompositeDiagnosticFeedback(comp, 12)).toContain('Prism B');
-    expect(getCompositeDiagnosticFeedback(comp, 6)).toContain('Prism A');
+    const comp = solveCompositePrism(COMPOSITE_PRESETS[0]); // volA = 12, volB = 6, total = 18
+    const fbA = getCompositeDiagnosticFeedback(comp, 12);
+    expect(fbA).toContain('Prism B');
+    expect(fbA).not.toContain('(12)');
+    expect(fbA).not.toContain('(6)');
+
+    const fbB = getCompositeDiagnosticFeedback(comp, 6);
+    expect(fbB).toContain('Prism A');
+    expect(fbB).not.toContain('(12)');
+    expect(fbB).not.toContain('(6)');
+
+    const fbFallback = getCompositeDiagnosticFeedback(comp, 99);
+    expect(fbFallback).toContain('Prism A + Prism B');
+    expect(fbFallback).not.toContain('= 12');
+    expect(fbFallback).not.toContain('= 6');
   });
 
   it('generates valid random prisms', () => {

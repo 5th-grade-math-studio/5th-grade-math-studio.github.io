@@ -163,7 +163,7 @@ export function BoxAreaBoard({
                       }}
                       autoFocus
                       aria-label={`Quotient digit for ${box.placeLabel}`}
-                      className={`tabular-nums h-11 w-full rounded-xl border-2 text-center text-xl font-black outline-none transition sm:h-12 sm:text-2xl ${
+                      className={`tabular-nums h-11 w-full rounded-xl border-2 text-center text-xl font-black focus-visible:ring-3 focus-visible:ring-teal-700/45 transition sm:h-12 sm:text-2xl ${
                         inlineInput.isError
                           ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-300'
                           : 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-300/70'
@@ -230,7 +230,7 @@ export function BoxAreaBoard({
                         onToggleCell?.(idx, 'carry');
                       }
                     }}
-                    className={`tabular-nums flex h-10 w-full items-center justify-center rounded-xl border-2 text-lg font-black tracking-wide transition sm:h-12 sm:text-2xl ${
+                    className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-lg font-black tracking-wide transition sm:h-12 sm:text-2xl ${
                       isActive && activePhase === 'divide'
                         ? 'border-teal-600 bg-slate-50'
                         : 'role-slate'
@@ -264,7 +264,7 @@ export function BoxAreaBoard({
                           }}
                           autoFocus
                           aria-label={`Product to subtract in ${box.placeLabel}`}
-                          className={`tabular-nums h-9 w-full rounded-lg border-2 text-center text-base font-black outline-none sm:h-10 sm:text-xl ${
+                          className={`tabular-nums h-9 w-full rounded-lg border-2 text-center text-base font-black focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:h-10 sm:text-xl ${
                             inlineInput.isError
                               ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-300'
                               : 'border-rose-400 bg-rose-50 text-rose-950 ring-2 ring-rose-200'
@@ -282,7 +282,7 @@ export function BoxAreaBoard({
                           }
                         }}
                         aria-label={`${box.placeLabel} product ${vis.showProduct ? box.product : 'hidden'}`}
-                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:h-10 sm:text-lg ${
+                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop border-rose-300'
                             : isActive && activePhase === 'multiply'
@@ -312,7 +312,7 @@ export function BoxAreaBoard({
                         }}
                         autoFocus
                         aria-label={`Remainder for ${box.placeLabel}`}
-                        className={`tabular-nums h-9 w-full rounded-lg border-2 text-center text-base font-black outline-none sm:h-10 sm:text-xl ${
+                        className={`tabular-nums h-9 w-full rounded-lg border-2 text-center text-base font-black focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:h-10 sm:text-xl ${
                           inlineInput.isError
                             ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-300'
                             : 'border-indigo-500 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-200'
@@ -329,7 +329,7 @@ export function BoxAreaBoard({
                           }
                         }}
                         aria-label={`${box.placeLabel} remainder ${vis.showRemainder ? box.remainder : 'hidden'}`}
-                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-black transition sm:h-10 sm:text-lg ${
+                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 text-sm font-black transition sm:text-lg ${
                           vis.showRemainder
                             ? `role-indigo animate-step-pop ${isActive && activePhase === 'check' ? 'ring-2 ring-amber-400' : ''}`
                             : isActive && activePhase === 'subtract'
@@ -353,7 +353,7 @@ export function BoxAreaBoard({
                             onToggleCell?.(idx, 'check');
                           }}
                           aria-label={`${box.placeLabel} check ${box.remainder} less than ${solution.divisor} verified`}
-                          className="tabular-nums animate-step-pop mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-1 py-0.5 text-[9px] font-extrabold text-emerald-900 hover:brightness-97 sm:text-[11px]"
+                          className="tabular-nums animate-step-pop mt-1.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-1 py-0.5 text-[9px] font-extrabold text-emerald-900 hover:brightness-97 sm:text-[11px]"
                         >
                           <span className="sm:hidden">✓ &lt;{solution.divisor}</span>
                           <span className="hidden sm:inline">✓ {box.remainder} &lt; {solution.divisor}</span>
@@ -377,7 +377,7 @@ export function BoxAreaBoard({
                           onToggleCell?.(idx, 'check');
                         }}
                         aria-label={`Reveal ${box.placeLabel} check less than ${solution.divisor}`}
-                        className="tabular-nums mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50/40 px-1 py-0.5 text-[9px] font-bold text-amber-800/80 hover:bg-amber-100 sm:text-[11px]"
+                        className="tabular-nums mt-1.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50/40 px-1 py-0.5 text-[9px] font-bold text-amber-800/80 hover:bg-amber-100 sm:text-[11px]"
                       >
                         <span className="sm:hidden">&lt;{solution.divisor}?</span>
                         <span className="hidden sm:inline">Check &lt; {solution.divisor}</span>

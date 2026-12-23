@@ -110,4 +110,33 @@ describe('decimalsPlaceValue engine', () => {
     expect(cmp.alignedB.tens).toEqual({ digit: '', isAnnexed: false });
     expect(cmp.alignedA.hundredths).toEqual({ digit: '0', isAnnexed: true });
   });
+
+  it('handles rounding to 1000.0 while keeping parseDecimal bounded to 999.999', () => {
+    const r = roundDecimal('999.96', 'tenths');
+    expect(r.roundedStr).toBe('1000.0');
+    expect(r.upperBound).toBe('1000.0');
+    expect(parseDecimal('1000').valid).toBe(false);
+    expect(parseDecimal('1000.0').valid).toBe(false);
+
+    expect(decimalsEqual('1000.0', '1000')).toBe(true);
+    expect(decimalsEqual('1000.000', '1000.0')).toBe(true);
+    expect(decimalsEqual('1000.001', '1000.001')).toBe(false);
+
+    const rDown = roundDecimal('999.94', 'tenths');
+    const fb = getRoundingFeedback(rDown, '1000.0');
+    expect(fb).toContain('rounded up');
+    expect(fb).not.toContain('999.9');
+  });
+
+  it('does not spoil exact rounded answer on opposite-bound feedback', () => {
+    const rUp = roundDecimal('4.672', 'tenths');
+    const fbUp = getRoundingFeedback(rUp, '4.6');
+    expect(fbUp).toContain('round UP');
+    expect(fbUp).not.toContain('4.7');
+
+    const rDown = roundDecimal('4.621', 'tenths');
+    const fbDown = getRoundingFeedback(rDown, '4.7');
+    expect(fbDown).toContain('round DOWN');
+    expect(fbDown).not.toContain('4.6');
+  });
 });

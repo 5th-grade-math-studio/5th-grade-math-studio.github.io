@@ -7,6 +7,7 @@ import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWordProblem } from '../../math/wordProblems.ts';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
 import {
   generateRandomWholeMultiply,
@@ -94,7 +95,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setDemoPlaying(false);
@@ -358,7 +359,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                 key={p.label}
                 type="button"
                 onClick={() => applyCustom(p.a, p.b)}
-                className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
+                className={`tabular-nums min-h-[44px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
                   a === p.a && b === p.b ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -375,7 +376,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
               <input type="text" inputMode="numeric" value={draftA} onChange={(e) => setDraftA(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="First factor" className="tabular-nums h-[38px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
               <span className="font-black text-[var(--ink-soft)]">×</span>
               <input type="text" inputMode="numeric" value={draftB} onChange={(e) => setDraftB(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="Second factor" className="tabular-nums h-[38px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
-              <button type="button" onClick={() => applyCustom(draftA, draftB)} className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800">Load</button>
+              <button type="button" onClick={() => applyCustom(draftA, draftB)} className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800">Load</button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
@@ -389,13 +390,13 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                       const n = generateRandomWholeMultiply(k);
                       applyCustom(n.a, n.b);
                     }}
-                    className={`min-h-[38px] rounded-lg px-2.5 py-1 ${sprintFilter === k ? 'bg-white shadow-xs' : 'text-[var(--ink-soft)]'}`}
+                    className={`min-h-[44px] rounded-lg px-2.5 py-1 ${sprintFilter === k ? 'bg-white shadow-xs' : 'text-[var(--ink-soft)]'}`}
                   >
                     {k} Digit
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => { const n = generateRandomWholeMultiply(sprintFilter); applyCustom(n.a, n.b); }} className="min-h-[38px] rounded-xl bg-slate-800 px-3 text-xs font-extrabold text-white">New Problem</button>
+              <button type="button" onClick={() => { const n = generateRandomWholeMultiply(sprintFilter); applyCustom(n.a, n.b); }} className="min-h-[44px] rounded-xl bg-slate-800 px-3 text-xs font-extrabold text-white">New Problem</button>
             </div>
           )}
 
@@ -412,7 +413,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                   key={v.id}
                   type="button"
                   onClick={() => setView(v.id)}
-                  className={`min-h-[38px] rounded-lg px-2.5 py-1 ${view === v.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'}`}
+                  className={`min-h-[44px] rounded-lg px-2.5 py-1 ${view === v.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'}`}
                 >
                   {v.label}
                 </button>
@@ -421,15 +422,15 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
           )}
         </div>
 
-        {draftErr && <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">{draftErr}</div>}
+        {draftErr && <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">{draftErr}</div>}
 
         {/* Explore */}
         {mode === 'explore' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex gap-1.5">
-                <button type="button" onClick={() => setRevealedCells(new Set(sol.cells.map((_, i) => i)))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900"><Eye className="h-3.5 w-3.5" />Reveal All</button>
-                <button type="button" onClick={() => setRevealedCells(new Set())} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold"><EyeOff className="h-3.5 w-3.5" />Hide All</button>
+                <button type="button" onClick={() => setRevealedCells(new Set(sol.cells.map((_, i) => i)))} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900"><Eye className="h-3.5 w-3.5" />Reveal All</button>
+                <button type="button" onClick={() => setRevealedCells(new Set())} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold"><EyeOff className="h-3.5 w-3.5" />Hide All</button>
               </div>
               <SpeakButton text={exploreSummary} />
             </div>
@@ -468,10 +469,10 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); playSound('click'); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink)] disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-                <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => { const n = Math.min(3, p + 1); playSound(n === 3 ? 'complete' : 'step'); return n; }); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'}`}>{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
-                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); playSound('click'); }} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Reset</button>
+                <button type="button" disabled={demoStep === 0} onClick={() => { setDemoPlaying(false); playSound('click'); setDemoStep((p) => Math.max(0, p - 1)); }} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink)] disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+                <button type="button" disabled={demoStep >= 3} onClick={() => { setDemoPlaying(false); setDemoStep((p) => { const n = Math.min(3, p + 1); playSound(n === 3 ? 'complete' : 'step'); return n; }); }} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => { if (demoStep >= 3) setDemoStep(0); setDemoPlaying((p) => !p); }} className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'}`}>{demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{demoPlaying ? 'Pause' : 'Auto-Play'}</button>
+                <button type="button" onClick={() => { setDemoPlaying(false); setDemoStep(0); playSound('click'); }} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Reset</button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
@@ -480,7 +481,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                       key={s}
                       type="button"
                       onClick={() => setDemoSpeed(s)}
-                      className={`min-h-[34px] rounded-md px-2 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      className={`min-h-[44px] rounded-md px-2 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>
@@ -551,6 +552,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                         onChange={(e) => setGInput(e.target.value.replace(/[^\d]/g, ''))}
                         onKeyDown={(e) => e.key === 'Enter' && handleCheck()}
                         placeholder="?"
+                        aria-label={guidedPrompt ?? 'Multiplication answer'}
                         className="tabular-nums h-11 w-24 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
                       />
                       <button type="button" onClick={handleCheck} className="min-h-[44px] rounded-xl bg-teal-700 px-4 text-sm font-extrabold text-white">Check</button>
@@ -593,7 +595,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                 </div>
               </div>
               {gFeedback && (
-                <div className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${gFeedback.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : gFeedback.kind === 'info' ? 'border-indigo-200 bg-indigo-50 text-indigo-900' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
+                <div role="status" aria-live="polite" className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${gFeedback.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : gFeedback.kind === 'info' ? 'border-indigo-200 bg-indigo-50 text-indigo-900' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>
                   <span>
                     {gFeedback.kind === 'ok' && <CheckCircle2 className="mr-1 inline h-4 w-4" />}
                     {gFeedback.text}

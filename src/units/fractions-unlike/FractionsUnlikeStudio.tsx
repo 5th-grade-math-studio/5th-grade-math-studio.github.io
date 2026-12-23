@@ -16,6 +16,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { fractionsEqual, type Fraction } from '../../math/fractions.ts';
 import {
   generateRandomUnlikeProblem,
@@ -273,7 +274,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setDemoPlaying(false);
@@ -611,7 +612,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 setDraftOp(item.id);
                 setDraftErr(null);
               }}
-              className={`min-h-[38px] rounded-lg px-3 text-xs font-extrabold transition ${
+              className={`min-h-[44px] rounded-lg px-3 text-xs font-extrabold transition ${
                 draftOp === item.id ? 'bg-slate-800 text-white' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
@@ -642,7 +643,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               placeholder="n"
               className="tabular-nums h-8 w-9 rounded-lg border border-indigo-300 text-center text-xs font-black"
             />
-            <span className="text-xs font-black text-slate-400">/</span>
+            <span className="text-xs font-black text-slate-600">/</span>
             <input
               type="text"
               inputMode="numeric"
@@ -677,7 +678,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               placeholder="n"
               className="tabular-nums h-8 w-9 rounded-lg border border-amber-300 text-center text-xs font-black"
             />
-            <span className="text-xs font-black text-slate-400">/</span>
+            <span className="text-xs font-black text-slate-600">/</span>
             <input
               type="text"
               inputMode="numeric"
@@ -692,7 +693,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
           <button
             type="button"
             onClick={handleLoadDraft}
-            className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white transition hover:bg-teal-800"
+            className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white transition hover:bg-teal-800"
           >
             Load Problem
           </button>
@@ -700,7 +701,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
       </div>
 
       {draftErr && (
-        <div className="mt-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-900">
+        <div role="status" aria-live="polite" className="mt-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-900">
           {draftErr}
         </div>
       )}
@@ -772,7 +773,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       playSound('click');
                       applyProblem(p.op, p.a, p.b, null);
                     }}
-                    className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
+                    className={`tabular-nums min-h-[44px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
                       isSelected
                         ? 'border-teal-700 bg-teal-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:border-teal-600/40'
@@ -799,7 +800,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       playSound('click');
                       applyProblem(wp.op, wp.a, wp.b, wp);
                     }}
-                    className={`min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
+                    className={`min-h-[44px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold transition ${
                       isSelected
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-indigo-200 bg-indigo-50/70 text-indigo-900 hover:bg-indigo-100'
@@ -924,7 +925,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                     setDemoPlaying(false);
                     setDemoStep((p) => Math.max(0, p - 1));
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Prev
@@ -936,7 +937,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                     setDemoPlaying(false);
                     setDemoStep((p) => Math.min(solution.steps.length, p + 1));
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -947,7 +948,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                     if (demoStep >= solution.steps.length) setDemoStep(0);
                     setDemoPlaying((p) => !p);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold"
                 >
                   {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   {demoPlaying ? 'Pause' : 'Auto-Play'}
@@ -959,7 +960,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                     setDemoPlaying(false);
                     setDemoStep(0);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -972,7 +973,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       key={spd}
                       type="button"
                       onClick={() => setDemoSpeed(spd)}
-                      className={`min-h-[38px] rounded-lg px-2.5 py-1 capitalize ${
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
                         demoSpeed === spd ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1094,7 +1095,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       <button
                         type="button"
                         onClick={handleShowGuidedStep}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
                       >
                         <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
                         Show Step
@@ -1118,6 +1119,8 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
             {gFeedback && (
               <div
+                role="status"
+                aria-live="polite"
                 className={`flex items-start justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
                   gFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
@@ -1154,7 +1157,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                     setSprintFilter(f.id);
                     handleNextSprintProblem(f.id);
                   }}
-                  className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                     sprintFilter === f.id
                       ? 'border-teal-700 bg-teal-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1220,6 +1223,8 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
             {sprintFeedback && (
               <div
+                role="status"
+                aria-live="polite"
                 className={`flex items-start justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'

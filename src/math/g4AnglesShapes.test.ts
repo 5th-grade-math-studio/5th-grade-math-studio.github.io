@@ -10,6 +10,7 @@ import {
   generateG4Unit7SprintProblem,
   getAngleMeasureFeedback,
   getAngleSumFeedback,
+  getG4Unit7SprintKey,
   getShapeById,
   getShapeSymmetryFeedback,
   solveAngleSum,
@@ -66,12 +67,14 @@ describe('g4AnglesShapes exact math engine', () => {
     expect(acuteTrap.message).toContain('opposite protractor scale');
     expect(acuteTrap.message).toContain('acute');
     expect(acuteTrap.message).toContain('smaller than a 90° right corner');
+    expect(acuteTrap.message).not.toMatch(/\b40°/);
 
     const obtuseTrap = getAngleMeasureFeedback(135, 45);
     expect(obtuseTrap.ok).toBe(false);
     expect(obtuseTrap.kind).toBe('opposite-scale-trap');
     expect(obtuseTrap.message).toContain('obtuse');
     expect(obtuseTrap.message).toContain('wider than a 90° right corner');
+    expect(obtuseTrap.message).not.toMatch(/\b135°/);
 
     // At 90°, 180 - 90 === 90 so it must be treated as exact, never trap
     const rightExact = getAngleMeasureFeedback(90, 90);
@@ -125,7 +128,19 @@ describe('g4AnglesShapes exact math engine', () => {
     expect(addedTrap.ok).toBe(false);
     expect(addedTrap.kind).toBe('added-instead-of-subtracted');
     expect(addedTrap.message).toContain('added the two angles instead of subtracting');
-    expect(addedTrap.message).toContain('90° − 35° = 55°');
+    expect(addedTrap.message).toContain('90° − 35°');
+    expect(addedTrap.message).not.toContain('55°');
+
+    const totalWrong = getAngleSumFeedback({
+      total: 115,
+      known: 40,
+      expected: 115,
+      guess: 35,
+      unknown: 'total',
+    });
+    expect(totalWrong.ok).toBe(false);
+    expect(totalWrong.message).toContain('40° + 75°');
+    expect(totalWrong.message).not.toContain('115°');
 
     const ok = getAngleSumFeedback({
       total: 180,
@@ -186,11 +201,17 @@ describe('g4AnglesShapes exact math engine', () => {
     expect(rectTrap.ok).toBe(false);
     expect(rectTrap.kind).toBe('rectangle-diagonal-trap');
     expect(rectTrap.message).toContain('diagonal trap');
+    expect(rectTrap.message).not.toContain('2 lines');
 
     const paraTrap = getShapeSymmetryFeedback('parallelogram', 2);
     expect(paraTrap.ok).toBe(false);
     expect(paraTrap.kind).toBe('parallelogram-trap');
-    expect(paraTrap.message).toContain('0 lines of symmetry');
+    expect(paraTrap.message).not.toContain('0 lines of symmetry');
+
+    const wrongHex = getShapeSymmetryFeedback('regular-hexagon', 3);
+    expect(wrongHex.ok).toBe(false);
+    expect(wrongHex.kind).toBe('wrong');
+    expect(wrongHex.message).not.toContain('6');
 
     const rhombusOk = getShapeSymmetryFeedback('rhombus', 2);
     expect(rhombusOk.ok).toBe(true);
@@ -212,6 +233,18 @@ describe('g4AnglesShapes exact math engine', () => {
     const shapeItems = Array.from({ length: 12 }, () => generateG4Unit7SprintProblem('shapes-symmetry', rng));
     expect(shapeItems.every((p) => p.tab === 'shapes-symmetry')).toBe(true);
     expect(new Set(shapeItems.map((p) => p.kind === 'shape-symmetry' && p.shapeId)).size).toBeGreaterThan(2);
+
+    // Consecutive diversity regression with prevKey / prevId exclusion
+    for (const tab of ['protractor', 'angle-sums', 'shapes-symmetry'] as const) {
+      let prev = generateG4Unit7SprintProblem(tab, rng);
+      for (let i = 0; i < 20; i++) {
+        const next = generateG4Unit7SprintProblem(tab, rng, getG4Unit7SprintKey(prev));
+        expect(getG4Unit7SprintKey(next)).not.toBe(getG4Unit7SprintKey(prev));
+        const nextById = generateG4Unit7SprintProblem(tab, rng, next.id);
+        expect(getG4Unit7SprintKey(nextById)).not.toBe(getG4Unit7SprintKey(next));
+        prev = nextById;
+      }
+    }
   });
 
   it('builds 6 deduplicated, varied g4-angles-shapes worksheet problems with valid visuals', () => {

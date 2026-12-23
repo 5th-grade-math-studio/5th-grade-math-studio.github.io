@@ -249,6 +249,15 @@ describe('g3MultiplicationDivision math engine', () => {
 
     const ufOnly = generateG3Unit4SprintProblem('unknown-factor', rng);
     expect(ufOnly.topic).toBe('unknown-factor');
+
+    for (const filter of ['all', 'fact-family', 'share-group', 'unknown-factor'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 10; i++) {
+        const p = generateG3Unit4SprintProblem(filter, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
+      }
+    }
   });
 
   it('aligns unknown-factor product demo skip-count narration with factorA and skipCounts', () => {

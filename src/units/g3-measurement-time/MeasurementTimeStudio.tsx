@@ -20,6 +20,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
   addMinutes,
@@ -338,25 +339,45 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
   ]);
 
   const handleCheckGuidedStep1 = useCallback(() => {
-    const val = Number.parseInt(guidedStep1Input.trim(), 10);
-    if (!Number.isInteger(val)) {
+    const trimmed = guidedStep1Input.trim();
+    if (!trimmed || !/^\d+$/.test(trimmed)) {
       setGuidedStep1Feedback({ ok: false, message: 'Enter a whole number for Step 1.' });
       playSound('nudge');
       return;
     }
+    const val = Number.parseInt(trimmed, 10);
     if (val === guidedStep1Target.expected) {
       setGuidedStep1Done(true);
       setGuidedStep1Feedback({ ok: true, message: `Nice! ${guidedStep1Target.hintText}` });
       setActiveField(tab === 'time' ? 'hour' : tab === 'ruler-plot' ? 'whole' : 'single');
       playSound('correct');
     } else {
+      const msg =
+        tab === 'time'
+          ? `Not quite — check the short hour hand at ${startHour} and start time ${formatTime(startHour, startMinute)}. Count the minutes needed for the first friendly jump on the timeline.`
+          : tab === 'ruler-plot'
+            ? guidedRulerOrPlot === 'ruler'
+              ? `Not quite — start at 0 on the ruler and count only the whole inches before the quarter-inch ticks.`
+              : `Not quite — count every X mark stacked above the quarter-inch ticks on the line plot.`
+            : activeVmPreset.op === 'read'
+              ? `Not quite — find the scale interval between labeled marks on the ${activeVmPreset.unit} scale and see what each small tick stands for.`
+              : `Not quite — check the scale interval between labeled marks and reread the first ${activeVmPreset.unit} measurement in the story.`;
       setGuidedStep1Feedback({
         ok: false,
-        message: `Not quite — check the tick marks on the visual and try again!`,
+        message: msg,
       });
       playSound('nudge');
     }
-  }, [guidedStep1Input, guidedStep1Target, tab, playSound]);
+  }, [
+    guidedStep1Input,
+    guidedStep1Target,
+    tab,
+    startHour,
+    startMinute,
+    guidedRulerOrPlot,
+    activeVmPreset,
+    playSound,
+  ]);
 
   const handleCheckGuidedStep2 = useCallback(() => {
     if (tab === 'time') {
@@ -496,7 +517,11 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
   const nextSprintProblem = useCallback(
     (filterOverride?: G3Unit6Tab | 'all') => {
       const activeFilter = filterOverride ?? sprintFilter;
-      const prob = generateG3Unit6SprintProblem(activeFilter === 'all' ? undefined : activeFilter);
+      const prob = generateG3Unit6SprintProblem(
+        activeFilter === 'all' ? undefined : activeFilter,
+        Math.random,
+        sprintProblem.key
+      );
       setSprintProblem(prob);
       setSprintHour('');
       setSprintMinute('');
@@ -510,7 +535,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
       else if (prob.answerInputType === 'quarters') setActiveField('whole');
       else setActiveField('single');
     },
-    [sprintFilter]
+    [sprintFilter, sprintProblem.key]
   );
 
   const handleSprintSubmit = useCallback(() => {
@@ -543,7 +568,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
         });
       } else {
         const trimmed = sprintSingle.trim();
-        const val = Number.parseInt(trimmed, 10);
+        const val = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : Number.NaN;
         const expectedCount = sprintProblem.expectedCount ?? 0;
         if (!trimmed || !Number.isInteger(val) || val < 0) {
           fb = { ok: false, kind: 'invalid', message: 'Enter a whole number.' };
@@ -617,12 +642,8 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
   // Demo keyboard shortcuts (← / →)
   useEffect(() => {
     if (mode !== 'demo') return;
-    const isInputEl = (el: EventTarget | null) =>
-      el instanceof HTMLInputElement ||
-      el instanceof HTMLTextAreaElement ||
-      el instanceof HTMLSelectElement;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isInputEl(e.target) || isInputEl(document.activeElement)) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -1594,7 +1615,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
             </div>
 
             {timeError && tab === 'time' && (
-              <div className="role-rose rounded-xl border px-3 py-2 text-xs font-bold">{timeError}</div>
+              <div role="status" aria-live="polite" className="role-rose rounded-xl border px-3 py-2 text-xs font-bold">{timeError}</div>
             )}
 
             {/* Demo Visual Stage */}
@@ -1897,6 +1918,8 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
               </div>
               {guidedStep1Feedback && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-2.5 rounded-xl border px-3 py-2 text-xs font-bold ${
                     guidedStep1Feedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
@@ -1981,6 +2004,8 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
 
                 {guidedFeedback && (
                   <div
+                    role="status"
+                    aria-live="polite"
                     className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                       guidedFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
@@ -2217,6 +2242,8 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
 
               {sprintFeedback && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}

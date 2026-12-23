@@ -172,11 +172,11 @@ export const POWER_SHIFT_PRESETS: Array<{ label: string; input: string; op: 'mul
   { label: '1.8 × 10¹', input: '1.8', op: 'mul', exp: 1 },
 ];
 
-export function getPowerOfTenFeedback(expectedVal: number, exp: number, userVal: number): string {
+export function getPowerOfTenFeedback(_expectedVal: number, exp: number, userVal: number): string {
   if (userVal === 10 * exp) {
     return `Watch out! 10${SUPERSCRIPTS[exp]} means multiplying 10 by itself ${exp} times (NOT 10 × ${exp} = ${10 * exp}). It equals 1 followed by ${exp} zeros!`;
   }
-  return `Count the exponent (${exp}): write 1 followed by ${exp} zeros (${expectedVal.toLocaleString('en-US')}).`;
+  return `Count the exponent (${exp}): write 1 followed by ${exp} zero${exp === 1 ? '' : 's'}.`;
 }
 
 export function getPowerShiftFeedback(sol: PowerShiftResult, userRaw: string): string {
@@ -220,16 +220,27 @@ export function getMetricFeedback(preset: MetricConversionPreset, userRaw: strin
   return `Use ${preset.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[preset.exponent]} and shift every digit ${preset.exponent} place(s) ${preset.op === 'mul' ? 'LEFT' : 'RIGHT'}.`;
 }
 
+function fitsTthToThChart(valStr: string): boolean {
+  const [intPart = '0', fracPart = ''] = valStr.split('.');
+  return intPart.length <= 5 && fracPart.length <= 3;
+}
+
 export function generateRandomPowerShift(excludeKey?: string): { input: string; op: 'mul' | 'div'; exp: number } {
   const bases = ['0.06', '0.45', '1.8', '2.75', '3.08', '4.75', '6.2', '12.4', '32.4', '540', '82.5', '7.39'];
-  for (let i = 0; i < 25; i++) {
-    const input = bases[Math.floor(Math.random() * bases.length)];
-    const op: 'mul' | 'div' = Math.random() < 0.5 ? 'mul' : 'div';
-    const exp = Math.floor(Math.random() * 3) + 1; // 1..3
-    const key = `${input}-${op}-${exp}`;
-    if (key !== excludeKey) return { input, op, exp };
+  const validTriples: Array<{ input: string; op: 'mul' | 'div'; exp: number }> = [];
+  for (const input of bases) {
+    for (const op of ['mul', 'div'] as const) {
+      for (const exp of [1, 2, 3]) {
+        const res = shiftByPowerOfTen(input, op, exp);
+        if (res.valid && fitsTthToThChart(res.input) && fitsTthToThChart(res.result)) {
+          validTriples.push({ input, op, exp });
+        }
+      }
+    }
   }
-  return { input: '4.75', op: 'mul', exp: 2 };
+  const pool = validTriples.filter((t) => `${t.input}-${t.op}-${t.exp}` !== excludeKey);
+  const finalPool = pool.length > 0 ? pool : validTriples;
+  return finalPool[Math.floor(Math.random() * finalPool.length)] ?? { input: '4.75', op: 'mul', exp: 2 };
 }
 
 export function generateRandomMetricProblem(excludeId?: string): MetricConversionPreset {

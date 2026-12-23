@@ -6,6 +6,76 @@ export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9
 
 export type KeypadHandler = (key: KeypadKey) => void;
 
+const ALLOWED_KEYPAD_INPUT_TYPES = new Set(['text', 'number', 'search', 'tel', '']);
+
+interface EditableInputLike {
+  tagName?: string;
+  type?: string;
+  value: string;
+  readOnly?: boolean;
+  disabled?: boolean;
+  dispatchEvent?: (event: Event) => boolean;
+}
+
+function isEditableInputElement(active: Element | null): active is Element & EditableInputLike {
+  if (!active || typeof active !== 'object') return false;
+  if (typeof HTMLInputElement !== 'undefined') {
+    return active instanceof HTMLInputElement;
+  }
+  const candidate = active as Partial<EditableInputLike>;
+  return typeof candidate.tagName === 'string' && candidate.tagName.toUpperCase() === 'INPUT';
+}
+
+export function applyKeypadFallback(active: Element | null, key: KeypadKey): boolean {
+  if (!isEditableInputElement(active) || active.readOnly || active.disabled) {
+    return false;
+  }
+
+  const inputType = (active.type ?? '').toLowerCase();
+  if (!ALLOWED_KEYPAD_INPUT_TYPES.has(inputType)) {
+    return false;
+  }
+
+  if (key === 'ENTER') {
+    if (typeof KeyboardEvent !== 'undefined' && typeof active.dispatchEvent === 'function') {
+      active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    }
+    return true;
+  }
+
+  if (key === '.' && inputType === 'number') {
+    return false;
+  }
+
+  const current = active.value ?? '';
+  let next = current;
+  if (key === 'BACKSPACE') {
+    next = current.slice(0, -1);
+  } else if (key === 'CLEAR') {
+    next = '';
+  } else if (key === '.') {
+    next = current.includes('.') ? current : current + '.';
+  } else {
+    next = current + key;
+  }
+
+  const setter =
+    typeof HTMLInputElement !== 'undefined'
+      ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      : undefined;
+
+  if (setter && typeof HTMLInputElement !== 'undefined' && active instanceof HTMLInputElement) {
+    setter.call(active, next);
+  } else {
+    active.value = next;
+  }
+
+  if (typeof Event !== 'undefined' && typeof active.dispatchEvent === 'function') {
+    active.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  return true;
+}
+
 interface ClassroomContextValue {
   classDisplay: boolean;
   toggleClassDisplay: () => void;
@@ -118,29 +188,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       }
 
       // Fallback: act directly on the currently focused text/number input
-      const active = document.activeElement;
-      if (active instanceof HTMLInputElement && !active.readOnly && !active.disabled) {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-        const current = active.value;
-        if (key === 'ENTER') {
-          active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-          return;
-        }
-        let next = current;
-        if (key === 'BACKSPACE') {
-          next = current.slice(0, -1);
-        } else if (key === 'CLEAR') {
-          next = '';
-        } else if (key === '.') {
-          next = current.includes('.') ? current : current + '.';
-        } else {
-          next = current + key;
-        }
-        if (setter) {
-          setter.call(active, next);
-          active.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
+      applyKeypadFallback(typeof document !== 'undefined' ? document.activeElement : null, key);
     },
     [soundEnabled]
   );

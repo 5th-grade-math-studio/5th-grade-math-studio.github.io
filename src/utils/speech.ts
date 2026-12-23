@@ -11,6 +11,37 @@ const SUPERSCRIPT_ORDINALS: Record<string, string> = {
   '⁹': '9th',
 };
 
+const MEASUREMENT_WORDS: Record<string, [singular: string, plural: string]> = {
+  mm: ['millimeter', 'millimeters'],
+  cm: ['centimeter', 'centimeters'],
+  km: ['kilometer', 'kilometers'],
+  mL: ['milliliter', 'milliliters'],
+  ml: ['milliliter', 'milliliters'],
+  kg: ['kilogram', 'kilograms'],
+  'in.': ['inch', 'inches'],
+  ft: ['foot', 'feet'],
+  yd: ['yard', 'yards'],
+  yds: ['yard', 'yards'],
+  oz: ['ounce', 'ounces'],
+  lb: ['pound', 'pounds'],
+  lbs: ['pound', 'pounds'],
+  gal: ['gallon', 'gallons'],
+  qt: ['quart', 'quarts'],
+  qts: ['quart', 'quarts'],
+  pt: ['pint', 'pints'],
+  pts: ['pint', 'pints'],
+  hr: ['hour', 'hours'],
+  hrs: ['hour', 'hours'],
+  min: ['minute', 'minutes'],
+  sec: ['second', 'seconds'],
+  m: ['meter', 'meters'],
+  L: ['liter', 'liters'],
+  g: ['gram', 'grams'],
+};
+
+const MEASUREMENT_PATTERN =
+  /(?<![A-Za-z])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(?:(sq\.?\s*units?|cu\.?\s*units?)|(mm|cm|km|mL|ml|kg|in\.|ft|yds?|oz|lbs?|gal|qts?|pts?|hrs?|min|sec|m|L|g))(?![A-Za-z])/g;
+
 /**
  * Formats math expressions into natural spoken English for local browser TTS
  * without disturbing hyphenated words (e.g. "Step-Through") or spaced labels
@@ -27,13 +58,50 @@ export function formatMathForSpeech(text: string): string {
     return `${base} to the ${ord} power`;
   });
 
-  // 2. Mixed numbers BEFORE simple fractions (e.g. "1 2/3" -> "1 and 2 over 3")
+  // 2. Angle notation (e.g. ∠ABC -> angle ABC, ∠1 -> angle 1)
+  out = out.replace(/∠\s*([A-Za-z0-9]+)/g, 'angle $1');
+  out = out.replace(/∠/g, 'angle ');
+
+  // 3. Degrees (e.g. 1° -> 1 degree, 45° -> 45 degrees, 90° angle -> 90 degree angle)
+  out = out.replace(/(\d+(?:\.\d+)?)°(?=\s+angles?\b)/g, '$1 degree');
+  out = out.replace(/(\d+(?:\.\d+)?)°/g, (_m, num: string) =>
+    num === '1' ? '1 degree' : `${num} degrees`
+  );
+  out = out.replace(/°/g, ' degrees');
+
+  // 4. Numeric ordered pairs (e.g. (3, 5) -> ordered pair 3 comma 5)
+  out = out.replace(/\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)/g, 'ordered pair $1 comma $2');
+
+  // 5. Division remainders (e.g. "14 R 2" or "14 R2" -> "14 remainder 2")
+  out = out.replace(/\b(\d+)\s*R\s*(\d+)\b/g, '$1 remainder $2');
+
+  // 6. Mixed numbers BEFORE simple fractions (e.g. "1 2/3" -> "1 and 2 over 3")
   out = out.replace(/\b(\d+)\s+(\d+)\/(\d+)\b/g, '$1 and $2 over $3');
 
-  // 3. Simple fractions with NO spaces around "/" (e.g. "1/2" -> "1 over 2", ignoring "Step 0 / 3")
+  // 7. Simple fractions with NO spaces around "/" (e.g. "1/2" -> "1 over 2", ignoring "Step 0 / 3")
   out = out.replace(/\b(\d+)\/(\d+)\b/g, '$1 over $2');
 
-  // 4. Unicode math operators and relations
+  // 8. Numeric-prefixed measurement abbreviations (preserving plain English words)
+  out = out.replace(
+    MEASUREMENT_PATTERN,
+    (_m, num: string, areaVolUnit: string | undefined, unitToken: string | undefined) => {
+      const singular = num === '1';
+      if (areaVolUnit) {
+        const lower = areaVolUnit.toLowerCase();
+        const kind = lower.startsWith('sq') ? 'square' : 'cubic';
+        return `${num} ${kind} ${singular ? 'unit' : 'units'}`;
+      }
+      if (unitToken) {
+        const entry = MEASUREMENT_WORDS[unitToken];
+        if (entry) {
+          return `${num} ${singular ? entry[0] : entry[1]}`;
+        }
+      }
+      return _m;
+    }
+  );
+
+  // 9. Unicode math operators and relations
   out = out
     .replace(/×/g, ' times ')
     .replace(/÷/g, ' divided by ')
@@ -42,7 +110,7 @@ export function formatMathForSpeech(text: string): string {
     .replace(/≤/g, ' is less than or equal to ')
     .replace(/≥/g, ' is greater than or equal to ');
 
-  // 5. Spaced ASCII operators (+, -, =, <, >) so hyphenated words stay intact
+  // 10. Spaced ASCII operators (+, -, =, <, >) so hyphenated words stay intact
   out = out
     .replace(/\s+\+\s+/g, ' plus ')
     .replace(/\s+-\s+/g, ' minus ')

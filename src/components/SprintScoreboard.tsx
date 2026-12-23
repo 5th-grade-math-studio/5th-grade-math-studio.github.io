@@ -53,7 +53,7 @@ export function SprintScoreboard({ stats, onReset }: SprintScoreboardProps) {
       <button
         type="button"
         onClick={onReset}
-        className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-bold text-[var(--ink-muted)] transition hover:bg-slate-200/70 sm:col-span-1"
+        className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-bold text-[var(--ink-muted)] transition hover:bg-slate-200/70 sm:col-span-1"
       >
         <RotateCcw className="h-3.5 w-3.5" />
         <span>Reset Stats</span>

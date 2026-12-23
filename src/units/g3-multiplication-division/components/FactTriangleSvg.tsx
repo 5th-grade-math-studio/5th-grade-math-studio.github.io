@@ -74,7 +74,7 @@ export function FactTriangleSvg({
         <svg
           viewBox="0 0 280 218"
           className="h-auto w-full min-w-[230px] max-w-[300px] shrink-0 select-none"
-          role="img"
+          role={onCornerClick ? 'group' : 'img'}
           aria-label={`Fact triangle with product ${apexText} at the top and factors ${leftText} and ${rightText} at the bottom corners`}
         >
           {/* Triangle edges */}
@@ -115,7 +115,21 @@ export function FactTriangleSvg({
 
           {/* Apex: Product (role-emerald) */}
           <g
+            role={onCornerClick ? 'button' : undefined}
+            tabIndex={onCornerClick ? 0 : undefined}
+            aria-label={onCornerClick ? `Select product corner (${apexText})` : undefined}
+            aria-pressed={onCornerClick ? unknownCorner === 'product' : undefined}
             onClick={onCornerClick ? () => onCornerClick('product') : undefined}
+            onKeyDown={
+              onCornerClick
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onCornerClick('product');
+                    }
+                  }
+                : undefined
+            }
             className={onCornerClick ? 'cursor-pointer' : undefined}
           >
             <text
@@ -151,7 +165,21 @@ export function FactTriangleSvg({
 
           {/* Bottom-Left: Factor A (role-amber) */}
           <g
+            role={onCornerClick ? 'button' : undefined}
+            tabIndex={onCornerClick ? 0 : undefined}
+            aria-label={onCornerClick ? `Select factor A corner (${leftText})` : undefined}
+            aria-pressed={onCornerClick ? unknownCorner === 'factorA' : undefined}
             onClick={onCornerClick ? () => onCornerClick('factorA') : undefined}
+            onKeyDown={
+              onCornerClick
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onCornerClick('factorA');
+                    }
+                  }
+                : undefined
+            }
             className={onCornerClick ? 'cursor-pointer' : undefined}
           >
             <circle
@@ -187,7 +215,21 @@ export function FactTriangleSvg({
 
           {/* Bottom-Right: Factor B (role-slate) */}
           <g
+            role={onCornerClick ? 'button' : undefined}
+            tabIndex={onCornerClick ? 0 : undefined}
+            aria-label={onCornerClick ? `Select factor B corner (${rightText})` : undefined}
+            aria-pressed={onCornerClick ? unknownCorner === 'factorB' : undefined}
             onClick={onCornerClick ? () => onCornerClick('factorB') : undefined}
+            onKeyDown={
+              onCornerClick
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onCornerClick('factorB');
+                    }
+                  }
+                : undefined
+            }
             className={onCornerClick ? 'cursor-pointer' : undefined}
           >
             <circle

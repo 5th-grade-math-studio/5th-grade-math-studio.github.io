@@ -146,7 +146,7 @@ export function DecimalBoxBoard({
                       type="button"
                       disabled={!interactive}
                       onClick={() => onToggleCell?.(idx, 'carry')}
-                      className={`tabular-nums flex h-10 w-full items-center justify-center rounded-xl border-2 text-lg font-black transition sm:h-12 sm:text-2xl ${
+                      className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-lg font-black transition sm:h-12 sm:text-2xl ${
                         isActive && activePhase === 'divide'
                           ? 'border-teal-600 bg-slate-50'
                           : box.isAnnexedZero
@@ -168,7 +168,7 @@ export function DecimalBoxBoard({
                         type="button"
                         disabled={!interactive}
                         onClick={() => onToggleCell?.(idx, 'product')}
-                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:h-10 sm:text-lg ${
+                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop border-rose-300'
                             : isActive && activePhase === 'multiply'
@@ -185,7 +185,7 @@ export function DecimalBoxBoard({
                       type="button"
                       disabled={!interactive}
                       onClick={() => onToggleCell?.(idx, 'remainder')}
-                      className={`tabular-nums mt-1.5 flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-black transition sm:mt-2 sm:h-10 sm:text-lg ${
+                      className={`tabular-nums mt-1.5 flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 text-sm font-black transition sm:mt-2 sm:text-lg ${
                         vis.showRemainder
                           ? 'role-indigo animate-step-pop'
                           : isActive && activePhase === 'subtract'

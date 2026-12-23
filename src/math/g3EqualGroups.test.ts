@@ -129,6 +129,13 @@ describe('g3EqualGroups math engine', () => {
     expect(kindsSeen.has('groups')).toBe(true);
     expect(kindsSeen.has('array')).toBe(true);
     expect(kindsSeen.has('story')).toBe(true);
+
+    let prevKey: string | undefined;
+    for (let i = 0; i < 12; i++) {
+      const p = generateEqualGroupsSprintProblem(() => 0.5, prevKey);
+      expect(p.key).not.toBe(prevKey);
+      prevKey = p.key;
+    }
   });
 
   it('supports asymmetric flip alignment on demo step 4 and invalid input guards', () => {

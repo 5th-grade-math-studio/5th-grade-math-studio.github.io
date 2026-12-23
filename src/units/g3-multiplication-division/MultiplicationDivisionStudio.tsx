@@ -49,6 +49,7 @@ import {
   type SprintTopicFilter,
   type UnknownRole,
 } from '../../math/g3MultiplicationDivision.ts';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { FactTriangleSvg } from './components/FactTriangleSvg.tsx';
 import { ShareGroupVisual } from './components/ShareGroupVisual.tsx';
@@ -281,16 +282,7 @@ export function MultiplicationDivisionStudio({
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target;
-      const active = document.activeElement;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setIsAutoPlaying(false);
@@ -735,7 +727,9 @@ export function MultiplicationDivisionStudio({
 
   const handleNextSprintProblem = (nextFilter: SprintTopicFilter = sprintFilter) => {
     playSound('click');
-    setSprintProblem(generateG3Unit4SprintProblem(nextFilter));
+    setSprintProblem((prev) =>
+      generateG3Unit4SprintProblem(nextFilter, Math.random, prev.key)
+    );
     setSprintInput('');
     setSprintFeedback(null);
     setSprintSolved(false);
@@ -1633,7 +1627,7 @@ export function MultiplicationDivisionStudio({
               </div>
 
               {customError && (
-                <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-950">
+                <div role="status" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-950">
                   {customError}
                 </div>
               )}
@@ -1952,6 +1946,8 @@ export function MultiplicationDivisionStudio({
 
               {guidedFeedback && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     guidedFeedback.kind === 'ok'
                       ? 'role-emerald'
@@ -2052,6 +2048,8 @@ export function MultiplicationDivisionStudio({
 
               {sprintFeedback && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     sprintFeedback.kind === 'ok' ? 'role-emerald' : 'role-rose'
                   }`}

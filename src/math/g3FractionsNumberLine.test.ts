@@ -137,10 +137,30 @@ describe('g3FractionsNumberLine math engine', () => {
     expect(denTrap.kind).toBe('larger-den-trap');
     expect(denTrap.actualSymbol).toBe('<');
 
-    // Whole-number fraction error
+    // Wrong comparison does not spoil <, =, or >
+    const wrongSameDen = checkG3CompareAttempt({ num: 3, den: 4 }, { num: 1, den: 4 }, '<');
+    expect(wrongSameDen.ok).toBe(false);
+    expect(wrongSameDen.kind).toBe('wrong');
+    expect(wrongSameDen.message).not.toMatch(/[<=>]/);
+    expect(wrongSameDen.message).toMatch(/numerator/i);
+
+    const wrongOther = checkG3CompareAttempt({ num: 2, den: 4 }, { num: 1, den: 2 }, '<');
+    expect(wrongOther.ok).toBe(false);
+    expect(wrongOther.kind).toBe('wrong');
+    expect(wrongOther.message).not.toMatch(/[<=>]/);
+    expect(wrongOther.message).toMatch(/number line/i);
+
+    // Whole-number fraction error (must not spoil exact numerator/fraction answer)
     const wholeErr = checkEquivalenceAttempt(2, 1, '2', '4', { targetDen: 4 });
     expect(wholeErr.ok).toBe(false);
     expect(wholeErr.kind).toBe('wrong-whole');
+    expect(wholeErr.message).not.toContain('8');
+
+    const wholeOverOneErr = checkEquivalenceAttempt(6, 2, '4', '1');
+    expect(wholeOverOneErr.ok).toBe(false);
+    expect(wholeOverOneErr.kind).toBe('wrong-whole');
+    expect(wholeOverOneErr.message).not.toContain('3/1');
+    expect(wholeOverOneErr.message).not.toContain('equals 3');
   });
 
   it('builds structured demo steps for all 3 tabs', () => {
@@ -173,6 +193,15 @@ describe('g3FractionsNumberLine math engine', () => {
       const p = generateG3Unit5SprintProblem(undefined, () => (i * 0.067) % 1);
       expect(p.prompt.length).toBeGreaterThan(0);
       expect(p.answerLabel.length).toBeGreaterThan(0);
+    }
+
+    for (const tab of ['number-line', 'equivalence', 'compare'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 10; i += 1) {
+        const p = generateG3Unit5SprintProblem(tab, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
+      }
     }
   });
 

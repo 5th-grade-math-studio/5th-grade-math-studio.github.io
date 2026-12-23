@@ -193,12 +193,12 @@ export function getVolumeDiagnosticFeedback(dims: PrismDims, userValue: number):
 export function getCompositeDiagnosticFeedback(sol: CompositeVolumeSolution, userValue: number): string {
   if (!Number.isFinite(userValue)) return 'Enter a whole number.';
   if (userValue === sol.volA) {
-    return `You found Prism A (${sol.volA}), don't forget to add Prism B (${sol.volB})!`;
+    return `You found Prism A, but don't forget to find Prism B (${sol.prismB.l} × ${sol.prismB.w} × ${sol.prismB.h}) and add Prism A + Prism B!`;
   }
   if (userValue === sol.volB) {
-    return `You found Prism B (${sol.volB}), don't forget to add Prism A (${sol.volA})!`;
+    return `You found Prism B, but don't forget to find Prism A (${sol.prismA.l} × ${sol.prismA.w} × ${sol.prismA.h}) and add Prism A + Prism B!`;
   }
-  return `Split the figure into two prisms: Prism A (${sol.prismA.l}×${sol.prismA.w}×${sol.prismA.h} = ${sol.volA}) + Prism B (${sol.prismB.l}×${sol.prismB.w}×${sol.prismB.h} = ${sol.volB}).`;
+  return `Split the figure into two prisms: find l × w × h for Prism A (${sol.prismA.l} × ${sol.prismA.w} × ${sol.prismA.h}) and Prism B (${sol.prismB.l} × ${sol.prismB.w} × ${sol.prismB.h}), then add Prism A + Prism B.`;
 }
 
 export function generateRandomPrism(): PrismDims {

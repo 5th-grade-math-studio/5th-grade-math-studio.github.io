@@ -115,10 +115,20 @@ describe('g3AreaMultiplication math engine', () => {
 
     // Distributive 6x(5+3) = 48, left=30, right=18, perimeter=28, sum=14
     expect(getDistributiveFeedback('48', 6, 8, 5).ok).toBe(true);
-    expect(getDistributiveFeedback('30', 6, 8, 5).kind).toBe('single-part-trap');
+    const singlePart = getDistributiveFeedback('30', 6, 8, 5);
+    expect(singlePart.kind).toBe('single-part-trap');
+    expect(singlePart.message).not.toContain('18');
     expect(getDistributiveFeedback('18', 6, 8, 5).kind).toBe('single-part-trap');
-    expect(getDistributiveFeedback('28', 6, 8, 5).kind).toBe('perimeter-trap');
+    const distPerim = getDistributiveFeedback('28', 6, 8, 5);
+    expect(distPerim.kind).toBe('perimeter-trap');
+    expect(distPerim.message).not.toContain('30');
+    expect(distPerim.message).not.toContain('18');
     expect(getDistributiveFeedback('14', 6, 8, 5).kind).toBe('addition-trap');
+    const distWrong = getDistributiveFeedback('40', 6, 8, 5);
+    expect(distWrong.kind).toBe('wrong');
+    expect(distWrong.message).toContain('(6 × 5) + (6 × 3)');
+    expect(distWrong.message).not.toContain('= 30');
+    expect(distWrong.message).not.toContain('= 18');
 
     // Composite 6x7 cut 2x3 => 42 - 6 = 36
     const lSol = solveCompositeLShape(6, 7, 2, 3);
@@ -148,6 +158,15 @@ describe('g3AreaMultiplication math engine', () => {
     expect(c.kind).toBe('composite');
     if (c.kind === 'composite') {
       expect(c.answer).toBe(c.outerRows * c.outerCols - c.cutRows * c.cutCols);
+    }
+
+    for (const filter of ['all', 'tiling', 'distributive', 'composite'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 10; i += 1) {
+        const p = generateG3Unit2SprintProblem(filter, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
+      }
     }
   });
 

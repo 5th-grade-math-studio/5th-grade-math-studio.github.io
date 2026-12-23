@@ -484,10 +484,32 @@ export function roundDecimal(raw: string, targetPlace: RoundingTarget): Rounding
   };
 }
 
+/** Exact parse for non-negative decimals up to 1000.000 (for equality/rounding checks beyond the H..th chart) */
+function parseDecimalUpTo1000(raw: string): { valid: boolean; scaledThousandths: number } {
+  const cleaned = raw.trim().replace(/,/g, '');
+  if (!cleaned || !/^\d*(\.\d*)?$/.test(cleaned) || cleaned === '.') {
+    return { valid: false, scaledThousandths: 0 };
+  }
+  const [rawInt = '0', rawFrac = ''] = cleaned.split('.');
+  if (rawFrac.length > 3) {
+    return { valid: false, scaledThousandths: 0 };
+  }
+  const intTrimmed = rawInt.replace(/^0+(?=\d)/, '') || '0';
+  if (intTrimmed.length > 4) {
+    return { valid: false, scaledThousandths: 0 };
+  }
+  const scaledThousandths =
+    Number.parseInt(intTrimmed, 10) * 1000 + Number.parseInt(rawFrac.padEnd(3, '0') || '0', 10);
+  if (scaledThousandths > 1000000) {
+    return { valid: false, scaledThousandths: 0 };
+  }
+  return { valid: true, scaledThousandths };
+}
+
 /** Check if two decimal strings represent the same exact numeric value */
 export function decimalsEqual(a: string, b: string): boolean {
-  const pa = parseDecimal(a);
-  const pb = parseDecimal(b);
+  const pa = parseDecimalUpTo1000(a);
+  const pb = parseDecimalUpTo1000(b);
   if (!pa.valid || !pb.valid) return false;
   return pa.scaledThousandths === pb.scaledThousandths;
 }
@@ -506,15 +528,15 @@ export function getDecimalCompareFeedback(result: ComparisonResult, userChoice: 
 }
 
 export function getRoundingFeedback(result: RoundingResult, userValue: string): string {
-  const parsed = parseDecimal(userValue);
+  const parsed = parseDecimalUpTo1000(userValue);
   if (!parsed.valid) {
     return 'Enter a decimal number (digits and at most one decimal point).';
   }
   const opposite = result.direction === 'up' ? result.lowerBound : result.upperBound;
   if (decimalsEqual(userValue, opposite)) {
     return result.direction === 'up'
-      ? `Close! You rounded down, but the ${result.deciderLabel} digit is ${result.deciderDigit} (5 or more), so round UP to ${result.upperBound}.`
-      : `Close! You rounded up, but the ${result.deciderLabel} digit is ${result.deciderDigit} (4 or less), so keep it at ${result.lowerBound}.`;
+      ? `Close! You rounded down, but the ${result.deciderLabel} digit is ${result.deciderDigit} (5 or more), so round UP to the next ${result.targetLabel.toLowerCase()} benchmark.`
+      : `Close! You rounded up, but the ${result.deciderLabel} digit is ${result.deciderDigit} (4 or less), so round DOWN to the lower ${result.targetLabel.toLowerCase()} benchmark.`;
   }
   if (result.direction === 'up' && result.targetDigit === 9) {
     return `Carry-over watch! Rounding the 9 up makes 10 in that place, so regroup 1 into the next place left.`;

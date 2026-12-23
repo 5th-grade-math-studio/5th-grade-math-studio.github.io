@@ -36,7 +36,7 @@ export function CoordinateGridSvg({
     <svg
       viewBox={`0 0 ${svgW} ${svgH}`}
       className="mx-auto w-full max-w-[400px] select-none rounded-2xl border-2 border-[var(--border-warm)] bg-white p-1 shadow-xs"
-      role="img"
+      role={onGridClick ? 'group' : 'img'}
       aria-label="First-quadrant coordinate plane 0 to 10"
     >
       {/* Grid lines */}
@@ -99,8 +99,17 @@ export function CoordinateGridSvg({
               cy={toY(y)}
               r="12"
               fill="transparent"
-              className="cursor-pointer hover:fill-teal-500/20"
+              role="button"
+              tabIndex={0}
+              aria-label={`Plot point (${x}, ${y})`}
+              className="cursor-pointer hover:fill-teal-500/20 focus:fill-teal-500/25 focus-visible:stroke-teal-700 focus-visible:stroke-2"
               onClick={() => onGridClick({ x, y })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onGridClick({ x, y });
+                }
+              }}
             />
           ))
         )}

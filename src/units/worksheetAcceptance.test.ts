@@ -1,5 +1,8 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import type { WorksheetSpec, WorksheetVisual } from '../components/worksheet/types.ts';
+import { GRADE_LIST } from '../data/curriculum.ts';
+import appSource from '../App.tsx?raw';
 import { shiftByPowerOfTen } from '../math/powersOfTen.ts';
 import { buildBoxDivisionWorksheet } from './box-division/worksheet.ts';
 import { buildCoordinatePlaneWorksheet } from './coordinate-plane/worksheet.ts';
@@ -35,44 +38,79 @@ interface BuilderEntry {
   build: () => WorksheetSpec;
 }
 
-const WORKSHEET_BUILDERS: BuilderEntry[] = [
-  { name: 'box-division', expectedKind: 'box-division', build: buildBoxDivisionWorksheet },
-  { name: 'whole-multiply', expectedKind: 'whole-multiply', build: buildWholeMultiplyWorksheet },
-  { name: 'volume', expectedKind: 'volume', build: buildVolumeWorksheet },
-  { name: 'fractions-division', expectedKind: 'fractions-division', build: buildFractionsDivisionWorksheet },
-  { name: 'fractions-ops', expectedKind: 'fractions-ops', build: buildFractionsOpsWorksheet },
-  { name: 'fractions-unlike', expectedKind: 'fractions-unlike', build: buildFractionsUnlikeWorksheet },
-  { name: 'decimals-place-value', expectedKind: 'decimals-place-value', build: buildDecimalsPlaceValueWorksheet },
-  { name: 'decimals-add-sub', expectedKind: 'decimals-add-sub', build: buildDecimalsAddSubWorksheet },
-  { name: 'powers-of-ten', expectedKind: 'powers-of-ten', build: buildPowersOfTenWorksheet },
-  { name: 'decimals-multiply', expectedKind: 'decimals-multiply', build: buildDecimalsMultiplyWorksheet },
-  { name: 'decimals-divide', expectedKind: 'decimals-divide', build: buildDecimalsDivideWorksheet },
-  { name: 'coordinate-plane', expectedKind: 'coordinate-plane', build: buildCoordinatePlaneWorksheet },
-  { name: 'g3-equal-groups', expectedKind: 'g3-equal-groups', build: buildG3EqualGroupsWorksheet },
-  { name: 'g3-scaled-graphs', expectedKind: 'g3-scaled-graphs', build: buildG3ScaledGraphsWorksheet },
-  { name: 'g3-area-multiplication', expectedKind: 'g3-area-multiplication', build: buildG3AreaMultiplicationWorksheet },
-  { name: 'g3-add-sub-1000', expectedKind: 'g3-add-sub-1000', build: buildG3AddSub1000Worksheet },
-  { name: 'g3-multiplication-division', expectedKind: 'g3-multiplication-division', build: buildG3MultiplicationDivisionWorksheet },
-  { name: 'g3-fractions-number-line', expectedKind: 'g3-fractions-number-line', build: buildG3FractionsNumberLineWorksheet },
-  { name: 'g3-measurement-time', expectedKind: 'g3-measurement-time', build: buildG3MeasurementTimeWorksheet },
-  { name: 'g3-shapes-perimeter', expectedKind: 'g3-shapes-perimeter', build: buildG3ShapesPerimeterWorksheet },
-  { name: 'g4-factors-multiples', expectedKind: 'g4-factors-multiples', build: buildG4FactorsMultiplesWorksheet },
-  { name: 'g4-fraction-equivalence', expectedKind: 'g4-fraction-equivalence', build: buildG4FractionEquivalenceWorksheet },
-  { name: 'g4-fraction-operations', expectedKind: 'g4-fraction-operations', build: buildG4FractionOperationsWorksheet },
-  { name: 'g4-place-value-decimals', expectedKind: 'g4-place-value-decimals', build: buildG4PlaceValueDecimalsWorksheet },
-  { name: 'g4-comparison-measurement', expectedKind: 'g4-comparison-measurement', build: buildG4ComparisonMeasurementWorksheet },
-  { name: 'g4-multi-digit-ops', expectedKind: 'g4-multi-digit-ops', build: buildG4MultiDigitOpsWorksheet },
-  { name: 'g4-angles-shapes', expectedKind: 'g4-angles-shapes', build: buildG4AnglesShapesWorksheet },
-];
+const WORKSHEET_BUILDERS: Record<string, BuilderEntry> = {
+  '/division': { name: 'box-division', expectedKind: 'box-division', build: buildBoxDivisionWorksheet },
+  '/unit-4/multiply': { name: 'whole-multiply', expectedKind: 'whole-multiply', build: buildWholeMultiplyWorksheet },
+  '/unit-1/volume': { name: 'volume', expectedKind: 'volume', build: buildVolumeWorksheet },
+  '/unit-2/fractions-division': { name: 'fractions-division', expectedKind: 'fractions-division', build: buildFractionsDivisionWorksheet },
+  '/unit-3/fraction-ops': { name: 'fractions-ops', expectedKind: 'fractions-ops', build: buildFractionsOpsWorksheet },
+  '/unit-6/unlike-fractions': { name: 'fractions-unlike', expectedKind: 'fractions-unlike', build: buildFractionsUnlikeWorksheet },
+  '/decimals/place-value': { name: 'decimals-place-value', expectedKind: 'decimals-place-value', build: buildDecimalsPlaceValueWorksheet },
+  '/decimals/add-subtract': { name: 'decimals-add-sub', expectedKind: 'decimals-add-sub', build: buildDecimalsAddSubWorksheet },
+  '/unit-6/powers-of-10': { name: 'powers-of-ten', expectedKind: 'powers-of-ten', build: buildPowersOfTenWorksheet },
+  '/decimals/multiply': { name: 'decimals-multiply', expectedKind: 'decimals-multiply', build: buildDecimalsMultiplyWorksheet },
+  '/decimals/divide': { name: 'decimals-divide', expectedKind: 'decimals-divide', build: buildDecimalsDivideWorksheet },
+  '/unit-7/coordinate-plane': { name: 'coordinate-plane', expectedKind: 'coordinate-plane', build: buildCoordinatePlaneWorksheet },
+  '/g3/unit-1/equal-groups': { name: 'g3-equal-groups', expectedKind: 'g3-equal-groups', build: buildG3EqualGroupsWorksheet },
+  '/g3/unit-1/scaled-graphs': { name: 'g3-scaled-graphs', expectedKind: 'g3-scaled-graphs', build: buildG3ScaledGraphsWorksheet },
+  '/g3/unit-2/area-multiplication': { name: 'g3-area-multiplication', expectedKind: 'g3-area-multiplication', build: buildG3AreaMultiplicationWorksheet },
+  '/g3/unit-3/add-sub-1000': { name: 'g3-add-sub-1000', expectedKind: 'g3-add-sub-1000', build: buildG3AddSub1000Worksheet },
+  '/g3/unit-4/multiplication-division': { name: 'g3-multiplication-division', expectedKind: 'g3-multiplication-division', build: buildG3MultiplicationDivisionWorksheet },
+  '/g3/unit-5/fractions-number-line': { name: 'g3-fractions-number-line', expectedKind: 'g3-fractions-number-line', build: buildG3FractionsNumberLineWorksheet },
+  '/g3/unit-6/measurement-time': { name: 'g3-measurement-time', expectedKind: 'g3-measurement-time', build: buildG3MeasurementTimeWorksheet },
+  '/g3/unit-7/shapes-perimeter': { name: 'g3-shapes-perimeter', expectedKind: 'g3-shapes-perimeter', build: buildG3ShapesPerimeterWorksheet },
+  '/g4/unit-1/factors-multiples': { name: 'g4-factors-multiples', expectedKind: 'g4-factors-multiples', build: buildG4FactorsMultiplesWorksheet },
+  '/g4/unit-2/fraction-equivalence': { name: 'g4-fraction-equivalence', expectedKind: 'g4-fraction-equivalence', build: buildG4FractionEquivalenceWorksheet },
+  '/g4/unit-3/fraction-operations': { name: 'g4-fraction-operations', expectedKind: 'g4-fraction-operations', build: buildG4FractionOperationsWorksheet },
+  '/g4/unit-4/place-value-decimals': { name: 'g4-place-value-decimals', expectedKind: 'g4-place-value-decimals', build: buildG4PlaceValueDecimalsWorksheet },
+  '/g4/unit-5/comparison-measurement': { name: 'g4-comparison-measurement', expectedKind: 'g4-comparison-measurement', build: buildG4ComparisonMeasurementWorksheet },
+  '/g4/unit-6/multi-digit-ops': { name: 'g4-multi-digit-ops', expectedKind: 'g4-multi-digit-ops', build: buildG4MultiDigitOpsWorksheet },
+  '/g4/unit-7/angles-shapes': { name: 'g4-angles-shapes', expectedKind: 'g4-angles-shapes', build: buildG4AnglesShapesWorksheet },
+};
+
+const LIVE_CURRICULUM_STUDIOS = GRADE_LIST.flatMap((g) =>
+  g.units.flatMap((u) =>
+    u.studios.map((s) => ({
+      grade: g.grade,
+      unitNumber: u.unitNumber,
+      title: s.title,
+      path: s.path,
+      entry: WORKSHEET_BUILDERS[s.path],
+    }))
+  )
+);
+
+const ROUTED_APP_PATHS = new Set(Array.from(appSource.matchAll(/path === '([^']+)'/g), (m) => m[1]));
 
 function sheetSignature(spec: WorksheetSpec): string {
   return spec.problems.map((p) => `${p.prompt}::${p.answer}`).join('||');
 }
 
 describe('worksheet builders black-box acceptance', () => {
-  it.each(WORKSHEET_BUILDERS)(
-    '$name produces 6–8 deduplicated, well-formed problems with fresh variation',
-    ({ expectedKind, build }) => {
+  it('maps every live studio in GRADE_LIST to an App.tsx route and a WORKSHEET_BUILDERS entry', () => {
+    expect(LIVE_CURRICULUM_STUDIOS.length).toBeGreaterThan(0);
+
+    for (const studio of LIVE_CURRICULUM_STUDIOS) {
+      expect(
+        ROUTED_APP_PATHS.has(studio.path),
+        `Studio "${studio.title}" (${studio.path}) from curriculum.ts is missing a route in src/App.tsx`
+      ).toBe(true);
+      expect(
+        studio.entry,
+        `Studio "${studio.title}" (${studio.path}) from curriculum.ts is missing an entry in WORKSHEET_BUILDERS`
+      ).toBeDefined();
+    }
+
+    const curriculumPaths = LIVE_CURRICULUM_STUDIOS.map((s) => s.path).sort();
+    const builderPaths = Object.keys(WORKSHEET_BUILDERS).sort();
+    expect(builderPaths).toEqual(curriculumPaths);
+  });
+
+  it.each(LIVE_CURRICULUM_STUDIOS)(
+    '$path produces 6–8 deduplicated, well-formed problems with fresh variation',
+    ({ path, entry }) => {
+      expect(entry, `Missing WORKSHEET_BUILDERS entry for ${path}`).toBeDefined();
+      const { expectedKind, build } = entry;
       const sheet1 = build();
       const sheet2 = build();
 

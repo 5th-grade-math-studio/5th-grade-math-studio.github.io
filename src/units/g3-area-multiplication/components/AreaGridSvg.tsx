@@ -78,7 +78,7 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
             width={vbW}
             height={vbH}
             className="h-auto max-w-full shrink-0 select-none"
-            role="img"
+            role={interactive && onToggleCell ? 'group' : 'img'}
             aria-label={`Rectangle grid with ${rows} rows and ${cols} columns`}
           >
             {/* Top column bracket */}
@@ -136,6 +136,7 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
                   : showAllFilled || r < highlightedRows;
                 const x = leftPad + c * cell;
                 const y = topPad + r * cell;
+                const clickable = Boolean(interactive && onToggleCell);
                 return (
                   <rect
                     key={key}
@@ -146,8 +147,26 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
                     fill={isFilled ? '#fef3c7' : '#ffffff'}
                     stroke={isFilled ? '#d97706' : '#cbd5e1'}
                     strokeWidth={isFilled ? '1.4' : '1'}
-                    className={interactive ? 'cursor-pointer transition-colors hover:fill-amber-100' : undefined}
-                    onClick={interactive && onToggleCell ? () => onToggleCell(r, c) : undefined}
+                    role={clickable ? 'button' : undefined}
+                    tabIndex={clickable ? 0 : undefined}
+                    aria-label={
+                      clickable
+                        ? `Row ${r + 1}, column ${c + 1}, ${isFilled ? 'tiled' : 'empty'}`
+                        : undefined
+                    }
+                    aria-pressed={clickable ? isFilled : undefined}
+                    className={clickable ? 'cursor-pointer transition-colors hover:fill-amber-100' : undefined}
+                    onClick={clickable ? () => onToggleCell?.(r, c) : undefined}
+                    onKeyDown={
+                      clickable
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onToggleCell?.(r, c);
+                            }
+                          }
+                        : undefined
+                    }
                   />
                 );
               })

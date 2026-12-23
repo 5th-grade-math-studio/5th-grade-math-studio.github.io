@@ -19,6 +19,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
   buildAreaPerimDemoSteps,
@@ -554,7 +555,9 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   // Sprint handlers
   const nextSprintProblem = useCallback(
     (nextTab?: G3Unit7Tab) => {
-      setSprintProblem(generateG3Unit7SprintProblem(nextTab ?? tab));
+      setSprintProblem((prev) =>
+        generateG3Unit7SprintProblem(nextTab ?? tab, Math.random, prev.key)
+      );
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
@@ -647,17 +650,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const active = document.activeElement;
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement ||
-        active instanceof HTMLSelectElement
-      ) {
-        return;
-      }
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -1020,7 +1013,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           if (e.key === 'Enter') handleSprintNumericSubmit();
                         }}
                         placeholder="?"
-                        className="tabular-nums min-h-[48px] w-28 rounded-xl border-2 border-dashed border-emerald-400/80 bg-white px-3 text-center text-xl font-black text-[var(--ink)] focus:border-amber-700 focus:outline-none"
+                        className="tabular-nums min-h-[48px] w-28 rounded-xl border-2 border-dashed border-emerald-400/80 bg-white px-3 text-center text-xl font-black text-[var(--ink)] focus:border-amber-700 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                       />
                       <span className="text-sm font-bold text-[var(--ink-muted)]">
                         {sprintProblem.kind === 'same-area-perim' && sprintProblem.targetMetric === 'area'
@@ -1041,6 +1034,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   {sprintFeedback && (
                     <div
                       role="status"
+                      aria-live="polite"
                       className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
@@ -1464,6 +1458,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   {guidedQuadFeedback && (
                     <div
                       role="status"
+                      aria-live="polite"
                       className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         guidedQuadFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
@@ -1532,7 +1527,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                         if (e.key === 'Enter') handleCheckGuidedPerim();
                       }}
                       placeholder="?"
-                      className="tabular-nums min-h-[48px] w-28 rounded-xl border-2 border-dashed border-emerald-400/80 bg-white px-3 text-center text-xl font-black text-[var(--ink)] focus:border-amber-700 focus:outline-none"
+                      className="tabular-nums min-h-[48px] w-28 rounded-xl border-2 border-dashed border-emerald-400/80 bg-white px-3 text-center text-xl font-black text-[var(--ink)] focus:border-amber-700 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                     />
                     <span className="text-sm font-bold text-[var(--ink-muted)]">units</span>
                   </div>
@@ -1570,6 +1565,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   {guidedPerimFeedback && (
                     <div
                       role="status"
+                      aria-live="polite"
                       className={`tabular-nums rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         guidedPerimFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
@@ -1622,7 +1618,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                         if (e.key === 'Enter') handleCheckGuidedCmp();
                       }}
                       placeholder="?"
-                      className="tabular-nums min-h-[48px] w-28 rounded-xl border-2 border-dashed border-emerald-400/80 bg-white px-3 text-center text-xl font-black text-[var(--ink)] focus:border-amber-700 focus:outline-none"
+                      className="tabular-nums min-h-[48px] w-28 rounded-xl border-2 border-dashed border-emerald-400/80 bg-white px-3 text-center text-xl font-black text-[var(--ink)] focus:border-amber-700 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                     />
                     <span className="text-sm font-bold text-[var(--ink-muted)]">
                       {activeGuidedCmp.targetMetric === 'area' ? 'sq units' : 'units'}
@@ -1659,6 +1655,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   {guidedCmpFeedback && (
                     <div
                       role="status"
+                      aria-live="polite"
                       className={`tabular-nums rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         guidedCmpFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}

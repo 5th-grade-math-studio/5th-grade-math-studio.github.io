@@ -16,11 +16,13 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
   ADD_SUB_PRESETS,
   checkFractionOpsAttempt,
   generateG4Unit3SprintProblem,
+  getG4Unit3SprintKey,
   LIKE_DENOMS,
   MIXED_PRESETS,
   solveAddSub,
@@ -345,8 +347,14 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
   }, [tab, addSubSol, asDen, asA, asOp, asB, mxOp, mixedSol, mxDen, mxA, mxB, wholeTimesSol, wtK, wtNum, wtDen]);
 
   const handleCheckGuidedStep1 = useCallback(() => {
-    const val = Number.parseInt(guidedStep1Input.trim(), 10);
-    if (!Number.isInteger(val)) {
+    const trimmed = guidedStep1Input.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      setGuidedStep1Feedback({ ok: false, message: 'Enter a whole number for Step 1.' });
+      playSound('nudge');
+      return;
+    }
+    const val = Number.parseInt(trimmed, 10);
+    if (!Number.isSafeInteger(val)) {
       setGuidedStep1Feedback({ ok: false, message: 'Enter a whole number for Step 1.' });
       playSound('nudge');
       return;
@@ -356,14 +364,51 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
       setGuidedStep1Feedback({ ok: true, message: `Nice! ${guidedStep1Target.hintText}` });
       setActiveField(tab === 'mixed' ? 'whole' : 'num');
       playSound('correct');
-    } else {
+    } else if (
+      tab === 'mixed' &&
+      mxOp === 'sub' &&
+      mixedSol.needsBorrow &&
+      mxDen !== 10 &&
+      val === mxA.num + 10
+    ) {
       setGuidedStep1Feedback({
         ok: false,
-        message: `Not quite — check the pieces on the bars and try again!`,
+        message: `Watch out for the borrow-10 trap! One whole = ${mxDen}/${mxDen} (not 10), so add ${mxA.num} + ${mxDen} instead of ${mxA.num} + 10.`,
+      });
+      playSound('nudge');
+    } else {
+      const diagnosticMessage =
+        tab === 'add-sub'
+          ? `Count the 1/${asDen} pieces carefully: ${asOp === 'add' ? 'add' : 'subtract'} the numerators (${asA} ${asOp === 'add' ? '+' : '−'} ${asB}) while keeping piece size 1/${asDen}.`
+          : tab === 'mixed'
+            ? mxOp === 'sub' && mixedSol.needsBorrow
+              ? `Borrow 1 whole as ${mxDen}/${mxDen} and add those ${mxDen} pieces to the existing ${mxA.num} pieces of size 1/${mxDen}.`
+              : `Combine only the 1/${mxDen} numerators (${mxA.num} ${mxOp === 'add' ? '+' : '−'} ${mxB.num}) while keeping piece size 1/${mxDen}.`
+            : `Count all ${wtK} copies of ${wtNum} pieces of size 1/${wtDen} by multiplying ${wtK} × ${wtNum}.`;
+      setGuidedStep1Feedback({
+        ok: false,
+        message: diagnosticMessage,
       });
       playSound('nudge');
     }
-  }, [guidedStep1Input, guidedStep1Target, tab, playSound]);
+  }, [
+    guidedStep1Input,
+    guidedStep1Target,
+    tab,
+    mxOp,
+    mixedSol.needsBorrow,
+    mxDen,
+    mxA.num,
+    mxB.num,
+    asDen,
+    asOp,
+    asA,
+    asB,
+    wtK,
+    wtNum,
+    wtDen,
+    playSound,
+  ]);
 
   const handleShowGuidedStep = useCallback(() => {
     playSound('click');
@@ -475,7 +520,13 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
   const nextSprintProblem = useCallback(
     (filterOverride?: G4Unit3Tab | 'all') => {
       const activeFilter = filterOverride ?? sprintFilter;
-      setSprintProblem(generateG4Unit3SprintProblem(activeFilter === 'all' ? undefined : activeFilter));
+      setSprintProblem(
+        generateG4Unit3SprintProblem(
+          activeFilter === 'all' ? undefined : activeFilter,
+          Math.random,
+          getG4Unit3SprintKey(sprintProblem)
+        )
+      );
       setSprintWhole('');
       setSprintNum('');
       setSprintDen('');
@@ -483,7 +534,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
       setSprintSolved(false);
       setActiveField('num');
     },
-    [sprintFilter]
+    [sprintFilter, sprintProblem]
   );
 
   const handleSprintSubmit = useCallback(() => {
@@ -567,7 +618,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);

@@ -68,7 +68,7 @@ export function ComparisonPlaceGrid({
                     type="button"
                     disabled={!onSelectPlace}
                     onClick={() => onSelectPlace?.(meta.key)}
-                    className={`min-h-[30px] rounded-lg px-0.5 py-1 text-[10px] font-extrabold tracking-tight transition sm:px-1 ${
+                    className={`min-h-[44px] rounded-lg px-0.5 py-1 text-[10px] font-extrabold tracking-tight transition sm:px-1 ${
                       isDecider
                         ? 'bg-indigo-600 text-white shadow-xs'
                         : 'text-[var(--ink-soft)] hover:bg-[var(--surface-strip)]'

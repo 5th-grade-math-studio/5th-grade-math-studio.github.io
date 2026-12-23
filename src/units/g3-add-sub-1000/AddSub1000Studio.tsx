@@ -38,6 +38,7 @@ import {
   type PlaceKey,
   type RoundTarget,
 } from '../../math/g3AddSub1000.ts';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { PlaceValueVerticalBoard } from './components/PlaceValueVerticalBoard.tsx';
 import { RoundingNumberLineSvg } from './components/RoundingNumberLineSvg.tsx';
@@ -389,15 +390,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const active = document.activeElement;
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setDemoPlaying(false);
@@ -584,7 +577,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   const handleNextSprintProblem = useCallback(
     (filter: SprintFilter = sprintFilter) => {
       playSound('click');
-      setSprintProblem(generateG3Unit3SprintProblem(filter === 'mixed' ? undefined : filter));
+      setSprintProblem((prev) =>
+        generateG3Unit3SprintProblem(filter === 'mixed' ? undefined : filter, Math.random, prev.key)
+      );
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
@@ -683,7 +678,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     setGuidedDone(false);
     if (nextMode === 'sprint') {
       setSprintFilter(tab);
-      setSprintProblem(generateG3Unit3SprintProblem(tab));
+      setSprintProblem((prev) => generateG3Unit3SprintProblem(tab, Math.random, prev.key));
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
@@ -703,7 +698,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     setGuidedDone(false);
     if (mode === 'sprint') {
       setSprintFilter(nextTab);
-      setSprintProblem(generateG3Unit3SprintProblem(nextTab));
+      setSprintProblem((prev) => generateG3Unit3SprintProblem(nextTab, Math.random, prev.key));
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
@@ -847,7 +842,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
           )}
 
           {roundErr && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
+            <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
               {roundErr}
             </div>
           )}
@@ -942,7 +937,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
         </div>
 
         {err && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
+          <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
             {err}
           </div>
         )}
@@ -1028,7 +1023,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   role="tab"
                   aria-selected={active}
                   onClick={() => handleTabChange(item.id)}
-                  className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                  className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                     active
                       ? 'bg-amber-700 text-white shadow-sm'
                       : 'text-[var(--ink-muted)] hover:bg-white/80 hover:text-[var(--ink)]'
@@ -1327,6 +1322,8 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
 
               {guidedFeedback && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     guidedFeedback.kind === 'ok'
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
@@ -1466,6 +1463,8 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
 
               {sprintFeedback && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     sprintFeedback.kind === 'ok'
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'

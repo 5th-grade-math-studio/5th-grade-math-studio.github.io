@@ -17,6 +17,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { gcd } from '../../math/fractions.ts';
 import {
@@ -36,6 +37,7 @@ import {
   generateG4Unit2SprintProblem,
   getBenchmarkCompareFeedback,
   getFractionCompareFeedback,
+  getG4Unit2SprintKey,
   getSimplificationDivisors,
   type G4Unit2SprintProblem,
   type G4Unit2Tab,
@@ -327,12 +329,18 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
   const nextSprintProblem = useCallback(
     (overrideFilter?: G4Unit2Tab | 'all') => {
       const f = overrideFilter ?? sprintFilter;
-      setSprintProblem(generateG4Unit2SprintProblem(f === 'all' ? undefined : f));
+      setSprintProblem(
+        generateG4Unit2SprintProblem(
+          f === 'all' ? undefined : f,
+          Math.random,
+          getG4Unit2SprintKey(sprintProblem)
+        )
+      );
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
     },
-    [sprintFilter]
+    [sprintFilter, sprintProblem]
   );
 
   const handleSprintSubmitNumeric = useCallback(() => {
@@ -413,7 +421,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);

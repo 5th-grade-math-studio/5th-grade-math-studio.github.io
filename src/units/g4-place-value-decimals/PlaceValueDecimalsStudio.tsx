@@ -17,6 +17,7 @@ import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
   addTenthsAndHundredths,
@@ -31,6 +32,7 @@ import {
   formatWholeComma,
   G4_WHOLE_PLACES,
   generateG4Unit4SprintProblem,
+  getG4Unit4SprintKey,
   getHundredthsCompareFeedback,
   getTenthsHundredthsAddFeedback,
   getWholePlaceValueFeedback,
@@ -466,12 +468,18 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   // Sprint handlers
   const nextSprintProblem = useCallback(
     (filter: SprintFilter = sprintFilter) => {
-      setSprintProblem(generateG4Unit4SprintProblem(filter === 'mixed' ? undefined : filter));
+      setSprintProblem(
+        generateG4Unit4SprintProblem(
+          filter === 'mixed' ? undefined : filter,
+          Math.random,
+          getG4Unit4SprintKey(sprintProblem)
+        )
+      );
       setSprintInput('');
       setSprintFeedback(null);
       setSprintSolved(false);
     },
-    [sprintFilter]
+    [sprintFilter, sprintProblem]
   );
 
   const recordSprintOutcome = useCallback(
@@ -534,7 +542,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
       ) {
         recordSprintOutcome(
           false,
-          `Watch out! Change ${sprintProblem.tenthsNum}/10 into ${sprintProblem.tenthsNum * 10}/100 first, then add ${sprintProblem.hundredthsNum}/100 = ${sprintProblem.sumResult.fractionStr} (${expected})!`
+          `Watch out! Change ${sprintProblem.tenthsNum}/10 into ${sprintProblem.tenthsNum * 10}/100 first, then add ${sprintProblem.hundredthsNum}/100 and write the total as a decimal (0.xx).`
         );
       } else {
         recordSprintOutcome(
@@ -579,7 +587,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
@@ -1744,6 +1752,9 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                             value={guidedDecNumInput}
                             onFocus={() => setGuidedDecFocusField('num')}
                             onChange={(e) => setGuidedDecNumInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleGuidedDecAddCheck();
+                            }}
                             aria-label="Fraction numerator"
                             placeholder="num"
                             className="tabular-nums h-12 w-24 rounded-xl border-2 border-indigo-300 bg-white px-2 text-center text-lg font-black"
@@ -1755,6 +1766,9 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                             value={guidedDecDenInput}
                             onFocus={() => setGuidedDecFocusField('den')}
                             onChange={(e) => setGuidedDecDenInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleGuidedDecAddCheck();
+                            }}
                             aria-label="Fraction denominator"
                             placeholder="100"
                             className="tabular-nums h-12 w-24 rounded-xl border-2 border-indigo-300 bg-white px-2 text-center text-lg font-black"
@@ -1995,6 +2009,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                     min={0}
                     max={9}
                     value={tenthsNum}
+                    aria-label="Tenths numerator"
                     onChange={(e) => setTenthsNum(Number.parseInt(e.target.value, 10))}
                     className="w-full accent-indigo-600"
                   />
@@ -2010,6 +2025,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                     min={0}
                     max={99}
                     value={hundredthsNum}
+                    aria-label="Hundredths numerator"
                     onChange={(e) => setHundredthsNum(Number.parseInt(e.target.value, 10))}
                     className="w-full accent-indigo-600"
                   />

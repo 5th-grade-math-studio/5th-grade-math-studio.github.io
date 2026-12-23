@@ -63,17 +63,28 @@ describe('g3ScaledGraphs engine', () => {
     expect(getScaledGraphFeedback('7', readQ, 2)).toMatchObject({ ok: false, kind: 'unscaled-count' });
     expect(getScaledGraphFeedback('', readQ, 2)).toMatchObject({ ok: false, kind: 'invalid' });
     expect(getScaledGraphFeedback('abc', readQ, 2)).toMatchObject({ ok: false, kind: 'invalid' });
-    expect(getScaledGraphFeedback('20', readQ, 2)).toMatchObject({ ok: false, kind: 'wrong' });
+    const wrongRead = getScaledGraphFeedback('20', readQ, 2);
+    expect(wrongRead).toMatchObject({ ok: false, kind: 'wrong' });
+    expect(wrongRead.message).not.toMatch(/try again/i);
+    expect(wrongRead.message).toContain('×2');
 
     const cmpQ = buildGraphQuestion(pets, 'compare', 0, 3); // Dogs 14 - Birds 4 = 10 (add = 18, icons = 5)
     expect(getScaledGraphFeedback('10', cmpQ, 2)).toMatchObject({ ok: true, kind: 'correct' });
     expect(getScaledGraphFeedback('5', cmpQ, 2)).toMatchObject({ ok: false, kind: 'unscaled-count' });
     expect(getScaledGraphFeedback('18', cmpQ, 2)).toMatchObject({ ok: false, kind: 'wrong-op-add' });
+    const wrongCmp = getScaledGraphFeedback('99', cmpQ, 2);
+    expect(wrongCmp.message).not.toMatch(/try again/i);
+    expect(wrongCmp.message).toContain('×2');
+    expect(wrongCmp.message).toMatch(/subtract/i);
 
     const totalQ = buildGraphQuestion(pets, 'total', 0, 1); // Dogs 14 + Cats 10 = 24 (sub = 4, icons = 12)
     expect(getScaledGraphFeedback('24', totalQ, 2)).toMatchObject({ ok: true, kind: 'correct' });
     expect(getScaledGraphFeedback('12', totalQ, 2)).toMatchObject({ ok: false, kind: 'unscaled-count' });
     expect(getScaledGraphFeedback('4', totalQ, 2)).toMatchObject({ ok: false, kind: 'wrong-op-sub' });
+    const wrongTotal = getScaledGraphFeedback('99', totalQ, 2);
+    expect(wrongTotal.message).not.toMatch(/try again/i);
+    expect(wrongTotal.message).toContain('×2');
+    expect(wrongTotal.message).toMatch(/add/i);
   });
 
   it('builds 4 crisp demo steps with the final step revealing the answer', () => {
@@ -113,6 +124,13 @@ describe('g3ScaledGraphs engine', () => {
         item.dataset.scale
       );
       expect(check.ok).toBe(true);
+    }
+
+    let prevKey: string | undefined;
+    for (let i = 0; i < 12; i++) {
+      const item = generateScaledGraphSprintItem(() => 0.5, prevKey);
+      expect(item.key).not.toBe(prevKey);
+      prevKey = item.key;
     }
   });
 

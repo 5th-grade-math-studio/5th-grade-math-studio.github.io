@@ -115,6 +115,11 @@ describe('g3AddSub1000 addition engine', () => {
     const tensStep = sol.steps[1]; // 4 + 7 + 1 = 12 -> 2
     expect(getAddStepFeedback(tensStep, '1').kind).toBe('forgot-carry');
     expect(getAddStepFeedback(tensStep, '12').kind).toBe('concat-sum');
+    const wrongFb = getAddStepFeedback(tensStep, '9');
+    expect(wrongFb.ok).toBe(false);
+    expect(wrongFb.kind).toBe('wrong');
+    expect(wrongFb.message).not.toMatch(/try again/i);
+    expect(wrongFb.message).not.toContain(`= ${tensStep.rawSum}`);
     expect(getAddStepFeedback(tensStep, '2').ok).toBe(true);
 
     expect(getAddSprintFeedback(sol, '614').kind).toBe('forgot-carry');
@@ -204,6 +209,17 @@ describe('g3AddSub1000 sprint generator', () => {
     }
     const mixed = generateG3Unit3SprintProblem(undefined, () => 0.5);
     expect(['round', 'add', 'sub']).toContain(mixed.kind);
+  });
+
+  it('avoids consecutive sprint duplicates when prevKey is provided', () => {
+    for (const tab of ['rounding', 'addition', 'subtraction'] as const) {
+      let prevKey: string | undefined;
+      for (let i = 0; i < 12; i++) {
+        const p = generateG3Unit3SprintProblem(tab, () => 0.5, prevKey);
+        expect(p.key).not.toBe(prevKey);
+        prevKey = p.key;
+      }
+    }
   });
 });
 

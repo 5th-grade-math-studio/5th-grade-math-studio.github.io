@@ -521,11 +521,11 @@ export function getDistributiveFeedback(
   }
 
   if (guess === sol.leftArea || guess === sol.rightArea) {
-    const other = guess === sol.leftArea ? sol.rightArea : sol.leftArea;
+    const otherCols = guess === sol.leftArea ? sol.rightCols : sol.leftCols;
     return {
       ok: false,
       kind: 'single-part-trap',
-      message: `${guess} is only ONE part of the split rectangle! Remember to add the other part (${other}) to get the total area.`,
+      message: `${guess} is only ONE part of the split rectangle! Remember to also find (${sol.rows} × ${otherCols}) and add both parts together.`,
     };
   }
 
@@ -533,7 +533,7 @@ export function getDistributiveFeedback(
     return {
       ok: false,
       kind: 'perimeter-trap',
-      message: `${guess} is the perimeter around the outside edges! For area, add the two shaded inside parts: ${sol.leftArea} + ${sol.rightArea}.`,
+      message: `${guess} is the perimeter around the outside edges! For area, compute and add the two shaded inside parts: (${sol.rows} × ${sol.leftCols}) + (${sol.rows} × ${sol.rightCols}).`,
     };
   }
 
@@ -548,7 +548,7 @@ export function getDistributiveFeedback(
   return {
     ok: false,
     kind: 'wrong',
-    message: `Check both parts: (${sol.rows} × ${sol.leftCols} = ${sol.leftArea}) + (${sol.rows} × ${sol.rightCols} = ${sol.rightArea}).`,
+    message: `Check both parts: (${sol.rows} × ${sol.leftCols}) + (${sol.rows} × ${sol.rightCols}). Multiply each part first, then add them together.`,
   };
 }
 
@@ -622,6 +622,7 @@ export function getCompositeFeedback(
 export type G3Unit2SprintProblem =
   | {
       kind: 'tiling';
+      key: string;
       rows: number;
       cols: number;
       answer: number;
@@ -629,6 +630,7 @@ export type G3Unit2SprintProblem =
     }
   | {
       kind: 'distributive';
+      key: string;
       rows: number;
       cols: number;
       splitCol: number;
@@ -637,6 +639,7 @@ export type G3Unit2SprintProblem =
     }
   | {
       kind: 'composite';
+      key: string;
       outerRows: number;
       outerCols: number;
       cutRows: number;
@@ -650,57 +653,75 @@ export type G3Unit2SprintFilter = 'all' | G3Unit2Tab;
 
 export function generateG3Unit2SprintProblem(
   filter: G3Unit2SprintFilter = 'all',
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): G3Unit2SprintProblem {
   const randInt = (min: number, max: number) => Math.floor(rng() * (max - min + 1)) + min;
-  const kind: G3Unit2Tab =
-    filter === 'all'
-      ? (['tiling', 'distributive', 'composite'] as const)[randInt(0, 2)]
-      : filter;
 
-  if (kind === 'tiling') {
-    const rows = randInt(2, 9);
-    const cols = randInt(2, 9);
-    const sol = solveTilingArea(rows, cols);
-    return {
-      kind: 'tiling',
-      rows: sol.rows,
-      cols: sol.cols,
-      answer: sol.area,
-      prompt: `Find the area of a ${sol.rows} × ${sol.cols} rectangle in square units.`,
-    };
-  }
+  const buildOne = (bump: number): G3Unit2SprintProblem => {
+    const kind: G3Unit2Tab =
+      filter === 'all'
+        ? (['tiling', 'distributive', 'composite'] as const)[(randInt(0, 2) + bump) % 3]
+        : filter;
 
-  if (kind === 'distributive') {
-    const rows = randInt(3, 9);
-    const cols = randInt(4, 9);
-    const splitCol = randInt(2, cols - 1);
-    const sol = solveDistributiveArea(rows, cols, splitCol);
+    if (kind === 'tiling') {
+      const rows = randInt(2, 9);
+      const rawCols = randInt(2, 9);
+      const cols = bump === 0 ? rawCols : ((rawCols - 2 + bump) % 8) + 2;
+      const sol = solveTilingArea(rows, cols);
+      return {
+        kind: 'tiling',
+        key: `tiling-${sol.rows}x${sol.cols}`,
+        rows: sol.rows,
+        cols: sol.cols,
+        answer: sol.area,
+        prompt: `Find the area of a ${sol.rows} × ${sol.cols} rectangle in square units.`,
+      };
+    }
+
+    if (kind === 'distributive') {
+      const rows = randInt(3, 9);
+      const rawCols = randInt(4, 9);
+      const cols = bump === 0 ? rawCols : ((rawCols - 4 + bump) % 6) + 4;
+      const rawSplit = randInt(2, cols - 1);
+      const splitCol = bump === 0 ? rawSplit : ((rawSplit - 1 + bump) % (cols - 1)) + 1;
+      const sol = solveDistributiveArea(rows, cols, splitCol);
+      return {
+        kind: 'distributive',
+        key: `dist-${sol.rows}x${sol.cols}-${sol.splitCol}`,
+        rows: sol.rows,
+        cols: sol.cols,
+        splitCol: sol.splitCol,
+        answer: sol.totalArea,
+        prompt: `Use the split ${sol.rows} × (${sol.leftCols} + ${sol.rightCols}) to find the total area.`,
+      };
+    }
+
+    const outerRows = randInt(5, 9);
+    const rawOuterCols = randInt(5, 9);
+    const outerCols = bump === 0 ? rawOuterCols : ((rawOuterCols - 5 + bump) % 5) + 5;
+    const cutRows = randInt(1, outerRows - 2);
+    const cutCols = randInt(1, outerCols - 2);
+    const sol = solveCompositeLShape(outerRows, outerCols, cutRows, cutCols);
+    const cutMode: CompositeCutMode =
+      (randInt(0, 1) + bump) % 2 === 0 ? 'horizontal' : 'vertical';
+
     return {
-      kind: 'distributive',
-      rows: sol.rows,
-      cols: sol.cols,
-      splitCol: sol.splitCol,
+      kind: 'composite',
+      key: `comp-${sol.outerRows}x${sol.outerCols}-${sol.cutRows}x${sol.cutCols}-${cutMode}`,
+      outerRows: sol.outerRows,
+      outerCols: sol.outerCols,
+      cutRows: sol.cutRows,
+      cutCols: sol.cutCols,
+      cutMode,
       answer: sol.totalArea,
-      prompt: `Use the split ${sol.rows} × (${sol.leftCols} + ${sol.rightCols}) to find the total area.`,
+      prompt: 'Split the L-shaped figure into two rectangles and find the total area in square units.',
     };
-  }
-
-  const outerRows = randInt(5, 9);
-  const outerCols = randInt(5, 9);
-  const cutRows = randInt(1, outerRows - 2);
-  const cutCols = randInt(1, outerCols - 2);
-  const sol = solveCompositeLShape(outerRows, outerCols, cutRows, cutCols);
-  const cutMode: CompositeCutMode = randInt(0, 1) === 0 ? 'horizontal' : 'vertical';
-
-  return {
-    kind: 'composite',
-    outerRows: sol.outerRows,
-    outerCols: sol.outerCols,
-    cutRows: sol.cutRows,
-    cutCols: sol.cutCols,
-    cutMode,
-    answer: sol.totalArea,
-    prompt: 'Split the L-shaped figure into two rectangles and find the total area in square units.',
   };
+
+  let candidate = buildOne(0);
+  for (let attempt = 1; attempt <= 12 && prevKey !== undefined && candidate.key === prevKey; attempt += 1) {
+    candidate = buildOne(attempt > 8 ? attempt - 8 : 0);
+  }
+  return candidate;
 }

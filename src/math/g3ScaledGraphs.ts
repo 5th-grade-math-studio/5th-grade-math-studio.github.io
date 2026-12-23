@@ -283,10 +283,17 @@ export function getScaledGraphFeedback(
     };
   }
 
+  const guidance =
+    q.kind === 'compare'
+      ? `Find each highlighted category's value using ×${scale}, then subtract (don't add) the smaller scaled category count from the larger one.`
+      : q.kind === 'total'
+        ? `Find each highlighted category's value using ×${scale}, then add (don't subtract) the scaled category counts together.`
+        : `Count the symbols or grid steps for the highlighted category and multiply by ×${scale} (use add or subtract only when combining or comparing categories).`;
+
   return {
     ok: false,
     kind: 'wrong',
-    message: `Not quite (${parsed}). Check the scale key (×${scale}), recount the highlighted categories, and try again.`,
+    message: `Not quite (${parsed}). ${guidance}`,
   };
 }
 
@@ -453,78 +460,81 @@ export const CURATED_GRAPH_DEMOS: readonly CuratedGraphDemo[] = [
 ] as const;
 
 export interface ScaledGraphSprintItem {
+  key: string;
   dataset: ScaledGraphDataset;
   graphType: GraphViewMode;
   question: GraphQuestion;
 }
 
 export function generateScaledGraphSprintItem(
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): ScaledGraphSprintItem {
-  const datasetTemplate =
-    SCALED_GRAPH_DATASETS[Math.floor(rng() * SCALED_GRAPH_DATASETS.length) % SCALED_GRAPH_DATASETS.length];
-  const scale = GRAPH_SCALES[Math.floor(rng() * GRAPH_SCALES.length) % GRAPH_SCALES.length];
-  const graphType: GraphViewMode = rng() < 0.5 ? 'picture' : 'bar';
-  const kinds: readonly GraphQuestionKind[] = ['read', 'compare', 'total'];
-  const kind = kinds[Math.floor(rng() * kinds.length) % kinds.length];
+  const buildOne = (bump: number): ScaledGraphSprintItem => {
+    const templateIdx =
+      (Math.floor(rng() * SCALED_GRAPH_DATASETS.length) + bump) % SCALED_GRAPH_DATASETS.length;
+    const datasetTemplate = SCALED_GRAPH_DATASETS[templateIdx];
+    const scaleIdx = (Math.floor(rng() * GRAPH_SCALES.length) + bump) % GRAPH_SCALES.length;
+    const scale = GRAPH_SCALES[scaleIdx];
+    const graphType: GraphViewMode = rng() < 0.5 ? 'picture' : 'bar';
+    const kinds: readonly GraphQuestionKind[] = ['read', 'compare', 'total'];
+    const kind = kinds[(Math.floor(rng() * kinds.length) + bump) % kinds.length];
 
-  const categories = datasetTemplate.categories.map((cat) => ({
-    ...cat,
-    iconCount: Math.min(8, Math.max(1, Math.floor(rng() * 8) + 1)),
-  }));
+    const categories = datasetTemplate.categories.map((cat) => ({
+      ...cat,
+      iconCount: Math.min(8, Math.max(1, Math.floor(rng() * 8) + 1)),
+    }));
 
-  // Ensure at least two categories differ so compare questions are meaningful
-  if (categories.length >= 2 && categories.every((c) => c.iconCount === categories[0].iconCount)) {
-    categories[0].iconCount = categories[0].iconCount < 8 ? categories[0].iconCount + 1 : categories[0].iconCount - 1;
-  }
-
-  const dataset: ScaledGraphDataset = {
-    ...datasetTemplate,
-    scale,
-    categories,
-  };
-
-  const count = categories.length;
-  const catAIdx = Math.floor(rng() * count) % count;
-
-  if (kind === 'read') {
-    return {
-      dataset,
-      graphType,
-      question: buildGraphQuestion(dataset, 'read', catAIdx),
-    };
-  }
-
-  if (kind === 'compare') {
-    let catBIdx = Math.floor(rng() * count) % count;
-    if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
-    // Try to avoid a 0 difference when possible
-    if (categories[catAIdx].iconCount === categories[catBIdx].iconCount) {
-      const diffIdx = categories.findIndex((c) => c.iconCount !== categories[catAIdx].iconCount);
-      if (diffIdx >= 0) catBIdx = diffIdx;
+    // Ensure at least two categories differ so compare questions are meaningful
+    if (categories.length >= 2 && categories.every((c) => c.iconCount === categories[0].iconCount)) {
+      categories[0].iconCount = categories[0].iconCount < 8 ? categories[0].iconCount + 1 : categories[0].iconCount - 1;
     }
+
+    const dataset: ScaledGraphDataset = {
+      ...datasetTemplate,
+      scale,
+      categories,
+    };
+
+    const count = categories.length;
+    const catAIdx = Math.floor(rng() * count) % count;
+
+    let question: GraphQuestion;
+    if (kind === 'read') {
+      question = buildGraphQuestion(dataset, 'read', catAIdx);
+    } else if (kind === 'compare') {
+      let catBIdx = Math.floor(rng() * count) % count;
+      if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
+      // Try to avoid a 0 difference when possible
+      if (categories[catAIdx].iconCount === categories[catBIdx].iconCount) {
+        const diffIdx = categories.findIndex((c) => c.iconCount !== categories[catAIdx].iconCount);
+        if (diffIdx >= 0) catBIdx = diffIdx;
+      }
+      question = buildGraphQuestion(dataset, 'compare', catAIdx, catBIdx);
+    } else {
+      // total: mix 2-category totals and full-graph totals
+      const useTwoCats = rng() < 0.7;
+      if (useTwoCats) {
+        let catBIdx = Math.floor(rng() * count) % count;
+        if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
+        question = buildGraphQuestion(dataset, 'total', catAIdx, catBIdx);
+      } else {
+        question = buildGraphQuestion(dataset, 'total', catAIdx);
+      }
+    }
+
+    const key = `${dataset.id}-${scale}-${graphType}-${question.kind}-${question.targetIds.join(',')}-${question.answer}`;
     return {
+      key,
       dataset,
       graphType,
-      question: buildGraphQuestion(dataset, 'compare', catAIdx, catBIdx),
+      question,
     };
-  }
-
-  // total: mix 2-category totals and full-graph totals
-  const useTwoCats = rng() < 0.7;
-  if (useTwoCats) {
-    let catBIdx = Math.floor(rng() * count) % count;
-    if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
-    return {
-      dataset,
-      graphType,
-      question: buildGraphQuestion(dataset, 'total', catAIdx, catBIdx),
-    };
-  }
-
-  return {
-    dataset,
-    graphType,
-    question: buildGraphQuestion(dataset, 'total', catAIdx),
   };
+
+  let candidate = buildOne(0);
+  for (let attempt = 1; attempt <= 12 && prevKey !== undefined && candidate.key === prevKey; attempt += 1) {
+    candidate = buildOne(attempt > 8 ? attempt - 8 : 0);
+  }
+  return candidate;
 }

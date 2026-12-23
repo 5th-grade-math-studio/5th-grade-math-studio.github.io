@@ -725,10 +725,19 @@ export function getTenthsHundredthsAddFeedback(
   guessDenRaw?: string
 ): DiagnosticFeedback {
   const expectedTotal = tenthsNum * 10 + hundredthsNum;
-  const gNum = Number.parseInt(guessNumRaw.trim(), 10);
-  const gDen = guessDenRaw !== undefined && guessDenRaw.trim() !== '' ? Number.parseInt(guessDenRaw.trim(), 10) : 100;
+  const numTrimmed = guessNumRaw.trim();
+  const denTrimmed = guessDenRaw !== undefined ? guessDenRaw.trim() : '';
+  if (!/^\d+$/.test(numTrimmed) || (denTrimmed !== '' && !/^\d+$/.test(denTrimmed))) {
+    return {
+      ok: false,
+      kind: 'invalid',
+      message: 'Enter whole numbers for the numerator and denominator.',
+    };
+  }
+  const gNum = Number.parseInt(numTrimmed, 10);
+  const gDen = denTrimmed !== '' ? Number.parseInt(denTrimmed, 10) : 100;
 
-  if (!Number.isInteger(gNum) || gNum < 0 || !Number.isInteger(gDen) || gDen <= 0) {
+  if (!Number.isSafeInteger(gNum) || gNum < 0 || !Number.isSafeInteger(gDen) || gDen <= 0) {
     return {
       ok: false,
       kind: 'invalid',
@@ -749,7 +758,7 @@ export function getTenthsHundredthsAddFeedback(
     return {
       ok: false,
       kind: 'numerator-denom-trap',
-      message: `Watch out! You added ${tenthsNum} + ${hundredthsNum} = ${gNum} before making the denominators match. First change ${tenthsNum}/10 into ${tenthsNum * 10}/100, then add ${tenthsNum * 10}/100 + ${hundredthsNum}/100 = ${expectedTotal}/100 (${formatHundredths(expectedTotal, true)})!`,
+      message: `Watch out! You added ${tenthsNum} + ${hundredthsNum} = ${gNum} before making the denominators match. First change ${tenthsNum}/10 into ${tenthsNum * 10}/100, then add ${hundredthsNum}/100.`,
     };
   }
 
@@ -757,7 +766,7 @@ export function getTenthsHundredthsAddFeedback(
     return {
       ok: false,
       kind: 'numerator-denom-trap',
-      message: `Never add denominators (10 + 100 ≠ 110)! First change ${tenthsNum}/10 into ${tenthsNum * 10}/100, then add ${tenthsNum * 10}/100 + ${hundredthsNum}/100 = ${expectedTotal}/100.`,
+      message: `Never add denominators (10 + 100 ≠ 110)! First change ${tenthsNum}/10 into ${tenthsNum * 10}/100, then add ${hundredthsNum}/100.`,
     };
   }
 
@@ -772,7 +781,7 @@ export function getTenthsHundredthsAddFeedback(
   return {
     ok: false,
     kind: 'wrong',
-    message: `Count the squares: ${tenthsNum}/10 fills ${tenthsNum * 10} hundredth squares, plus ${hundredthsNum} more squares = ${expectedTotal}/100.`,
+    message: `Count the squares: ${tenthsNum}/10 fills ${tenthsNum * 10} hundredth squares, plus ${hundredthsNum} more squares. Find the total hundredths out of 100.`,
   };
 }
 
@@ -1064,9 +1073,32 @@ const SPRINT_TENTHS_HUNDREDTHS: Array<[number, number]> = [
   [8, 12],
 ];
 
-export function generateG4Unit4SprintProblem(
-  tab?: G4Unit4Tab,
-  rng: () => number = Math.random
+export function getG4Unit4SprintKey(p: G4Unit4SprintProblem): string {
+  switch (p.kind) {
+    case 'whole-build':
+      return `wb-${p.targetValue}`;
+    case 'whole-compare': {
+      const lo = Math.min(p.a, p.b);
+      const hi = Math.max(p.a, p.b);
+      return `wc-${lo}-${hi}`;
+    }
+    case 'whole-times-ten':
+      return `wt-${p.base}-${p.op}`;
+    case 'round-whole':
+      return `rw-${p.value}-${p.roundTo}`;
+    case 'tenths-hundredths-add':
+      return `th-${p.tenthsNum}-${p.hundredthsNum}`;
+    case 'decimal-compare': {
+      const lo = Math.min(p.cmpResult.aScaled, p.cmpResult.bScaled);
+      const hi = Math.max(p.cmpResult.aScaled, p.cmpResult.bScaled);
+      return `dc-${lo}-${hi}`;
+    }
+  }
+}
+
+function generateG4Unit4SprintCandidate(
+  tab: G4Unit4Tab | undefined,
+  rng: () => number
 ): G4Unit4SprintProblem {
   const chosenTab: G4Unit4Tab = tab ?? pick(['place-value', 'round-whole', 'decimals'] as const, rng);
   const idSuffix = Math.floor(rng() * 1_000_000).toString(36);
@@ -1167,4 +1199,26 @@ export function generateG4Unit4SprintProblem(
     cmpResult: cmp,
     explanation: cmp.explanation,
   };
+}
+
+export function generateG4Unit4SprintProblem(
+  tab?: G4Unit4Tab,
+  rng: () => number = Math.random,
+  prevKey?: string
+): G4Unit4SprintProblem {
+  let candidate = generateG4Unit4SprintCandidate(tab, rng);
+  if (!prevKey) return candidate;
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const key = getG4Unit4SprintKey(candidate);
+    if (
+      candidate.id !== prevKey &&
+      key !== prevKey &&
+      !prevKey.startsWith(`${key}-`)
+    ) {
+      return candidate;
+    }
+    candidate = generateG4Unit4SprintCandidate(tab, rng);
+  }
+  return candidate;
 }

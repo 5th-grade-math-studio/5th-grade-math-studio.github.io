@@ -20,6 +20,7 @@ import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildDecimalsDivideWorksheet } from './worksheet.ts';
 import {
@@ -194,7 +195,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   useEffect(() => {
     if (mode !== 'demo') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setDemoPlaying(false);
@@ -437,7 +438,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 playSound('click');
                 applyProblem(p.dividend, p.divisor);
               }}
-              className={`tabular-nums min-h-[38px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
+              className={`tabular-nums min-h-[44px] shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${
                 active
                   ? 'border-teal-700 bg-teal-700 text-white'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -476,7 +477,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
           <button
             type="button"
             onClick={() => applyProblem(draftA, draftB)}
-            className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+            className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
           >
             Load
           </button>
@@ -489,7 +490,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               const next = generateDecimalDivisionProblem({ kind: 'mixed', prevKey: `${dividendStr}|${divisorStr}` });
               applyProblem(next.dividend, next.divisor);
             }}
-            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold"
           >
             <Dices className="h-3.5 w-3.5 text-indigo-600" />
             Random
@@ -497,7 +498,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
           <button
             type="button"
             onClick={() => setShowMultiples((v) => !v)}
-            className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
+            className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
               showMultiples ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
             }`}
           >
@@ -507,7 +508,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
       </div>
 
       {draftErr && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+        <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
           {draftErr}
         </div>
       )}
@@ -569,7 +570,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               <button
                 type="button"
                 onClick={() => setExploreVis(allShownVis)}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900"
               >
                 <Eye className="h-3.5 w-3.5" />
                 Reveal All
@@ -577,7 +578,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               <button
                 type="button"
                 onClick={() => resetProgress(solution)}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold"
               >
                 <EyeOff className="h-3.5 w-3.5" />
                 Hide All
@@ -586,7 +587,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 <button
                   type="button"
                   onClick={() => setShowShareGrid((v) => !v)}
-                  className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     showShareGrid ? 'border-teal-400 bg-teal-50 text-teal-900' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
@@ -650,7 +651,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                     setDemoPlaying(false);
                     setDemoStepIdx((p) => Math.max(0, p - 1));
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Previous
@@ -663,7 +664,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                     setDemoStepIdx((p) => Math.min(solution.steps.length, p + 1));
                     playSound('step');
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -674,7 +675,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                     if (demoStepIdx >= solution.steps.length) setDemoStepIdx(0);
                     setDemoPlaying((p) => !p);
                   }}
-                  className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
@@ -687,7 +688,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                     setDemoPlaying(false);
                     setDemoStepIdx(0);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -700,7 +701,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                       key={s}
                       type="button"
                       onClick={() => setDemoSpeed(s)}
-                      className={`rounded-md px-2 py-0.5 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>
@@ -845,6 +846,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                               onChange={(e) => setGuidedInput(e.target.value.replace(/[^\d]/g, ''))}
                               onKeyDown={(e) => e.key === 'Enter' && handleGuidedCheck()}
                               placeholder="?"
+                              aria-label={activeGuidedStep.promptTitle}
                               className="tabular-nums h-11 w-20 rounded-xl border-2 border-teal-600 bg-white text-center text-lg font-black"
                             />
                             <button
@@ -873,6 +875,8 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
                     {guidedFeedback && (
                       <div
+                        role="status"
+                        aria-live="polite"
                         className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                           guidedFeedback.kind === 'error'
                             ? 'border-rose-300 bg-rose-50 text-rose-900'
@@ -980,7 +984,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                       setSprintKind(item.id);
                       nextSprintProblem(item.id);
                     }}
-                    className={`min-h-[38px] rounded-lg px-2.5 py-1 ${
+                    className={`min-h-[44px] rounded-lg px-2.5 py-1 ${
                       sprintKind === item.id ? 'bg-white text-[var(--ink)] shadow-xs' : 'text-[var(--ink-soft)]'
                     }`}
                   >
@@ -992,7 +996,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 <button
                   type="button"
                   onClick={() => setSprintPeek((v) => !v)}
-                  className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
                     sprintPeek ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
@@ -1001,7 +1005,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 <button
                   type="button"
                   onClick={() => nextSprintProblem()}
-                  className="min-h-[38px] rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                  className="min-h-[44px] rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-extrabold text-white"
                 >
                   New Problem
                 </button>
@@ -1031,6 +1035,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                       onChange={(e) => setSprintInput(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSprintCheck()}
                       placeholder="Quotient"
+                      aria-label="Decimal quotient answer"
                       autoFocus
                       className="tabular-nums h-12 w-32 rounded-xl border-2 border-teal-600 bg-white text-center text-xl font-black"
                     />
@@ -1062,6 +1067,8 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
                 {sprintStatus && (
                   <div
+                    role="status"
+                    aria-live="polite"
                     className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
                       sprintStatus.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
@@ -1078,7 +1085,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                         <button
                           type="button"
                           onClick={() => nextSprintProblem()}
-                          className="min-h-[38px] rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
+                          className="min-h-[44px] rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-extrabold text-white"
                         >
                           Next Problem →
                         </button>

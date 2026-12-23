@@ -111,4 +111,37 @@ describe('wordProblems generator', () => {
     expect(rem.scenario).toContain('meters of craft ribbon');
     expect(rem.scenario).toContain('fraction of a meter');
   });
+
+  it('pluralizes unit words accurately for 1 and keeps cluePhrases matching verbatim', () => {
+    const singularSpecs: WordProblemSpec[] = [
+      { kind: 'fractions-ops', sub: 'scaling', startValue: '1', factorLabel: '3/4' },
+      { kind: 'fractions-ops', sub: 'unit-div', divKind: 'whole-by-unit', whole: 1, unitDen: 4 },
+      { kind: 'powers-of-ten', sub: 'exponents', input: '1', op: 'div', exp: 2, powerSymbol: '10²' },
+      { kind: 'decimals-add-sub', op: 'add', a: '1', b: '2.4' },
+      { kind: 'decimals-add-sub', op: 'sub', a: '1', b: '0.4' },
+      { kind: 'decimals-multiply', a: '1', b: '0.6' },
+      { kind: 'decimals-divide', dividend: '1', divisor: '0.25' },
+      { kind: 'decimals-divide', dividend: '1', divisor: '4' },
+    ];
+    for (const spec of singularSpecs) {
+      const res = buildWordProblem(spec);
+      expect(res.scenario).not.toMatch(/\b1 (miles|cups|grams|kilometers|liters|meters)\b/);
+      for (const phrase of res.cluePhrases) {
+        expect(res.scenario).toContain(phrase);
+      }
+    }
+  });
+
+  it('differentiates decimals-divide whole vs decimal divisor without repeating ribbon and scales sub container', () => {
+    const decWhole = buildWordProblem({ kind: 'decimals-divide', dividend: '4.8', divisor: '4' });
+    const decDec = buildWordProblem({ kind: 'decimals-divide', dividend: '3.75', divisor: '0.25' });
+    expect(decWhole.scenario.toLowerCase()).not.toContain('ribbon');
+    expect(decDec.scenario.toLowerCase()).not.toContain('ribbon');
+    expect(decWhole.scenario).not.toEqual(decDec.scenario);
+
+    const smallSub = buildWordProblem({ kind: 'decimals-add-sub', op: 'sub', a: '2.5', b: '0.8' });
+    expect(smallSub.scenario).toContain('water bottle');
+    const largeSub = buildWordProblem({ kind: 'decimals-add-sub', op: 'sub', a: '5.2', b: '1.75' });
+    expect(largeSub.scenario).toContain('water jug');
+  });
 });

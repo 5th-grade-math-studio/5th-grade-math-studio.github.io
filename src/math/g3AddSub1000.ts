@@ -149,6 +149,7 @@ export type G3Unit3SprintProblem =
   | {
       kind: 'round';
       id: string;
+      key: string;
       tab: 'rounding';
       value: number;
       nearest: RoundTarget;
@@ -160,6 +161,7 @@ export type G3Unit3SprintProblem =
   | {
       kind: 'add';
       id: string;
+      key: string;
       tab: 'addition';
       a: number;
       b: number;
@@ -171,6 +173,7 @@ export type G3Unit3SprintProblem =
   | {
       kind: 'sub';
       id: string;
+      key: string;
       tab: 'subtraction';
       a: number;
       b: number;
@@ -708,7 +711,7 @@ export function getAddStepFeedback(step: AddStep, guessRaw: string): DiagnosticF
   return {
     ok: false,
     kind: 'wrong',
-    message: `Try again: add ${step.digitA} + ${step.digitB}${step.carryIn > 0 ? ` + ${step.carryIn} carried` : ''} = ${step.rawSum}.`,
+    message: `Not quite — add the ${step.placeLabel} column (${step.digitA} + ${step.digitB}${step.carryIn > 0 ? ` + ${step.carryIn} carried` : ''}) and enter the ones digit of that sum.`,
   };
 }
 
@@ -942,17 +945,26 @@ const SPRINT_SUB_POOL: Array<[number, number]> = [
 
 export function generateG3Unit3SprintProblem(
   filter?: G3Unit3Tab,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): G3Unit3SprintProblem {
   const chosenTab: G3Unit3Tab = filter ?? pick(['rounding', 'addition', 'subtraction'] as const, rng);
   const idSuffix = Math.floor(rng() * 1_000_000).toString(36);
+  const matchesPrev = (candidateKey: string) =>
+    prevKey !== undefined && (prevKey === candidateKey || prevKey.startsWith(`${candidateKey}-`));
 
   if (chosenTab === 'rounding') {
-    const item = pick(SPRINT_ROUND_POOL, rng);
+    const filtered = SPRINT_ROUND_POOL.filter(
+      (item) => !matchesPrev(`rnd-${item.value}-${item.nearest}`)
+    );
+    const pool = filtered.length > 0 ? filtered : SPRINT_ROUND_POOL;
+    const item = pick(pool, rng);
+    const key = `rnd-${item.value}-${item.nearest}`;
     const res = roundWithin1000(item.value, item.nearest);
     return {
       kind: 'round',
-      id: `rnd-${item.value}-${item.nearest}-${idSuffix}`,
+      id: `${key}-${idSuffix}`,
+      key,
       tab: 'rounding',
       value: item.value,
       nearest: item.nearest,
@@ -964,11 +976,15 @@ export function generateG3Unit3SprintProblem(
   }
 
   if (chosenTab === 'addition') {
-    const [a, b] = pick(SPRINT_ADD_POOL, rng);
+    const filtered = SPRINT_ADD_POOL.filter(([a, b]) => !matchesPrev(`add-${a}-${b}`));
+    const pool = filtered.length > 0 ? filtered : SPRINT_ADD_POOL;
+    const [a, b] = pick(pool, rng);
+    const key = `add-${a}-${b}`;
     const sol = solveAddWithin1000(a, b);
     return {
       kind: 'add',
-      id: `add-${a}-${b}-${idSuffix}`,
+      id: `${key}-${idSuffix}`,
+      key,
       tab: 'addition',
       a,
       b,
@@ -979,11 +995,15 @@ export function generateG3Unit3SprintProblem(
     };
   }
 
-  const [a, b] = pick(SPRINT_SUB_POOL, rng);
+  const filtered = SPRINT_SUB_POOL.filter(([a, b]) => !matchesPrev(`sub-${a}-${b}`));
+  const pool = filtered.length > 0 ? filtered : SPRINT_SUB_POOL;
+  const [a, b] = pick(pool, rng);
+  const key = `sub-${a}-${b}`;
   const sol = solveSubtractWithin1000(a, b);
   return {
     kind: 'sub',
-    id: `sub-${a}-${b}-${idSuffix}`,
+    id: `${key}-${idSuffix}`,
+    key,
     tab: 'subtraction',
     a,
     b,

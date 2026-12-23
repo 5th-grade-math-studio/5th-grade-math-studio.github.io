@@ -45,7 +45,7 @@ export function AnalogClockSvg({
       <svg
         viewBox="-8 -8 236 236"
         className="h-48 w-48 shrink-0 sm:h-52 sm:w-52"
-        role="img"
+        role={interactive && onSelectMinuteTick ? 'group' : 'img'}
         aria-label={hideDigitalBadge ? 'Analog clock' : `Analog clock showing ${formatTime(h, m)}`}
       >
         {/* Outer bezel */}
@@ -102,7 +102,17 @@ export function AnalogClockSvg({
               <g key={idx}>
                 {interactive && onSelectMinuteTick ? (
                   <g
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Set minutes to :${String(minVal).padStart(2, '0')}`}
+                    aria-pressed={isSelected}
                     onClick={() => onSelectMinuteTick(minVal)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectMinuteTick(minVal);
+                      }
+                    }}
                     className="cursor-pointer"
                   >
                     <circle
@@ -260,7 +270,7 @@ export function ElapsedTimeLineSvg({
       <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
         <svg
           viewBox="0 0 640 190"
-          className="h-44 w-[580px] shrink-0 sm:w-full sm:max-w-[640px]"
+          className="h-auto w-full max-w-[640px]"
           role="img"
           aria-label={`Elapsed time number line from ${formatTime(start.hour, start.minute)} to ${
             hideEndTime ? 'unknown end time' : formatTime(end.hour, end.minute)

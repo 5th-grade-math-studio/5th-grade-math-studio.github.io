@@ -649,7 +649,11 @@ export function getDivisionStepFeedback(step: G4DivStep, userValue: number): str
     return `Check ${step.workingValue} − ${step.product} carefully.`;
   }
 
-  return 'Double-check your step and try again.';
+  if (step.phase === 'bringUp') {
+    return `In the ${step.placeLabel} box, carry the leftover ${step.remainder} from ${step.workingValue} ÷ ${step.divisor} into the ${step.targetPlaceLabel ?? 'next'} box.`;
+  }
+
+  return `Check the ${step.placeLabel} box for the ${step.phase} step using ${step.workingValue} and divisor ${step.divisor}.`;
 }
 
 /**
@@ -779,9 +783,15 @@ export function generateDivide1dProblem(
       : { dividend: 847, divisor: 4 };
 }
 
-export function generateG4Unit6SprintProblem(
-  tab?: G4Unit6Tab,
-  rng: () => number = Math.random
+export function getG4Unit6SprintKey(p: G4Unit6SprintProblem): string {
+  if (p.kind === 'divide-1d') return `div-${p.dividend}-${p.divisor}`;
+  if (p.kind === 'multiply-1d') return `m1-${p.a}-${p.b}`;
+  return `m2-${p.a}-${p.b}`;
+}
+
+function generateG4Unit6SprintCandidate(
+  tab: G4Unit6Tab | undefined,
+  rng: () => number
 ): G4Unit6SprintProblem {
   const chosenTab: G4Unit6Tab =
     tab ?? (['multiply-1d', 'multiply-2d', 'divide-1d'][pickRandomInt(0, 2, rng)] as G4Unit6Tab);
@@ -816,4 +826,21 @@ export function generateG4Unit6SprintProblem(
     prompt: `Divide: ${formatInt(dividend)} ÷ ${divisor}`,
     solution: solveDivide1d(dividend, divisor),
   };
+}
+
+export function generateG4Unit6SprintProblem(
+  tab?: G4Unit6Tab,
+  rng: () => number = Math.random,
+  prevKey?: string
+): G4Unit6SprintProblem {
+  let candidate = generateG4Unit6SprintCandidate(tab, rng);
+  if (!prevKey) return candidate;
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (getG4Unit6SprintKey(candidate) !== prevKey) {
+      return candidate;
+    }
+    candidate = generateG4Unit6SprintCandidate(tab, rng);
+  }
+  return candidate;
 }

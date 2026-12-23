@@ -530,20 +530,18 @@ export function checkEquivalenceAttempt(
   }
 
   if (baseNum % baseDen === 0 && guessDen === 1 && guessNum !== baseNum / baseDen) {
-    const whole = baseNum / baseDen;
     return {
       ok: false,
       kind: 'wrong-whole',
-      message: `${baseNum}/${baseDen} equals ${whole} whole${whole === 1 ? '' : 's'}, so as a fraction over 1 it is ${whole}/1.`,
+      message: `How many groups of ${baseDen}/${baseDen} (1 whole) are in ${baseNum}/${baseDen}? Divide ${baseNum} ÷ ${baseDen} and write that whole number over 1.`,
     };
   }
 
   if (baseDen === 1 && guessDen > 1) {
-    const expectedNum = baseNum * guessDen;
     return {
       ok: false,
       kind: 'wrong-whole',
-      message: `Each whole has ${guessDen} equal parts (${guessDen}/${guessDen}), so ${baseNum} whole${baseNum === 1 ? '' : 's'} need ${baseNum} × ${guessDen} = ${expectedNum} parts (${expectedNum}/${guessDen}).`,
+      message: `Each whole has ${guessDen} equal parts (${guessDen}/${guessDen}). Multiply the numerator (${baseNum}) by the same scale factor (${guessDen}) as the denominator to count all 1/${guessDen} parts.`,
     };
   }
 
@@ -585,11 +583,18 @@ export function checkG3CompareAttempt(
     };
   }
 
+  const wrongMsg =
+    summary.strategy === 'same-den'
+      ? `Not quite. Both fractions have denominator ${a.den} (same-size pieces of 1/${a.den}). Compare their numerators (${a.num} vs. ${b.num}) and position on the number line.`
+      : summary.strategy === 'same-num'
+        ? `Not quite. Both fractions have ${a.num} ${a.num === 1 ? 'piece' : 'pieces'}, so compare piece size (1/${a.den} vs. 1/${b.den}) and where each lands on the number line.`
+        : `Not quite. Compare how much of the whole each fraction covers, or check whether ${a.num}/${a.den} and ${b.num}/${b.den} land at the same position on the number line.`;
+
   return {
     ok: false,
     kind: 'wrong',
     actualSymbol: summary.symbol,
-    message: `Not quite. ${summary.explanation}`,
+    message: wrongMsg,
   };
 }
 
@@ -597,6 +602,7 @@ export type G3Unit5SprintProblem =
   | {
       kind: 'number-line';
       id: string;
+      key: string;
       tab: 'number-line';
       num: number;
       den: number;
@@ -607,6 +613,7 @@ export type G3Unit5SprintProblem =
   | {
       kind: 'equivalence';
       id: string;
+      key: string;
       tab: 'equivalence';
       baseNum: number;
       baseDen: number;
@@ -620,6 +627,7 @@ export type G3Unit5SprintProblem =
   | {
       kind: 'compare';
       id: string;
+      key: string;
       tab: 'compare';
       a: Fraction;
       b: Fraction;
@@ -682,16 +690,25 @@ const SPRINT_COMPARE_POOL: Array<{ a: Fraction; b: Fraction }> = [
 
 export function generateG3Unit5SprintProblem(
   filter?: G3Unit5Tab,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  prevKey?: string
 ): G3Unit5SprintProblem {
   const tabs: G3Unit5Tab[] = ['number-line', 'equivalence', 'compare'];
   const chosenTab = filter ?? tabs[Math.floor(rng() * tabs.length)];
+  const matchesPrev = (candidateKey: string) =>
+    prevKey !== undefined && (prevKey === candidateKey || prevKey.startsWith(`${candidateKey}-`));
 
   if (chosenTab === 'number-line') {
-    const item = SPRINT_NL_POOL[Math.floor(rng() * SPRINT_NL_POOL.length)];
+    const filtered = SPRINT_NL_POOL.filter(
+      (item) => !matchesPrev(`nl-${item.num}-${item.den}-${item.maxWhole}`)
+    );
+    const pool = filtered.length > 0 ? filtered : SPRINT_NL_POOL;
+    const item = pool[Math.floor(rng() * pool.length) % pool.length];
+    const key = `nl-${item.num}-${item.den}-${item.maxWhole}`;
     return {
       kind: 'number-line',
-      id: `nl-${item.num}-${item.den}-${item.maxWhole}-${Math.floor(rng() * 10000)}`,
+      id: `${key}-${Math.floor(rng() * 10000)}`,
+      key,
       tab: 'number-line',
       num: item.num,
       den: item.den,
@@ -702,11 +719,17 @@ export function generateG3Unit5SprintProblem(
   }
 
   if (chosenTab === 'equivalence') {
-    const item = SPRINT_EQUIV_POOL[Math.floor(rng() * SPRINT_EQUIV_POOL.length)];
+    const filtered = SPRINT_EQUIV_POOL.filter(
+      (item) => !matchesPrev(`eq-${item.baseNum}-${item.baseDen}-${item.targetDen}`)
+    );
+    const pool = filtered.length > 0 ? filtered : SPRINT_EQUIV_POOL;
+    const item = pool[Math.floor(rng() * pool.length) % pool.length];
+    const key = `eq-${item.baseNum}-${item.baseDen}-${item.targetDen}`;
     const baseText = item.baseDen === 1 ? `${item.baseNum}` : `${item.baseNum}/${item.baseDen}`;
     return {
       kind: 'equivalence',
-      id: `eq-${item.baseNum}-${item.baseDen}-${item.targetDen}-${Math.floor(rng() * 10000)}`,
+      id: `${key}-${Math.floor(rng() * 10000)}`,
+      key,
       tab: 'equivalence',
       baseNum: item.baseNum,
       baseDen: item.baseDen,
@@ -721,11 +744,17 @@ export function generateG3Unit5SprintProblem(
     };
   }
 
-  const item = SPRINT_COMPARE_POOL[Math.floor(rng() * SPRINT_COMPARE_POOL.length)];
+  const filtered = SPRINT_COMPARE_POOL.filter(
+    (item) => !matchesPrev(`cmp-${item.a.num}-${item.a.den}-${item.b.num}-${item.b.den}`)
+  );
+  const pool = filtered.length > 0 ? filtered : SPRINT_COMPARE_POOL;
+  const item = pool[Math.floor(rng() * pool.length) % pool.length];
+  const key = `cmp-${item.a.num}-${item.a.den}-${item.b.num}-${item.b.den}`;
   const symbol = compareFractions(item.a, item.b);
   return {
     kind: 'compare',
-    id: `cmp-${item.a.num}-${item.a.den}-${item.b.num}-${item.b.den}-${Math.floor(rng() * 10000)}`,
+    id: `${key}-${Math.floor(rng() * 10000)}`,
+    key,
     tab: 'compare',
     a: item.a,
     b: item.b,

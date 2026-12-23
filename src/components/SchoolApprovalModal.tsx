@@ -142,6 +142,14 @@ export function SchoolApprovalModal({
   const [standardsGrade, setStandardsGrade] = useState<GradeId>(initialGrade);
   const [printingItSheet, setPrintingItSheet] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -150,17 +158,68 @@ export function SchoolApprovalModal({
 
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.documentElement.classList.add('modal-open');
     contentRef.current?.scrollTo({ top: 0 });
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+
+    const focusTarget = closeButtonRef.current ?? dialogRef.current;
+    if (focusTarget) {
+      focusTarget.focus();
+    }
+
+    const getFocusableElements = (): HTMLElement[] => {
+      const dialog = dialogRef.current;
+      if (!dialog) return [];
+      const candidates = dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      return Array.from(candidates).filter(
+        (el) => el.offsetParent !== null || el === document.activeElement
+      );
     };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusables = getFocusableElements();
+      if (focusables.length === 0) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+
+      if (e.shiftKey) {
+        if (active === first || !dialog.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialog.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
     return () => {
       document.documentElement.classList.remove('modal-open');
       window.removeEventListener('keydown', onKeyDown);
+      const opener = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (opener && opener.isConnected) {
+        opener.focus();
+      }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -184,11 +243,13 @@ export function SchoolApprovalModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="approval-modal-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-[var(--border-warm)] bg-[#fffdf9] shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl"
+        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-[var(--border-warm)] bg-[#fffdf9] shadow-2xl focus:outline-none sm:max-h-[88dvh] sm:rounded-3xl"
       >
         {/* Header */}
         <div className="shrink-0 border-b border-[var(--border-warm)] bg-white px-4 py-3 sm:px-6 sm:py-4">
@@ -209,6 +270,7 @@ export function SchoolApprovalModal({
                 <span className="sm:hidden">Print</span>
               </button>
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Close Teachers and School IT dialog"

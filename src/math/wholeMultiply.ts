@@ -135,7 +135,7 @@ export function getWholeMultiplyFeedback(
 ): string {
   if (!Number.isFinite(userVal)) return 'Enter a whole number.';
   if (isTensRow && userVal * 10 === expected) {
-    return `Watch the zero placeholder! Because you're multiplying by TENS, place a 0 in the ones spot first (${expected.toLocaleString('en-US')}, not ${userVal.toLocaleString('en-US')}).`;
+    return `Watch the zero placeholder! Because you're multiplying by TENS, place a 0 in the ones spot first (not ${userVal.toLocaleString('en-US')}).`;
   }
   if (userVal * 10 === expected || userVal === expected * 10) {
     return `Close! Check the number of trailing zeros carefully.`;

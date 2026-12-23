@@ -31,7 +31,7 @@ export function ShapeSymmetrySvg({
       <svg
         viewBox="0 0 240 180"
         className="h-auto w-full max-w-[340px]"
-        role="img"
+        role={onSelectFoldLine ? 'group' : 'img'}
         aria-label={`${shape.name} geometry and symmetry canvas`}
       >
         {/* Subtle notebook grid backdrop inside shape stage */}

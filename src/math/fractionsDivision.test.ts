@@ -34,9 +34,15 @@ describe('fractionsDivision engine', () => {
     expect(m2.mixedLabel).toBe('3/4');
   });
 
-  it('catches flipped fraction and multiplying denominator mistakes', () => {
+  it('catches flipped fraction and multiplying denominator mistakes without spoiling answer', () => {
     const fs = solveFairShare(3, 4);
-    expect(getFairShareFeedback(fs, { num: 4, den: 3 })).toContain('flipped');
+    const flippedFb = getFairShareFeedback(fs, { num: 4, den: 3 });
+    expect(flippedFb).toContain('flipped');
+    expect(flippedFb).not.toContain('3/4');
+
+    const otherFb = getFairShareFeedback(fs, { num: 1, den: 4 });
+    expect(otherFb).toContain('dividend');
+    expect(otherFb).not.toContain('3/4');
 
     const wf = solveWholeTimesFraction(3, 2, 5);
     expect(getWholeTimesFractionFeedback(wf, { num: 6, den: 15 })).toContain('NUMERATOR');

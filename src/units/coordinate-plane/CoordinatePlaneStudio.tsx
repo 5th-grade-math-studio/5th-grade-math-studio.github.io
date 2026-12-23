@@ -7,6 +7,7 @@ import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildCoordinatePlaneWorksheet } from './worksheet.ts';
 import {
@@ -102,6 +103,22 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
       : (mode === 'guided' || mode === 'sprint') && !solved
         ? patternSplit.given
         : activePattern.points;
+
+  useEffect(() => {
+    if (mode !== 'demo') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditableEventTarget(e)) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setDemoStep((p) => Math.min(demoMaxStep, p + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setDemoStep((p) => Math.max(0, p - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, demoMaxStep]);
   const plotStoryPt = mode === 'explore' ? plotted[plotted.length - 1] : targetPt;
   const showStoryCard =
     !(tab === 'shapes' && (mode === 'explore' || mode === 'demo')) &&
@@ -262,7 +279,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                 resetChallenge(false);
                 updateParams({ tab: item.id });
               }}
-              className={`min-h-[40px] rounded-xl px-2 py-2 text-xs font-extrabold sm:px-3 sm:text-sm ${
+              className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold sm:px-3 sm:text-sm ${
                 tab === item.id ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20' : 'text-[var(--ink-muted)]'
               }`}
             >
@@ -323,7 +340,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                   setDemoStep(0);
                   resetChallenge(false);
                 }}
-                className={`min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
+                className={`min-h-[44px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
                   shapeIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -344,7 +361,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                   setDemoStep(0);
                   resetChallenge(false);
                 }}
-                className={`min-h-[38px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
+                className={`min-h-[44px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
                   patternIdx === i ? 'border-teal-700 bg-teal-700 text-white' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
@@ -358,9 +375,9 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         {mode === 'demo' && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
             <div className="flex gap-1.5">
-              <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-              <button type="button" disabled={demoStep >= demoMaxStep} onClick={() => setDemoStep((p) => Math.min(demoMaxStep, p + 1))} className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={() => setDemoStep(0)} aria-label="Reset demo steps" className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+              <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
+              <button type="button" disabled={demoStep >= demoMaxStep} onClick={() => setDemoStep((p) => Math.min(demoMaxStep, p + 1))} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => setDemoStep(0)} aria-label="Reset demo steps" className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
             </div>
             <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / {demoMaxStep}</span>
           </div>
@@ -420,14 +437,14 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     <button
                       type="button"
                       onClick={() => setConnectPoly((v) => !v)}
-                      className={`min-h-[38px] rounded-xl border px-3 text-xs font-bold ${connectPoly ? 'border-emerald-500 bg-emerald-100 text-emerald-950' : 'border-[var(--border-warm)] bg-white'}`}
+                      className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold ${connectPoly ? 'border-emerald-500 bg-emerald-100 text-emerald-950' : 'border-[var(--border-warm)] bg-white'}`}
                     >
                       Connect Shape
                     </button>
                     <button
                       type="button"
                       onClick={() => setPlotted([])}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Clear
@@ -469,6 +486,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       value={guessX}
                       onFocus={() => setActiveField('x')}
                       onChange={(e) => setGuessX(e.target.value.replace(/[^\d]/g, ''))}
+                      onKeyDown={(e) => e.key === 'Enter' && handleCheckInputs()}
                       placeholder="x"
                       aria-label="x coordinate"
                       className={`tabular-nums h-11 w-12 rounded-xl border-2 border-amber-500 bg-white text-center text-base font-black ${
@@ -482,6 +500,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       value={guessY}
                       onFocus={() => setActiveField('y')}
                       onChange={(e) => setGuessY(e.target.value.replace(/[^\d]/g, ''))}
+                      onKeyDown={(e) => e.key === 'Enter' && handleCheckInputs()}
                       placeholder="y"
                       aria-label="y coordinate"
                       className={`tabular-nums h-11 w-12 rounded-xl border-2 border-indigo-500 bg-white text-center text-base font-black ${
@@ -511,13 +530,13 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     <button
                       type="button"
                       onClick={() => resetChallenge(true)}
-                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
                     >
                       New Problem
                     </button>
                   )}
                   {solved && (
-                    <button type="button" onClick={() => resetChallenge(true)} className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-sm font-extrabold text-white">
+                    <button type="button" onClick={() => resetChallenge(true)} className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-sm font-extrabold text-white">
                       <Dices className="h-4 w-4" />
                       Next Point →
                     </button>
@@ -573,7 +592,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                             playSound('click');
                             setShowShapeHint((v) => !v);
                           }}
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1 text-xs font-extrabold text-amber-900 hover:bg-amber-50"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1 text-xs font-extrabold text-amber-900 hover:bg-amber-50"
                         >
                           <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
                           {showShapeHint ? 'Hide Hint' : 'Show Hint'}
@@ -590,7 +609,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     <button
                       type="button"
                       onClick={() => resetChallenge(true)}
-                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
                     >
                       New Problem
                     </button>
@@ -670,6 +689,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       value={guessX}
                       onFocus={() => setActiveField('x')}
                       onChange={(e) => setGuessX(e.target.value.replace(/[^\d]/g, ''))}
+                      onKeyDown={(e) => e.key === 'Enter' && handleCheckInputs()}
                       placeholder="x"
                       aria-label="Next pattern x value"
                       className={`tabular-nums h-11 w-12 rounded-xl border-2 border-amber-500 bg-white text-center text-sm font-black ${
@@ -683,6 +703,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       value={guessY}
                       onFocus={() => setActiveField('y')}
                       onChange={(e) => setGuessY(e.target.value.replace(/[^\d]/g, ''))}
+                      onKeyDown={(e) => e.key === 'Enter' && handleCheckInputs()}
                       placeholder="y"
                       aria-label="Next pattern y value"
                       className={`tabular-nums h-11 w-12 rounded-xl border-2 border-indigo-500 bg-white text-center text-sm font-black ${
@@ -698,7 +719,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     <button
                       type="button"
                       onClick={() => resetChallenge(true)}
-                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 text-xs font-extrabold text-white hover:bg-slate-900"
                     >
                       New Problem
                     </button>
@@ -718,6 +739,8 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
         {(mode === 'guided' || mode === 'sprint') && feedback && (
           <div
+            role="status"
+            aria-live="polite"
             className={`mt-4 flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
               feedback.kind === 'ok'
                 ? 'border-emerald-400 bg-emerald-50 text-emerald-950'

@@ -37,6 +37,51 @@ describe('formatMathForSpeech', () => {
     expect(formatMathForSpeech('')).toBe('');
     expect(formatMathForSpeech('   ')).toBe('');
   });
+
+  it('converts degrees and angle notation cleanly', () => {
+    expect(formatMathForSpeech('1°')).toBe('1 degree');
+    expect(formatMathForSpeech('45°')).toBe('45 degrees');
+    expect(formatMathForSpeech('Measure a 90° angle')).toBe('Measure a 90 degree angle');
+    expect(formatMathForSpeech('∠ABC = 45° and ∠1 = 135°')).toBe(
+      'angle ABC equals 45 degrees and angle 1 equals 135 degrees'
+    );
+  });
+
+  it('converts numeric ordered pairs while leaving prose parentheticals untouched', () => {
+    expect(formatMathForSpeech('Plot (3, 5) and (0, 10)')).toBe(
+      'Plot ordered pair 3 comma 5 and ordered pair 0 comma 10'
+    );
+    expect(formatMathForSpeech('Use (10³) and (Step 1) and (Exact)')).toBe(
+      'Use (10 to the 3rd power) and (Step 1) and (Exact)'
+    );
+  });
+
+  it('converts division remainders without mangling headers or words', () => {
+    expect(formatMathForSpeech('74 ÷ 5 = 14 R 4')).toBe('74 divided by 5 equals 14 remainder 4');
+    expect(formatMathForSpeech('14 R2')).toBe('14 remainder 2');
+    expect(formatMathForSpeech('Columns Q R r stay intact')).toBe('Columns Q R r stay intact');
+  });
+
+  it('converts numeric-prefixed measurement abbreviations without corrupting English words', () => {
+    expect(formatMathForSpeech('5 mm, 12 cm, 3 km, 250 mL, 2 kg')).toBe(
+      '5 millimeters, 12 centimeters, 3 kilometers, 250 milliliters, 2 kilograms'
+    );
+    expect(formatMathForSpeech('5 m, 3 L, 200 g, 1 m, 1 L, 1 g')).toBe(
+      '5 meters, 3 liters, 200 grams, 1 meter, 1 liter, 1 gram'
+    );
+    expect(formatMathForSpeech('24 sq units and 12 cu. units and 8 cu units')).toBe(
+      '24 square units and 12 cubic units and 8 cubic units'
+    );
+    expect(formatMathForSpeech('6 in., 3 ft, 2 yd, 16 oz, 4 lb')).toBe(
+      '6 inches, 3 feet, 2 yards, 16 ounces, 4 pounds'
+    );
+    expect(formatMathForSpeech('1 gal, 2 qt, 3 pt, 1 hr, 45 min, 30 sec')).toBe(
+      '1 gallon, 2 quarts, 3 pints, 1 hour, 45 minutes, 30 seconds'
+    );
+    expect(formatMathForSpeech('Step 1 in Guided mode is at 5 in the box or 2 miles')).toBe(
+      'Step 1 in Guided mode is at 5 in the box or 2 miles'
+    );
+  });
 });
 
 describe('speech synthesis helpers', () => {

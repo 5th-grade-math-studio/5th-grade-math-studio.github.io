@@ -345,21 +345,21 @@ export function checkMultiplicativeComparisonGuess(
     return {
       ok: false,
       kind: 'additive-trap',
-      message: `Watch out for the additive trap! "${times} times as many" means ${times} equal groups of ${base} (${times} × ${base} = ${total}), not ${base} + ${times} = ${guess}!`,
+      message: `Watch out for the additive trap! "${times} times as many" means ${times} equal groups of ${base} (multiply ${times} × ${base}), not ${base} + ${times} = ${guess}!`,
     };
   }
   if (unknown === 'times' && guess === total - base) {
     return {
       ok: false,
       kind: 'additive-trap',
-      message: `Watch out for the additive trap! Finding "how many times as many" uses multiplication or division (? × ${base} = ${total}, so ${total} ÷ ${base} = ${times}), not ${total} − ${base} = ${guess}!`,
+      message: `Watch out for the additive trap! Finding "how many times as many" uses multiplication or division (? × ${base} = ${total}, or ${total} ÷ ${base}), not ${total} − ${base} = ${guess}!`,
     };
   }
   if (unknown === 'base' && guess === total - times) {
     return {
       ok: false,
       kind: 'additive-trap',
-      message: `Watch out for the additive trap! When ${total} is ${times} times as many as the base, divide ${total} ÷ ${times} = ${base}, not ${total} − ${times} = ${guess}!`,
+      message: `Watch out for the additive trap! When ${total} is ${times} times as many as the base, divide ${total} ÷ ${times}, not ${total} − ${times} = ${guess}!`,
     };
   }
 
@@ -367,20 +367,20 @@ export function checkMultiplicativeComparisonGuess(
     return {
       ok: false,
       kind: 'wrong',
-      message: `Not quite. Model ${times} equal groups of ${base}: ${times} × ${base} = ${total}.`,
+      message: `Not quite. Model ${times} equal groups of ${base} and multiply ${times} × ${base}.`,
     };
   }
   if (unknown === 'times') {
     return {
       ok: false,
       kind: 'wrong',
-      message: `Not quite. Ask: how many groups of ${base} make ${total}? ${total} ÷ ${base} = ${times}.`,
+      message: `Not quite. Ask: how many groups of ${base} make ${total}? Divide ${total} ÷ ${base}.`,
     };
   }
   return {
     ok: false,
     kind: 'wrong',
-    message: `Not quite. ${times} equal groups make ${total}, so each group is ${total} ÷ ${times} = ${base}.`,
+    message: `Not quite. ${times} equal groups make ${total}, so divide ${total} ÷ ${times} to find each group.`,
   };
 }
 
@@ -432,7 +432,7 @@ export function checkConversionGuess(
     return {
       ok: false,
       kind: 'mixed-concat',
-      message: `Watch out! Don't glue ${major} and ${minor} together into ${guess}! First convert ${major} ${spec.fromUnit} = ${major * spec.factor} ${spec.toUnit}, then add ${minor} ${spec.toUnit} to get ${expected} ${spec.toUnit}.`,
+      message: `Watch out! Don't glue ${major} and ${minor} together into ${guess}! First convert ${major} ${spec.fromUnit} (${major} × ${spec.factor} ${spec.toUnit}), then add ${minor} ${spec.toUnit}.`,
     };
   }
 
@@ -441,7 +441,7 @@ export function checkConversionGuess(
     return {
       ok: false,
       kind: 'forgot-minor',
-      message: `Close! You converted ${major} ${spec.fromUnit} = ${major * spec.factor} ${spec.toUnit}, now don't forget to add the extra ${minor} ${spec.toUnit} to get ${expected} ${spec.toUnit}!`,
+      message: `Close! You converted ${major} ${spec.fromUnit} = ${major * spec.factor} ${spec.toUnit} — now don't forget to add the extra ${minor} ${spec.toUnit}!`,
     };
   }
 
@@ -453,7 +453,7 @@ export function checkConversionGuess(
     return {
       ok: false,
       kind: 'wrong-base10',
-      message: `Careful! ${spec.fromUnit} to ${spec.toUnit} does NOT use a base-10 rule (×10 or ×100). Use the table: 1 ${spec.fromUnit} = ${spec.factor} ${spec.toUnit}, so ${major} × ${spec.factor}${minor > 0 ? ` + ${minor}` : ''} = ${expected} ${spec.toUnit}!`,
+      message: `Careful! ${spec.fromUnit} to ${spec.toUnit} does NOT use a base-10 rule (×10 or ×100). Use the table: 1 ${spec.fromUnit} = ${spec.factor} ${spec.toUnit}, so compute ${major} × ${spec.factor}${minor > 0 ? ` + ${minor}` : ''}!`,
     };
   }
 
@@ -465,7 +465,7 @@ export function checkConversionGuess(
     return {
       ok: false,
       kind: 'wrong-base10',
-      message: `Check the metric rule! 1 ${spec.fromUnit} = ${spec.factor} ${spec.toUnit} (multiply by ${spec.factor}), not a different power of 10. ${major} × ${spec.factor}${minor > 0 ? ` + ${minor}` : ''} = ${expected} ${spec.toUnit}.`,
+      message: `Check the metric rule! 1 ${spec.fromUnit} = ${spec.factor} ${spec.toUnit} (multiply by ${spec.factor}), not a different power of 10. Compute ${major} × ${spec.factor}${minor > 0 ? ` + ${minor}` : ''}.`,
     };
   }
 
@@ -486,8 +486,8 @@ export function checkConversionGuess(
   return {
     ok: false,
     kind: 'wrong',
-    message: `Not quite. Multiply ${major} × ${spec.factor} = ${major * spec.factor}${
-      minor > 0 ? `, then add ${minor} to get ${expected} ${spec.toUnit}` : ` ${spec.toUnit}`
+    message: `Not quite. Multiply ${major} × ${spec.factor}${
+      minor > 0 ? `, then add ${minor} ${spec.toUnit}` : ` to convert to ${spec.toUnit}`
     }.`,
   };
 }
@@ -794,9 +794,14 @@ export function generateConversionProblem(
   };
 }
 
-export function generateG4Unit5SprintProblem(
-  tab?: G4Unit5Tab,
-  rng: () => number = Math.random
+export function getG4Unit5SprintKey(p: G4Unit5SprintProblem): string {
+  if (p.kind === 'comparison') return `cmp-${p.base}-${p.times}-${p.unknown}`;
+  return `conv-${p.convId}-${p.major}-${p.minor}`;
+}
+
+function generateG4Unit5SprintCandidate(
+  tab: G4Unit5Tab | undefined,
+  rng: () => number
 ): G4Unit5SprintProblem {
   const chosenTab: G4Unit5Tab = tab ?? pick(['times-as-many', 'metric', 'customary'] as const, rng);
   if (chosenTab === 'times-as-many') {
@@ -816,4 +821,26 @@ export function generateG4Unit5SprintProblem(
     };
   }
   return generateConversionProblem(chosenTab, rng, true);
+}
+
+export function generateG4Unit5SprintProblem(
+  tab?: G4Unit5Tab,
+  rng: () => number = Math.random,
+  prevKey?: string
+): G4Unit5SprintProblem {
+  let candidate = generateG4Unit5SprintCandidate(tab, rng);
+  if (!prevKey) return candidate;
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const key = getG4Unit5SprintKey(candidate);
+    if (
+      candidate.id !== prevKey &&
+      key !== prevKey &&
+      !prevKey.startsWith(`${key}-`)
+    ) {
+      return candidate;
+    }
+    candidate = generateG4Unit5SprintCandidate(tab, rng);
+  }
+  return candidate;
 }
