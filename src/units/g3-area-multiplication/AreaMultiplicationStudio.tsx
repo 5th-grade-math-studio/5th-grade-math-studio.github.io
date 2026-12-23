@@ -18,8 +18,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   COMPOSITE_PRESETS,
   DISTRIBUTIVE_PRESETS,
@@ -204,6 +206,33 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     setGuidedFeedback(null);
     setGuidedDone(false);
   }, []);
+
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const colsRef = useRef(cols);
+  colsRef.current = cols;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setAutoPlay(false);
+    setDemoStepIdx(0);
+    setDemoError(null);
+    if (nextTab === 'distributive' && colsRef.current < 3) {
+      const r = Math.max(2, Math.min(9, rowsRef.current));
+      setRows(r);
+      setCols(5);
+      setSplitCol(3);
+      setDraftR(String(r));
+      setDraftC('5');
+      setDraftSplit('3');
+      setTiledCells(createFullCellSet(r, 5));
+    }
+    resetGuided();
+  }, [params.tab, resetGuided]);
 
   const syncTilingDims = useCallback(
     (nextR: number, nextC: number, nextSplit?: number) => {
@@ -807,27 +836,71 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How to Find Area"
-        steps={[
-          {
-            label: 'Tile with unit squares',
-            detail: 'Count how many unit squares fit in 1 row and how many rows cover the rectangle without gaps.',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Multiply side lengths',
-            detail: 'Multiply rows × columns (or split a big rectangle into two friendly parts using the distributive property).',
-            roleClass: 'role-emerald',
-          },
-          {
-            label: 'Split L-shapes',
-            detail: 'Cut composite shapes into two rectangles (horizontally or vertically), find each area, then add them.',
-            roleClass: 'role-indigo',
-          },
-        ]}
-        commonMistake="Area measures the square units INSIDE a shape (rows × cols). Don't add the outer edge lengths (perimeter)!"
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How to Find Area"
+          steps={[
+            {
+              label: 'Tile with unit squares',
+              detail: 'Count how many unit squares fit in 1 row and how many rows cover the rectangle without gaps.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Multiply side lengths',
+              detail: 'Multiply rows × columns (or split a big rectangle into two friendly parts using the distributive property).',
+              roleClass: 'role-emerald',
+            },
+            {
+              label: 'Split L-shapes',
+              detail: 'Cut composite shapes into two rectangles (horizontally or vertically), find each area, then add them.',
+              roleClass: 'role-indigo',
+            },
+          ]}
+          commonMistake="Area measures the square units INSIDE a shape (rows × cols). Don't add the outer edge lengths (perimeter)!"
+        />
+        <StoryContextCard
+          className="mb-3"
+          problem={buildWordProblem(
+            mode === 'sprint'
+              ? sprintProblem.kind === 'tiling'
+                ? { kind: 'g3-area-multiplication', sub: 'tiling', rows: sprintProblem.rows, cols: sprintProblem.cols }
+                : sprintProblem.kind === 'distributive'
+                  ? {
+                      kind: 'g3-area-multiplication',
+                      sub: 'distributive',
+                      rows: sprintProblem.rows,
+                      cols: sprintProblem.cols,
+                      splitCol: sprintProblem.splitCol,
+                    }
+                  : {
+                      kind: 'g3-area-multiplication',
+                      sub: 'composite',
+                      outerRows: sprintProblem.outerRows,
+                      outerCols: sprintProblem.outerCols,
+                      cutRows: sprintProblem.cutRows,
+                      cutCols: sprintProblem.cutCols,
+                    }
+              : tab === 'tiling'
+                ? { kind: 'g3-area-multiplication', sub: 'tiling', rows, cols }
+                : tab === 'distributive'
+                  ? {
+                      kind: 'g3-area-multiplication',
+                      sub: 'distributive',
+                      rows,
+                      cols: safeDistCols,
+                      splitCol: safeSplitCol,
+                    }
+                  : {
+                      kind: 'g3-area-multiplication',
+                      sub: 'composite',
+                      outerRows,
+                      outerCols,
+                      cutRows,
+                      cutCols,
+                    }
+          )}
+        />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {mode === 'sprint' && (

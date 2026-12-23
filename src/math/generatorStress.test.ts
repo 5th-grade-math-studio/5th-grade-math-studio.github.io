@@ -215,19 +215,21 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
     }
   });
 
-  it('stress-tests buildWordProblem across all 16 spec variants for 500 iterations', () => {
+  it('stress-tests buildWordProblem across all 27 studio kinds and sub-cases for 600+ iterations', () => {
     const rng = makeSeededRng(424242);
+    const standardRegex = /^[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
     const specs: Array<() => WordProblemSpec> = [
+      // Existing 10 Grade 5 studios
       () => ({ kind: 'box-division', dividend: 120 + Math.floor(rng() * 8800), divisor: 12 + Math.floor(rng() * 36) }),
       () => ({ kind: 'whole-multiply', a: 12 + Math.floor(rng() * 480), b: 12 + Math.floor(rng() * 75) }),
       () => ({ kind: 'fractions-division', sub: 'fair-share', a: 1 + Math.floor(rng() * 7), b: 2 + Math.floor(rng() * 7) }),
       () => {
         const d = 2 + Math.floor(rng() * 8);
-        return { kind: 'fractions-division', sub: 'whole-frac', w: 2 + Math.floor(rng() * 6), n: 1 + Math.floor(rng() * (d - 1)), d };
+        return { kind: 'fractions-division', sub: 'whole-frac', w: 1 + Math.floor(rng() * 7), n: 1 + Math.floor(rng() * (d - 1)), d };
       },
       () => ({ kind: 'fractions-ops', sub: 'area', aLabel: `${1 + Math.floor(rng() * 3)}/4`, bLabel: `${1 + Math.floor(rng() * 4)}/5` }),
-      () => ({ kind: 'fractions-ops', sub: 'scaling', startValue: String(4 + Math.floor(rng() * 9)), factorLabel: `${1 + Math.floor(rng() * 5)}/4` }),
-      () => ({ kind: 'fractions-ops', sub: 'unit-div', divKind: 'whole-by-unit', whole: 2 + Math.floor(rng() * 5), unitDen: 2 + Math.floor(rng() * 5) }),
+      () => ({ kind: 'fractions-ops', sub: 'scaling', startValue: String(1 + Math.floor(rng() * 12)), factorLabel: `${1 + Math.floor(rng() * 5)}/4` }),
+      () => ({ kind: 'fractions-ops', sub: 'unit-div', divKind: 'whole-by-unit', whole: 1 + Math.floor(rng() * 6), unitDen: 2 + Math.floor(rng() * 5) }),
       () => ({ kind: 'fractions-ops', sub: 'unit-div', divKind: 'unit-by-whole', whole: 2 + Math.floor(rng() * 5), unitDen: 2 + Math.floor(rng() * 5) }),
       () => ({ kind: 'powers-of-ten', sub: 'exponents', input: '4.75', op: rng() < 0.5 ? 'mul' : 'div', exp: 1 + Math.floor(rng() * 3), powerSymbol: '10²' }),
       () => ({ kind: 'powers-of-ten', sub: 'metric', value: '3.5', fromUnit: 'km', toUnit: 'm', op: 'mul', exp: 3 }),
@@ -235,19 +237,129 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
       () => ({ kind: 'coordinate-plane', sub: 'shapes', shapeName: 'Rectangle', missingLabel: 'D' }),
       () => ({ kind: 'coordinate-plane', sub: 'patterns', ruleLabel: 'y = 2x', ruleX: 'Start 0, +1', ruleY: 'Start 0, +2' }),
       () => ({ kind: 'volume', l: 2 + Math.floor(rng() * 5), w: 2 + Math.floor(rng() * 4), h: 1 + Math.floor(rng() * 4) }),
+      () => ({ kind: 'volume', l: 2 + Math.floor(rng() * 4), w: 2 + Math.floor(rng() * 3), h: 2 + Math.floor(rng() * 3), isComposite: true, secondLabel: '2 × 3 × 5' }),
       () => ({ kind: 'decimals-add-sub', op: rng() < 0.5 ? 'add' : 'sub', a: '4.75', b: '1.28' }),
       () => ({ kind: 'decimals-multiply', a: '2.4', b: '1.3' }),
       () => ({ kind: 'decimals-divide', dividend: '6.48', divisor: rng() < 0.5 ? '4' : '1.2' }),
+      // 17 new studio kinds & sub-cases
+      () => {
+        const shift = rng() < 0.34 ? 2 : rng() < 0.5 ? -1 : 0;
+        const factorLabel = shift === 2 ? '× 100' : shift === -1 ? '÷ 10' : '× 1';
+        return { kind: 'decimals-place-value', sub: 'shift', input: `${(1 + Math.floor(rng() * 90)) / 10}`, factorLabel, shift };
+      },
+      () => ({ kind: 'decimals-place-value', sub: 'digit', number: `${1 + Math.floor(rng() * 8)}.${100 + Math.floor(rng() * 899)}`, placeLabel: rng() < 0.5 ? 'Tenths' : 'Hundredths' }),
+      () => ({ kind: 'decimals-place-value', sub: 'compare', a: `${1 + Math.floor(rng() * 8)}.${1 + Math.floor(rng() * 9)}`, b: `${1 + Math.floor(rng() * 8)}.${10 + Math.floor(rng() * 89)}` }),
+      () => ({ kind: 'decimals-place-value', sub: 'round', value: `${1 + Math.floor(rng() * 8)}.${100 + Math.floor(rng() * 899)}`, targetLabel: rng() < 0.5 ? 'Tenth' : 'Hundredth' }),
+      () => ({ kind: 'fractions-unlike', op: 'add', aLabel: `${1 + Math.floor(rng() * 2)}/3`, bLabel: `${1 + Math.floor(rng() * 3)}/4` }),
+      () => ({ kind: 'fractions-unlike', op: 'sub', aLabel: `2 ${1 + Math.floor(rng() * 3)}/4`, bLabel: '2/3' }),
+      () => ({ kind: 'g3-equal-groups', groups: 1 + Math.floor(rng() * 9), size: 1 + Math.floor(rng() * 9), containerLabel: 'bags', itemLabel: 'apples' }),
+      () => ({ kind: 'g3-scaled-graphs', title: 'Favorite Fruit', scale: rng() < 0.34 ? 2 : rng() < 0.5 ? 5 : 10, categoryLabel: 'Apples', iconCount: 1 + Math.floor(rng() * 8), unitWord: 'students' }),
+      () => ({ kind: 'g3-area-multiplication', sub: 'tiling', rows: 2 + Math.floor(rng() * 7), cols: 2 + Math.floor(rng() * 7) }),
+      () => {
+        const cols = 4 + Math.floor(rng() * 6);
+        return { kind: 'g3-area-multiplication', sub: 'distributive', rows: 2 + Math.floor(rng() * 7), cols, splitCol: 1 + Math.floor(rng() * (cols - 2)) };
+      },
+      () => ({ kind: 'g3-area-multiplication', sub: 'composite', outerRows: 5 + Math.floor(rng() * 4), outerCols: 5 + Math.floor(rng() * 4), cutRows: 1 + Math.floor(rng() * 3), cutCols: 1 + Math.floor(rng() * 3) }),
+      () => ({ kind: 'g3-add-sub-1000', sub: 'round', value: 12 + Math.floor(rng() * 950), nearest: rng() < 0.5 ? 10 : 100 }),
+      () => ({ kind: 'g3-add-sub-1000', sub: 'add', a: 100 + Math.floor(rng() * 400), b: 100 + Math.floor(rng() * 400) }),
+      () => ({ kind: 'g3-add-sub-1000', sub: 'sub', a: 500 + Math.floor(rng() * 499), b: 100 + Math.floor(rng() * 399) }),
+      () => {
+        const a = 2 + Math.floor(rng() * 8);
+        const b = 2 + Math.floor(rng() * 8);
+        return { kind: 'g3-multiplication-division', sub: 'fact-family', total: a * b, knownA: a, knownB: b };
+      },
+      () => {
+        const a = 2 + Math.floor(rng() * 8);
+        const b = 2 + Math.floor(rng() * 8);
+        return { kind: 'g3-multiplication-division', sub: 'fact-family', knownA: a, knownB: b, unknownRole: 'product' };
+      },
+      () => {
+        const a = 2 + Math.floor(rng() * 8);
+        const b = 2 + Math.floor(rng() * 8);
+        return { kind: 'g3-multiplication-division', sub: 'share', total: a * b, knownA: a };
+      },
+      () => {
+        const a = 2 + Math.floor(rng() * 8);
+        const b = 2 + Math.floor(rng() * 8);
+        return { kind: 'g3-multiplication-division', sub: 'group', total: a * b, knownB: b };
+      },
+      () => {
+        const a = 2 + Math.floor(rng() * 8);
+        const b = 2 + Math.floor(rng() * 8);
+        return { kind: 'g3-multiplication-division', sub: 'unknown-factor', total: a * b, knownB: b, unknownRole: 'factorA' };
+      },
+      () => {
+        const a = 2 + Math.floor(rng() * 8);
+        const b = 2 + Math.floor(rng() * 8);
+        return { kind: 'g3-multiplication-division', sub: 'unknown-factor', total: a * b, knownA: a, unknownRole: 'factorB' };
+      },
+      () => ({ kind: 'g3-fractions-number-line', sub: 'number-line', num: 1 + Math.floor(rng() * 5), den: 2 + Math.floor(rng() * 5) }),
+      () => ({ kind: 'g3-fractions-number-line', sub: 'equivalence', numA: 1 + Math.floor(rng() * 2), denA: 3, denB: 6 }),
+      () => ({ kind: 'g3-fractions-number-line', sub: 'compare', aLabel: `${1 + Math.floor(rng() * 3)}/4`, bLabel: `${1 + Math.floor(rng() * 5)}/8` }),
+      () => ({ kind: 'g3-measurement-time', sub: 'time', startLabel: `${1 + Math.floor(rng() * 11)}:${10 + Math.floor(rng() * 45)}`, elapsedMinutes: rng() < 0.3 ? 0 : 10 + Math.floor(rng() * 45) }),
+      () => ({ kind: 'g3-measurement-time', sub: 'ruler-plot', measureLabel: `${1 + Math.floor(rng() * 4)} ${1 + Math.floor(rng() * 3)}/4` }),
+      () => ({ kind: 'g3-measurement-time', sub: 'volume-mass', value: 150 + Math.floor(rng() * 700), unit: rng() < 0.5 ? 'mL' : 'g', secondValue: rng() < 0.5 ? 100 + Math.floor(rng() * 300) : undefined }),
+      () => ({ kind: 'g3-shapes-perimeter', sub: 'classify', shapeName: rng() < 0.5 ? 'Rhombus' : 'Trapezoid' }),
+      () => ({ kind: 'g3-shapes-perimeter', sub: 'perimeter', shapeName: 'Rectangle', sidesLabel: '8, 5, 8, 5' }),
+      () => ({ kind: 'g3-shapes-perimeter', sub: 'missing-side', shapeName: 'Triangle', knownPerimeter: 21, knownSidesLabel: '6, 8' }),
+      () => ({ kind: 'g3-shapes-perimeter', sub: 'area-perim', rectALabel: '2 × 6', rectBLabel: '3 × 4' }),
+      () => ({ kind: 'g4-factors-multiples', sub: 'factors', target: 12 + Math.floor(rng() * 36) }),
+      () => ({ kind: 'g4-factors-multiples', sub: 'prime', value: 11 + Math.floor(rng() * 25) }),
+      () => ({ kind: 'g4-factors-multiples', sub: 'multiples', a: 3 + Math.floor(rng() * 6), b: rng() < 0.5 ? 4 + Math.floor(rng() * 6) : undefined }),
+      () => ({ kind: 'g4-fraction-equivalence', sub: 'equivalent', num: 1 + Math.floor(rng() * 3), den: 4, targetDen: 12 }),
+      () => ({ kind: 'g4-fraction-equivalence', sub: 'benchmarks', num: 1 + Math.floor(rng() * 7), den: 8 }),
+      () => ({ kind: 'g4-fraction-equivalence', sub: 'compare', aLabel: '2/3', bLabel: '3/5' }),
+      () => ({ kind: 'g4-fraction-operations', sub: 'add-sub', op: rng() < 0.5 ? 'add' : 'sub', aLabel: '4/5', bLabel: '2/5' }),
+      () => ({ kind: 'g4-fraction-operations', sub: 'mixed', op: rng() < 0.5 ? 'add' : 'sub', aLabel: '3 1/5', bLabel: '1 3/5' }),
+      () => ({ kind: 'g4-fraction-operations', sub: 'whole-times', k: 2 + Math.floor(rng() * 5), fracLabel: `${1 + Math.floor(rng() * 4)}/6` }),
+      () => ({ kind: 'g4-place-value-decimals', sub: 'place-value', value: 10000 + Math.floor(rng() * 890000) }),
+      () => ({ kind: 'g4-place-value-decimals', sub: 'round-whole', value: 12000 + Math.floor(rng() * 800000), roundTo: rng() < 0.5 ? 1000 : 10000 }),
+      () => ({ kind: 'g4-place-value-decimals', sub: 'decimals', tenthsOrA: '3', hundredthsOrB: '27', decKind: 'add' }),
+      () => ({ kind: 'g4-place-value-decimals', sub: 'decimals', tenthsOrA: '0.4', hundredthsOrB: '0.38', decKind: 'compare' }),
+      () => ({ kind: 'g4-comparison-measurement', sub: 'times-as-many', base: 3 + Math.floor(rng() * 8), times: 2 + Math.floor(rng() * 7), unknown: 'total' }),
+      () => {
+        const base = 3 + Math.floor(rng() * 7);
+        const times = 2 + Math.floor(rng() * 6);
+        return { kind: 'g4-comparison-measurement', sub: 'times-as-many', base, total: base * times, unknown: 'times' };
+      },
+      () => {
+        const base = 3 + Math.floor(rng() * 7);
+        const times = 2 + Math.floor(rng() * 6);
+        return { kind: 'g4-comparison-measurement', sub: 'times-as-many', times, total: base * times, unknown: 'base' };
+      },
+      () => ({ kind: 'g4-comparison-measurement', sub: 'conversion', major: 2 + Math.floor(rng() * 8), fromUnit: 'm', toUnit: 'cm', minor: rng() < 0.5 ? 25 : undefined }),
+      () => ({ kind: 'g4-multi-digit-ops', sub: 'multiply', a: 120 + Math.floor(rng() * 800), b: 3 + Math.floor(rng() * 25) }),
+      () => ({ kind: 'g4-multi-digit-ops', sub: 'divide', dividend: 120 + Math.floor(rng() * 8000), divisor: 2 + Math.floor(rng() * 7) }),
+      () => ({ kind: 'g4-angles-shapes', sub: 'protractor', deg: 15 + Math.floor(rng() * 150) }),
+      () => {
+        const partA = 20 + Math.floor(rng() * 50);
+        const partB = 20 + Math.floor(rng() * 50);
+        const unknowns = ['total', 'partA', 'partB', undefined] as const;
+        return { kind: 'g4-angles-shapes', sub: 'angle-sums', partA, partB, total: partA + partB, unknown: unknowns[Math.floor(rng() * unknowns.length)] };
+      },
+      () => ({ kind: 'g4-angles-shapes', sub: 'shapes-symmetry', shapeName: rng() < 0.5 ? 'Rectangle' : 'Square' }),
     ];
 
-    for (let i = 0; i < 500; i++) {
+    const totalRuns = Math.max(600, specs.length * 10);
+    for (let i = 0; i < totalRuns; i++) {
       const spec = specs[i % specs.length]();
       const wp = buildWordProblem(spec);
-      expect(wp.scenario.trim().length).toBeGreaterThan(15);
-      expect(wp.clueReason.trim().length).toBeGreaterThan(10);
+      const expectedGrade = spec.kind.startsWith('g3-') ? 3 : spec.kind.startsWith('g4-') ? 4 : 5;
+      expect(wp.grade).toBe(expectedGrade);
+      expect(wp.standard).toMatch(standardRegex);
+      expect(wp.operationSummary && wp.operationSummary.length > 0 && wp.operationSummary.length <= 160).toBe(true);
+      expect(wp.scenario.trim().length).toBeGreaterThan(20);
+      expect(wp.clueReason.trim().length).toBeGreaterThan(15);
       expect(wp.category.trim().length).toBeGreaterThan(0);
       expect(wp.cluePhrases.length).toBeGreaterThan(0);
       expect(wp.scenario).not.toMatch(/\bNaN\b|\bundefined\b/);
+      expect(wp.scenario).not.toMatch(/\d+\.\d{5,}/);
+      for (const phrase of wp.cluePhrases) {
+        expect(wp.scenario).toContain(phrase);
+      }
+      for (const token of wp.requiredNumbers ?? []) {
+        expect(wp.scenario).toContain(token);
+      }
     }
   });
 

@@ -16,8 +16,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   EQUAL_GROUPS_PRESETS,
   EQUAL_GROUPS_THEMES,
@@ -830,27 +832,39 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How to Model Multiplication"
-        steps={[
-          {
-            label: 'Count equal groups',
-            detail: 'Find how many bags, boxes, plates, or rows you have.',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Count items in each',
-            detail: 'Check that every group or row holds the exact same number.',
-            roleClass: 'role-slate',
-          },
-          {
-            label: 'Skip-count the total',
-            detail: 'Jump by the group size (like 4, 8, 12) or flip the array to double-check.',
-            roleClass: 'role-indigo',
-          },
-        ]}
-        commonMistake="Don't add the two numbers (3 + 4 = 7)! Multiplication counts equal groups (3 groups of 4 = 12)."
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How to Model Multiplication"
+          steps={[
+            {
+              label: 'Count equal groups',
+              detail: 'Find how many bags, boxes, plates, or rows you have.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Count items in each',
+              detail: 'Check that every group or row holds the exact same number.',
+              roleClass: 'role-slate',
+            },
+            {
+              label: 'Skip-count the total',
+              detail: 'Jump by the group size (like 4, 8, 12) or flip the array to double-check.',
+              roleClass: 'role-indigo',
+            },
+          ]}
+          commonMistake="Don't add the two numbers (3 + 4 = 7)! Multiplication counts equal groups (3 groups of 4 = 12)."
+        />
+        <StoryContextCard
+          className="mb-3"
+          problem={buildWordProblem({
+            kind: 'g3-equal-groups',
+            groups: visualProblem.groups,
+            size: visualProblem.size,
+            containerLabel: visualProblem.containerLabel,
+            itemLabel: visualProblem.itemLabel,
+          })}
+        />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {/* Visual Switcher + Sprint Scoreboard */}
@@ -1063,22 +1077,20 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
 
               <div className="flex items-center gap-1.5">
                 <input
-                  type="number"
-                  min={2}
-                  max={10}
+                  type="text"
+                  inputMode="numeric"
                   value={draftG}
                   aria-label="Custom groups"
-                  onChange={(e) => setDraftG(e.target.value)}
+                  onChange={(e) => setDraftG(e.target.value.replace(/[^\d]/g, ''))}
                   className="w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
                 />
                 <span className="text-xs font-black text-[var(--ink-soft)]">×</span>
                 <input
-                  type="number"
-                  min={2}
-                  max={10}
+                  type="text"
+                  inputMode="numeric"
                   value={draftS}
                   aria-label="Custom size"
-                  onChange={(e) => setDraftS(e.target.value)}
+                  onChange={(e) => setDraftS(e.target.value.replace(/[^\d]/g, ''))}
                   className="w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
                 />
                 <button

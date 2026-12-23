@@ -15,8 +15,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
@@ -815,6 +817,132 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     updateParams({ decA: pa.rawNormalized, decB: pb.rawNormalized });
   };
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    setGuidedPvFeedback(null);
+    setGuidedRndFeedback(null);
+    setGuidedDecFeedback(null);
+    if (modeRef.current === 'sprint') {
+      setSprintFilter(nextTab);
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const showStoryCard = !(
+    (mode === 'guided' && tab === 'place-value' && !guidedPvSolved) ||
+    (mode === 'sprint' && sprintProblem.kind === 'whole-build' && !sprintSolved)
+  );
+
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'sprint') {
+      if (sprintProblem.kind === 'whole-build') {
+        return { kind: 'g4-place-value-decimals', sub: 'place-value', value: sprintProblem.targetValue };
+      }
+      if (sprintProblem.kind === 'whole-compare') {
+        return { kind: 'g4-place-value-decimals', sub: 'place-value', value: sprintProblem.a };
+      }
+      if (sprintProblem.kind === 'whole-times-ten') {
+        return { kind: 'g4-place-value-decimals', sub: 'place-value', value: sprintProblem.base };
+      }
+      if (sprintProblem.kind === 'round-whole') {
+        return {
+          kind: 'g4-place-value-decimals',
+          sub: 'round-whole',
+          value: sprintProblem.value,
+          roundTo: sprintProblem.roundTo,
+        };
+      }
+      if (sprintProblem.kind === 'tenths-hundredths-add') {
+        return {
+          kind: 'g4-place-value-decimals',
+          sub: 'decimals',
+          tenthsOrA: String(sprintProblem.tenthsNum),
+          hundredthsOrB: String(sprintProblem.hundredthsNum),
+          decKind: 'add',
+        };
+      }
+      return {
+        kind: 'g4-place-value-decimals',
+        sub: 'decimals',
+        tenthsOrA: sprintProblem.a,
+        hundredthsOrB: sprintProblem.b,
+        decKind: 'compare',
+      };
+    }
+    if (mode === 'guided') {
+      if (tab === 'place-value') {
+        return { kind: 'g4-place-value-decimals', sub: 'place-value', value: guidedTargetWhole };
+      }
+      if (tab === 'round-whole') {
+        return {
+          kind: 'g4-place-value-decimals',
+          sub: 'round-whole',
+          value: guidedRoundItem.value,
+          roundTo: guidedRoundItem.roundTo,
+        };
+      }
+      if (guidedDecMode === 'add') {
+        return {
+          kind: 'g4-place-value-decimals',
+          sub: 'decimals',
+          tenthsOrA: String(guidedDecPair[0]),
+          hundredthsOrB: String(guidedDecPair[1]),
+          decKind: 'add',
+        };
+      }
+      return {
+        kind: 'g4-place-value-decimals',
+        sub: 'decimals',
+        tenthsOrA: guidedDecCmpPair[0],
+        hundredthsOrB: guidedDecCmpPair[1],
+        decKind: 'compare',
+      };
+    }
+    if (tab === 'place-value') {
+      return { kind: 'g4-place-value-decimals', sub: 'place-value', value: wholeN };
+    }
+    if (tab === 'round-whole') {
+      return {
+        kind: 'g4-place-value-decimals',
+        sub: 'round-whole',
+        value: roundVal,
+        roundTo,
+      };
+    }
+    return {
+      kind: 'g4-place-value-decimals',
+      sub: 'decimals',
+      tenthsOrA: String(tenthsNum),
+      hundredthsOrB: String(hundredthsNum),
+      decKind: 'add',
+    };
+  }, [
+    mode,
+    tab,
+    sprintProblem,
+    guidedTargetWhole,
+    guidedRoundItem,
+    guidedDecMode,
+    guidedDecPair,
+    guidedDecCmpPair,
+    wholeN,
+    roundVal,
+    roundTo,
+    tenthsNum,
+    hundredthsNum,
+  ]);
+
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -834,27 +962,30 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="Place Value, Rounding & Tenths/Hundredths"
-        steps={[
-          {
-            label: '10× Shift & Zero Placeholders',
-            detail: 'Each place left is 10 times as much. Always write 0 in empty columns (40,506 ≠ 4,506).',
-            roleClass: 'role-indigo',
-          },
-          {
-            label: 'Round Using Midpoint',
-            detail: 'Check the digit one place right: 5 or more rounds UP, 4 or less rounds DOWN — keep all trailing zeros!',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Tenths & Hundredths',
-            detail: '1 tenth = 10 hundredths (0.4 = 0.40). Convert a/10 to (10×a)/100 before adding hundredths!',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Watch out for 0.38 > 0.4! On a 10×10 grid, 0.4 fills 40 squares (4/10 = 40/100), which is MORE than 38 squares (0.38)."
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="Place Value, Rounding & Tenths/Hundredths"
+          steps={[
+            {
+              label: '10× Shift & Zero Placeholders',
+              detail: 'Each place left is 10 times as much. Always write 0 in empty columns (40,506 ≠ 4,506).',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Round Using Midpoint',
+              detail: 'Check the digit one place right: 5 or more rounds UP, 4 or less rounds DOWN — keep all trailing zeros!',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Tenths & Hundredths',
+              detail: '1 tenth = 10 hundredths (0.4 = 0.40). Convert a/10 to (10×a)/100 before adding hundredths!',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Watch out for 0.38 > 0.4! On a 10×10 grid, 0.4 fills 40 squares (4/10 = 40/100), which is MORE than 38 squares (0.38)."
+        />
+        {showStoryCard && <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />}
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {/* 3-Tab Sub-Switcher */}

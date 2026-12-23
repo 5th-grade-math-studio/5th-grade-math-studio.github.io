@@ -366,6 +366,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
         <div className="inline-flex rounded-2xl border-[1.5px] border-[var(--border-warm)] bg-white p-1 shadow-xs">
           <button
             type="button"
+            aria-pressed={!studentMode}
             onClick={() => {
               playSound('click');
               setStudentMode(false);
@@ -379,6 +380,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
           </button>
           <button
             type="button"
+            aria-pressed={studentMode}
             onClick={() => {
               playSound('click');
               setStudentMode(true);
@@ -483,6 +485,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                   <button
                     key={item.id}
                     type="button"
+                    aria-pressed={topic === item.id}
                     onClick={() => {
                       playSound('click');
                       setTopic(item.id);
@@ -512,6 +515,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                     <button
                       key={n}
                       type="button"
+                      aria-pressed={count === n}
                       onClick={() => {
                         playSound('click');
                         setCount(n);

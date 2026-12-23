@@ -13,8 +13,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { buildDecimalsPlaceValueWorksheet } from './worksheet.ts';
@@ -238,7 +240,7 @@ function parseInitialMode(raw?: string): StudioMode {
   return 'explore';
 }
 
-function parseInitialTab(raw?: string): SubTopic {
+function parseTab(raw?: string): SubTopic {
   if (raw === 'place-value' || raw === 'compare' || raw === 'round') return raw;
   return 'place-value';
 }
@@ -247,7 +249,9 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsPlaceValueWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
-  const [tab, setTab] = useState<SubTopic>(() => parseInitialTab(params.tab));
+  const [tab, setTab] = useState<SubTopic>(() => parseTab(params.tab));
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // ---------- MODE 1: SANDBOX / EXPLORE ----------
   const initialN = useMemo(() => {
@@ -582,6 +586,17 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
     registerKeypadHandler(null);
   }, [mode, gSolved, tab, sprintRevealed, sprintQ.kind, handleGuidedCheck, handleSprintSubmit, registerKeypadHandler]);
 
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoPlaying(false);
+    setGStep(0);
+    setGInput('');
+    setGFeedback(null);
+    setGSolved(false);
+  }, [params.tab]);
+
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
     setDemoPlaying(false);
@@ -686,6 +701,111 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
     };
   }, [setActiveSpeechText]);
 
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'demo') {
+      if (activeDemo.topic === 'place-value') {
+        return { kind: 'decimals-place-value', sub: 'shift', input: '0.47', factorLabel: '× 10', shift: 1 };
+      }
+      if (activeDemo.topic === 'compare') {
+        return {
+          kind: 'decimals-place-value',
+          sub: 'compare',
+          a: activeSlide.compareA ?? '3.4',
+          b: activeSlide.compareB ?? '3.38',
+        };
+      }
+      const rt = activeSlide.roundTarget ?? 'tenths';
+      return {
+        kind: 'decimals-place-value',
+        sub: 'round',
+        value: activeSlide.roundVal ?? '4.672',
+        targetLabel: rt === 'ones' ? 'Ones' : rt === 'hundredths' ? 'Hundredths' : 'Tenths',
+      };
+    }
+
+    if (mode === 'guided') {
+      if (tab === 'place-value') {
+        return {
+          kind: 'decimals-place-value',
+          sub: 'shift',
+          input: gShiftQ.number,
+          factorLabel: gShiftQ.factorLabel,
+          shift: gShiftQ.shift,
+        };
+      }
+      if (tab === 'compare') {
+        return { kind: 'decimals-place-value', sub: 'compare', a: gCmpQ.a, b: gCmpQ.b };
+      }
+      return {
+        kind: 'decimals-place-value',
+        sub: 'round',
+        value: gRndQ.value,
+        targetLabel: gRndQ.result.targetLabel,
+      };
+    }
+
+    if (mode === 'sprint') {
+      if (sprintQ.kind === 'shift') {
+        return {
+          kind: 'decimals-place-value',
+          sub: 'shift',
+          input: sprintQ.data.number,
+          factorLabel: sprintQ.data.factorLabel,
+          shift: sprintQ.data.shift,
+        };
+      }
+      if (sprintQ.kind === 'digit') {
+        return {
+          kind: 'decimals-place-value',
+          sub: 'digit',
+          number: sprintQ.data.number,
+          placeLabel: sprintQ.data.placeLabel,
+        };
+      }
+      if (sprintQ.kind === 'compare') {
+        return { kind: 'decimals-place-value', sub: 'compare', a: sprintQ.data.a, b: sprintQ.data.b };
+      }
+      return {
+        kind: 'decimals-place-value',
+        sub: 'round',
+        value: sprintQ.data.value,
+        targetLabel: sprintQ.data.result.targetLabel,
+      };
+    }
+
+    if (tab === 'place-value') {
+      return {
+        kind: 'decimals-place-value',
+        sub: 'shift',
+        input: exploreVal,
+        factorLabel: exploreShiftDir === 'right' ? '÷ 10' : exploreShiftDir === 'left' ? '× 10' : '× 1',
+        shift: exploreShiftDir === 'right' ? -1 : exploreShiftDir === 'left' ? 1 : 0,
+      };
+    }
+    if (tab === 'compare') {
+      return { kind: 'decimals-place-value', sub: 'compare', a: cmpResult.aCanonical, b: cmpResult.bCanonical };
+    }
+    return { kind: 'decimals-place-value', sub: 'round', value: rndResult.input, targetLabel: rndResult.targetLabel };
+  }, [
+    mode,
+    tab,
+    activeDemo.topic,
+    activeSlide.compareA,
+    activeSlide.compareB,
+    activeSlide.roundVal,
+    activeSlide.roundTarget,
+    gShiftQ,
+    gCmpQ,
+    gRndQ,
+    sprintQ,
+    exploreVal,
+    exploreShiftDir,
+    cmpResult.aCanonical,
+    cmpResult.bCanonical,
+    rndResult.input,
+    rndResult.targetLabel,
+  ]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
@@ -696,27 +816,30 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">
-        <QuickTipCard
-          title="Decimal Place Value, Compare & Round"
-          steps={[
-            {
-              label: 'Value & ×10 / ÷10',
-              detail: 'Each place left is 10× bigger; each place right is 1/10 as big.',
-              roleClass: 'role-amber',
-            },
-            {
-              label: 'Compare Left to Right',
-              detail: 'Annex trailing zeros to match length, then compare the largest place first.',
-              roleClass: 'role-indigo',
-            },
-            {
-              label: 'Round Using Midpoint',
-              detail: 'Check the next digit right: 5 or more rounds UP, 4 or less stays.',
-              roleClass: 'role-emerald',
-            },
-          ]}
-          commonMistake="3.4 is GREATER than 3.38 (3.40 > 3.38) — more digits after the decimal does NOT mean bigger!"
-        />
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Decimal Place Value, Compare & Round"
+            steps={[
+              {
+                label: 'Value & ×10 / ÷10',
+                detail: 'Each place left is 10× bigger; each place right is 1/10 as big.',
+                roleClass: 'role-amber',
+              },
+              {
+                label: 'Compare Left to Right',
+                detail: 'Annex trailing zeros to match length, then compare the largest place first.',
+                roleClass: 'role-indigo',
+              },
+              {
+                label: 'Round Using Midpoint',
+                detail: 'Check the next digit right: 5 or more rounds UP, 4 or less stays.',
+                roleClass: 'role-emerald',
+              },
+            ]}
+            commonMistake="3.4 is GREATER than 3.38 (3.40 > 3.38) — more digits after the decimal does NOT mean bigger!"
+          />
+          <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />
+        </div>
 
         {/* ==================== MODE 1: SANDBOX / EXPLORE ==================== */}
         {mode === 'explore' && (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import {
   BookOpen,
@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SpeakButton } from '../components/SpeakButton.tsx';
+import { renderHighlightedScenario } from '../components/StoryContextCard.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import {
   EXIT_TICKET_TOPICS,
@@ -82,32 +83,6 @@ export function extractRequiredNumbers(text: string): string[] {
     out.push(token);
   }
   return out;
-}
-
-function renderHighlightedPrompt(prompt: string, clues: string[]): ReactNode {
-  if (clues.length === 0) return prompt;
-  const escaped = clues
-    .filter((c) => c.length > 0)
-    .sort((a, b) => b.length - a.length)
-    .map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (escaped.length === 0) return prompt;
-
-  const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
-  const parts = prompt.split(regex);
-  const lowerClues = new Set(clues.map((c) => c.toLowerCase()));
-
-  return parts.map((part, idx) =>
-    lowerClues.has(part.toLowerCase()) ? (
-      <mark
-        key={`${part}-${idx}`}
-        className="rounded-md border border-amber-300 bg-amber-100 px-1 py-0.5 font-extrabold text-amber-950"
-      >
-        {part}
-      </mark>
-    ) : (
-      <span key={`${idx}`}>{part}</span>
-    )
-  );
 }
 
 interface ResolvedStudioProblem {
@@ -617,6 +592,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                 <button
                   key={item.id}
                   type="button"
+                  aria-pressed={topic === item.id}
                   onClick={() => {
                     playSound('click');
                     syncParams({ topic: item.id });
@@ -645,6 +621,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   <button
                     key={n}
                     type="button"
+                    aria-pressed={count === n}
                     onClick={() => {
                       playSound('click');
                       syncParams({ count: n });
@@ -872,7 +849,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
               <p className="mt-2.5 text-sm font-bold leading-relaxed text-[var(--ink)] sm:text-base">
                 {highlightClues
-                  ? renderHighlightedPrompt(item.activePrompt, item.cluePhrases)
+                  ? renderHighlightedScenario(item.activePrompt, item.cluePhrases)
                   : item.activePrompt}
               </p>
 

@@ -32,6 +32,76 @@ describe('wordProblems generator', () => {
     { kind: 'decimals-multiply', a: '0.4', b: '0.6' },
     { kind: 'decimals-divide', dividend: '3.75', divisor: '0.25' },
     { kind: 'decimals-divide', dividend: '4.8', divisor: '4' },
+    // Remaining Grade 5 studios
+    { kind: 'decimals-place-value', sub: 'shift', input: '0.47', factorLabel: '× 100', shift: 2 },
+    { kind: 'decimals-place-value', sub: 'shift', input: '45', factorLabel: '÷ 10', shift: -1 },
+    { kind: 'decimals-place-value', sub: 'shift', input: '3.2', factorLabel: '× 1', shift: 0 },
+    { kind: 'decimals-place-value', sub: 'digit', number: '4.672', placeLabel: 'Hundredths' },
+    { kind: 'decimals-place-value', sub: 'compare', a: '3.4', b: '3.38' },
+    { kind: 'decimals-place-value', sub: 'round', value: '4.672', targetLabel: 'Tenth' },
+    { kind: 'fractions-unlike', op: 'add', aLabel: '1/2', bLabel: '1/3' },
+    { kind: 'fractions-unlike', op: 'sub', aLabel: '2 1/4', bLabel: '2/3' },
+    // Grade 3 studios
+    { kind: 'g3-equal-groups', groups: 4, size: 6, containerLabel: 'bags', itemLabel: 'apples' },
+    { kind: 'g3-equal-groups', groups: 1, size: 1, containerLabel: 'boxes', itemLabel: 'markers' },
+    { kind: 'g3-scaled-graphs', title: 'Favorite Fruit', scale: 5, categoryLabel: 'Apples', iconCount: 6, unitWord: 'students' },
+    { kind: 'g3-scaled-graphs', title: 'Class Pets', scale: 2, categoryLabel: 'Dogs', iconCount: 1, unitWord: 'pets' },
+    { kind: 'g3-area-multiplication', sub: 'tiling', rows: 4, cols: 7 },
+    { kind: 'g3-area-multiplication', sub: 'distributive', rows: 6, cols: 8, splitCol: 5 },
+    { kind: 'g3-area-multiplication', sub: 'composite', outerRows: 6, outerCols: 7, cutRows: 2, cutCols: 3 },
+    { kind: 'g3-add-sub-1000', sub: 'round', value: 467, nearest: 10 },
+    { kind: 'g3-add-sub-1000', sub: 'add', a: 348, b: 276 },
+    { kind: 'g3-add-sub-1000', sub: 'sub', a: 500, b: 264 },
+    { kind: 'g3-multiplication-division', sub: 'fact-family', total: 24, knownA: 4, knownB: 6 },
+    { kind: 'g3-multiplication-division', sub: 'fact-family', knownA: 4, knownB: 6, unknownRole: 'product' },
+    { kind: 'g3-multiplication-division', sub: 'fact-family', total: 24, knownA: 4, unknownRole: 'factorB' },
+    { kind: 'g3-multiplication-division', sub: 'share', total: 24, knownA: 4 },
+    { kind: 'g3-multiplication-division', sub: 'group', total: 24, knownB: 6 },
+    { kind: 'g3-multiplication-division', sub: 'unknown-factor', total: 24, knownB: 6, unknownRole: 'factorA' },
+    { kind: 'g3-multiplication-division', sub: 'unknown-factor', total: 24, knownA: 4, unknownRole: 'factorB' },
+    { kind: 'g3-multiplication-division', sub: 'unknown-factor', knownA: 4, knownB: 6, unknownRole: 'product' },
+    { kind: 'g3-fractions-number-line', sub: 'number-line', num: 3, den: 4 },
+    { kind: 'g3-fractions-number-line', sub: 'equivalence', numA: 2, denA: 3, denB: 6 },
+    { kind: 'g3-fractions-number-line', sub: 'compare', aLabel: '3/4', bLabel: '3/8' },
+    { kind: 'g3-measurement-time', sub: 'time', startLabel: '2:45', elapsedMinutes: 35 },
+    { kind: 'g3-measurement-time', sub: 'time', startLabel: '2:45', elapsedMinutes: 0 },
+    { kind: 'g3-measurement-time', sub: 'ruler-plot', measureLabel: '2 3/4' },
+    { kind: 'g3-measurement-time', sub: 'volume-mass', value: 650, unit: 'mL' },
+    { kind: 'g3-measurement-time', sub: 'volume-mass', value: 650, unit: 'mL', secondValue: 250 },
+    { kind: 'g3-shapes-perimeter', sub: 'classify', shapeName: 'Rhombus' },
+    { kind: 'g3-shapes-perimeter', sub: 'perimeter', shapeName: 'Rectangle', sidesLabel: '9, 5, 9, 5' },
+    { kind: 'g3-shapes-perimeter', sub: 'missing-side', shapeName: 'Triangle', knownPerimeter: 21, knownSidesLabel: '6, 8' },
+    { kind: 'g3-shapes-perimeter', sub: 'area-perim', rectALabel: '1 × 5', rectBLabel: '3 × 3' },
+    // Grade 4 studios
+    { kind: 'g4-factors-multiples', sub: 'factors', target: 24 },
+    { kind: 'g4-factors-multiples', sub: 'prime', value: 17 },
+    { kind: 'g4-factors-multiples', sub: 'multiples', a: 4 },
+    { kind: 'g4-factors-multiples', sub: 'multiples', a: 4, b: 6 },
+    { kind: 'g4-fraction-equivalence', sub: 'equivalent', num: 2, den: 3, targetDen: 12 },
+    { kind: 'g4-fraction-equivalence', sub: 'benchmarks', num: 3, den: 8 },
+    { kind: 'g4-fraction-equivalence', sub: 'compare', aLabel: '2/3', bLabel: '3/5' },
+    { kind: 'g4-fraction-operations', sub: 'add-sub', op: 'add', aLabel: '2/5', bLabel: '4/5' },
+    { kind: 'g4-fraction-operations', sub: 'add-sub', op: 'sub', aLabel: '4/5', bLabel: '1/5' },
+    { kind: 'g4-fraction-operations', sub: 'mixed', op: 'add', aLabel: '1 3/5', bLabel: '1 4/5' },
+    { kind: 'g4-fraction-operations', sub: 'mixed', op: 'sub', aLabel: '3 1/5', bLabel: '1 3/5' },
+    { kind: 'g4-fraction-operations', sub: 'whole-times', k: 3, fracLabel: '2/5' },
+    { kind: 'g4-place-value-decimals', sub: 'place-value', value: 45326 },
+    { kind: 'g4-place-value-decimals', sub: 'round-whole', value: 46720, roundTo: 1000 },
+    { kind: 'g4-place-value-decimals', sub: 'decimals', tenthsOrA: '3', hundredthsOrB: '27', decKind: 'add' },
+    { kind: 'g4-place-value-decimals', sub: 'decimals', tenthsOrA: '0.4', hundredthsOrB: '0.38', decKind: 'compare' },
+    { kind: 'g4-comparison-measurement', sub: 'times-as-many', base: 6, times: 4, unknown: 'total' },
+    { kind: 'g4-comparison-measurement', sub: 'times-as-many', base: 6, total: 24, unknown: 'times' },
+    { kind: 'g4-comparison-measurement', sub: 'times-as-many', times: 4, total: 24, unknown: 'base' },
+    { kind: 'g4-comparison-measurement', sub: 'conversion', major: 4, fromUnit: 'm', toUnit: 'cm' },
+    { kind: 'g4-comparison-measurement', sub: 'conversion', major: 4, fromUnit: 'm', toUnit: 'cm', minor: 25 },
+    { kind: 'g4-multi-digit-ops', sub: 'multiply', a: 342, b: 4 },
+    { kind: 'g4-multi-digit-ops', sub: 'divide', dividend: 847, divisor: 4 },
+    { kind: 'g4-angles-shapes', sub: 'protractor', deg: 60 },
+    { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 35, partB: 55, total: 90 },
+    { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 35, partB: 55, total: 90, unknown: 'partB' },
+    { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 35, partB: 55, total: 90, unknown: 'partA' },
+    { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 45, partB: 60, total: 105, unknown: 'total' },
+    { kind: 'g4-angles-shapes', sub: 'shapes-symmetry', shapeName: 'Rectangle' },
   ];
 
   it('produces valid scenarios with verbatim clue phrases for every studio kind', () => {
@@ -50,7 +120,8 @@ describe('wordProblems generator', () => {
   it('populates grade, standard, operationSummary, and verbatim requiredNumbers across all variants', () => {
     for (const spec of cases) {
       const result = buildWordProblem(spec);
-      expect(result.grade).toBe(5);
+      const expectedGrade = spec.kind.startsWith('g3-') ? 3 : spec.kind.startsWith('g4-') ? 4 : 5;
+      expect(result.grade).toBe(expectedGrade);
       expect(result.standard).toBeDefined();
       expect(result.standard).toMatch(STANDARD_REGEX);
       expect(result.operationSummary).toBeDefined();
@@ -65,7 +136,11 @@ describe('wordProblems generator', () => {
         expect(result.scenario).toContain(token);
       }
 
-      if (spec.kind === 'coordinate-plane' && spec.sub === 'shapes') {
+      if (
+        (spec.kind === 'coordinate-plane' && spec.sub === 'shapes') ||
+        (spec.kind === 'g3-shapes-perimeter' && spec.sub === 'classify') ||
+        (spec.kind === 'g4-angles-shapes' && spec.sub === 'shapes-symmetry')
+      ) {
         expect(nums).toEqual([]);
       } else {
         expect(nums.length).toBeGreaterThan(0);
@@ -116,7 +191,11 @@ describe('wordProblems generator', () => {
     const singularSpecs: WordProblemSpec[] = [
       { kind: 'fractions-ops', sub: 'scaling', startValue: '1', factorLabel: '3/4' },
       { kind: 'fractions-ops', sub: 'unit-div', divKind: 'whole-by-unit', whole: 1, unitDen: 4 },
+      { kind: 'fractions-ops', sub: 'unit-div', divKind: 'unit-by-whole', whole: 1, unitDen: 3 },
+      { kind: 'fractions-ops', sub: 'area', aLabel: '2', bLabel: '3' },
       { kind: 'powers-of-ten', sub: 'exponents', input: '1', op: 'div', exp: 2, powerSymbol: '10²' },
+      { kind: 'powers-of-ten', sub: 'exponents', input: '4.5', op: 'mul', exp: 0, powerSymbol: '10⁰' },
+      { kind: 'g4-factors-multiples', sub: 'prime', value: 1 },
       { kind: 'decimals-add-sub', op: 'add', a: '1', b: '2.4' },
       { kind: 'decimals-add-sub', op: 'sub', a: '1', b: '0.4' },
       { kind: 'decimals-multiply', a: '1', b: '0.6' },
@@ -125,11 +204,22 @@ describe('wordProblems generator', () => {
     ];
     for (const spec of singularSpecs) {
       const res = buildWordProblem(spec);
-      expect(res.scenario).not.toMatch(/\b1 (miles|cups|grams|kilometers|liters|meters)\b/);
+      expect(res.scenario).not.toMatch(/\b1 (miles|cups|grams|kilometers|liters|meters|siblings|tiles|trays)\b/);
+      expect(res.scenario).not.toMatch(/\b[2-9] yard\b/);
       for (const phrase of res.cluePhrases) {
         expect(res.scenario).toContain(phrase);
       }
     }
+    const expZero = buildWordProblem({
+      kind: 'powers-of-ten',
+      sub: 'exponents',
+      input: '4.5',
+      op: 'mul',
+      exp: 0,
+      powerSymbol: '10⁰',
+    });
+    expect(expZero.scenario).toContain('10⁰ (1)');
+    expect(expZero.requiredNumbers).toEqual(['4.5', '1']);
   });
 
   it('differentiates decimals-divide whole vs decimal divisor without repeating ribbon and scales sub container', () => {
@@ -143,5 +233,68 @@ describe('wordProblems generator', () => {
     expect(smallSub.scenario).toContain('water bottle');
     const largeSub = buildWordProblem({ kind: 'decimals-add-sub', op: 'sub', a: '5.2', b: '1.75' });
     expect(largeSub.scenario).toContain('water jug');
+  });
+
+  it('never leaks masked unknown answers in g3/g4 missing-value word problems', () => {
+    const missingSide = buildWordProblem({
+      kind: 'g3-shapes-perimeter',
+      sub: 'missing-side',
+      shapeName: 'Triangle',
+      knownPerimeter: 21,
+      knownSidesLabel: '6, 8',
+    });
+    expect(missingSide.scenario).not.toMatch(/\b7\b/);
+    expect(missingSide.requiredNumbers).toEqual(['21', '6', '8']);
+
+    const multUnknownFactor = buildWordProblem({
+      kind: 'g3-multiplication-division',
+      sub: 'unknown-factor',
+      total: 24,
+      knownB: 6,
+      unknownRole: 'factorA',
+    });
+    expect(multUnknownFactor.scenario).not.toMatch(/\b4\b/);
+    expect(multUnknownFactor.requiredNumbers).toEqual(['24', '6']);
+
+    const multUnknownProduct = buildWordProblem({
+      kind: 'g3-multiplication-division',
+      sub: 'unknown-factor',
+      knownA: 4,
+      knownB: 6,
+      unknownRole: 'product',
+    });
+    expect(multUnknownProduct.scenario).not.toMatch(/\b24\b/);
+    expect(multUnknownProduct.requiredNumbers).toEqual(['4', '6']);
+
+    const cmpTimes = buildWordProblem({
+      kind: 'g4-comparison-measurement',
+      sub: 'times-as-many',
+      base: 6,
+      total: 24,
+      unknown: 'times',
+    });
+    expect(cmpTimes.scenario).not.toMatch(/\b4\b/);
+    expect(cmpTimes.requiredNumbers).toEqual(['6', '24']);
+
+    const cmpBase = buildWordProblem({
+      kind: 'g4-comparison-measurement',
+      sub: 'times-as-many',
+      times: 4,
+      total: 24,
+      unknown: 'base',
+    });
+    expect(cmpBase.scenario).not.toMatch(/\b6\b/);
+    expect(cmpBase.requiredNumbers).toEqual(['24', '4']);
+
+    const anglePartB = buildWordProblem({
+      kind: 'g4-angles-shapes',
+      sub: 'angle-sums',
+      partA: 35,
+      partB: 55,
+      total: 90,
+      unknown: 'partB',
+    });
+    expect(anglePartB.scenario).not.toMatch(/\b55\b/);
+    expect(anglePartB.requiredNumbers).toEqual(['90', '35']);
   });
 });

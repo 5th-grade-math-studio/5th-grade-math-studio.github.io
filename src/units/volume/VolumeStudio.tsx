@@ -55,11 +55,17 @@ function parseMode(raw?: string): StudioMode {
   return 'explore';
 }
 
+function parseTab(raw?: string): VolTab {
+  return raw === 'composite' ? 'composite' : 'prism';
+}
+
 export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, printOverlay } = useWorksheetPrint(buildVolumeWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<VolTab>(params.tab === 'composite' ? 'composite' : 'prism');
+  const [tab, setTab] = useState<VolTab>(() => parseTab(params.tab));
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // Single prism dims
   const [dims, setDims] = useState<PrismDims>({ l: 3, w: 2, h: 4 });
@@ -118,6 +124,18 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const [gFeedback, setGFeedback] = useState<{ kind: 'info' | 'error' | 'success'; text: string } | null>(null);
   const [gSolved, setGSolved] = useState(false);
   const guidedInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoPlaying(false);
+    setDemoStep(0);
+    setGStep(0);
+    setGInput('');
+    setGFeedback(null);
+    setGSolved(false);
+  }, [params.tab]);
 
   const resetGuided = (randomize = false) => {
     setGStep(0);

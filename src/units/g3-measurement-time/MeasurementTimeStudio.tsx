@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,8 +18,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
@@ -810,6 +812,144 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     updateParams({ tab: nextTab });
   };
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const resetGuidedProgressRef = useRef(resetGuidedProgress);
+  resetGuidedProgressRef.current = resetGuidedProgress;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    resetGuidedProgressRef.current(nextTab);
+    if (modeRef.current === 'sprint') {
+      setSprintFilter(nextTab);
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const showStoryCard = useMemo(() => {
+    if (mode === 'sprint') {
+      if (
+        (sprintProblem.kind === 'clock-read' ||
+          sprintProblem.kind === 'elapsed-minutes' ||
+          sprintProblem.kind === 'read-ruler' ||
+          sprintProblem.kind === 'measure-read') &&
+        !sprintSolved
+      ) {
+        return false;
+      }
+      if (
+        sprintProblem.kind === 'line-plot-query' &&
+        (sprintProblem.queryKind === 'range' || sprintProblem.queryKind === 'mode') &&
+        !sprintSolved
+      ) {
+        return false;
+      }
+      return true;
+    }
+    if (mode === 'guided') {
+      if (tab === 'ruler-plot' && !guidedSolved) return false;
+      if (tab === 'volume-mass' && activeVmPreset.op === 'read' && !guidedSolved) return false;
+    }
+    return true;
+  }, [mode, tab, sprintProblem, sprintSolved, guidedSolved, activeVmPreset.op]);
+
+  const storyProblemSpec = useMemo((): WordProblemSpec => {
+    if (mode === 'sprint') {
+      if (sprintProblem.tab === 'time') {
+        return {
+          kind: 'g3-measurement-time',
+          sub: 'time',
+          startLabel: formatTime(sprintProblem.startHour, sprintProblem.startMinute),
+          elapsedMinutes:
+            sprintProblem.kind === 'clock-read'
+              ? 0
+              : sprintProblem.kind === 'elapsed-minutes'
+                ? sprintProblem.expectedMinutes
+                : sprintProblem.elapsedMinutes,
+        };
+      }
+      if (sprintProblem.tab === 'ruler-plot') {
+        const quarters =
+          sprintProblem.kind === 'read-ruler'
+            ? sprintProblem.quarters
+            : (sprintProblem.targetQuarters ??
+              sprintProblem.expectedQuarters ??
+              analyzeLinePlot(sprintProblem.dataset.quarters).mostCommon);
+        return {
+          kind: 'g3-measurement-time',
+          sub: 'ruler-plot',
+          measureLabel: formatQuarterInches(quarters),
+        };
+      }
+      return {
+        kind: 'g3-measurement-time',
+        sub: 'volume-mass',
+        value: sprintProblem.valueA,
+        unit: sprintProblem.unit,
+        secondValue: sprintProblem.valueB,
+      };
+    }
+
+    if (tab === 'time') {
+      return {
+        kind: 'g3-measurement-time',
+        sub: 'time',
+        startLabel: formatTime(startHour, startMinute),
+        elapsedMinutes,
+      };
+    }
+    if (tab === 'ruler-plot') {
+      return {
+        kind: 'g3-measurement-time',
+        sub: 'ruler-plot',
+        measureLabel: formatQuarterInches(
+          mode === 'guided' && guidedRulerOrPlot === 'plot'
+            ? plotAnalysis.rangeQuarters
+            : rulerQuarters
+        ),
+      };
+    }
+    if (mode === 'demo' || mode === 'guided') {
+      return {
+        kind: 'g3-measurement-time',
+        sub: 'volume-mass',
+        value: activeVmPreset.valueA,
+        unit: activeVmPreset.unit,
+        secondValue: activeVmPreset.valueB,
+      };
+    }
+    return {
+      kind: 'g3-measurement-time',
+      sub: 'volume-mass',
+      value: measureValueA,
+      unit: measureUnit,
+      secondValue: compareSecond ? measureValueB : undefined,
+    };
+  }, [
+    mode,
+    tab,
+    sprintProblem,
+    startHour,
+    startMinute,
+    elapsedMinutes,
+    guidedRulerOrPlot,
+    plotAnalysis.rangeQuarters,
+    rulerQuarters,
+    activeVmPreset,
+    measureValueA,
+    measureUnit,
+    compareSecond,
+    measureValueB,
+  ]);
+
   const renderTimeInputs = (
     hVal: string,
     setH: (v: string) => void,
@@ -824,12 +964,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
           Hour (1–12)
         </span>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
           value={hVal}
           disabled={disabled}
           onFocus={() => setActiveField('hour')}
-          onChange={(e) => setH(e.target.value)}
+          onChange={(e) => setH(e.target.value.replace(/[^\d]/g, ''))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onEnter();
           }}
@@ -846,12 +986,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
           Min (00–59)
         </span>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
           value={mVal}
           disabled={disabled}
           onFocus={() => setActiveField('minute')}
-          onChange={(e) => setM(e.target.value)}
+          onChange={(e) => setM(e.target.value.replace(/[^\d]/g, ''))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onEnter();
           }}
@@ -881,12 +1021,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
           Whole
         </span>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
           value={wVal}
           disabled={disabled}
           onFocus={() => setActiveField('whole')}
-          onChange={(e) => setW(e.target.value)}
+          onChange={(e) => setW(e.target.value.replace(/[^\d]/g, ''))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onEnter();
           }}
@@ -903,12 +1043,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
             Num
           </span>
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             value={nVal}
             disabled={disabled}
             onFocus={() => setActiveField('num')}
-            onChange={(e) => setN(e.target.value)}
+            onChange={(e) => setN(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onEnter();
             }}
@@ -925,12 +1065,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
             Den
           </span>
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             value={dVal}
             disabled={disabled}
             onFocus={() => setActiveField('den')}
-            onChange={(e) => setD(e.target.value)}
+            onChange={(e) => setD(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onEnter();
             }}
@@ -971,27 +1111,32 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How to Measure Time, Length, Liquid Volume & Mass"
-        steps={[
-          {
-            label: '60 Minutes = 1 Hour',
-            detail: 'Short hand = hour, long hand = minutes. Jump to the next friendly 10 or :00 hour mark on a number line!',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Start at 0 on the Ruler',
-            detail: 'Each inch is split into 4 equal fourths (¼, ½, ¾, 1). Stack X marks on a line plot to compare data.',
-            roleClass: 'role-emerald',
-          },
-          {
-            label: 'Check the Scale Interval',
-            detail: 'Read what each small tick mark stands for on beakers (mL, L) and scales (g, kg) before solving.',
-            roleClass: 'role-indigo',
-          },
-        ]}
-        commonMistake="1 hour is 60 minutes (never 100!), and a ruler starts at 0 — not at 1!"
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How to Measure Time, Length, Liquid Volume & Mass"
+          steps={[
+            {
+              label: '60 Minutes = 1 Hour',
+              detail: 'Short hand = hour, long hand = minutes. Jump to the next friendly 10 or :00 hour mark on a number line!',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Start at 0 on the Ruler',
+              detail: 'Each inch is split into 4 equal fourths (¼, ½, ¾, 1). Stack X marks on a line plot to compare data.',
+              roleClass: 'role-emerald',
+            },
+            {
+              label: 'Check the Scale Interval',
+              detail: 'Read what each small tick mark stands for on beakers (mL, L) and scales (g, kg) before solving.',
+              roleClass: 'role-indigo',
+            },
+          ]}
+          commonMistake="1 hour is 60 minutes (never 100!), and a ruler starts at 0 — not at 1!"
+        />
+        {showStoryCard && (
+          <StoryContextCard className="mb-3" problem={buildWordProblem(storyProblemSpec)} />
+        )}
+      </div>
 
       <section className="studio-card min-w-0 p-3 sm:p-5">
         {/* 3-Tab Sub-Switcher */}
@@ -1574,31 +1719,28 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
               {tab === 'time' && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <input
-                    type="number"
-                    min={1}
-                    max={12}
+                    type="text"
+                    inputMode="numeric"
                     value={customH}
-                    onChange={(e) => setCustomH(e.target.value)}
+                    onChange={(e) => setCustomH(e.target.value.replace(/[^\d]/g, ''))}
                     aria-label="Custom start hour"
                     className="tabular-nums h-9 w-12 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
                   />
                   <span className="font-black">:</span>
                   <input
-                    type="number"
-                    min={0}
-                    max={59}
+                    type="text"
+                    inputMode="numeric"
                     value={customM}
-                    onChange={(e) => setCustomM(e.target.value)}
+                    onChange={(e) => setCustomM(e.target.value.replace(/[^\d]/g, ''))}
                     aria-label="Custom start minute"
                     className="tabular-nums h-9 w-12 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
                   />
                   <span className="text-xs font-bold text-[var(--ink-soft)]">+</span>
                   <input
-                    type="number"
-                    min={1}
-                    max={180}
+                    type="text"
+                    inputMode="numeric"
                     value={customEl}
-                    onChange={(e) => setCustomEl(e.target.value)}
+                    onChange={(e) => setCustomEl(e.target.value.replace(/[^\d]/g, ''))}
                     aria-label="Custom elapsed minutes"
                     className="tabular-nums h-9 w-14 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
                   />
@@ -1883,12 +2025,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
               <p className="mb-2.5 text-sm font-bold text-[var(--ink)]">{guidedStep1Target.prompt}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
                   value={guidedStep1Input}
                   disabled={guidedStep1Done}
                   onFocus={() => setActiveField('step1')}
-                  onChange={(e) => setGuidedStep1Input(e.target.value)}
+                  onChange={(e) => setGuidedStep1Input(e.target.value.replace(/[^\d]/g, ''))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !guidedStep1Done) handleCheckGuidedStep1();
                   }}
@@ -1961,12 +2103,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                   {tab === 'volume-mass' && (
                     <div className="flex items-center gap-2">
                       <input
-                        type="number"
+                        type="text"
                         inputMode="numeric"
                         value={guidedSingle}
                         disabled={guidedSolved}
                         onFocus={() => setActiveField('single')}
-                        onChange={(e) => setGuidedSingle(e.target.value)}
+                        onChange={(e) => setGuidedSingle(e.target.value.replace(/[^\d]/g, ''))}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleCheckGuidedStep2();
                         }}
@@ -2184,12 +2326,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                 {sprintProblem.answerInputType === 'single' && (
                   <div className="flex items-center gap-2">
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
                       value={sprintSingle}
                       disabled={sprintSolved}
                       onFocus={() => setActiveField('single')}
-                      onChange={(e) => setSprintSingle(e.target.value)}
+                      onChange={(e) => setSprintSingle(e.target.value.replace(/[^\d]/g, ''))}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleSprintSubmit();
                       }}

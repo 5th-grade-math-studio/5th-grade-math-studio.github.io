@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,8 +14,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
@@ -90,6 +92,12 @@ function parseClampedInt(raw: string | undefined, fallback: number, min: number,
   const n = Number.parseInt(raw, 10);
   if (!Number.isInteger(n) || n < min || n > max) return fallback;
   return n;
+}
+
+function fmtMixedLabel(m: MixedFrac): string {
+  if (m.whole > 0 && m.num > 0) return `${m.whole} ${m.num}/${m.den}`;
+  if (m.whole > 0) return String(m.whole);
+  return `${m.num}/${m.den}`;
 }
 
 export function FractionOperationsStudio({ params, updateParams }: FractionOperationsStudioProps) {
@@ -775,12 +783,12 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
             Whole
           </span>
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             value={wholeVal}
             disabled={disabled}
             onFocus={() => setActiveField('whole')}
-            onChange={(e) => setWhole(e.target.value)}
+            onChange={(e) => setWhole(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onEnter();
             }}
@@ -798,12 +806,12 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
             Num
           </span>
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             value={numVal}
             disabled={disabled}
             onFocus={() => setActiveField('num')}
-            onChange={(e) => setNum(e.target.value)}
+            onChange={(e) => setNum(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onEnter();
             }}
@@ -820,12 +828,12 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
             Den
           </span>
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             value={denVal}
             disabled={disabled}
             onFocus={() => setActiveField('den')}
-            onChange={(e) => setDen(e.target.value)}
+            onChange={(e) => setDen(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onEnter();
             }}
@@ -839,6 +847,95 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
       </div>
     </div>
   );
+
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const resetGuidedProgressRef = useRef(resetGuidedProgress);
+  resetGuidedProgressRef.current = resetGuidedProgress;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    resetGuidedProgressRef.current();
+    if (modeRef.current === 'sprint') {
+      setSprintFilter(nextTab);
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'sprint') {
+      if (sprintProblem.tab === 'add-sub') {
+        return {
+          kind: 'g4-fraction-operations',
+          sub: 'add-sub',
+          op: sprintProblem.op,
+          aLabel: `${sprintProblem.aNum}/${sprintProblem.den}`,
+          bLabel: `${sprintProblem.bNum}/${sprintProblem.den}`,
+        };
+      }
+      if (sprintProblem.tab === 'mixed') {
+        return {
+          kind: 'g4-fraction-operations',
+          sub: 'mixed',
+          op: sprintProblem.op,
+          aLabel: fmtMixedLabel(sprintProblem.a),
+          bLabel: fmtMixedLabel(sprintProblem.b),
+        };
+      }
+      return {
+        kind: 'g4-fraction-operations',
+        sub: 'whole-times',
+        k: sprintProblem.k,
+        fracLabel: `${sprintProblem.num}/${sprintProblem.den}`,
+      };
+    }
+    if (tab === 'add-sub') {
+      return {
+        kind: 'g4-fraction-operations',
+        sub: 'add-sub',
+        op: asOp,
+        aLabel: `${asA}/${asDen}`,
+        bLabel: `${asOp === 'sub' ? Math.min(asB, asA) : asB}/${asDen}`,
+      };
+    }
+    if (tab === 'mixed') {
+      return {
+        kind: 'g4-fraction-operations',
+        sub: 'mixed',
+        op: mxOp,
+        aLabel: mixedSol.aLabel,
+        bLabel: mixedSol.bLabel,
+      };
+    }
+    return {
+      kind: 'g4-fraction-operations',
+      sub: 'whole-times',
+      k: wtK,
+      fracLabel: `${Math.max(1, Math.min(wtDen - 1, wtNum))}/${wtDen}`,
+    };
+  }, [
+    mode,
+    tab,
+    sprintProblem,
+    asOp,
+    asA,
+    asB,
+    asDen,
+    mxOp,
+    mixedSol.aLabel,
+    mixedSol.bLabel,
+    wtK,
+    wtNum,
+    wtDen,
+  ]);
 
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
@@ -859,27 +956,30 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Fraction Operations Work"
-        steps={[
-          {
-            label: 'Keep Like Denominators',
-            detail: 'When adding or subtracting fractions with the same denominator, combine only the numerators. Piece size stays 1/d!',
-            roleClass: 'role-slate',
-          },
-          {
-            label: 'Borrow or Regroup Wholes',
-            detail: 'With mixed numbers, regroup d/d into 1 whole when adding, or borrow 1 whole (d/d) when the first fraction is too small.',
-            roleClass: 'role-indigo',
-          },
-          {
-            label: 'Whole × Fraction',
-            detail: 'k × a/d means k equal groups of a/d. Multiply only the numerator (k × a) and keep denominator d!',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Never add or subtract like denominators (2/5 + 1/5 is 3/5, NOT 3/10!), and in k × a/d multiply only the numerator, never the denominator."
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Fraction Operations Work"
+          steps={[
+            {
+              label: 'Keep Like Denominators',
+              detail: 'When adding or subtracting fractions with the same denominator, combine only the numerators. Piece size stays 1/d!',
+              roleClass: 'role-slate',
+            },
+            {
+              label: 'Borrow or Regroup Wholes',
+              detail: 'With mixed numbers, regroup d/d into 1 whole when adding, or borrow 1 whole (d/d) when the first fraction is too small.',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Whole × Fraction',
+              detail: 'k × a/d means k equal groups of a/d. Multiply only the numerator (k × a) and keep denominator d!',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Never add or subtract like denominators (2/5 + 1/5 is 3/5, NOT 3/10!), and in k × a/d multiply only the numerator, never the denominator."
+        />
+        <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-6">
         {/* 3-Tab Sub-Switcher */}
@@ -1709,12 +1809,12 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
 
                     <div className="flex flex-wrap items-center gap-2">
                       <input
-                        type="number"
+                        type="text"
                         inputMode="numeric"
                         value={guidedStep1Input}
                         disabled={guidedStep1Done}
                         onFocus={() => setActiveField('step1')}
-                        onChange={(e) => setGuidedStep1Input(e.target.value)}
+                        onChange={(e) => setGuidedStep1Input(e.target.value.replace(/[^\d]/g, ''))}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleCheckGuidedStep1();
                         }}

@@ -38,9 +38,14 @@ export function simplifyFraction(f: Fraction): Fraction {
 
 export function toMixedNumber(f: Fraction): MixedNumber {
   const s = simplifyFraction(f);
+  if (s.num === 0) return { whole: 0, num: 0, den: 1 };
   const absN = Math.abs(s.num);
-  const whole = Math.floor(absN / s.den) * (s.num < 0 ? -1 : 1);
+  const rawWhole = Math.floor(absN / s.den) * (s.num < 0 ? -1 : 1);
+  const whole = rawWhole === 0 ? 0 : rawWhole;
   const rem = absN % s.den;
+  if (whole === 0 && s.num < 0 && rem > 0) {
+    return { whole: 0, num: -rem, den: s.den };
+  }
   return { whole, num: rem, den: s.den };
 }
 
@@ -51,10 +56,15 @@ export function formatFraction(f: Fraction, simplify = true): string {
 }
 
 export function formatMixed(f: Fraction): string {
-  const m = toMixedNumber(f);
-  if (m.num === 0) return String(m.whole);
-  if (m.whole === 0) return `${m.num}/${m.den}`;
-  return `${m.whole} ${m.num}/${m.den}`;
+  const s = simplifyFraction(f);
+  if (s.num === 0) return '0';
+  const sign = s.num < 0 ? '-' : '';
+  const absN = Math.abs(s.num);
+  const whole = Math.floor(absN / s.den);
+  const rem = absN % s.den;
+  if (rem === 0) return `${sign}${whole}`;
+  if (whole === 0) return `${sign}${rem}/${s.den}`;
+  return `${sign}${whole} ${rem}/${s.den}`;
 }
 
 /** Exact equality using cross-multiplication (zero floating-point drift) */
@@ -92,15 +102,16 @@ export function parseFractionInput(raw: string): Fraction | null {
   const s = raw.trim().replace(/\s+/g, ' ');
   if (!s) return null;
 
-  // Mixed number: "1 2/3"
+  // Mixed number: "1 2/3" or "-0 1/2"
   const mixedMatch = /^(-?\d+)\s+(\d+)\/(\d+)$/.exec(s);
   if (mixedMatch) {
+    const isNeg = mixedMatch[1].startsWith('-');
     const w = Number.parseInt(mixedMatch[1], 10);
     const n = Number.parseInt(mixedMatch[2], 10);
     const d = Number.parseInt(mixedMatch[3], 10);
     if (d === 0) return null;
-    const sign = w < 0 ? -1 : 1;
-    return { num: w * d + sign * n, den: d };
+    const absNum = Math.abs(w) * d + n;
+    return { num: absNum === 0 ? 0 : isNeg ? -absNum : absNum, den: d };
   }
 
   // Simple fraction: "3/4"
@@ -109,12 +120,13 @@ export function parseFractionInput(raw: string): Fraction | null {
     const n = Number.parseInt(fracMatch[1], 10);
     const d = Number.parseInt(fracMatch[2], 10);
     if (d === 0) return null;
-    return { num: n, den: d };
+    return { num: n === 0 ? 0 : n, den: d };
   }
 
   // Whole integer: "5"
   if (/^-?\d+$/.test(s)) {
-    return { num: Number.parseInt(s, 10), den: 1 };
+    const n = Number.parseInt(s, 10);
+    return { num: n === 0 ? 0 : n, den: 1 };
   }
 
   return null;

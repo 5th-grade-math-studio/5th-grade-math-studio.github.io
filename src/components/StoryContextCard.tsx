@@ -20,29 +20,82 @@ interface StoryContextCardProps {
 }
 
 const FALLBACK_NOTICE = 'Story Remix is unavailable right now — showing built-in story.';
+const BOUNDARY_WORD_CHAR = /[A-Za-z0-9⁰¹²³⁴⁵]/;
+const BOUNDARY_SEP_CHAR = /[.,/]/;
+const DIGIT_CHAR = /\d/;
 
-function renderHighlightedScenario(scenario: string, clues: string[]): ReactNode {
-  if (clues.length === 0) return scenario;
-  const escaped = clues
-    .filter((c) => c.length > 0)
-    .sort((a, b) => b.length - a.length)
-    .map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (escaped.length === 0) return scenario;
+export interface HighlightSegment {
+  text: string;
+  highlight: boolean;
+}
 
-  const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
-  const parts = scenario.split(regex);
-  const lowerClues = new Set(clues.map((c) => c.toLowerCase()));
+export function hasTokenBoundaries(text: string, start: number, end: number): boolean {
+  if (start < 0 || end > text.length || start >= end) return false;
+  const prev = start > 0 ? text[start - 1] : '';
+  const next = end < text.length ? text[end] : '';
+  if (prev && BOUNDARY_WORD_CHAR.test(prev)) return false;
+  if (next && BOUNDARY_WORD_CHAR.test(next)) return false;
+  if (start >= 2 && BOUNDARY_SEP_CHAR.test(prev) && DIGIT_CHAR.test(text[start - 2])) {
+    return false;
+  }
+  if (end + 1 < text.length && BOUNDARY_SEP_CHAR.test(next) && DIGIT_CHAR.test(text[end + 1])) {
+    return false;
+  }
+  return true;
+}
 
-  return parts.map((part, idx) =>
-    lowerClues.has(part.toLowerCase()) ? (
+export function renderHighlightedSegments(text: string, clues: string[]): HighlightSegment[] {
+  if (!text) return [];
+  const uniqueClues = Array.from(new Set(clues.filter((c) => c.length > 0))).sort(
+    (a, b) => b.length - a.length
+  );
+  if (uniqueClues.length === 0) return [{ text, highlight: false }];
+
+  const escaped = uniqueClues.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const regex = new RegExp(escaped.join('|'), 'gi');
+
+  const segments: HighlightSegment[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match[0].length === 0) {
+      regex.lastIndex += 1;
+      continue;
+    }
+    const start = match.index;
+    const end = start + match[0].length;
+    if (!hasTokenBoundaries(text, start, end)) {
+      regex.lastIndex = start + 1;
+      continue;
+    }
+    if (start > lastIndex) {
+      segments.push({ text: text.slice(lastIndex, start), highlight: false });
+    }
+    segments.push({ text: match[0], highlight: true });
+    lastIndex = end;
+  }
+
+  if (lastIndex < text.length) {
+    segments.push({ text: text.slice(lastIndex), highlight: false });
+  }
+  return segments.length > 0 ? segments : [{ text, highlight: false }];
+}
+
+export function renderHighlightedScenario(scenario: string, clues: string[]): ReactNode {
+  const segments = renderHighlightedSegments(scenario, clues);
+  if (segments.length === 1 && !segments[0].highlight) return scenario;
+
+  return segments.map((seg, idx) =>
+    seg.highlight ? (
       <mark
-        key={`${part}-${idx}`}
+        key={`${seg.text}-${idx}`}
         className="rounded-md border border-amber-300 bg-amber-100 px-1 py-0.5 font-extrabold text-amber-950"
       >
-        {part}
+        {seg.text}
       </mark>
     ) : (
-      <span key={`${idx}`}>{part}</span>
+      <span key={`${idx}`}>{seg.text}</span>
     )
   );
 }

@@ -16,8 +16,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import {
   buildMultiplyDemoSteps,
@@ -787,6 +789,72 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     }
   };
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const m1ARef = useRef(m1A);
+  m1ARef.current = m1A;
+  const m1BRef = useRef(m1B);
+  m1BRef.current = m1B;
+  const m2ARef = useRef(m2A);
+  m2ARef.current = m2A;
+  const m2BRef = useRef(m2B);
+  m2BRef.current = m2B;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setInputErr(null);
+    setDemoStep(0);
+    setAutoPlay(false);
+    setGuidedMulStep(0);
+    setGuidedMulInput('');
+    setGuidedMulSolved(false);
+    setGuidedDivStepIdx(0);
+    setGuidedDivInput('');
+    setGuidedFeedback(null);
+    if (modeRef.current === 'sprint') {
+      nextSprintProblemRef.current(nextTab);
+    }
+    if (nextTab === 'multiply-1d') {
+      const sol = solveMultiply1d(m1ARef.current, m1BRef.current);
+      setExploreMulCells(new Set(sol.cells.map((c) => c.index)));
+    } else if (nextTab === 'multiply-2d') {
+      const sol = solveMultiply2d(m2ARef.current, m2BRef.current);
+      setExploreMulCells(new Set(sol.cells.map((c) => c.index)));
+    }
+  }, [params.tab]);
+
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'sprint') {
+      if (sprintProblem.kind === 'divide-1d') {
+        return {
+          kind: 'g4-multi-digit-ops',
+          sub: 'divide',
+          dividend: sprintProblem.dividend,
+          divisor: sprintProblem.divisor,
+        };
+      }
+      return {
+        kind: 'g4-multi-digit-ops',
+        sub: 'multiply',
+        a: sprintProblem.a,
+        b: sprintProblem.b,
+      };
+    }
+    if (tab === 'divide-1d') {
+      return { kind: 'g4-multi-digit-ops', sub: 'divide', dividend, divisor };
+    }
+    if (tab === 'multiply-1d') {
+      return { kind: 'g4-multi-digit-ops', sub: 'multiply', a: m1A, b: m1B };
+    }
+    return { kind: 'g4-multi-digit-ops', sub: 'multiply', a: m2A, b: m2B };
+  }, [mode, tab, sprintProblem, dividend, divisor, m1A, m1B, m2A, m2B]);
+
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -807,27 +875,30 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       />
 
       <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-6">
-        <QuickTipCard
-          title="Multi-Digit Area Models & Box Division"
-          steps={[
-            {
-              label: 'Break Apart by Place Value',
-              detail: 'Split multi-digit numbers into thousands, hundreds, tens, and ones so every area box is a basic fact plus place-value zeros.',
-              roleClass: 'role-slate',
-            },
-            {
-              label: 'Add Partial Products',
-              detail: 'Sum every box inside the area model to get the total product without losing place-value zeros.',
-              roleClass: 'role-emerald',
-            },
-            {
-              label: 'Box Division Left-to-Right',
-              detail: 'Divide, multiply, subtract, and carry any leftover up to the next place. Check with quotient × divisor + remainder = dividend.',
-              roleClass: 'role-indigo',
-            },
-          ]}
-          commonMistake="Watch out for dropped place-value zeros (like writing 300 × 4 = 120 instead of 1,200) and skipping 0 in the quotient when a working value is smaller than the divisor!"
-        />
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Multi-Digit Area Models & Box Division"
+            steps={[
+              {
+                label: 'Break Apart by Place Value',
+                detail: 'Split multi-digit numbers into thousands, hundreds, tens, and ones so every area box is a basic fact plus place-value zeros.',
+                roleClass: 'role-slate',
+              },
+              {
+                label: 'Add Partial Products',
+                detail: 'Sum every box inside the area model to get the total product without losing place-value zeros.',
+                roleClass: 'role-emerald',
+              },
+              {
+                label: 'Box Division Left-to-Right',
+                detail: 'Divide, multiply, subtract, and carry any leftover up to the next place. Check with quotient × divisor + remainder = dividend.',
+                roleClass: 'role-indigo',
+              },
+            ]}
+            commonMistake="Watch out for dropped place-value zeros (like writing 300 × 4 = 120 instead of 1,200) and skipping 0 in the quotient when a working value is smaller than the divisor!"
+          />
+          <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />
+        </div>
 
         {/* 3-Tab Sub-Switcher */}
         <div

@@ -14,8 +14,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { fractionsEqual, type Fraction } from '../../math/fractions.ts';
 import {
@@ -724,27 +726,47 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
       />
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
-        <QuickTipCard
-          title="Add & Subtract Unlike Fractions"
-          steps={[
-            {
-              label: 'Find a Common Denominator',
-              detail: 'Split both bars into equal-size pieces using the Least Common Multiple (LCD).',
-              roleClass: 'role-indigo',
-            },
-            {
-              label: 'Rewrite Equivalent Fractions',
-              detail: 'Multiply top and bottom of each fraction by the same factor so denominators match.',
-              roleClass: 'role-amber',
-            },
-            {
-              label: 'Combine & Simplify',
-              detail: 'Add or subtract the numerators (regroup 1 whole if needed) and simplify.',
-              roleClass: 'role-emerald',
-            },
-          ]}
-          commonMistake="Never add or subtract denominators straight across! Only combine numerators after the pieces are the same size."
-        />
+        <div className="mb-1 flex flex-wrap items-start gap-2">
+          <QuickTipCard
+            title="Add & Subtract Unlike Fractions"
+            steps={[
+              {
+                label: 'Find a Common Denominator',
+                detail: 'Split both bars into equal-size pieces using the Least Common Multiple (LCD).',
+                roleClass: 'role-indigo',
+              },
+              {
+                label: 'Rewrite Equivalent Fractions',
+                detail: 'Multiply top and bottom of each fraction by the same factor so denominators match.',
+                roleClass: 'role-amber',
+              },
+              {
+                label: 'Combine & Simplify',
+                detail: 'Add or subtract the numerators (regroup 1 whole if needed) and simplify.',
+                roleClass: 'role-emerald',
+              },
+            ]}
+            commonMistake="Never add or subtract denominators straight across! Only combine numerators after the pieces are the same size."
+          />
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem(
+              mode === 'sprint'
+                ? {
+                    kind: 'fractions-unlike',
+                    op: sprintProblem.op,
+                    aLabel: sprintSol.aLabel,
+                    bLabel: sprintSol.bLabel,
+                  }
+                : {
+                    kind: 'fractions-unlike',
+                    op,
+                    aLabel: solution.aLabel,
+                    bLabel: solution.bLabel,
+                  }
+            )}
+          />
+        </div>
 
         {mode === 'sprint' && (
           <SprintScoreboard stats={sprintStats} onReset={() => setSprintStats(INITIAL_SPRINT_STATS)} />

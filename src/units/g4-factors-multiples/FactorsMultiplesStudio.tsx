@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,8 +17,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
@@ -773,6 +775,60 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   const demoShowCommon =
     mode === 'demo' && tab === 'multiples' ? Boolean(currentDemoStep?.focusCommon) : baseB !== null;
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    setPrimeGuess(null);
+    setPrimeFeedback(null);
+    setMultFeedback(null);
+    setMultSolved(false);
+    if (modeRef.current === 'sprint') {
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'sprint') {
+      if (sprintProblem.kind === 'factor-pair') {
+        return { kind: 'g4-factors-multiples', sub: 'factors', target: sprintProblem.target };
+      }
+      if (sprintProblem.kind === 'prime-check') {
+        return { kind: 'g4-factors-multiples', sub: 'prime', value: sprintProblem.target };
+      }
+      if (sprintProblem.kind === 'multiple-check') {
+        return { kind: 'g4-factors-multiples', sub: 'multiples', a: sprintProblem.base };
+      }
+      return {
+        kind: 'g4-factors-multiples',
+        sub: 'multiples',
+        a: sprintProblem.a,
+        b: sprintProblem.b,
+      };
+    }
+    if (tab === 'factors') {
+      return { kind: 'g4-factors-multiples', sub: 'factors', target: targetN };
+    }
+    if (tab === 'prime') {
+      return { kind: 'g4-factors-multiples', sub: 'prime', value: primeN };
+    }
+    return {
+      kind: 'g4-factors-multiples',
+      sub: 'multiples',
+      a: baseA,
+      b: baseB ?? (mode === 'demo' ? 6 : undefined),
+    };
+  }, [mode, tab, sprintProblem, targetN, primeN, baseA, baseB]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <h1 className="sr-only">Grade 4 Unit 1: Factors, Primes &amp; Multiples Lab</h1>
@@ -793,27 +849,30 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Factors, Primes & Multiples Work"
-        steps={[
-          {
-            label: 'Factors Fit Inside',
-            detail: 'A factor pair (rows × columns) makes a neat rectangle with zero leftovers. Factors are always ≤ the number.',
-            roleClass: 'role-slate',
-          },
-          {
-            label: 'Prime vs. Composite',
-            detail: 'Prime numbers build only 1 rectangle (1 × p). Composite numbers build 2 or more rectangles.',
-            roleClass: 'role-emerald',
-          },
-          {
-            label: 'Multiples Skip-Count Up',
-            detail: 'Multiples grow by skip-counting (4, 8, 12, 16…). Common multiples land in both skip-counts.',
-            roleClass: 'role-indigo',
-          },
-        ]}
-        commonMistake="Don't mix up factors and multiples — and remember not every odd number is prime! For example, 9 = 3 × 3 and 15 = 3 × 5 are odd AND composite, while 2 is the only even prime."
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Factors, Primes & Multiples Work"
+          steps={[
+            {
+              label: 'Factors Fit Inside',
+              detail: 'A factor pair (rows × columns) makes a neat rectangle with zero leftovers. Factors are always ≤ the number.',
+              roleClass: 'role-slate',
+            },
+            {
+              label: 'Prime vs. Composite',
+              detail: 'Prime numbers build only 1 rectangle (1 × p). Composite numbers build 2 or more rectangles.',
+              roleClass: 'role-emerald',
+            },
+            {
+              label: 'Multiples Skip-Count Up',
+              detail: 'Multiples grow by skip-counting (4, 8, 12, 16…). Common multiples land in both skip-counts.',
+              roleClass: 'role-indigo',
+            },
+          ]}
+          commonMistake="Don't mix up factors and multiples — and remember not every odd number is prime! For example, 9 = 3 × 3 and 15 = 3 × 5 are odd AND composite, while 2 is the only even prime."
+        />
+        <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {/* 3-Tab Sub-Switcher */}
@@ -902,11 +961,11 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
               ) : (
                 <div className="mb-4 flex flex-wrap items-center gap-2.5">
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
                     value={sprintInput}
                     disabled={sprintSolved}
-                    onChange={(e) => setSprintInput(e.target.value)}
+                    onChange={(e) => setSprintInput(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSprintSubmitNumeric();
                     }}
@@ -1493,10 +1552,10 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
                       value={factorCheckInput}
-                      onChange={(e) => setFactorCheckInput(e.target.value)}
+                      onChange={(e) => setFactorCheckInput(e.target.value.replace(/[^\d]/g, ''))}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleCheckFactorInput();
                       }}
@@ -1813,10 +1872,10 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
                 <div className="flex flex-wrap items-center gap-2">
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
                     value={multInput}
-                    onChange={(e) => setMultInput(e.target.value)}
+                    onChange={(e) => setMultInput(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleCheckMultGuided();
                     }}

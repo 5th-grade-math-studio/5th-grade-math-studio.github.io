@@ -25,7 +25,104 @@ export type WordProblemSpec =
   | { kind: 'volume'; l: number; w: number; h: number; isComposite?: boolean; secondLabel?: string }
   | { kind: 'decimals-add-sub'; op: 'add' | 'sub'; a: string; b: string }
   | { kind: 'decimals-multiply'; a: string; b: string }
-  | { kind: 'decimals-divide'; dividend: string; divisor: string };
+  | { kind: 'decimals-divide'; dividend: string; divisor: string }
+  | { kind: 'decimals-place-value'; sub: 'shift'; input: string; factorLabel: string; shift: number }
+  | { kind: 'decimals-place-value'; sub: 'digit'; number: string; placeLabel: string }
+  | { kind: 'decimals-place-value'; sub: 'compare'; a: string; b: string }
+  | { kind: 'decimals-place-value'; sub: 'round'; value: string; targetLabel: string }
+  | { kind: 'fractions-unlike'; op: 'add' | 'sub'; aLabel: string; bLabel: string }
+  | { kind: 'g3-equal-groups'; groups: number; size: number; containerLabel?: string; itemLabel?: string }
+  | {
+      kind: 'g3-scaled-graphs';
+      title: string;
+      scale: 2 | 5 | 10;
+      categoryLabel: string;
+      iconCount: number;
+      unitWord: string;
+    }
+  | { kind: 'g3-area-multiplication'; sub: 'tiling'; rows: number; cols: number }
+  | { kind: 'g3-area-multiplication'; sub: 'distributive'; rows: number; cols: number; splitCol: number }
+  | {
+      kind: 'g3-area-multiplication';
+      sub: 'composite';
+      outerRows: number;
+      outerCols: number;
+      cutRows: number;
+      cutCols: number;
+    }
+  | { kind: 'g3-add-sub-1000'; sub: 'round'; value: number; nearest: 10 | 100 }
+  | { kind: 'g3-add-sub-1000'; sub: 'add'; a: number; b: number }
+  | { kind: 'g3-add-sub-1000'; sub: 'sub'; a: number; b: number }
+  | {
+      kind: 'g3-multiplication-division';
+      sub: 'fact-family' | 'share' | 'group' | 'unknown-factor';
+      total?: number;
+      knownA?: number;
+      knownB?: number;
+      unknownRole?: 'product' | 'factorA' | 'factorB';
+    }
+  | { kind: 'g3-fractions-number-line'; sub: 'number-line'; num: number; den: number }
+  | { kind: 'g3-fractions-number-line'; sub: 'equivalence'; numA: number; denA: number; denB: number }
+  | { kind: 'g3-fractions-number-line'; sub: 'compare'; aLabel: string; bLabel: string }
+  | { kind: 'g3-measurement-time'; sub: 'time'; startLabel: string; elapsedMinutes: number }
+  | { kind: 'g3-measurement-time'; sub: 'ruler-plot'; measureLabel: string }
+  | { kind: 'g3-measurement-time'; sub: 'volume-mass'; value: number; unit: string; secondValue?: number }
+  | { kind: 'g3-shapes-perimeter'; sub: 'classify'; shapeName: string }
+  | { kind: 'g3-shapes-perimeter'; sub: 'perimeter'; shapeName: string; sidesLabel: string }
+  | {
+      kind: 'g3-shapes-perimeter';
+      sub: 'missing-side';
+      shapeName: string;
+      knownPerimeter: number;
+      knownSidesLabel: string;
+    }
+  | { kind: 'g3-shapes-perimeter'; sub: 'area-perim'; rectALabel: string; rectBLabel: string }
+  | { kind: 'g4-factors-multiples'; sub: 'factors'; target: number }
+  | { kind: 'g4-factors-multiples'; sub: 'prime'; value: number }
+  | { kind: 'g4-factors-multiples'; sub: 'multiples'; a: number; b?: number }
+  | { kind: 'g4-fraction-equivalence'; sub: 'equivalent'; num: number; den: number; targetDen: number }
+  | { kind: 'g4-fraction-equivalence'; sub: 'benchmarks'; num: number; den: number }
+  | { kind: 'g4-fraction-equivalence'; sub: 'compare'; aLabel: string; bLabel: string }
+  | { kind: 'g4-fraction-operations'; sub: 'add-sub'; op: 'add' | 'sub'; aLabel: string; bLabel: string }
+  | { kind: 'g4-fraction-operations'; sub: 'mixed'; op: 'add' | 'sub'; aLabel: string; bLabel: string }
+  | { kind: 'g4-fraction-operations'; sub: 'whole-times'; k: number; fracLabel: string }
+  | { kind: 'g4-place-value-decimals'; sub: 'place-value'; value: number }
+  | { kind: 'g4-place-value-decimals'; sub: 'round-whole'; value: number; roundTo: number }
+  | {
+      kind: 'g4-place-value-decimals';
+      sub: 'decimals';
+      tenthsOrA: string;
+      hundredthsOrB: string;
+      decKind: 'add' | 'compare';
+    }
+  | {
+      kind: 'g4-comparison-measurement';
+      sub: 'times-as-many';
+      base?: number;
+      times?: number;
+      total?: number;
+      unknown?: 'total' | 'times' | 'base';
+    }
+  | {
+      kind: 'g4-comparison-measurement';
+      sub: 'conversion';
+      major: number;
+      fromUnit: string;
+      toUnit: string;
+      minor?: number;
+    }
+  | { kind: 'g4-multi-digit-ops'; sub: 'multiply'; a: number; b: number }
+  | { kind: 'g4-multi-digit-ops'; sub: 'divide'; dividend: number; divisor: number }
+  | { kind: 'g4-angles-shapes'; sub: 'protractor'; deg: number }
+  | {
+      kind: 'g4-angles-shapes';
+      sub: 'angle-sums';
+      partA: number;
+      partB: number;
+      total: number;
+      unknown?: 'total' | 'partA' | 'partB';
+    }
+  | { kind: 'g4-angles-shapes'; sub: 'shapes-symmetry'; shapeName: string };
 
 const SUPERSCRIPTS = ['⁰', '¹', '²', '³', '⁴', '⁵'];
 const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
@@ -35,11 +132,26 @@ function fmtInt(n: number): string {
 }
 
 function pluralize(valStr: string, singular: string, plural: string): string {
-  return valStr.trim() === '1' ? singular : plural;
+  const trimmed = valStr.trim();
+  if (trimmed === '1') return singular;
+  const fracMatch = /^(\d+)\/(\d+)$/.exec(trimmed);
+  if (fracMatch) {
+    const n = Number.parseInt(fracMatch[1], 10);
+    const d = Number.parseInt(fracMatch[2], 10);
+    if (d > 0 && n <= d) return singular;
+  }
+  return plural;
+}
+
+function singularizeUnit(label: string): string {
+  const trimmed = label.trim();
+  if (trimmed.toLowerCase() === 'boxes') return trimmed.slice(0, -2);
+  if (trimmed.length > 1 && trimmed.endsWith('s')) return trimmed.slice(0, -1);
+  return trimmed;
 }
 
 function powerValueStr(exp: number): string {
-  const e = Math.max(1, Math.min(5, Math.round(exp)));
+  const e = Math.max(0, Math.min(5, Math.round(exp)));
   return (10 ** e).toLocaleString('en-US');
 }
 
@@ -141,6 +253,8 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
 
     case 'fractions-ops': {
       if (spec.sub === 'area') {
+        const yardA = pluralize(spec.aLabel, 'yard', 'yards');
+        const yardB = pluralize(spec.bLabel, 'yard', 'yards');
         return {
           category: 'Fractional Area',
           grade: 5,
@@ -150,8 +264,8 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             ...extractNumberTokens(spec.aLabel),
             ...extractNumberTokens(spec.bLabel),
           ]),
-          scenario: `A rectangular painting canvas is ${spec.aLabel} yard wide and ${spec.bLabel} yard tall. What is the area of the canvas in square yards?`,
-          cluePhrases: [`${spec.aLabel} yard wide`, `${spec.bLabel} yard tall`, 'area'],
+          scenario: `A rectangular painting canvas is ${spec.aLabel} ${yardA} wide and ${spec.bLabel} ${yardB} tall. What is the area of the canvas in square yards?`,
+          cluePhrases: [`${spec.aLabel} ${yardA} wide`, `${spec.bLabel} ${yardB} tall`, 'area'],
           clueReason: `Area of a rectangle = width × height, so multiply ${spec.aLabel} × ${spec.bLabel}.`,
         };
       }
@@ -184,21 +298,23 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Finding how many 1/${spec.unitDen} scoops fit inside ${spec.whole} ${cupWord} means divide: ${spec.whole} ÷ 1/${spec.unitDen}.`,
         };
       }
+      const siblingPhrase = spec.whole === 1 ? '1 sibling shares' : `${spec.whole} siblings share`;
       return {
         category: 'Sharing a Fraction',
         grade: 5,
         standard: '5.NF.B.7',
         operationSummary: clampSummary(`1/${spec.unitDen} ÷ ${spec.whole}`),
         requiredNumbers: uniqueTokens([`1/${spec.unitDen}`, String(spec.whole)]),
-        scenario: `Only 1/${spec.unitDen} of a pan of cornbread is left. ${spec.whole} siblings share that leftover piece equally. What fraction of the whole pan does each sibling get?`,
-        cluePhrases: [`1/${spec.unitDen} of a pan`, `${spec.whole} siblings share`, 'equally'],
+        scenario: `Only 1/${spec.unitDen} of a pan of cornbread is left. ${siblingPhrase} that leftover piece equally. What fraction of the whole pan does each sibling get?`,
+        cluePhrases: [`1/${spec.unitDen} of a pan`, siblingPhrase, 'equally'],
         clueReason: `Sharing 1/${spec.unitDen} equally among ${spec.whole} people means divide: 1/${spec.unitDen} ÷ ${spec.whole}.`,
       };
     }
 
     case 'powers-of-ten': {
       if (spec.sub === 'exponents') {
-        const expVal = powerValueStr(spec.exp);
+        const clampedExp = Math.max(0, Math.min(5, Math.round(spec.exp)));
+        const expVal = powerValueStr(clampedExp);
         if (spec.op === 'mul') {
           return {
             category: 'Place-Value Scaling',
@@ -208,19 +324,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             requiredNumbers: uniqueTokens([spec.input, expVal]),
             scenario: `A science museum display enlarges a ${spec.input} millimeter fossil model by a factor of ${spec.powerSymbol} (${expVal}). How long is the enlarged model?`,
             cluePhrases: [`${spec.input} millimeter`, `enlarges`, `factor of ${spec.powerSymbol}`],
-            clueReason: `Enlarging by ${spec.powerSymbol} means multiply by 10${SUPERSCRIPTS[spec.exp]} (${expVal}) — shift every digit ${spec.exp} place${spec.exp === 1 ? '' : 's'} LEFT.`,
+            clueReason: `Enlarging by ${spec.powerSymbol} means multiply by 10${SUPERSCRIPTS[clampedExp]} (${expVal}) — shift every digit ${clampedExp} place${clampedExp === 1 ? '' : 's'} LEFT.`,
           };
         }
         const gramWord = pluralize(spec.input, 'gram', 'grams');
+        const trayWord = pluralize(expVal, 'tray', 'trays');
         return {
           category: 'Place-Value Scaling',
           grade: 5,
           standard: '5.NBT.A.2',
           operationSummary: clampSummary(`${spec.input} ÷ ${spec.powerSymbol} (${expVal})`),
           requiredNumbers: uniqueTokens([spec.input, expVal]),
-          scenario: `A robotics club splits ${spec.input} ${gramWord} of clay evenly among ${spec.powerSymbol} (${expVal}) tiny test trays. How many grams go in each tray?`,
+          scenario: `A robotics club splits ${spec.input} ${gramWord} of clay evenly among ${spec.powerSymbol} (${expVal}) tiny test ${trayWord}. How many grams go in each tray?`,
           cluePhrases: [`${spec.input} ${gramWord}`, `splits`, `evenly among ${spec.powerSymbol}`],
-          clueReason: `Splitting evenly into ${spec.powerSymbol} (${expVal}) groups means divide — shift every digit ${spec.exp} place${spec.exp === 1 ? '' : 's'} RIGHT.`,
+          clueReason: `Splitting evenly into ${spec.powerSymbol} (${expVal}) groups means divide — shift every digit ${clampedExp} place${clampedExp === 1 ? '' : 's'} RIGHT.`,
         };
       }
       const actionWord = spec.op === 'mul' ? 'bigger to smaller' : 'smaller to larger';
@@ -398,6 +515,945 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         scenario: `A roll of copper wire is ${spec.dividend} ${meterWord} long. How many ${spec.divisor}-meter pieces can be cut from the roll?`,
         cluePhrases: [`${spec.dividend} ${meterWord} long`, `${spec.divisor}-meter pieces`],
         clueReason: `Finding how many ${spec.divisor}-meter groups fit inside ${spec.dividend} ${meterWord} means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
+      };
+    }
+
+    case 'decimals-place-value': {
+      if (spec.sub === 'shift') {
+        const mag = spec.shift === 0 ? '1' : powerValueStr(Math.abs(spec.shift));
+        if (spec.shift > 0) {
+          const meterWord = pluralize(spec.input, 'meter', 'meters');
+          return {
+            category: 'Decimal Place-Value Shift',
+            grade: 5,
+            standard: '5.NBT.A.1',
+            operationSummary: clampSummary(`${spec.input} ${spec.factorLabel}`),
+            requiredNumbers: uniqueTokens([spec.input, mag]),
+            scenario: `A science banner is ${spec.input} ${meterWord} long. A designer enlarges it by a factor of ${mag} (${spec.factorLabel}). What is the enlarged length?`,
+            cluePhrases: [`${spec.input} ${meterWord}`, 'enlarges', `factor of ${mag}`],
+            clueReason: `Multiplying by ${mag} shifts every digit ${Math.abs(spec.shift)} place${Math.abs(spec.shift) === 1 ? '' : 's'} LEFT while the decimal point stays anchored.`,
+          };
+        }
+        if (spec.shift < 0) {
+          const gramWord = pluralize(spec.input, 'gram', 'grams');
+          return {
+            category: 'Decimal Place-Value Shift',
+            grade: 5,
+            standard: '5.NBT.A.1',
+            operationSummary: clampSummary(`${spec.input} ${spec.factorLabel}`),
+            requiredNumbers: uniqueTokens([spec.input, mag]),
+            scenario: `A lab splits ${spec.input} ${gramWord} of salt equally into ${mag} tiny vials (${spec.factorLabel}). How many grams go in each vial?`,
+            cluePhrases: [`${spec.input} ${gramWord}`, 'splits', `equally into ${mag}`],
+            clueReason: `Dividing by ${mag} shifts every digit ${Math.abs(spec.shift)} place${Math.abs(spec.shift) === 1 ? '' : 's'} RIGHT to make each digit ${mag} times smaller.`,
+          };
+        }
+        const gramWord = pluralize(spec.input, 'gram', 'grams');
+        return {
+          category: 'Decimal Place-Value Shift',
+          grade: 5,
+          standard: '5.NBT.A.1',
+          operationSummary: clampSummary(`${spec.input} ${spec.factorLabel}`),
+          requiredNumbers: uniqueTokens([spec.input, '1']),
+          scenario: `A science tray holds a ${spec.input} ${gramWord} mineral sample scaled by 1 (no shift). What value does the scale show?`,
+          cluePhrases: [`${spec.input} ${gramWord}`, 'scaled by 1'],
+          clueReason: `Multiplying by 1 keeps every digit in its exact starting place-value column.`,
+        };
+      }
+      if (spec.sub === 'digit') {
+        const gramWord = pluralize(spec.number, 'gram', 'grams');
+        return {
+          category: 'Reading Decimal Places',
+          grade: 5,
+          standard: '5.NBT.A.1',
+          operationSummary: clampSummary(`Identify ${spec.placeLabel} digit in ${spec.number}`),
+          requiredNumbers: uniqueTokens([spec.number]),
+          scenario: `A digital balance reads ${spec.number} ${gramWord}. Which digit sits in the ${spec.placeLabel} place?`,
+          cluePhrases: [spec.number, `${spec.placeLabel} place`],
+          clueReason: `Each column on the place-value chart (${spec.placeLabel}) is 10 times the column to its right.`,
+        };
+      }
+      if (spec.sub === 'compare') {
+        const secA = pluralize(spec.a, 'second', 'seconds');
+        const secB = pluralize(spec.b, 'second', 'seconds');
+        return {
+          category: 'Comparing Decimals',
+          grade: 5,
+          standard: '5.NBT.A.3',
+          operationSummary: clampSummary(`Compare ${spec.a} and ${spec.b}`),
+          requiredNumbers: uniqueTokens([spec.a, spec.b]),
+          scenario: `Two sprinters record times of ${spec.a} ${secA} and ${spec.b} ${secB}. Compare ${spec.a} and ${spec.b} using <, =, or >.`,
+          cluePhrases: [`${spec.a} ${secA}`, `${spec.b} ${secB}`, 'Compare'],
+          clueReason: `Line up the decimal points, annex trailing zeros so both have equal length, and compare digits from left to right.`,
+        };
+      }
+      const inchWord = pluralize(spec.value, 'inch', 'inches');
+      return {
+        category: 'Rounding Decimals',
+        grade: 5,
+        standard: '5.NBT.A.4',
+        operationSummary: clampSummary(`Round ${spec.value} to nearest ${spec.targetLabel}`),
+        requiredNumbers: uniqueTokens([spec.value]),
+        scenario: `A rain gauge measures ${spec.value} ${inchWord} of rainfall. Round ${spec.value} to the nearest ${spec.targetLabel}.`,
+        cluePhrases: [`${spec.value} ${inchWord}`, `nearest ${spec.targetLabel}`],
+        clueReason: `Place ${spec.value} between two ${spec.targetLabel} benchmarks and check the decider digit to the right (5 or more rounds up).`,
+      };
+    }
+
+    case 'fractions-unlike': {
+      if (spec.op === 'add') {
+        const cupA = pluralize(spec.aLabel, 'cup', 'cups');
+        const cupB = pluralize(spec.bLabel, 'cup', 'cups');
+        return {
+          category: 'Unlike Fractions Addition',
+          grade: 5,
+          standard: '5.NF.A.1 / 5.NF.A.2',
+          operationSummary: clampSummary(`${spec.aLabel} + ${spec.bLabel}`),
+          requiredNumbers: uniqueTokens([
+            ...extractNumberTokens(spec.aLabel),
+            ...extractNumberTokens(spec.bLabel),
+          ]),
+          scenario: `A baker pours ${spec.aLabel} ${cupA} of oat flour and ${spec.bLabel} ${cupB} of wheat flour into a bowl. How many cups of flour are in the bowl altogether?`,
+          cluePhrases: [`${spec.aLabel} ${cupA}`, `${spec.bLabel} ${cupB}`, 'altogether'],
+          clueReason: `Find a common denominator for ${spec.aLabel} and ${spec.bLabel}, split both bars into equal-sized parts, and ADD.`,
+        };
+      }
+      const footA = pluralize(spec.aLabel, 'foot', 'feet');
+      const footB = pluralize(spec.bLabel, 'foot', 'feet');
+      return {
+        category: 'Unlike Fractions Subtraction',
+        grade: 5,
+        standard: '5.NF.A.1 / 5.NF.A.2',
+        operationSummary: clampSummary(`${spec.aLabel} − ${spec.bLabel}`),
+        requiredNumbers: uniqueTokens([
+          ...extractNumberTokens(spec.aLabel),
+          ...extractNumberTokens(spec.bLabel),
+        ]),
+        scenario: `A woodworker has a board ${spec.aLabel} ${footA} long and trims off ${spec.bLabel} ${footB}. How many feet of board remain?`,
+        cluePhrases: [`${spec.aLabel} ${footA}`, `trims off ${spec.bLabel}`, 'remain'],
+        clueReason: `Find a common denominator for ${spec.aLabel} and ${spec.bLabel}, regroup 1 whole if needed, and SUBTRACT.`,
+      };
+    }
+
+    case 'g3-equal-groups': {
+      const gStr = fmtInt(spec.groups);
+      const sStr = fmtInt(spec.size);
+      const rawContainer = spec.containerLabel ?? 'bags';
+      const rawItem = spec.itemLabel ?? 'apples';
+      const container = spec.groups === 1 ? singularizeUnit(rawContainer) : rawContainer;
+      const item = spec.size === 1 ? singularizeUnit(rawItem) : rawItem;
+      return {
+        category: 'Equal Groups',
+        grade: 3,
+        standard: '3.OA.A.3',
+        operationSummary: clampSummary(`${gStr} × ${sStr}`),
+        requiredNumbers: uniqueTokens([gStr, sStr]),
+        scenario: `A student packs ${gStr} ${container} with ${sStr} ${item} in each. How many ${item} are there in all?`,
+        cluePhrases: [`${gStr} ${container}`, `${sStr} ${item} in each`, 'in all'],
+        clueReason: `Equal groups means multiply: ${gStr} equal groups of ${sStr} gives ${gStr} × ${sStr}.`,
+      };
+    }
+
+    case 'g3-scaled-graphs': {
+      const iconWord = spec.iconCount === 1 ? 'symbol' : 'symbols';
+      return {
+        category: 'Scaled Graphs',
+        grade: 3,
+        standard: '3.MD.B.3',
+        operationSummary: clampSummary(`${spec.iconCount} × ${spec.scale} ${spec.unitWord}`),
+        requiredNumbers: uniqueTokens([String(spec.scale), String(spec.iconCount)]),
+        scenario: `On the "${spec.title}" graph, each symbol stands for ${spec.scale} ${spec.unitWord}. The row for ${spec.categoryLabel} shows ${spec.iconCount} ${iconWord}. How many ${spec.unitWord} does ${spec.categoryLabel} represent?`,
+        cluePhrases: [`each symbol stands for ${spec.scale} ${spec.unitWord}`, `${spec.iconCount} ${iconWord}`],
+        clueReason: `Multiply the number of symbols (${spec.iconCount}) by the graph scale (${spec.scale}) to find the total ${spec.unitWord}.`,
+      };
+    }
+
+    case 'g3-area-multiplication': {
+      if (spec.sub === 'tiling') {
+        const rowWord = pluralize(String(spec.rows), 'row', 'rows');
+        const tileWord = pluralize(String(spec.cols), 'tile', 'tiles');
+        return {
+          category: 'Area & Tiling',
+          grade: 3,
+          standard: '3.MD.C.7',
+          operationSummary: clampSummary(`${spec.rows} × ${spec.cols}`),
+          requiredNumbers: uniqueTokens([String(spec.rows), String(spec.cols)]),
+          scenario: `A classroom rug is covered with ${spec.rows} ${rowWord} of square tiles with ${spec.cols} ${tileWord} in each row. What is the total area in square units?`,
+          cluePhrases: [`${spec.rows} ${rowWord}`, `${spec.cols} ${tileWord} in each row`, 'total area'],
+          clueReason: `Equal rows of unit squares tile without gaps or overlaps, so multiply rows × columns: ${spec.rows} × ${spec.cols}.`,
+        };
+      }
+      if (spec.sub === 'distributive') {
+        return {
+          category: 'Distributive Area',
+          grade: 3,
+          standard: '3.MD.C.7',
+          operationSummary: clampSummary(`${spec.rows} × ${spec.cols} split at ${spec.splitCol}`),
+          requiredNumbers: uniqueTokens([String(spec.rows), String(spec.cols), String(spec.splitCol)]),
+          scenario: `A garden bed is ${spec.rows} units wide and ${spec.cols} units long. A gardener splits the ${spec.cols}-unit length at ${spec.splitCol} into two smaller rectangles. Find the total area.`,
+          cluePhrases: [`${spec.rows} units wide`, `${spec.cols} units long`, 'splits', 'total area'],
+          clueReason: `Break ${spec.cols} into ${spec.splitCol} + ${Math.max(0, spec.cols - spec.splitCol)}, multiply each part by ${spec.rows}, and ADD the two areas.`,
+        };
+      }
+      return {
+        category: 'Composite L-Shape Area',
+        grade: 3,
+        standard: '3.MD.C.7',
+        operationSummary: clampSummary(`(${spec.outerRows} × ${spec.outerCols}) − (${spec.cutRows} × ${spec.cutCols})`),
+        requiredNumbers: uniqueTokens([
+          String(spec.outerRows),
+          String(spec.outerCols),
+          String(spec.cutRows),
+          String(spec.cutCols),
+        ]),
+        scenario: `An L-shaped hallway starts as a ${spec.outerRows} by ${spec.outerCols} rectangle with a ${spec.cutRows} by ${spec.cutCols} corner removed. What is the area of the remaining L-shape?`,
+        cluePhrases: [`${spec.outerRows} by ${spec.outerCols}`, `${spec.cutRows} by ${spec.cutCols}`, 'remaining L-shape'],
+        clueReason: `Split the L-shape into two rectangles and ADD their areas, or subtract the ${spec.cutRows} × ${spec.cutCols} cutout from ${spec.outerRows} × ${spec.outerCols}.`,
+      };
+    }
+
+    case 'g3-add-sub-1000': {
+      if (spec.sub === 'round') {
+        const v = fmtInt(spec.value);
+        const stickerWord = pluralize(String(spec.value), 'sticker', 'stickers');
+        return {
+          category: 'Rounding Within 1,000',
+          grade: 3,
+          standard: '3.NBT.A.1',
+          operationSummary: clampSummary(`Round ${v} to nearest ${spec.nearest}`),
+          requiredNumbers: uniqueTokens([v, String(spec.nearest)]),
+          scenario: `A school fair gave out ${v} ${stickerWord}. Round ${v} to the nearest ${spec.nearest}.`,
+          cluePhrases: [`${v} ${stickerWord}`, `nearest ${spec.nearest}`],
+          clueReason: `Place ${v} between two multiples of ${spec.nearest} and check the digit to the right (5 or more rounds up).`,
+        };
+      }
+      const a = fmtInt(spec.a);
+      const b = fmtInt(spec.b);
+      if (spec.sub === 'add') {
+        const pageA = pluralize(String(spec.a), 'page', 'pages');
+        const pageB = pluralize(String(spec.b), 'page', 'pages');
+        return {
+          category: 'Addition Within 1,000',
+          grade: 3,
+          standard: '3.NBT.A.2',
+          operationSummary: clampSummary(`${a} + ${b}`),
+          requiredNumbers: uniqueTokens([a, b]),
+          scenario: `Third graders read ${a} ${pageA} before lunch and ${b} ${pageB} after lunch. How many pages did they read altogether?`,
+          cluePhrases: [`${a} ${pageA}`, `${b} ${pageB}`, 'altogether'],
+          clueReason: `Line up ones, tens, and hundreds, ADD from right to left, and regroup 10 of a place into 1 of the next place left.`,
+        };
+      }
+      const mufA = pluralize(String(spec.a), 'muffin', 'muffins');
+      const mufB = pluralize(String(spec.b), 'muffin', 'muffins');
+      return {
+        category: 'Subtraction Within 1,000',
+        grade: 3,
+        standard: '3.NBT.A.2',
+        operationSummary: clampSummary(`${a} − ${b}`),
+        requiredNumbers: uniqueTokens([a, b]),
+        scenario: `A bakery made ${a} ${mufA} and sold ${b} ${mufB} during morning recess. How many muffins are left?`,
+        cluePhrases: [`made ${a} ${mufA}`, `sold ${b} ${mufB}`, 'are left'],
+        clueReason: `Line up place values and SUBTRACT ${b} from ${a}, regrouping 1 ten or 1 hundred when the top digit is smaller.`,
+      };
+    }
+
+    case 'g3-multiplication-division': {
+      if (spec.sub === 'fact-family') {
+        if (spec.unknownRole === 'product' || (spec.total === undefined && spec.knownA !== undefined && spec.knownB !== undefined)) {
+          const a = spec.knownA ?? 4;
+          const b = spec.knownB ?? 6;
+          return {
+            category: 'Fact Family Triangle',
+            grade: 3,
+            standard: '3.OA.A.3 / 3.OA.B.6',
+            operationSummary: clampSummary(`${a} × ${b} = ?`),
+            requiredNumbers: uniqueTokens([String(a), String(b)]),
+            scenario: `A fact triangle shows ${a} and ${b} in the bottom corners. What total product belongs at the top of the triangle?`,
+            cluePhrases: [`${a} and ${b}`, 'total product'],
+            clueReason: `Multiply the two bottom factors (${a} × ${b}) to find the total product at the top of the triangle.`,
+          };
+        }
+        if (spec.total !== undefined && spec.unknownRole && (spec.knownA !== undefined || spec.knownB !== undefined)) {
+          const k = spec.knownA ?? spec.knownB ?? 4;
+          return {
+            category: 'Fact Family Triangle',
+            grade: 3,
+            standard: '3.OA.A.3 / 3.OA.B.6',
+            operationSummary: clampSummary(`${spec.total} ÷ ${k} = ?`),
+            requiredNumbers: uniqueTokens([String(spec.total), String(k)]),
+            scenario: `A fact triangle has ${spec.total} at the top and ${k} in one bottom corner. Find the missing partner factor that completes the fact family.`,
+            cluePhrases: [`${spec.total} at the top`, `${k} in one bottom corner`, 'missing partner factor'],
+            clueReason: `Use the related division or missing-factor fact: ${spec.total} ÷ ${k} = ? (since ? × ${k} = ${spec.total}).`,
+          };
+        }
+        const a = spec.knownA ?? 4;
+        const b = spec.knownB ?? 6;
+        const t = spec.total ?? a * b;
+        return {
+          category: 'Fact Family Triangle',
+          grade: 3,
+          standard: '3.OA.A.3 / 3.OA.B.6',
+          operationSummary: clampSummary(`Fact family for ${a}, ${b}, ${t}`),
+          requiredNumbers: uniqueTokens([String(a), String(b), String(t)]),
+          scenario: `A fact family connects ${a}, ${b}, and ${t}. Build the related multiplication and division equations for this triangle.`,
+          cluePhrases: [`${a}, ${b}, and ${t}`, 'multiplication and division'],
+          clueReason: `The same three numbers (${a}, ${b}, ${t}) form inverse multiplication and division facts.`,
+        };
+      }
+      if (spec.sub === 'share') {
+        const g = spec.knownA ?? spec.knownB ?? 4;
+        const t = spec.total ?? g * (spec.knownB ?? 6);
+        const binWord = pluralize(String(g), 'bin', 'bins');
+        return {
+          category: 'Fair-Sharing Division',
+          grade: 3,
+          standard: '3.OA.A.3 / 3.OA.B.6',
+          operationSummary: clampSummary(`${t} ÷ ${g} (sharing)`),
+          requiredNumbers: uniqueTokens([String(t), String(g)]),
+          scenario: `An art teacher has ${t} markers to share equally into ${g} ${binWord}. How many markers go into each bin?`,
+          cluePhrases: [`${t} markers`, `share equally into ${g} ${binWord}`, 'each bin'],
+          clueReason: `Sharing ${t} items equally into ${g} groups means divide to find the group size: ${t} ÷ ${g}.`,
+        };
+      }
+      if (spec.sub === 'group') {
+        const s = spec.knownB ?? spec.knownA ?? 6;
+        const t = spec.total ?? (spec.knownA ?? 4) * s;
+        const bulbWord = pluralize(String(s), 'bulb', 'bulbs');
+        return {
+          category: 'Equal-Grouping Division',
+          grade: 3,
+          standard: '3.OA.A.3 / 3.OA.B.6',
+          operationSummary: clampSummary(`${t} ÷ ${s} (grouping)`),
+          requiredNumbers: uniqueTokens([String(t), String(s)]),
+          scenario: `A gardener has ${t} tulip bulbs and puts ${s} ${bulbWord} in each pot. How many pots does the gardener fill?`,
+          cluePhrases: [`${t} tulip bulbs`, `${s} ${bulbWord} in each pot`, 'How many pots'],
+          clueReason: `Packing ${t} items with ${s} in each group means divide to find how many groups: ${t} ÷ ${s}.`,
+        };
+      }
+      if (spec.unknownRole === 'product' || (spec.total === undefined && spec.knownA !== undefined && spec.knownB !== undefined)) {
+        const a = spec.knownA ?? 4;
+        const b = spec.knownB ?? 6;
+        const trayWord = pluralize(String(a), 'tray', 'trays');
+        const rollWord = pluralize(String(b), 'roll', 'rolls');
+        return {
+          category: 'Think Multiplication',
+          grade: 3,
+          standard: '3.OA.A.3 / 3.OA.B.6',
+          operationSummary: clampSummary(`${a} × ${b} = ?`),
+          requiredNumbers: uniqueTokens([String(a), String(b)]),
+          scenario: `A kitchen sets out ${a} ${trayWord} with ${b} ${rollWord} on each tray. How many rolls are there in total?`,
+          cluePhrases: [`${a} ${trayWord}`, `${b} ${rollWord} on each tray`, 'in total'],
+          clueReason: `Both factors (${a} and ${b}) are given, so multiply ${a} × ${b} to find the total product.`,
+        };
+      }
+      const k = spec.knownA ?? spec.knownB ?? 4;
+      const t = spec.total ?? 24;
+      if (spec.unknownRole === 'factorB') {
+        const rowWord = pluralize(String(k), 'row', 'rows');
+        return {
+          category: 'Unknown Factor',
+          grade: 3,
+          standard: '3.OA.A.3 / 3.OA.B.6',
+          operationSummary: clampSummary(`${k} × ? = ${t}`),
+          requiredNumbers: uniqueTokens([String(t), String(k)]),
+          scenario: `A baker arranges ${t} muffins into ${k} equal ${rowWord}. Solve ${k} × ? = ${t} to find how many muffins are in each row.`,
+          cluePhrases: [`${t} muffins`, `${k} equal ${rowWord}`, `= ${t}`],
+          clueReason: `Think multiplication to solve ${t} ÷ ${k}: ask what number times ${k} equals ${t}.`,
+        };
+      }
+      const mufWord = pluralize(String(k), 'muffin', 'muffins');
+      return {
+        category: 'Unknown Factor',
+        grade: 3,
+        standard: '3.OA.A.3 / 3.OA.B.6',
+        operationSummary: clampSummary(`? × ${k} = ${t}`),
+        requiredNumbers: uniqueTokens([String(t), String(k)]),
+        scenario: `A baker packs ${t} muffins with ${k} ${mufWord} in each box. Solve ? × ${k} = ${t} to find how many boxes are needed.`,
+        cluePhrases: [`${t} muffins`, `${k} ${mufWord} in each box`, `= ${t}`],
+        clueReason: `Think multiplication to solve ${t} ÷ ${k}: ask what number times ${k} equals ${t}.`,
+      };
+    }
+
+    case 'g3-fractions-number-line': {
+      if (spec.sub === 'number-line') {
+        const uFrac = `1/${spec.den}`;
+        const fStr = `${spec.num}/${spec.den}`;
+        const jumpWord = pluralize(String(spec.num), 'jump', 'jumps');
+        return {
+          category: 'Fractions on a Number Line',
+          grade: 3,
+          standard: '3.NF.A.2',
+          operationSummary: clampSummary(`Locate ${fStr} with ${uFrac} jumps`),
+          requiredNumbers: uniqueTokens([String(spec.den), uFrac, fStr, String(spec.num)]),
+          scenario: `A runner splits each mile on a track into ${spec.den} equal parts of size ${uFrac}. Locate ${fStr} after ${spec.num} equal ${jumpWord} from 0.`,
+          cluePhrases: [`${spec.den} equal parts`, uFrac, fStr],
+          clueReason: `Each whole interval has ${spec.den} equal spaces of ${uFrac}, so count ${spec.num} jumps from 0 to reach ${fStr}.`,
+        };
+      }
+      if (spec.sub === 'equivalence') {
+        const fA = `${spec.numA}/${spec.denA}`;
+        return {
+          category: 'Equivalent Fractions',
+          grade: 3,
+          standard: '3.NF.A.3',
+          operationSummary: clampSummary(`${fA} = ?/${spec.denB}`),
+          requiredNumbers: uniqueTokens([fA, String(spec.denB)]),
+          scenario: `A ribbon stops at ${fA} on a number line. Partition the same whole into ${spec.denB} equal parts to find an equivalent fraction with denominator ${spec.denB}.`,
+          cluePhrases: [fA, `${spec.denB} equal parts`, 'equivalent fraction'],
+          clueReason: `Equivalent fractions land at the exact same point on the number line even when the whole is split into ${spec.denB} parts.`,
+        };
+      }
+      return {
+        category: 'Comparing Fractions',
+        grade: 3,
+        standard: '3.NF.A.3',
+        operationSummary: clampSummary(`Compare ${spec.aLabel} and ${spec.bLabel}`),
+        requiredNumbers: uniqueTokens([
+          ...extractNumberTokens(spec.aLabel),
+          ...extractNumberTokens(spec.bLabel),
+        ]),
+        scenario: `Two students shade ${spec.aLabel} and ${spec.bLabel} of identical paper strips. Compare ${spec.aLabel} and ${spec.bLabel} using <, =, or >.`,
+        cluePhrases: [spec.aLabel, spec.bLabel, 'identical paper strips'],
+        clueReason: `On same-sized wholes, equal denominators compare piece counts, while equal numerators compare piece sizes.`,
+      };
+    }
+
+    case 'g3-measurement-time': {
+      if (spec.sub === 'time') {
+        if (spec.elapsedMinutes <= 0) {
+          return {
+            category: 'Telling Time',
+            grade: 3,
+            standard: '3.MD.A.1',
+            operationSummary: clampSummary(`Read clock at ${spec.startLabel}`),
+            requiredNumbers: uniqueTokens(extractNumberTokens(spec.startLabel)),
+            scenario: `A classroom analog clock is set to ${spec.startLabel}. Read the hour hand and minute hand to tell the exact time.`,
+            cluePhrases: [spec.startLabel, 'hour hand and minute hand'],
+            clueReason: `Read the shorter hour hand first, then count by 5s and 1s around the minute ring to read the exact minutes.`,
+          };
+        }
+        const minWord = pluralize(String(spec.elapsedMinutes), 'minute', 'minutes');
+        return {
+          category: 'Elapsed Time',
+          grade: 3,
+          standard: '3.MD.A.1',
+          operationSummary: clampSummary(`${spec.startLabel} + ${spec.elapsedMinutes} min`),
+          requiredNumbers: uniqueTokens([
+            ...extractNumberTokens(spec.startLabel),
+            String(spec.elapsedMinutes),
+          ]),
+          scenario: `A music class starts at ${spec.startLabel} and lasts ${spec.elapsedMinutes} ${minWord}. What time does music class end?`,
+          cluePhrases: [`starts at ${spec.startLabel}`, `${spec.elapsedMinutes} ${minWord}`],
+          clueReason: `Jump along an open time line from ${spec.startLabel} to the next friendly ten or hour, then add any remaining minutes.`,
+        };
+      }
+      if (spec.sub === 'ruler-plot') {
+        const inchWord = pluralize(spec.measureLabel, 'inch', 'inches');
+        return {
+          category: 'Quarter-Inch Ruler & Plot',
+          grade: 3,
+          standard: '3.MD.B.4',
+          operationSummary: clampSummary(`Measure ${spec.measureLabel} in`),
+          requiredNumbers: uniqueTokens(extractNumberTokens(spec.measureLabel)),
+          scenario: `A craft stick measures ${spec.measureLabel} ${inchWord} on a quarter-inch ruler. Use quarter-inch marks (1/4, 1/2, 3/4) to locate and compare lengths.`,
+          cluePhrases: [spec.measureLabel, 'quarter-inch'],
+          clueReason: `Count whole inches from 0, then count quarter-inch tick marks (1/4, 2/4 = 1/2, 3/4) between whole numbers.`,
+        };
+      }
+      const v1 = fmtInt(spec.value);
+      if (spec.secondValue !== undefined) {
+        const v2 = fmtInt(spec.secondValue);
+        return {
+          category: 'Liquid Volume & Mass',
+          grade: 3,
+          standard: '3.MD.A.2',
+          operationSummary: clampSummary(`${v1} ${spec.unit} and ${v2} ${spec.unit}`),
+          requiredNumbers: uniqueTokens([v1, v2]),
+          scenario: `Container A measures ${v1} ${spec.unit} and Container B measures ${v2} ${spec.unit}. Compare or combine both measurements in ${spec.unit}.`,
+          cluePhrases: [`${v1} ${spec.unit}`, `${v2} ${spec.unit}`],
+          clueReason: `Check the tick-mark interval on the ${spec.unit} scale, then add or subtract with matching units.`,
+        };
+      }
+      return {
+        category: 'Liquid Volume & Mass',
+        grade: 3,
+        standard: '3.MD.A.2',
+        operationSummary: clampSummary(`Measure ${v1} ${spec.unit}`),
+        requiredNumbers: uniqueTokens([v1]),
+        scenario: `A science container holds ${v1} ${spec.unit}. Use the major numbers and tick marks on the scale to verify the measurement.`,
+        cluePhrases: [`${v1} ${spec.unit}`, 'tick marks'],
+        clueReason: `Find how many spaces lie between two labeled marks on the ${spec.unit} scale to determine each small tick value.`,
+      };
+    }
+
+    case 'g3-shapes-perimeter': {
+      if (spec.sub === 'classify') {
+        const shapeLower = spec.shapeName.toLowerCase();
+        return {
+          category: 'Classifying Quadrilaterals',
+          grade: 3,
+          standard: '3.G.A.1',
+          operationSummary: clampSummary(`Classify ${spec.shapeName}`),
+          requiredNumbers: [],
+          scenario: `A geometry card shows a ${shapeLower}. Inspect its side lengths, parallel pairs, and right angles to list every category it belongs to.`,
+          cluePhrases: [shapeLower, 'side lengths', 'right angles'],
+          clueReason: `Compare shared attributes (4 sides, parallel opposite sides, equal side lengths, and 90° right angles) to classify the ${shapeLower}.`,
+        };
+      }
+      if (spec.sub === 'missing-side') {
+        const shapeLower = spec.shapeName.toLowerCase();
+        const pStr = fmtInt(spec.knownPerimeter);
+        return {
+          category: 'Missing Side Perimeter',
+          grade: 3,
+          standard: '3.MD.D.8',
+          operationSummary: clampSummary(`Total P = ${pStr}; known: ${spec.knownSidesLabel}`),
+          requiredNumbers: uniqueTokens([pStr, ...extractNumberTokens(spec.knownSidesLabel)]),
+          scenario: `A ${shapeLower} garden fence has a total perimeter of ${pStr} units. The known sides measure ${spec.knownSidesLabel} units, and one side is ?. Find the missing side length.`,
+          cluePhrases: [`total perimeter of ${pStr} units`, spec.knownSidesLabel, 'missing side'],
+          clueReason: `Add the known sides (${spec.knownSidesLabel}) first, then subtract that sum from the total perimeter (${pStr}).`,
+        };
+      }
+      if (spec.sub === 'perimeter') {
+        const shapeLower = spec.shapeName.toLowerCase();
+        return {
+          category: 'Polygon Perimeter',
+          grade: 3,
+          standard: '3.MD.D.8',
+          operationSummary: clampSummary(`Perimeter of ${spec.shapeName}: ${spec.sidesLabel}`),
+          requiredNumbers: uniqueTokens(extractNumberTokens(spec.sidesLabel)),
+          scenario: `A ${shapeLower} sign has outside edges measuring ${spec.sidesLabel} units. What is the total perimeter around the sign?`,
+          cluePhrases: [shapeLower, spec.sidesLabel, 'total perimeter'],
+          clueReason: `Perimeter is the distance around the outside — ADD all the side lengths (${spec.sidesLabel}).`,
+        };
+      }
+      return {
+        category: 'Perimeter vs. Area',
+        grade: 3,
+        standard: '3.MD.D.8',
+        operationSummary: clampSummary(`Compare ${spec.rectALabel} and ${spec.rectBLabel}`),
+        requiredNumbers: uniqueTokens([
+          ...extractNumberTokens(spec.rectALabel),
+          ...extractNumberTokens(spec.rectBLabel),
+        ]),
+        scenario: `Two rectangular rugs measure ${spec.rectALabel} and ${spec.rectBLabel}. Compare their outside perimeters and inside areas in square units.`,
+        cluePhrases: [spec.rectALabel, spec.rectBLabel, 'perimeters and inside areas'],
+        clueReason: `Area multiplies rows × columns (inside squares), while perimeter adds all 4 outside edges.`,
+      };
+    }
+
+    case 'g4-factors-multiples': {
+      if (spec.sub === 'factors') {
+        return {
+          category: 'Factor Pairs',
+          grade: 4,
+          standard: '4.OA.B.4',
+          operationSummary: clampSummary(`Factor pairs of ${spec.target}`),
+          requiredNumbers: uniqueTokens([String(spec.target)]),
+          scenario: `A band director arranges ${spec.target} ${pluralize(String(spec.target), 'musician', 'musicians')} into equal rectangular rows with none left over. Which factor pairs divide ${spec.target} evenly?`,
+          cluePhrases: [`${spec.target}`, 'equal rectangular rows', 'factor pairs'],
+          clueReason: `Test whole numbers from 1 upward to find every pair (a × b = ${spec.target}) that makes a complete rectangle.`,
+        };
+      }
+      if (spec.sub === 'prime') {
+        const tileWord = pluralize(String(spec.value), 'tile', 'tiles');
+        return {
+          category: 'Prime & Composite',
+          grade: 4,
+          standard: '4.OA.B.4',
+          operationSummary: clampSummary(`Classify ${spec.value} as prime or composite`),
+          requiredNumbers: uniqueTokens([String(spec.value), '1']),
+          scenario: `Can ${spec.value} ${tileWord} make more than one distinct rectangle, or only a single 1 × ${spec.value} strip? Decide whether ${spec.value} is prime or composite.`,
+          cluePhrases: [`1 × ${spec.value}`, 'prime or composite'],
+          clueReason: `A prime number has exactly 2 factors (1 and itself); a composite number has more than 2 factors.`,
+        };
+      }
+      if (spec.b !== undefined) {
+        const minA = pluralize(String(spec.a), 'minute', 'minutes');
+        const minB = pluralize(String(spec.b), 'minute', 'minutes');
+        return {
+          category: 'Multiples & Common Multiples',
+          grade: 4,
+          standard: '4.OA.B.4',
+          operationSummary: clampSummary(`Multiples of ${spec.a} and ${spec.b}`),
+          requiredNumbers: uniqueTokens([String(spec.a), String(spec.b)]),
+          scenario: `Shuttle A leaves every ${spec.a} ${minA} and Shuttle B leaves every ${spec.b} ${minB}. Skip-count to find common multiples when both shuttles leave together.`,
+          cluePhrases: [`every ${spec.a} ${minA}`, `every ${spec.b} ${minB}`, 'common multiples'],
+          clueReason: `List the skip-count multiples of ${spec.a} and ${spec.b}; any number appearing in both lists is a common multiple.`,
+        };
+      }
+      const stepWord = pluralize(String(spec.a), 'step', 'steps');
+      return {
+        category: 'Multiples',
+        grade: 4,
+        standard: '4.OA.B.4',
+        operationSummary: clampSummary(`Multiples of ${spec.a}`),
+        requiredNumbers: uniqueTokens([String(spec.a)]),
+        scenario: `A stone path places a flag every ${spec.a} ${stepWord}. Skip-count by ${spec.a} to list its multiples.`,
+        cluePhrases: [`every ${spec.a} ${stepWord}`, `Skip-count by ${spec.a}`],
+        clueReason: `Multiples of ${spec.a} come from multiplying ${spec.a} by 1, 2, 3, and so on.`,
+      };
+    }
+
+    case 'g4-fraction-equivalence': {
+      if (spec.sub === 'equivalent') {
+        const frac = `${spec.num}/${spec.den}`;
+        return {
+          category: 'Equivalent Fractions',
+          grade: 4,
+          standard: '4.NF.A.1',
+          operationSummary: clampSummary(`${frac} = ?/${spec.targetDen}`),
+          requiredNumbers: uniqueTokens([frac, String(spec.targetDen)]),
+          scenario: `A recipe uses ${frac} cup of oats, and your measuring scoop is marked in ${spec.targetDen}ths. Find an equivalent fraction to ${frac} with denominator ${spec.targetDen}.`,
+          cluePhrases: [frac, `denominator ${spec.targetDen}`, 'equivalent fraction'],
+          clueReason: `Multiply or divide both the numerator and denominator of ${frac} by the same nonzero whole number to reach denominator ${spec.targetDen}.`,
+        };
+      }
+      if (spec.sub === 'benchmarks') {
+        const frac = `${spec.num}/${spec.den}`;
+        return {
+          category: 'Fraction Benchmarks',
+          grade: 4,
+          standard: '4.NF.A.2',
+          operationSummary: clampSummary(`Compare ${frac} to 1/2`),
+          requiredNumbers: uniqueTokens([frac, '1/2']),
+          scenario: `A rain barrel is ${frac} full. Use the benchmark 1/2 to tell whether ${frac} is less than, equal to, or greater than 1/2.`,
+          cluePhrases: [frac, 'benchmark 1/2'],
+          clueReason: `Compare ${spec.num} to half of ${spec.den} (or compare ${frac} to 0 and 1) on a number line.`,
+        };
+      }
+      return {
+        category: 'Comparing Fractions',
+        grade: 4,
+        standard: '4.NF.A.2',
+        operationSummary: clampSummary(`Compare ${spec.aLabel} and ${spec.bLabel}`),
+        requiredNumbers: uniqueTokens([
+          ...extractNumberTokens(spec.aLabel),
+          ...extractNumberTokens(spec.bLabel),
+        ]),
+        scenario: `Two cyclists ride ${spec.aLabel} and ${spec.bLabel} of the same bike loop. Compare ${spec.aLabel} and ${spec.bLabel} using <, =, or >.`,
+        cluePhrases: [spec.aLabel, spec.bLabel, 'same bike loop'],
+        clueReason: `Compare using benchmarks like 1/2 or rewrite ${spec.aLabel} and ${spec.bLabel} with a common denominator.`,
+      };
+    }
+
+    case 'g4-fraction-operations': {
+      if (spec.sub === 'add-sub') {
+        if (spec.op === 'add') {
+          const cupA = pluralize(spec.aLabel, 'cup', 'cups');
+          const cupB = pluralize(spec.bLabel, 'cup', 'cups');
+          return {
+            category: 'Like-Denominator Addition',
+            grade: 4,
+            standard: '4.NF.B.3',
+            operationSummary: clampSummary(`${spec.aLabel} + ${spec.bLabel}`),
+            requiredNumbers: uniqueTokens([
+              ...extractNumberTokens(spec.aLabel),
+              ...extractNumberTokens(spec.bLabel),
+            ]),
+            scenario: `A baker mixes ${spec.aLabel} ${cupA} of berries with ${spec.bLabel} ${cupB} of yogurt. How many cups are in the bowl altogether?`,
+            cluePhrases: [`${spec.aLabel} ${cupA}`, `${spec.bLabel} ${cupB}`, 'altogether'],
+            clueReason: `With matching denominators, ADD the numerators while keeping the size of each fractional part unchanged.`,
+          };
+        }
+        const literA = pluralize(spec.aLabel, 'liter', 'liters');
+        const literB = pluralize(spec.bLabel, 'liter', 'liters');
+        return {
+          category: 'Like-Denominator Subtraction',
+          grade: 4,
+          standard: '4.NF.B.3',
+          operationSummary: clampSummary(`${spec.aLabel} − ${spec.bLabel}`),
+          requiredNumbers: uniqueTokens([
+            ...extractNumberTokens(spec.aLabel),
+            ...extractNumberTokens(spec.bLabel),
+          ]),
+          scenario: `A pitcher holds ${spec.aLabel} ${literA} of juice and students pour out ${spec.bLabel} ${literB}. How much juice remains?`,
+          cluePhrases: [`${spec.aLabel} ${literA}`, `pour out ${spec.bLabel}`, 'remains'],
+          clueReason: `With matching denominators, SUBTRACT the numerators while keeping the denominator the same.`,
+        };
+      }
+      if (spec.sub === 'mixed') {
+        if (spec.op === 'add') {
+          const mileA = pluralize(spec.aLabel, 'mile', 'miles');
+          const mileB = pluralize(spec.bLabel, 'mile', 'miles');
+          return {
+            category: 'Mixed Number Addition',
+            grade: 4,
+            standard: '4.NF.B.3',
+            operationSummary: clampSummary(`${spec.aLabel} + ${spec.bLabel}`),
+            requiredNumbers: uniqueTokens([
+              ...extractNumberTokens(spec.aLabel),
+              ...extractNumberTokens(spec.bLabel),
+            ]),
+            scenario: `A hiker walks ${spec.aLabel} ${mileA} in the morning and ${spec.bLabel} ${mileB} in the afternoon. How many miles did the hiker walk in total?`,
+            cluePhrases: [`${spec.aLabel} ${mileA}`, `${spec.bLabel} ${mileB}`, 'in total'],
+            clueReason: `Add the whole numbers and fraction parts separately, regrouping into 1 new whole if the fraction sum reaches 1 or more.`,
+          };
+        }
+        const lbA = pluralize(spec.aLabel, 'pound', 'pounds');
+        const lbB = pluralize(spec.bLabel, 'pound', 'pounds');
+        return {
+          category: 'Mixed Number Subtraction',
+          grade: 4,
+          standard: '4.NF.B.3',
+          operationSummary: clampSummary(`${spec.aLabel} − ${spec.bLabel}`),
+          requiredNumbers: uniqueTokens([
+            ...extractNumberTokens(spec.aLabel),
+            ...extractNumberTokens(spec.bLabel),
+          ]),
+          scenario: `A chef starts with ${spec.aLabel} ${lbA} of dough and uses ${spec.bLabel} ${lbB} for loaves. How many pounds of dough remain?`,
+          cluePhrases: [`${spec.aLabel} ${lbA}`, `uses ${spec.bLabel}`, 'remain'],
+          clueReason: `Subtract the fraction parts first (borrowing 1 whole if needed), then subtract the whole numbers.`,
+        };
+      }
+      const bannerWord = pluralize(String(spec.k), 'banner', 'banners');
+      return {
+        category: 'Whole × Fraction',
+        grade: 4,
+        standard: '4.NF.B.4',
+        operationSummary: clampSummary(`${spec.k} × ${spec.fracLabel}`),
+        requiredNumbers: uniqueTokens([String(spec.k), ...extractNumberTokens(spec.fracLabel)]),
+        scenario: `Each craft banner uses ${spec.fracLabel} yard of ribbon. How many yards of ribbon are needed for ${spec.k} ${bannerWord}?`,
+        cluePhrases: [`Each craft banner uses ${spec.fracLabel}`, `${spec.k} ${bannerWord}`],
+        clueReason: `Multiplying ${spec.k} by ${spec.fracLabel} combines ${spec.k} equal copies — multiply ${spec.k} × the numerator.`,
+      };
+    }
+
+    case 'g4-place-value-decimals': {
+      if (spec.sub === 'place-value') {
+        const v = fmtInt(spec.value);
+        const visWord = pluralize(String(spec.value), 'visitor', 'visitors');
+        return {
+          category: 'Multi-Digit Place Value',
+          grade: 4,
+          standard: '4.NBT.A.1',
+          operationSummary: clampSummary(`Place value of ${v}`),
+          requiredNumbers: uniqueTokens([v]),
+          scenario: `A city museum welcomed ${v} ${visWord} this year. Represent ${v} on the 6-place chart where each place is 10 times the place to its right.`,
+          cluePhrases: [`${v} ${visWord}`, '10 times the place to its right'],
+          clueReason: `Decompose ${v} across Hundred Thousands to Ones; shifting digits left multiplies by 10.`,
+        };
+      }
+      if (spec.sub === 'round-whole') {
+        const v = fmtInt(spec.value);
+        const r = fmtInt(spec.roundTo);
+        const ftWord = pluralize(String(spec.value), 'foot', 'feet');
+        return {
+          category: 'Rounding Multi-Digit Wholes',
+          grade: 4,
+          standard: '4.NBT.A.3',
+          operationSummary: clampSummary(`Round ${v} to nearest ${r}`),
+          requiredNumbers: uniqueTokens([v, r]),
+          scenario: `A mountain trail is ${v} ${ftWord} long. Round ${v} to the nearest ${r}.`,
+          cluePhrases: [`${v} ${ftWord}`, `nearest ${r}`],
+          clueReason: `Bracket ${v} between two multiples of ${r} and check the decider digit immediately to the right.`,
+        };
+      }
+      if (spec.decKind === 'add') {
+        const aFrac = spec.tenthsOrA.includes('/') ? spec.tenthsOrA : `${spec.tenthsOrA}/10`;
+        const bFrac = spec.hundredthsOrB.includes('/') ? spec.hundredthsOrB : `${spec.hundredthsOrB}/100`;
+        return {
+          category: 'Tenths + Hundredths',
+          grade: 4,
+          standard: '4.NF.C.6 / 4.NF.C.7',
+          operationSummary: clampSummary(`${aFrac} + ${bFrac}`),
+          requiredNumbers: uniqueTokens([
+            ...extractNumberTokens(aFrac),
+            ...extractNumberTokens(bFrac),
+            '100',
+          ]),
+          scenario: `A science lab mixes ${aFrac} liter of water with ${bFrac} liter of juice. Rewrite both fractions with denominator 100 and write the total as a decimal.`,
+          cluePhrases: [aFrac, bFrac, 'denominator 100'],
+          clueReason: `Multiply the tenths fraction top and bottom by 10 to make hundredths before adding.`,
+        };
+      }
+      const gA = pluralize(spec.tenthsOrA, 'gram', 'grams');
+      const gB = pluralize(spec.hundredthsOrB, 'gram', 'grams');
+      return {
+        category: 'Comparing Hundredths',
+        grade: 4,
+        standard: '4.NF.C.6 / 4.NF.C.7',
+        operationSummary: clampSummary(`Compare ${spec.tenthsOrA} and ${spec.hundredthsOrB}`),
+        requiredNumbers: uniqueTokens([
+          ...extractNumberTokens(spec.tenthsOrA),
+          ...extractNumberTokens(spec.hundredthsOrB),
+        ]),
+        scenario: `Two rock samples weigh ${spec.tenthsOrA} ${gA} and ${spec.hundredthsOrB} ${gB}. Compare ${spec.tenthsOrA} and ${spec.hundredthsOrB} on a 10×10 hundredths grid.`,
+        cluePhrases: [`${spec.tenthsOrA} ${gA}`, `${spec.hundredthsOrB} ${gB}`, 'hundredths grid'],
+        clueReason: `Write both decimals to hundredths so you compare equal-sized hundredth squares on the grid.`,
+      };
+    }
+
+    case 'g4-comparison-measurement': {
+      if (spec.sub === 'times-as-many') {
+        if (spec.unknown === 'times' && spec.base !== undefined && spec.total !== undefined) {
+          const stBase = pluralize(String(spec.base), 'sticker', 'stickers');
+          const stTotal = pluralize(String(spec.total), 'sticker', 'stickers');
+          return {
+            category: 'Multiplicative Comparison',
+            grade: 4,
+            standard: '4.OA.A.2',
+            operationSummary: clampSummary(`? × ${spec.base} = ${spec.total}`),
+            requiredNumbers: uniqueTokens([String(spec.base), String(spec.total)]),
+            scenario: `Maya collected ${spec.base} ${stBase}, and Leo collected ${spec.total} ${stTotal}. How many times as many stickers did Leo collect as Maya?`,
+            cluePhrases: [`${spec.base} ${stBase}`, `${spec.total} ${stTotal}`, 'times as many'],
+            clueReason: `Multiplicative comparison asks what factor times ${spec.base} equals ${spec.total} — divide ${spec.total} ÷ ${spec.base}.`,
+          };
+        }
+        if (spec.unknown === 'base' && spec.times !== undefined && spec.total !== undefined) {
+          const stTotal = pluralize(String(spec.total), 'sticker', 'stickers');
+          return {
+            category: 'Multiplicative Comparison',
+            grade: 4,
+            standard: '4.OA.A.2',
+            operationSummary: clampSummary(`${spec.times} × ? = ${spec.total}`),
+            requiredNumbers: uniqueTokens([String(spec.total), String(spec.times)]),
+            scenario: `Leo has ${spec.total} ${stTotal}, which is ${spec.times} times as many as Maya has. How many stickers does Maya have?`,
+            cluePhrases: [`${spec.total} ${stTotal}`, `${spec.times} times as many`],
+            clueReason: `The total (${spec.total}) represents ${spec.times} equal bars of Maya's base amount, so divide ${spec.total} ÷ ${spec.times}.`,
+          };
+        }
+        const base = spec.base ?? 6;
+        const times = spec.times ?? 4;
+        const stBase = pluralize(String(base), 'sticker', 'stickers');
+        return {
+          category: 'Multiplicative Comparison',
+          grade: 4,
+          standard: '4.OA.A.2',
+          operationSummary: clampSummary(`${times} × ${base}`),
+          requiredNumbers: uniqueTokens([String(base), String(times)]),
+          scenario: `Maya has ${base} ${stBase}. Leo has ${times} times as many stickers as Maya. How many stickers does Leo have?`,
+          cluePhrases: [`${base} ${stBase}`, `${times} times as many`],
+          clueReason: `"${times} times as many as ${base}" means ${times} equal groups of ${base} — multiply ${times} × ${base} instead of adding.`,
+        };
+      }
+      if (spec.minor && spec.minor > 0) {
+        return {
+          category: 'Unit Conversion',
+          grade: 4,
+          standard: '4.MD.A.1',
+          operationSummary: clampSummary(`Convert ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit} to ${spec.toUnit}`),
+          requiredNumbers: uniqueTokens([String(spec.major), String(spec.minor)]),
+          scenario: `A track jumper leaps ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit}. Convert the entire measurement into ${spec.toUnit}.`,
+          cluePhrases: [`${spec.major} ${spec.fromUnit}`, `${spec.minor} ${spec.toUnit}`, `into ${spec.toUnit}`],
+          clueReason: `Multiply ${spec.major} ${spec.fromUnit} by the conversion factor to get ${spec.toUnit}, then add ${spec.minor} ${spec.toUnit}.`,
+        };
+      }
+      return {
+        category: 'Unit Conversion',
+        grade: 4,
+        standard: '4.MD.A.1',
+        operationSummary: clampSummary(`Convert ${spec.major} ${spec.fromUnit} to ${spec.toUnit}`),
+        requiredNumbers: uniqueTokens([String(spec.major)]),
+        scenario: `A science bench measures ${spec.major} ${spec.fromUnit} long. Convert ${spec.major} ${spec.fromUnit} into ${spec.toUnit}.`,
+        cluePhrases: [`${spec.major} ${spec.fromUnit}`, `into ${spec.toUnit}`],
+        clueReason: `Since ${spec.fromUnit} is larger than ${spec.toUnit}, multiply ${spec.major} by the conversion factor.`,
+      };
+    }
+
+    case 'g4-multi-digit-ops': {
+      if (spec.sub === 'multiply') {
+        const a = fmtInt(spec.a);
+        const b = fmtInt(spec.b);
+        const rowWord = pluralize(String(spec.b), 'row', 'rows');
+        const seatWord = pluralize(String(spec.a), 'seat', 'seats');
+        return {
+          category: 'Multi-Digit Multiplication',
+          grade: 4,
+          standard: '4.NBT.B.5',
+          operationSummary: clampSummary(`${b} × ${a}`),
+          requiredNumbers: uniqueTokens([b, a]),
+          scenario: `A theater has ${b} ${rowWord} with ${a} ${seatWord} in each row. How many seats are in the theater?`,
+          cluePhrases: [`${b} ${rowWord}`, `${a} ${seatWord} in each row`],
+          clueReason: `Decompose ${a} (and ${b} if 2-digit) by place value on an area model, find each partial product, and ADD them.`,
+        };
+      }
+      const a = fmtInt(spec.dividend);
+      const b = fmtInt(spec.divisor);
+      const markerWord = pluralize(String(spec.dividend), 'marker', 'markers');
+      const boxWord = pluralize(String(spec.divisor), 'box', 'boxes');
+      return {
+        category: 'Multi-Digit Division',
+        grade: 4,
+        standard: '4.NBT.B.6',
+        operationSummary: clampSummary(`${a} ÷ ${b}`),
+        requiredNumbers: uniqueTokens([a, b]),
+        scenario: `A warehouse packs ${a} ${markerWord} equally into ${b} ${boxWord}. How many markers go in each box, and how many are left over?`,
+        cluePhrases: [`${a} ${markerWord}`, `equally into ${b} ${boxWord}`, 'left over'],
+        clueReason: `Divide place by place from left to right (${a} ÷ ${b}), carrying any leftover remainder to the next place right.`,
+      };
+    }
+
+    case 'g4-angles-shapes': {
+      if (spec.sub === 'protractor') {
+        return {
+          category: 'Measuring Angles',
+          grade: 4,
+          standard: '4.MD.C.6',
+          operationSummary: clampSummary(`Measure & classify ${spec.deg}° angle`),
+          requiredNumbers: uniqueTokens([String(spec.deg), '0']),
+          scenario: `A solar panel tilts at ${spec.deg}° above the baseline ray. Read the protractor scale starting at 0° to classify and measure the ${spec.deg}° angle.`,
+          cluePhrases: [`${spec.deg}°`, 'starting at 0°'],
+          clueReason: `Follow the protractor scale that begins at 0° on the baseline ray and compare the opening to a 90° right corner.`,
+        };
+      }
+      if (spec.sub === 'angle-sums') {
+        if (spec.unknown === 'partB') {
+          return {
+            category: 'Additive Angles',
+            grade: 4,
+            standard: '4.MD.C.7',
+            operationSummary: clampSummary(`${spec.partA}° + ? = ${spec.total}°`),
+            requiredNumbers: uniqueTokens([String(spec.total), String(spec.partA)]),
+            scenario: `Two adjacent angles combine to form a ${spec.total}° angle. If one angle measures ${spec.partA}°, what is the measure of the other angle?`,
+            cluePhrases: [`${spec.total}°`, `${spec.partA}°`, 'other angle'],
+            clueReason: `Adjacent non-overlapping angles add up to the total, so subtract the known part (${spec.total}° − ${spec.partA}°).`,
+          };
+        }
+        if (spec.unknown === 'partA') {
+          return {
+            category: 'Additive Angles',
+            grade: 4,
+            standard: '4.MD.C.7',
+            operationSummary: clampSummary(`? + ${spec.partB}° = ${spec.total}°`),
+            requiredNumbers: uniqueTokens([String(spec.total), String(spec.partB)]),
+            scenario: `Two adjacent angles combine to form a ${spec.total}° angle. If the second angle measures ${spec.partB}°, what is the measure of the first angle?`,
+            cluePhrases: [`${spec.total}°`, `${spec.partB}°`, 'first angle'],
+            clueReason: `Adjacent non-overlapping angles add up to the total, so subtract the known part (${spec.total}° − ${spec.partB}°).`,
+          };
+        }
+        if (spec.unknown === 'total') {
+          return {
+            category: 'Additive Angles',
+            grade: 4,
+            standard: '4.MD.C.7',
+            operationSummary: clampSummary(`${spec.partA}° + ${spec.partB}° = ?`),
+            requiredNumbers: uniqueTokens([String(spec.partA), String(spec.partB)]),
+            scenario: `Two adjacent angles measure ${spec.partA}° and ${spec.partB}° without overlapping. What is their combined total measure?`,
+            cluePhrases: [`${spec.partA}°`, `${spec.partB}°`, 'combined total'],
+            clueReason: `Adjacent non-overlapping angles add together: ${spec.partA}° + ${spec.partB}°.`,
+          };
+        }
+        return {
+          category: 'Additive Angles',
+          grade: 4,
+          standard: '4.MD.C.7',
+          operationSummary: clampSummary(`${spec.partA}° + ${spec.partB}° = ${spec.total}°`),
+          requiredNumbers: uniqueTokens([String(spec.partA), String(spec.partB), String(spec.total)]),
+          scenario: `Two adjacent angles measuring ${spec.partA}° and ${spec.partB}° combine without overlapping to form a ${spec.total}° angle.`,
+          cluePhrases: [`${spec.partA}°`, `${spec.partB}°`, `${spec.total}°`],
+          clueReason: `Non-overlapping adjacent angles satisfy Part A + Part B = Total, so a missing part equals Total − Known Part.`,
+        };
+      }
+      const shapeLower = spec.shapeName.toLowerCase();
+      return {
+        category: 'Lines & Symmetry',
+        grade: 4,
+        standard: '4.G.A.3',
+        operationSummary: clampSummary(`Inspect symmetry of ${spec.shapeName}`),
+        requiredNumbers: [],
+        scenario: `An art student folds a paper ${shapeLower} to test which fold lines match both halves evenly. Inspect its parallel sides, perpendicular corners, and lines of symmetry.`,
+        cluePhrases: [shapeLower, 'fold lines', 'lines of symmetry'],
+        clueReason: `A line of symmetry folds a ${shapeLower} so both halves match edge-to-edge with no overhanging corners.`,
       };
     }
   }

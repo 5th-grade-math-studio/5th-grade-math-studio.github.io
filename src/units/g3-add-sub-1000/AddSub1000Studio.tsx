@@ -14,8 +14,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   ADD_PRESETS,
   buildRoundingDemoSteps,
@@ -111,6 +113,30 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G3Unit3Tab>(() => parseTab(params.tab));
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoPlaying(false);
+    setDemoStepIdx(0);
+    setGuidedRoundStep(0);
+    setGuidedStepIdx(0);
+    setGuidedInput('');
+    setGuidedFeedback(null);
+    setGuidedDone(false);
+    if (modeRef.current === 'sprint') {
+      setSprintFilter(nextTab);
+      setSprintProblem((prev) => generateG3Unit3SprintProblem(nextTab, Math.random, prev.key));
+      setSprintInput('');
+      setSprintFeedback(null);
+      setSprintSolved(false);
+    }
+  }, [params.tab]);
 
   // Tab 1: Rounding state (1..999)
   const [roundN, setRoundN] = useState<number>(() => {
@@ -759,12 +785,11 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 ))}
               </div>
               <input
-                type="number"
-                min={1}
-                max={999}
+                type="text"
+                inputMode="numeric"
                 value={roundDraft}
                 aria-label="Number to round (1 to 999)"
-                onChange={(e) => setRoundDraft(e.target.value)}
+                onChange={(e) => setRoundDraft(e.target.value.replace(/[^\d]/g, ''))}
                 onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomRound()}
                 className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
               />
@@ -893,23 +918,29 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
 
           <div className="flex flex-wrap items-center gap-1.5">
             <input
-              type="number"
-              min={10}
-              max={1000}
+              type="text"
+              inputMode="numeric"
               value={draftA}
               aria-label={isAdd ? 'First addend' : 'Top number'}
-              onChange={(e) => (isAdd ? setAddDraftA(e.target.value) : setSubDraftA(e.target.value))}
+              onChange={(e) => {
+                const clean = e.target.value.replace(/[^\d]/g, '');
+                if (isAdd) setAddDraftA(clean);
+                else setSubDraftA(clean);
+              }}
               onKeyDown={(e) => e.key === 'Enter' && (isAdd ? handleLoadCustomAdd() : handleLoadCustomSub())}
               className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
             />
             <span className="text-base font-black text-amber-800">{isAdd ? '+' : '−'}</span>
             <input
-              type="number"
-              min={10}
-              max={999}
+              type="text"
+              inputMode="numeric"
               value={draftB}
               aria-label={isAdd ? 'Second addend' : 'Bottom number'}
-              onChange={(e) => (isAdd ? setAddDraftB(e.target.value) : setSubDraftB(e.target.value))}
+              onChange={(e) => {
+                const clean = e.target.value.replace(/[^\d]/g, '');
+                if (isAdd) setAddDraftB(clean);
+                else setSubDraftB(clean);
+              }}
               onKeyDown={(e) => e.key === 'Enter' && (isAdd ? handleLoadCustomAdd() : handleLoadCustomSub())}
               className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
             />
@@ -968,27 +999,45 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How to Round, Add & Subtract Within 1,000"
-        steps={[
-          {
-            label: 'Find Benchmarks to Round',
-            detail: 'Check the midpoint halfway between tens or hundreds. At 5 or more (≥ 5), round UP!',
-            roleClass: 'role-indigo',
-          },
-          {
-            label: 'Work Right to Left',
-            detail: 'Line up H | T | O columns and start in the Ones place, then Tens, then Hundreds.',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Regroup Across Zeros',
-            detail: 'When borrowing across a 0, that 0 first becomes 10 and then lends 1 — leaving 9!',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Never subtract upside down (like flipping 0 − 4 into 4 − 0), and don't leave a borrowed-across 0 as 10 instead of 9!"
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How to Round, Add & Subtract Within 1,000"
+          steps={[
+            {
+              label: 'Find Benchmarks to Round',
+              detail: 'Check the midpoint halfway between tens or hundreds. At 5 or more (≥ 5), round UP!',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Work Right to Left',
+              detail: 'Line up H | T | O columns and start in the Ones place, then Tens, then Hundreds.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Regroup Across Zeros',
+              detail: 'When borrowing across a 0, that 0 first becomes 10 and then lends 1 — leaving 9!',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Never subtract upside down (like flipping 0 − 4 into 4 − 0), and don't leave a borrowed-across 0 as 10 instead of 9!"
+        />
+        <StoryContextCard
+          className="mb-3"
+          problem={buildWordProblem(
+            mode === 'sprint'
+              ? sprintProblem.kind === 'round'
+                ? { kind: 'g3-add-sub-1000', sub: 'round', value: sprintProblem.value, nearest: sprintProblem.nearest }
+                : sprintProblem.kind === 'add'
+                  ? { kind: 'g3-add-sub-1000', sub: 'add', a: sprintProblem.a, b: sprintProblem.b }
+                  : { kind: 'g3-add-sub-1000', sub: 'sub', a: sprintProblem.a, b: sprintProblem.b }
+              : tab === 'rounding'
+                ? { kind: 'g3-add-sub-1000', sub: 'round', value: roundN, nearest: roundNearest }
+                : tab === 'addition'
+                  ? { kind: 'g3-add-sub-1000', sub: 'add', a: addA, b: addB }
+                  : { kind: 'g3-add-sub-1000', sub: 'sub', a: subA, b: subB }
+          )}
+        />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {mode === 'sprint' && (

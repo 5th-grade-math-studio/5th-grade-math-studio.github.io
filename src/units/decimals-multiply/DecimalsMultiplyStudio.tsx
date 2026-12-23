@@ -54,11 +54,17 @@ function parseMode(raw?: string): StudioMode {
   return 'explore';
 }
 
+function parseTab(raw?: string): ModelTab {
+  return raw === 'area' ? 'area' : 'overlap';
+}
+
 export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultiplyStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsMultiplyWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<ModelTab>(params.tab === 'area' ? 'area' : 'overlap');
+  const [tab, setTab] = useState<ModelTab>(() => parseTab(params.tab));
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // Overlap state
   const [ovA, setOvA] = useState(4);
@@ -133,6 +139,17 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
   const [gFeedback, setGFeedback] = useState<{ kind: 'info' | 'error' | 'success'; text: string } | null>(null);
   const [gSolved, setGSolved] = useState(false);
   const guidedInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoPlaying(false);
+    setGStep(0);
+    setGInput('');
+    setGFeedback(null);
+    setGSolved(false);
+  }, [params.tab]);
 
   const resetGuided = (nextTab: ModelTab = tab) => {
     setGStep(0);

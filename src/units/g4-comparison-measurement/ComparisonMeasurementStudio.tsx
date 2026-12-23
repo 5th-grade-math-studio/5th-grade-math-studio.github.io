@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,8 +14,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
@@ -501,6 +503,118 @@ export function ComparisonMeasurementStudio({
   const activeDemoCmpStep = cmpDemoSteps[Math.min(demoStep, cmpDemoSteps.length - 1)];
   const activeDemoConvStep = convDemoSteps[Math.min(demoStep, convDemoSteps.length - 1)];
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const convIdRef = useRef(convId);
+  convIdRef.current = convId;
+  const paramConvIdRef = useRef(params.convId);
+  paramConvIdRef.current = params.convId;
+  const nextGuidedConvProblemRef = useRef(nextGuidedConvProblem);
+  nextGuidedConvProblemRef.current = nextGuidedConvProblem;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+
+    if (nextTab === 'metric' || nextTab === 'customary') {
+      const alignedConv = defaultConvForTab(nextTab, paramConvIdRef.current);
+      if (alignedConv !== convIdRef.current) {
+        const spec = getConversionSpec(alignedConv);
+        setConvId(spec.id);
+        setMajorAmt(spec.defaultAmount);
+        setMinorAmt(0);
+      }
+      if (modeRef.current === 'guided') {
+        nextGuidedConvProblemRef.current(nextTab);
+      }
+    }
+
+    if (modeRef.current === 'sprint') {
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'sprint') {
+      if (sprintProblem.kind === 'comparison') {
+        return {
+          kind: 'g4-comparison-measurement',
+          sub: 'times-as-many',
+          base: sprintProblem.unknown === 'base' && !sprintSolved ? undefined : sprintProblem.base,
+          times: sprintProblem.unknown === 'times' && !sprintSolved ? undefined : sprintProblem.times,
+          total: sprintProblem.unknown === 'total' && !sprintSolved ? undefined : sprintProblem.total,
+          unknown: sprintSolved ? undefined : sprintProblem.unknown,
+        };
+      }
+      return {
+        kind: 'g4-comparison-measurement',
+        sub: 'conversion',
+        major: sprintProblem.major,
+        fromUnit: sprintProblem.spec.fromUnit,
+        toUnit: sprintProblem.spec.toUnit,
+        minor: sprintProblem.minor > 0 ? sprintProblem.minor : undefined,
+      };
+    }
+    if (mode === 'guided') {
+      if (tab === 'times-as-many') {
+        return {
+          kind: 'g4-comparison-measurement',
+          sub: 'times-as-many',
+          base: guidedCmpProblem.unknown === 'base' && !guidedCmpSolved ? undefined : guidedCmpProblem.base,
+          times: guidedCmpProblem.unknown === 'times' && !guidedCmpSolved ? undefined : guidedCmpProblem.times,
+          total: guidedCmpProblem.unknown === 'total' && !guidedCmpSolved ? undefined : guidedCmpProblem.total,
+          unknown: guidedCmpSolved ? undefined : guidedCmpProblem.unknown,
+        };
+      }
+      return {
+        kind: 'g4-comparison-measurement',
+        sub: 'conversion',
+        major: guidedConvProblem.major,
+        fromUnit: guidedConvProblem.spec.fromUnit,
+        toUnit: guidedConvProblem.spec.toUnit,
+        minor: guidedConvProblem.minor > 0 ? guidedConvProblem.minor : undefined,
+      };
+    }
+    if (tab === 'times-as-many') {
+      return {
+        kind: 'g4-comparison-measurement',
+        sub: 'times-as-many',
+        base: baseVal,
+        times: timesVal,
+        unknown: 'total',
+      };
+    }
+    return {
+      kind: 'g4-comparison-measurement',
+      sub: 'conversion',
+      major: majorAmt,
+      fromUnit: activeConvSpec.fromUnit,
+      toUnit: activeConvSpec.toUnit,
+      minor: safeMinor > 0 ? safeMinor : undefined,
+    };
+  }, [
+    mode,
+    tab,
+    sprintProblem,
+    sprintSolved,
+    guidedCmpProblem,
+    guidedCmpSolved,
+    guidedConvProblem,
+    baseVal,
+    timesVal,
+    majorAmt,
+    activeConvSpec.fromUnit,
+    activeConvSpec.toUnit,
+    safeMinor,
+  ]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -520,27 +634,30 @@ export function ComparisonMeasurementStudio({
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Multiplicative Comparison & Measurement Work"
-        steps={[
-          {
-            label: 'Times As Many = Equal Groups',
-            detail: '"4 times as many as 6" builds 4 equal bars of 6 (4 × 6 = 24), never 4 + 6.',
-            roleClass: 'role-slate',
-          },
-          {
-            label: 'Larger → Smaller = Multiply',
-            detail: 'Converting a larger unit (m, lb, hr) into a smaller unit (cm, oz, min) makes MORE pieces, so multiply down the table.',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Mixed Units: Convert First',
-            detail: 'For 2 m 5 cm, convert 2 m = 200 cm first, then add 5 cm to get 205 cm.',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Watch out for the additive trap ('4 times as many as 6' is 4 × 6 = 24, not 4 + 6 = 10) and never glue mixed units together (2 m 5 cm is 205 cm, not 25 cm)!"
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Multiplicative Comparison & Measurement Work"
+          steps={[
+            {
+              label: 'Times As Many = Equal Groups',
+              detail: '"4 times as many as 6" builds 4 equal bars of 6 (4 × 6 = 24), never 4 + 6.',
+              roleClass: 'role-slate',
+            },
+            {
+              label: 'Larger → Smaller = Multiply',
+              detail: 'Converting a larger unit (m, lb, hr) into a smaller unit (cm, oz, min) makes MORE pieces, so multiply down the table.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Mixed Units: Convert First',
+              detail: 'For 2 m 5 cm, convert 2 m = 200 cm first, then add 5 cm to get 205 cm.',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Watch out for the additive trap ('4 times as many as 6' is 4 × 6 = 24, not 4 + 6 = 10) and never glue mixed units together (2 m 5 cm is 205 cm, not 25 cm)!"
+        />
+        <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {/* 3-Tab Sub-Switcher */}
@@ -652,11 +769,11 @@ export function ComparisonMeasurementStudio({
 
               <div className="mb-4 flex flex-wrap items-center gap-2.5">
                 <input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
                   value={sprintInput}
                   disabled={sprintSolved}
-                  onChange={(e) => setSprintInput(e.target.value)}
+                  onChange={(e) => setSprintInput(e.target.value.replace(/[^\d]/g, ''))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleSprintSubmit();
                   }}
@@ -1095,11 +1212,11 @@ export function ComparisonMeasurementStudio({
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
                     value={guidedCmpInput}
                     disabled={guidedCmpSolved}
-                    onChange={(e) => setGuidedCmpInput(e.target.value)}
+                    onChange={(e) => setGuidedCmpInput(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleCheckGuidedCmp();
                     }}
@@ -1291,11 +1408,11 @@ export function ComparisonMeasurementStudio({
 
               <div className="mb-4 flex flex-wrap items-center gap-2.5">
                 <input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
                   value={guidedConvInput}
                   disabled={guidedConvSolved}
-                  onChange={(e) => setGuidedConvInput(e.target.value)}
+                  onChange={(e) => setGuidedConvInput(e.target.value.replace(/[^\d]/g, ''))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleCheckGuidedConv();
                   }}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,8 +15,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import { gcd } from '../../math/fractions.ts';
@@ -561,6 +563,89 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
     return out;
   }, [maxScaleForDenA]);
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const resetGuidedStatesRef = useRef(resetGuidedStates);
+  resetGuidedStatesRef.current = resetGuidedStates;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    resetGuidedStatesRef.current();
+    if (modeRef.current === 'sprint') {
+      setSprintFilter(nextTab);
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'sprint') {
+      if (sprintProblem.kind === 'equivalent-missing') {
+        return {
+          kind: 'g4-fraction-equivalence',
+          sub: 'equivalent',
+          num: sprintProblem.baseNum,
+          den: sprintProblem.baseDen,
+          targetDen: sprintProblem.targetDen,
+        };
+      }
+      if (sprintProblem.kind === 'benchmark-sort') {
+        return {
+          kind: 'g4-fraction-equivalence',
+          sub: 'benchmarks',
+          num: sprintProblem.num,
+          den: sprintProblem.den,
+        };
+      }
+      return {
+        kind: 'g4-fraction-equivalence',
+        sub: 'compare',
+        aLabel: `${sprintProblem.a.num}/${sprintProblem.a.den}`,
+        bLabel: `${sprintProblem.b.num}/${sprintProblem.b.den}`,
+      };
+    }
+    if (tab === 'equivalent') {
+      return {
+        kind: 'g4-fraction-equivalence',
+        sub: 'equivalent',
+        num: numA,
+        den: denA,
+        targetDen: mode === 'explore' ? activeBottomFraction.den : equivBuild.scaled.den,
+      };
+    }
+    if (tab === 'benchmarks') {
+      return {
+        kind: 'g4-fraction-equivalence',
+        sub: 'benchmarks',
+        num: numA,
+        den: denA,
+      };
+    }
+    return {
+      kind: 'g4-fraction-equivalence',
+      sub: 'compare',
+      aLabel: `${numA}/${denA}`,
+      bLabel: `${numB}/${denB}`,
+    };
+  }, [
+    mode,
+    tab,
+    sprintProblem,
+    numA,
+    denA,
+    activeBottomFraction.den,
+    equivBuild.scaled.den,
+    numB,
+    denB,
+  ]);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -580,27 +665,30 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Fraction Equivalence & Comparison Work"
-        steps={[
-          {
-            label: 'Multiply Top & Bottom Equally',
-            detail: 'Multiply (or divide) BOTH numerator and denominator by the same factor k to keep the shaded length identical.',
-            roleClass: 'role-indigo',
-          },
-          {
-            label: 'Use 0, 1/2, and 1 Benchmarks',
-            detail: 'Compare 2 × numerator against the denominator to tell right away if a fraction is < 1/2, = 1/2, or > 1/2.',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Common Denominator Strips',
-            detail: 'When comparing two fractions, split both strips into the same denominator (LCM) so every piece is the same size.',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Watch out for two common traps: (1) adding the same number to top and bottom changes the fraction's value, and (2) a larger denominator means SMALLER pieces, not a bigger fraction (3/8 < 3/5)!"
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Fraction Equivalence & Comparison Work"
+          steps={[
+            {
+              label: 'Multiply Top & Bottom Equally',
+              detail: 'Multiply (or divide) BOTH numerator and denominator by the same factor k to keep the shaded length identical.',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Use 0, 1/2, and 1 Benchmarks',
+              detail: 'Compare 2 × numerator against the denominator to tell right away if a fraction is < 1/2, = 1/2, or > 1/2.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Common Denominator Strips',
+              detail: 'When comparing two fractions, split both strips into the same denominator (LCM) so every piece is the same size.',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Watch out for two common traps: (1) adding the same number to top and bottom changes the fraction's value, and (2) a larger denominator means SMALLER pieces, not a bigger fraction (3/8 < 3/5)!"
+        />
+        <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {/* 3-Tab Sub-Switcher */}
@@ -699,11 +787,11 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
               {sprintProblem.kind === 'equivalent-missing' ? (
                 <div className="mb-4 flex flex-wrap items-center gap-2.5">
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
                     value={sprintInput}
                     disabled={sprintSolved}
-                    onChange={(e) => setSprintInput(e.target.value)}
+                    onChange={(e) => setSprintInput(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSprintSubmitNumeric();
                     }}
@@ -1222,13 +1310,14 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
                     value={guidedEquivInput}
                     disabled={guidedEquivSolved}
                     onChange={(e) => {
-                      setGuidedEquivInput(e.target.value);
-                      const parsed = Number.parseInt(e.target.value, 10);
+                      const sanitized = e.target.value.replace(/[^\d]/g, '');
+                      setGuidedEquivInput(sanitized);
+                      const parsed = Number.parseInt(sanitized, 10);
                       if (Number.isInteger(parsed) && parsed >= 0) {
                         setGuidedEquivShaded(Math.min(equivBuild.scaled.den, parsed));
                       }

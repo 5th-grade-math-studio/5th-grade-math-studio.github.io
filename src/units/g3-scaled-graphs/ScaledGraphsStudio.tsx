@@ -18,8 +18,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   buildGraphDemoSteps,
   buildGraphQuestion,
@@ -915,6 +917,36 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   const exploreTotal = getDatasetTotal(exploreDataset);
   const exploreIconSum = getCategoryIconSum(exploreDataset);
 
+  const storyProblem = useMemo(() => {
+    const activeDataset =
+      mode === 'demo'
+        ? demoDataset
+        : mode === 'guided'
+          ? guidedItem.dataset
+          : mode === 'sprint'
+            ? sprintItem.dataset
+            : exploreDataset;
+    const targetIds =
+      mode === 'demo'
+        ? demoQuestion.targetIds
+        : mode === 'guided'
+          ? guidedItem.question.targetIds
+          : mode === 'sprint'
+            ? sprintItem.question.targetIds
+            : [];
+    const activeCat =
+      activeDataset.categories.find((c) => targetIds.includes(c.id)) ?? activeDataset.categories[0];
+
+    return buildWordProblem({
+      kind: 'g3-scaled-graphs',
+      title: activeDataset.title,
+      scale: activeDataset.scale,
+      categoryLabel: activeCat.label,
+      iconCount: activeCat.iconCount,
+      unitWord: activeDataset.unitWord,
+    });
+  }, [mode, demoDataset, demoQuestion.targetIds, guidedItem, sprintItem, exploreDataset]);
+
   return (
     <main className="mx-auto w-full max-w-5xl px-3 pb-10 pt-3 sm:px-5 sm:pt-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -935,27 +967,30 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How to Read Scaled Graphs"
-        steps={[
-          {
-            label: 'Check the Scale Key',
-            detail: 'Look at the amber key first to see what each dot or grid step is worth (2, 5, or 10).',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Count Symbols or Steps',
-            detail: 'Count the dots in a row or follow the top of the bar straight across to the axis.',
-            roleClass: 'role-slate',
-          },
-          {
-            label: 'Multiply to Solve',
-            detail: 'Multiply the count by the scale key. Subtract for "how many more," or add for "altogether."',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Counting 1 dot or 1 bar step as 1 instead of multiplying by the scale key (×2, ×5, or ×10)!"
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How to Read Scaled Graphs"
+          steps={[
+            {
+              label: 'Check the Scale Key',
+              detail: 'Look at the amber key first to see what each dot or grid step is worth (2, 5, or 10).',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Count Symbols or Steps',
+              detail: 'Count the dots in a row or follow the top of the bar straight across to the axis.',
+              roleClass: 'role-slate',
+            },
+            {
+              label: 'Multiply to Solve',
+              detail: 'Multiply the count by the scale key. Subtract for "how many more," or add for "altogether."',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Counting 1 dot or 1 bar step as 1 instead of multiplying by the scale key (×2, ×5, or ×10)!"
+        />
+        <StoryContextCard className="mb-3" problem={storyProblem} />
+      </div>
 
       {/* EXPLORE MODE */}
       {mode === 'explore' && (
@@ -1365,11 +1400,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               </p>
               <input
                 id="guided-scale-input"
-                type="number"
+                type="text"
                 inputMode="numeric"
                 disabled={guidedStage !== 1 || guidedSolved}
                 value={guidedScaleInput}
-                onChange={(e) => setGuidedScaleInput(e.target.value)}
+                onChange={(e) => setGuidedScaleInput(e.target.value.replace(/[^\d]/g, ''))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') checkGuidedStage();
                 }}
@@ -1403,11 +1438,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               </p>
               <input
                 id="guided-count-input"
-                type="number"
+                type="text"
                 inputMode="numeric"
                 disabled={guidedStage !== 2 || guidedSolved}
                 value={guidedCountInput}
-                onChange={(e) => setGuidedCountInput(e.target.value)}
+                onChange={(e) => setGuidedCountInput(e.target.value.replace(/[^\d]/g, ''))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') checkGuidedStage();
                 }}
@@ -1438,11 +1473,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               <input
                 id="guided-answer-input"
                 ref={guidedInputRef}
-                type="number"
+                type="text"
                 inputMode="numeric"
                 disabled={guidedStage !== 3 || guidedSolved}
                 value={guidedAnswerInput}
-                onChange={(e) => setGuidedAnswerInput(e.target.value)}
+                onChange={(e) => setGuidedAnswerInput(e.target.value.replace(/[^\d]/g, ''))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') checkGuidedStage();
                 }}
@@ -1561,11 +1596,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             <input
               id="sprint-answer-input"
               ref={sprintInputRef}
-              type="number"
+              type="text"
               inputMode="numeric"
               disabled={sprintSolved}
               value={sprintInput}
-              onChange={(e) => setSprintInput(e.target.value)}
+              onChange={(e) => setSprintInput(e.target.value.replace(/[^\d]/g, ''))}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   if (sprintSolved) loadNextSprint();

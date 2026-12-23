@@ -21,8 +21,10 @@ import {
   SprintScoreboard,
   type SprintStats,
 } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import {
   FACT_FAMILY_PRESETS,
   FACTOR_MAX,
@@ -232,6 +234,21 @@ export function MultiplicationDivisionStudio({
     setGuidedFeedback(null);
     setGuidedDone(false);
   }, []);
+
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setIsAutoPlaying(false);
+    setDemoStepIdx(0);
+    setCustomError(null);
+    setActiveEqIdx(null);
+    setExploreRevealUnknown(false);
+    resetGuidedForCurrentProblem();
+  }, [params.tab, resetGuidedForCurrentProblem]);
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
@@ -945,27 +962,174 @@ export function MultiplicationDivisionStudio({
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Multiplication & Division Connect"
-        steps={[
-          {
-            label: 'Read the Fact Triangle',
-            detail: 'The total product sits at the emerald top. Both factors sit at the bottom corners.',
-            roleClass: 'role-emerald',
-          },
-          {
-            label: 'Share vs. Group',
-            detail: 'Equal sharing finds how many in each bag. Equal grouping finds how many bags you fill.',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Think Multiplication!',
-            detail: 'Turn any division like 42 ÷ 6 = ? into ? × 6 = 42 and skip-count up to 42.',
-            roleClass: 'role-indigo',
-          },
-        ]}
-        commonMistake="Don't multiply 42 × 6 or subtract 42 − 6 when dividing! The top number (42) is already the total product."
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Multiplication & Division Connect"
+          steps={[
+            {
+              label: 'Read the Fact Triangle',
+              detail: 'The total product sits at the emerald top. Both factors sit at the bottom corners.',
+              roleClass: 'role-emerald',
+            },
+            {
+              label: 'Share vs. Group',
+              detail: 'Equal sharing finds how many in each bag. Equal grouping finds how many bags you fill.',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Think Multiplication!',
+              detail: 'Turn any division like 42 ÷ 6 = ? into ? × 6 = 42 and skip-count up to 42.',
+              roleClass: 'role-indigo',
+            },
+          ]}
+          commonMistake="Don't multiply 42 × 6 or subtract 42 − 6 when dividing! The top number (42) is already the total product."
+        />
+        <StoryContextCard
+          className="mb-3"
+          problem={buildWordProblem(
+            ((): WordProblemSpec => {
+              if (mode === 'sprint') {
+                if (sprintProblem.variant === 'equal-share') {
+                  return {
+                    kind: 'g3-multiplication-division',
+                    sub: 'share',
+                    total: sprintProblem.product,
+                    knownA: sprintProblem.divisor,
+                  };
+                }
+                if (sprintProblem.variant === 'equal-group') {
+                  return {
+                    kind: 'g3-multiplication-division',
+                    sub: 'group',
+                    total: sprintProblem.product,
+                    knownB: sprintProblem.divisor,
+                  };
+                }
+                const sub =
+                  sprintProblem.variant === 'fact-triangle' ? 'fact-family' : 'unknown-factor';
+                if (sprintSolved && sub === 'fact-family') {
+                  return {
+                    kind: 'g3-multiplication-division',
+                    sub: 'fact-family',
+                    total: sprintProblem.product,
+                    knownA: sprintProblem.factorA,
+                    knownB: sprintProblem.factorB,
+                  };
+                }
+                if (sprintProblem.unknown === 'product') {
+                  return {
+                    kind: 'g3-multiplication-division',
+                    sub,
+                    knownA: sprintProblem.factorA,
+                    knownB: sprintProblem.factorB,
+                    unknownRole: 'product',
+                  };
+                }
+                if (sprintProblem.unknown === 'factorA') {
+                  return {
+                    kind: 'g3-multiplication-division',
+                    sub,
+                    total: sprintProblem.product,
+                    knownB: sprintProblem.factorB,
+                    unknownRole: 'factorA',
+                  };
+                }
+                return {
+                  kind: 'g3-multiplication-division',
+                  sub,
+                  total: sprintProblem.product,
+                  knownA: sprintProblem.factorA,
+                  unknownRole: 'factorB',
+                };
+              }
+
+              if (tab === 'share-group') {
+                return divKind === 'share'
+                  ? {
+                      kind: 'g3-multiplication-division',
+                      sub: 'share',
+                      total: product,
+                      knownA: shareGroupDivisor,
+                    }
+                  : {
+                      kind: 'g3-multiplication-division',
+                      sub: 'group',
+                      total: product,
+                      knownB: shareGroupDivisor,
+                    };
+              }
+
+              if (tab === 'fact-family') {
+                if (mode === 'guided' && !guidedDone) {
+                  if (guidedStep === 1 || (guidedStep === 3 && factFamily.isSquare)) {
+                    return {
+                      kind: 'g3-multiplication-division',
+                      sub: 'fact-family',
+                      knownA: factorA,
+                      knownB: factorB,
+                      unknownRole: 'product',
+                    };
+                  }
+                  if (guidedStep === 2) {
+                    return {
+                      kind: 'g3-multiplication-division',
+                      sub: 'fact-family',
+                      total: product,
+                      knownA: factorA,
+                      unknownRole: 'factorB',
+                    };
+                  }
+                  return {
+                    kind: 'g3-multiplication-division',
+                    sub: 'fact-family',
+                    total: product,
+                    knownB: factorB,
+                    unknownRole: 'factorA',
+                  };
+                }
+                return {
+                  kind: 'g3-multiplication-division',
+                  sub: 'fact-family',
+                  total: product,
+                  knownA: factorA,
+                  knownB: factorB,
+                };
+              }
+
+              // unknown-factor
+              const activeUnknown: UnknownRole =
+                mode === 'guided' && !guidedDone && guidedStep === 3 && missingRole === 'product'
+                  ? 'factorB'
+                  : missingRole;
+              if (activeUnknown === 'product') {
+                return {
+                  kind: 'g3-multiplication-division',
+                  sub: 'unknown-factor',
+                  knownA: factorA,
+                  knownB: factorB,
+                  unknownRole: 'product',
+                };
+              }
+              if (activeUnknown === 'factorA') {
+                return {
+                  kind: 'g3-multiplication-division',
+                  sub: 'unknown-factor',
+                  total: product,
+                  knownB: factorB,
+                  unknownRole: 'factorA',
+                };
+              }
+              return {
+                kind: 'g3-multiplication-division',
+                sub: 'unknown-factor',
+                total: product,
+                knownA: factorA,
+                unknownRole: 'factorB',
+              };
+            })()
+          )}
+        />
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {mode === 'sprint' && (
@@ -1574,44 +1738,40 @@ export function MultiplicationDivisionStudio({
                   {tab === 'share-group' ? (
                     <>
                       <input
-                        type="number"
-                        min={4}
-                        max={100}
+                        type="text"
+                        inputMode="numeric"
                         value={draftProd}
                         aria-label="Custom total items"
-                        onChange={(e) => setDraftProd(e.target.value)}
+                        onChange={(e) => setDraftProd(e.target.value.replace(/[^\d]/g, ''))}
                         className="tabular-nums w-14 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                       <span className="text-xs font-black text-[var(--ink-soft)]">÷</span>
                       <input
-                        type="number"
-                        min={2}
-                        max={10}
+                        type="text"
+                        inputMode="numeric"
                         value={draftDiv}
                         aria-label="Custom divisor"
-                        onChange={(e) => setDraftDiv(e.target.value)}
+                        onChange={(e) => setDraftDiv(e.target.value.replace(/[^\d]/g, ''))}
                         className="tabular-nums w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                     </>
                   ) : (
                     <>
                       <input
-                        type="number"
-                        min={2}
-                        max={10}
+                        type="text"
+                        inputMode="numeric"
                         value={draftA}
                         aria-label="Custom Factor A"
-                        onChange={(e) => setDraftA(e.target.value)}
+                        onChange={(e) => setDraftA(e.target.value.replace(/[^\d]/g, ''))}
                         className="tabular-nums w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                       <span className="text-xs font-black text-[var(--ink-soft)]">×</span>
                       <input
-                        type="number"
-                        min={2}
-                        max={10}
+                        type="text"
+                        inputMode="numeric"
                         value={draftB}
                         aria-label="Custom Factor B"
-                        onChange={(e) => setDraftB(e.target.value)}
+                        onChange={(e) => setDraftB(e.target.value.replace(/[^\d]/g, ''))}
                         className="tabular-nums w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                     </>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,8 +16,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
@@ -650,6 +652,98 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     updateParams({ tab: nextTab });
   };
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    setProtFeedback(null);
+    setSumFeedback(null);
+    setShapeFeedback(null);
+    setTestedFoldIds([]);
+    setLastFoldResult(null);
+    if (modeRef.current === 'sprint') {
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const showStoryCard = !(
+    (mode === 'guided' && tab === 'protractor' && !protMeasureDone) ||
+    (mode === 'sprint' && sprintProblem.kind === 'protractor-measure' && !sprintSolved)
+  );
+
+  const storySpec: WordProblemSpec = useMemo(() => {
+    if (mode === 'sprint') {
+      if (sprintProblem.kind === 'protractor-measure' || sprintProblem.kind === 'protractor-classify') {
+        return { kind: 'g4-angles-shapes', sub: 'protractor', deg: sprintProblem.deg };
+      }
+      if (sprintProblem.kind === 'angle-sum') {
+        return {
+          kind: 'g4-angles-shapes',
+          sub: 'angle-sums',
+          partA: sprintProblem.partA,
+          partB: sprintProblem.partB,
+          total: sprintProblem.total,
+          unknown: sprintSolved ? undefined : sprintProblem.unknown,
+        };
+      }
+      return {
+        kind: 'g4-angles-shapes',
+        sub: 'shapes-symmetry',
+        shapeName: sprintProblem.shapeName,
+      };
+    }
+    if (tab === 'protractor') {
+      return {
+        kind: 'g4-angles-shapes',
+        sub: 'protractor',
+        deg: mode === 'demo' ? (currentDemoStep.highlightDeg ?? deg) : currentProtDeg,
+      };
+    }
+    if (tab === 'angle-sums') {
+      return {
+        kind: 'g4-angles-shapes',
+        sub: 'angle-sums',
+        partA: currentAngleSum.partA,
+        partB: currentAngleSum.partB,
+        total: currentAngleSum.total,
+        unknown:
+          mode === 'guided' && !sumSolved
+            ? activeGuidedSum.unknown
+            : mode === 'demo' && currentDemoStep.stepNumber < 3
+              ? 'partB'
+              : undefined,
+      };
+    }
+    return {
+      kind: 'g4-angles-shapes',
+      sub: 'shapes-symmetry',
+      shapeName: currentShape.name,
+    };
+  }, [
+    mode,
+    tab,
+    sprintProblem,
+    sprintSolved,
+    currentDemoStep,
+    deg,
+    currentProtDeg,
+    currentAngleSum.partA,
+    currentAngleSum.partB,
+    currentAngleSum.total,
+    sumSolved,
+    activeGuidedSum.unknown,
+    currentShape.name,
+  ]);
+
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -669,27 +763,30 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Angles, Protractors & Symmetry Work"
-        steps={[
-          {
-            label: 'Read the 0° Scale',
-            detail: 'Line up one ray at 0° and follow THAT same scale around the protractor. Compare to a 90° right corner first!',
-            roleClass: 'role-indigo',
-          },
-          {
-            label: 'Add or Subtract Angles',
-            detail: 'Adjacent non-overlapping angles add together to form the whole angle (Part A + Part B = Total).',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Fold for Symmetry',
-            detail: 'A line of symmetry folds a shape in half so every corner and edge lands directly on its twin.',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Watch out for two common traps: reading the opposite protractor scale (like 140° for a 40° acute angle), and thinking a rectangle's diagonal is a line of symmetry (only its 2 midlines fold evenly!)."
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Angles, Protractors & Symmetry Work"
+          steps={[
+            {
+              label: 'Read the 0° Scale',
+              detail: 'Line up one ray at 0° and follow THAT same scale around the protractor. Compare to a 90° right corner first!',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Add or Subtract Angles',
+              detail: 'Adjacent non-overlapping angles add together to form the whole angle (Part A + Part B = Total).',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Fold for Symmetry',
+              detail: 'A line of symmetry folds a shape in half so every corner and edge lands directly on its twin.',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Watch out for two common traps: reading the opposite protractor scale (like 140° for a 40° acute angle), and thinking a rectangle's diagonal is a line of symmetry (only its 2 midlines fold evenly!)."
+        />
+        {showStoryCard && <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />}
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-6">
         {/* 3-Tab Sub-Switcher */}
@@ -823,11 +920,11 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       </label>
                       <input
                         id="sprint-answer-input"
-                        type="number"
+                        type="text"
                         inputMode="numeric"
                         value={sprintInput}
                         disabled={sprintSolved}
-                        onChange={(e) => setSprintInput(e.target.value)}
+                        onChange={(e) => setSprintInput(e.target.value.replace(/[^\d]/g, ''))}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleSprintSubmitNumeric();
                         }}
@@ -1269,11 +1366,11 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <input
-                          type="number"
+                          type="text"
                           inputMode="numeric"
                           value={protMeasureInput}
                           disabled={protMeasureDone}
-                          onChange={(e) => setProtMeasureInput(e.target.value)}
+                          onChange={(e) => setProtMeasureInput(e.target.value.replace(/[^\d]/g, ''))}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') handleCheckGuidedProtractor();
                           }}
@@ -1503,11 +1600,11 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <input
-                        type="number"
+                        type="text"
                         inputMode="numeric"
                         value={sumInput}
                         disabled={sumSolved}
-                        onChange={(e) => setSumInput(e.target.value)}
+                        onChange={(e) => setSumInput(e.target.value.replace(/[^\d]/g, ''))}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleCheckGuidedSum();
                         }}
@@ -1727,11 +1824,11 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <input
-                        type="number"
+                        type="text"
                         inputMode="numeric"
                         value={shapeSymInput}
                         disabled={shapeSolved}
-                        onChange={(e) => setShapeSymInput(e.target.value)}
+                        onChange={(e) => setShapeSymInput(e.target.value.replace(/[^\d]/g, ''))}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleCheckGuidedShape();
                         }}

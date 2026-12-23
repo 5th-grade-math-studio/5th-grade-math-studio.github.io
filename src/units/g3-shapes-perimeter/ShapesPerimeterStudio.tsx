@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,8 +17,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
 import {
@@ -812,6 +814,28 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     updateParams({ tab: nextTab });
   };
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    setCustomSidesError(null);
+    setRectDimError(null);
+    if (modeRef.current === 'sprint') {
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab]);
+
+  const showStoryCard = !(mode === 'guided' && tab === 'classify' && !guidedQuadSolved);
+
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -832,27 +856,101 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Shapes, Attributes & Perimeter Work"
-        steps={[
-          {
-            label: 'Check Every Attribute',
-            detail: 'Count 4 sides, right-angle corners (90°), equal sides, and parallel pairs. One shape can earn several category names!',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Walk All Outside Edges',
-            detail: 'Perimeter is the distance AROUND the outside. Add every side — or subtract known sides from total perimeter to find a missing side.',
-            roleClass: 'role-emerald',
-          },
-          {
-            label: 'Separate Area vs. Perimeter',
-            detail: 'Same perimeter rectangles can hold different areas inside, and same-area rectangles can have different perimeters outside!',
-            roleClass: 'role-indigo',
-          },
-        ]}
-        commonMistake="Watch out for three classic traps: thinking a square is NOT a rectangle or rhombus, adding only two sides (l + w) on a rectangle perimeter, and confusing area (inside squares) with perimeter (outside edge)!"
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Shapes, Attributes & Perimeter Work"
+          steps={[
+            {
+              label: 'Check Every Attribute',
+              detail: 'Count 4 sides, right-angle corners (90°), equal sides, and parallel pairs. One shape can earn several category names!',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Walk All Outside Edges',
+              detail: 'Perimeter is the distance AROUND the outside. Add every side — or subtract known sides from total perimeter to find a missing side.',
+              roleClass: 'role-emerald',
+            },
+            {
+              label: 'Separate Area vs. Perimeter',
+              detail: 'Same perimeter rectangles can hold different areas inside, and same-area rectangles can have different perimeters outside!',
+              roleClass: 'role-indigo',
+            },
+          ]}
+          commonMistake="Watch out for three classic traps: thinking a square is NOT a rectangle or rhombus, adding only two sides (l + w) on a rectangle perimeter, and confusing area (inside squares) with perimeter (outside edge)!"
+        />
+        {showStoryCard && (
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem(
+              mode === 'sprint'
+                ? sprintProblem.kind === 'quad-classify'
+                  ? {
+                      kind: 'g3-shapes-perimeter',
+                      sub: 'classify',
+                      shapeName: getQuadById(sprintProblem.quadId).name,
+                    }
+                  : sprintProblem.kind === 'perimeter'
+                    ? {
+                        kind: 'g3-shapes-perimeter',
+                        sub: 'perimeter',
+                        shapeName: POLYGON_TEMPLATES[sprintProblem.polygonKind].name,
+                        sidesLabel: sprintProblem.sides.join(', '),
+                      }
+                    : sprintProblem.kind === 'missing-side'
+                      ? {
+                          kind: 'g3-shapes-perimeter',
+                          sub: 'missing-side',
+                          shapeName: POLYGON_TEMPLATES[sprintProblem.polygonKind].name,
+                          knownPerimeter: sprintProblem.knownPerimeter,
+                          knownSidesLabel: sprintProblem.sides
+                            .filter((_, i) => i !== sprintProblem.missingIndex)
+                            .join(', '),
+                        }
+                      : {
+                          kind: 'g3-shapes-perimeter',
+                          sub: 'area-perim',
+                          rectALabel: `${sprintProblem.rowsA} × ${sprintProblem.colsA}`,
+                          rectBLabel: `${sprintProblem.rowsB} × ${sprintProblem.colsB}`,
+                        }
+                : tab === 'classify'
+                  ? {
+                      kind: 'g3-shapes-perimeter',
+                      sub: 'classify',
+                      shapeName: currentQuad.name,
+                    }
+                  : tab === 'perimeter'
+                    ? activeMissingIdx !== undefined && perimSolution.valid
+                      ? {
+                          kind: 'g3-shapes-perimeter',
+                          sub: 'missing-side',
+                          shapeName:
+                            POLYGON_TEMPLATES[
+                              mode === 'guided' ? activeGuidedPerim.kind : polyKind
+                            ].name,
+                          knownPerimeter: perimSolution.perimeter,
+                          knownSidesLabel: activePerimSides
+                            .filter((_, i) => i !== activeMissingIdx)
+                            .join(', '),
+                        }
+                      : {
+                          kind: 'g3-shapes-perimeter',
+                          sub: 'perimeter',
+                          shapeName:
+                            POLYGON_TEMPLATES[
+                              mode === 'guided' ? activeGuidedPerim.kind : polyKind
+                            ].name,
+                          sidesLabel: activePerimSides.join(', '),
+                        }
+                    : {
+                        kind: 'g3-shapes-perimeter',
+                        sub: 'area-perim',
+                        rectALabel: `${activeRowsA} × ${activeColsA}`,
+                        rectBLabel: `${activeRowsB} × ${activeColsB}`,
+                      }
+            )}
+          />
+        )}
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-6">
         {/* 3-Tab Sub-Switcher */}

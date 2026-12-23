@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Lightbulb, Pause, Play, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
@@ -44,11 +44,17 @@ function parseMode(raw?: string): StudioMode {
   return 'explore';
 }
 
+function parseTab(raw?: string): SubTab {
+  return raw === 'metric' ? 'metric' : 'exponents';
+}
+
 export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, printOverlay } = useWorksheetPrint(buildPowersOfTenWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<SubTab>(params.tab === 'metric' ? 'metric' : 'exponents');
+  const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // Exponents tab state
   const [numDraft, setNumDraft] = useState('4.75');
@@ -73,6 +79,18 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
   const [solved, setSolved] = useState(false);
   const [hintShown, setHintShown] = useState(false);
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoPlaying(false);
+    setDemoStep(0);
+    setAnsInput('');
+    setFeedback(null);
+    setSolved(false);
+    setHintShown(false);
+  }, [params.tab]);
 
   const resetFeedback = () => {
     setAnsInput('');
@@ -498,7 +516,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                 className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
               >
                 <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
-                Hint
+                Show Step
               </button>
             )}
             {mode === 'sprint' && (

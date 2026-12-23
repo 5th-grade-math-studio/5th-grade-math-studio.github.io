@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Lightbulb, RotateCcw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Lightbulb, Pause, Play, RotateCcw, Trash2 } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -24,6 +24,13 @@ import { buildWordProblem } from '../../math/wordProblems.ts';
 import { CoordinateGridSvg } from './components/CoordinateGridSvg.tsx';
 
 type SubTab = 'plot' | 'shapes' | 'patterns';
+type SpeedKey = 'slow' | 'normal' | 'fast';
+const SPEED_MS: Record<SpeedKey, number> = { slow: 2300, normal: 1500, fast: 850 };
+
+function parseTab(raw?: string): SubTab {
+  if (raw === 'shapes' || raw === 'patterns' || raw === 'plot') return raw;
+  return 'plot';
+}
 
 const COLOR_KEY: ColorKeyItem[] = [
   { label: 'x-axis (across)', swatchClass: 'role-amber' },
@@ -46,9 +53,9 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, printOverlay } = useWorksheetPrint(buildCoordinatePlaneWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<SubTab>(
-    params.tab === 'shapes' || params.tab === 'patterns' ? params.tab : 'plot'
-  );
+  const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // Explore plot points
   const [plotted, setPlotted] = useState<CoordPoint[]>([
@@ -65,6 +72,8 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
   // Demo step
   const [demoStep, setDemoStep] = useState(0);
+  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
 
   // Guided / Sprint target point
   const [targetPt, setTargetPt] = useState<CoordPoint>(() => generateRandomPoint());
@@ -105,14 +114,44 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         : activePattern.points;
 
   useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoPlaying(false);
+    setDemoStep(0);
+    setGuessX('');
+    setGuessY('');
+    setLastGuess(null);
+    setFeedback(null);
+    setSolved(false);
+    setShowShapeHint(false);
+  }, [params.tab]);
+
+  useEffect(() => {
+    if (mode !== 'demo' || !demoPlaying) return;
+    if (demoStep >= demoMaxStep) {
+      setDemoPlaying(false);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const next = Math.min(demoMaxStep, demoStep + 1);
+      setDemoStep(next);
+      playSound(next === demoMaxStep ? 'complete' : 'step');
+    }, SPEED_MS[demoSpeed]);
+    return () => window.clearTimeout(t);
+  }, [mode, demoPlaying, demoStep, demoMaxStep, demoSpeed, playSound]);
+
+  useEffect(() => {
     if (mode !== 'demo') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (isEditableEventTarget(e)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
+        setDemoPlaying(false);
         setDemoStep((p) => Math.min(demoMaxStep, p + 1));
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
+        setDemoPlaying(false);
         setDemoStep((p) => Math.max(0, p - 1));
       }
     };
@@ -252,6 +291,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         mode={mode}
         onChange={(m) => {
           setMode(m);
+          setDemoPlaying(false);
           setDemoStep(0);
           resetChallenge(false);
           updateParams({ mode: m });
@@ -275,6 +315,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               onClick={() => {
                 playSound('click');
                 setTab(item.id);
+                setDemoPlaying(false);
                 setDemoStep(0);
                 resetChallenge(false);
                 updateParams({ tab: item.id });
@@ -337,6 +378,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                 type="button"
                 onClick={() => {
                   setShapeIdx(i);
+                  setDemoPlaying(false);
                   setDemoStep(0);
                   resetChallenge(false);
                 }}
@@ -358,6 +400,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                 type="button"
                 onClick={() => {
                   setPatternIdx(i);
+                  setDemoPlaying(false);
                   setDemoStep(0);
                   resetChallenge(false);
                 }}
@@ -374,12 +417,79 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         {/* Demo controls */}
         {mode === 'demo' && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
-            <div className="flex gap-1.5">
-              <button type="button" disabled={demoStep === 0} onClick={() => setDemoStep((p) => Math.max(0, p - 1))} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Prev</button>
-              <button type="button" disabled={demoStep >= demoMaxStep} onClick={() => setDemoStep((p) => Math.min(demoMaxStep, p + 1))} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={() => setDemoStep(0)} aria-label="Reset demo steps" className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"><RotateCcw className="h-3.5 w-3.5" /></button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={demoStep === 0}
+                onClick={() => {
+                  setDemoPlaying(false);
+                  setDemoStep((p) => Math.max(0, p - 1));
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={demoStep >= demoMaxStep}
+                onClick={() => {
+                  setDemoPlaying(false);
+                  setDemoStep((p) => Math.min(demoMaxStep, p + 1));
+                  playSound('step');
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
+              >
+                Next Step
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-pressed={demoPlaying}
+                onClick={() => {
+                  if (demoStep >= demoMaxStep) setDemoStep(0);
+                  setDemoPlaying((p) => !p);
+                }}
+                className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${
+                  demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
+                }`}
+              >
+                {demoPlaying ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+                {demoPlaying ? 'Pause' : 'Auto-Play'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDemoPlaying(false);
+                  setDemoStep(0);
+                }}
+                aria-label="Reset demo steps"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Reset
+              </button>
             </div>
-            <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">Step {demoStep} / {demoMaxStep}</span>
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
+                {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={demoSpeed === s}
+                    onClick={() => setDemoSpeed(s)}
+                    className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${
+                      demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                Step {demoStep} / {demoMaxStep}
+              </span>
+            </div>
           </div>
         )}
 
@@ -519,10 +629,10 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                             text: `Hint: Start at (0, 0), move RIGHT ${targetPt.x} along x, then UP ${targetPt.y} along y.`,
                           });
                         }}
-                        aria-label="Show hint"
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-amber-700 hover:bg-amber-50"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
                       >
-                        <Lightbulb className="h-4 w-4" />
+                        <Lightbulb className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                        Show Step
                       </button>
                     )}
                   </div>
@@ -588,14 +698,15 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       <div className="space-y-1.5">
                         <button
                           type="button"
+                          aria-pressed={showShapeHint}
                           onClick={() => {
                             playSound('click');
                             setShowShapeHint((v) => !v);
                           }}
                           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1 text-xs font-extrabold text-amber-900 hover:bg-amber-50"
                         >
-                          <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
-                          {showShapeHint ? 'Hide Hint' : 'Show Hint'}
+                          <Lightbulb className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                          {showShapeHint ? 'Hide Step' : 'Show Step'}
                         </button>
                         {showShapeHint && (
                           <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">

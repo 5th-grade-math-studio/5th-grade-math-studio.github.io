@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dices, Lightbulb, Pause, Play, RotateCcw } from 'lucide-react';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
@@ -52,11 +52,17 @@ function parseMode(raw?: string): StudioMode {
   return 'explore';
 }
 
+function parseTab(raw?: string): SubTab {
+  return raw === 'whole-frac' ? 'whole-frac' : 'fair-share';
+}
+
 export function FractionsDivisionStudio({ params, updateParams }: FractionsDivisionStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, printOverlay } = useWorksheetPrint(buildFractionsDivisionWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<SubTab>(params.tab === 'whole-frac' ? 'whole-frac' : 'fair-share');
+  const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // Fair share state (synced to URL hash for Copy Link)
   const [a, setA] = useState(() => {
@@ -81,6 +87,19 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   // Demo state
   const [demoStep, setDemoStep] = useState(0);
   const [demoPlaying, setDemoPlaying] = useState(false);
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setNumIn('');
+    setDenIn('');
+    setGFeedback(null);
+    setGSolved(false);
+    setSprintRevealed(false);
+    setDemoPlaying(false);
+    setDemoStep(0);
+  }, [params.tab]);
 
   useEffect(() => {
     if (mode !== 'demo' || !demoPlaying) return;
@@ -299,7 +318,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
           className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
         >
           <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
-          Hint
+          Show Step
         </button>
       ) : (
         <button
@@ -349,6 +368,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                 setGFeedback(null);
                 setGSolved(false);
                 setSprintRevealed(false);
+                setDemoPlaying(false);
                 setDemoStep(0);
                 updateParams({ tab: item.id });
               }}

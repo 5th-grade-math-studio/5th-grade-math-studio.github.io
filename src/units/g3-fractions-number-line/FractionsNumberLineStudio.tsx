@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,8 +17,10 @@ import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../componen
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
+import { StoryContextCard } from '../../components/StoryContextCard.tsx';
 import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { buildWordProblem } from '../../math/wordProblems.ts';
 import { fractionsEqual } from '../../math/fractions.ts';
 import {
   buildCompareDemoSteps,
@@ -792,6 +794,52 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     updateParams({ tab: nextTab });
   };
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const denARef = useRef(denA);
+  denARef.current = denA;
+  const denBRef = useRef(denB);
+  denBRef.current = denB;
+  const numARef = useRef(numA);
+  numARef.current = numA;
+  const numBRef = useRef(numB);
+  numBRef.current = numB;
+  const nextSprintProblemRef = useRef(nextSprintProblem);
+  nextSprintProblemRef.current = nextSprintProblem;
+
+  useEffect(() => {
+    const nextTab = parseTab(params.tab);
+    if (nextTab === tabRef.current) return;
+    setTab(nextTab);
+    setDemoStep(0);
+    setAutoPlay(false);
+    resetGuidedStates();
+    if (nextTab === 'number-line' && denARef.current === 1) {
+      setDenA(4);
+      setNumA(3);
+    }
+    if (nextTab === 'compare') {
+      const nextDenA = denARef.current === 1 ? 4 : denARef.current;
+      const nextDenB = denBRef.current === 1 ? 8 : denBRef.current;
+      setMaxWhole(1);
+      if (denARef.current === 1) setDenA(nextDenA);
+      if (denBRef.current === 1) setDenB(nextDenB);
+      setNumA(Math.min(numARef.current, nextDenA));
+      setNumB(Math.min(numBRef.current, nextDenB));
+    }
+    if (modeRef.current === 'sprint') {
+      setSprintFilter(nextTab);
+      nextSprintProblemRef.current(nextTab);
+    }
+  }, [params.tab, resetGuidedStates]);
+
+  const showStoryCard = !(
+    (mode === 'guided' && tab === 'number-line' && !guidedNlSolved) ||
+    (mode === 'sprint' && sprintProblem.kind === 'number-line' && !sprintSolved)
+  );
+
   const applyCustomNumberLine = () => {
     const n = Number.parseInt(customNum.trim(), 10);
     const d = Number.parseInt(customDen.trim(), 10);
@@ -820,12 +868,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
           Numerator
         </span>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
           value={numVal}
           disabled={disabled}
           onFocus={() => setActiveField('num')}
-          onChange={(e) => setNum(e.target.value)}
+          onChange={(e) => setNum(e.target.value.replace(/[^\d]/g, ''))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onEnter();
           }}
@@ -842,12 +890,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
           Denominator
         </span>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
           value={denVal}
           disabled={disabled || denReadOnly}
           onFocus={() => setActiveField('den')}
-          onChange={(e) => setDen(e.target.value)}
+          onChange={(e) => setDen(e.target.value.replace(/[^\d]/g, ''))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onEnter();
           }}
@@ -884,27 +932,80 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
         onPrintWorksheet={triggerPrint}
       />
 
-      <QuickTipCard
-        title="How Fractions Work as Numbers"
-        steps={[
-          {
-            label: 'Count Equal Spaces (Denominator)',
-            detail: 'Split 1 whole into equal parts (2, 3, 4, 6, or 8). Count the spaces between 0 and 1, not the tick marks!',
-            roleClass: 'role-amber',
-          },
-          {
-            label: 'Hop Unit Fractions from 0 (Numerator)',
-            detail: 'Each jump is 1/d. Fractions greater than 1 (like 5/4) keep hopping past 1, and 3/1 or 6/2 land right on whole numbers.',
-            roleClass: 'role-indigo',
-          },
-          {
-            label: 'Align Strips to Compare & Match',
-            detail: 'Equivalent fractions land at the exact same spot. With the same numerator, fewer parts in 1 whole means larger pieces!',
-            roleClass: 'role-emerald',
-          },
-        ]}
-        commonMistake="Watch out for two classic traps: (1) counting tick marks instead of spaces (a 0–1 line split into fourths has 5 tick marks, not 4!), and (2) thinking a bigger denominator means a bigger fraction (1/8 is smaller than 1/4)."
-      />
+      <div className="mb-1 flex flex-wrap items-start gap-2">
+        <QuickTipCard
+          title="How Fractions Work as Numbers"
+          steps={[
+            {
+              label: 'Count Equal Spaces (Denominator)',
+              detail: 'Split 1 whole into equal parts (2, 3, 4, 6, or 8). Count the spaces between 0 and 1, not the tick marks!',
+              roleClass: 'role-amber',
+            },
+            {
+              label: 'Hop Unit Fractions from 0 (Numerator)',
+              detail: 'Each jump is 1/d. Fractions greater than 1 (like 5/4) keep hopping past 1, and 3/1 or 6/2 land right on whole numbers.',
+              roleClass: 'role-indigo',
+            },
+            {
+              label: 'Align Strips to Compare & Match',
+              detail: 'Equivalent fractions land at the exact same spot. With the same numerator, fewer parts in 1 whole means larger pieces!',
+              roleClass: 'role-emerald',
+            },
+          ]}
+          commonMistake="Watch out for two classic traps: (1) counting tick marks instead of spaces (a 0–1 line split into fourths has 5 tick marks, not 4!), and (2) thinking a bigger denominator means a bigger fraction (1/8 is smaller than 1/4)."
+        />
+        {showStoryCard && (
+          <StoryContextCard
+            className="mb-3"
+            problem={buildWordProblem(
+              mode === 'sprint'
+                ? sprintProblem.kind === 'number-line'
+                  ? { kind: 'g3-fractions-number-line', sub: 'number-line', num: sprintProblem.num, den: sprintProblem.den }
+                  : sprintProblem.kind === 'equivalence'
+                    ? {
+                        kind: 'g3-fractions-number-line',
+                        sub: 'equivalence',
+                        numA: sprintProblem.baseNum,
+                        denA: sprintProblem.baseDen,
+                        denB: sprintProblem.targetDen,
+                      }
+                    : {
+                        kind: 'g3-fractions-number-line',
+                        sub: 'compare',
+                        aLabel: `${sprintProblem.a.num}/${sprintProblem.a.den}`,
+                        bLabel: `${sprintProblem.b.num}/${sprintProblem.b.den}`,
+                      }
+                : mode === 'guided'
+                  ? tab === 'number-line'
+                    ? { kind: 'g3-fractions-number-line', sub: 'number-line', num: activeGuidedNl.num, den: activeGuidedNl.den }
+                    : tab === 'equivalence'
+                      ? {
+                          kind: 'g3-fractions-number-line',
+                          sub: 'equivalence',
+                          numA: activeGuidedEq.numA,
+                          denA: activeGuidedEq.denA,
+                          denB: activeGuidedEq.denB,
+                        }
+                      : {
+                          kind: 'g3-fractions-number-line',
+                          sub: 'compare',
+                          aLabel: `${activeGuidedCmp.numA}/${activeGuidedCmp.denA}`,
+                          bLabel: `${activeGuidedCmp.numB}/${activeGuidedCmp.denB}`,
+                        }
+                  : tab === 'number-line'
+                    ? { kind: 'g3-fractions-number-line', sub: 'number-line', num: nlModel.num, den: nlModel.den }
+                    : tab === 'equivalence'
+                      ? { kind: 'g3-fractions-number-line', sub: 'equivalence', numA, denA, denB }
+                      : {
+                          kind: 'g3-fractions-number-line',
+                          sub: 'compare',
+                          aLabel: `${numA}/${denA === 1 ? 4 : denA}`,
+                          bLabel: `${numB}/${denB === 1 ? 8 : denB}`,
+                        }
+            )}
+          />
+        )}
+      </div>
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {/* 3-Tab Sub-Switcher */}
@@ -1249,11 +1350,11 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       Custom Point:
                     </span>
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
                       value={customNum}
                       onChange={(e) => {
-                        setCustomNum(e.target.value);
+                        setCustomNum(e.target.value.replace(/[^\d]/g, ''));
                         setCustomError(null);
                       }}
                       aria-label="Custom numerator"
@@ -1261,11 +1362,11 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     />
                     <span className="font-black text-[var(--ink-soft)]">/</span>
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
                       value={customDen}
                       onChange={(e) => {
-                        setCustomDen(e.target.value);
+                        setCustomDen(e.target.value.replace(/[^\d]/g, ''));
                         setCustomError(null);
                       }}
                       aria-label="Custom denominator"
@@ -1565,12 +1666,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       </div>
                       <div className="flex flex-wrap items-center gap-2.5">
                         <input
-                          type="number"
+                          type="text"
                           inputMode="numeric"
                           value={guidedStep1Input}
                           disabled={guidedStep1Done}
                           onFocus={() => setActiveField('step1')}
-                          onChange={(e) => setGuidedStep1Input(e.target.value)}
+                          onChange={(e) => setGuidedStep1Input(e.target.value.replace(/[^\d]/g, ''))}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') handleCheckGuidedNlStep1();
                           }}
