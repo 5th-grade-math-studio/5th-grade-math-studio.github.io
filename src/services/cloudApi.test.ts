@@ -72,6 +72,7 @@ describe('cloudApi', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.stubEnv('VITE_API_BASE_URL', '');
   });
 
   afterEach(() => {
