@@ -1,0 +1,173 @@
+/* Ambient notebook paper math scribbles — zero inline styles for strict style-src 'self' CSP */
+
+html.class-display .notebook-scribbles-layer,
+html.class-display .notebook-scribbles-toggle {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notebook-scribbles-layer,
+  .notebook-scribbles-toggle {
+    display: none;
+  }
+}
+
+/* 6 balanced outer-margin slots with subtle organic paper tilt */
+.scribble-slot-tl {
+  top: 6rem;
+  left: 0.75rem;
+  transform: rotate(-3deg);
+}
+
+.scribble-slot-tr {
+  top: 6.5rem;
+  right: 0.75rem;
+  transform: rotate(2.5deg);
+}
+
+.scribble-slot-ml {
+  top: 44%;
+  left: 0.5rem;
+  transform: rotate(2deg);
+}
+
+.scribble-slot-mr {
+  top: 46%;
+  right: 0.5rem;
+  transform: rotate(-2.5deg);
+}
+
+.scribble-slot-bl {
+  bottom: 4.5rem;
+  left: 1rem;
+  transform: rotate(-2deg);
+}
+
+.scribble-slot-br {
+  bottom: 4.5rem;
+  right: 1rem;
+  transform: rotate(3deg);
+}
+
+@media (min-width: 1280px) {
+  .scribble-slot-tl,
+  .scribble-slot-ml,
+  .scribble-slot-bl {
+    left: 1.5rem;
+  }
+
+  .scribble-slot-tr,
+  .scribble-slot-mr,
+  .scribble-slot-br {
+    right: 1.5rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  .scribble-slot-tl,
+  .scribble-slot-ml,
+  .scribble-slot-bl {
+    left: 2.75rem;
+  }
+
+  .scribble-slot-tr,
+  .scribble-slot-mr,
+  .scribble-slot-br {
+    right: 2.75rem;
+  }
+}
+
+@keyframes scribble-life {
+  0% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes scribble-draw {
+  0% {
+    stroke-dasharray: 1.05;
+    stroke-dashoffset: 1.05;
+  }
+  100% {
+    stroke-dasharray: 1.05;
+    stroke-dashoffset: 0;
+  }
+}
+
+.scribble-item {
+  position: absolute;
+  width: 8.5rem;
+  height: 6.75rem;
+  animation: scribble-life 12.5s ease-in-out both;
+}
+
+@media (min-width: 1440px) {
+  .scribble-item {
+    width: 9.75rem;
+    height: 7.75rem;
+  }
+}
+
+.scribble-stroke {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  stroke-dasharray: 1.05;
+  stroke-dashoffset: 1.05;
+  animation: scribble-draw 1.35s cubic-bezier(0.35, 0, 0.2, 1) both;
+}
+
+.scribble-stroke-dashed {
+  stroke-width: 1.65;
+  opacity: 0.78;
+}
+
+/* Staggered stroke-by-stroke delays (sum fits cleanly inside ~3.6s draw window) */
+.scribble-d1 {
+  animation-delay: 0s;
+}
+.scribble-d2 {
+  animation-delay: 0.45s;
+}
+.scribble-d3 {
+  animation-delay: 0.9s;
+}
+.scribble-d4 {
+  animation-delay: 1.35s;
+}
+.scribble-d5 {
+  animation-delay: 1.8s;
+}
+.scribble-d6 {
+  animation-delay: 2.25s;
+}
+
+/* Warm graphite pencil + faint colored-pencil accents from the 5 math role colors */
+.scribble-ink-graphite {
+  stroke: rgba(116, 106, 92, 0.24);
+}
+.scribble-ink-amber {
+  stroke: rgba(217, 119, 6, 0.22);
+}
+.scribble-ink-emerald {
+  stroke: rgba(16, 185, 129, 0.22);
+}
+.scribble-ink-indigo {
+  stroke: rgba(99, 102, 241, 0.22);
+}
+.scribble-ink-teal {
+  stroke: rgba(15, 118, 110, 0.22);
+}
+.scribble-ink-rose {
+  stroke: rgba(225, 29, 72, 0.19);
+}

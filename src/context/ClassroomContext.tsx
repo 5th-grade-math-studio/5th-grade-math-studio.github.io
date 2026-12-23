@@ -86,6 +86,8 @@ interface ClassroomContextValue {
   toggleReadAloud: () => void;
   setActiveSpeechText: (text: string | null) => void;
   speakNow: (text: string) => void;
+  scribblesEnabled: boolean;
+  toggleScribbles: () => void;
   keypadOpen: boolean;
   toggleKeypad: () => void;
   closeKeypad: () => void;
@@ -100,6 +102,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const [classDisplay, setClassDisplay] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [readAloudEnabled, setReadAloudEnabled] = useState(false);
+  const [scribblesEnabled, setScribblesEnabled] = useState(true);
   const [keypadOpen, setKeypadOpen] = useState(false);
   const keypadHandlerRef = useRef<KeypadHandler | null>(null);
   const readAloudEnabledRef = useRef(false);
@@ -167,6 +170,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const toggleScribbles = useCallback(() => {
+    setScribblesEnabled((prev) => !prev);
+  }, []);
+
   const toggleKeypad = useCallback(() => {
     setKeypadOpen((prev) => !prev);
   }, []);
@@ -205,6 +212,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         toggleReadAloud,
         setActiveSpeechText,
         speakNow,
+        scribblesEnabled,
+        toggleScribbles,
         keypadOpen,
         toggleKeypad,
         closeKeypad,

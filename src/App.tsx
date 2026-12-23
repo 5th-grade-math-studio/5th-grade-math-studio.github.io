@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AppHeader } from './components/AppHeader.tsx';
 import { BookmarkToast } from './components/BookmarkToast.tsx';
+import { NotebookScribblesLayer } from './components/NotebookScribblesLayer.tsx';
 import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx';
 import { getRouteMeta, type GradeId } from './data/curriculum.ts';
 import { useHashRoute } from './hooks/useHashRoute.ts';
@@ -186,7 +187,9 @@ function MathStudioShell() {
   }
 
   return (
-    <div id="app-shell" className={`min-h-screen ${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
+    <div id="app-shell" className={`relative isolate min-h-screen ${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
+      <NotebookScribblesLayer grade={meta.grade} />
+
       <AppHeader
         title={meta.title}
         subtitle={meta.subtitle}
@@ -197,7 +200,8 @@ function MathStudioShell() {
         shareUrl={getShareUrl()}
       />
 
-      <Suspense fallback={<StudioLoadingCard />}>
+      <div className="relative z-10">
+        <Suspense fallback={<StudioLoadingCard />}>
         {path === '/grade-3' ? (
           <GradeHubPage grade={3} onNavigate={navigate} />
         ) : path === '/grade-4' ? (
@@ -265,7 +269,8 @@ function MathStudioShell() {
         ) : (
           <LaunchPage onNavigate={navigate} onBookmarkGrade={setBookmarkToastGrade} />
         )}
-      </Suspense>
+        </Suspense>
+      </div>
 
       {bookmarkToastGrade !== null && path === `/grade-${bookmarkToastGrade}` && (
         <BookmarkToast
