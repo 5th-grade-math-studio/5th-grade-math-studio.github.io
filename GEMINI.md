@@ -1,13 +1,15 @@
-# 5th-Grade Math Studio — Project Rules
+# Elementary Math (Grades 3–5) — Project Rules
 
 ## 1. Non-Negotiable Privacy-First & Zero-Data Rules
-This app is a safe, zero-data classroom tool for 5th-grade students. Every feature, refactor, and dependency MUST obey these rules:
+This app (`https://elementarymath.org/`) is a safe, zero-data classroom tool for Grades 3–5 students. Every feature, refactor, and dependency MUST obey these rules:
 
 - **No accounts or logins:** Never add authentication, user profiles, names, emails, or student identifiers.
 - **No persistent client storage:** Never use `localStorage`, `sessionStorage`, `IndexedDB`, Cache API for user state, or `document.cookie`.
 - **No analytics or telemetry:** Never include tracking scripts, beacons, error-reporting SDKs, or third-party analytics.
 - **Zero third-party assets or trackers at runtime:** Do not load Google Fonts, external CDNs, external images, audio files, or remote scripts at runtime. Bundle all code, icons, inline SVG manipulatives, and Web Audio synthesized sounds locally so strict school web filters never break the app.
+- **Strict CSP & SHA-384 SRI:** Builds enforce `default-src 'none'`, `script-src 'self'`, `style-src 'self'` (zero `'unsafe-inline'`), dynamic single-origin `connect-src` via `src/services/cspPolicy.ts` (default `connect-src 'none'`), and SHA-384 Subresource Integrity hashes computed in `vite.config.ts` `closeBundle()`. Never call `XMLHttpRequest`, `WebSocket`, `sendBeacon`, or `EventSource` in `src/`.
 - **Optional Stateless Story & PDF Service (`VITE_API_BASE_URL`):** By default, builds enforce `connect-src 'none'` (`src/services/cspPolicy.ts`). When explicitly configured with a single validated HTTPS first-party Cloud Run origin (`VITE_API_BASE_URL`), `src/services/cloudApi.ts` is the **only** file in `src/` allowed to call `fetch()`, strictly using `credentials: 'omit'` and `AbortController` timeouts to send only structured math parameters and theme/reading-level chips (zero student PII, zero logins, zero cookies, zero storage). Never display `"AI"`, `"Gemini"`, `"LLM"`, or `"Powered by AI"` in user-facing UI copy.
+- **Zero inline styles:** Never write `style={{...}}` or `style="..."` in `.ts`/`.tsx` files (`src/security.test.ts` fails the build). Use inline `<svg>` geometry attributes or static CSS classes in `src/index.css`.
 - **In-memory session stats only:** Sprint scores, streaks, accuracy, and solved counts live strictly in React component state and reset cleanly when the page refreshes or closes.
 - **Stateless URL sharing only:** Shareable links (Copy Link) encode only route and math parameters in the URL hash (e.g., `#/division?mode=guided&a=768&b=24` or `#/decimals/place-value?mode=demo&tab=round&n=4.672`). Never encode student names, scores, or tracking IDs.
 
@@ -27,8 +29,11 @@ Maintain visual consistency across every unit and lesson:
   3. **Emerald** (`#D1FAE5` bg / `#10B981` border / `#065F46` text): Quotient / Hundredths / Verified Answer.
   4. **Rose** (`#FFE4E6` bg / `#FB7185` border / `#9F1239` text): Product / Thousandths / Subtracted Amount.
   5. **Indigo** (`#E0E7FF` bg / `#6366F1` border / `#3730A3` text): Remainder / Carry / Midpoint / Annexed Zeros.
+- **Multi-Grade Architecture & Grade Accents (Amplify-Aligned, 21 Units / 27 Studios):**
+  - Launch Page (`#/`): 3 tactile cards routing to bookmarkable Grade Hubs (`#/grade-3`, `#/grade-4`, `#/grade-5`), while keeping all legacy Grade 5 URLs (`#/division`, `#/decimals/*`, `#/unit-*`) working forever.
+  - Subtle grade accents (keep all 5 math role colors identical across every grade): **Grade 3 Amber** (`bg-amber-700` / `hover:bg-amber-800` — never `bg-amber-600` or `orange-*` for WCAG AA white-text contrast), **Grade 4 Indigo** (`bg-indigo-600`), **Grade 5 Teal** (`bg-teal-700`).
 - **Class Display Mode:** Toggling `html.class-display` scales root font size from `16px` to `20px` and strengthens border/ink contrast for classroom projectors and smartboards.
-- **Responsive Classroom Fit:** Design for projector/smartboard, student Chromebooks (including split-screen ~640–1024px), and narrow mobile widths (`390px`) with zero horizontal right-edge clipping and clean wrapping toolbars.
+- **Responsive Classroom Fit & Modals:** Design for projector/smartboard, student Chromebooks (`640–1024px`), and mobile (`390px`) with zero horizontal overflow, `44px` mobile touch targets, and wrapping toolbars. Render modals/overlays through `createPortal(..., document.body)` with `html.modal-open` scroll-lock, `100dvh` height caps, and `env(safe-area-inset-*)` padding.
 
 ## 3. Standardized 4-Mode Studio Architecture
 Every math studio/lesson must expose the exact same 4-mode rhythm via `ModeSwitcher`:
@@ -39,13 +44,19 @@ Every math studio/lesson must expose the exact same 4-mode rhythm via `ModeSwitc
 4. **Sprint (`sprint`):** Self-paced fluency practice using the shared in-memory `SprintScoreboard` (`Score`, `Streak`, `Accuracy`, `Solved`, `Reset Stats`).
 
 All studios live inside the shared `AppHeader` toolbar providing:
+- Grade-aware `←` Back button (returns to that studio's Grade Hub) and clickable **Elementary Math** logo (returns to `#/` Launch Page)
 - `Class Display` toggle
 - `Sound On / Muted` toggle (synthesized Web Audio only)
+- `Read Aloud` toggle (local browser Speech Synthesis only; clear via `setActiveSpeechText(null)` on unmount)
 - `Keypad` toggle (optional compact on-screen number/decimal keypad for touch/smartboards)
 - `Copy Link` button (stateless hash URL)
+(On mobile `< md`, controls tuck cleanly into an expandable 2×2 `Tools` tray.)
 
 ## 4. Engineering & Quality Rules
 - **Exact Math Engines:** Place all math logic, step generation, problem generators, and diagnostic feedback in pure TypeScript modules under `src/math/`. Never use raw floating-point arithmetic for decimal comparisons, rounding, or place-value shifting — use exact string/integer representation.
-- **Unit Tests:** Every module in `src/math/` must have a Vitest unit test suite (`*.test.ts`). Keep `npm test` and `npm run typecheck` passing.
+- **Anti-Spoiler & Visual-Narration Parity:** Guided hints and unrevealed SVG/grid states must scaffold thinking without leaking the exact answer (use dashed role-tinted placeholders). Every Demo step, diagram, axis, pluralization (`1 layer` vs `2 layers`), and `rows × cols` layout must match its narration verbatim.
+- **Box Division Fractional Remainders:** Keep all `Exact / Remainders` filter toggles, and express remainders as mixed numbers `quotient r/d` (with simplified form in parentheses when reducible) using dedicated Step 6 (`fractionRemainder`).
+- **Automated Guardrails:** Every module in `src/math/` must have a Vitest suite (`*.test.ts`). Keep `npm.cmd run typecheck`, `npm.cmd test` (including `src/security.test.ts`, `src/visualParity.test.ts`, and `src/units/worksheetAcceptance.test.ts`), and `VITE_ENFORCE_HTTPS=true npm.cmd run build` green.
+- **Git Branch & Push Safety:** Stage multi-unit expansions on a dedicated branch (e.g., `grades-3-4-expansion`) and **always ask before pushing to GitHub or merging to `main`**.
 - **Static Hosting Compatibility:** Keep `base: './'` in `vite.config.ts` and use hash-based routing (`window.location.hash`) so `dist/` deploys identically to GitHub Pages, Firebase Hosting, or any static host without server rewrite rules.
 - **UI Copy & Accessibility:** Ensure button labels match instructional prompt copy verbatim, keep place-value headers properly spaced (never concatenate text labels), provide keyboard support and visible focus rings, and support `aria-pressed` / `aria-label` on icon/toggle controls.

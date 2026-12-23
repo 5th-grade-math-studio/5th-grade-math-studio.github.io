@@ -1,16 +1,16 @@
 ---
 name: add-math-studio-unit
 description: >-
-  Use this skill when adding a new 5th-grade math unit, lesson, or interactive
-  visual manipulative studio to the 5th-Grade Math Studio React + Vite app
-  (e.g., Fractions, Volume, Coordinate Plane, Order of Operations) and
-  verifying/deploying it to GitHub Pages.
+  Use this skill when adding or modifying an Elementary Math unit, lesson, or
+  interactive visual manipulative studio across Grades 3, 4, or 5 (e.g., Equal
+  Groups, Fractions, Area/Volume, Multi-Digit Ops, Decimals, Angles, Coordinate
+  Plane), wiring printable worksheets or Exit Tickets, and verifying/deploying.
 ---
 
-# Add a 5th-Grade Math Studio Unit
+# Add an Elementary Math Studio Unit (Grades 3–5)
 
-Follow project rules in `GEMINI.md` (zero student data, warm notebook palette,
-5 color-coded math roles, standardized 4-mode rhythm).
+Follow project rules in `GEMINI.md` (zero student data, zero inline styles,
+warm notebook palette, 5 math role colors, standardized 4-mode rhythm).
 
 ## Step 1: Pure Exact Math Engine + Unit Tests
 1. Create `src/math/<topic>.ts` using **exact integer/string arithmetic**
@@ -18,61 +18,70 @@ Follow project rules in `GEMINI.md` (zero student data, warm notebook palette,
    Include:
    - Input validation with friendly classroom error messages.
    - Structured step-by-step solver with plain-language `narration`, `promptTitle`, and `promptTip`.
-   - Misconception-aware diagnostic feedback (e.g., wrong decimal point, forgot carry, upside-down subtraction, zero placeholder).
-   - Curated presets + random problem generator respecting difficulty filters.
+   - Misconception-aware diagnostic feedback (addition trap, unscaled graph count, factor-vs-multiple trap, wrong decimal point, forgot carry, upside-down subtraction, zero placeholder, etc.).
+   - Curated presets + random generator respecting difficulty filters (and exact pluralization helpers so copy never emits `"1 layers"`).
 2. Create `src/math/<topic>.test.ts` covering edge cases (zeros, regrouping,
-   carry-over, non-terminating/invalid inputs, random generators).
-3. Run `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; npm.cmd test` and fix
-   any failures before building UI.
+   carry-over, invalid inputs, random bounds, and diagnostic branches).
+3. Run `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; npm.cmd test`.
 
-## Step 2: Reusable Visual Manipulatives
+## Step 2: Reusable Visual Manipulatives (Zero Inline Styles)
 Create components under `src/units/<slug>/components/`:
-- Keep every visual self-contained as inline SVG/HTML (zero external assets).
-- **Mobile scroll containment (critical):** Any CSS Grid column wrapping an
+- Self-contained inline SVG/HTML only (zero external assets).
+- **Zero inline styles:** Never write `style={{...}}` or `style="..."`
+  (`src/security.test.ts` enforces `style-src 'self'`). Use SVG attributes
+  (`x`, `y`, `width`, `height`, `rx`, `fill`, `stroke`) or static CSS classes in `src/index.css`.
+- **Accessible contrast:** For Grade 3 amber fills with white text, use
+  `bg-amber-700` / `hover:bg-amber-800` — never `bg-amber-600` or `orange-*`.
+- **Mobile scroll containment:** Any CSS Grid column wrapping an
   `overflow-x-auto` board MUST use `minmax(0, 1fr)` on the grid track and
   `min-w-0` on the board wrapper so wide boards scroll inside their rounded card
-  instead of overflowing the `390px` viewport.
-- **No left-edge clipping on mobile:** Use `justify-start sm:justify-center`
-  plus `px-1` on scrollable board wrappers.
-- **SVG label clearance:** Place zone/axis labels away from marker stems,
-  curved arcs, and benchmark pills; give SVGs explicit padding below bottom text.
-- **Spaced headers:** Separate place-value labels and active phase pills with
-  flex gaps (`gap-x-2 gap-y-1`) so labels never concatenate.
+  instead of overflowing the `390px` viewport (`justify-start sm:justify-center` + `px-1`).
+- **Dashed role-tinted unrevealed cells & SVG clearance:** Keep unrevealed `?`
+  cells visible with dashed role borders (never invisible `border-transparent`),
+  keep labels clear of marker stems/arcs, and separate headers with flex gaps.
+- **Visual-narration parity:** Verify `rows × cols` layout, tick marks, clock
+  hands, protractor angles, and shaded regions match the narration verbatim.
 
 ## Step 3: Standardized 4-Mode Studio
 Create `src/units/<slug>/<Unit>Studio.tsx`:
-- Render `<ModeSwitcher mode={mode} onChange={...} colorKey={...} />` with
-  concise Color Key labels so all 4 tabs stay on one row at `1280px`.
+- Render `<ModeSwitcher mode={mode} onChange={...} colorKey={...} onPrintWorksheet={triggerPrint} />`
+  with concise Color Key labels so all 4 tabs stay on one row at `1280px`.
+- Include `QuickTipCard` (3 concise steps + `Watch Out:` misconception tip).
 - Implement all 4 modes:
   1. **Sandbox / Explore (`explore`)** — open-ended teacher modeling.
   2. **Step-Through Demo (`demo`)** — presets, custom loader, `←`/`→` keyboard
      shortcuts, `Auto-Play` (Slow/Normal/Fast), `Reset`, narration banner.
-  3. **Guided Builder (`guided`)** — step-by-step inputs, `Show Step`, diagnostic
-     hints, clickable helper rows filling the active input when promised, and
-     button labels matching instructional prompt copy verbatim.
-  4. **Sprint (`sprint`)** — in-memory `SprintScoreboard`, filters, instant
-     visual verification.
-- Register active Guided/Sprint inputs with `useClassroom().registerKeypadHandler`
-  so the floating Touch Keypad works cleanly without stealing focus.
-- Sync route parameters (`mode`, `tab`, problem values) via `updateParams` for
-  stateless **Copy Link** sharing.
+  3. **Guided Builder (`guided`)** — step-by-step inputs, `Show Step`,
+     non-spoiling hints (never leak the exact answer before submit), diagnostic
+     feedback, clickable helper rows filling the active input, and button labels
+     matching instructional prompt copy verbatim.
+  4. **Sprint (`sprint`)** — in-memory `SprintScoreboard`, filters, verification.
+- Wire `SpeakButton` / `setActiveSpeechText` (clear with `setActiveSpeechText(null)`
+  and `stopSpeaking()` on unmount) and `useClassroom().registerKeypadHandler`.
+- Sync route parameters (`mode`, `tab`, problem values) via `updateParams`.
 
-## Step 4: Wire Hub & Hash Router
-1. Add the route and `AppHeader` title/subtitle in `src/App.tsx`.
-2. Add the active studio card in `src/pages/HubPage.tsx` with `Sandbox`,
-   `Demo`, `Guided`, and `Sprint` buttons (`shrink-0 flex-wrap lg:flex-nowrap`
-   on desktop action rows so buttons stay on one line).
+## Step 4: Wire Curriculum, Routes, Worksheets, Exit Ticket & Modals
+1. Register the studio in `src/data/curriculum.ts` (use `primaryMode: 'explore'`,
+   exact `standardTag`, `standardsFull`, `skillsSummary`; `GradeHubPage.tsx`,
+   `LaunchPage.tsx`, and `SchoolApprovalModal.tsx` read from it automatically).
+2. Add the lazy route in `src/App.tsx` (legacy Grade 5 URLs stay unchanged;
+   new Grade 3/4 studios use `/g3/unit-X/...` and `/g4/unit-X/...`).
+3. Add printable worksheet support:
+   - Create `src/units/<slug>/worksheet.ts` (6–8 deduplicated, varied problems).
+   - Add the `WorksheetVisual` union member in `src/components/worksheet/types.ts`.
+   - Add the zero-inline-style renderer in `src/components/worksheet/WorksheetPrintLayout.tsx`.
+   - Register the builder in `src/units/worksheetAcceptance.test.ts`.
+4. Update expected studio count in `src/visualParity.test.ts`.
+5. If adding/updating Exit Ticket coverage, update `src/math/exitTicket.ts`
+   and `src/math/exitTicket.test.ts` (self-contained prompts, non-spoiling hints).
 
-## Step 5: Automated Verify, Privacy Audit & Deploy
-1. Run inside the sandbox:
-   - `npm.cmd test`
-   - `npm.cmd run build` (`tsc --noEmit && vite build`)
-   - Privacy grep over `src/` and `index.html`: confirm zero matches for
-     `localStorage`, `sessionStorage`, `document.cookie`, `indexedDB`,
-     `fonts.googleapis`, or external `https://` URLs (other than footer prose).
-2. Visually verify on desktop (`1280×800`) and mobile (`390×844`) via browser
-   subagent: zero console errors, zero external network requests, zero
-   page-level horizontal overflow (`scrollWidth <= innerWidth`), and clickable
-   `Easy Multiples` / helper flows work end-to-end.
-3. Commit and push to `main` (GitHub Actions auto-tests, builds, and publishes
-   to `https://5th-grade-math-studio.github.io/`).
+## Step 5: Verify, Browser Walkthrough & Stage Safely
+1. Run `npm.cmd run typecheck` (0 errors).
+2. Run `npm.cmd test` (all math suites + `security.test.ts` + `visualParity.test.ts` + `worksheetAcceptance.test.ts` + `exitTicket.test.ts`).
+3. Run production HTTPS build and verify CSP + SHA-384 SRI in `dist/index.html`:
+   `$env:VITE_ENFORCE_HTTPS='true'; npm.cmd run build`
+4. Verify in browser at `1280×800` and `390×844` on `http://localhost:4173/`:
+   0 console errors, 0 CSP/SRI violations, 0 external requests, 0 horizontal
+   overflow, Back arrow returns to the Grade Hub, Logo returns to `#/`.
+5. Stage multi-unit work on a feature branch; **always ask the user before
+   merging to `main` or pushing to GitHub** (`https://elementarymath.org/`).
