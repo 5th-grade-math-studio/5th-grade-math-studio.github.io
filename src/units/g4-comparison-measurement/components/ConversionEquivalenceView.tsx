@@ -56,7 +56,7 @@ export function ConversionEquivalenceView({
             </thead>
             <tbody>
               {rows.map((row) => {
-                const maskTarget = row.isTarget && hideTargetResult && !revealIntermediate;
+                const maskTarget = row.isTarget && hideTargetResult && (!revealIntermediate || safeMinor === 0);
                 const showRowVal = revealTable || row.fromAmount === 1;
                 return (
                   <tr

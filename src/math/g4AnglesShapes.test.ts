@@ -99,6 +99,19 @@ describe('g4AnglesShapes exact math engine', () => {
     const custom = solveAngleSum({ partA: 40, partB: 75, context: 'custom', unknown: 'total' });
     expect(custom.total).toBe(115);
     expect(custom.missingValue).toBe(115);
+
+    // Regression: unknown === 'total' for 90° and 180° contexts preserves unknown='total'
+    const rightTotalUnknown = solveAngleSum({ partA: 35, partB: 55, context: 'right-90', unknown: 'total' });
+    expect(rightTotalUnknown.unknown).toBe('total');
+    expect(rightTotalUnknown.total).toBe(90);
+    expect(rightTotalUnknown.missingValue).toBe(90);
+    expect(rightTotalUnknown.equationLabel).toBe('35° + 55° = ?°');
+
+    const straightTotalUnknown = solveAngleSum({ partA: 65, partB: 115, context: 'straight-180', unknown: 'total' });
+    expect(straightTotalUnknown.unknown).toBe('total');
+    expect(straightTotalUnknown.total).toBe(180);
+    expect(straightTotalUnknown.missingValue).toBe(180);
+    expect(straightTotalUnknown.equationLabel).toBe('65° + 115° = ?°');
   });
 
   it('catches adding instead of subtracting in angle-sum feedback', () => {

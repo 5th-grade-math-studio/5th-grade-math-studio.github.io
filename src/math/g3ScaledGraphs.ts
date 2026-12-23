@@ -1,5 +1,6 @@
 export type GraphScale = 2 | 5 | 10;
 export type GraphViewMode = 'picture' | 'bar';
+export type GraphType = GraphViewMode;
 export type CategoryRole = 'slate' | 'amber' | 'emerald' | 'indigo';
 export type GraphQuestionKind = 'read' | 'compare' | 'total';
 
@@ -173,7 +174,9 @@ export function buildGraphQuestion(
         ? `How many more books did ${high.label} read than ${low.label}?`
         : dataset.id === 'trips'
           ? `How many more ${dataset.unitWord} went to ${high.label} than ${low.label}?`
-          : `How many more ${dataset.unitWord} chose ${high.label} than ${low.label}?`;
+          : dataset.id === 'pets'
+            ? `How many more pets are ${high.label} than ${low.label}?`
+            : `How many more ${dataset.unitWord} chose ${high.label} than ${low.label}?`;
 
     return {
       kind: 'compare',
@@ -300,13 +303,20 @@ export interface GraphDemoStep {
 
 export function buildGraphDemoSteps(
   dataset: ScaledGraphDataset,
-  q: GraphQuestion
+  q: GraphQuestion,
+  graphType: GraphType = 'picture'
 ): GraphDemoStep[] {
   const scale = dataset.scale;
   const targets = dataset.categories.filter((c) => q.targetIds.includes(c.id));
   const targetNames = targets.map((c) => c.label).join(' and ');
+  const unitSingular = graphType === 'bar' ? 'step' : 'symbol';
+  const unitPlural = graphType === 'bar' ? 'steps' : 'symbols';
+  const unitWordFor = (n: number) => (n === 1 ? unitSingular : unitPlural);
 
-  const keyFormula = `Key: 1 symbol = ${scale} ${dataset.unitWord}`;
+  const keyFormula =
+    graphType === 'bar'
+      ? `Key: 1 grid step = ${scale} ${dataset.unitWord}`
+      : `Key: 1 symbol = ${scale} ${dataset.unitWord}`;
 
   let countNarration = '';
   let countFormula = '';
@@ -315,9 +325,12 @@ export function buildGraphDemoSteps(
 
   if (q.kind === 'read' && targets[0]) {
     const cat = targets[0];
-    countNarration = `Count the symbols (or follow the bar to the gridlines) for ${cat.label}: there are ${cat.iconCount}.`;
-    countFormula = `${cat.label} = ${cat.iconCount} ${cat.iconCount === 1 ? 'symbol' : 'symbols'}`;
-    multiplyNarration = `Each symbol represents ${scale} ${dataset.unitWord}, so multiply ${cat.iconCount} × ${scale}.`;
+    countNarration =
+      graphType === 'bar'
+        ? `Follow the bar to the gridlines for ${cat.label}: there ${cat.iconCount === 1 ? 'is' : 'are'} ${cat.iconCount} ${unitWordFor(cat.iconCount)}.`
+        : `Count the symbols for ${cat.label}: there ${cat.iconCount === 1 ? 'is' : 'are'} ${cat.iconCount} ${unitWordFor(cat.iconCount)}.`;
+    countFormula = `${cat.label} = ${cat.iconCount} ${unitWordFor(cat.iconCount)}`;
+    multiplyNarration = `Each ${unitSingular} represents ${scale} ${dataset.unitWord}, so multiply ${cat.iconCount} × ${scale}.`;
     multiplyFormula = `${cat.iconCount} × ${scale} = ${q.answer}`;
   } else if (q.kind === 'compare' && targets.length >= 2) {
     const [high, low] =
@@ -326,16 +339,16 @@ export function buildGraphDemoSteps(
         : [targets[1], targets[0]];
     const highVal = getCategoryValue(high, scale);
     const lowVal = getCategoryValue(low, scale);
-    countNarration = `Count both categories: ${high.label} has ${high.iconCount} symbols and ${low.label} has ${low.iconCount} symbols. That is ${q.iconCountAnswer} more symbols.`;
-    countFormula = `${high.iconCount} − ${low.iconCount} = ${q.iconCountAnswer} more symbols`;
+    countNarration = `Count both categories: ${high.label} has ${high.iconCount} ${unitWordFor(high.iconCount)} and ${low.label} has ${low.iconCount} ${unitWordFor(low.iconCount)}. That is ${q.iconCountAnswer} more ${unitWordFor(q.iconCountAnswer)}.`;
+    countFormula = `${high.iconCount} − ${low.iconCount} = ${q.iconCountAnswer} more ${unitWordFor(q.iconCountAnswer)}`;
     multiplyNarration = `Multiply by the scale (${scale}): ${high.label} is ${highVal} and ${low.label} is ${lowVal}. Or multiply ${q.iconCountAnswer} × ${scale}.`;
     multiplyFormula = `${highVal} − ${lowVal} = ${q.iconCountAnswer} × ${scale} = ${q.answer}`;
   } else {
     const countsList = targets.map((c) => `${c.label} (${c.iconCount})`).join(', ');
     const sumExpr = targets.map((c) => c.iconCount).join(' + ');
-    countNarration = `Count the symbols for ${targets.length === dataset.categories.length ? 'every category' : targetNames}: ${countsList}. Add them: ${sumExpr} = ${q.iconCountAnswer}.`;
-    countFormula = `${sumExpr} = ${q.iconCountAnswer} symbols`;
-    multiplyNarration = `Each symbol is worth ${scale} ${dataset.unitWord}, so multiply the total symbols by ${scale}: ${q.iconCountAnswer} × ${scale}.`;
+    countNarration = `Count the ${unitPlural} for ${targets.length === dataset.categories.length ? 'every category' : targetNames}: ${countsList}. Add them: ${sumExpr} = ${q.iconCountAnswer}.`;
+    countFormula = `${sumExpr} = ${q.iconCountAnswer} ${unitWordFor(q.iconCountAnswer)}`;
+    multiplyNarration = `Each ${unitSingular} is worth ${scale} ${dataset.unitWord}, so multiply the total ${unitPlural} by ${scale}: ${q.iconCountAnswer} × ${scale}.`;
     multiplyFormula = `${q.iconCountAnswer} × ${scale} = ${q.answer}`;
   }
 
@@ -343,7 +356,10 @@ export function buildGraphDemoSteps(
     {
       stepNumber: 1,
       title: 'Read the Scale Key',
-      narration: `Always check the key first! Each symbol (or one grid step on the bar graph) equals ${scale} ${dataset.unitWord}.`,
+      narration:
+        graphType === 'bar'
+          ? `Always check the key first! Each grid step on the bar graph equals ${scale} ${dataset.unitWord}.`
+          : `Always check the key first! Each symbol on the picture graph equals ${scale} ${dataset.unitWord}.`,
       focusKey: true,
       focusIds: [],
       showMultiply: false,

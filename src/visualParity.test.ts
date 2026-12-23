@@ -1,6 +1,14 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
+import { GRADE_LIST } from './data/curriculum.ts';
+import { EXIT_TICKET_TOPICS, generateExitTicket, type ExitTicketTopic } from './math/exitTicket.ts';
 import curriculum from './data/curriculum.ts?raw';
+import launchPage from './pages/LaunchPage.tsx?raw';
+import gradeHubPage from './pages/GradeHubPage.tsx?raw';
+import schoolApprovalModal from './components/SchoolApprovalModal.tsx?raw';
+import exitTicketPage from './pages/ExitTicketPage.tsx?raw';
+import scaledGraphsStudio from './units/g3-scaled-graphs/ScaledGraphsStudio.tsx?raw';
+import fractionNumberLineSvg from './units/g3-fractions-number-line/components/FractionNumberLineSvg.tsx?raw';
 import boxAreaBoard from './units/box-division/BoxAreaBoard.tsx?raw';
 import decimalBoxBoard from './units/decimals-divide/components/DecimalBoxBoard.tsx?raw';
 import wholeAreaModelBoard from './units/whole-multiply/components/WholeAreaModelBoard.tsx?raw';
@@ -113,5 +121,93 @@ describe('visual parity and cross-mode regression guards', () => {
     const block = cdMatch![1];
     expect(block).toContain('--ink-soft:');
     expect(block).toContain('--role-slate-border:');
+  });
+
+  it('confirms all 21 units and 27 studios across Grades 3–5 are active with zero comingSoon copy', () => {
+    expect(curriculum).not.toMatch(/comingSoon/i);
+    expect(GRADE_LIST.map((g) => g.grade)).toEqual([3, 4, 5]);
+
+    const unitCounts = GRADE_LIST.map((g) => g.units.length);
+    const studioCounts = GRADE_LIST.map((g) => g.units.reduce((sum, u) => sum + u.studios.length, 0));
+    expect(unitCounts).toEqual([7, 7, 7]);
+    expect(studioCounts).toEqual([8, 7, 12]);
+    expect(unitCounts.reduce((a, b) => a + b, 0)).toBe(21);
+    expect(studioCounts.reduce((a, b) => a + b, 0)).toBe(27);
+
+    for (const [name, src] of [
+      ['LaunchPage.tsx', launchPage],
+      ['GradeHubPage.tsx', gradeHubPage],
+      ['SchoolApprovalModal.tsx', schoolApprovalModal],
+    ] as const) {
+      expect(src, `${name} should contain no comingSoon references`).not.toMatch(/coming\s*soon/i);
+    }
+    expect(schoolApprovalModal).toContain('21 Units / 27 Studios');
+  });
+
+  it('enforces Grade 3 accessible amber (no bg-amber-600, bg-amber-500 text-white, or orange-*)', () => {
+    const targets = [
+      { name: 'ScaledGraphsStudio.tsx', src: scaledGraphsStudio },
+      { name: 'ExitTicketPage.tsx', src: exitTicketPage },
+      { name: 'LaunchPage.tsx', src: launchPage },
+      { name: 'GradeHubPage.tsx', src: gradeHubPage },
+      { name: 'SchoolApprovalModal.tsx', src: schoolApprovalModal },
+    ];
+
+    for (const { name, src } of targets) {
+      expect(src, `${name} must not use bg-amber-600`).not.toMatch(/\bbg-amber-600\b/);
+      expect(src, `${name} must not pair bg-amber-500 with text-white`).not.toMatch(
+        /\bbg-amber-500\b[^"'`]*\btext-white\b|\btext-white\b[^"'`]*\bbg-amber-500\b/
+      );
+      expect(src, `${name} must not use orange-* classes`).not.toMatch(/\b(?:bg|border|text|ring|accent)-orange-/);
+    }
+
+    expect(scaledGraphsStudio).toContain('bg-amber-700');
+  });
+
+  it('prevents FractionNumberLineSvg from enabling showEveryTickLabel or leaking tick labels when hidePointLabel is true', () => {
+    expect(fractionNumberLineSvg).toMatch(/showEveryTickLabel\s*=\s*!hidePointLabel\b/);
+    expect(fractionNumberLineSvg).toContain('!hidePointLabel && isWhole');
+    expect(fractionNumberLineSvg).toContain("hidePointLabel && isSelected ? '?'");
+    expect(fractionNumberLineSvg).not.toMatch(/showEveryTickLabel\s*=\s*totalTicks/);
+  });
+
+  it('covers all 24 Exit Ticket topics across Grades 3, 4, and 5', () => {
+    const expectedTopics: ExitTicketTopic[] = [
+      'g3-mixed',
+      'g3-unit-1',
+      'g3-unit-2',
+      'g3-unit-3',
+      'g3-unit-4',
+      'g3-unit-5',
+      'g3-unit-6',
+      'g3-unit-7',
+      'g4-mixed',
+      'g4-unit-1',
+      'g4-unit-2',
+      'g4-unit-3',
+      'g4-unit-4',
+      'g4-unit-5',
+      'g4-unit-6',
+      'g4-unit-7',
+      'mixed',
+      'unit-1',
+      'unit-2',
+      'unit-3',
+      'unit-4',
+      'unit-5',
+      'unit-6',
+      'unit-7',
+    ];
+
+    expect(EXIT_TICKET_TOPICS).toHaveLength(24);
+    expect(EXIT_TICKET_TOPICS.map((t) => t.id)).toEqual(expectedTopics);
+
+    for (const topic of expectedTopics) {
+      const qs = generateExitTicket(topic, 3, 202605);
+      expect(qs, `${topic} should generate 3 questions`).toHaveLength(3);
+      for (const q of qs) {
+        expect(q.checkAnswer(q.expectedDisplay).ok, `${topic} (${q.id}) expectedDisplay should pass`).toBe(true);
+      }
+    }
   });
 });

@@ -82,7 +82,7 @@ export function QuadAttributeSvg({
           viewBox="0 0 240 180"
           className="h-auto w-full min-w-[220px] max-w-[340px]"
           role="img"
-          aria-label={`${quad.name} attribute diagram`}
+          aria-label={showMemberships ? `${quad.name} attribute diagram` : 'Quadrilateral attribute diagram'}
         >
           <rect
             x="6"

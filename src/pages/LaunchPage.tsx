@@ -12,22 +12,8 @@ interface LaunchPageProps {
 }
 
 function getStatusSummary(grade: GradeCurriculum): string {
-  const activeUnits = grade.units.filter((u) => !u.comingSoon);
-  const comingSoonUnits = grade.units.filter((u) => u.comingSoon);
-  const studioCount = activeUnits.reduce((sum, u) => sum + u.studios.length, 0);
-
-  if (comingSoonUnits.length === 0) {
-    return `All ${activeUnits.length} Units Active · ${studioCount} Studios`;
-  }
-  const activeLabel =
-    activeUnits.length === 1
-      ? `Unit ${activeUnits[0].unitNumber} Active`
-      : `${activeUnits.length} Units Active`;
-  const studioLabel = studioCount === 1 ? '1 Studio' : `${studioCount} Studios`;
-  const firstSoon = comingSoonUnits[0].unitNumber;
-  const lastSoon = comingSoonUnits[comingSoonUnits.length - 1].unitNumber;
-  const soonLabel = firstSoon === lastSoon ? `Unit ${firstSoon} Coming Soon` : `Units ${firstSoon}–${lastSoon} Coming Soon`;
-  return `${activeLabel} · ${studioLabel} · ${soonLabel}`;
+  const studioCount = grade.units.reduce((sum, u) => sum + u.studios.length, 0);
+  return `All ${grade.units.length} Units Active · ${studioCount} Studios`;
 }
 
 export function LaunchPage({ onNavigate }: LaunchPageProps) {

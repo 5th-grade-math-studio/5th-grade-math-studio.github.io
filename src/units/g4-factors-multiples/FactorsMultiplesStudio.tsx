@@ -328,8 +328,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
   const maxBuilderDim = Math.min(12, targetN);
   const canUseLargeRect = targetN > 12;
-  const builderMaxRows = Math.max(12, targetN);
-  const builderMaxCols = Math.max(12, targetN);
+  const activeMaxDim = canUseLargeRect ? Math.max(12, targetN) : maxBuilderDim;
   const currentArea = rectRows * rectCols;
   const isRectMatch = currentArea === targetN;
   const currentCanonPair = canonicalPair(rectRows, rectCols);
@@ -433,6 +432,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
   const handleCheckMultGuided = useCallback(
     (overrideVal?: number) => {
+      if (multSolved) return;
       const candidate = overrideVal ?? Number.parseInt(multInput.trim(), 10);
       if (guidedMultKind === 'lcm' && baseB !== null) {
         if (!Number.isInteger(candidate) || candidate < 1) {
@@ -488,7 +488,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
         playSound(fb.ok ? 'correct' : 'nudge');
       }
     },
-    [multInput, guidedMultKind, baseA, baseB, lcmValue, playSound]
+    [multSolved, multInput, guidedMultKind, baseA, baseB, lcmValue, playSound]
   );
 
   const handleSprintSubmitNumeric = useCallback(() => {
@@ -769,6 +769,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
   return (
     <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 4 Unit 1: Factors, Primes &amp; Multiples Lab</h1>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1313,9 +1314,9 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
               </div>
             )}
 
-            <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               {/* Left: Interactive Tile Rectangle Builder */}
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 sm:p-4">
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 sm:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-black text-[var(--ink)] sm:text-base">
                     Tile Rectangle Builder
@@ -1352,7 +1353,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       <input
                         type="range"
                         min={1}
-                        max={canUseLargeRect ? builderMaxRows : maxBuilderDim}
+                        max={activeMaxDim}
                         value={rectRows}
                         onChange={(e) => setRectRows(Number.parseInt(e.target.value, 10))}
                         className="w-full accent-indigo-700"
@@ -1360,7 +1361,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       <button
                         type="button"
                         aria-label="More rows"
-                        onClick={() => setRectRows((r) => Math.min(builderMaxRows, r + 1))}
+                        onClick={() => setRectRows((r) => Math.min(activeMaxDim, r + 1))}
                         className="h-8 w-8 rounded-lg border border-[var(--border-warm)] bg-white font-black"
                       >
                         +
@@ -1385,7 +1386,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       <input
                         type="range"
                         min={1}
-                        max={canUseLargeRect ? builderMaxCols : maxBuilderDim}
+                        max={activeMaxDim}
                         value={rectCols}
                         onChange={(e) => setRectCols(Number.parseInt(e.target.value, 10))}
                         className="w-full accent-indigo-700"
@@ -1393,7 +1394,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       <button
                         type="button"
                         aria-label="More columns"
-                        onClick={() => setRectCols((c) => Math.min(builderMaxCols, c + 1))}
+                        onClick={() => setRectCols((c) => Math.min(activeMaxDim, c + 1))}
                         className="h-8 w-8 rounded-lg border border-[var(--border-warm)] bg-white font-black"
                       >
                         +
@@ -1429,7 +1430,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
               </div>
 
               {/* Right: Discovered Factor Pairs Gallery & Diagnostic Checker */}
-              <div className="flex flex-col gap-3">
+              <div className="flex min-w-0 flex-col gap-3">
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 sm:p-4">
                   <div className="mb-2.5 flex items-center justify-between gap-2">
                     <h3 className="text-sm font-black text-[var(--ink)]">
@@ -1796,7 +1797,9 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
                 <p className="mb-2.5 text-sm font-bold text-[var(--ink)]">
                   {guidedMultKind === 'lcm' && baseB !== null
-                    ? `Tap the 100-chart or type the LEAST common multiple (LCM) of ${baseA} and ${baseB}:`
+                    ? lcmValue > 100
+                      ? `Type the LEAST common multiple (LCM) of ${baseA} and ${baseB} (past 100):`
+                      : `Tap the 100-chart or type the LEAST common multiple (LCM) of ${baseA} and ${baseB}:`
                     : `Tap the 100-chart or type a multiple of ${baseA}:`}
                 </p>
 
@@ -1864,7 +1867,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
             </div>
 
             {/* 1-100 Grid (zero inline styles) */}
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-2.5 sm:p-4">
+            <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-2.5 sm:p-4">
               <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
                 {HUNDRED_CELLS.map((num) => {
                   const hideHighlights = mode === 'guided' && !multSolved;
@@ -1886,6 +1889,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         key={num}
                         type="button"
                         onClick={() => {
+                          if (multSolved) return;
                           setMultInput(String(num));
                           handleCheckMultGuided(num);
                         }}

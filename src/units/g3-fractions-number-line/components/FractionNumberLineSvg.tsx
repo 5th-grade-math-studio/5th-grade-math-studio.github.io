@@ -39,7 +39,7 @@ export function FractionNumberLineSvg({
   const isWholeLanding = clampedNum % safeDen === 0;
   const wholeLandingVal = clampedNum / safeDen;
 
-  const showEveryTickLabel = totalTicks <= 12;
+  const showEveryTickLabel = !hidePointLabel && totalTicks <= 12;
 
   return (
     <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
@@ -165,7 +165,7 @@ export function FractionNumberLineSvg({
               />
 
               {/* Fraction tick label below line */}
-              {(showEveryTickLabel || isWhole || isSelected) && (
+              {(showEveryTickLabel || (!hidePointLabel && isWhole) || isSelected) && (
                 <text
                   x={x}
                   y={lineY + 27}

@@ -252,9 +252,14 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     [activeQ, activeSolved, solvedSet.size, questions.length, currentIdx, playSound]
   );
 
-  // Wire On-Screen Keypad in Student mode for numeric/decimal/fraction inputs
+  // Wire On-Screen Keypad in Student mode for numeric/decimal/fraction/pair inputs (exclude choice and time)
   useEffect(() => {
-    if (studentMode && activeQ && !activeSolved && activeQ.inputKind !== 'choice') {
+    const supportsKeypad =
+      activeQ?.inputKind === 'number' ||
+      activeQ?.inputKind === 'decimal' ||
+      activeQ?.inputKind === 'fraction' ||
+      activeQ?.inputKind === 'pair';
+    if (studentMode && activeQ && !activeSolved && supportsKeypad) {
       registerKeypadHandler((key: KeypadKey) => {
         if (key === 'ENTER') submitAnswer(input);
         else if (key === 'BACKSPACE') setInput((v) => v.slice(0, -1));
@@ -584,7 +589,13 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 <div className="mt-5">
                   {activeQ.inputKind === 'choice' && activeQ.choices ? (
                     <div className="space-y-3">
-                      <div className="grid grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-3">
+                      <div
+                        className={`grid grid-cols-1 gap-2 ${
+                          activeQ.choices.length === 4
+                            ? 'sm:max-w-xl sm:grid-cols-2 md:grid-cols-4'
+                            : 'sm:max-w-md sm:grid-cols-3'
+                        }`}
+                      >
                         {activeQ.choices.map((choice) => (
                           <button
                             key={choice}

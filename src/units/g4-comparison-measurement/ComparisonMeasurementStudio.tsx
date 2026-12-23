@@ -628,7 +628,7 @@ export function ComparisonMeasurementStudio({
                     unknown={sprintProblem.unknown}
                     revealed={sprintSolved}
                     showAdditiveGhost={sprintFeedback?.kind === 'additive-trap' || sprintSolved}
-                    showTotal={sprintSolved}
+                    showTotal={sprintSolved || sprintProblem.unknown !== 'total'}
                   />
                 </div>
               )}
@@ -1083,7 +1083,7 @@ export function ComparisonMeasurementStudio({
                     showAdditiveGhost={
                       guidedCmpFeedback?.kind === 'additive-trap' || guidedCmpSolved
                     }
-                    showTotal={guidedCmpSolved}
+                    showTotal={guidedCmpSolved || guidedCmpProblem.unknown !== 'total'}
                   />
                 </div>
 

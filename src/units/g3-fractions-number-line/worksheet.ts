@@ -76,13 +76,14 @@ export function buildG3FractionsNumberLineWorksheet(): WorksheetSpec {
   );
   nlItems.forEach((item, idx) => {
     const pointLetter = String.fromCharCode(65 + idx);
+    const wholeVal = item.num / item.den;
     const wholeNote =
-      item.num % item.den === 0 ? ` (or ${item.num / item.den} wholes)` : '';
+      item.num % item.den === 0 ? ` (or ${wholeVal} ${wholeVal === 1 ? 'whole' : 'wholes'})` : '';
     problems.push({
       id: problems.length + 1,
       prompt: `Point ${pointLetter}: Count the 1/${item.den} spaces from 0 to name the marked fraction on the 0–${item.maxWhole} number line.`,
       answer: `${item.num}/${item.den}${wholeNote}`,
-      stepsSummary: `Each whole has ${item.den} equal spaces (unit 1/${item.den}). Count ${item.num} jumps from 0 to land at ${item.num}/${item.den}.`,
+      stepsSummary: `Each whole has ${item.den} equal spaces (unit 1/${item.den}). Count ${item.num} ${item.num === 1 ? 'jump' : 'jumps'} from 0 to land at ${item.num}/${item.den}.`,
       visual: {
         kind: 'g3-fractions-number-line',
         variant: 'number-line',
@@ -107,7 +108,7 @@ export function buildG3FractionsNumberLineWorksheet(): WorksheetSpec {
       id: problems.length + 1,
       prompt: `Shade the bottom strip to match the length of ${baseLabel}: ${item.numA}/${item.denA} = ?/${item.denB}`,
       answer: `${item.answerNum}/${item.denB} (missing numerator = ${item.answerNum})`,
-      stepsSummary: `Line up the shaded edge vertically across ${item.maxWhole} whole${item.maxWhole === 1 ? '' : 's'}: ${item.answerNum} parts of 1/${item.denB} match ${baseLabel}.`,
+      stepsSummary: `Line up the shaded edge vertically across ${item.maxWhole} whole${item.maxWhole === 1 ? '' : 's'}: ${item.answerNum} ${item.answerNum === 1 ? 'part' : 'parts'} of 1/${item.denB} match ${baseLabel}.`,
       visual: {
         kind: 'g3-fractions-number-line',
         variant: 'equiv-strips',

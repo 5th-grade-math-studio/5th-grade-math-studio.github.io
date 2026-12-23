@@ -2,52 +2,284 @@ import { describe, expect, it } from 'vitest';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
+  getDefaultTopicForGrade,
   getExitTicketTopicsForGrade,
   parseExitTicketCount,
   parseExitTicketGrade,
   parseExitTicketSeed,
   parseExitTicketTopic,
+  type ExitTicketTopic,
 } from './exitTicket.ts';
 
-describe('exitTicket engine', () => {
-  it('generates identical questions deterministically for the same topic, count, and seed', () => {
-    const a = generateExitTicket('mixed', 5, 123456);
-    const b = generateExitTicket('mixed', 5, 123456);
-    expect(a).toHaveLength(5);
-    expect(a.map((q) => q.prompt)).toEqual(b.map((q) => q.prompt));
-    expect(a.map((q) => q.expectedDisplay)).toEqual(b.map((q) => q.expectedDisplay));
+const TEST_SEEDS = [202605, 111111, 345678, 777999, 901234] as const;
 
-    const c = generateExitTicket('mixed', 5, 654321);
-    expect(c.map((q) => q.prompt)).not.toEqual(a.map((q) => q.prompt));
+describe('exitTicket engine', () => {
+  it('exposes all 24 topics (8 per grade across Grades 3, 4, and 5)', () => {
+    expect(EXIT_TICKET_TOPICS).toHaveLength(24);
+    expect(getExitTicketTopicsForGrade(3).map((t) => t.id)).toEqual([
+      'g3-mixed',
+      'g3-unit-1',
+      'g3-unit-2',
+      'g3-unit-3',
+      'g3-unit-4',
+      'g3-unit-5',
+      'g3-unit-6',
+      'g3-unit-7',
+    ]);
+    expect(getExitTicketTopicsForGrade(4).map((t) => t.id)).toEqual([
+      'g4-mixed',
+      'g4-unit-1',
+      'g4-unit-2',
+      'g4-unit-3',
+      'g4-unit-4',
+      'g4-unit-5',
+      'g4-unit-6',
+      'g4-unit-7',
+    ]);
+    expect(getExitTicketTopicsForGrade(5).map((t) => t.id)).toEqual([
+      'mixed',
+      'unit-1',
+      'unit-2',
+      'unit-3',
+      'unit-4',
+      'unit-5',
+      'unit-6',
+      'unit-7',
+    ]);
   });
 
-  it('produces valid gradable questions across all topics (Grades 3, 4, and 5)', () => {
+  it('generates identical questions deterministically for the same topic, count, and seed across all 24 topics', () => {
     for (const meta of EXIT_TICKET_TOPICS) {
-      const qs = generateExitTicket(meta.id, 5, 202605);
-      expect(qs).toHaveLength(5);
-      for (const q of qs) {
-        expect(q.prompt.length).toBeGreaterThan(10);
-        expect(q.expectedDisplay.length).toBeGreaterThan(0);
-        expect(q.checkAnswer(q.expectedDisplay).ok).toBe(true);
-        expect(q.checkAnswer('definitely-wrong').ok).toBe(false);
+      const a = generateExitTicket(meta.id, 5, 123456);
+      const b = generateExitTicket(meta.id, 5, 123456);
+      expect(a).toHaveLength(5);
+      expect(a.map((q) => q.prompt)).toEqual(b.map((q) => q.prompt));
+      expect(a.map((q) => q.expectedDisplay)).toEqual(b.map((q) => q.expectedDisplay));
+
+      const c = generateExitTicket(meta.id, 5, 654321);
+      expect(c.map((q) => q.prompt)).not.toEqual(a.map((q) => q.prompt));
+    }
+  });
+
+  it('spirals across all 7 units in g3-mixed, g4-mixed, and mixed', () => {
+    const checkSpiral = (mixedTopic: ExitTicketTopic, expectedPrefix: string) => {
+      const seenUnits = new Set<string>();
+      for (const seed of TEST_SEEDS) {
+        const qs = generateExitTicket(mixedTopic, 5, seed);
+        expect(qs).toHaveLength(5);
+        for (const q of qs) {
+          seenUnits.add(q.id.split('-')[0]);
+        }
+      }
+      expect(seenUnits.size).toBe(7);
+      for (let u = 1; u <= 7; u++) {
+        expect(seenUnits.has(`${expectedPrefix}${u}`)).toBe(true);
+      }
+    };
+
+    checkSpiral('g3-mixed', 'g3u');
+    checkSpiral('g4-mixed', 'g4u');
+    checkSpiral('mixed', 'u');
+  });
+
+  it('produces valid gradable questions across all 24 topics and multiple seeds', () => {
+    for (const meta of EXIT_TICKET_TOPICS) {
+      for (const seed of TEST_SEEDS) {
+        const qs = generateExitTicket(meta.id, 5, seed);
+        expect(qs).toHaveLength(5);
+        for (const q of qs) {
+          expect(q.prompt.length).toBeGreaterThan(10);
+          expect(q.expectedDisplay.length).toBeGreaterThan(0);
+          expect(q.checkAnswer(q.expectedDisplay).ok, `${meta.id} seed=${seed} prompt=${q.prompt}`).toBe(true);
+          expect(q.checkAnswer(`  ${q.expectedDisplay}  `).ok).toBe(true);
+          expect(q.checkAnswer('definitely-wrong').ok).toBe(false);
+        }
       }
     }
   });
 
-  it('filters topics by grade and parses grade/topic parameters with backward compatibility', () => {
-    expect(getExitTicketTopicsForGrade(3).map((t) => t.id)).toEqual(['g3-unit-1']);
-    expect(getExitTicketTopicsForGrade(4).map((t) => t.id)).toEqual(['g4-unit-1']);
-    expect(getExitTicketTopicsForGrade(5).map((t) => t.id)).toContain('mixed');
+  it('preserves Grade 5 URLs, Milestone A URLs, and grade-switch defaults', () => {
+    expect(getDefaultTopicForGrade(3)).toBe('g3-mixed');
+    expect(getDefaultTopicForGrade(4)).toBe('g4-mixed');
+    expect(getDefaultTopicForGrade(5)).toBe('mixed');
+
     expect(parseExitTicketGrade('3')).toBe(3);
     expect(parseExitTicketGrade('4')).toBe(4);
+    expect(parseExitTicketGrade('5')).toBe(5);
     expect(parseExitTicketGrade(undefined, 'g3-unit-1')).toBe(3);
+    expect(parseExitTicketGrade(undefined, 'g3-mixed')).toBe(3);
     expect(parseExitTicketGrade(undefined, 'g4-unit-1')).toBe(4);
+    expect(parseExitTicketGrade(undefined, 'g4-mixed')).toBe(4);
     expect(parseExitTicketGrade(undefined, 'unit-4')).toBe(5);
-    expect(parseExitTicketTopic('unit-4', 3)).toBe('g3-unit-1');
+    expect(parseExitTicketGrade(undefined, 'mixed')).toBe(5);
+
+    expect(parseExitTicketTopic('unit-4')).toBe('unit-4');
+    expect(parseExitTicketTopic('mixed')).toBe('mixed');
+    expect(parseExitTicketTopic('g3-unit-1', 3)).toBe('g3-unit-1');
+    expect(parseExitTicketTopic('g3-unit-6', 3)).toBe('g3-unit-6');
     expect(parseExitTicketTopic('g4-unit-1', 4)).toBe('g4-unit-1');
+    expect(parseExitTicketTopic('g4-unit-7', 4)).toBe('g4-unit-7');
+
+    // Cross-grade mismatch falls back to that grade's default Mixed topic
+    expect(parseExitTicketTopic('unit-4', 3)).toBe('g3-mixed');
+    expect(parseExitTicketTopic('unit-4', 4)).toBe('g4-mixed');
+    expect(parseExitTicketTopic('g3-unit-1', 5)).toBe('mixed');
   });
 
-  it('never leaks opposite decimal-shift wording or raw "sub" in feedback', () => {
+  it('trims whitespace, strips commas on whole numbers, and rejects malformed strings', () => {
+    const g4u6 = generateExitTicket('g4-unit-6', 5, 202605);
+    for (const q of g4u6) {
+      const noComma = q.expectedDisplay.replace(/,/g, '');
+      expect(q.checkAnswer(`  ${noComma}  `).ok).toBe(true);
+      expect(q.checkAnswer(` ${q.expectedDisplay} `).ok).toBe(true);
+      expect(q.checkAnswer('12abc').ok).toBe(false);
+      expect(q.checkAnswer('0.75').ok).toBe(false);
+      expect(q.checkAnswer('   ').ok).toBe(false);
+    }
+
+    const g3u6 = generateExitTicket('g3-unit-6', 5, 202605);
+    const timeQ = g3u6.find((q) => q.inputKind === 'time');
+    expect(timeQ).toBeDefined();
+    if (timeQ) {
+      expect(timeQ.checkAnswer(` ${timeQ.expectedDisplay} `).ok).toBe(true);
+      expect(timeQ.checkAnswer('10:0').ok).toBe(false);
+      expect(timeQ.checkAnswer('10:0').feedback).toContain('h:mm');
+      expect(timeQ.checkAnswer('3abc').ok).toBe(false);
+      expect(timeQ.checkAnswer('4:ab').ok).toBe(false);
+      expect(timeQ.checkAnswer('99').ok).toBe(false);
+    }
+
+    for (const topic of ['g3-unit-2', 'g3-unit-3', 'g3-unit-4', 'g3-unit-7', 'g4-unit-1', 'g4-unit-4', 'g4-unit-5', 'g4-unit-7'] as const) {
+      const qs = generateExitTicket(topic, 5, 202605);
+      for (const q of qs) {
+        if (q.inputKind === 'number') {
+          expect(q.checkAnswer('12abc').ok, `${topic} should reject 12abc`).toBe(false);
+          expect(q.checkAnswer('0.75').ok, `${topic} should reject 0.75`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('accepts equivalent fractions, quarter-inch forms, and trailing-zero decimals', () => {
+    // Grade 3 Unit 5 number line fractions accept equivalent forms (e.g. 2/4 -> 1/2, 4/4 -> 1)
+    let checkedG3Frac = false;
+    for (const seed of [202605, 111111, 222222, 333333]) {
+      const qs = generateExitTicket('g3-unit-5', 5, seed);
+      for (const q of qs) {
+        if (q.inputKind === 'fraction') {
+          const [nStr, dStr] = q.expectedDisplay.split('/');
+          const n = Number(nStr);
+          const d = Number(dStr);
+          expect(q.checkAnswer(` ${n * 2}/${d * 2} `).ok).toBe(true);
+          if (n === d) {
+            expect(q.checkAnswer('1').ok).toBe(true);
+          }
+          checkedG3Frac = true;
+        }
+      }
+    }
+    expect(checkedG3Frac).toBe(true);
+
+    // Grade 3 Unit 6 line plot quarter-inch questions accept unsimplified/improper equivalents
+    let checkedQuarterInch = false;
+    for (let s = 100; s < 140; s++) {
+      const qs = generateExitTicket('g3-unit-6', 5, s);
+      for (const q of qs) {
+        if (q.inputKind === 'fraction') {
+          expect(q.checkAnswer(`  ${q.expectedDisplay}  `).ok).toBe(true);
+          if (q.expectedDisplay === '1 1/2') {
+            expect(q.checkAnswer('1 2/4').ok).toBe(true);
+            expect(q.checkAnswer('6/4').ok).toBe(true);
+          } else if (q.expectedDisplay === '1') {
+            expect(q.checkAnswer('4/4').ok).toBe(true);
+          } else if (q.expectedDisplay === '1/2') {
+            expect(q.checkAnswer('2/4').ok).toBe(true);
+          }
+          checkedQuarterInch = true;
+        }
+      }
+    }
+    expect(checkedQuarterInch).toBe(true);
+
+    // Grade 4 Unit 3 fraction operations accept unsimplified & mixed equivalents
+    const g4u3 = generateExitTicket('g4-unit-3', 5, 202605);
+    for (const q of g4u3) {
+      expect(q.inputKind).toBe('fraction');
+      expect(q.checkAnswer(` ${q.expectedDisplay} `).ok).toBe(true);
+    }
+
+    // Grade 4 Unit 4 tenths + hundredths decimal input accepts equivalent decimal representations
+    let checkedDecimal = false;
+    for (let s = 202600; s < 202620; s++) {
+      const qs = generateExitTicket('g4-unit-4', 5, s);
+      for (const q of qs) {
+        if (q.inputKind === 'decimal') {
+          expect(q.checkAnswer(` ${q.expectedDisplay} `).ok).toBe(true);
+          if (q.expectedDisplay.endsWith('0')) {
+            expect(q.checkAnswer(q.expectedDisplay.slice(0, -1)).ok).toBe(true);
+          }
+          checkedDecimal = true;
+        }
+      }
+    }
+    expect(checkedDecimal).toBe(true);
+  });
+
+  it('never leaks expectedDisplay in hints or wrong-answer feedback across all 24 topics', () => {
+    const isSingleDigit = (val: string) => /^\d$/.test(val);
+    const isG3OrG4 = (id: ExitTicketTopic) => id.startsWith('g3-') || id.startsWith('g4-');
+
+    for (const meta of EXIT_TICKET_TOPICS) {
+      for (const seed of TEST_SEEDS) {
+        const qs = generateExitTicket(meta.id, 5, seed);
+        for (const q of qs) {
+          const expected = q.expectedDisplay;
+
+          if (q.inputKind === 'choice' && q.choices) {
+            const isNeutralList = (msg: string) =>
+              q.choices!.every((c) => msg.toLowerCase().includes(c.toLowerCase()));
+            if (!isNeutralList(q.hint)) {
+              expect(q.hint.toLowerCase(), `${meta.id} choice hint leaked`).not.toContain(expected.toLowerCase());
+            }
+            for (const wrongChoice of q.choices.filter((c) => c !== expected)) {
+              const fb = q.checkAnswer(wrongChoice);
+              expect(fb.ok).toBe(false);
+              if (!isNeutralList(fb.feedback)) {
+                expect(fb.feedback.toLowerCase(), `${meta.id} wrong choice leaked`).not.toContain(
+                  expected.toLowerCase()
+                );
+              }
+            }
+          } else if (isG3OrG4(meta.id)) {
+            if (!isSingleDigit(expected)) {
+              expect(q.hint, `${meta.id} hint leaked ${expected}`).not.toContain(expected);
+            }
+            const wrongInputs =
+              q.inputKind === 'time'
+                ? ['12:59', '1:01', '3abc']
+                : q.inputKind === 'pair'
+                  ? ['99, 99', '0, 0']
+                  : q.inputKind === 'fraction'
+                    ? ['99/100', '1/99']
+                    : q.inputKind === 'decimal'
+                      ? ['9.99', '0.01']
+                      : ['999999', '1'];
+
+            for (const wrongVal of wrongInputs) {
+              if (wrongVal === expected) continue;
+              const fb = q.checkAnswer(wrongVal);
+              if (!fb.ok && !isSingleDigit(expected)) {
+                expect(fb.feedback, `${meta.id} wrong feedback for ${wrongVal} leaked ${expected}`).not.toContain(
+                  expected
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Legacy Grade 5 wording checks
     const u6 = generateExitTicket('unit-6', 5, 202605);
     for (const q of u6) {
       const fb = q.checkAnswer('999999').feedback;
@@ -62,6 +294,108 @@ describe('exitTicket engine', () => {
     for (const q of u7) {
       expect(q.hint).not.toContain(q.expectedDisplay);
     }
+  });
+
+  it('provides misconception-aware diagnostic feedback without spoiling answers', () => {
+    // G3 Unit 2 tiling perimeter trap
+    const g3u2 = generateExitTicket('g3-unit-2', 3, 202605);
+    const tilingQ = g3u2[0];
+    const match = tilingQ.prompt.match(/(\d+) rows and (\d+) columns/);
+    expect(match).not.toBeNull();
+    if (match) {
+      const r = Number(match[1]);
+      const c = Number(match[2]);
+      const perimTrap = tilingQ.checkAnswer(String(2 * (r + c)));
+      expect(perimTrap.ok).toBe(false);
+      expect(perimTrap.feedback.toLowerCase()).toContain('perimeter');
+      expect(perimTrap.feedback).not.toContain(tilingQ.expectedDisplay);
+    }
+
+    // G4 Unit 7 rectangle diagonal symmetry trap
+    let foundRect = false;
+    for (let s = 1; s < 40; s++) {
+      const qs = generateExitTicket('g4-unit-7', 3, s);
+      const rectQ = qs.find((q) => q.prompt.includes('Rectangle'));
+      if (rectQ) {
+        const fb = rectQ.checkAnswer('4');
+        expect(fb.ok).toBe(false);
+        expect(fb.feedback.toLowerCase()).toContain('diagonal');
+        expect(fb.feedback).not.toContain('2');
+        foundRect = true;
+        break;
+      }
+    }
+    expect(foundRect).toBe(true);
+  });
+
+  it('never leaks unrendered studio terms, partial-product answers, or "1 inches" across G3/G4 tickets', () => {
+    const forbiddenStudioTerms = [
+      'Fact Triangle',
+      'top of the triangle',
+      'shaded inside',
+      'tick interval',
+      'highlighted categories',
+    ];
+
+    for (const meta of EXIT_TICKET_TOPICS) {
+      if (!meta.id.startsWith('g3-') && !meta.id.startsWith('g4-')) continue;
+      for (const seed of TEST_SEEDS) {
+        const qs = generateExitTicket(meta.id, 5, seed);
+        for (const q of qs) {
+          expect(q.prompt).not.toMatch(/\b1 inches\b/i);
+          expect(q.hint).not.toMatch(/\b1 inches\b/i);
+          const wrongProbes =
+            q.inputKind === 'choice' && q.choices
+              ? q.choices.filter((c) => c !== q.expectedDisplay)
+              : q.inputKind === 'time'
+                ? ['10:0', '12:59']
+                : q.inputKind === 'fraction'
+                  ? ['bad-input', '99/100']
+                  : ['999999', '1', '0'];
+
+          for (const probe of wrongProbes) {
+            if (probe === q.expectedDisplay) continue;
+            const fb = q.checkAnswer(probe);
+            if (!fb.ok) {
+              for (const term of forbiddenStudioTerms) {
+                expect(fb.feedback.toLowerCase(), `${meta.id} seed=${seed} leaked "${term}"`).not.toContain(
+                  term.toLowerCase()
+                );
+              }
+              expect(fb.feedback, `${meta.id} wrong feedback leaked "1 inches"`).not.toMatch(/\b1 inches\b/i);
+              if (meta.id === 'g3-unit-2') {
+                expect(fb.feedback).not.toMatch(/\(\d+\s*×\s*\d+\s*=\s*\d+\)/);
+              }
+              if (meta.id === 'g4-unit-3') {
+                expect(fb.feedback).not.toContain('5/4');
+                expect(fb.feedback).not.toContain('1 1/4');
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Verify 4-quarter line plot questions use "1 inch" (singular), never "1 inches"
+    let checkedOneInchCount = false;
+    for (let s = 1; s < 300; s++) {
+      const qs = generateExitTicket('g3-unit-6', 5, s);
+      for (const q of qs) {
+        if (q.prompt.includes('measure exactly 1 inch?')) {
+          expect(q.prompt).not.toContain('1 inches');
+          expect(q.checkAnswer(q.expectedDisplay).feedback).toContain('1 inch');
+          expect(q.checkAnswer(q.expectedDisplay).feedback).not.toContain('1 inches');
+          checkedOneInchCount = true;
+        }
+        if (q.unitLabel.includes('Line Plots') && q.inputKind === 'fraction' && q.expectedDisplay === '1') {
+          const okFb = q.checkAnswer('1').feedback;
+          expect(okFb).toContain('1 inch');
+          expect(okFb).not.toContain('1 inches');
+        }
+      }
+      if (checkedOneInchCount) break;
+    }
+    expect(checkedOneInchCount).toBe(true);
   });
 
   it('safely parses route parameters with defaults', () => {

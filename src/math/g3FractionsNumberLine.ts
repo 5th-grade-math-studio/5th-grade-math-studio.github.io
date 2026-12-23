@@ -269,6 +269,8 @@ export function compareG3Fractions(a: Fraction, b: Fraction): G3CompareSummary {
   const symbol = compareFractions(a, b);
   const aLabel = `${a.num}/${a.den}`;
   const bLabel = `${b.num}/${b.den}`;
+  const aPieces = `${a.num} ${a.num === 1 ? 'piece' : 'pieces'}`;
+  const bPieces = `${b.num} ${b.num === 1 ? 'piece' : 'pieces'}`;
 
   if (a.den === b.den) {
     return {
@@ -276,8 +278,8 @@ export function compareG3Fractions(a: Fraction, b: Fraction): G3CompareSummary {
       strategy: 'same-den',
       explanation:
         symbol === '='
-          ? `Both fractions have denominator ${a.den} and ${a.num} pieces, so ${aLabel} = ${bLabel}.`
-          : `Same denominator (${a.den}): each piece is 1/${a.den}. Since ${a.num} ${symbol} ${b.num} pieces, ${aLabel} ${symbol} ${bLabel}.`,
+          ? `Both fractions have denominator ${a.den} and ${aPieces}, so ${aLabel} = ${bLabel}.`
+          : `Same denominator (${a.den}): each piece is 1/${a.den}. Since ${aPieces} ${symbol} ${bPieces}, ${aLabel} ${symbol} ${bLabel}.`,
     };
   }
 
@@ -287,8 +289,8 @@ export function compareG3Fractions(a: Fraction, b: Fraction): G3CompareSummary {
       strategy: 'same-num',
       explanation:
         symbol === '>'
-          ? `Same numerator (${a.num} pieces): ${a.den} equal parts per whole means bigger pieces than ${b.den} parts per whole, so ${aLabel} > ${bLabel}.`
-          : `Same numerator (${a.num} pieces): ${a.den} equal parts per whole means smaller pieces than ${b.den} parts per whole, so ${aLabel} < ${bLabel}.`,
+          ? `Same numerator (${aPieces}): ${a.den} equal parts per whole means bigger pieces than ${b.den} parts per whole, so ${aLabel} > ${bLabel}.`
+          : `Same numerator (${aPieces}): ${a.den} equal parts per whole means smaller pieces than ${b.den} parts per whole, so ${aLabel} < ${bLabel}.`,
     };
   }
 

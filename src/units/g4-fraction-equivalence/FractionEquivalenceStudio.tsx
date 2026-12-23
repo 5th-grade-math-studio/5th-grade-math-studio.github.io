@@ -1759,21 +1759,38 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                 </button>
               </div>
 
-              <DualFractionStripsSvg
-                top={{ num: numA, den: denA }}
-                bottom={{ num: numB, den: denB }}
-                bottomTone="emerald"
-                commonDen={
-                  showCommonSplit || guidedCompareHintStep >= 2 ? compareSummary.commonDen : undefined
-                }
-              />
+              {mode === 'explore' || guidedCompareGuess !== null ? (
+                <>
+                  <DualFractionStripsSvg
+                    top={{ num: numA, den: denA }}
+                    bottom={{ num: numB, den: denB }}
+                    bottomTone="emerald"
+                    commonDen={
+                      showCommonSplit || guidedCompareHintStep >= 2 ? compareSummary.commonDen : undefined
+                    }
+                  />
 
-              {(mode === 'explore' || guidedCompareGuess !== null || guidedCompareHintStep >= 1) && (
-                <BenchmarkNumberLineSvg
-                  fractionA={{ num: numA, den: denA }}
-                  fractionB={{ num: numB, den: denB }}
-                  showHalfBenchmark
-                />
+                  <BenchmarkNumberLineSvg
+                    fractionA={{ num: numA, den: denA }}
+                    fractionB={{ num: numB, den: denB }}
+                    showHalfBenchmark
+                  />
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <BenchmarkNumberLineSvg
+                    fractionA={null}
+                    fractionB={null}
+                    showHalfBenchmark
+                  />
+                  <div className="rounded-xl border border-dashed border-indigo-300 bg-[var(--surface-strip)]/60 p-4 text-center text-xs font-bold text-[var(--ink-muted)] sm:text-sm">
+                    Choose <span className="font-black text-indigo-800">&lt;</span>,{' '}
+                    <span className="font-black text-indigo-800">=</span>, or{' '}
+                    <span className="font-black text-indigo-800">&gt;</span> above to reveal the aligned comparison strips for{' '}
+                    <span className="tabular-nums font-black text-indigo-800">{numA}/{denA}</span> and{' '}
+                    <span className="tabular-nums font-black text-emerald-800">{numB}/{denB}</span>!
+                  </div>
+                </div>
               )}
 
               {mode === 'explore' && (

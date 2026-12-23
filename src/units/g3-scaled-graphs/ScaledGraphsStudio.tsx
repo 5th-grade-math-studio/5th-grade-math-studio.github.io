@@ -577,17 +577,18 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     [demoDataset, activeDemo]
   );
   const demoSteps = useMemo(
-    () => buildGraphDemoSteps(demoDataset, demoQuestion),
-    [demoDataset, demoQuestion]
+    () => buildGraphDemoSteps(demoDataset, demoQuestion, activeDemo.graphType),
+    [demoDataset, demoQuestion, activeDemo.graphType]
   );
   const currentDemoStep = demoSteps[Math.min(demoStepIdx, demoSteps.length - 1)];
 
   // Stop speech when unmounting
   useEffect(() => {
     return () => {
+      setActiveSpeechText(null);
       stopSpeaking();
     };
-  }, []);
+  }, [setActiveSpeechText]);
 
   // Sync URL hash parameters
   const syncParams = useCallback(
@@ -901,7 +902,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   const exploreIconSum = getCategoryIconSum(exploreDataset);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-3 pb-10 pt-3 sm:px-5 sm:pt-4">
+    <main className="mx-auto w-full max-w-5xl px-3 pb-10 pt-3 sm:px-5 sm:pt-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100/90 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-900">
@@ -944,7 +945,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* EXPLORE MODE */}
       {mode === 'explore' && (
-        <section className="studio-card rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
           {/* Controls Row */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             {/* Theme Chips */}
@@ -959,7 +960,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     onClick={() => handleThemeChange(ds.id)}
                     className={`min-h-[38px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                       active
-                        ? 'border-amber-600 bg-amber-500 text-white shadow-xs'
+                        ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:border-amber-400 hover:bg-amber-50 hover:text-amber-950'
                     }`}
                   >
@@ -981,7 +982,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 onClick={() => handleViewChange('picture')}
                 className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition sm:text-sm ${
                   graphType === 'picture'
-                    ? 'bg-amber-600 text-white shadow-xs'
+                    ? 'bg-amber-700 text-white shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -994,7 +995,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 onClick={() => handleViewChange('bar')}
                 className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition sm:text-sm ${
                   graphType === 'bar'
-                    ? 'bg-amber-600 text-white shadow-xs'
+                    ? 'bg-amber-700 text-white shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -1026,7 +1027,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     onClick={() => handleScaleChange(s)}
                     className={`min-h-[38px] min-w-[52px] tabular-nums rounded-xl border-[1.5px] px-3 py-1 text-sm font-black transition ${
                       active
-                        ? 'border-amber-600 bg-amber-600 text-white shadow-xs'
+                        ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:border-amber-400 hover:bg-amber-50'
                     }`}
                   >
@@ -1105,11 +1106,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             <div className="text-xs font-bold text-emerald-900 sm:text-sm">
               Graph Total:{' '}
               <span className="tabular-nums font-black">
-                {exploreIconSum} symbols × {exploreDataset.scale} = {exploreTotal} {exploreDataset.unitWord}
+                {exploreIconSum} {exploreIconSum === 1 ? 'symbol' : 'symbols'} × {exploreDataset.scale} = {exploreTotal} {exploreDataset.unitWord}
               </span>
             </div>
             <SpeakButton
-              text={`${exploreDataset.title}. Each ${graphType === 'picture' ? 'dot' : 'grid step'} equals ${exploreDataset.scale} ${exploreDataset.unitWord}. Altogether there are ${exploreIconSum} symbols times ${exploreDataset.scale}, which equals ${exploreTotal} ${exploreDataset.unitWord}.`}
+              text={`${exploreDataset.title}. Each ${graphType === 'picture' ? 'dot' : 'grid step'} equals ${exploreDataset.scale} ${exploreDataset.unitWord}. Altogether there ${exploreIconSum === 1 ? 'is' : 'are'} ${exploreIconSum} ${exploreIconSum === 1 ? 'symbol' : 'symbols'} times ${exploreDataset.scale}, which equals ${exploreTotal} ${exploreDataset.unitWord}.`}
             />
           </div>
         </section>
@@ -1117,7 +1118,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* DEMO MODE */}
       {mode === 'demo' && (
-        <section className="studio-card rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
           {/* Demo Presets */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Worked graph examples">
@@ -1136,7 +1137,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     }}
                     className={`min-h-[38px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                       active
-                        ? 'border-amber-600 bg-amber-500 text-white shadow-xs'
+                        ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:border-amber-400 hover:bg-amber-50'
                     }`}
                   >
@@ -1219,7 +1220,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                   setAutoPlay(false);
                   goDemoStep(1);
                 }}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>Next Step</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1297,7 +1298,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* GUIDED MODE */}
       {mode === 'guided' && (
-        <section className="studio-card rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <ScaleKeyBadge
               scale={guidedItem.dataset.scale}
@@ -1463,7 +1464,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                   <button
                     type="button"
                     onClick={checkGuidedStage}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-600 px-5 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-700"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-700 px-5 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-800"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                     <span>Check Step {guidedStage}</span>
@@ -1473,7 +1474,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     onClick={showGuidedHintStep}
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-4 py-2 text-sm font-extrabold text-[var(--ink-muted)] transition hover:bg-[var(--surface-strip)]"
                   >
-                    <Sparkles className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                    <Sparkles className="h-4 w-4 text-amber-700" aria-hidden="true" />
                     <span>Show Step</span>
                   </button>
                 </>
@@ -1498,7 +1499,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* SPRINT MODE */}
       {mode === 'sprint' && (
-        <section className="studio-card rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
           <SprintScoreboard
             stats={sprintStats}
             onReset={() => {
@@ -1560,7 +1561,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               <button
                 type="button"
                 onClick={checkSprintAnswer}
-                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl bg-amber-600 px-5 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-700"
+                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl bg-amber-700 px-5 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-800"
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>Check Answer</span>
@@ -1597,6 +1598,6 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
       )}
 
       {printOverlay}
-    </div>
+    </main>
   );
 }

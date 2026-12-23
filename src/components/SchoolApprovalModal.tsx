@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { ArrowRight, BookOpenCheck, CheckCircle2, Clock, Printer, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, CheckCircle2, Printer, ShieldCheck, X } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import {
   CURRICULUM_BY_GRADE,
@@ -24,34 +24,21 @@ interface StandardRow {
   title: string;
   standards: string;
   skills: string;
-  path?: string;
-  comingSoon: boolean;
+  path: string;
 }
 
 function getGradeStandardsRows(curriculum: GradeCurriculum): StandardRow[] {
   const rows: StandardRow[] = [];
   for (const unit of curriculum.units) {
-    if (unit.comingSoon) {
+    for (const studio of unit.studios) {
       rows.push({
-        key: `g${curriculum.grade}-${unit.id}`,
+        key: studio.path,
         unitLabel: `Unit ${unit.unitNumber}`,
-        title: unit.title,
-        standards: unit.comingSoonStandards ?? 'TBD',
-        skills: unit.comingSoonSkills ?? unit.summary,
-        comingSoon: true,
+        title: studio.title,
+        standards: studio.standardsFull,
+        skills: studio.skillsSummary,
+        path: studio.path,
       });
-    } else {
-      for (const studio of unit.studios) {
-        rows.push({
-          key: studio.path,
-          unitLabel: `Unit ${unit.unitNumber}`,
-          title: studio.title,
-          standards: studio.standardsFull,
-          skills: studio.skillsSummary,
-          path: studio.path,
-          comingSoon: false,
-        });
-      }
     }
   }
   return rows;
@@ -68,76 +55,68 @@ const PRIVACY_ITEMS = [
 
 function ItSummaryPrintSheet() {
   return (
-    <div id="print-worksheet-root" className="print-only mx-auto bg-white p-5 text-slate-900">
-      <div className="border-b-2 border-slate-900 pb-2">
-        <h1 className="text-lg font-black">Elementary Math — School IT &amp; Privacy Approval Summary</h1>
-        <p className="mt-0.5 text-[11px] font-semibold text-slate-700">
-          Public URL: elementarymath.org (HTTPS / TLS 1.3) · Cost: $0/month · Grades 3–5 CCSS Math
+    <div id="print-worksheet-root" className="print-only mx-auto bg-white p-3 text-slate-900">
+      <div className="border-b-2 border-slate-900 pb-1.5">
+        <h1 className="text-base font-black">Elementary Math — School IT &amp; Privacy Approval Summary</h1>
+        <p className="mt-0.5 text-[10px] font-semibold text-slate-700">
+          Public URL: elementarymath.org (HTTPS / TLS 1.3) · Cost: $0/month · Grades 3–5 CCSS Math · 21 Units / 27 Studios
         </p>
       </div>
 
-      <section className="mt-3">
-        <h2 className="text-xs font-black uppercase tracking-wide text-slate-900">Privacy &amp; Security Architecture</h2>
-        <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-[10px]">
+      <section className="mt-2">
+        <h2 className="text-[11px] font-black uppercase tracking-wide text-slate-900">Privacy &amp; Security Architecture</h2>
+        <div className="mt-1 grid grid-cols-3 gap-1 text-[9px]">
           {PRIVACY_ITEMS.map((item) => (
-            <div key={item.title} className="rounded-lg border border-slate-300 p-1.5">
+            <div key={item.title} className="rounded-md border border-slate-300 px-1.5 py-1">
               <div className="font-extrabold text-slate-900">✓ {item.title}</div>
-              <div className="mt-0.5 text-[9px] leading-snug text-slate-700">{item.detail}</div>
+              <div className="mt-0.5 text-[8px] leading-tight text-slate-700">{item.detail}</div>
             </div>
           ))}
         </div>
-        <p className="mt-1.5 text-[9.5px] font-semibold text-slate-700">
+        <p className="mt-1 text-[8.5px] font-semibold text-slate-700">
           FERPA &amp; COPPA Alignment: Because zero student records or personal data are collected, transmitted, or stored,
           the site operates strictly as a stateless, zero-data instructional manipulative. Automated CI security tests verify
           this policy on every build.
         </p>
       </section>
 
-      <section className="mt-3 space-y-2.5">
-        <h2 className="text-xs font-black uppercase tracking-wide text-slate-900">
-          Grades 3–5 CCSS Curriculum Alignment
+      <section className="mt-2 space-y-1.5">
+        <h2 className="text-[11px] font-black uppercase tracking-wide text-slate-900">
+          Grades 3–5 CCSS Curriculum Alignment (21 Units · 27 Studios)
         </h2>
         {GRADE_LIST.map((grade) => {
-          const activeRows = getGradeStandardsRows(grade).filter((r) => !r.comingSoon);
-          const soonRows = getGradeStandardsRows(grade).filter((r) => r.comingSoon);
+          const rows = getGradeStandardsRows(grade);
           return (
             <div key={grade.grade}>
-              <h3 className="text-[10.5px] font-black text-slate-900">
-                {grade.label} ({activeRows.length} Active Studio{activeRows.length === 1 ? '' : 's'}
-                {soonRows.length > 0 ? ` · ${soonRows.length} Units Coming Soon` : ' · All 7 Units Active'})
+              <h3 className="text-[9.5px] font-black text-slate-900">
+                {grade.label} (All {grade.units.length} Units Active · {rows.length} Studios)
               </h3>
-              <table className="mt-1 w-full border-collapse text-[9px]">
+              <table className="mt-0.5 w-full border-collapse text-[8px] leading-tight">
                 <thead>
                   <tr className="border-b border-slate-400 text-left">
-                    <th className="py-0.5 pr-2 font-black">Unit</th>
-                    <th className="py-0.5 pr-2 font-black">Studio</th>
-                    <th className="py-0.5 pr-2 font-black">CCSS Standards</th>
+                    <th className="py-0.5 pr-1.5 font-black">Unit</th>
+                    <th className="py-0.5 pr-1.5 font-black">Studio</th>
+                    <th className="py-0.5 pr-1.5 font-black">CCSS Standards</th>
                     <th className="py-0.5 font-black">Key Skills</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {activeRows.map((row) => (
+                  {rows.map((row) => (
                     <tr key={row.key} className="border-b border-slate-200">
-                      <td className="py-0.5 pr-2 font-bold whitespace-nowrap">{row.unitLabel}</td>
-                      <td className="py-0.5 pr-2 font-bold">{row.title}</td>
-                      <td className="py-0.5 pr-2 font-mono whitespace-nowrap">{row.standards}</td>
-                      <td className="py-0.5 text-slate-700">{row.skills}</td>
+                      <td className="py-[1.5px] pr-1.5 font-bold whitespace-nowrap">{row.unitLabel}</td>
+                      <td className="py-[1.5px] pr-1.5 font-bold whitespace-nowrap">{row.title}</td>
+                      <td className="py-[1.5px] pr-1.5 font-mono whitespace-nowrap">{row.standards}</td>
+                      <td className="py-[1.5px] text-slate-700">{row.skills}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {soonRows.length > 0 && (
-                <p className="mt-0.5 text-[8.5px] text-slate-600">
-                  <strong>Coming Soon:</strong>{' '}
-                  {soonRows.map((r) => `${r.unitLabel} ${r.title} (${r.standards})`).join(' · ')}
-                </p>
-              )}
             </div>
           );
         })}
       </section>
 
-      <section className="mt-3 border-t border-slate-300 pt-1.5 text-[9px] text-slate-600">
+      <section className="mt-2 border-t border-slate-300 pt-1 text-[8.5px] text-slate-600">
         <strong>Accessibility &amp; Accommodations:</strong> Keyboard navigation, Class Display projector mode (20px scaled
         contrast), built-in on-screen numeric keypad, local browser Read Aloud (Speech Synthesis), and 1-click printable
         practice worksheets with Page-2 Answer Keys.
@@ -308,8 +287,6 @@ export function SchoolApprovalModal({
           {tab === 'standards' && (() => {
             const activeCurriculum = CURRICULUM_BY_GRADE[standardsGrade];
             const rows = getGradeStandardsRows(activeCurriculum);
-            const activeCount = rows.filter((r) => !r.comingSoon).length;
-            const soonCount = rows.filter((r) => r.comingSoon).length;
 
             return (
               <div className="space-y-3">
@@ -344,10 +321,7 @@ export function SchoolApprovalModal({
                   </div>
 
                   <p className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
-                    <strong>
-                      {activeCount} active studio{activeCount === 1 ? '' : 's'}
-                    </strong>
-                    {soonCount > 0 ? ` · ${soonCount} unit${soonCount === 1 ? '' : 's'} coming soon` : ' · all 7 units active'}
+                    <strong>All {activeCurriculum.units.length} units active</strong> · {rows.length} studios
                   </p>
                 </div>
 
@@ -356,11 +330,7 @@ export function SchoolApprovalModal({
                   {rows.map((row) => (
                     <div
                       key={row.key}
-                      className={`rounded-2xl border p-3.5 shadow-2xs ${
-                        row.comingSoon
-                          ? 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)]/60'
-                          : 'border-[var(--border-warm)] bg-white'
-                      }`}
+                      className="rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 shadow-2xs"
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="role-slate rounded-md border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide tabular-nums">
@@ -372,25 +342,18 @@ export function SchoolApprovalModal({
                       </div>
                       <h3 className="mt-1.5 text-sm font-black text-[var(--ink)]">{row.title}</h3>
                       <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)]">{row.skills}</p>
-                      {row.comingSoon || !row.path ? (
-                        <span className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink-soft)]">
-                          <Clock className="h-3 w-3 shrink-0" />
-                          Coming Soon
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playSound('click');
-                            onClose();
-                            onNavigate(row.path!);
-                          }}
-                          className="mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-teal-600/30 bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-900 hover:bg-teal-100"
-                        >
-                          Open Studio
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          onClose();
+                          onNavigate(row.path);
+                        }}
+                        className="mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-teal-600/30 bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-900 hover:bg-teal-100"
+                      >
+                        Open Studio
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -404,16 +367,14 @@ export function SchoolApprovalModal({
                         <th className="px-3 py-2.5">Studio / Unit Topic</th>
                         <th className="px-3 py-2.5">CCSS Codes</th>
                         <th className="px-3 py-2.5">Skills</th>
-                        <th className="px-3 py-2.5 text-right">Status / Open</th>
+                        <th className="px-3 py-2.5 text-right">Open</th>
                       </tr>
                     </thead>
                     <tbody>
                       {rows.map((row) => (
                         <tr
                           key={row.key}
-                          className={`border-t border-[var(--border-warm)]/70 ${
-                            row.comingSoon ? 'bg-[var(--surface-strip)]/35' : 'hover:bg-slate-50/70'
-                          }`}
+                          className="border-t border-[var(--border-warm)]/70 hover:bg-slate-50/70"
                         >
                           <td className="whitespace-nowrap px-3 py-2 font-extrabold text-[var(--ink)] tabular-nums">
                             {row.unitLabel}
@@ -426,25 +387,18 @@ export function SchoolApprovalModal({
                           </td>
                           <td className="px-3 py-2 font-medium text-[var(--ink-muted)]">{row.skills}</td>
                           <td className="px-3 py-2 text-right">
-                            {row.comingSoon || !row.path ? (
-                              <span className="inline-flex whitespace-nowrap items-center gap-1 rounded-full border border-[var(--border-warm)] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[var(--ink-soft)]">
-                                <Clock className="h-3 w-3 shrink-0" />
-                                Coming Soon
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playSound('click');
-                                  onClose();
-                                  onNavigate(row.path!);
-                                }}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-teal-600/30 bg-teal-50 px-2.5 py-1 text-[11px] font-extrabold text-teal-900 hover:bg-teal-100"
-                              >
-                                Go
-                                <ArrowRight className="h-3 w-3" />
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound('click');
+                                onClose();
+                                onNavigate(row.path);
+                              }}
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-teal-600/30 bg-teal-50 px-2.5 py-1 text-[11px] font-extrabold text-teal-900 hover:bg-teal-100"
+                            >
+                              Go
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
                           </td>
                         </tr>
                       ))}

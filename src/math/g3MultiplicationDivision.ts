@@ -663,7 +663,7 @@ export function buildUnknownFactorDemoSteps(
       {
         stepNumber: 3,
         title: 'Skip-count to find the total',
-        narration: `Skip-count by ${prob.factorB} (${prob.factorA} times): ${skipStr}.`,
+        narration: `Skip-count by ${prob.factorA} (${prob.factorB} times): ${skipStr}.`,
         showTriangle: true,
         showMultiplicationBridge: true,
         skipCountStep: prob.skipCounts.length,

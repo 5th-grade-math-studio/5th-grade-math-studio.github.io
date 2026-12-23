@@ -1405,7 +1405,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                         onChange={(e) =>
                           switchAngleSumValues(Number.parseInt(e.target.value, 10), partB, sumContext)
                         }
-                        className="w-full accent-amber-600"
+                        className="w-full accent-indigo-600"
                       />
                     </div>
 

@@ -293,13 +293,21 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   const handleGridSquareToggle = useCallback(
     (squareIdx1Based: number) => {
       playSound('click');
-      // If clicking near current total, allow toggling back by 1; otherwise set total
-      const currentTotal = Math.min(100, tenthsNum * 10 + hundredthsNum);
-      const nextTotal = currentTotal === squareIdx1Based ? squareIdx1Based - 1 : squareIdx1Based;
-      setTenthsNum(Math.floor(nextTotal / 10));
-      setHundredthsNum(nextTotal % 10);
+      const currentGrid =
+        tenthsSum.wholeUnits > 0
+          ? tenthsSum.gridHundredths
+          : Math.min(100, tenthsSum.totalHundredths);
+      const nextGrid = currentGrid === squareIdx1Based ? squareIdx1Based - 1 : squareIdx1Based;
+      const nextTotal = tenthsSum.wholeUnits * 100 + nextGrid;
+      const nextTenths =
+        nextTotal > 189
+          ? Math.min(10, Math.ceil((nextTotal - 99) / 10))
+          : Math.min(9, Math.floor(nextTotal / 10));
+      const nextHundredths = Math.max(0, Math.min(99, nextTotal - nextTenths * 10));
+      setTenthsNum(nextTenths);
+      setHundredthsNum(nextHundredths);
     },
-    [tenthsNum, hundredthsNum, playSound]
+    [tenthsSum.wholeUnits, tenthsSum.gridHundredths, tenthsSum.totalHundredths, playSound]
   );
 
   // Guided handlers
@@ -1840,14 +1848,22 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                     tenthsSquares={Math.floor((guidedDecCmpRes.aScaled % 100) / 10) * 10}
                     hundredthsSquares={guidedDecCmpRes.aScaled % 10}
                     wholeBlocks={Math.floor(guidedDecCmpRes.aScaled / 100)}
-                    label={`${guidedDecCmpRes.aRaw} (${guidedDecCmpRes.aScaled} hundredths)`}
+                    label={
+                      guidedDecSolved
+                        ? `${guidedDecCmpRes.aRaw} (${guidedDecCmpRes.aScaled} hundredths)`
+                        : guidedDecCmpRes.aRaw
+                    }
                     compact
                   />
                   <HundredthsGridSvg
                     tenthsSquares={Math.floor((guidedDecCmpRes.bScaled % 100) / 10) * 10}
                     hundredthsSquares={guidedDecCmpRes.bScaled % 10}
                     wholeBlocks={Math.floor(guidedDecCmpRes.bScaled / 100)}
-                    label={`${guidedDecCmpRes.bRaw} (${guidedDecCmpRes.bScaled} hundredths)`}
+                    label={
+                      guidedDecSolved
+                        ? `${guidedDecCmpRes.bRaw} (${guidedDecCmpRes.bScaled} hundredths)`
+                        : guidedDecCmpRes.bRaw
+                    }
                     compact
                   />
                 </div>

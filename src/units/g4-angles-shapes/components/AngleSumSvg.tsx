@@ -90,8 +90,8 @@ export function AngleSumSvg({
           strokeWidth="1.6"
         />
 
-        {/* Right-angle square marker when total is 90 */}
-        {total === 90 && (
+        {/* Right-angle square marker when total is 90 and not hidden */}
+        {total === 90 && unknown !== 'total' && (
           <polyline
             points={`${cx},${cy - 18} ${cx + 18},${cy - 18} ${cx + 18},${cy}`}
             fill="none"
@@ -203,9 +203,9 @@ export function AngleSumSvg({
 
         {/* Bottom benchmark caption */}
         <text x={175} y={187} textAnchor="middle" fontSize="10" fontWeight="700" fill="#475569">
-          {total === 90
+          {total === 90 && unknown !== 'total'
             ? 'Right Angle Whole (90°)'
-            : total === 180
+            : total === 180 && unknown !== 'total'
               ? 'Straight Line Whole (180°)'
               : 'Combined Adjacent Angles'}
         </text>

@@ -34,13 +34,11 @@ export function TapeDiagramSvg({
   const baseLabel = unknown === 'base' && !revealed ? '?' : String(safeBase);
   const timesLabel = unknown === 'times' && !revealed ? '?×' : `${safeTimes}×`;
   const totalText =
-    unknown === 'total' && !revealed
+    unknown === 'total' && (!revealed || !showTotal)
       ? '?'
-      : !showTotal
-        ? '?'
-        : unitLabel
-          ? `${total} ${unitLabel}`
-          : String(total);
+      : unitLabel
+        ? `${total} ${unitLabel}`
+        : String(total);
 
   // Additive ghost bar widths (proportional to base and times, with readable minimum)
   const ghostBaseW = segW;

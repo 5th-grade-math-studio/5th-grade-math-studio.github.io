@@ -250,4 +250,14 @@ describe('g3MultiplicationDivision math engine', () => {
     const ufOnly = generateG3Unit4SprintProblem('unknown-factor', rng);
     expect(ufOnly.topic).toBe('unknown-factor');
   });
+
+  it('aligns unknown-factor product demo skip-count narration with factorA and skipCounts', () => {
+    const prob = buildUnknownFactorProblem(7, 8, 'product');
+    expect(prob.knownFactor).toBe(7);
+    expect(prob.skipCounts).toEqual([7, 14, 21, 28, 35, 42, 49, 56]);
+
+    const steps = buildUnknownFactorDemoSteps(7, 8, 'product');
+    expect(steps[2].narration).toContain('Skip-count by 7 (8 times)');
+    expect(steps[2].narration).toContain('7, 14, 21, 28, 35, 42, 49, 56');
+  });
 });

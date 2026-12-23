@@ -100,6 +100,23 @@ describe('g4FractionEquivalence math engine', () => {
     expect(benchmarkLabel('half')).toBe('Equal to 1/2');
     expect(getBenchmarkCompareFeedback(3, 8, '<').ok).toBe(true);
     expect(getBenchmarkCompareFeedback(3, 8, '>').ok).toBe(false);
+
+    // Regression: odd denominators must use plain-language halfway phrasing, never "2.5/5"
+    const oddLt = getBenchmarkCompareFeedback(2, 5, '<');
+    expect(oddLt.ok).toBe(true);
+    expect(oddLt.message).toContain('halfway between 2/5 and 3/5');
+    expect(oddLt.message).not.toMatch(/\d+\.5\/\d+/);
+
+    const oddGt = getBenchmarkCompareFeedback(3, 5, '>');
+    expect(oddGt.ok).toBe(true);
+    expect(oddGt.message).toContain('halfway between 2/5 and 3/5');
+    expect(oddGt.message).not.toMatch(/\d+\.5\/\d+/);
+
+    // Regression: singular "1 part" vs plural "parts" in benchmark feedback (1/3 vs 1/2)
+    const onePartLt = getBenchmarkCompareFeedback(1, 3, '<');
+    expect(onePartLt.ok).toBe(true);
+    expect(onePartLt.message).toContain('1 part');
+    expect(onePartLt.message).not.toContain('1 parts');
   });
 
   it('compares fraction pairs accurately and diagnoses larger-denominator trap', () => {
@@ -139,6 +156,17 @@ describe('g4FractionEquivalence math engine', () => {
     );
     expect(numTrap.ok).toBe(false);
     expect(numTrap.kind).toBe('numerator-only-trap');
+
+    // Regression: singular "1 piece" vs plural "pieces" in same-numerator trap (1/4 vs 1/6)
+    const onePieceTrap = getFractionCompareFeedback(
+      { num: 1, den: 4 },
+      { num: 1, den: 6 },
+      '<'
+    );
+    expect(onePieceTrap.ok).toBe(false);
+    expect(onePieceTrap.kind).toBe('larger-den-trap');
+    expect(onePieceTrap.message).toContain('1 piece');
+    expect(onePieceTrap.message).not.toContain('1 pieces');
   });
 
   it('builds 4-step demo sequences for all three tabs', () => {
@@ -152,8 +180,8 @@ describe('g4FractionEquivalence math engine', () => {
 
     const oddBmSteps = buildBenchmarkDemoSteps(1, 3);
     expect(oddBmSteps).toHaveLength(4);
-    expect(oddBmSteps[1].narration).toContain('1.5/3');
-    expect(oddBmSteps[1].narration).not.toContain('2.5/3');
+    expect(oddBmSteps[1].narration).toContain('halfway between 1/3 and 2/3');
+    expect(oddBmSteps[1].narration).not.toMatch(/\d+\.5\/\d+/);
 
     const cmpSteps = buildCompareDemoSteps({ num: 3, den: 4 }, { num: 5, den: 8 });
     expect(cmpSteps).toHaveLength(4);

@@ -416,7 +416,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setGuidedNlSolved(true);
       setGuidedNlFeedback({
         ok: true,
-        message: `Step 2 filled: ${activeGuidedNl.num} jumps of 1/${activeGuidedNl.den} lands at ${activeGuidedNl.num}/${activeGuidedNl.den}.`,
+        message: `Step 2 filled: ${activeGuidedNl.num} ${activeGuidedNl.num === 1 ? 'jump' : 'jumps'} of 1/${activeGuidedNl.den} lands at ${activeGuidedNl.num}/${activeGuidedNl.den}.`,
       });
     }
   }, [guidedStep1Done, guidedNlSolved, activeGuidedNl, playSound]);
@@ -716,7 +716,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       );
     }
     if (tab === 'number-line') {
-      return `${nlModel.num}/${nlModel.den} is ${nlModel.num} jumps of 1/${nlModel.den} from 0${
+      return `${nlModel.num}/${nlModel.den} is ${nlModel.num} ${nlModel.num === 1 ? 'jump' : 'jumps'} of 1/${nlModel.den} from 0${
         nlModel.wholeValue !== null ? `, equal to ${nlModel.wholeValue}` : ''
       }.`;
     }
@@ -779,9 +779,13 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setNumA(3);
     }
     if (nextTab === 'compare') {
+      const nextDenA = denA === 1 ? 4 : denA;
+      const nextDenB = denB === 1 ? 8 : denB;
       setMaxWhole(1);
-      if (denA === 1) setDenA(4);
-      if (denB === 1) setDenB(8);
+      if (denA === 1) setDenA(nextDenA);
+      if (denB === 1) setDenB(nextDenB);
+      setNumA(Math.min(numA, nextDenA));
+      setNumB(Math.min(numB, nextDenB));
     }
     if (mode === 'sprint') {
       setSprintFilter(nextTab);
@@ -1478,7 +1482,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                           Unit-Fraction Meaning
                         </span>
                         <SpeakButton
-                          text={`${nlModel.num}/${nlModel.den} equals ${nlModel.num} jumps of 1/${nlModel.den}.`}
+                          text={`${nlModel.num}/${nlModel.den} equals ${nlModel.num} ${nlModel.num === 1 ? 'jump' : 'jumps'} of 1/${nlModel.den}.`}
                         />
                       </div>
                       <p className="tabular-nums text-base font-black text-[var(--ink)]">

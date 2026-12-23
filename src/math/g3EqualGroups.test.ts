@@ -130,4 +130,20 @@ describe('g3EqualGroups math engine', () => {
     expect(kindsSeen.has('array')).toBe(true);
     expect(kindsSeen.has('story')).toBe(true);
   });
+
+  it('supports asymmetric flip alignment on demo step 4 and invalid input guards', () => {
+    const p = buildEqualGroupsProblem(3, 6, 'apples');
+    const flipped = flipProblem(p);
+    const steps = buildEqualGroupsDemoSteps(p);
+
+    expect(flipped.groups).toBe(6);
+    expect(flipped.size).toBe(3);
+    expect(steps[0].showProduct).toBe(false);
+    expect(steps[1].showProduct).toBe(false);
+    expect(steps[3].showArrayFlip).toBe(true);
+    expect(steps[3].showProduct).toBe(true);
+
+    expect(getEqualGroupsFeedback('  ', 3, 6).kind).toBe('invalid');
+    expect(getEqualGroupsFeedback('-4', 3, 6).kind).toBe('invalid');
+  });
 });

@@ -115,4 +115,33 @@ describe('g3ScaledGraphs engine', () => {
       expect(check.ok).toBe(true);
     }
   });
+
+  it('uses natural pets compare phrasing and pluralizes symbol/step by graphType', () => {
+    const pets = cloneDataset(SCALED_GRAPH_DATASETS[1], 2); // Dogs 7, Birds 2
+    const cmpPets = buildGraphQuestion(pets, 'compare', 0, 3);
+    expect(cmpPets.prompt).toBe('How many more pets are Dogs than Birds?');
+    expect(cmpPets.prompt).not.toContain('pets chose');
+
+    // Singular 1 symbol vs 1 step
+    const oneItemDataset = {
+      ...pets,
+      categories: [
+        { id: 'dogs', label: 'Dogs', iconCount: 1, role: 'amber' as const },
+        { id: 'cats', label: 'Cats', iconCount: 2, role: 'emerald' as const },
+      ],
+    };
+    const readOne = buildGraphQuestion(oneItemDataset, 'read', 0);
+    const picSteps = buildGraphDemoSteps(oneItemDataset, readOne, 'picture');
+    expect(picSteps[1].formulaText).toBe('Dogs = 1 symbol');
+    expect(picSteps[1].narration).toContain('1 symbol');
+
+    const barSteps = buildGraphDemoSteps(oneItemDataset, readOne, 'bar');
+    expect(barSteps[0].formulaText).toContain('1 grid step');
+    expect(barSteps[1].formulaText).toBe('Dogs = 1 step');
+    expect(barSteps[1].narration).toContain('1 step');
+    expect(barSteps[2].narration).toContain('Each step represents');
+
+    const cmpBarSteps = buildGraphDemoSteps(pets, cmpPets, 'bar');
+    expect(cmpBarSteps[1].formulaText).toBe('7 − 2 = 5 more steps');
+  });
 });

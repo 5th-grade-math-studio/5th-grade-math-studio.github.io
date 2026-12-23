@@ -164,6 +164,13 @@ describe('g4FactorsMultiples math engine', () => {
     expect(mSteps.length).toBe(4);
     expect(mSteps[3].focusCommon).toBe(true);
     expect(mSteps[3].narration).toContain('12');
+
+    // Regression: LCM past 100 reports empty common multiples <= 100 and exact LCM > 100
+    expect(getCommonMultiples(11, 12, 100)).toEqual([]);
+    expect(getLcm(11, 12)).toBe(132);
+    const pastHundredSteps = buildMultiplesDemoSteps(11, 12);
+    expect(pastHundredSteps[3].narration).toContain('132');
+    expect(pastHundredSteps[3].narration).toContain('past 100');
   });
 
   it('generates valid sprint problems across all 3 tabs', () => {

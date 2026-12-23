@@ -715,6 +715,11 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     }
     if (mode === 'guided') {
       if (guidedFeedback) return guidedFeedback.message;
+      if (guidedStep1Feedback?.message) {
+        return guidedStep1Done
+          ? `${guidedStep1Feedback.message} Step 2: Enter the final measurement answer.`
+          : guidedStep1Feedback.message;
+      }
       if (!guidedStep1Done) return guidedStep1Target.prompt;
       return `Step 2: Enter the final measurement answer.`;
     }
@@ -734,6 +739,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     sprintProblem.prompt,
     currentDemoStep,
     guidedFeedback,
+    guidedStep1Feedback,
     guidedStep1Done,
     guidedStep1Target.prompt,
     startHour,
@@ -1651,10 +1657,19 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                 <div className="flex justify-center rounded-2xl border border-[var(--border-warm)] bg-white p-4">
                   <VolumeOrMassStage
                     unit={activeVmPreset.unit}
-                    valueA={activeVmPreset.valueA}
+                    valueA={
+                      activeVmPreset.op === 'mul'
+                        ? (activeVmPreset.valueB ?? activeVmPreset.valueA)
+                        : activeVmPreset.valueA
+                    }
                     valueB={
                       activeVmPreset.op === 'add' || activeVmPreset.op === 'sub'
                         ? activeVmPreset.valueB
+                        : undefined
+                    }
+                    labelA={
+                      activeVmPreset.op === 'mul'
+                        ? `Each (${activeVmPreset.valueA} total)`
                         : undefined
                     }
                   />
@@ -1819,10 +1834,19 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
               <div className="flex justify-center rounded-2xl border border-[var(--border-warm)] bg-white p-4">
                 <VolumeOrMassStage
                   unit={activeVmPreset.unit}
-                  valueA={activeVmPreset.valueA}
+                  valueA={
+                    activeVmPreset.op === 'mul'
+                      ? (activeVmPreset.valueB ?? activeVmPreset.valueA)
+                      : activeVmPreset.valueA
+                  }
                   valueB={
                     activeVmPreset.op === 'add' || activeVmPreset.op === 'sub'
                       ? activeVmPreset.valueB
+                      : undefined
+                  }
+                  labelA={
+                    activeVmPreset.op === 'mul'
+                      ? `Each (${activeVmPreset.valueA} total)`
                       : undefined
                   }
                   hideValueLabel={activeVmPreset.op === 'read' && !guidedSolved}
@@ -2088,10 +2112,19 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                 <div className="mb-3 flex justify-center rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <VolumeOrMassStage
                     unit={sprintProblem.unit}
-                    valueA={sprintProblem.valueA}
+                    valueA={
+                      sprintProblem.op === 'mul'
+                        ? (sprintProblem.valueB ?? sprintProblem.valueA)
+                        : sprintProblem.valueA
+                    }
                     valueB={
                       sprintProblem.op === 'add' || sprintProblem.op === 'sub'
                         ? sprintProblem.valueB
+                        : undefined
+                    }
+                    labelA={
+                      sprintProblem.op === 'mul'
+                        ? `Each (${sprintProblem.valueA} total)`
                         : undefined
                     }
                     hideValueLabel={sprintProblem.op === 'read' && !sprintSolved}

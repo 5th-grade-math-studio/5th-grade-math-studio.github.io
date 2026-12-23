@@ -87,11 +87,13 @@ export function buildG3MeasurementTimeWorksheet(): WorksheetSpec {
   const rulerQ = quarterChoices[randInt(0, quarterChoices.length - 1, rng)];
   const rulerItems = ['strip of tape', 'chalk stick', 'bookmark', 'ribbon', 'crayon'];
   const rulerItem = rulerItems[randInt(0, rulerItems.length - 1, rng)];
+  const wholeInches = Math.floor(rulerQ / 4);
+  const remQuarters = rulerQ % 4;
   problems.push({
     id: 3,
     prompt: `Measure the ${rulerItem} shown above the ruler to the nearest quarter inch.`,
     answer: `${formatQuarterInches(rulerQ)} in`,
-    stepsSummary: `Start at 0. Pass ${Math.floor(rulerQ / 4)} whole inches, then count ${rulerQ % 4} quarter-inch marks: ${formatQuarterInches(rulerQ)} in.`,
+    stepsSummary: `Start at 0. Pass ${wholeInches} whole ${wholeInches === 1 ? 'inch' : 'inches'}, then count ${remQuarters} quarter-inch ${remQuarters === 1 ? 'mark' : 'marks'}: ${formatQuarterInches(rulerQ)} in.`,
     visual: {
       kind: 'g3-measurement-time',
       variant: 'ruler',
@@ -166,7 +168,7 @@ export function buildG3MeasurementTimeWorksheet(): WorksheetSpec {
       id: 5,
       prompt: 'How many milliliters (mL) of liquid are in the graduated beaker?',
       answer: `${val} mL`,
-      stepsSummary: `The beaker reaches 1,000 mL at the top, with 4 equal sections of 250 mL. Read the water line at ${val} mL.`,
+      stepsSummary: `The beaker reaches 1,000 mL at the top, with 5 equal intervals of 200 mL (with 50 mL ticks). Read the water line at ${val} mL.`,
       visual: {
         kind: 'g3-measurement-time',
         variant: 'beaker',

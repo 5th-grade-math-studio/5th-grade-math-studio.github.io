@@ -1160,14 +1160,16 @@ function PrintG4FractionOperations({
     label: string,
     y: number
   ) => {
-    const shownWholes = Math.max(0, Math.min(3, wholes));
+    const normalizedWholes = wholes === 0 && num > den ? Math.floor(num / den) : wholes;
+    const normalizedNum = wholes === 0 && num > den ? num % den : num;
+    const shownWholes = Math.max(0, Math.min(3, normalizedWholes));
     const startX = 48;
     const wholeW = 16;
     const wholeGap = 3;
     const fracX = startX + (shownWholes > 0 ? shownWholes * (wholeW + wholeGap) + 3 : 0);
     const fracW = Math.max(76, 224 - fracX);
     const partW = fracW / den;
-    const shaded = Math.max(0, Math.min(den, num));
+    const shaded = Math.max(0, Math.min(den, normalizedNum));
 
     return (
       <g>
@@ -1595,10 +1597,12 @@ function PrintG4AnglesShapes({
             stroke="#64748b"
             strokeWidth="1.2"
           />
-          {Array.from({ length: 19 }, (_, idx) => {
-            const tickDeg = idx * 10;
+          {Array.from({ length: 37 }, (_, idx) => {
+            const tickDeg = idx * 5;
             const tRad = (tickDeg * Math.PI) / 180;
-            const inner = tickDeg % 30 === 0 ? r - 9 : r - 5;
+            const isMajor = tickDeg % 30 === 0;
+            const isTen = tickDeg % 10 === 0;
+            const inner = isMajor ? r - 9 : isTen ? r - 5 : r - 3;
             return (
               <line
                 key={tickDeg}
@@ -1607,7 +1611,7 @@ function PrintG4AnglesShapes({
                 x2={cx + r * Math.cos(tRad)}
                 y2={cy - r * Math.sin(tRad)}
                 stroke="#475569"
-                strokeWidth={tickDeg % 30 === 0 ? '1' : '0.6'}
+                strokeWidth={isMajor ? '1' : isTen ? '0.6' : '0.45'}
               />
             );
           })}

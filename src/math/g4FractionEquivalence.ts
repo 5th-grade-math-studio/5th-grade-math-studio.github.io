@@ -350,7 +350,10 @@ export function getBenchmarkCompareFeedback(
 ): BenchmarkFeedback {
   const actualSymbol = compareToHalf(num, den);
   const classification = classifyBenchmark(num, den);
-  const halfNumLabel = den % 2 === 0 ? `${den / 2}/${den}` : `${Math.floor(den / 2)}.5/${den}`;
+  const halfNumLabel =
+    den % 2 === 0
+      ? `${den / 2}/${den}`
+      : `halfway between ${Math.floor(den / 2)}/${den} and ${Math.ceil(den / 2)}/${den}`;
 
   if (guessSymbol === actualSymbol) {
     if (actualSymbol === '=') {
@@ -366,14 +369,14 @@ export function getBenchmarkCompareFeedback(
         ok: true,
         actualSymbol,
         classification,
-        message: `Correct! ${num}/${den} < 1/2 because half of ${den} parts is ${halfNumLabel}, and ${num} parts is less than half.`,
+        message: `Correct! ${num}/${den} < 1/2 because half of ${den} parts is ${halfNumLabel}, and ${num} ${num === 1 ? 'part' : 'parts'} is less than half.`,
       };
     }
     return {
       ok: true,
       actualSymbol,
       classification,
-      message: `Correct! ${num}/${den} > 1/2 because half of ${den} parts is ${halfNumLabel}, and ${num} parts is more than half.`,
+      message: `Correct! ${num}/${den} > 1/2 because half of ${den} parts is ${halfNumLabel}, and ${num} ${num === 1 ? 'part' : 'parts'} is more than half.`,
     };
   }
 
@@ -474,7 +477,7 @@ export function getFractionCompareFeedback(
         ok: false,
         kind: 'larger-den-trap',
         actualSymbol,
-        message: `Watch out for the denominator trap! Cutting a whole into ${biggerDenFrac.den} pieces makes SMALLER pieces than cutting it into ${smallerDenFrac.den} pieces. Since both have ${a.num} pieces, ${smallerDenFrac.num}/${smallerDenFrac.den} > ${biggerDenFrac.num}/${biggerDenFrac.den}!`,
+        message: `Watch out for the denominator trap! Cutting a whole into ${biggerDenFrac.den} pieces makes SMALLER pieces than cutting it into ${smallerDenFrac.den} pieces. Since both have ${a.num} ${a.num === 1 ? 'piece' : 'pieces'}, ${smallerDenFrac.num}/${smallerDenFrac.den} > ${biggerDenFrac.num}/${biggerDenFrac.den}!`,
       };
     }
     return {
@@ -583,7 +586,7 @@ export function buildBenchmarkDemoSteps(num: number, den: number): Unit2DemoStep
   const halfText =
     den % 2 === 0
       ? `Half of ${den} parts is ${den / 2}/${den}.`
-      : `Half of ${den} parts is ${Math.floor(den / 2)}.5/${den} — check 2 × ${num} = ${2 * num} against ${den}.`;
+      : `Half of ${den} is halfway between ${Math.floor(den / 2)}/${den} and ${Math.ceil(den / 2)}/${den} — check 2 × ${num} = ${2 * num} against ${den}.`;
 
   return [
     {

@@ -13,7 +13,7 @@ export function GraduatedBeakerSvg({
   unit,
   valueA,
   valueB,
-  labelA = 'Beaker A',
+  labelA,
   labelB = 'Beaker B',
   hideValueLabel = false,
 }: GraduatedBeakerSvgProps) {
@@ -168,11 +168,11 @@ export function GraduatedBeakerSvg({
       >
         {hasTwo ? (
           <>
-            {renderSingleBeaker(valueA, 6, labelA)}
+            {renderSingleBeaker(valueA, 6, labelA ?? 'Beaker A')}
             {renderSingleBeaker(valueB, 184, labelB)}
           </>
         ) : (
-          renderSingleBeaker(valueA, 14)
+          renderSingleBeaker(valueA, 14, labelA)
         )}
       </svg>
     </div>
@@ -192,7 +192,7 @@ export function DialScaleSvg({
   unit,
   valueA,
   valueB,
-  labelA = 'Scale A',
+  labelA,
   labelB = 'Scale B',
   hideValueLabel = false,
 }: DialScaleSvgProps) {
@@ -316,11 +316,11 @@ export function DialScaleSvg({
       >
         {hasTwo ? (
           <>
-            {renderDial(valueA, 92, labelA)}
+            {renderDial(valueA, 92, labelA ?? 'Scale A')}
             {renderDial(valueB, 268, labelB)}
           </>
         ) : (
-          renderDial(valueA, 98)
+          renderDial(valueA, 98, labelA)
         )}
       </svg>
     </div>
@@ -331,16 +331,24 @@ interface VolumeOrMassStageProps {
   unit: MeasureUnit;
   valueA: number;
   valueB?: number;
+  labelA?: string;
   hideValueLabel?: boolean;
 }
 
-export function VolumeOrMassStage({ unit, valueA, valueB, hideValueLabel = false }: VolumeOrMassStageProps) {
+export function VolumeOrMassStage({
+  unit,
+  valueA,
+  valueB,
+  labelA,
+  hideValueLabel = false,
+}: VolumeOrMassStageProps) {
   if (unit === 'mL' || unit === 'L') {
     return (
       <GraduatedBeakerSvg
         unit={unit}
         valueA={valueA}
         valueB={valueB}
+        labelA={labelA}
         hideValueLabel={hideValueLabel}
       />
     );
@@ -350,6 +358,7 @@ export function VolumeOrMassStage({ unit, valueA, valueB, hideValueLabel = false
       unit={unit}
       valueA={valueA}
       valueB={valueB}
+      labelA={labelA}
       hideValueLabel={hideValueLabel}
     />
   );

@@ -176,6 +176,11 @@ describe('g4ComparisonMeasurement math engine', () => {
       expect(convSteps).toHaveLength(4);
       expect(convSteps[2].narration).toContain('36');
       expect(convSteps[3].narration).toContain('40');
+
+      // Regression: singular unit label when safeMajor === 1 (never "1 meters")
+      const singularSteps = buildConversionDemoSteps('m-cm', 1, 0);
+      expect(singularSteps[2].narration).toContain('1 m by 100');
+      expect(singularSteps[2].narration).not.toContain('1 meters');
     });
 
     it('generates valid sprint problems across all 3 tabs', () => {

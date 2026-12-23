@@ -104,6 +104,8 @@ interface EqualGroupsVisualProps {
   theme: EqualGroupsTheme;
   highlightedGroups: number;
   showProduct: boolean;
+  hideGroupCount?: boolean;
+  hideGroupSize?: boolean;
   interactive: boolean;
   onGroupClick?: (groupNumber: number) => void;
 }
@@ -113,6 +115,8 @@ function EqualGroupsCards({
   theme,
   highlightedGroups,
   showProduct,
+  hideGroupCount = false,
+  hideGroupSize = false,
   interactive,
   onGroupClick,
 }: EqualGroupsVisualProps) {
@@ -124,7 +128,7 @@ function EqualGroupsCards({
     <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs font-extrabold uppercase tracking-wide text-amber-900">
-          Equal Groups ({problem.groups} {problem.containerLabel})
+          Equal Groups ({hideGroupCount ? '?' : problem.groups} {problem.containerLabel})
         </div>
         {interactive && (
           <span className="text-[11px] font-semibold text-[var(--ink-soft)]">
@@ -147,9 +151,9 @@ function EqualGroupsCards({
               disabled={!interactive}
               onClick={() => onGroupClick?.(groupNum)}
               aria-pressed={interactive ? isHighlighted : undefined}
-              aria-label={`${singular} ${groupNum} with ${problem.size} ${problem.itemLabel}${
-                isHighlighted ? `, total so far ${cumulative}` : ''
-              }`}
+              aria-label={`${singular} ${groupNum}${
+                hideGroupSize ? '' : ` with ${problem.size} ${problem.itemLabel}`
+              }${isHighlighted ? `, total so far ${cumulative}` : ''}`}
               className={`relative flex flex-col items-center rounded-2xl border-2 p-2 text-left transition ${
                 interactive ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-xs' : 'cursor-default'
               } ${
@@ -168,7 +172,7 @@ function EqualGroupsCards({
                   </span>
                 ) : (
                   <span className="rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-600">
-                    {problem.size}
+                    {hideGroupSize ? '?' : problem.size}
                   </span>
                 )}
               </div>
@@ -221,6 +225,9 @@ interface TileArrayVisualProps {
   highlightedRows: number;
   isFlipped: boolean;
   onFlip: () => void;
+  showProduct?: boolean;
+  hideGroupCount?: boolean;
+  hideGroupSize?: boolean;
   interactive: boolean;
   onRowClick?: (rowNumber: number) => void;
 }
@@ -230,6 +237,9 @@ function TileArrayBoard({
   highlightedRows,
   isFlipped,
   onFlip,
+  showProduct = true,
+  hideGroupCount = false,
+  hideGroupSize = false,
   interactive,
   onRowClick,
 }: TileArrayVisualProps) {
@@ -253,7 +263,7 @@ function TileArrayBoard({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-extrabold uppercase tracking-wide text-slate-800">
-            Tile Array ({rows} rows × {cols} cols)
+            Tile Array ({hideGroupCount ? '?' : rows} rows × {hideGroupSize ? '?' : cols} cols)
           </span>
           {isFlipped && (
             <span className="animate-step-pop rounded-full border border-emerald-400 bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-900">
@@ -269,7 +279,9 @@ function TileArrayBoard({
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="tabular-nums">
-            Flip Array ({rows} × {cols} ↔ {cols} × {rows})
+            {hideGroupCount || hideGroupSize
+              ? 'Flip Array'
+              : `Flip Array (${rows} × ${cols} ↔ ${cols} × ${rows})`}
           </span>
         </button>
       </div>
@@ -279,7 +291,9 @@ function TileArrayBoard({
           viewBox={`0 0 ${vbW} ${vbH}`}
           className="h-auto w-full max-w-[440px]"
           role="img"
-          aria-label={`Tile array showing ${rows} rows and ${cols} columns, total ${rows * cols} tiles`}
+          aria-label={`Tile array showing ${hideGroupCount ? 'unknown' : rows} rows and ${
+            hideGroupSize ? 'unknown' : cols
+          } columns${showProduct ? `, total ${rows * cols} tiles` : ''}`}
         >
           {/* Top column bracket */}
           <line
@@ -307,7 +321,7 @@ function TileArrayBoard({
             fontWeight="800"
             fill="#1e293b"
           >
-            {cols} {cols === 1 ? 'column' : 'columns'}
+            {hideGroupSize ? '? columns' : `${cols} ${cols === 1 ? 'column' : 'columns'}`}
           </text>
 
           {/* Left row bracket */}
@@ -338,7 +352,7 @@ function TileArrayBoard({
             fill="#92400e"
             transform={`rotate(-90 18 ${topPad + gridH / 2})`}
           >
-            {rows} rows
+            {hideGroupCount ? '? rows' : `${rows} rows`}
           </text>
 
           {/* Rows & tiles */}
@@ -394,7 +408,9 @@ function TileArrayBoard({
             fontWeight="700"
             fill="#64748b"
           >
-            {rows} × {cols} = {rows * cols}
+            {showProduct
+              ? `${rows} × ${cols} = ${rows * cols}`
+              : `${hideGroupCount ? '?' : rows} × ${hideGroupSize ? '?' : cols} = ?`}
           </text>
         </svg>
       </div>
@@ -465,7 +481,9 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     mode === 'explore'
       ? exploreHighlight
       : mode === 'demo'
-        ? currentDemoStep.highlightedGroups
+        ? currentDemoStep.showArrayFlip
+          ? visualProblem.groups
+          : currentDemoStep.highlightedGroups
         : mode === 'guided'
           ? guidedDone
             ? baseProblem.groups
@@ -689,11 +707,13 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     } else {
       playSound('nudge');
       setSprintFeedback({ kind: 'err', text: fb.message });
-      setSprintStats((prev) => ({
-        ...prev,
-        streak: 0,
-        attempts: prev.attempts + 1,
-      }));
+      if (fb.kind !== 'invalid') {
+        setSprintStats((prev) => ({
+          ...prev,
+          streak: 0,
+          attempts: prev.attempts + 1,
+        }));
+      }
     }
   }, [sprintSolved, sprintInput, sprintProblem, playSound]);
 
@@ -862,7 +882,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
         {mode === 'explore' && (
           <div className="mb-4 grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 lg:grid-cols-3">
             {/* Groups stepper + slider */}
-            <div className="rounded-xl border border-amber-300/80 bg-white p-2.5">
+            <div className="min-w-0 rounded-xl border border-amber-300/80 bg-white p-2.5">
               <div className="mb-1 flex items-center justify-between">
                 <label htmlFor="groups-slider" className="text-xs font-extrabold text-amber-900">
                   Groups / Rows (2–10)
@@ -909,7 +929,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
             </div>
 
             {/* Size stepper + slider */}
-            <div className="rounded-xl border border-slate-300/80 bg-white p-2.5">
+            <div className="min-w-0 rounded-xl border border-slate-300/80 bg-white p-2.5">
               <div className="mb-1 flex items-center justify-between">
                 <label htmlFor="size-slider" className="text-xs font-extrabold text-slate-800">
                   Items per Group (2–10)
@@ -956,7 +976,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
             </div>
 
             {/* Live Equation Card + Theme chips */}
-            <div className="flex flex-col justify-between gap-2 rounded-xl border border-emerald-300/80 bg-emerald-50/70 p-2.5">
+            <div className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-emerald-300/80 bg-emerald-50/70 p-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-1">
                 <span className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-800">
                   Live Equation
@@ -1318,7 +1338,8 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
         <div className="mb-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-black uppercase tracking-wide text-indigo-900">
-              Skip-Count by {visualProblem.size}:
+              Skip-Count by{' '}
+              {mode === 'guided' && !guidedDone && guidedStep <= 2 ? '?' : visualProblem.size}:
             </span>
             <div className="flex flex-wrap items-center gap-1">
               {visualProblem.skipCounts.map((val, idx) => {
@@ -1336,7 +1357,11 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
                       type="button"
                       disabled={mode !== 'explore'}
                       onClick={() => handleGroupClick(stepNum)}
-                      aria-label={`Skip count step ${stepNum}: ${val}`}
+                      aria-label={
+                        showNumber
+                          ? `Skip count step ${stepNum}: ${val}`
+                          : `Skip count step ${stepNum}: hidden`
+                      }
                       className={`min-h-[30px] min-w-[34px] rounded-lg border px-2 py-0.5 text-xs font-black tabular-nums transition ${
                         active
                           ? 'border-indigo-500 bg-indigo-600 text-white shadow-2xs'
@@ -1378,6 +1403,8 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
               theme={visualTheme}
               highlightedGroups={visualHighlight}
               showProduct={visualShowProduct}
+              hideGroupCount={mode === 'guided' && !guidedDone && guidedStep === 1}
+              hideGroupSize={mode === 'guided' && !guidedDone && guidedStep <= 2}
               interactive={mode === 'explore'}
               onGroupClick={handleGroupClick}
             />
@@ -1389,6 +1416,9 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
               highlightedRows={visualHighlight}
               isFlipped={mode === 'sprint' ? sprintFlipped : mode === 'demo' ? currentDemoStep.showArrayFlip : isFlipped}
               onFlip={handleFlip}
+              showProduct={visualShowProduct}
+              hideGroupCount={mode === 'guided' && !guidedDone && guidedStep === 1}
+              hideGroupSize={mode === 'guided' && !guidedDone && guidedStep <= 2}
               interactive={mode === 'explore'}
               onRowClick={handleGroupClick}
             />

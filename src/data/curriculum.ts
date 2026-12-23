@@ -43,9 +43,6 @@ export interface CurriculumUnitDef {
   title: string;
   summary: string;
   badgeCls: string;
-  comingSoon?: boolean;
-  comingSoonStandards?: string;
-  comingSoonSkills?: string;
   studios: StudioCardDef[];
 }
 
@@ -265,7 +262,7 @@ export const GRADE_LIST: GradeCurriculum[] = [
     pillActiveCls: 'border-indigo-600 bg-indigo-600 text-white shadow-xs',
     tagline: 'Factors, fractions, multi-digit ops, measurement, and angles.',
     heroSummary:
-      'Choose any curriculum unit below for Sandbox modeling, Demo walkthroughs, Guided practice, or Sprint fluency. All 7 units are live.',
+      'Choose any curriculum unit below for Sandbox modeling, Demo walkthroughs, Guided practice, or Sprint fluency. All 7 units and 7 studios are live.',
     units: [
       {
         id: 'unit-1',
@@ -676,7 +673,7 @@ export function getRouteMeta(path: string): RouteMeta {
   if (path === '/grade-3') {
     return {
       title: 'Grade 3 Math',
-      subtitle: 'Elementary Math · Amplify-Aligned Visual Studios',
+      subtitle: 'Elementary Math · All 7 Units Active',
       showBack: true,
       backPath: '/',
       grade: 3,
@@ -685,7 +682,7 @@ export function getRouteMeta(path: string): RouteMeta {
   if (path === '/grade-4') {
     return {
       title: 'Grade 4 Math',
-      subtitle: 'Elementary Math · Amplify-Aligned Visual Studios',
+      subtitle: 'Elementary Math · All 7 Units Active',
       showBack: true,
       backPath: '/',
       grade: 4,

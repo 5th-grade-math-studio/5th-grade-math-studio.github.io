@@ -329,8 +329,8 @@ export function solveAddSub(op: FracOp, aNum: number, bNum: number, den: number)
       title: op === 'add' ? `Join ${bNum}/${den}` : `Cross out ${bNum}/${den}`,
       narration:
         op === 'add'
-          ? `Add ${bNum} more pieces of 1/${den}: ${aNum} + ${bNum} = ${resultNum} pieces of 1/${den} (${resultNum}/${den}). Keep denominator ${den} unchanged!`
-          : `Take away ${bNum} pieces of 1/${den} from ${aNum}/${den}: ${aNum} − ${bNum} = ${resultNum} pieces of 1/${den} (${resultNum}/${den}). Keep denominator ${den} unchanged!`,
+          ? `Add ${bNum} more ${bNum === 1 ? 'piece' : 'pieces'} of 1/${den}: ${aNum} + ${bNum} = ${resultNum} ${resultNum === 1 ? 'piece' : 'pieces'} of 1/${den} (${resultNum}/${den}). Keep denominator ${den} unchanged!`
+          : `Take away ${bNum} ${bNum === 1 ? 'piece' : 'pieces'} of 1/${den} from ${aNum}/${den}: ${aNum} − ${bNum} = ${resultNum} ${resultNum === 1 ? 'piece' : 'pieces'} of 1/${den} (${resultNum}/${den}). Keep denominator ${den} unchanged!`,
       showSecondOperand: true,
       showResult: false,
     },
@@ -509,7 +509,7 @@ export function solveMixed(op: FracOp, a: MixedFrac, b: MixedFrac): MixedSolutio
       stepNumber: 1,
       title: 'Compare fraction parts first',
       narration: needsBorrow
-        ? `Look at the fraction parts: ${a.num}/${den} is smaller than ${b.num}/${den}. We cannot subtract ${b.num} pieces from ${a.num} pieces without borrowing!`
+        ? `Look at the fraction parts: ${a.num}/${den} is smaller than ${b.num}/${den}. We cannot subtract ${b.num} ${b.num === 1 ? 'piece' : 'pieces'} from ${a.num} ${a.num === 1 ? 'piece' : 'pieces'} without borrowing!`
         : `Look at the fraction parts: ${a.num}/${den} is at least ${b.num}/${den}, so no borrowing is needed.`,
       showSecondOperand: false,
       showBorrow: false,
@@ -519,7 +519,7 @@ export function solveMixed(op: FracOp, a: MixedFrac, b: MixedFrac): MixedSolutio
       steps.push({
         stepNumber: 2,
         title: `Borrow 1 whole (${den}/${den})`,
-        narration: `Split 1 whole from ${a.whole} into ${den}/${den}. Now ${aLabel} becomes ${formatMixedLike(aAfterBorrow)} (${aAfterBorrow.whole} wholes and ${aAfterBorrow.num}/${den}).`,
+        narration: `Split 1 whole from ${a.whole} into ${den}/${den}. Now ${aLabel} becomes ${formatMixedLike(aAfterBorrow)} (${aAfterBorrow.whole} ${aAfterBorrow.whole === 1 ? 'whole' : 'wholes'} and ${aAfterBorrow.num}/${den}).`,
         showSecondOperand: false,
         showBorrow: true,
         showResult: false,
@@ -609,7 +609,7 @@ export function solveWholeTimes(k: number, num: number, den: number): WholeTimes
     {
       stepNumber: 2,
       title: `Multiply only the numerator`,
-      narration: `Each group has ${num} pieces of size 1/${den}. So ${k} × ${num} = ${totalNum} pieces of 1/${den} = ${totalNum}/${den}. Keep denominator ${den} the same!`,
+      narration: `Each group has ${num} ${num === 1 ? 'piece' : 'pieces'} of size 1/${den}. So ${k} × ${num} = ${totalNum} ${totalNum === 1 ? 'piece' : 'pieces'} of 1/${den} = ${totalNum}/${den}. Keep denominator ${den} the same!`,
       revealedCopies: k,
       showResult: false,
     },

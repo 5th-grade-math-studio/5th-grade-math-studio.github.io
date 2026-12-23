@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ClipboardCheck,
-  Clock,
   Compass,
   Presentation,
   Puzzle,
@@ -35,7 +34,6 @@ export function GradeHubPage({ grade, onNavigate }: GradeHubPageProps) {
   const [approvalOpen, setApprovalOpen] = useState(false);
 
   const curriculum = CURRICULUM_BY_GRADE[grade];
-  const activeUnitCount = curriculum.units.filter((u) => !u.comingSoon).length;
   const activeStudioCount = curriculum.units.reduce((sum, u) => sum + u.studios.length, 0);
 
   const launch = (path: string, mode: StudioMode) => {
@@ -49,10 +47,7 @@ export function GradeHubPage({ grade, onNavigate }: GradeHubPageProps) {
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const statusBadgeText =
-    activeUnitCount === curriculum.units.length
-      ? `Zero Student Data Saved · All ${activeUnitCount} Units Active (${activeStudioCount} Studios)`
-      : `Zero Student Data Saved · ${activeUnitCount} Unit${activeUnitCount === 1 ? '' : 's'} Active (${activeStudioCount} Studio${activeStudioCount === 1 ? '' : 's'})`;
+  const statusBadgeText = `Zero Student Data Saved · All ${curriculum.units.length} Units Active (${activeStudioCount} Studios)`;
 
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-7">
@@ -173,11 +168,7 @@ export function GradeHubPage({ grade, onNavigate }: GradeHubPageProps) {
             key={u.id}
             type="button"
             onClick={() => scrollToUnit(u.id)}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-xs transition sm:min-h-[40px] ${
-              u.comingSoon
-                ? 'border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)]/80 text-[var(--ink-soft)] hover:bg-white hover:text-[var(--ink-muted)]'
-                : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:border-teal-600/40 hover:bg-teal-50'
-            }`}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/40 hover:bg-teal-50 sm:min-h-[40px]"
           >
             <span aria-hidden="true">{u.emoji}</span>
             <span className="tabular-nums">Unit {u.unitNumber}</span>
@@ -202,103 +193,72 @@ export function GradeHubPage({ grade, onNavigate }: GradeHubPageProps) {
                   </span>
                   {unit.title}
                 </h2>
-                {unit.comingSoon && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-warm)] bg-[var(--surface-strip)] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                    <Clock className="h-3 w-3 shrink-0" />
-                    Coming Soon
-                  </span>
-                )}
               </div>
               <p className="mt-0.5 text-xs font-medium text-[var(--ink-soft)] sm:text-sm">{unit.summary}</p>
             </div>
 
-            {unit.comingSoon ? (
-              <div className="rounded-3xl border-2 border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)]/55 p-4 sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {unit.comingSoonStandards && (
-                        <span className="role-slate inline-block whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold">
-                          {unit.comingSoonStandards}
-                        </span>
-                      )}
-                      <span className="text-xs font-extrabold text-[var(--ink-muted)] sm:text-sm">
-                        Planned Visual Manipulatives
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-soft)] sm:text-sm">
-                      {unit.comingSoonSkills ?? unit.summary}
-                    </p>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center self-start rounded-full border border-[var(--border-warm)] bg-white px-3 py-1.5 text-[11px] font-extrabold text-[var(--ink-soft)] sm:self-center">
-                    Coming Soon · Building Next
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className={`grid gap-3.5 ${unit.studios.length === 1 ? '' : 'md:grid-cols-2'}`}>
-                {unit.studios.map((studio) => {
-                  const Icon = studio.icon;
-                  const isSingle = unit.studios.length === 1;
-                  return (
-                    <div
-                      key={studio.path}
-                      className={`studio-card rounded-3xl p-4 transition hover:border-teal-600/40 sm:p-5 ${
-                        isSingle
-                          ? 'flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'
-                          : 'flex flex-col justify-between gap-4'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3.5">
-                        <div
-                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 shadow-xs ${studio.accentBox}`}
-                        >
-                          <Icon className="h-6 w-6" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base font-black leading-snug text-[var(--ink)] sm:text-lg">
-                              {studio.title}
-                            </h3>
-                            <span className="role-slate inline-block whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold">
-                              {studio.standardTag}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
-                            {studio.desc}
-                          </p>
-                        </div>
-                      </div>
-
+            <div className={`grid gap-3.5 ${unit.studios.length === 1 ? '' : 'md:grid-cols-2'}`}>
+              {unit.studios.map((studio) => {
+                const Icon = studio.icon;
+                const isSingle = unit.studios.length === 1;
+                return (
+                  <div
+                    key={studio.path}
+                    className={`studio-card rounded-3xl p-4 transition hover:border-teal-600/40 sm:p-5 ${
+                      isSingle
+                        ? 'flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'
+                        : 'flex flex-col justify-between gap-4'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3.5">
                       <div
-                        className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${isSingle ? 'lg:flex lg:shrink-0 lg:items-center' : ''}`}
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 shadow-xs ${studio.accentBox}`}
                       >
-                        {MODE_BUTTONS.map((m) => {
-                          const ModeIcon = m.icon;
-                          const isPrimary = m.id === studio.primaryMode;
-                          return (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => launch(studio.path, m.id)}
-                              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:min-h-[38px] sm:gap-1 sm:py-1.5 ${
-                                isPrimary
-                                  ? `${studio.primaryBtn} text-white shadow-xs`
-                                  : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink)] hover:bg-slate-200/70'
-                              }`}
-                            >
-                              <ModeIcon className="h-3.5 w-3.5" />
-                              <span>{m.label}</span>
-                              {isPrimary && <ArrowRight className="h-3 w-3" />}
-                            </button>
-                          );
-                        })}
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-black leading-snug text-[var(--ink)] sm:text-lg">
+                            {studio.title}
+                          </h3>
+                          <span className="role-slate inline-block whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold">
+                            {studio.standardTag}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+                          {studio.desc}
+                        </p>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+
+                    <div
+                      className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${isSingle ? 'lg:flex lg:shrink-0 lg:items-center' : ''}`}
+                    >
+                      {MODE_BUTTONS.map((m) => {
+                        const ModeIcon = m.icon;
+                        const isPrimary = m.id === studio.primaryMode;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => launch(studio.path, m.id)}
+                            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:min-h-[38px] sm:gap-1 sm:py-1.5 ${
+                              isPrimary
+                                ? `${studio.primaryBtn} text-white shadow-xs`
+                                : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink)] hover:bg-slate-200/70'
+                            }`}
+                          >
+                            <ModeIcon className="h-3.5 w-3.5" />
+                            <span>{m.label}</span>
+                            {isPrimary && <ArrowRight className="h-3 w-3" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </section>
         ))}
       </div>

@@ -727,7 +727,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       if (tab === 'classify') {
         return (
           guidedQuadFeedback?.message ??
-          `Select every category name that describes this ${currentQuad.name}.`
+          'Select every category name that describes this quadrilateral.'
         );
       }
       if (tab === 'perimeter') {
@@ -1399,10 +1399,10 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                 <div className="min-w-0 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-black text-[var(--ink)] sm:text-lg">
-                      Select ALL names that describe this {currentQuad.name}:
+                      Select ALL names that describe this quadrilateral:
                     </h2>
                     <SpeakButton
-                      text={`Select every category name that describes this ${currentQuad.name}.`}
+                      text="Select every category name that describes this quadrilateral."
                     />
                   </div>
 

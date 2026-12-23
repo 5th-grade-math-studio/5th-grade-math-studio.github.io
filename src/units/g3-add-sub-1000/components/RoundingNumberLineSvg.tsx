@@ -74,7 +74,7 @@ export function RoundingNumberLineSvg({
                 {isBlank ? '·' : ch}
               </div>
               <span className="text-[9px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                {isTarget ? 'Target' : isDecider ? 'Decider' : ''}
+                {isTarget ? 'Target' : isDecider && revealDecider ? 'Decider' : ''}
               </span>
             </div>
           );

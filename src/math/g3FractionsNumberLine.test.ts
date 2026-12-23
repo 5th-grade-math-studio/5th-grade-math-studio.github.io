@@ -175,4 +175,34 @@ describe('g3FractionsNumberLine math engine', () => {
       expect(p.answerLabel.length).toBeGreaterThan(0);
     }
   });
+
+  it('uses singular "1 jump" and plural "N jumps" accurately', () => {
+    const oneStep = buildNumberLineDemoSteps(1, 4, 1);
+    expect(oneStep[1].title).toBe('Make 1 Unit Jump of 1/4');
+    expect(oneStep[2].narration).toContain('1 jump of 1/4');
+    expect(oneStep[2].narration).not.toContain('1 jumps');
+
+    const fbOne = checkNumberLineFractionAttempt(1, 4, '1', '4');
+    expect(fbOne.ok).toBe(true);
+    expect(fbOne.message).toContain('1 jump of 1/4');
+    expect(fbOne.message).not.toContain('1 jumps');
+
+    const fbThree = checkNumberLineFractionAttempt(3, 4, '3', '4');
+    expect(fbThree.ok).toBe(true);
+    expect(fbThree.message).toContain('3 jumps of 1/4');
+  });
+
+  it('pluralizes 1 piece vs N pieces in compareG3Fractions explanations', () => {
+    const sameDen = compareG3Fractions({ num: 3, den: 4 }, { num: 1, den: 4 });
+    expect(sameDen.explanation).toContain('3 pieces > 1 piece');
+    expect(sameDen.explanation).not.toContain('1 pieces');
+
+    const sameNum = compareG3Fractions({ num: 1, den: 3 }, { num: 1, den: 6 });
+    expect(sameNum.explanation).toContain('(1 piece)');
+    expect(sameNum.explanation).not.toContain('1 pieces');
+
+    const sameEqOne = compareG3Fractions({ num: 1, den: 4 }, { num: 1, den: 4 });
+    expect(sameEqOne.explanation).toContain('1 piece');
+    expect(sameEqOne.explanation).not.toContain('1 pieces');
+  });
 });

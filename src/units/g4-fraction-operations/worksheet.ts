@@ -100,7 +100,7 @@ export function buildG4FractionOperationsWorksheet(): WorksheetSpec {
       id: problems.length + 1,
       prompt: `Find the ${item.op === 'add' ? 'sum' : 'difference'}: ${item.aNum}/${item.den} ${opSym} ${item.bNum}/${item.den}`,
       answer: ansText,
-      stepsSummary: `Keep denominator ${item.den}: ${item.aNum} ${opSym} ${item.bNum} = ${sol.resultNum} pieces of 1/${item.den} = ${sol.resultNum}/${item.den}${
+      stepsSummary: `Keep denominator ${item.den}: ${item.aNum} ${opSym} ${item.bNum} = ${sol.resultNum} ${sol.resultNum === 1 ? 'piece' : 'pieces'} of 1/${item.den} = ${sol.resultNum}/${item.den}${
         sol.resultNum >= item.den ? ` = ${sol.formattedLike}` : ''
       }.`,
       visual: {

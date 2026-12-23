@@ -1166,8 +1166,11 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   ))}
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                  Step {tab === 'divide-1d' ? demoStep : currentMulDemo.stepNumber} /{' '}
-                  {tab === 'divide-1d' ? demoMaxStep : mulDemoSteps.length}
+                  {tab === 'divide-1d'
+                    ? demoStep === 0
+                      ? 'Ready'
+                      : `Step ${demoStep} / ${divSolution.steps.length}`
+                    : `Step ${currentMulDemo.stepNumber} / ${mulDemoSteps.length}`}
                 </span>
                 <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
                   Keys: ← →

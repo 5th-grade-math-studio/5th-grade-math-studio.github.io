@@ -322,7 +322,7 @@ export function checkTimeAnswer(
     return {
       ok: false,
       kind: 'misconception',
-      message: `Watch out for the 60-minute clock rule! ${m} minutes is more than 1 hour (60 minutes = 1 hour, not 100). Trade ${carryHours * 60} minutes for +${carryHours} hour and keep ${remMins} minutes.`,
+      message: `Watch out for the 60-minute clock rule! ${m} ${m === 1 ? 'minute' : 'minutes'} is more than 1 hour (60 minutes = 1 hour, not 100). Trade ${carryHours * 60} minutes for +${carryHours} ${carryHours === 1 ? 'hour' : 'hours'} and keep ${remMins} ${remMins === 1 ? 'minute' : 'minutes'}.`,
     };
   }
 
@@ -672,7 +672,9 @@ export function checkQuarterInchAnswer(
     return {
       ok: false,
       kind: 'misconception',
-      message: `Don't forget the whole inches! You passed ${expectedMixed.whole} whole inches before the ${
+      message: `Don't forget the whole inches! You passed ${expectedMixed.whole} whole ${
+        expectedMixed.whole === 1 ? 'inch' : 'inches'
+      } before the ${
         expectedMixed.num === 2 ? '1/2' : `${expectedMixed.num}/4`
       } mark.`,
     };

@@ -529,7 +529,11 @@ export function MultiplicationDivisionStudio({
         playSound('correct');
         setGuidedFeedback({
           kind: 'ok',
-          text: `Nice! ${unknownProblem.completedMultiplication}. Now write the missing quotient for ${unknownProblem.divisionEquation.replace('?', unknownProblem.missing === 'product' ? String(product) : '?')}`,
+          text: `Nice! ${unknownProblem.completedMultiplication}. Now write the missing quotient for ${
+            unknownProblem.missing === 'product'
+              ? `${product} ÷ ${factorA} = ?`
+              : unknownProblem.divisionEquation
+          }`,
         });
         setGuidedStep(3);
         setGuidedInput('');
@@ -1969,8 +1973,8 @@ export function MultiplicationDivisionStudio({
                 divisor={shareGroupDivisor}
                 kind={divKind}
                 themeId={themeId}
-                showQuotient={guidedDone || guidedStep === 3}
-                showArrayPreview={guidedDone || guidedStep === 3}
+                showQuotient={guidedDone}
+                showArrayPreview={guidedDone}
               />
             ) : (
               <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3">

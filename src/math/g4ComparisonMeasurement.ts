@@ -583,7 +583,7 @@ export function buildConversionDemoSteps(
     {
       stepNumber: 3,
       title: `Multiply ${safeMajor} × ${spec.factor} = ${majorConverted} ${spec.toUnit}`,
-      narration: `Multiply the ${safeMajor} ${spec.fromPlural} by ${spec.factor}: ${safeMajor} × ${spec.factor} = ${majorConverted} ${spec.toUnit}.`,
+      narration: `Multiply the ${safeMajor} ${safeMajor === 1 ? spec.fromUnit : spec.fromPlural} by ${spec.factor}: ${safeMajor} × ${spec.factor} = ${majorConverted} ${spec.toUnit}.`,
       revealTable: true,
       revealMajorMultiply: true,
       revealTotal: safeMinor === 0,

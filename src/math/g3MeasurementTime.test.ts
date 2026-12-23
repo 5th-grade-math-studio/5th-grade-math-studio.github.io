@@ -272,4 +272,48 @@ describe('buildG3MeasurementTimeWorksheet', () => {
     }
     expect(varied).toBe(true);
   });
+
+  it('pluralizes 1 whole inch vs N whole inches and describes 1,000 mL beaker intervals accurately', () => {
+    const forgotOneWhole = checkQuarterInchAnswer(7, '', '3', '4', { isRuler: true });
+    expect(forgotOneWhole.ok).toBe(false);
+    expect(forgotOneWhole.message).toContain('1 whole inch ');
+    expect(forgotOneWhole.message).not.toContain('1 whole inches');
+
+    const forgotTwoWhole = checkQuarterInchAnswer(11, '', '3', '4', { isRuler: true });
+    expect(forgotTwoWhole.ok).toBe(false);
+    expect(forgotTwoWhole.message).toContain('2 whole inches');
+
+    // Verify 1,000 mL single-beaker worksheet stepsSummary matches 200 mL / 50 mL scale
+    let sawSingleBeaker = false;
+    for (let i = 0; i < 30; i++) {
+      const ws = buildG3MeasurementTimeWorksheet();
+      const beakerProb = ws.problems.find(
+        (p) =>
+          p.visual.kind === 'g3-measurement-time' &&
+          p.visual.variant === 'beaker' &&
+          p.visual.secondValue === undefined
+      );
+      if (beakerProb) {
+        sawSingleBeaker = true;
+        expect(beakerProb.stepsSummary).toContain('5 equal intervals of 200 mL (with 50 mL ticks)');
+        expect(beakerProb.stepsSummary).not.toContain('4 equal sections of 250 mL');
+      }
+    }
+    expect(sawSingleBeaker).toBe(true);
+  });
+
+  it('pluralizes hour/hours and minute/minutes cleanly in 100-minute trap diagnostics', () => {
+    const trapOneRem = checkTimeAnswer({ hour: 3, minute: 1 }, '2', '61');
+    expect(trapOneRem.ok).toBe(false);
+    expect(trapOneRem.kind).toBe('misconception');
+    expect(trapOneRem.message).toContain('+1 hour and keep 1 minute.');
+    expect(trapOneRem.message).not.toMatch(/\b1 minutes\b/);
+
+    const trapTwoHoursOneMin = checkTimeAnswer({ hour: 4, minute: 1 }, '2', '121');
+    expect(trapTwoHoursOneMin.ok).toBe(false);
+    expect(trapTwoHoursOneMin.kind).toBe('misconception');
+    expect(trapTwoHoursOneMin.message).toContain('+2 hours and keep 1 minute.');
+    expect(trapTwoHoursOneMin.message).not.toMatch(/\+2 hour\b/);
+    expect(trapTwoHoursOneMin.message).not.toMatch(/\b1 minutes\b/);
+  });
 });

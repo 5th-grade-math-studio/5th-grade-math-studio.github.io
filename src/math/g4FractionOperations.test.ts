@@ -48,6 +48,20 @@ describe('g4FractionOperations math engine', () => {
 
     expect(validateAddSubProblem('sub', 2, 5, 6).valid).toBe(false);
     expect(validateAddSubProblem('add', 1, 1, 7).valid).toBe(false);
+
+    // Regression: singular "1 piece" vs plural "pieces" in step narration
+    const oneAddSol = solveAddSub('add', 2, 1, 5);
+    expect(oneAddSol.steps[1].narration).toContain('1 more piece of 1/5');
+    expect(oneAddSol.steps[1].narration).not.toContain('1 more pieces');
+    expect(oneAddSol.steps[1].narration).not.toContain('1 pieces');
+
+    const oneSubSol = solveAddSub('sub', 3, 2, 5);
+    expect(oneSubSol.steps[1].narration).toContain('= 1 piece of 1/5');
+    expect(oneSubSol.steps[1].narration).not.toContain('1 pieces');
+
+    const takeOneSubSol = solveAddSub('sub', 3, 1, 5);
+    expect(takeOneSubSol.steps[1].narration).toContain('Take away 1 piece of 1/5');
+    expect(takeOneSubSol.steps[1].narration).not.toContain('1 pieces');
   });
 
   it('solves mixed-number addition with regrouping and normalizes n1 + n2 === d into whole', () => {
@@ -112,6 +126,21 @@ describe('g4FractionOperations math engine', () => {
         { whole: 2, num: 0, den: 4 }
       ).valid
     ).toBe(false);
+
+    // Regression: singular "1 piece" & "1 whole" vs plural in mixed subtraction borrowing
+    expect(borrowSol.steps[0].narration).toContain('from 1 piece');
+    expect(borrowSol.steps[0].narration).not.toContain('1 pieces');
+    expect(borrowSol.steps[1].narration).toContain('2 wholes and 5/4');
+
+    const borrowToOneWhole = solveMixed(
+      'sub',
+      { whole: 2, num: 1, den: 4 },
+      { whole: 1, num: 3, den: 4 }
+    );
+    expect(borrowToOneWhole.steps[0].narration).toContain('from 1 piece');
+    expect(borrowToOneWhole.steps[0].narration).not.toContain('1 pieces');
+    expect(borrowToOneWhole.steps[1].narration).toContain('1 whole and 5/4');
+    expect(borrowToOneWhole.steps[1].narration).not.toContain('1 wholes');
   });
 
   it('solves whole × fraction (k ∈ 2..6) with repeated addition and mixed conversion', () => {
@@ -127,6 +156,10 @@ describe('g4FractionOperations math engine', () => {
 
     expect(validateWholeTimes(1, 2, 5).valid).toBe(false);
     expect(validateWholeTimes(7, 2, 5).valid).toBe(false);
+
+    const unitMulSol = solveWholeTimes(3, 1, 4);
+    expect(unitMulSol.steps[1].narration).toContain('1 piece of size 1/4');
+    expect(unitMulSol.steps[1].narration).not.toContain('1 pieces');
   });
 
   it('parses mixed fields cleanly', () => {

@@ -313,7 +313,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
       return {
         expected: addSubSol.resultNum,
         prompt: `Keep denominator ${asDen}. What is ${asA} ${asOp === 'add' ? '+' : '−'} ${asB}?`,
-        hintText: `${asA} ${asOp === 'add' ? '+' : '−'} ${asB} = ${addSubSol.resultNum} pieces of 1/${asDen}.`,
+        hintText: `${asA} ${asOp === 'add' ? '+' : '−'} ${asB} = ${addSubSol.resultNum} ${addSubSol.resultNum === 1 ? 'piece' : 'pieces'} of 1/${asDen}.`,
       };
     }
     if (tab === 'mixed') {
@@ -340,7 +340,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
     return {
       expected: wholeTimesSol.totalNum,
       prompt: `Multiply the whole number by the numerator: ${wtK} × ${wtNum} = ?`,
-      hintText: `${wtK} × ${wtNum} = ${wholeTimesSol.totalNum} pieces of 1/${wtDen}.`,
+      hintText: `${wtK} × ${wtNum} = ${wholeTimesSol.totalNum} ${wholeTimesSol.totalNum === 1 ? 'piece' : 'pieces'} of 1/${wtDen}.`,
     };
   }, [tab, addSubSol, asDen, asA, asOp, asB, mxOp, mixedSol, mxDen, mxA, mxB, wholeTimesSol, wtK, wtNum, wtDen]);
 
