@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AppHeader } from './components/AppHeader.tsx';
 import { BookmarkToast } from './components/BookmarkToast.tsx';
 import { NotebookScribblesLayer } from './components/NotebookScribblesLayer.tsx';
+import { StudioErrorBoundary } from './components/StudioErrorBoundary.tsx';
 import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx';
 import { getRouteMeta, type GradeId } from './data/curriculum.ts';
 import { useHashRoute } from './hooks/useHashRoute.ts';
@@ -201,6 +202,7 @@ function MathStudioShell() {
       />
 
       <div className="relative z-10">
+        <StudioErrorBoundary resetKey={path} onGoHome={() => navigate('/')}>
         <Suspense fallback={<StudioLoadingCard />}>
         {path === '/grade-3' ? (
           <GradeHubPage grade={3} onNavigate={navigate} />
@@ -270,6 +272,7 @@ function MathStudioShell() {
           <LaunchPage onNavigate={navigate} onBookmarkGrade={setBookmarkToastGrade} />
         )}
         </Suspense>
+        </StudioErrorBoundary>
       </div>
 
       {bookmarkToastGrade !== null && path === `/grade-${bookmarkToastGrade}` && (
@@ -281,9 +284,11 @@ function MathStudioShell() {
       )}
 
       {keypadOpen && (
-        <Suspense fallback={null}>
-          <OnScreenKeypad />
-        </Suspense>
+        <StudioErrorBoundary resetKey={path} silent>
+          <Suspense fallback={null}>
+            <OnScreenKeypad />
+          </Suspense>
+        </StudioErrorBoundary>
       )}
     </div>
   );

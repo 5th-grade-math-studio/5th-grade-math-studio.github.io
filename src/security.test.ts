@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import indexHtml from '../index.html?raw';
 import viteConfig from '../vite.config.ts?raw';
 import cloudflareHeaders from '../public/_headers?raw';
+import notFoundHtml from '../public/404.html?raw';
 import { buildHash, parseHash } from './hooks/useHashRoute.ts';
 import { resolveConnectSrc, validateApiOrigin } from './services/cspPolicy.ts';
 
@@ -144,6 +145,18 @@ describe('security and privacy guardrails', () => {
     expect(cloudflareHeaders).toContain("connect-src 'none'");
     expect(cloudflareHeaders).toContain("style-src 'self'");
     expect(cloudflareHeaders).not.toContain('unsafe-inline');
+    expect(cloudflareHeaders).toMatch(/^\/\r?\n\s+Cache-Control:\s*no-cache/m);
+    expect(cloudflareHeaders).toMatch(/^\/index\.html\r?\n\s+Cache-Control:\s*no-cache/m);
+    // Prevent Cloudflare CDN from caching transient missing-asset responses under /assets/* for 1 year.
+    expect(cloudflareHeaders).not.toMatch(/\/assets\/\*[\s\S]*immutable/i);
+  });
+
+  it('ships a strict-CSP-compliant public/404.html so missing JS chunks return HTTP 404 instead of SPA HTML', () => {
+    expect(notFoundHtml).toContain('<meta name="referrer" content="no-referrer"');
+    expect(notFoundHtml).toContain('href="/"');
+    expect(notFoundHtml).not.toMatch(/<style\b|\sstyle\s*=/i);
+    expect(notFoundHtml).not.toMatch(/<script\b/i);
+    expect(notFoundHtml).not.toMatch(/https?:\/\//i);
   });
 
   it('hardens URL hash parsing against prototype pollution, oversized hashes, and malformed encodings', () => {
