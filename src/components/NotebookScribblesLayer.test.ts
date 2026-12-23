@@ -1,8 +1,16 @@
+/// <reference types="vite/client" />
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import appSource from '../App.tsx?raw';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
-import { NotebookScribblesLayer } from './NotebookScribblesLayer.tsx';
+import type { GradeId } from '../data/curriculum.ts';
+import {
+  NotebookScribblesLayer,
+  renderScribbleSvg,
+  type ActiveScribble,
+} from './NotebookScribblesLayer.tsx';
+import scribblesLayerSource from './NotebookScribblesLayer.tsx?raw';
 import {
   getScribblePool,
   LEFT_SCRIBBLE_SLOTS,
@@ -14,75 +22,426 @@ import {
   type ScribbleInk,
 } from './notebookScribblesData.ts';
 
+async function readNotebookScribblesCss(): Promise<string> {
+  const fsModuleId: string = 'node:fs';
+  const fs = (await import(/* @vite-ignore */ fsModuleId)) as {
+    readFileSync: (path: URL, encoding: 'utf8') => string;
+  };
+  return fs.readFileSync(new URL('./notebookScribbles.css', import.meta.url), 'utf8');
+}
+
+const mockClassroomOverride = vi.hoisted(() => ({
+  current: null as null | {
+    classDisplay?: boolean;
+    scribblesEnabled?: boolean;
+    keypadOpen?: boolean;
+  },
+}));
+
+vi.mock('../context/ClassroomContext.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../context/ClassroomContext.tsx')>();
+  return {
+    ...actual,
+    useClassroom: () => {
+      if (!mockClassroomOverride.current) {
+        return actual.useClassroom();
+      }
+      return {
+        classDisplay: false,
+        toggleClassDisplay: () => {},
+        soundEnabled: true,
+        toggleSound: () => {},
+        playSound: () => {},
+        readAloudEnabled: false,
+        toggleReadAloud: () => {},
+        setActiveSpeechText: () => {},
+        speakNow: () => {},
+        scribblesEnabled: true,
+        toggleScribbles: () => {},
+        keypadOpen: false,
+        toggleKeypad: () => {},
+        closeKeypad: () => {},
+        registerKeypadHandler: () => {},
+        dispatchKeypadKey: () => {},
+        ...mockClassroomOverride.current,
+      };
+    },
+  };
+});
+
+afterEach(() => {
+  mockClassroomOverride.current = null;
+});
+
 const VALID_INKS = new Set<ScribbleInk>(['graphite', 'amber', 'emerald', 'indigo', 'teal', 'rose']);
-const VALID_DELAYS = new Set<ScribbleDelay>(['d1', 'd2', 'd3', 'd4', 'd5', 'd6']);
+const VALID_DELAYS = new Set<ScribbleDelay>(['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'd10']);
+
+const ORIGINAL_18_IDS = [
+  'g3-equal-groups',
+  'g3-tile-array',
+  'g3-clock',
+  'g3-fraction-line',
+  'g3-ruler',
+  'g3-perimeter-quad',
+  'g4-factor-rainbow',
+  'g4-equiv-bars',
+  'g4-protractor-arc',
+  'g4-symmetry-fold',
+  'g4-tape-bar',
+  'g4-ten-times-hops',
+  'g5-unit-cube',
+  'g5-area-box',
+  'g5-decimal-hops',
+  'g5-coord-axes',
+  'g5-fraction-overlap',
+  'g5-box-division',
+] as const;
+
+function extractPathPoints(d: string): Array<{ x: number; y: number }> {
+  const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+)/g) ?? [];
+  const points: Array<{ x: number; y: number }> = [];
+  let i = 0;
+  let cmd = '';
+  let cx = 0;
+  let cy = 0;
+
+  while (i < tokens.length) {
+    const token = tokens[i];
+    if (/^[a-zA-Z]$/.test(token)) {
+      cmd = token;
+      i++;
+      if (cmd === 'Z' || cmd === 'z') continue;
+    }
+
+    if (cmd === 'M' || cmd === 'L') {
+      const x = Number(tokens[i++]);
+      const y = Number(tokens[i++]);
+      points.push({ x, y });
+      cx = x;
+      cy = y;
+      if (cmd === 'M') cmd = 'L';
+    } else if (cmd === 'l') {
+      const dx = Number(tokens[i++]);
+      const dy = Number(tokens[i++]);
+      cx += dx;
+      cy += dy;
+      points.push({ x: cx, y: cy });
+    } else if (cmd === 'C') {
+      const x1 = Number(tokens[i++]);
+      const y1 = Number(tokens[i++]);
+      const x2 = Number(tokens[i++]);
+      const y2 = Number(tokens[i++]);
+      const x = Number(tokens[i++]);
+      const y = Number(tokens[i++]);
+      points.push({ x: x1, y: y1 }, { x: x2, y: y2 }, { x, y });
+      cx = x;
+      cy = y;
+    } else {
+      throw new Error(`Unexpected SVG path command "${cmd}" in "${d}"`);
+    }
+  }
+
+  return points;
+}
 
 describe('notebookScribblesData', () => {
-  it('defines 18 unique doodles (6 per grade 3, 4, 5) with valid strokes, inks, and delays', () => {
-    expect(NOTEBOOK_SCRIBBLES).toHaveLength(18);
+  it('defines 36 unique doodles (12 per grade 3, 4, 5) with 9 sketches and 3 handwriting notes per grade', () => {
+    expect(NOTEBOOK_SCRIBBLES).toHaveLength(36);
     const ids = NOTEBOOK_SCRIBBLES.map((s) => s.id);
-    expect(new Set(ids).size).toBe(18);
+    expect(new Set(ids).size).toBe(36);
+    expect(getScribblePool(undefined)).toHaveLength(36);
 
-    expect(getScribblePool(3)).toHaveLength(6);
-    expect(getScribblePool(4)).toHaveLength(6);
-    expect(getScribblePool(5)).toHaveLength(6);
-    expect(getScribblePool(undefined)).toHaveLength(18);
+    for (const origId of ORIGINAL_18_IDS) {
+      const found = NOTEBOOK_SCRIBBLES.find((s) => s.id === origId);
+      expect(found).toBeDefined();
+      expect(found?.kind).toBe('sketch');
+    }
+
+    const grades: GradeId[] = [3, 4, 5];
+    for (const grade of grades) {
+      const pool = getScribblePool(grade);
+      expect(pool).toHaveLength(12);
+      expect(pool.filter((s) => s.kind === 'sketch')).toHaveLength(9);
+      expect(pool.filter((s) => s.kind === 'handwriting')).toHaveLength(3);
+    }
+  });
+
+  it('validates viewBox, stroke count, inks, delays, coordinate bounds, dashed subpaths, and spoiler-free content', () => {
+    const originalSet = new Set<string>(ORIGINAL_18_IDS);
+    const spoilerEquationPattern = /\d+\s*[+\-×÷*/]\s*\d+\s*=\s*\d+|=\s*\d+/i;
 
     for (const def of NOTEBOOK_SCRIBBLES) {
       expect(def.viewBox).toBe('0 0 140 110');
       expect(def.label.trim().length).toBeGreaterThan(3);
+      expect(def.label).not.toMatch(/<text\b/i);
+      expect(def.label).not.toMatch(spoilerEquationPattern);
+
       expect(def.strokes.length).toBeGreaterThanOrEqual(3);
-      expect(def.strokes.length).toBeLessThanOrEqual(6);
+      expect(def.strokes.length).toBeLessThanOrEqual(10);
+
       for (const stroke of def.strokes) {
         expect(stroke.d.trim().length).toBeGreaterThan(4);
+        expect(stroke.d).not.toMatch(/<text\b/i);
         expect(VALID_INKS.has(stroke.ink)).toBe(true);
         expect(VALID_DELAYS.has(stroke.delay)).toBe(true);
+
+        const points = extractPathPoints(stroke.d);
+        expect(points.length).toBeGreaterThan(0);
+        for (const pt of points) {
+          expect(Number.isFinite(pt.x)).toBe(true);
+          expect(Number.isFinite(pt.y)).toBe(true);
+          expect(pt.x).toBeGreaterThanOrEqual(0);
+          expect(pt.x).toBeLessThanOrEqual(140);
+          expect(pt.y).toBeGreaterThanOrEqual(0);
+          expect(pt.y).toBeLessThanOrEqual(110);
+        }
+
+        if (stroke.dashed && !originalSet.has(def.id)) {
+          const moveCommands = stroke.d.match(/M/g) ?? [];
+          expect(moveCommands.length).toBeGreaterThanOrEqual(2);
+        }
       }
     }
   });
 
-  it('pickNextScribble respects grade scope, avoids excluded IDs, and falls back gracefully when all are excluded', () => {
-    const g3Pool = getScribblePool(3);
-    const excluded = new Set<string>([g3Pool[0].id, g3Pool[1].id]);
-    for (let i = 0; i < 40; i++) {
-      const picked = pickNextScribble(3, excluded, () => (i % 10) / 10);
-      expect(picked.grade).toBe(3);
-      expect(excluded.has(picked.id)).toBe(false);
+  it('pickNextScribble respects grade scope, excludes active/previous IDs, and falls back cleanly', () => {
+    const grades: GradeId[] = [3, 4, 5];
+    for (const grade of grades) {
+      const pool = getScribblePool(grade);
+      const excluded = new Set<string>([pool[0].id, pool[1].id, pool[pool.length - 1].id]);
+      for (const rngVal of [0, 0.25, 0.5, 0.999999]) {
+        const picked = pickNextScribble(grade, excluded, () => rngVal);
+        expect(picked.grade).toBe(grade);
+        expect(excluded.has(picked.id)).toBe(false);
+      }
+
+      const allExcluded = new Set<string>(pool.map((s) => s.id));
+      expect(pickNextScribble(grade, allExcluded, () => 0).grade).toBe(grade);
+      expect(pickNextScribble(grade, allExcluded, () => 0.999999).grade).toBe(grade);
     }
 
-    const allG4Excluded = new Set<string>(getScribblePool(4).map((s) => s.id));
-    const fallback = pickNextScribble(4, allG4Excluded, () => 0);
-    expect(fallback.grade).toBe(4);
+    const allPool = getScribblePool(undefined);
+    const excludeHalf = new Set<string>(allPool.slice(0, 18).map((s) => s.id));
+    for (const rngVal of [0, 0.5, 0.999999]) {
+      const picked = pickNextScribble(undefined, excludeHalf, () => rngVal);
+      expect(excludeHalf.has(picked.id)).toBe(false);
+    }
+
+    const all36Excluded = new Set<string>(allPool.map((s) => s.id));
+    const fallbackAll = pickNextScribble(undefined, all36Excluded, () => 0.999999);
+    expect(allPool.map((s) => s.id)).toContain(fallbackAll.id);
   });
 
-  it('pickNextSlot stays on the requested side and rotates away from previous slot', () => {
+  it('pickNextSlot stays on the requested side, handles null prevSlot, and rotates away from previous slot', () => {
+    expect(LEFT_SCRIBBLE_SLOTS).toContain(pickNextSlot('left', null, () => 0));
+    expect(LEFT_SCRIBBLE_SLOTS).toContain(pickNextSlot('left', null, () => 0.999999));
+    expect(RIGHT_SCRIBBLE_SLOTS).toContain(pickNextSlot('right', null, () => 0));
+    expect(RIGHT_SCRIBBLE_SLOTS).toContain(pickNextSlot('right', null, () => 0.999999));
+
     for (const prev of LEFT_SCRIBBLE_SLOTS) {
-      const next = pickNextSlot('left', prev, () => 0);
-      expect(LEFT_SCRIBBLE_SLOTS).toContain(next);
-      expect(next).not.toBe(prev);
+      for (const rngVal of [0, 0.999999]) {
+        const next = pickNextSlot('left', prev, () => rngVal);
+        expect(LEFT_SCRIBBLE_SLOTS).toContain(next);
+        expect(next).not.toBe(prev);
+      }
     }
     for (const prev of RIGHT_SCRIBBLE_SLOTS) {
-      const next = pickNextSlot('right', prev, () => 0.99);
-      expect(RIGHT_SCRIBBLE_SLOTS).toContain(next);
-      expect(next).not.toBe(prev);
+      for (const rngVal of [0, 0.999999]) {
+        const next = pickNextSlot('right', prev, () => rngVal);
+        expect(RIGHT_SCRIBBLE_SLOTS).toContain(next);
+        expect(next).not.toBe(prev);
+      }
     }
   });
 });
 
-describe('NotebookScribblesLayer', () => {
-  it('renders decorative non-blocking layer and Quiet/Doodles toggle with zero inline styles', () => {
-    const html = renderToStaticMarkup(
-      createElement(ClassroomProvider, null, createElement(NotebookScribblesLayer, { grade: 5 }))
+describe('NotebookScribblesLayer SSR markup & responsive contracts', () => {
+  it.each<GradeId | undefined>([3, 4, 5, undefined])(
+    'renders compact strip, side-margin layer, and Doodles toggle without inline styles (grade=%s)',
+    (grade) => {
+      const html = renderToStaticMarkup(
+        createElement(ClassroomProvider, null, createElement(NotebookScribblesLayer, { grade }))
+      );
+
+      expect(html).toContain('notebook-scribbles-strip');
+      expect(html).toContain('notebook-scribbles-layer');
+      expect(html).toContain('scribble-slot-compact-l');
+      expect(html).toContain('scribble-slot-compact-r');
+      expect(html).toContain('notebook-scribbles-toggle');
+      expect(html).toContain('no-print');
+      expect(html).toContain('aria-hidden="true"');
+      expect(html).toContain('pointer-events-none');
+      expect(html).toContain('pointer-events-auto');
+      expect(html).toContain('aria-pressed="true"');
+      expect(html).toContain('Doodles');
+      expect(html).not.toMatch(/\sstyle\s*=/i);
+    }
+  );
+
+  it('enforces class-display, reduced-motion, >=1400px side-margin framing, keypad offset, and d7..d10 CSS contracts', async () => {
+    const scribblesCss = await readNotebookScribblesCss();
+    const classDisplayMatch = scribblesCss.match(
+      /html\.class-display\s+\.notebook-scribbles-layer,\s*html\.class-display\s+\.notebook-scribbles-strip,\s*html\.class-display\s+\.notebook-scribbles-toggle\s*\{[^}]*display:\s*none;/
+    );
+    const reducedMotionMatch = scribblesCss.match(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.notebook-scribbles-layer,\s*\.notebook-scribbles-strip,\s*\.notebook-scribbles-toggle\s*\{[^}]*display:\s*none;/
+    );
+    expect(classDisplayMatch).not.toBeNull();
+    expect(reducedMotionMatch).not.toBeNull();
+
+    const mq1400Idx = scribblesCss.search(/@media\s*\(min-width:\s*1400px\)\s*\{/);
+    const mq1536Idx = scribblesCss.search(/@media\s*\(min-width:\s*1536px\)\s*\{/);
+    const classDisplayIdx = classDisplayMatch?.index ?? -1;
+    const reducedMotionIdx = reducedMotionMatch?.index ?? -1;
+    expect(mq1400Idx).toBeGreaterThan(-1);
+    expect(mq1536Idx).toBeGreaterThan(mq1400Idx);
+    expect(classDisplayIdx).toBeGreaterThan(mq1400Idx);
+    expect(classDisplayIdx).toBeGreaterThan(mq1536Idx);
+    expect(reducedMotionIdx).toBeGreaterThan(mq1400Idx);
+    expect(reducedMotionIdx).toBeGreaterThan(mq1536Idx);
+
+    expect(scribblesCss).toContain('calc(50% + ');
+    expect(scribblesCss).toContain('.scribble-item-compact');
+    expect(scribblesCss).toMatch(/\.notebook-scribbles-toggle\.notebook-scribbles-toggle-keypad\s*\{[^}]*bottom:\s*356px;/);
+    expect(scribblesCss).toMatch(
+      /@media\s*\(min-width:\s*1400px\)\s*and\s*\(max-height:\s*600px\)\s*\{\s*\.notebook-scribbles-toggle\.notebook-scribbles-toggle-keypad\s*\{[^}]*left:\s*0\.75rem;[^}]*right:\s*auto;[^}]*bottom:\s*0\.75rem;[^}]*\}[\s\S]*?\.scribble-slot-tr\s*\{[^}]*top:\s*4\.75rem;/
     );
 
-    expect(html).toContain('notebook-scribbles-layer');
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('pointer-events-none');
-    expect(html).toContain('no-print');
-    expect(html).toContain('hidden select-none overflow-hidden sm:block');
-    expect(html).toContain('notebook-scribbles-toggle');
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('Doodles');
-    expect(html).not.toMatch(/\sstyle\s*=/i);
+    const mq1536ShortMatch = scribblesCss.match(
+      /@media\s*\(min-width:\s*1536px\)\s*and\s*\(max-height:\s*600px\)\s*\{\s*\.scribble-item\s*\{[^}]*width:\s*7\.75rem;[^}]*height:\s*6\.1rem;/
+    );
+    expect(mq1536ShortMatch).not.toBeNull();
+    const mq1536ShortIdx = mq1536ShortMatch?.index ?? -1;
+    expect(mq1536ShortIdx).toBeGreaterThan(mq1536Idx);
+    expect(classDisplayIdx).toBeGreaterThan(mq1536ShortIdx);
+    expect(reducedMotionIdx).toBeGreaterThan(mq1536ShortIdx);
+
+    for (const delay of ['d7', 'd8', 'd9', 'd10']) {
+      expect(scribblesCss).toContain(`.scribble-${delay}`);
+    }
+
+    const dashedBlockMatch = scribblesCss.match(/\.scribble-stroke-dashed\s*\{([^}]*)\}/);
+    expect(dashedBlockMatch).not.toBeNull();
+    expect(dashedBlockMatch?.[1]).not.toContain('stroke-dasharray');
   });
+
+  it('wires App.tsx with AppHeader before NotebookScribblesLayer, preserves navigation crash recovery, and removes old 640px animation cutoff', () => {
+    const headerIdx = appSource.indexOf('<AppHeader');
+    const scribblesIdx = appSource.indexOf('<NotebookScribblesLayer');
+    const contentIdx = appSource.indexOf('<div className="relative z-10">');
+    const boundaryIdx = appSource.indexOf('<StudioErrorBoundary', contentIdx);
+
+    expect(headerIdx).toBeGreaterThan(-1);
+    expect(scribblesIdx).toBeGreaterThan(headerIdx);
+    expect(contentIdx).toBeGreaterThan(scribblesIdx);
+    expect(boundaryIdx).toBeGreaterThan(contentIdx);
+
+    for (const symbol of [
+      'StudioErrorBoundary',
+      'retryableLazy',
+      'boundaryResetSeq',
+      'navigateAndReset',
+      'boundaryResetKey',
+    ]) {
+      expect(appSource).toContain(symbol);
+    }
+    expect(appSource).toContain('resetKey={boundaryResetKey}');
+
+    expect(scribblesLayerSource).not.toContain('MIN_SCRIBBLE_WIDTH_PX');
+    expect(scribblesLayerSource).toContain('SIDE_MARGIN_MIN_WIDTH_PX = 1400');
+    expect(scribblesLayerSource).toContain('keypadOpenRef.current = keypadOpen');
+    expect(scribblesLayerSource).toContain('layoutModeRef.current = layoutMode');
+  });
+
+  it('renderScribbleSvg emits pathLength="1", scribble-ink-*, scribble-d*, and scribble-stroke-dashed SVG markup', () => {
+    const dashedDef = NOTEBOOK_SCRIBBLES.find((s) => s.strokes.some((st) => st.dashed));
+    const g5CoordAxes = NOTEBOOK_SCRIBBLES.find((s) => s.id === 'g5-coord-axes');
+    expect(dashedDef).toBeDefined();
+    expect(g5CoordAxes).toBeDefined();
+
+    const activeCompact: ActiveScribble = {
+      instanceId: 1,
+      scribble: dashedDef!,
+      slot: 'tl',
+    };
+    const compactHtml = renderToStaticMarkup(renderScribbleSvg(activeCompact, 'scribble-item-compact'));
+    expect(compactHtml).toContain('viewBox="0 0 140 110"');
+    expect(compactHtml).toContain('class="scribble-item scribble-item-compact"');
+    expect(compactHtml).toContain('pathLength="1"');
+    expect(compactHtml).toContain('scribble-ink-');
+    expect(compactHtml).toContain('scribble-d');
+    expect(compactHtml).toContain('scribble-stroke-dashed');
+    expect(compactHtml).not.toMatch(/\sstyle\s*=/i);
+
+    const activeSide: ActiveScribble = {
+      instanceId: 2,
+      scribble: {
+        ...g5CoordAxes!,
+        strokes: [
+          { d: 'M 20 80 L 120 80', ink: 'graphite', delay: 'd1' },
+          { d: 'M 20 20 L 20 80', ink: 'teal', delay: 'd10', dashed: true },
+        ],
+      },
+      slot: 'tr',
+    };
+    const sideHtml = renderToStaticMarkup(renderScribbleSvg(activeSide, 'scribble-slot-tr'));
+    expect(sideHtml).toContain('class="scribble-item scribble-slot-tr"');
+    expect(sideHtml).toContain('class="scribble-stroke scribble-ink-graphite scribble-d1"');
+    expect(sideHtml).toContain('class="scribble-stroke scribble-ink-teal scribble-d10 scribble-stroke-dashed"');
+    expect(sideHtml.match(/pathLength="1"/g)).toHaveLength(2);
+    expect(sideHtml).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it.each([
+    {
+      name: 'Quiet mode (scribblesEnabled=false)',
+      override: { scribblesEnabled: false, keypadOpen: false },
+      expectedPressed: 'false',
+      expectedLabel: 'Quiet',
+      expectCompactSlots: false,
+      expectKeypadClass: false,
+    },
+    {
+      name: 'Doodles mode with keypad open (keypadOpen=true)',
+      override: { scribblesEnabled: true, keypadOpen: true },
+      expectedPressed: 'true',
+      expectedLabel: 'Doodles',
+      expectCompactSlots: true,
+      expectKeypadClass: true,
+    },
+    {
+      name: 'Quiet mode with keypad open (scribblesEnabled=false, keypadOpen=true)',
+      override: { scribblesEnabled: false, keypadOpen: true },
+      expectedPressed: 'false',
+      expectedLabel: 'Quiet',
+      expectCompactSlots: false,
+      expectKeypadClass: true,
+    },
+  ])(
+    'renders classroom toggle & compact slots accurately for $name',
+    ({ override, expectedPressed, expectedLabel, expectCompactSlots, expectKeypadClass }) => {
+      mockClassroomOverride.current = override;
+      const html = renderToStaticMarkup(createElement(NotebookScribblesLayer, { grade: 4 }));
+
+      expect(html).toContain(`aria-pressed="${expectedPressed}"`);
+      expect(html).toContain(`<span>${expectedLabel}</span>`);
+      expect(html).not.toMatch(/\sstyle\s*=/i);
+
+      if (expectCompactSlots) {
+        expect(html).toContain('scribble-slot-compact-l');
+        expect(html).toContain('scribble-slot-compact-r');
+        expect(html).toContain('justify-between');
+      } else {
+        expect(html).not.toContain('scribble-slot-compact-l');
+        expect(html).not.toContain('scribble-slot-compact-r');
+        expect(html).toContain('justify-end');
+      }
+
+      if (expectKeypadClass) {
+        expect(html).toContain('notebook-scribbles-toggle-keypad');
+      } else {
+        expect(html).not.toContain('notebook-scribbles-toggle-keypad');
+      }
+    }
+  );
 });

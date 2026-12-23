@@ -10,11 +10,13 @@ import {
 } from './notebookScribblesData.ts';
 import './notebookScribbles.css';
 
-interface ActiveScribble {
+export interface ActiveScribble {
   instanceId: number;
   scribble: ScribbleDef;
   slot: ScribbleSlotId;
 }
+
+type ScribbleLayoutMode = 'compact' | 'side-margins';
 
 interface NotebookScribblesLayerProps {
   grade?: GradeId;
@@ -22,20 +24,48 @@ interface NotebookScribblesLayerProps {
 
 const SCRIBBLE_LIFE_MS = 12500;
 const QUIET_PAUSE_MS = 3000;
-const INITIAL_LEFT_DELAY_MS = 1200;
-const INITIAL_RIGHT_DELAY_MS = 7000;
-const MIN_SCRIBBLE_WIDTH_PX = 640;
+const INITIAL_LEFT_DELAY_MS = 900;
+const INITIAL_RIGHT_DELAY_MS = 3800;
+const SIDE_MARGIN_MIN_WIDTH_PX = 1400;
+
+function readLayoutMode(): ScribbleLayoutMode {
+  if (typeof window === 'undefined') {
+    return 'compact';
+  }
+  return window.innerWidth >= SIDE_MARGIN_MIN_WIDTH_PX ? 'side-margins' : 'compact';
+}
 
 function readCanAnimateEnvironment(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return false;
   }
   if (document.visibilityState === 'hidden') return false;
-  if (window.innerWidth < MIN_SCRIBBLE_WIDTH_PX) return false;
   if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return false;
   }
   return true;
+}
+
+export function renderScribbleSvg(active: ActiveScribble, extraClassName: string) {
+  return (
+    <svg
+      key={active.instanceId}
+      viewBox={active.scribble.viewBox}
+      className={`scribble-item ${extraClassName}`}
+      fill="none"
+    >
+      {active.scribble.strokes.map((stroke, idx) => (
+        <path
+          key={idx}
+          pathLength={1}
+          d={stroke.d}
+          className={`scribble-stroke scribble-ink-${stroke.ink} scribble-${stroke.delay}${
+            stroke.dashed ? ' scribble-stroke-dashed' : ''
+          }`}
+        />
+      ))}
+    </svg>
+  );
 }
 
 export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
@@ -43,8 +73,11 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
   const [leftActive, setLeftActive] = useState<ActiveScribble | null>(null);
   const [rightActive, setRightActive] = useState<ActiveScribble | null>(null);
   const [envReady, setEnvReady] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<ScribbleLayoutMode>('compact');
 
   const gradeRef = useRef<GradeId | undefined>(grade);
+  const keypadOpenRef = useRef<boolean>(keypadOpen);
+  const layoutModeRef = useRef<ScribbleLayoutMode>(layoutMode);
   const nextInstanceIdRef = useRef(1);
   const activeIdsRef = useRef<{ left: string | null; right: string | null }>({ left: null, right: null });
   const lastIdsRef = useRef<{ left: string | null; right: string | null }>({ left: null, right: null });
@@ -58,10 +91,19 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
   }, [grade]);
 
   useEffect(() => {
+    keypadOpenRef.current = keypadOpen;
+  }, [keypadOpen]);
+
+  useEffect(() => {
+    layoutModeRef.current = layoutMode;
+  }, [layoutMode]);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
     const updateEnv = () => {
       setEnvReady(readCanAnimateEnvironment());
+      setLayoutMode(readLayoutMode());
     };
 
     updateEnv();
@@ -92,6 +134,13 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
     };
   }, []);
 
+  useEffect(() => {
+    if (keypadOpen && layoutMode === 'side-margins') {
+      lastSlotsRef.current.right = 'tr';
+      setRightActive((prev) => (prev && prev.slot !== 'tr' ? { ...prev, slot: 'tr' } : prev));
+    }
+  }, [keypadOpen, layoutMode]);
+
   const isActive = scribblesEnabled && !classDisplay && envReady;
 
   useEffect(() => {
@@ -119,7 +168,10 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
         if (currentOther) exclude.add(currentOther);
 
         const scribble = pickNextScribble(gradeRef.current, exclude);
-        const slot = pickNextSlot(side, lastSlotsRef.current[side]);
+        const slot =
+          side === 'right' && layoutModeRef.current === 'side-margins' && keypadOpenRef.current
+            ? 'tr'
+            : pickNextSlot(side, lastSlotsRef.current[side]);
         const instanceId = nextInstanceIdRef.current++;
 
         activeIdsRef.current[side] = scribble.id;
@@ -158,58 +210,64 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
   return (
     <>
       <div
-        className="notebook-scribbles-layer no-print pointer-events-none fixed inset-0 z-0 hidden select-none overflow-hidden sm:block"
-        aria-hidden="true"
-      >
-        {items.map((active) => (
-          <svg
-            key={active.instanceId}
-            viewBox={active.scribble.viewBox}
-            className={`scribble-item scribble-slot-${active.slot}`}
-            fill="none"
-          >
-            {active.scribble.strokes.map((stroke, idx) => (
-              <path
-                key={idx}
-                pathLength={1}
-                d={stroke.d}
-                className={`scribble-stroke scribble-ink-${stroke.ink} scribble-${stroke.delay}${
-                  stroke.dashed ? ' scribble-stroke-dashed' : ''
-                }`}
-              />
-            ))}
-          </svg>
-        ))}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => {
-          playSound('click');
-          toggleScribbles();
-        }}
-        aria-pressed={scribblesEnabled}
-        aria-label={
-          scribblesEnabled
-            ? 'Background notebook doodles on — click for quiet paper'
-            : 'Background notebook doodles off — click to turn on'
-        }
-        className={`notebook-scribbles-toggle no-print fixed right-3 z-20 hidden min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-[#fffdf9]/90 px-3 py-1.5 text-[11px] font-bold text-[var(--ink-soft)] opacity-80 shadow-xs backdrop-blur-xs transition hover:border-teal-600/40 hover:text-[var(--ink)] hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:inline-flex ${
-          keypadOpen ? 'bottom-[272px]' : 'bottom-3'
+        className={`notebook-scribbles-strip no-print mx-auto flex w-full max-w-6xl items-center gap-2 px-3 sm:px-5 ${
+          scribblesEnabled ? 'justify-between py-1' : 'justify-end py-0.5'
         }`}
       >
-        {scribblesEnabled ? (
-          <>
-            <Pencil className="h-3.5 w-3.5 shrink-0 text-teal-700" aria-hidden="true" />
-            <span>Doodles</span>
-          </>
-        ) : (
-          <>
-            <PencilOff className="h-3.5 w-3.5 shrink-0 text-[var(--ink-soft)]" aria-hidden="true" />
-            <span>Quiet</span>
-          </>
+        {scribblesEnabled && (
+          <div
+            className="scribble-slot-compact-l pointer-events-none h-[3.15rem] w-[4rem] shrink-0 sm:h-[3.73rem] sm:w-[4.75rem]"
+            aria-hidden="true"
+          >
+            {leftActive ? renderScribbleSvg(leftActive, 'scribble-item-compact') : null}
+          </div>
         )}
-      </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            playSound('click');
+            toggleScribbles();
+          }}
+          aria-pressed={scribblesEnabled}
+          aria-label={
+            scribblesEnabled
+              ? 'Background notebook doodles on — click for quiet paper'
+              : 'Background notebook doodles off — click to turn on'
+          }
+          className={`notebook-scribbles-toggle pointer-events-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-[#fffdf9]/90 px-3 py-1.5 text-[11px] font-bold text-[var(--ink-soft)] opacity-75 shadow-xs backdrop-blur-xs transition hover:border-teal-600/40 hover:text-[var(--ink)] hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:min-h-[34px] ${
+            keypadOpen ? 'notebook-scribbles-toggle-keypad' : ''
+          }`}
+        >
+          {scribblesEnabled ? (
+            <>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-teal-700" aria-hidden="true" />
+              <span>Doodles</span>
+            </>
+          ) : (
+            <>
+              <PencilOff className="h-3.5 w-3.5 shrink-0 text-[var(--ink-soft)]" aria-hidden="true" />
+              <span>Quiet</span>
+            </>
+          )}
+        </button>
+
+        {scribblesEnabled && (
+          <div
+            className="scribble-slot-compact-r pointer-events-none h-[3.15rem] w-[4rem] shrink-0 sm:h-[3.73rem] sm:w-[4.75rem]"
+            aria-hidden="true"
+          >
+            {rightActive ? renderScribbleSvg(rightActive, 'scribble-item-compact') : null}
+          </div>
+        )}
+      </div>
+
+      <div
+        className="notebook-scribbles-layer no-print pointer-events-none fixed inset-0 z-0 select-none overflow-hidden"
+        aria-hidden="true"
+      >
+        {items.map((active) => renderScribbleSvg(active, `scribble-slot-${active.slot}`))}
+      </div>
     </>
   );
 }

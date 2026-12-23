@@ -198,8 +198,6 @@ function MathStudioShell() {
 
   return (
     <div id="app-shell" className={`relative isolate min-h-screen ${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
-      <NotebookScribblesLayer grade={meta.grade} />
-
       <AppHeader
         title={meta.title}
         subtitle={meta.subtitle}
@@ -209,6 +207,8 @@ function MathStudioShell() {
         backLabel={backLabel}
         shareUrl={getShareUrl()}
       />
+
+      <NotebookScribblesLayer grade={meta.grade} />
 
       <div className="relative z-10">
         <StudioErrorBoundary resetKey={boundaryResetKey} onGoHome={() => navigateAndReset('/')}>
