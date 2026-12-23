@@ -10,8 +10,14 @@ import { buildDecimalsPlaceValueWorksheet } from './decimals-place-value/workshe
 import { buildFractionsDivisionWorksheet } from './fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from './fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from './fractions-unlike/worksheet.ts';
+import { buildG3AddSub1000Worksheet } from './g3-add-sub-1000/worksheet.ts';
+import { buildG3AreaMultiplicationWorksheet } from './g3-area-multiplication/worksheet.ts';
 import { buildG3EqualGroupsWorksheet } from './g3-equal-groups/worksheet.ts';
+import { buildG3FractionsNumberLineWorksheet } from './g3-fractions-number-line/worksheet.ts';
+import { buildG3MeasurementTimeWorksheet } from './g3-measurement-time/worksheet.ts';
+import { buildG3MultiplicationDivisionWorksheet } from './g3-multiplication-division/worksheet.ts';
 import { buildG3ScaledGraphsWorksheet } from './g3-scaled-graphs/worksheet.ts';
+import { buildG3ShapesPerimeterWorksheet } from './g3-shapes-perimeter/worksheet.ts';
 import { buildG4AnglesShapesWorksheet } from './g4-angles-shapes/worksheet.ts';
 import { buildG4ComparisonMeasurementWorksheet } from './g4-comparison-measurement/worksheet.ts';
 import { buildG4FactorsMultiplesWorksheet } from './g4-factors-multiples/worksheet.ts';
@@ -44,6 +50,12 @@ const WORKSHEET_BUILDERS: BuilderEntry[] = [
   { name: 'coordinate-plane', expectedKind: 'coordinate-plane', build: buildCoordinatePlaneWorksheet },
   { name: 'g3-equal-groups', expectedKind: 'g3-equal-groups', build: buildG3EqualGroupsWorksheet },
   { name: 'g3-scaled-graphs', expectedKind: 'g3-scaled-graphs', build: buildG3ScaledGraphsWorksheet },
+  { name: 'g3-area-multiplication', expectedKind: 'g3-area-multiplication', build: buildG3AreaMultiplicationWorksheet },
+  { name: 'g3-add-sub-1000', expectedKind: 'g3-add-sub-1000', build: buildG3AddSub1000Worksheet },
+  { name: 'g3-multiplication-division', expectedKind: 'g3-multiplication-division', build: buildG3MultiplicationDivisionWorksheet },
+  { name: 'g3-fractions-number-line', expectedKind: 'g3-fractions-number-line', build: buildG3FractionsNumberLineWorksheet },
+  { name: 'g3-measurement-time', expectedKind: 'g3-measurement-time', build: buildG3MeasurementTimeWorksheet },
+  { name: 'g3-shapes-perimeter', expectedKind: 'g3-shapes-perimeter', build: buildG3ShapesPerimeterWorksheet },
   { name: 'g4-factors-multiples', expectedKind: 'g4-factors-multiples', build: buildG4FactorsMultiplesWorksheet },
   { name: 'g4-fraction-equivalence', expectedKind: 'g4-fraction-equivalence', build: buildG4FractionEquivalenceWorksheet },
   { name: 'g4-fraction-operations', expectedKind: 'g4-fraction-operations', build: buildG4FractionOperationsWorksheet },

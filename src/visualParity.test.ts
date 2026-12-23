@@ -52,12 +52,12 @@ describe('visual parity and cross-mode regression guards', () => {
 
   it('enforces uniform CCSS standard pills and harmonized accessible palette in curriculum registry', () => {
     const standardTags = curriculum.match(/standardTag:\s*'[^']+'/g) ?? [];
-    expect(standardTags).toHaveLength(21);
+    expect(standardTags).toHaveLength(27);
     expect(curriculum).not.toMatch(/\btag:\s*'New'/);
     expect(curriculum).not.toMatch(/\b(?:bg|border|text)-orange-/);
     expect(curriculum).not.toMatch(/\bbg-amber-600\b/);
     const explorePrimary = curriculum.match(/primaryMode:\s*'explore'/g) ?? [];
-    expect(explorePrimary).toHaveLength(21);
+    expect(explorePrimary).toHaveLength(27);
     expect(curriculum).not.toContain("primaryMode: 'guided'");
   });
 

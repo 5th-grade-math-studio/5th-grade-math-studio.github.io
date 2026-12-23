@@ -16,12 +16,42 @@ const ExitTicketPage = lazy(() =>
   import('./pages/ExitTicketPage.tsx').then((m) => ({ default: m.ExitTicketPage }))
 );
 
-// Grade 3 · Unit 1
+// Grade 3 · All 7 Units
 const G3EqualGroupsStudio = lazy(() =>
   import('./units/g3-equal-groups/EqualGroupsStudio.tsx').then((m) => ({ default: m.EqualGroupsStudio }))
 );
 const G3ScaledGraphsStudio = lazy(() =>
   import('./units/g3-scaled-graphs/ScaledGraphsStudio.tsx').then((m) => ({ default: m.ScaledGraphsStudio }))
+);
+const G3AreaMultiplicationStudio = lazy(() =>
+  import('./units/g3-area-multiplication/AreaMultiplicationStudio.tsx').then((m) => ({
+    default: m.AreaMultiplicationStudio,
+  }))
+);
+const G3AddSub1000Studio = lazy(() =>
+  import('./units/g3-add-sub-1000/AddSub1000Studio.tsx').then((m) => ({
+    default: m.AddSub1000Studio,
+  }))
+);
+const G3MultiplicationDivisionStudio = lazy(() =>
+  import('./units/g3-multiplication-division/MultiplicationDivisionStudio.tsx').then((m) => ({
+    default: m.MultiplicationDivisionStudio,
+  }))
+);
+const G3FractionsNumberLineStudio = lazy(() =>
+  import('./units/g3-fractions-number-line/FractionsNumberLineStudio.tsx').then((m) => ({
+    default: m.FractionsNumberLineStudio,
+  }))
+);
+const G3MeasurementTimeStudio = lazy(() =>
+  import('./units/g3-measurement-time/MeasurementTimeStudio.tsx').then((m) => ({
+    default: m.MeasurementTimeStudio,
+  }))
+);
+const G3ShapesPerimeterStudio = lazy(() =>
+  import('./units/g3-shapes-perimeter/ShapesPerimeterStudio.tsx').then((m) => ({
+    default: m.ShapesPerimeterStudio,
+  }))
 );
 
 // Grade 4 · All 7 Units
@@ -155,6 +185,18 @@ function MathStudioShell() {
           <G3EqualGroupsStudio params={params} updateParams={updateParams} />
         ) : path === '/g3/unit-1/scaled-graphs' ? (
           <G3ScaledGraphsStudio params={params} updateParams={updateParams} />
+        ) : path === '/g3/unit-2/area-multiplication' ? (
+          <G3AreaMultiplicationStudio params={params} updateParams={updateParams} />
+        ) : path === '/g3/unit-3/add-sub-1000' ? (
+          <G3AddSub1000Studio params={params} updateParams={updateParams} />
+        ) : path === '/g3/unit-4/multiplication-division' ? (
+          <G3MultiplicationDivisionStudio params={params} updateParams={updateParams} />
+        ) : path === '/g3/unit-5/fractions-number-line' ? (
+          <G3FractionsNumberLineStudio params={params} updateParams={updateParams} />
+        ) : path === '/g3/unit-6/measurement-time' ? (
+          <G3MeasurementTimeStudio params={params} updateParams={updateParams} />
+        ) : path === '/g3/unit-7/shapes-perimeter' ? (
+          <G3ShapesPerimeterStudio params={params} updateParams={updateParams} />
         ) : path === '/g4/unit-1/factors-multiples' ? (
           <G4FactorsMultiplesStudio params={params} updateParams={updateParams} />
         ) : path === '/g4/unit-2/fraction-equivalence' ? (

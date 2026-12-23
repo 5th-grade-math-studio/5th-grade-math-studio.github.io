@@ -177,6 +177,80 @@ export type WorksheetVisual =
       totalAngle?: number;
       shapeId?: string;
       shapeLabel?: string;
+    }
+  | {
+      kind: 'g3-area-multiplication';
+      variant: 'tile-count' | 'distributive-split' | 'l-shape';
+      rows: number;
+      cols: number;
+      splitLeftCols?: number;
+      cutRows?: number;
+      cutCols?: number;
+    }
+  | {
+      kind: 'g3-add-sub-1000';
+      variant: 'round-10' | 'round-100' | 'add' | 'sub';
+      a: number;
+      b?: number;
+      lower?: string;
+      mid?: string;
+      upper?: string;
+    }
+  | {
+      kind: 'g3-multiplication-division';
+      variant: 'fact-triangle' | 'equal-share' | 'equal-group' | 'unknown-factor';
+      factorA: number;
+      factorB: number;
+      product: number;
+      unknown: 'product' | 'factorA' | 'factorB';
+      itemLabel?: string;
+    }
+  | {
+      kind: 'g3-fractions-number-line';
+      variant: 'number-line' | 'equiv-strips' | 'compare';
+      numA: number;
+      denA: number;
+      numB?: number;
+      denB?: number;
+      maxWhole?: 1 | 2 | 3;
+      hidePointLabel?: boolean;
+    }
+  | {
+      kind: 'g3-measurement-time';
+      variant: 'clock' | 'elapsed-line' | 'ruler' | 'line-plot' | 'beaker' | 'scale';
+      hour?: number;
+      minute?: number;
+      endHour?: number;
+      endMinute?: number;
+      elapsedMinutes?: number;
+      quarterInches?: number;
+      linePlotQuarters?: number[];
+      linePlotLabel?: string;
+      measureValue?: number;
+      measureMax?: number;
+      unit?: 'mL' | 'L' | 'g' | 'kg';
+      secondValue?: number;
+    }
+  | {
+      kind: 'g3-shapes-perimeter';
+      variant: 'quad-classify' | 'perimeter' | 'missing-side' | 'same-area-perim';
+      shapeId?:
+        | 'square'
+        | 'rectangle'
+        | 'rhombus'
+        | 'parallelogram'
+        | 'trapezoid'
+        | 'general-quad'
+        | 'triangle'
+        | 'pentagon'
+        | 'hexagon';
+      sides?: number[];
+      missingIndex?: number;
+      knownPerimeter?: number;
+      rows?: number;
+      cols?: number;
+      rowsB?: number;
+      colsB?: number;
     };
 
 export interface WorksheetProblem {
