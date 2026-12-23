@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AppHeader } from './components/AppHeader.tsx';
 import { BookmarkToast } from './components/BookmarkToast.tsx';
 import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx';
@@ -164,8 +164,11 @@ function MathStudioShell() {
     document.title = meta.showBack ? `${meta.title} · Elementary Math` : 'Elementary Math';
   }, [meta.showBack, meta.title]);
 
+  const prevPathRef = useRef(path);
   useEffect(() => {
-    if (bookmarkToastGrade !== null && path !== `/grade-${bookmarkToastGrade}`) {
+    const prevPath = prevPathRef.current;
+    prevPathRef.current = path;
+    if (bookmarkToastGrade !== null && prevPath !== path && path !== `/grade-${bookmarkToastGrade}`) {
       setBookmarkToastGrade(null);
     }
   }, [bookmarkToastGrade, path]);

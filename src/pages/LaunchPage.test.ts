@@ -13,32 +13,66 @@ const EXPECTED_GRADE_LINKS: ReadonlyArray<{ grade: GradeId; label: string; href:
   { grade: 5, label: 'Grade 5', href: '#/grade-5', path: '/grade-5' },
 ];
 
-type AnchorProps = {
+type ElementWithProps = ReactElement<{
   href?: string;
   draggable?: boolean;
+  className?: string;
+  type?: string;
   onClick?: (event: unknown) => void;
   children?: ReactNode;
-};
+}>;
 
-function collectAnchors(node: ReactNode, out: ReactElement<AnchorProps>[] = []): ReactElement<AnchorProps>[] {
+function collectElements(
+  node: ReactNode,
+  tag: string,
+  out: ElementWithProps[] = []
+): ElementWithProps[] {
   if (Array.isArray(node)) {
     for (const child of node) {
-      collectAnchors(child, out);
+      collectElements(child, tag, out);
     }
     return out;
   }
   if (!isValidElement(node)) {
     return out;
   }
-  if (node.type === 'a') {
-    out.push(node as ReactElement<AnchorProps>);
+  if (node.type === tag) {
+    out.push(node as ElementWithProps);
   }
   const props = node.props as { children?: ReactNode };
   if (props && props.children !== undefined) {
-    collectAnchors(props.children, out);
+    collectElements(props.children, tag, out);
   }
   return out;
 }
+
+function getTextContent(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(getTextContent).join('');
+  }
+  if (!isValidElement(node)) {
+    return '';
+  }
+  const props = node.props as { children?: ReactNode };
+  return props && props.children !== undefined ? getTextContent(props.children) : '';
+}
+
+const EXPECTED_HERO_ACTIONS: ReadonlyArray<{ label: string; route?: string }> = [
+  { label: 'For Teachers & School IT' },
+  { label: 'Exit Ticket Builder', route: '/exit-ticket' },
+  { label: 'Word Problem & PDF Studio', route: '/word-problems' },
+];
+
+const EXPECTED_ROLE_CHIPS: ReadonlyArray<{ label: string; roleClass: string }> = [
+  { label: 'Whole', roleClass: 'role-slate' },
+  { label: 'Tenths / Divisor', roleClass: 'role-amber' },
+  { label: 'Hundredths / Answer', roleClass: 'role-emerald' },
+  { label: 'Subtracted / Shrink', roleClass: 'role-rose' },
+  { label: 'Carry / Pattern', roleClass: 'role-indigo' },
+];
 
 describe('LaunchPage hero draggable grade bookmark pills', () => {
   afterEach(() => {
@@ -104,7 +138,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
 
     const { LaunchPage: IsolatedLaunchPage } = await import('./LaunchPage.tsx');
     const tree = IsolatedLaunchPage({ onNavigate, onBookmarkGrade });
-    const anchors = collectAnchors(tree);
+    const anchors = collectElements(tree, 'a');
 
     for (const { grade, href, path } of EXPECTED_GRADE_LINKS) {
       const anchor = anchors.find((el) => el.props.href === href);
@@ -154,6 +188,97 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
         expect(onBookmarkGrade).not.toHaveBeenCalled();
         expect(playSound).not.toHaveBeenCalled();
         expect(onNavigate).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it('renders the privacy badge, Elementary Math heading, intro copy, 3 action buttons, and 5 math role chips with balanced centered layout', () => {
+    const html = renderToStaticMarkup(
+      createElement(ClassroomProvider, null, createElement(LaunchPage, { onNavigate: vi.fn() }))
+    );
+
+    const heroMatch = html.match(/<section\b[^>]*>[\s\S]*?<\/section>/);
+    expect(heroMatch, 'Expected top hero <section>').not.toBeNull();
+    const heroHtml = heroMatch![0];
+
+    expect(heroHtml).toContain('Zero Student Data Saved');
+    expect(heroHtml).toMatch(/<h1\b[^>]*>\s*Elementary Math\s*<\/h1>/);
+    expect(heroHtml).toContain('Pick your grade below to launch interactive visual math studios with');
+    expect(heroHtml).toContain('Sandbox');
+    expect(heroHtml).toContain('Demo');
+    expect(heroHtml).toContain('Guided');
+    expect(heroHtml).toContain('Sprint');
+
+    for (const { label } of EXPECTED_HERO_ACTIONS) {
+      const escapedLabel = label.replace('&', '(?:&amp;|&)');
+      expect(heroHtml).toMatch(new RegExp(`<button\\b[^>]*>[\\s\\S]*?${escapedLabel}[\\s\\S]*?<\\/button>`));
+    }
+
+    for (const { label, roleClass } of EXPECTED_ROLE_CHIPS) {
+      const chipRegex = new RegExp(
+        `<span\\b[^>]*class="[^"]*\\b${roleClass}\\b[^"]*"[^>]*>\\s*${label.replace('/', '\\/')}\\s*<\\/span>`
+      );
+      expect(heroHtml, `Expected role chip "${label}" with class "${roleClass}"`).toMatch(chipRegex);
+    }
+
+    expect(heroHtml).toContain('text-center');
+    expect(heroHtml).toContain('items-center');
+    expect(heroHtml).toContain('justify-center');
+    expect(heroHtml).not.toContain('md:max-w-[19rem]');
+    expect(heroHtml).not.toContain('md:flex-row');
+  });
+
+  it('enforces 44px mobile touch-target classes on all hero bookmark pills and action buttons and preserves CTA actions', async () => {
+    const playSound = vi.fn();
+    const onNavigate = vi.fn();
+    const setApprovalOpen = vi.fn();
+
+    vi.resetModules();
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: <T,>(initialState: T | (() => T)) => [
+          typeof initialState === 'function' ? (initialState as () => T)() : initialState,
+          setApprovalOpen,
+        ],
+      };
+    });
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({ playSound }),
+    }));
+
+    const { LaunchPage: IsolatedLaunchPage } = await import('./LaunchPage.tsx');
+    const tree = IsolatedLaunchPage({ onNavigate });
+    const heroSection = collectElements(tree, 'section')[0];
+    expect(heroSection, 'Expected hero <section> element').toBeDefined();
+
+    const heroAnchors = collectElements(heroSection, 'a');
+    expect(heroAnchors).toHaveLength(EXPECTED_GRADE_LINKS.length);
+    for (const { href } of EXPECTED_GRADE_LINKS) {
+      const anchor = heroAnchors.find((el) => el.props.href === href);
+      expect(anchor, `Expected hero bookmark anchor ${href}`).toBeDefined();
+      expect(anchor!.props.className).toContain('min-h-[44px]');
+    }
+
+    const heroButtons = collectElements(heroSection, 'button');
+    expect(heroButtons).toHaveLength(EXPECTED_HERO_ACTIONS.length);
+    for (const { label, route } of EXPECTED_HERO_ACTIONS) {
+      const btn = heroButtons.find((el) => getTextContent(el).includes(label));
+      expect(btn, `Expected hero action button "${label}"`).toBeDefined();
+      expect(btn!.props.className).toContain('min-h-[44px]');
+      expect(typeof btn!.props.onClick).toBe('function');
+
+      playSound.mockClear();
+      onNavigate.mockClear();
+      setApprovalOpen.mockClear();
+      btn!.props.onClick!({});
+
+      expect(playSound).toHaveBeenCalledWith('click');
+      if (route) {
+        expect(onNavigate).toHaveBeenCalledWith(route);
+      } else {
+        expect(setApprovalOpen).toHaveBeenCalledWith(true);
       }
     }
   });

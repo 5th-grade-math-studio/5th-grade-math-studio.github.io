@@ -38,23 +38,24 @@ export function LaunchPage({ onNavigate, onBookmarkGrade }: LaunchPageProps) {
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-7">
       {/* Hero Banner */}
       <section className="studio-card mb-5 rounded-3xl p-4 sm:mb-6 sm:p-7">
-        <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0 max-w-2xl flex-1">
-            <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:mb-2 sm:px-3 sm:py-1 sm:text-xs">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              Zero Student Data Saved · Grades 3–5
-            </div>
-            <h1 className="text-2xl font-black tracking-tight text-[var(--ink)] sm:text-4xl">
-              Elementary Math
-            </h1>
-            <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2 sm:text-base">
-              Pick your grade below to launch interactive visual math studios with <strong>Sandbox</strong>,{' '}
-              <strong>Demo</strong>, <strong>Guided</strong>, and <strong>Sprint</strong> modes.
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-[var(--ink-soft)] sm:text-xs">
-                Quick teacher bookmarks (drag to bar or click):
-              </span>
+        <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
+          <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:px-3 sm:py-1 sm:text-xs">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            Zero Student Data Saved · Grades 3–5
+          </div>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink)] sm:mt-2.5 sm:text-4xl">
+            Elementary Math
+          </h1>
+          <p className="mt-2 max-w-2xl text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2.5 sm:text-base">
+            Pick your grade below to launch interactive visual math studios with <strong>Sandbox</strong>,{' '}
+            <strong>Demo</strong>, <strong>Guided</strong>, and <strong>Sprint</strong> modes.
+          </p>
+
+          <div className="mt-4 flex w-full flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+            <span className="text-[11px] font-bold text-[var(--ink-soft)] sm:text-xs">
+              Quick teacher bookmarks (drag to bar or click):
+            </span>
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {GRADE_LIST.map((grade) => (
                 <a
                   key={grade.grade}
@@ -62,68 +63,69 @@ export function LaunchPage({ onNavigate, onBookmarkGrade }: LaunchPageProps) {
                   draggable={true}
                   title={`Drag ${grade.label} Math to your bookmarks bar, or click to open & bookmark`}
                   onClick={(e) => handleGradeLinkClick(e, grade.grade, grade.hubPath)}
-                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 sm:min-h-[40px] sm:py-1.5 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
                 >
                   <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{grade.label}</span>
                 </a>
               ))}
             </div>
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  playSound('click');
-                  setApprovalOpen(true);
-                }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100 sm:min-h-[40px] sm:py-1.5"
-              >
-                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
-                For Teachers &amp; School IT
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playSound('click');
-                  onNavigate('/exit-ticket');
-                }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:py-1.5"
-              >
-                <ClipboardCheck className="h-4 w-4 shrink-0" />
-                Exit Ticket Builder
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playSound('click');
-                  onNavigate('/word-problems');
-                }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 sm:min-h-[40px] sm:py-1.5"
-              >
-                <BookOpen className="h-4 w-4 shrink-0 text-indigo-700" />
-                Word Problem &amp; PDF Studio
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-              </button>
-            </div>
           </div>
 
-          <div className="flex min-w-0 flex-wrap gap-1.5 sm:gap-2 md:max-w-[19rem] md:justify-end">
-            {[
-              { label: 'Whole', cls: 'role-slate' },
-              { label: 'Tenths / Divisor', cls: 'role-amber' },
-              { label: 'Hundredths / Answer', cls: 'role-emerald' },
-              { label: 'Subtracted / Shrink', cls: 'role-rose' },
-              { label: 'Carry / Pattern', cls: 'role-indigo' },
-            ].map((chip) => (
-              <span
-                key={chip.label}
-                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold sm:text-[11px] ${chip.cls}`}
-              >
-                {chip.label}
-              </span>
-            ))}
+          <div className="mt-4 grid w-full max-w-3xl grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click');
+                setApprovalOpen(true);
+              }}
+              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100 sm:min-h-[40px] sm:w-auto sm:py-1.5"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
+              For Teachers &amp; School IT
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click');
+                onNavigate('/exit-ticket');
+              }}
+              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:w-auto sm:py-1.5"
+            >
+              <ClipboardCheck className="h-4 w-4 shrink-0" />
+              Exit Ticket Builder
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click');
+                onNavigate('/word-problems');
+              }}
+              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 sm:min-h-[40px] sm:w-auto sm:py-1.5"
+            >
+              <BookOpen className="h-4 w-4 shrink-0 text-indigo-700" />
+              Word Problem &amp; PDF Studio
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </button>
           </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 border-t border-[var(--border-warm)]/80 pt-3.5 sm:mt-5 sm:gap-2 sm:pt-4">
+          {[
+            { label: 'Whole', cls: 'role-slate' },
+            { label: 'Tenths / Divisor', cls: 'role-amber' },
+            { label: 'Hundredths / Answer', cls: 'role-emerald' },
+            { label: 'Subtracted / Shrink', cls: 'role-rose' },
+            { label: 'Carry / Pattern', cls: 'role-indigo' },
+          ].map((chip) => (
+            <span
+              key={chip.label}
+              className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold sm:text-[11px] ${chip.cls}`}
+            >
+              {chip.label}
+            </span>
+          ))}
         </div>
       </section>
 
