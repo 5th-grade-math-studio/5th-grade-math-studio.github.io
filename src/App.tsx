@@ -1,7 +1,8 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppHeader } from './components/AppHeader.tsx';
+import { BookmarkToast } from './components/BookmarkToast.tsx';
 import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx';
-import { getRouteMeta } from './data/curriculum.ts';
+import { getRouteMeta, type GradeId } from './data/curriculum.ts';
 import { useHashRoute } from './hooks/useHashRoute.ts';
 import { LaunchPage } from './pages/LaunchPage.tsx';
 
@@ -154,8 +155,21 @@ function StudioLoadingCard() {
 function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
   const { keypadOpen } = useClassroom();
+  const [bookmarkToastGrade, setBookmarkToastGrade] = useState<GradeId | null>(null);
 
   const meta = getRouteMeta(path);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = meta.showBack ? `${meta.title} · Elementary Math` : 'Elementary Math';
+  }, [meta.showBack, meta.title]);
+
+  useEffect(() => {
+    if (bookmarkToastGrade !== null && path !== `/grade-${bookmarkToastGrade}`) {
+      setBookmarkToastGrade(null);
+    }
+  }, [bookmarkToastGrade, path]);
+
   let backPath = meta.backPath;
   let backLabel =
     meta.backPath === '/' ? 'Back to All Grades' : meta.grade ? `Back to Grade ${meta.grade} Hub` : 'Back';
@@ -246,9 +260,17 @@ function MathStudioShell() {
         ) : path === '/unit-7/coordinate-plane' ? (
           <CoordinatePlaneStudio params={params} updateParams={updateParams} />
         ) : (
-          <LaunchPage onNavigate={navigate} />
+          <LaunchPage onNavigate={navigate} onBookmarkGrade={setBookmarkToastGrade} />
         )}
       </Suspense>
+
+      {bookmarkToastGrade !== null && path === `/grade-${bookmarkToastGrade}` && (
+        <BookmarkToast
+          grade={bookmarkToastGrade}
+          shareUrl={getShareUrl()}
+          onDismiss={() => setBookmarkToastGrade(null)}
+        />
+      )}
 
       {keypadOpen && (
         <Suspense fallback={null}>

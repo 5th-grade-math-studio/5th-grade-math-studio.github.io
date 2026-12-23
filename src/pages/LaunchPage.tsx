@@ -1,7 +1,7 @@
-import { lazy, Suspense, useState } from 'react';
-import { ArrowRight, BookOpen, ClipboardCheck, ShieldCheck } from 'lucide-react';
+import { lazy, Suspense, useState, type MouseEvent } from 'react';
+import { ArrowRight, Bookmark, BookOpen, ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST, type GradeCurriculum } from '../data/curriculum.ts';
+import { GRADE_LIST, type GradeCurriculum, type GradeId } from '../data/curriculum.ts';
 
 const SchoolApprovalModal = lazy(() =>
   import('../components/SchoolApprovalModal.tsx').then((m) => ({ default: m.SchoolApprovalModal }))
@@ -9,6 +9,7 @@ const SchoolApprovalModal = lazy(() =>
 
 interface LaunchPageProps {
   onNavigate: (path: string, params?: Record<string, string>) => void;
+  onBookmarkGrade?: (grade: GradeId) => void;
 }
 
 function getStatusSummary(grade: GradeCurriculum): string {
@@ -16,13 +17,21 @@ function getStatusSummary(grade: GradeCurriculum): string {
   return `All ${grade.units.length} Units Active · ${studioCount} Studios`;
 }
 
-export function LaunchPage({ onNavigate }: LaunchPageProps) {
+export function LaunchPage({ onNavigate, onBookmarkGrade }: LaunchPageProps) {
   const { playSound } = useClassroom();
   const [approvalOpen, setApprovalOpen] = useState(false);
 
   const openGrade = (path: string) => {
     playSound('click');
     onNavigate(path);
+  };
+
+  const handleGradeLinkClick = (e: MouseEvent<HTMLAnchorElement>, grade: GradeId, path: string) => {
+    if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      onBookmarkGrade?.(grade);
+      openGrade(path);
+    }
   };
 
   return (
@@ -40,21 +49,26 @@ export function LaunchPage({ onNavigate }: LaunchPageProps) {
             </h1>
             <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2 sm:text-base">
               Pick your grade below to launch interactive visual math studios with <strong>Sandbox</strong>,{' '}
-              <strong>Demo</strong>, <strong>Guided</strong>, and <strong>Sprint</strong> modes. Teachers can
-              bookmark direct grade links:{' '}
-              <code className="rounded bg-[var(--surface-strip)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
-                #/grade-3
-              </code>
-              ,{' '}
-              <code className="rounded bg-[var(--surface-strip)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
-                #/grade-4
-              </code>
-              , or{' '}
-              <code className="rounded bg-[var(--surface-strip)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
-                #/grade-5
-              </code>
-              .
+              <strong>Demo</strong>, <strong>Guided</strong>, and <strong>Sprint</strong> modes.
             </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-[var(--ink-soft)] sm:text-xs">
+                Quick teacher bookmarks (drag to bar or click):
+              </span>
+              {GRADE_LIST.map((grade) => (
+                <a
+                  key={grade.grade}
+                  href={`#${grade.hubPath}`}
+                  draggable={true}
+                  title={`Drag ${grade.label} Math to your bookmarks bar, or click to open & bookmark`}
+                  onClick={(e) => handleGradeLinkClick(e, grade.grade, grade.hubPath)}
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
+                >
+                  <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{grade.label}</span>
+                </a>
+              ))}
+            </div>
             <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
