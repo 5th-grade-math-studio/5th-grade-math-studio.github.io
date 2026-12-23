@@ -48,10 +48,13 @@ const PRIVACY_ITEMS = [
   { title: 'Zero Accounts or PII', detail: 'No logins, student names, emails, profiles, rosters, or persistent identifiers.' },
   { title: 'Zero Client Storage', detail: 'Never writes to localStorage, sessionStorage, IndexedDB, Cache API, or cookies.' },
   { title: 'Zero Analytics or Trackers', detail: 'No third-party beacons, ad scripts, telemetry, or error-reporting SDKs.' },
-  { title: 'Zero External Network Calls', detail: 'All fonts, icons, SVGs, Web Audio chimes, and Speech Synthesis run locally in-browser.' },
-  { title: 'Strict Content Security Policy', detail: "Production builds enforce connect-src 'none', script-src 'self', style-src 'self', frame-ancestors 'none', object-src 'none', form-action 'none', and SHA-384 Subresource Integrity." },
+  { title: 'Zero Third-Party Assets', detail: 'All fonts, icons, SVGs, Web Audio chimes, and Speech Synthesis run locally in-browser with zero external CDNs.' },
+  { title: 'Strict Content Security Policy', detail: "Production builds enforce script-src 'self', style-src 'self', frame-ancestors 'none', object-src 'none', form-action 'none', SHA-384 Subresource Integrity, and connect-src 'none' by default (or a single validated first-party HTTPS origin when optional story/PDF services are enabled)." },
   { title: 'HTTPS & Transport Security', detail: 'Served over TLS 1.3 with forced HTTPS redirect, 1-year HSTS (preload), no-referrer, X-Frame-Options: DENY, X-Content-Type-Options: nosniff, and locked-down Permissions-Policy.' },
 ];
+
+const OPTIONAL_SERVICE_DISCLOSURE =
+  'When enabled at build time via a single validated first-party HTTPS Cloud Run endpoint, the optional "Remix this story", "Word Problem & PDF Studio", and "Download PDF" tools send only structured math parameters (grade, CCSS standard, numbers, operation summary) and theme/reading-level chips using credentials: omit. Zero student PII, zero logins, zero cookies, zero client storage, and zero database or request-body persistence. When unconfigured, connect-src \'none\' is enforced and all built-in stories and browser printing work 100% offline.';
 
 function ItSummaryPrintSheet() {
   return (
@@ -77,6 +80,9 @@ function ItSummaryPrintSheet() {
           FERPA &amp; COPPA Alignment: Because zero student records or personal data are collected, transmitted, or stored,
           the site operates strictly as a stateless, zero-data instructional manipulative. Automated CI security tests verify
           this policy on every build.
+        </p>
+        <p className="mt-1 text-[8.5px] text-slate-700">
+          <strong>Optional Stateless Story &amp; PDF Service:</strong> {OPTIONAL_SERVICE_DISCLOSURE}
         </p>
       </section>
 
@@ -255,8 +261,8 @@ export function SchoolApprovalModal({
             <div className="space-y-4">
               <p className="text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
                 <strong>Elementary Math</strong> (<span className="font-bold text-teal-800">elementarymath.org</span>) is
-                designed specifically for strict school networks and district privacy reviews. Everything runs 100%
-                client-side with no backend database, no accounts, and no outbound network calls.
+                designed specifically for strict school networks and district privacy reviews. Core math studios, Speech
+                Synthesis, and Web Audio run 100% client-side with zero student PII, zero logins, and zero client storage.
               </p>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -274,6 +280,11 @@ export function SchoolApprovalModal({
                     </p>
                   </div>
                 ))}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs leading-relaxed text-slate-800 sm:text-sm">
+                <div className="font-black text-slate-900">Optional Stateless Story &amp; PDF Service</div>
+                <p className="mt-1 font-medium text-[var(--ink-muted)]">{OPTIONAL_SERVICE_DISCLOSURE}</p>
               </div>
 
               <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3.5 text-xs font-semibold leading-relaxed text-teal-950 sm:text-sm">

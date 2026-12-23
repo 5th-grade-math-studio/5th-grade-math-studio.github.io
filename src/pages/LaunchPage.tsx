@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { ArrowRight, ClipboardCheck, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import { GRADE_LIST, type GradeCurriculum } from '../data/curriculum.ts';
 
@@ -77,6 +77,18 @@ export function LaunchPage({ onNavigate }: LaunchPageProps) {
               >
                 <ClipboardCheck className="h-4 w-4 shrink-0" />
                 Exit Ticket Builder
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  onNavigate('/word-problems');
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 sm:min-h-[40px] sm:py-1.5"
+              >
+                <BookOpen className="h-4 w-4 shrink-0 text-indigo-700" />
+                Word Problem &amp; PDF Studio
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>

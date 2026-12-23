@@ -27,17 +27,32 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_ENFORCE_HTTPS: 'true'
       - name: Verify production CSP, SRI, and security.txt in dist
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
           grep -q "Content-Security-Policy" dist/index.html
-          grep -q "connect-src 'none'" dist/index.html
           grep -q "style-src 'self'" dist/index.html
           ! grep -q "unsafe-inline" dist/index.html
           grep -q "upgrade-insecure-requests" dist/index.html
           grep -q 'integrity="sha384-' dist/index.html
           test -f dist/.well-known/security.txt
           test -f dist/_headers
+          grep -q "style-src 'self'" dist/_headers
+          ! grep -q "unsafe-inline" dist/_headers
+          TRIMMED_URL="$(printf '%s' "${VITE_API_BASE_URL:-}" | xargs)"
+          if [ -z "${TRIMMED_URL}" ]; then
+            grep -q "connect-src 'none'" dist/index.html
+            grep -q "connect-src 'none'" dist/_headers
+          else
+            EXPECTED_ORIGIN=$(node -e "const u = new URL(process.env.VITE_API_BASE_URL.trim()); if (u.protocol !== 'https:' || !u.hostname || u.hostname.includes('*') || u.username || u.password) process.exit(1); process.stdout.write(u.origin);")
+            grep -qF "connect-src 'self' ${EXPECTED_ORIGIN}" dist/index.html
+            grep -qF "connect-src 'self' ${EXPECTED_ORIGIN}" dist/_headers
+            ! grep -E "connect-src[^;]*\*" dist/index.html
+            ! grep -E "connect-src[^;]*\*" dist/_headers
+          fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist

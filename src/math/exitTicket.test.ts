@@ -398,6 +398,30 @@ describe('exitTicket engine', () => {
     expect(checkedOneInchCount).toBe(true);
   });
 
+  it('supports count = 6 deterministically across all 24 topics while keeping parseExitTicketCount at 3 | 4 | 5', () => {
+    for (const meta of EXIT_TICKET_TOPICS) {
+      const a = generateExitTicket(meta.id, 6, 202605);
+      const b = generateExitTicket(meta.id, 6, 202605);
+      expect(a).toHaveLength(6);
+      expect(a.map((q) => q.prompt)).toEqual(b.map((q) => q.prompt));
+      for (const q of a) {
+        expect(q.prompt.length).toBeGreaterThan(10);
+        expect(q.checkAnswer(q.expectedDisplay).ok, `${meta.id} count=6 prompt=${q.prompt}`).toBe(true);
+      }
+    }
+
+    for (const mixedTopic of ['g3-mixed', 'g4-mixed', 'mixed'] as const) {
+      const qs = generateExitTicket(mixedTopic, 6, 202605);
+      const unitIds = new Set(qs.map((q) => q.id.split('-')[0]));
+      expect(unitIds.size).toBe(6);
+    }
+
+    expect(parseExitTicketCount('3')).toBe(3);
+    expect(parseExitTicketCount('4')).toBe(4);
+    expect(parseExitTicketCount('5')).toBe(5);
+    expect(parseExitTicketCount('6')).toBe(5);
+  });
+
   it('safely parses route parameters with defaults', () => {
     expect(parseExitTicketTopic('unit-4')).toBe('unit-4');
     expect(parseExitTicketTopic('bogus')).toBe('mixed');

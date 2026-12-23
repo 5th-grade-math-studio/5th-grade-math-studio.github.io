@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import {
   ArrowRight,
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Download,
   Eye,
   EyeOff,
   Lightbulb,
@@ -31,6 +32,13 @@ import {
   type ExitTicketQuestion,
   type ExitTicketTopic,
 } from '../math/exitTicket.ts';
+import {
+  CloudApiError,
+  downloadWorksheetPdf,
+  isCloudServiceEnabled,
+  savePdfBlob,
+  type PdfWorksheetRequest,
+} from '../services/cloudApi.ts';
 import { stopSpeaking } from '../utils/speech.ts';
 
 interface ExitTicketPageProps {
@@ -132,6 +140,10 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   const [showKey, setShowKey] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const pdfAbortRef = useRef<AbortController | null>(null);
+  const cloudEnabled = isCloudServiceEnabled();
 
   // Student check state (in-memory only!)
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -227,6 +239,66 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     window.setTimeout(() => setPrinting(false), 300);
   };
 
+  const handleDownloadPdf = async () => {
+    if (studentMode || !cloudEnabled || pdfLoading) return;
+    playSound('click');
+    pdfAbortRef.current?.abort();
+    const controller = new AbortController();
+    pdfAbortRef.current = controller;
+
+    setPdfLoading(true);
+    setPdfNotice(null);
+
+    const payload: PdfWorksheetRequest = {
+      title: `Exit Ticket — ${topicMeta.label}`.slice(0, 120),
+      subtitle: `Grade ${grade} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
+      directions: 'Show your thinking cleanly in each box. Zero accounts or logins needed.',
+      grade,
+      includeAnswerKey: true,
+      problems: questions.slice(0, 8).map((q) => ({
+        id: q.id,
+        unitLabel: q.unitLabel.slice(0, 60),
+        standard: q.standard.slice(0, 40),
+        prompt: q.prompt.slice(0, 600),
+        choices: q.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
+        expectedDisplay: q.expectedDisplay.slice(0, 80),
+        hint: q.hint.slice(0, 400),
+        workStyle: 'box',
+      })),
+    };
+
+    try {
+      const { blob, filename } = await downloadWorksheetPdf(payload, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      savePdfBlob(blob, filename);
+    } catch (err) {
+      if (err instanceof CloudApiError && err.code === 'ABORTED') {
+        return;
+      }
+      if (controller.signal.aborted) return;
+      setPdfNotice('PDF download is unavailable right now — use Print instead.');
+    } finally {
+      if (pdfAbortRef.current === controller) {
+        setPdfLoading(false);
+        pdfAbortRef.current = null;
+      }
+    }
+  };
+
+  useEffect(() => {
+    pdfAbortRef.current?.abort();
+    pdfAbortRef.current = null;
+    setPdfLoading(false);
+    setPdfNotice(null);
+  }, [grade, topic, count, seed, studentMode]);
+
+  useEffect(() => {
+    return () => {
+      pdfAbortRef.current?.abort();
+      pdfAbortRef.current = null;
+    };
+  }, []);
+
   const submitAnswer = useCallback(
     (rawVal: string) => {
       if (!activeQ || activeSolved || !rawVal.trim()) return;
@@ -321,15 +393,37 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handlePrint}
-          className="no-print inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs hover:border-teal-600/50 hover:bg-teal-50/70"
-        >
-          <Printer className="h-4 w-4 text-teal-700" />
-          Print Exit Ticket
-        </button>
+        <div className="no-print flex flex-wrap items-center gap-2">
+          {!studentMode && cloudEnabled && (
+            <button
+              type="button"
+              disabled={pdfLoading}
+              onClick={() => void handleDownloadPdf()}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Download className={`h-4 w-4 ${pdfLoading ? 'animate-pulse' : ''}`} />
+              <span>{pdfLoading ? 'Creating PDF...' : 'Download PDF'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs hover:border-teal-600/50 hover:bg-teal-50/70"
+          >
+            <Printer className="h-4 w-4 text-teal-700" />
+            Print Exit Ticket
+          </button>
+        </div>
       </div>
+
+      {!studentMode && pdfNotice && (
+        <div
+          role="status"
+          className="no-print mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950"
+        >
+          {pdfNotice}
+        </div>
+      )}
 
       {/* ==================== TEACHER BUILDER VIEW ==================== */}
       {!studentMode && (

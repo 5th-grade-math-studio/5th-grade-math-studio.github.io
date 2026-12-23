@@ -705,6 +705,14 @@ export function getRouteMeta(path: string): RouteMeta {
       backPath: '/',
     };
   }
+  if (path === '/word-problems') {
+    return {
+      title: 'Word Problem & PDF Studio',
+      subtitle: 'Themed Grades 3–5 Word Problems & Printable PDFs',
+      showBack: true,
+      backPath: '/',
+    };
+  }
 
   for (const g of GRADE_LIST) {
     for (const u of g.units) {

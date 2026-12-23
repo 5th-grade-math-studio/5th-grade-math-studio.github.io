@@ -2489,9 +2489,10 @@ function shuffleInPlace<T>(arr: T[], rng: () => number): void {
 
 export function generateExitTicket(
   topic: ExitTicketTopic,
-  count: 3 | 4 | 5,
+  count: number,
   seed: number
 ): ExitTicketQuestion[] {
+  const safeCount = Number.isFinite(count) ? Math.max(1, Math.min(20, Math.floor(count))) : 5;
   const rng = mulberry32(seed);
   const results: ExitTicketQuestion[] = [];
   const usedPrompts = new Set<string>();
@@ -2508,7 +2509,7 @@ export function generateExitTicket(
     shuffleInPlace(spiralOrder, rng);
   }
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < safeCount; i++) {
     const unitKey: SingleTopic = isMixed ? spiralOrder[i % spiralOrder.length] : topic;
     let q = UNIT_BUILDERS[unitKey](rng, i);
     for (let attempt = 0; attempt < 8 && usedPrompts.has(q.prompt); attempt++) {

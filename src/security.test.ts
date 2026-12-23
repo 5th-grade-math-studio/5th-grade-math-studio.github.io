@@ -4,6 +4,7 @@ import indexHtml from '../index.html?raw';
 import viteConfig from '../vite.config.ts?raw';
 import cloudflareHeaders from '../public/_headers?raw';
 import { buildHash, parseHash } from './hooks/useHashRoute.ts';
+import { resolveConnectSrc, validateApiOrigin } from './services/cspPolicy.ts';
 
 const sourceFiles = import.meta.glob<string>(
   ['./**/*.ts', './**/*.tsx', './**/*.css', '!./**/*.test.ts'],
@@ -61,12 +62,17 @@ describe('security and privacy guardrails', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('contains zero runtime network exfiltration APIs', () => {
+  it('contains zero runtime network exfiltration APIs (except fetch in cloudApi.ts)', () => {
     const offenders: string[] = [];
-    const networkPattern = /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|navigator\.sendBeacon|\bEventSource\b/;
+    const fetchPattern = /\bfetch\s*\(/;
+    const forbiddenNetworkPattern = /\bXMLHttpRequest\b|\bWebSocket\b|navigator\.sendBeacon|\bEventSource\b/;
     for (const [file, content] of Object.entries(sourceFiles)) {
       if (!file.endsWith('.ts') && !file.endsWith('.tsx')) continue;
-      if (networkPattern.test(content)) {
+      if (forbiddenNetworkPattern.test(content)) {
+        offenders.push(file);
+        continue;
+      }
+      if (fetchPattern.test(content) && file !== './services/cloudApi.ts') {
         offenders.push(file);
       }
     }
@@ -85,12 +91,42 @@ describe('security and privacy guardrails', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('enforces strict offline CSP without unsafe-inline and generates SHA-384 SRI in vite.config.ts', () => {
+  it('enforces dynamic single-origin CSP without unsafe-inline, generates SHA-384 SRI, and patches _headers in vite.config.ts', () => {
     expect(viteConfig).toContain("default-src 'none'");
-    expect(viteConfig).toContain("connect-src 'none'");
     expect(viteConfig).toContain("style-src 'self'");
+    expect(viteConfig).toContain('resolveConnectSrc');
+    expect(viteConfig).toContain('existsSync');
+    expect(viteConfig).toContain('_headers');
     expect(viteConfig).not.toContain('unsafe-inline');
     expect(viteConfig).toContain('sha384');
+
+    expect(resolveConnectSrc()).toBe("connect-src 'none'");
+    expect(resolveConnectSrc('   ')).toBe("connect-src 'none'");
+    expect(resolveConnectSrc('https://api.elementarymath.org/v1/stories')).toBe(
+      "connect-src 'self' https://api.elementarymath.org"
+    );
+    expect(resolveConnectSrc('http://localhost:8080')).toBe("connect-src 'self' http://localhost:8080");
+    expect(resolveConnectSrc('http://127.0.0.1:8080/api')).toBe("connect-src 'self' http://127.0.0.1:8080");
+
+    expect(() => resolveConnectSrc('http://localhost:8080', { enforceHttps: true })).toThrow();
+    expect(() => resolveConnectSrc('https://*.example.com')).toThrow();
+    expect(() => resolveConnectSrc('https://api.example.com/%2a')).toThrow();
+    expect(() => resolveConnectSrc('https://user:pass@api.example.com')).toThrow();
+    expect(() => resolveConnectSrc('http://api.example.com')).toThrow();
+    expect(() => resolveConnectSrc('not-a-url')).toThrow();
+    expect(() => resolveConnectSrc('javascript:alert(1)')).toThrow();
+    expect(() => resolveConnectSrc("https://api.example.com'unsafe-inline'")).toThrow();
+    expect(() => resolveConnectSrc('https://api.example.com%27unsafe-inline%27')).toThrow();
+    expect(() => resolveConnectSrc('https://api.example.com;script-src')).toThrow();
+    expect(() => resolveConnectSrc('https://api.example.com"foo')).toThrow();
+
+    expect(validateApiOrigin()).toBeNull();
+    expect(validateApiOrigin('https://*.example.com')).toBeNull();
+    expect(validateApiOrigin('http://api.example.com')).toBeNull();
+    expect(validateApiOrigin("https://api.example.com'unsafe-inline'")).toBeNull();
+    expect(validateApiOrigin('https://api.example.com;script-src')).toBeNull();
+    expect(validateApiOrigin('https://api.example.com"foo')).toBeNull();
+    expect(validateApiOrigin('https://api.elementarymath.org/path?x=1')).toBe('https://api.elementarymath.org');
   });
 
   it('configures Tier 2 HTTP security headers in public/_headers for Cloudflare Pages', () => {

@@ -15,6 +15,9 @@ const GradeHubPage = lazy(() =>
 const ExitTicketPage = lazy(() =>
   import('./pages/ExitTicketPage.tsx').then((m) => ({ default: m.ExitTicketPage }))
 );
+const WordProblemStudioPage = lazy(() =>
+  import('./pages/WordProblemStudioPage.tsx').then((m) => ({ default: m.WordProblemStudioPage }))
+);
 
 // Grade 3 · All 7 Units
 const G3EqualGroupsStudio = lazy(() =>
@@ -157,7 +160,10 @@ function MathStudioShell() {
   let backLabel =
     meta.backPath === '/' ? 'Back to All Grades' : meta.grade ? `Back to Grade ${meta.grade} Hub` : 'Back';
 
-  if (path === '/exit-ticket' && (params.grade === '3' || params.grade === '4' || params.grade === '5')) {
+  if (
+    (path === '/exit-ticket' || path === '/word-problems') &&
+    (params.grade === '3' || params.grade === '4' || params.grade === '5')
+  ) {
     backPath = `/grade-${params.grade}`;
     backLabel = `Back to Grade ${params.grade} Hub`;
   }
@@ -235,6 +241,8 @@ function MathStudioShell() {
           <FractionsUnlikeStudio params={params} updateParams={updateParams} />
         ) : path === '/exit-ticket' ? (
           <ExitTicketPage params={params} updateParams={updateParams} />
+        ) : path === '/word-problems' ? (
+          <WordProblemStudioPage params={params} updateParams={updateParams} />
         ) : path === '/unit-7/coordinate-plane' ? (
           <CoordinatePlaneStudio params={params} updateParams={updateParams} />
         ) : (

@@ -1,9 +1,17 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { resolveConnectSrc } from './src/services/cspPolicy';
+
+function getCspEnv(): { enforceHttps: boolean; connectSrc: string } {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  const enforceHttps = env?.VITE_ENFORCE_HTTPS === 'true';
+  const connectSrc = resolveConnectSrc(env?.VITE_API_BASE_URL, { enforceHttps });
+  return { enforceHttps, connectSrc };
+}
 
 function computeSri(content: string | Uint8Array): string {
   return `sha384-${createHash('sha384').update(content).digest('base64')}`;
@@ -18,19 +26,19 @@ function productionSecurityCspPlugin(): Plugin {
       outDir = resolve(config.root, config.build.outDir);
     },
     transformIndexHtml(html) {
+      const { enforceHttps, connectSrc } = getCspEnv();
       const directives = [
         "default-src 'none'",
         "script-src 'self'",
         "style-src 'self'",
         "img-src 'self' data:",
         "font-src 'self'",
-        "connect-src 'none'",
+        connectSrc,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'none'",
       ];
-      const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-      if (env?.VITE_ENFORCE_HTTPS === 'true') {
+      if (enforceHttps) {
         directives.push('upgrade-insecure-requests');
       }
       const metaTag = `    <meta http-equiv="Content-Security-Policy" content="${directives.join('; ')}" />`;
@@ -59,6 +67,14 @@ function productionSecurityCspPlugin(): Plugin {
       );
 
       writeFileSync(indexPath, html, 'utf8');
+
+      const headersPath = resolve(outDir, '_headers');
+      if (existsSync(headersPath)) {
+        const { connectSrc } = getCspEnv();
+        const headersContent = readFileSync(headersPath, 'utf8');
+        const updatedHeaders = headersContent.replace(/connect-src 'none'/g, connectSrc);
+        writeFileSync(headersPath, updatedHeaders, 'utf8');
+      }
     },
   };
 }
