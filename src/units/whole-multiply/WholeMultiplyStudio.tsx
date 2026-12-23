@@ -127,6 +127,11 @@ function getActiveCols(step: WholeMultiplyAlgoStep | null): number[] | undefined
   return step.spillCol !== null ? [step.writeCol, step.spillCol] : [step.writeCol];
 }
 
+function getActiveCarryCol(step: WholeMultiplyAlgoStep | null): number | null {
+  if (!step || step.carryIn <= 0) return null;
+  return step.phase === 'sum' ? step.writeCol : step.aCol;
+}
+
 function getActiveAreaRowIdx(
   phase: WholeMultiplyAlgoPhase | null | undefined,
   rowCount: number
@@ -538,7 +543,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
               </div>
               <SpeakButton text={exploreSummary} />
             </div>
-            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
+            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,23rem)]' : ''}`}>
               {(view === 'both' || view === 'area') && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
                   <WholeAreaModelBoard
@@ -652,7 +657,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
               <SpeakButton text={demoNarration} />
             </div>
 
-            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
+            <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,23rem)]' : ''}`}>
               {(view === 'both' || view === 'area') && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
                   <WholeAreaModelBoard
@@ -660,6 +665,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                     revealedCells={demoRevealState.revealedAreaCells}
                     revealAll={demoStep >= totalSteps}
                     activeRowIdx={demoActiveRowIdx}
+                    activeCellIdx={demoStep >= totalSteps ? null : (currentDemoStep?.areaCellIdx ?? null)}
                   />
                 </div>
               )}
@@ -678,6 +684,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                   crossOutOnesCarries={demoRevealState.crossOutOnesCarries}
                   activePhase={currentDemoStep?.phase ?? null}
                   activeCols={getActiveCols(currentDemoStep)}
+                  activeCarryCol={getActiveCarryCol(currentDemoStep)}
                   activeFactorACol={currentDemoStep?.aCol ?? null}
                   activeFactorBCol={currentDemoStep?.bCol ?? null}
                 />
@@ -689,7 +696,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         {/* Guided & Sprint */}
         {(mode === 'guided' || mode === 'sprint') && (
           <div className="space-y-4">
-            <div className={`grid gap-4 ${showGuidedArea ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
+            <div className={`grid gap-4 ${showGuidedArea ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,23rem)]' : ''}`}>
               {showGuidedArea && (
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
                   <WholeAreaModelBoard
@@ -697,6 +704,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                     revealedCells={guidedRevealState.revealedAreaCells}
                     revealAll={gSolved}
                     activeRowIdx={guidedActiveRowIdx}
+                    activeCellIdx={gSolved ? null : (currentGuidedStep?.areaCellIdx ?? null)}
                   />
                 </div>
               )}
@@ -715,6 +723,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                   crossOutOnesCarries={guidedRevealState.crossOutOnesCarries}
                   activePhase={currentGuidedStep?.phase ?? null}
                   activeCols={getActiveCols(currentGuidedStep)}
+                  activeCarryCol={getActiveCarryCol(currentGuidedStep)}
                   activeFactorACol={currentGuidedStep?.aCol ?? null}
                   activeFactorBCol={currentGuidedStep?.bCol ?? null}
                 />

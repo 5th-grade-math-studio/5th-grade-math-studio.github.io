@@ -1,12 +1,18 @@
 /// <reference types="vite/client" />
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { WorksheetPrintLayout } from './components/worksheet/WorksheetPrintLayout.tsx';
+import type { WorksheetSpec } from './components/worksheet/types.ts';
 import { GRADE_LIST } from './data/curriculum.ts';
 import { EXIT_TICKET_TOPICS, generateExitTicket, type ExitTicketTopic } from './math/exitTicket.ts';
+import { buildWholeMultiplyWorksheet } from './units/whole-multiply/worksheet.ts';
 import appSource from './App.tsx?raw';
 import curriculum from './data/curriculum.ts?raw';
 import launchPage from './pages/LaunchPage.tsx?raw';
 import gradeHubPage from './pages/GradeHubPage.tsx?raw';
 import schoolApprovalModal from './components/SchoolApprovalModal.tsx?raw';
+import worksheetPrintLayout from './components/worksheet/WorksheetPrintLayout.tsx?raw';
 import exitTicketPage from './pages/ExitTicketPage.tsx?raw';
 import scaledGraphsStudio from './units/g3-scaled-graphs/ScaledGraphsStudio.tsx?raw';
 import fractionNumberLineSvg from './units/g3-fractions-number-line/components/FractionNumberLineSvg.tsx?raw';
@@ -210,5 +216,96 @@ describe('visual parity and cross-mode regression guards', () => {
         expect(q.checkAnswer(q.expectedDisplay).ok, `${topic} (${q.id}) expectedDisplay should pass`).toBe(true);
       }
     }
+  });
+
+  it('enforces rem-scaled, WCAG-AA carry clarity, lane scoping, and Area Model cell sync in Whole-Number Multiplication', () => {
+    // R1: StandardAlgorithmCard rem typography, chip clarity, WCAG AA crossed-out carries, and activeCarryCol lane scoping
+    expect(standardAlgorithmCard).not.toContain('opacity-45');
+    expect(standardAlgorithmCard).not.toMatch(/text-\[\d+px\]/);
+    expect(standardAlgorithmCard).not.toContain('max-w-[340px]');
+    expect(standardAlgorithmCard).toContain('activeCarryCol');
+    expect(standardAlgorithmCard).toContain('revealedOnesCols !== undefined');
+    expect(standardAlgorithmCard).toContain('justify-start sm:justify-center');
+    expect(standardAlgorithmCard).toContain('Tens row carry plus');
+    expect(standardAlgorithmCard).toContain('Ones row carry plus');
+    expect(standardAlgorithmCard).toContain(', crossed out');
+    expect(standardAlgorithmCard).toContain('Addition carry plus');
+
+    const carryChipMatches = standardAlgorithmCard.match(/animate-carry-in[^"'\n]*/g) ?? [];
+    expect(carryChipMatches.length).toBeGreaterThanOrEqual(3);
+    for (const cls of carryChipMatches) {
+      expect(cls).not.toContain('rounded-full');
+    }
+
+    // R2: WholeAreaModelBoard activeCellIdx sync, scroll-safe centering, and rem card track in WholeMultiplyStudio
+    expect(wholeAreaModelBoard).toContain('activeCellIdx');
+    expect(wholeAreaModelBoard).toContain('justify-start sm:justify-center');
+    expect(wholeMultiplyStudio).toContain('activeCellIdx');
+    expect(wholeMultiplyStudio).toContain('activeCarryCol');
+    expect(wholeMultiplyStudio).not.toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
+  });
+
+  it('renders PrintWholeMultiply as a column-aligned HTML table with stacked T+/O+ carry guides and zero Page-1 answer leaks', () => {
+    const start = worksheetPrintLayout.indexOf('function PrintWholeMultiply');
+    const end = worksheetPrintLayout.indexOf('function PrintPowersOfTen', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const printWholeBlock = worksheetPrintLayout.slice(start, end);
+    expect(printWholeBlock).toContain('<table');
+    expect(printWholeBlock).toContain('T+');
+    expect(printWholeBlock).toContain('O+');
+    expect(printWholeBlock).toContain('border-dashed');
+    expect(printWholeBlock).not.toContain('w-24 flex-col items-end');
+
+    const spec: WorksheetSpec = buildWholeMultiplyWorksheet();
+    const html = renderToStaticMarkup(createElement(WorksheetPrintLayout, { spec }));
+    const studentSplit = html.split('aria-label="Teacher Answer Key"');
+    expect(studentSplit).toHaveLength(2);
+    const [studentPageHtml, answerKeyHtml] = studentSplit;
+
+    const studentTables = studentPageHtml.match(/<table\b[\s\S]*?<\/table>/g) ?? [];
+    expect(studentTables).toHaveLength(spec.problems.length);
+    for (let i = 0; i < spec.problems.length; i++) {
+      const tableHtml = studentTables[i];
+      const prob = spec.problems[i];
+      expect(tableHtml).toContain('T+');
+      expect(tableHtml).toContain('O+');
+      expect(tableHtml).toContain('×');
+      expect(tableHtml).toContain('+');
+      expect(tableHtml).toContain('border-dashed');
+      expect(tableHtml).not.toContain(prob.answer.replace(/,/g, ''));
+      expect(answerKeyHtml).toContain(`Answer: ${prob.answer}`);
+    }
+
+    const deterministicSpec: WorksheetSpec = {
+      title: 'Deterministic Whole Multiply Check',
+      subtitle: 'Unit 4',
+      directions: 'Multiply.',
+      columns: 2,
+      problems: [
+        {
+          id: 1,
+          prompt: 'Multiply: 34 × 26',
+          answer: '884',
+          stepsSummary: '204 + 680 = 884',
+          visual: { kind: 'whole-multiply', a: 34, b: 26, colLabels: ['30', '4'], rowLabels: ['20', '6'] },
+        },
+        {
+          id: 2,
+          prompt: 'Multiply: 342 × 26',
+          answer: '8,892',
+          stepsSummary: '2,052 + 6,840 = 8,892',
+          visual: { kind: 'whole-multiply', a: 342, b: 26, colLabels: ['300', '40', '2'], rowLabels: ['20', '6'] },
+        },
+      ],
+    };
+    const detHtml = renderToStaticMarkup(createElement(WorksheetPrintLayout, { spec: deterministicSpec }));
+    const [detStudent, detKey] = detHtml.split('aria-label="Teacher Answer Key"');
+    const detTables = detStudent.match(/<table\b[\s\S]*?<\/table>/g) ?? [];
+    expect(detTables).toHaveLength(2);
+    expect(detTables[0]).not.toContain('884');
+    expect(detTables[1]).not.toContain('8892');
+    expect(detKey).toContain('Answer: 884');
+    expect(detKey).toContain('Answer: 8,892');
   });
 });

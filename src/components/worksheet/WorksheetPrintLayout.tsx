@@ -82,6 +82,15 @@ function PrintBoxDivision({ visual }: { visual: Extract<WorksheetVisual, { kind:
 }
 
 function PrintWholeMultiply({ visual }: { visual: Extract<WorksheetVisual, { kind: 'whole-multiply' }> }) {
+  const aStr = String(visual.a);
+  const bStr = String(visual.b);
+  const totalCols = Math.max(aStr.length, bStr.length, String(visual.a * visual.b).length);
+  const aStartCol = totalCols - aStr.length;
+  const aChars = aStr.padStart(totalCols, ' ').split('');
+  const bChars = bStr.padStart(totalCols, ' ').split('');
+  const hasTens = visual.b >= 10;
+  const cols = Array.from({ length: totalCols }, (_, i) => i);
+
   return (
     <div className="mt-1.5 flex items-start gap-3">
       <div className="flex-1">
@@ -106,12 +115,107 @@ function PrintWholeMultiply({ visual }: { visual: Extract<WorksheetVisual, { kin
           ))}
         </div>
       </div>
-      <div className="tabular-nums flex w-24 flex-col items-end border-l border-dashed border-slate-300 pl-3 text-xs font-bold text-slate-800">
-        <div className="h-5" aria-hidden="true" />
-        <div>{visual.a}</div>
-        <div className="w-full border-b border-slate-700 text-right">× {visual.b}</div>
-        <div className="h-14" aria-hidden="true" />
-        <div className="h-5 w-full border-t border-slate-700" aria-hidden="true" />
+
+      <div className="shrink-0 border-l border-dashed border-slate-300 pl-2.5">
+        <table className="border-collapse text-center text-xs tabular-nums">
+          <tbody>
+            {hasTens && (
+              <tr>
+                <td className="h-4 w-4 whitespace-nowrap p-0 pr-1 text-right text-[9px] font-extrabold text-amber-800">
+                  T+
+                </td>
+                {cols.map((col) => {
+                  const isCarrySlot = col >= aStartCol && col <= totalCols - 2;
+                  return (
+                    <td
+                      key={`tc-${col}`}
+                      className={isCarrySlot ? 'h-4 w-5 border border-dashed border-slate-300 p-0' : 'h-4 w-5 p-0'}
+                    />
+                  );
+                })}
+              </tr>
+            )}
+            <tr>
+              <td className="h-4 w-4 whitespace-nowrap p-0 pr-1 text-right text-[9px] font-extrabold text-emerald-800">
+                O+
+              </td>
+              {cols.map((col) => {
+                const isCarrySlot = col >= aStartCol && col <= totalCols - 2;
+                return (
+                  <td
+                    key={`oc-${col}`}
+                    className={isCarrySlot ? 'h-4 w-5 border border-dashed border-slate-300 p-0' : 'h-4 w-5 p-0'}
+                  />
+                );
+              })}
+            </tr>
+            <tr>
+              <td className="h-5 w-4 whitespace-nowrap p-0" />
+              {aChars.map((ch, col) => (
+                <td key={`a-${col}`} className="tabular-nums h-5 w-5 p-0 font-extrabold text-slate-900">
+                  {ch === ' ' ? '' : ch}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-b-2 border-slate-800">
+              <td className="h-5 w-4 whitespace-nowrap p-0 pr-1 text-right font-black text-slate-900">×</td>
+              {bChars.map((ch, col) => (
+                <td key={`b-${col}`} className="tabular-nums h-5 w-5 p-0 font-extrabold text-slate-900">
+                  {ch === ' ' ? '' : ch}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="h-6 w-4 whitespace-nowrap p-0" />
+              {cols.map((col) => (
+                <td
+                  key={`r1-${col}`}
+                  className={
+                    hasTens
+                      ? 'h-6 w-5 border border-slate-400 bg-white p-0'
+                      : 'h-6 w-5 border border-slate-500 bg-slate-50 p-0 print-swatch'
+                  }
+                />
+              ))}
+            </tr>
+            {hasTens && (
+              <>
+                <tr className="border-b-2 border-slate-800">
+                  <td className="h-6 w-4 whitespace-nowrap p-0 pr-1 text-right font-black text-slate-900">+</td>
+                  {cols.map((col) => {
+                    const isOnesPlaceholder = col === totalCols - 1;
+                    return (
+                      <td
+                        key={`r2-${col}`}
+                        className={
+                          isOnesPlaceholder
+                            ? 'h-6 w-5 border border-dashed border-slate-400 bg-slate-50 p-0 print-swatch'
+                            : 'h-6 w-5 border border-slate-400 bg-white p-0'
+                        }
+                      >
+                        {isOnesPlaceholder ? (
+                          <span
+                            className="mx-auto block h-4 w-3.5 border border-dashed border-slate-400"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td className="h-6 w-4 whitespace-nowrap p-0" />
+                  {cols.map((col) => (
+                    <td
+                      key={`sum-${col}`}
+                      className="h-6 w-5 border border-slate-500 bg-slate-50 p-0 print-swatch"
+                    />
+                  ))}
+                </tr>
+              </>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

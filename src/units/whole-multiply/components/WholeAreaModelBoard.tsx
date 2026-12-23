@@ -5,6 +5,7 @@ interface WholeAreaModelBoardProps {
   revealedCells: Set<number>;
   revealAll?: boolean;
   activeRowIdx?: number | null;
+  activeCellIdx?: number | null;
   onToggleCell?: (idx: number) => void;
 }
 
@@ -21,6 +22,7 @@ export function WholeAreaModelBoard({
   revealedCells,
   revealAll = false,
   activeRowIdx = null,
+  activeCellIdx = null,
   onToggleCell,
 }: WholeAreaModelBoardProps) {
   const cols = solution.colParts.length;
@@ -29,9 +31,9 @@ export function WholeAreaModelBoard({
 
   return (
     <div className="space-y-3">
-      <div className="w-full overflow-x-auto pb-1">
-        <div className="mx-auto w-fit">
-          <div className={`grid items-stretch gap-1.5 sm:gap-2 ${gridClass}`}>
+      <div className="w-full overflow-x-auto px-1 pb-1">
+        <div className="flex w-full justify-start sm:justify-center">
+          <div className={`grid w-fit items-stretch gap-1.5 sm:gap-2 ${gridClass}`}>
             <div className="flex items-center justify-center rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] text-xl font-black text-[var(--ink-soft)]">
               ×
             </div>
@@ -50,22 +52,35 @@ export function WholeAreaModelBoard({
                   const idx = rIdx * cols + cIdx;
                   const cell = solution.cells[idx];
                   const shown = revealAll || revealedCells.has(idx);
+                  const isCellActive = activeCellIdx !== null && idx === activeCellIdx;
                   const isRowActive = activeRowIdx !== null && rIdx === activeRowIdx;
+                  const isHighlightedRowOnly = isRowActive && activeCellIdx === null;
+                  const isSiblingInActiveRow = isRowActive && !isCellActive && activeCellIdx !== null;
                   return (
                     <button
                       key={idx}
                       type="button"
                       disabled={!onToggleCell}
                       onClick={() => onToggleCell?.(idx)}
-                      className={`flex min-h-[68px] flex-col items-center justify-center rounded-xl border-2 px-1.5 py-2 transition sm:min-h-[76px] ${
+                      className={`flex min-h-[4.25rem] flex-col items-center justify-center rounded-xl border-2 px-1.5 py-2 transition sm:min-h-[4.75rem] ${
                         shown
                           ? 'role-emerald animate-step-pop shadow-xs'
-                          : isRowActive
-                            ? 'border-dashed border-teal-600 bg-emerald-50/50 text-emerald-900'
-                            : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
-                      } ${isRowActive ? 'ring-2 ring-teal-500/70 border-teal-600' : ''} ${onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
+                          : isCellActive || isHighlightedRowOnly
+                            ? 'border-dashed border-teal-700 bg-emerald-50/65 text-emerald-950'
+                            : isSiblingInActiveRow
+                              ? 'border-dashed border-teal-500/70 bg-emerald-50/45 text-emerald-900'
+                              : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800'
+                      } ${
+                        isCellActive
+                          ? 'border-teal-700 ring-2 ring-teal-600'
+                          : isHighlightedRowOnly
+                            ? 'border-teal-600 ring-2 ring-teal-500/70'
+                            : isSiblingInActiveRow
+                              ? 'ring-1 ring-teal-400/50'
+                              : ''
+                      } ${onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
-                      <span className="tabular-nums text-[10px] font-bold opacity-75">
+                      <span className="tabular-nums text-xs font-bold opacity-80">
                         {rp.value}×{cp.value}
                       </span>
                       <span className="tabular-nums text-base font-black sm:text-xl">
@@ -84,13 +99,13 @@ export function WholeAreaModelBoard({
         {solution.cells.map((c, i) => (
           <span key={i} className="inline-flex items-center gap-1">
             {i > 0 && <span className="text-[var(--ink-soft)]">+</span>}
-            <span className={`tabular-nums rounded-md border px-1.5 py-0.5 ${revealAll || revealedCells.has(i) ? 'role-emerald' : 'border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800/80'}`}>
+            <span className={`tabular-nums rounded-md border px-1.5 py-0.5 ${revealAll || revealedCells.has(i) ? 'role-emerald' : 'border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800'}`}>
               {revealAll || revealedCells.has(i) ? c.product.toLocaleString('en-US') : '?'}
             </span>
           </span>
         ))}
         <span className="text-[var(--ink-soft)]">=</span>
-        <span className={`tabular-nums rounded-md border-2 px-2 py-0.5 font-black ${revealAll ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800/80'}`}>
+        <span className={`tabular-nums rounded-md border-2 px-2 py-0.5 font-black ${revealAll ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800'}`}>
           {revealAll ? solution.product.toLocaleString('en-US') : '?'}
         </span>
       </div>

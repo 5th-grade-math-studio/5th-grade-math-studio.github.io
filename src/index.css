@@ -139,11 +139,11 @@ html.class-display .studio-card {
 .print-area-cols-4 { grid-template-columns: 36px repeat(4, minmax(0, 1fr)); }
 .print-area-cols-5 { grid-template-columns: 36px repeat(5, minmax(0, 1fr)); }
 
-.mult-algo-grid-2 { grid-template-columns: 1.5rem repeat(2, minmax(2.25rem, 2.75rem)); }
-.mult-algo-grid-3 { grid-template-columns: 1.5rem repeat(3, minmax(2.25rem, 2.75rem)); }
-.mult-algo-grid-4 { grid-template-columns: 1.5rem repeat(4, minmax(2.25rem, 2.75rem)); }
-.mult-algo-grid-5 { grid-template-columns: 1.5rem repeat(5, minmax(2.125rem, 2.625rem)); }
-.mult-algo-grid-6 { grid-template-columns: 1.5rem repeat(6, minmax(2rem, 2.5rem)); }
+.mult-algo-grid-2 { grid-template-columns: 1.75rem repeat(2, minmax(2.25rem, 2.75rem)); }
+.mult-algo-grid-3 { grid-template-columns: 1.75rem repeat(3, minmax(2.25rem, 2.75rem)); }
+.mult-algo-grid-4 { grid-template-columns: 1.75rem repeat(4, minmax(2.25rem, 2.75rem)); }
+.mult-algo-grid-5 { grid-template-columns: 1.75rem repeat(5, minmax(2.25rem, 2.625rem)); }
+.mult-algo-grid-6 { grid-template-columns: 1.75rem repeat(6, minmax(2.125rem, 2.5rem)); }
 
 /* Math role helpers */
 .role-slate {
