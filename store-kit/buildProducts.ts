@@ -923,6 +923,491 @@ export function buildCoverHtml(variant: CoverVariant): string {
 </html>`;
 }
 
+export type PinterestPinVariant =
+  | 'box-division'
+  | 'five-roles'
+  | 'area-model'
+  | 'bilingual-glossary';
+
+const PIN_BASE_CSS = `
+  * { box-sizing: border-box; }
+  html, body {
+    width: 1000px;
+    height: 1500px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-variant-numeric: tabular-nums;
+    background-color: #faf7f2;
+    background-image: radial-gradient(#dfd7cb 2px, transparent 2px);
+    background-size: 24px 24px;
+    color: #0f172a;
+  }
+  .pin-canvas {
+    position: relative;
+    width: 1000px;
+    height: 1500px;
+    padding: 50px 52px 46px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .pin-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .pin-brand {
+    display: inline-flex;
+    align-items: center;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 800;
+    padding: 11px 24px;
+    border-radius: 999px;
+  }
+  .pin-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-size: 21px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .pin-tag-free { background: #be123c; color: #ffffff; }
+  .pin-tag-bundle { background: #0f172a; color: #5eead4; }
+  .pin-grade-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .gp {
+    padding: 8px 18px;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 900;
+  }
+  .gp-3 { background: #b45309; }
+  .gp-4 { background: #4f46e5; }
+  .gp-5 { background: #0f766e; }
+  .gp-es { background: #ccfbf1; color: #0f766e; border: 2px solid #99f6e4; }
+  .pin-title {
+    margin: 14px 0 8px;
+    font-size: 62px;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: #0f172a;
+  }
+  .pin-title span { color: #0f766e; }
+  .pin-subtitle {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: #334155;
+  }
+  .pin-card {
+    background: #ffffff;
+    border: 3px solid #dfd7cb;
+    border-radius: 26px;
+    padding: 24px 26px;
+    box-shadow: 0 18px 36px rgba(15, 23, 42, 0.1);
+  }
+  .pin-card svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .pin-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .pin-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    background: #f5f1ea;
+    border: 2px solid #dfd7cb;
+    border-radius: 16px;
+    padding: 13px 16px;
+    font-size: 21px;
+    line-height: 1.3;
+    color: #1e293b;
+  }
+  .pin-step-num {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 19px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .pin-role-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .pin-role-card {
+    border-radius: 22px;
+    padding: 18px 24px;
+    border: 3px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rm-slate { background: #eef2f6; border-color: #cbd5e1; color: #1e293b; }
+  .rm-amber { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .rm-emerald { background: #d1fae5; border-color: #10b981; color: #065f46; }
+  .rm-rose { background: #ffe4e6; border-color: #fb7185; color: #9f1239; }
+  .rm-indigo { background: #e0e7ff; border-color: #6366f1; color: #3730a3; }
+  .pin-qr-row {
+    background: #ffffff;
+    border: 3px solid #dfd7cb;
+    border-radius: 22px;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .pin-qr-box {
+    background: #faf7f2;
+    border: 2px solid #dfd7cb;
+    border-radius: 16px;
+    padding: 10px;
+    flex-shrink: 0;
+  }
+  .pin-footer-bar {
+    background: #0f172a;
+    color: #ffffff;
+    border-radius: 24px;
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .pin-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .pin-stat strong {
+    font-size: 32px;
+    font-weight: 900;
+    color: #5eead4;
+    line-height: 1.05;
+  }
+  .pin-stat span {
+    font-size: 16px;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .pin-top-stripe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 14px;
+    background: linear-gradient(90deg, #b45309 0%, #4f46e5 50%, #0f766e 100%);
+  }
+  .pin-vocab-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .pin-vocab-card {
+    background: #ffffff;
+    border: 2.5px solid #dfd7cb;
+    border-left: 12px solid #0f766e;
+    border-radius: 20px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+  }
+  .pin-vocab-card.v-amber { border-left-color: #f59e0b; }
+  .pin-vocab-card.v-emerald { border-left-color: #10b981; }
+  .pin-vocab-card.v-rose { border-left-color: #fb7185; }
+  .pin-vocab-card.v-indigo { border-left-color: #6366f1; }
+`;
+
+export function buildPinterestPinHtml(variant: PinterestPinVariant): string {
+  let body = '';
+
+  if (variant === 'box-division') {
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag pin-tag-free">FREE 4-PAGE SAMPLER</div>
+        </div>
+        <h1 class="pin-title">Box Division With <span>Fractional Remainders</span></h1>
+        <p class="pin-subtitle">Turn tricky long division into clean visual carries &amp; <strong>r/d</strong> mixed numbers — in English &amp; Español!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-4">Grade 4</span>
+          <span class="gp gp-5">Grade 5</span>
+          <span class="gp gp-es">EN + ES</span>
+        </div>
+      </div>
+
+      <div class="pin-card">
+        <div style="font-size:20px;font-weight:900;color:#0f766e;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">Example Anchor Chart · 145 ÷ 4 = 36 1/4</div>
+        ${STRATEGY_ANCHOR_CHARTS[2].svgDiagram}
+        <div class="pin-steps">
+          <div class="pin-step"><span class="pin-step-num">1</span><div><strong>One digit per box:</strong> Divide, multiply &amp; subtract inside each place value.</div></div>
+          <div class="pin-step"><span class="pin-step-num">2</span><div><strong>Carry leftovers in indigo:</strong> Move the remainder up to join the next box.</div></div>
+          <div class="pin-step"><span class="pin-step-num">3</span><div><strong>Check r &lt; d, write r/d:</strong> 1 &lt; 4, so the exact answer is <strong>36 1/4</strong>!</div></div>
+        </div>
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <span style="font-size:17px;font-weight:900;color:#0f766e;text-transform:uppercase;letter-spacing:0.06em;">Scan for Free Live Demo</span>
+          <strong style="font-size:29px;color:#0f172a;line-height:1.15;">Model 145 ÷ 4 step-by-step on your smartboard!</strong>
+          <span style="font-size:20px;color:#475569;font-weight:700;">elementarymath.org · 100% Free · Zero Student Logins</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/division?mode=demo'), 130)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>4</strong><span>Free PDF Pages</span></div>
+        <div class="pin-stat"><strong>EN/ES</strong><span>Bilingual Chart</span></div>
+        <div class="pin-stat"><strong>CCSS</strong><span>4.NBT.6 · 5.NF.3</span></div>
+        <div class="pin-stat"><strong>$0</strong><span>Download Now</span></div>
+      </div>
+    </div>`;
+  } else if (variant === 'five-roles') {
+    const roles = [
+      { cls: 'rm-slate', badge: '1 · SLATE / PIZARRA', title: 'Dividend · Whole · Base Value', es: 'Dividendo · Entero · Valor base', ex: '768 in 768 ÷ 24' },
+      { cls: 'rm-amber', badge: '2 · AMBER / ÁMBAR', title: 'Divisor · Tenths · Key Parameter', es: 'Divisor · Décimos · Parámetro clave', ex: '24 in 768 ÷ 24' },
+      { cls: 'rm-emerald', badge: '3 · EMERALD / ESMERALDA', title: 'Quotient · Hundredths · Answer', es: 'Cociente · Centésimos · Respuesta', ex: '32 in 768 ÷ 24 = 32' },
+      { cls: 'rm-rose', badge: '4 · ROSE / ROSA', title: 'Product · Thousandths · Subtract', es: 'Producto · Milésimos · Cantidad restada', ex: '− 72 · 6 × 30 = 180' },
+      { cls: 'rm-indigo', badge: '5 · INDIGO / ÍNDIGO', title: 'Remainder · Carry · r/d · 0s', es: 'Residuo · Llevada · Ceros agregados', ex: '1/4 · carry 2 · 680' },
+    ];
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag pin-tag-free">FREE POSTER</div>
+        </div>
+        <h1 class="pin-title">5 Color-Coded <span>Math Roles</span> Poster</h1>
+        <p class="pin-subtitle">Same colors across Grades 3, 4 &amp; 5 so multilingual learners spot meaning fast!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-3">Grade 3</span>
+          <span class="gp gp-4">Grade 4</span>
+          <span class="gp gp-5">Grade 5</span>
+          <span class="gp gp-es">English + Español</span>
+        </div>
+      </div>
+
+      <div class="pin-role-stack">
+        ${roles
+          .map(
+            (r) => `<div class="pin-role-card ${r.cls}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <span style="font-size:16px;font-weight:900;letter-spacing:0.06em;">${escapeHtml(r.badge)}</span>
+                <span style="background:rgba(255,255,255,0.85);border-radius:999px;padding:4px 14px;font-size:16px;font-weight:800;">${escapeHtml(r.ex)}</span>
+              </div>
+              <div style="font-size:31px;font-weight:900;line-height:1.15;">${escapeHtml(r.title)}</div>
+              <div style="font-size:23px;font-weight:700;opacity:0.9;">${escapeHtml(r.es)}</div>
+            </div>`
+          )
+          .join('\n')}
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <span style="font-size:17px;font-weight:900;color:#0f766e;text-transform:uppercase;letter-spacing:0.06em;">Includes Free 4-Page Sampler</span>
+          <strong style="font-size:27px;color:#0f172a;line-height:1.15;">Post by your whiteboard or tuck inside student folders!</strong>
+          <span style="font-size:19px;color:#475569;font-weight:700;">Matches 27 free zero-login studios at elementarymath.org</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/'), 122)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>G3–5</strong><span>All One System</span></div>
+        <div class="pin-stat"><strong>EN/ES</strong><span>Bilingual Ready</span></div>
+        <div class="pin-stat"><strong>27</strong><span>Free Studios</span></div>
+        <div class="pin-stat"><strong>$0</strong><span>Free Poster</span></div>
+      </div>
+    </div>`;
+  } else if (variant === 'area-model') {
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag pin-tag-bundle">28-PAGE BUNDLE</div>
+        </div>
+        <h1 class="pin-title">Area Model <span>→</span> Standard Algorithm</h1>
+        <p class="pin-subtitle">Show students <strong>why</strong> carries and the placeholder zero work — side by side in EN &amp; ES!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-4">Grade 4</span>
+          <span class="gp gp-5">Grade 5</span>
+          <span class="gp gp-es">CCSS 4.NBT.5 · 5.NBT.5</span>
+        </div>
+      </div>
+
+      <div class="pin-card">
+        <div style="font-size:20px;font-weight:900;color:#0f766e;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">Bilingual Anchor Chart · 34 × 26 = 884</div>
+        ${STRATEGY_ANCHOR_CHARTS[1].svgDiagram}
+        <div class="pin-steps">
+          <div class="pin-step"><span class="pin-step-num">1</span><div><strong>Ones row (6 × 34):</strong> 6 × 4 = 24 (write 4, carry 2). 6 × 3 + 2 = 20 → <strong>204</strong>.</div></div>
+          <div class="pin-step"><span class="pin-step-num">2</span><div><strong>Placeholder 0:</strong> Drop the indigo <strong>0</strong> because you multiply by <strong>20</strong>, not 2.</div></div>
+          <div class="pin-step"><span class="pin-step-num">3</span><div><strong>Tens row + sum:</strong> 20 × 34 = <strong>680</strong>. Add 204 + 680 = <strong>884</strong>!</div></div>
+        </div>
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <span style="font-size:17px;font-weight:900;color:#0f766e;text-transform:uppercase;letter-spacing:0.06em;">Plus 4 More Bilingual Charts</span>
+          <strong style="font-size:27px;color:#0f172a;line-height:1.15;">70-term EN/ES glossary, QR roadmaps &amp; 3 spiral reviews!</strong>
+          <span style="font-size:19px;color:#475569;font-weight:700;">Includes interactive Step-Through Demo QR codes · Zero logins</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/unit-4/multiply?mode=demo'), 126)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>28</strong><span>Print Pages</span></div>
+        <div class="pin-stat"><strong>5</strong><span>Anchor Charts</span></div>
+        <div class="pin-stat"><strong>70</strong><span>EN/ES Terms</span></div>
+        <div class="pin-stat"><strong>3</strong><span>Spiral Reviews</span></div>
+      </div>
+    </div>`;
+  } else {
+    const sampleTerms = MATH_GLOSSARY_ENTRIES.slice(0, 5);
+    const accentClasses = ['', 'v-amber', 'v-emerald', 'v-rose', 'v-indigo'];
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag pin-tag-bundle">28-PAGE BUNDLE</div>
+        </div>
+        <h1 class="pin-title">70-Term <span>Bilingual</span> Math Glossary</h1>
+        <p class="pin-subtitle">English ↔ Español cards with examples, grade badges &amp; scannable live studio QR codes!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-3">Grade 3</span>
+          <span class="gp gp-4">Grade 4</span>
+          <span class="gp gp-5">Grade 5</span>
+          <span class="gp gp-es">ELL Friendly</span>
+        </div>
+      </div>
+
+      <div class="pin-vocab-stack">
+        ${sampleTerms
+          .map(
+            (term, idx) => `<div class="pin-vocab-card ${accentClasses[idx] ?? ''}">
+              <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
+                <div style="font-size:27px;font-weight:900;color:#0f172a;line-height:1.15;">${escapeHtml(term.termEn)} <span style="color:#0f766e;">↔ ${escapeHtml(term.termEs)}</span></div>
+                <div style="font-size:18px;color:#334155;line-height:1.28;"><strong>EN:</strong> ${escapeHtml(term.defEn)}</div>
+                <div style="font-size:18px;color:#475569;line-height:1.28;"><strong>ES:</strong> ${escapeHtml(term.defEs)}</div>
+              </div>
+              <div style="background:#faf7f2;border:2px solid #dfd7cb;border-radius:14px;padding:8px;flex-shrink:0;">
+                ${renderQrSvg(toFullUrl(term.unitRefs[0]?.studioPath ?? '/'), 86)}
+              </div>
+            </div>`
+          )
+          .join('\n')}
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>70</strong><span>EN/ES Cards</span></div>
+        <div class="pin-stat"><strong>21</strong><span>Unit Roadmaps</span></div>
+        <div class="pin-stat"><strong>27</strong><span>Free QR Studios</span></div>
+        <div class="pin-stat"><strong>EN/ES</strong><span>Family Letter</span></div>
+      </div>
+    </div>`;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elementary Math Pinterest Pin - ${escapeHtml(variant)}</title>
+  <style>${PIN_BASE_CSS}</style>
+</head>
+<body>${body}</body>
+</html>`;
+}
+
+export function buildPinterestSundayQueue(): string {
+  return `# Elementary Math Studio — 4-Week Sunday Night Pinterest Queue
+
+Post 1–2 vertical **1000×1500 px (2:3)** Pins every Sunday evening (7–9 PM Eastern) when Grades 3–5 teachers plan their week. Keep every Pin pointing to **the board \`Grades 3–5 Math Anchor Charts & Freebies\`**.
+
+---
+
+## Week 1 — Pin 1 (PUBLISH NOW) · TpT Free Sampler
+- **Image:** \`store-kit/out/covers/pin_01_box_division_1000x1500.png\`
+- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
+- **Destination URL:** https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071
+- **Title:** FREE Box Division Anchor Chart with Fractional Remainders (EN/ES)
+- **Description:** Help Grades 4 and 5 students master long division with clean visual carries and fractional remainders (r/d)! This free 4-page Bilingual Math Sampler includes the 5 Color-Coded Math Roles Poster (English & Spanish), the Box Division Anchor Chart (145 ÷ 4 = 36 1/4), a Grade 5 Spiral Review mini-check, and QR codes linking to free zero-login interactive demos. CCSS 4.NBT.B.6, 5.NBT.B.6, 5.NF.B.3. #4thGradeMath #5thGradeMath #MathAnchorCharts #BilingualMath #BoxDivision #TeacherFreebie
+- **Alt Text:** Vertical Warm Classroom Notebook anchor chart showing Box Division for 145 divided by 4 equals 36 and 1/4, with indigo carries, three step-by-step instructions, and a QR code for a free interactive math demo.
+
+## Week 1 — Pin 2 (PUBLISH NOW) · Gumroad Free Sampler
+- **Image:** \`store-kit/out/covers/pin_02_five_roles_1000x1500.png\`
+- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
+- **Destination URL:** https://elementarymathstudio.gumroad.com/l/mazlw
+- **Title:** FREE 5 Color-Coded Math Roles Classroom Poster (Grades 3–5 EN/ES)
+- **Description:** Give multilingual learners and upper-elementary students one consistent color system for every unit! Slate = Whole/Dividend, Amber = Divisor/Tenths, Emerald = Answer/Quotient, Rose = Product/Subtracted, Indigo = Carry/Remainder. Grab this free 4-page Bilingual Math Sampler with printable poster, Box Division chart, and QR codes to 27 free, ad-free interactive math studios. #ElementaryMath #Grades3to5 #ELLSupport #BilingualClassroom #MathPosters #FreePrintable
+- **Alt Text:** Five color-coded bilingual math role cards (Slate, Amber, Emerald, Rose, Indigo) in English and Spanish for Grades 3 to 5 with examples and a QR code to free interactive math studios.
+
+## Week 2 — Pin 3 (Next Sunday) · TpT Full 28-Page Bundle
+- **Image:** \`store-kit/out/covers/pin_03_area_model_1000x1500.png\`
+- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
+- **Destination URL:** https://www.teacherspayteachers.com/Product/Grades-3-5-Bilingual-Math-Anchor-Charts-ENES-Glossary-QR-Companion-18950095
+- **Title:** Area Model to Standard Algorithm Anchor Chart + Bilingual Bundle
+- **Description:** Bridge partial products and standard algorithm multiplication with carries side by side! This 28-page print-ready Grades 3–5 Bilingual Math Companion Bundle includes 5 vector anchor charts (English & Spanish), a 70-term EN/ES glossary with QR codes, 21-unit roadmaps, 3 spiral review packets with answer keys, and a bilingual family letter. CCSS 4.NBT.B.5, 5.NBT.B.5. #MultiplicationStrategies #AreaModel #StandardAlgorithm #5thGradeMath #4thGradeMath #BilingualMath
+- **Alt Text:** Side-by-side anchor chart comparing the 2x2 area model and the standard algorithm with carried 2 and indigo placeholder zero for 34 times 26 equals 884, plus QR code to live demo.
+
+## Week 3 — Pin 4 (Following Sunday) · Gumroad Full 28-Page Bundle
+- **Image:** \`store-kit/out/covers/pin_04_bilingual_glossary_1000x1500.png\`
+- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
+- **Destination URL:** https://elementarymathstudio.gumroad.com/l/ljadkb
+- **Title:** 70-Term Bilingual Math Glossary (EN/ES) with QR Demos | Grades 3–5
+- **Description:** Support English learners and families at home with 70 illustrated English-to-Spanish math vocabulary cards paired with concrete examples, grade badges (G3, G4, G5), and scannable QR codes to free, zero-login interactive visual studios! Part of the 28-page Grades 3–5 Bilingual Math Companion Bundle. #DualLanguage #ELLMath #SpanishMath #Grades3to5 #MathVocabulary #ElementaryTeachers
+- **Alt Text:** Five illustrated bilingual English and Spanish math vocabulary cards with color-coded left bars, definitions, and QR codes linking to interactive visual math studios.
+
+## Week 4 — Repeat Cycle
+Re-pin or create a fresh cover highlighting **Equivalent & Unlike Fractions** or **Decimal Place Value (×10 / ÷10)** linking back to either Free Sampler, then repeat the free → paid rotation every Sunday.
+`;
+}
+
 export function buildStoreListingFiles(): Record<string, string> {
   return {
     'gumroad_free_sampler.md': `# Gumroad Free Listing — SKU 0
@@ -948,7 +1433,10 @@ Give your Grades 3, 4, and 5 students (and families!) an instant visual boost wi
 ### Safe & Privacy-First Classroom Companion
 Every QR code opens directly on **elementarymath.org** — 100% free, ad-free, no student logins, no cookies, and no tracking.
 
-Love the sampler? Grab the **Complete 28-Page Grades 3–5 Bilingual Companion Bundle** (all 5 anchor charts, 70-term EN/ES glossary, 21-unit QR roadmaps, 3 spiral review packets + keys, and bilingual family take-home letter)!
+Love the sampler? Grab the **Complete 28-Page Grades 3–5 Bilingual Companion Bundle** (all 5 anchor charts, 70-term EN/ES glossary, 21-unit QR roadmaps, 3 spiral review packets + keys, and bilingual family take-home letter):
+https://elementarymathstudio.gumroad.com/l/ljadkb
+
+Questions? Email hello@elementarymath.org (school/district inquiries: schools@elementarymath.org).
 
 *Independent educator-created resource; aligned to Common Core State Standards and not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.*
 *Common Core State Standards: © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.*
@@ -988,6 +1476,11 @@ Connect your whiteboard, multilingual learners, and families at home with this *
 ### Zero-Data Student Guarantee
 All linked studios at **elementarymath.org** are 100% free, ad-free, cookie-free, and require **zero student accounts or logins**. Works on Chromebooks, iPads, phones, and smartboards.
 
+Want to test a 4-page sample first? Download the **FREE Bilingual Math Sampler** here:
+https://elementarymathstudio.gumroad.com/l/mazlw
+
+Questions? Email hello@elementarymath.org (school/district inquiries: schools@elementarymath.org).
+
 ### License & Attribution
 Single-classroom, non-transferable license for one teacher (print, project, or share in a password-protected classroom portal). Independent educator-created companion; not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.
 
@@ -1020,6 +1513,9 @@ Inside this freebie:
 4. **Grade 5 Multi-Unit Spiral Review Mini-Check** (4 problems + graph work boxes + compact answer key)
 
 Every linked interactive visual is **100% free, ad-free, login-free, and zero-data** for students.
+
+Love the sampler? Get the complete 28-page bundle here:
+https://www.teacherspayteachers.com/Product/Grades-3-5-Bilingual-Math-Anchor-Charts-ENES-Glossary-QR-Companion-18950095
 
 Independent educator-created resource; aligned to Common Core State Standards and compatible with major Grades 3–5 math curricula. Not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.
 
@@ -1054,6 +1550,9 @@ Save hours of prep while giving English learners, classroom students, and famili
 - **Complete 70-Term Bilingual English ↔ Spanish Math Glossary** (with grade badges, role colors, concrete examples & QR links)
 - **3 Multi-Unit Spiral Review Packets + Full Teacher Answer Keys** (Grades 3, 4 & 5 — 6 problems each with graph work boxes, CCSS tags, and coaching hints)
 - **Photocopy-Ready Bilingual Family Take-Home Letter (English & Español)**
+
+Want to try a free 4-page preview first? Download the **FREE Bilingual Math Sampler** here:
+https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071
 
 ### Important Notes
 - **Privacy-First:** Every QR code opens a 100% free, ad-free, login-free web studio with zero student data collection.
@@ -1659,6 +2158,10 @@ export function runBuild(): void {
     { name: 'thumb_02_glossary_qr_1000x1000.png', html: buildCoverHtml('thumb-glossary'), width: 1000, height: 1000 },
     { name: 'tpt_banner_1200x320.png', html: buildTptBannerHtml(), width: 1200, height: 320 },
     { name: 'tpt_avatar_600x600.png', html: buildTptAvatarHtml(), width: 600, height: 600 },
+    { name: 'pin_01_box_division_1000x1500.png', html: buildPinterestPinHtml('box-division'), width: 1000, height: 1500 },
+    { name: 'pin_02_five_roles_1000x1500.png', html: buildPinterestPinHtml('five-roles'), width: 1000, height: 1500 },
+    { name: 'pin_03_area_model_1000x1500.png', html: buildPinterestPinHtml('area-model'), width: 1000, height: 1500 },
+    { name: 'pin_04_bilingual_glossary_1000x1500.png', html: buildPinterestPinHtml('bilingual-glossary'), width: 1000, height: 1500 },
   ];
 
   for (const job of imageJobs) {
@@ -1680,8 +2183,9 @@ export function runBuild(): void {
   }
   fs.writeFileSync(path.join(OUT_DIR, 'UPLOAD_CHECKLIST.txt'), buildUploadChecklist(), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'NEW_YEARS_STAFF_EMAIL.txt'), buildSchoolGiftEmail(), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, 'PINTEREST_SUNDAY_QUEUE.md'), buildPinterestSundayQueue(), 'utf8');
   console.log(
-    `Listings ready: ${Object.keys(listings).length} files + UPLOAD_CHECKLIST.txt + NEW_YEARS_STAFF_EMAIL.txt`
+    `Listings ready: ${Object.keys(listings).length} files + UPLOAD_CHECKLIST.txt + NEW_YEARS_STAFF_EMAIL.txt + PINTEREST_SUNDAY_QUEUE.md`
   );
 }
 

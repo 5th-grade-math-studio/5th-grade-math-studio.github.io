@@ -5,6 +5,8 @@ import {
   buildCoverHtml,
   buildFreeSamplerHtml,
   buildFullBundleHtml,
+  buildPinterestPinHtml,
+  buildPinterestSundayQueue,
   buildPreviewHtml,
   buildSchoolFlyerHtml,
   buildSchoolGiftEmail,
@@ -12,6 +14,7 @@ import {
   buildTptAvatarHtml,
   buildTptBannerHtml,
   type CoverVariant,
+  type PinterestPinVariant,
 } from './buildProducts.ts';
 
 const FORBIDDEN_AI_REGEX = /\b(?:ai|gemini|llm|chatgpt|openai)\b|powered by ai/i;
@@ -42,6 +45,14 @@ describe('store-kit printable product pipeline', () => {
   const previewHtml = buildPreviewHtml();
   const coverVariants: CoverVariant[] = ['bundle', 'sampler', 'thumb-anchors', 'thumb-glossary'];
   const coverHtmls = coverVariants.map((variant) => ({ variant, html: buildCoverHtml(variant) }));
+  const pinVariants: PinterestPinVariant[] = [
+    'box-division',
+    'five-roles',
+    'area-model',
+    'bilingual-glossary',
+  ];
+  const pinHtmls = pinVariants.map((variant) => ({ variant, html: buildPinterestPinHtml(variant) }));
+  const pinterestQueue = buildPinterestSundayQueue();
   const listings = buildStoreListingFiles();
 
   it('includes all 70 bilingual glossary terms (English and Spanish) in the full bundle', () => {
@@ -94,28 +105,76 @@ describe('store-kit printable product pipeline', () => {
     expect(fullHtml).toContain('Seed #202605');
   });
 
-  it('contains zero external CDN/font URLs and zero forbidden AI words across all HTML and listings', () => {
-    const allDocuments: { name: string; content: string }[] = [
+  it('contains zero external CDN/font URLs and zero forbidden AI words across all HTML and pins', () => {
+    const allHtmlDocuments: { name: string; content: string }[] = [
       { name: 'full-bundle', content: fullHtml },
       { name: 'free-sampler', content: samplerHtml },
       { name: 'preview', content: previewHtml },
       { name: 'tpt-banner', content: buildTptBannerHtml() },
       { name: 'tpt-avatar', content: buildTptAvatarHtml() },
       ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
-      ...Object.entries(listings).map(([name, content]) => ({ name, content })),
+      ...pinHtmls.map((p) => ({ name: `pin-${p.variant}`, content: p.html })),
     ];
 
-    for (const doc of allDocuments) {
+    for (const doc of allHtmlDocuments) {
       const urls = extractAllUrls(doc.content);
       for (const url of urls) {
         const isAllowed = ALLOWED_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
         expect(isAllowed, `Disallowed URL in ${doc.name}: ${url}`).toBe(true);
       }
 
-      // Strip SVG/HTML style tags? No — check visible text + titles/descriptions
       const stripped = doc.content.replace(/<style>[\s\S]*?<\/style>/g, '');
       expect(stripped, `Forbidden AI wording in ${doc.name}`).not.toMatch(FORBIDDEN_AI_REGEX);
     }
+  });
+
+  it('enforces strictly same-store cross-links in listings and validates Pinterest Sunday queue', () => {
+    const gumroadAllowed = ['https://elementarymath.org', 'https://elementarymathstudio.gumroad.com/l/'];
+    const tptAllowed = ['https://elementarymath.org', 'https://www.teacherspayteachers.com/Product/'];
+    const queueAllowed = [
+      'https://elementarymath.org',
+      'https://elementarymathstudio.gumroad.com/l/',
+      'https://www.teacherspayteachers.com/Product/',
+    ];
+
+    for (const [name, content] of Object.entries(listings)) {
+      const urls = extractAllUrls(content);
+      const allowed = name.startsWith('gumroad_') ? gumroadAllowed : tptAllowed;
+      for (const url of urls) {
+        expect(
+          allowed.some((prefix) => url.startsWith(prefix)),
+          `Disallowed cross-store or external URL in ${name}: ${url}`
+        ).toBe(true);
+      }
+      if (name.startsWith('gumroad_')) {
+        expect(content, `TpT URL leaked into ${name}`).not.toMatch(/teacherspayteachers\.com/i);
+      } else {
+        expect(content, `Gumroad URL leaked into ${name}`).not.toMatch(/gumroad\.com/i);
+      }
+      expect(content, `Forbidden AI wording in ${name}`).not.toMatch(FORBIDDEN_AI_REGEX);
+    }
+
+    expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/ljadkb');
+    expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/mazlw');
+    expect(listings['tpt_free_sampler.md']).toContain('18950095');
+    expect(listings['tpt_paid_bundle.md']).toContain('18950071');
+
+    for (const filename of [
+      'pin_01_box_division_1000x1500.png',
+      'pin_02_five_roles_1000x1500.png',
+      'pin_03_area_model_1000x1500.png',
+      'pin_04_bilingual_glossary_1000x1500.png',
+    ]) {
+      expect(pinterestQueue, `Missing pin filename in queue: ${filename}`).toContain(filename);
+    }
+    for (const url of extractAllUrls(pinterestQueue)) {
+      expect(
+        queueAllowed.some((prefix) => url.startsWith(prefix)),
+        `Disallowed URL in Pinterest queue: ${url}`
+      ).toBe(true);
+    }
+    expect(pinterestQueue).not.toMatch(FORBIDDEN_AI_REGEX);
+    expect(pinterestQueue).not.toMatch(/\bamplify\b/i);
   });
 
   it('emits complete copy-paste listing files with zero placeholder tokens', () => {
@@ -146,6 +205,7 @@ describe('store-kit printable product pipeline', () => {
       { name: 'tpt-banner', content: buildTptBannerHtml() },
       { name: 'tpt-avatar', content: buildTptAvatarHtml() },
       ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
+      ...pinHtmls.map((p) => ({ name: `pin-${p.variant}`, content: p.html })),
       ...Object.entries(listings).map(([name, content]) => ({ name, content })),
     ];
 
