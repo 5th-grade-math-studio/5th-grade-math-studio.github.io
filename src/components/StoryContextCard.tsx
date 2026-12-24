@@ -8,11 +8,14 @@ import {
   isCloudServiceEnabled,
   READING_LEVEL_OPTIONS,
   remixStory,
+  STORY_LANGUAGE_OPTIONS,
   STORY_THEME_OPTIONS,
   type ReadingLevel,
   type RemixedStoryResult,
+  type StoryLanguage,
   type StoryTheme,
 } from '../services/cloudApi.ts';
+import type { SpeechLanguage } from '../utils/speech.ts';
 import { SpeakButton } from './SpeakButton.tsx';
 
 interface StoryContextCardProps {
@@ -21,7 +24,7 @@ interface StoryContextCardProps {
 }
 
 const FALLBACK_NOTICE = 'Story Remix is unavailable right now — showing built-in story.';
-const BOUNDARY_WORD_CHAR = /[A-Za-z0-9⁰¹²³⁴⁵]/;
+const BOUNDARY_WORD_CHAR = /[A-Za-zÀ-ÖØ-öø-ÿ0-9⁰¹²³⁴⁵]/;
 const BOUNDARY_SEP_CHAR = /[.,/]/;
 const DIGIT_CHAR = /\d/;
 
@@ -108,9 +111,14 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
   const [remixDrawerOpen, setRemixDrawerOpen] = useState(false);
   const [theme, setTheme] = useState<StoryTheme>('space');
   const [readingLevel, setReadingLevel] = useState<ReadingLevel>('standard');
+  const [language, setLanguage] = useState<StoryLanguage>('en');
   const [variationSeed, setVariationSeed] = useState(1);
   const [remixed, setRemixed] = useState<RemixedStoryResult | null>(null);
-  const [remixedMeta, setRemixedMeta] = useState<{ theme: StoryTheme; readingLevel: ReadingLevel } | null>(null);
+  const [remixedMeta, setRemixedMeta] = useState<{
+    theme: StoryTheme;
+    readingLevel: ReadingLevel;
+    language: StoryLanguage;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -139,6 +147,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
   const activeCluePhrases = remixed?.cluePhrases ?? problem.cluePhrases;
   const activeClueReason = remixed?.clueReason ?? problem.clueReason;
   const activeVocab = remixed?.vocab ?? [];
+  const activeLanguage: SpeechLanguage = remixed ? (remixedMeta?.language ?? 'en') : 'en';
 
   const handleFreshStory = async () => {
     if (!canRemix || loading || !problem.grade || !problem.operationSummary || !problem.requiredNumbers?.length) {
@@ -152,6 +161,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
 
     const requestedTheme = theme;
     const requestedLevel = readingLevel;
+    const requestedLanguage = language;
     const nextSeed = (variationSeed % 999) + 1;
     setVariationSeed(nextSeed);
     setLoading(true);
@@ -169,6 +179,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
           baseClueReason: problem.clueReason.slice(0, 300),
           theme: requestedTheme,
           readingLevel: requestedLevel,
+          language: requestedLanguage,
           variationSeed: nextSeed,
         },
         { signal: controller.signal }
@@ -182,7 +193,11 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
         setFallbackNotice(FALLBACK_NOTICE);
       } else {
         setRemixed(result);
-        setRemixedMeta({ theme: requestedTheme, readingLevel: requestedLevel });
+        setRemixedMeta({
+          theme: requestedTheme,
+          readingLevel: requestedLevel,
+          language: requestedLanguage,
+        });
         setFallbackNotice(null);
       }
     } catch (err) {
@@ -254,7 +269,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
               <Highlighter className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
               <span>{showClues ? 'Clues Shown' : 'Highlight Math Clues'}</span>
             </button>
-            <SpeakButton text={activeScenario} />
+            <SpeakButton text={activeScenario} lang={activeLanguage} />
             {canRemix && (
               <button
                 type="button"
@@ -289,6 +304,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                 {STORY_THEME_OPTIONS.find((t) => t.id === (remixedMeta?.theme ?? theme))?.label ?? 'Theme'} ·{' '}
                 {READING_LEVEL_OPTIONS.find((l) => l.id === (remixedMeta?.readingLevel ?? readingLevel))?.label ??
                   'Standard'}
+                {remixedMeta?.language === 'es' ? ' · Spanish (Español)' : ''}
               </span>
             )}
           </div>
@@ -339,6 +355,32 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
                         readingLevel === opt.id
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-indigo-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
+                  Language
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {STORY_LANGUAGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        setLanguage(opt.id);
+                      }}
+                      aria-pressed={language === opt.id}
+                      className={`min-h-[44px] rounded-full border px-3 py-1.5 text-[11px] font-extrabold transition ${
+                        language === opt.id
+                          ? 'border-slate-800 bg-slate-800 text-white'
+                          : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-slate-100'
                       }`}
                     >
                       {opt.label}

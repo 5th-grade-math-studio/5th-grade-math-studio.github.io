@@ -11,12 +11,15 @@ export const STORY_THEMES = [
 ] as const;
 
 export const READING_LEVELS = ['standard', 'ell', 'challenge'] as const;
+export const STORY_LANGUAGES = ['en', 'es'] as const;
 
 export type StoryTheme = (typeof STORY_THEMES)[number];
 export type ReadingLevel = (typeof READING_LEVELS)[number];
+export type StoryLanguage = (typeof STORY_LANGUAGES)[number];
 
 export const StoryThemeSchema = z.enum(STORY_THEMES);
 export const ReadingLevelSchema = z.enum(READING_LEVELS);
+export const StoryLanguageSchema = z.enum(STORY_LANGUAGES);
 
 const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
 const STANDARD_REGEX = /^[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
@@ -31,6 +34,7 @@ export const StoryRemixRequestSchema = z.object({
   baseClueReason: z.string().trim().min(5).max(300),
   theme: StoryThemeSchema,
   readingLevel: ReadingLevelSchema,
+  language: StoryLanguageSchema.default('en'),
   variationSeed: z.number().int().min(1).max(999).default(1),
 });
 
@@ -51,6 +55,7 @@ export const WorksheetStoriesRequestSchema = z.object({
   topicLabel: z.string().trim().min(1).max(80),
   theme: StoryThemeSchema,
   readingLevel: ReadingLevelSchema,
+  language: StoryLanguageSchema.default('en'),
   variationSeed: z.number().int().min(1).max(999).default(1),
   items: z.array(WorksheetStoryItemSchema).min(1).max(8),
 });
@@ -58,8 +63,8 @@ export const WorksheetStoriesRequestSchema = z.object({
 export type WorksheetStoriesRequest = z.infer<typeof WorksheetStoriesRequestSchema>;
 
 export const VocabItemSchema = z.object({
-  term: z.string().trim().min(1).max(40),
-  definition: z.string().trim().min(1).max(160),
+  term: z.string().trim().min(1).max(48),
+  definition: z.string().trim().min(1).max(200),
 });
 
 export type VocabItem = z.infer<typeof VocabItemSchema>;
@@ -83,6 +88,7 @@ export const PdfWorksheetRequestSchema = z.object({
   grade: z.union([z.literal(3), z.literal(4), z.literal(5)]),
   themeLabel: z.string().trim().max(40).optional(),
   readingLevelLabel: z.string().trim().max(40).optional(),
+  language: StoryLanguageSchema.default('en'),
   includeAnswerKey: z.boolean().default(true),
   vocab: z.array(VocabItemSchema).max(6).optional(),
   problems: z.array(PdfProblemSchema).min(1).max(8),

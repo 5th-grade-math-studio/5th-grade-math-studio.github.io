@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatMathForSpeech, isSpeechSupported, speakText, stopSpeaking } from './speech.ts';
+import {
+  detectSpeechLanguage,
+  formatMathForSpeech,
+  isSpeechSupported,
+  speakText,
+  stopSpeaking,
+} from './speech.ts';
 
 describe('formatMathForSpeech', () => {
   it('converts mixed numbers before simple fractions', () => {
@@ -171,5 +177,164 @@ describe('speech synthesis helpers', () => {
     speakText('Step-Through');
     const spokenUtterance = speak.mock.calls[0][0] as MockUtterance;
     expect(spokenUtterance.voice).toBe(localOtherVoice);
+  });
+});
+
+describe('detectSpeechLanguage and Spanish math speech', () => {
+  const originalWindow = globalThis.window;
+  const originalUtterance = globalThis.SpeechSynthesisUtterance;
+
+  afterEach(() => {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      globalThis.window = originalWindow;
+    }
+    if (originalUtterance === undefined) {
+      delete (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance;
+    } else {
+      globalThis.SpeechSynthesisUtterance = originalUtterance;
+    }
+    vi.restoreAllMocks();
+  });
+
+  it('detects Spanish from punctuation/diacritics or >= 2 Spanish tokens and defaults to English otherwise', () => {
+    expect(detectSpeechLanguage('¿Cuánto es 1/2 + 1/3?')).toBe('es');
+    expect(detectSpeechLanguage('¡Excelente trabajo!')).toBe('es');
+    expect(detectSpeechLanguage('El niño tiene 3 manzanas.')).toBe('es');
+    expect(detectSpeechLanguage('La fracción equivalente')).toBe('es');
+    expect(detectSpeechLanguage('Cada caja tiene 6 libros.')).toBe('es');
+    expect(detectSpeechLanguage('Residuo igual a 2')).toBe('es');
+
+    expect(detectSpeechLanguage('Solve 1/2 + 1/3')).toBe('en');
+    expect(detectSpeechLanguage('Step-Through Demo')).toBe('en');
+    expect(detectSpeechLanguage('cada')).toBe('en');
+    expect(detectSpeechLanguage('')).toBe('en');
+  });
+
+  it('formats Spanish math expressions, units, angles, ordered pairs, remainders, and powers of 10', () => {
+    expect(formatMathForSpeech('4.5 × 10¹ × 10² × 10³', 'es')).toBe(
+      '4.5 por 10 elevado a la 1 por 10 elevado a la 2 por 10 elevado a la 3'
+    );
+    expect(formatMathForSpeech('∠ABC = 45° y ∠1 = 1°', 'es')).toBe(
+      'ángulo ABC es igual a 45 grados y ángulo 1 es igual a 1 grado'
+    );
+    expect(formatMathForSpeech('Ubica (3, 5)', 'es')).toBe('Ubica par ordenado 3 coma 5');
+    expect(formatMathForSpeech('74 ÷ 5 = 14 R 4 y 14 R2', 'es')).toBe(
+      '74 dividido entre 5 es igual a 14 residuo 4 y 14 residuo 2'
+    );
+    expect(formatMathForSpeech('1 2/3 + 1/2 − 1/4 ≠ 2', 'es')).toBe(
+      '1 y 2 sobre 3 más 1 sobre 2 menos 1 sobre 4 no es igual a 2'
+    );
+    expect(formatMathForSpeech('a ≤ b, c ≥ d, 3 < 5, 7 > 2', 'es')).toBe(
+      'a es menor o igual que b, c es mayor o igual que d, 3 es menor que 5, 7 es mayor que 2'
+    );
+    expect(formatMathForSpeech('5 mm, 12 cm, 3 km, 250 mL, 2 kg', 'es')).toBe(
+      '5 milímetros, 12 centímetros, 3 kilómetros, 250 mililitros, 2 kilogramos'
+    );
+    expect(formatMathForSpeech('1 m, 1 L, 1 g, 5 m, 3 L, 200 g', 'es')).toBe(
+      '1 metro, 1 litro, 1 gramo, 5 metros, 3 litros, 200 gramos'
+    );
+    expect(formatMathForSpeech('24 sq units y 1 cu. units', 'es')).toBe(
+      '24 unidades cuadradas y 1 unidad cúbica'
+    );
+    expect(formatMathForSpeech('6 in., 3 ft, 2 yd, 16 oz, 4 lb', 'es')).toBe(
+      '6 pulgadas, 3 pies, 2 yardas, 16 onzas, 4 libras'
+    );
+    expect(formatMathForSpeech('1 gal, 2 qt, 3 pt, 1 hr, 45 min, 30 sec', 'es')).toBe(
+      '1 galón, 2 cuartos, 3 pintas, 1 hora, 45 minutos, 30 segundos'
+    );
+    expect(
+      formatMathForSpeech('5 más 3, 4 múltiplos, 5 Lápices, 2 galón, 2 güeros', 'es')
+    ).toBe('5 más 3, 4 múltiplos, 5 Lápices, 2 galón, 2 güeros');
+  });
+
+  it('prefers localService es-US voices (including underscore locales), sets rate 0.95 and es-US, and honors explicit vs auto-detected lang', () => {
+    const cancel = vi.fn();
+    const speak = vi.fn();
+    const remoteEsUs = { name: 'Remote ES-US', lang: 'es-US', localService: false };
+    const localEsEs = { name: 'Local ES-ES', lang: 'es-ES', localService: true };
+    const localEsUsUnderscore = { name: 'Local ES_US', lang: 'es_US', localService: true };
+    const localEnUs = { name: 'Local EN_US', lang: 'en_US', localService: true };
+
+    class MockUtterance {
+      text: string;
+      rate = 1;
+      lang = '';
+      voice: unknown = null;
+      constructor(t: string) {
+        this.text = t;
+      }
+    }
+
+    (globalThis as { window: unknown }).window = {
+      speechSynthesis: {
+        cancel,
+        speak,
+        getVoices: () => [remoteEsUs, localEsEs, localEsUsUnderscore, localEnUs],
+      },
+    };
+    (globalThis as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = MockUtterance;
+
+    // 1. Explicit 'es' string
+    speakText('1/2 + 1/3', 'es');
+    const u1 = speak.mock.calls[0][0] as MockUtterance;
+    expect(u1.text).toBe('1 sobre 2 más 1 sobre 3');
+    expect(u1.lang).toBe('es-US');
+    expect(u1.rate).toBe(0.95);
+    expect(u1.voice).toBe(localEsUsUnderscore);
+
+    // 2. Options object { lang: 'es' }
+    speakText('14 R 2', { lang: 'es' });
+    const u2 = speak.mock.calls[1][0] as MockUtterance;
+    expect(u2.text).toBe('14 residuo 2');
+    expect(u2.lang).toBe('es-US');
+    expect(u2.voice).toBe(localEsUsUnderscore);
+
+    // 3. Auto-detect Spanish when lang omitted
+    speakText('¿Cuántos libros tiene cada caja? 3 × 4 = 12');
+    const u3 = speak.mock.calls[2][0] as MockUtterance;
+    expect(u3.text).toBe('¿Cuántos libros tiene cada caja? 3 por 4 es igual a 12');
+    expect(u3.lang).toBe('es-US');
+    expect(u3.voice).toBe(localEsUsUnderscore);
+
+    // 4. Explicit 'en' overrides auto-detection
+    speakText('1/2 + 1/3', 'en');
+    const u4 = speak.mock.calls[3][0] as MockUtterance;
+    expect(u4.text).toBe('1 over 2 plus 1 over 3');
+    expect(u4.lang).toBe('en-US');
+    expect(u4.voice).toBe(localEnUs);
+  });
+
+  it('falls back from es-US prefix to generic local es voice when no local es-US voice exists', () => {
+    const cancel = vi.fn();
+    const speak = vi.fn();
+    const remoteEsUs = { name: 'Remote ES-US', lang: 'es-US', localService: false };
+    const localEsMx = { name: 'Local ES-MX', lang: 'es-MX', localService: true };
+    const localEnUs = { name: 'Local EN-US', lang: 'en-US', localService: true };
+
+    class MockUtterance {
+      text: string;
+      rate = 1;
+      lang = '';
+      voice: unknown = null;
+      constructor(t: string) {
+        this.text = t;
+      }
+    }
+
+    (globalThis as { window: unknown }).window = {
+      speechSynthesis: {
+        cancel,
+        speak,
+        getVoices: () => [remoteEsUs, localEnUs, localEsMx],
+      },
+    };
+    (globalThis as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = MockUtterance;
+
+    speakText('1/2', 'es');
+    const u = speak.mock.calls[0][0] as MockUtterance;
+    expect(u.lang).toBe('es-US');
+    expect(u.voice).toBe(localEsMx);
   });
 });

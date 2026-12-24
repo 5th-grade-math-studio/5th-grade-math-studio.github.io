@@ -1,5 +1,5 @@
 import { Suspense, useState, type MouseEvent } from 'react';
-import { ArrowRight, Bookmark, BookOpen, ClipboardCheck, Presentation, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Bookmark, BookOpen, BookOpenText, ClipboardCheck, Languages, Presentation, ShieldCheck } from 'lucide-react';
 import { CurriculumSearchBar } from '../components/CurriculumSearchBar.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import { GRADE_LIST, type GradeCurriculum, type GradeId } from '../data/curriculum.ts';
@@ -12,6 +12,7 @@ const SchoolApprovalModal = retryableLazy(() =>
 interface LaunchPageProps {
   onNavigate: (path: string, params?: Record<string, string>) => void;
   onBookmarkGrade?: (grade: GradeId) => void;
+  onOpenGlossary?: () => void;
 }
 
 function getStatusSummary(grade: GradeCurriculum): string {
@@ -19,7 +20,7 @@ function getStatusSummary(grade: GradeCurriculum): string {
   return `All ${grade.units.length} Units Active · ${studioCount} Studios`;
 }
 
-export function LaunchPage({ onNavigate, onBookmarkGrade }: LaunchPageProps) {
+export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: LaunchPageProps) {
   const { playSound } = useClassroom();
   const [approvalOpen, setApprovalOpen] = useState(false);
 
@@ -188,6 +189,45 @@ export function LaunchPage({ onNavigate, onBookmarkGrade }: LaunchPageProps) {
       {/* Instant Standards & Skill Search */}
       <section aria-label="Search standards and skills" className="mb-5 sm:mb-6">
         <CurriculumSearchBar onNavigate={onNavigate} />
+      </section>
+
+      {/* Bilingual Math Vocabulary Glossary */}
+      <section
+        aria-label="Bilingual Math Vocabulary Glossary"
+        className="studio-card mb-5 rounded-3xl p-4 sm:mb-6 sm:p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-900">
+                <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                EN ↔ ES Classroom Support
+              </span>
+              <span className="text-xs font-bold text-[var(--ink-soft)]">
+                All 21 Units · Local Read Aloud
+              </span>
+            </div>
+            <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] sm:text-xl">
+              Math Vocabulary Glossary (EN ↔ ES)
+            </h2>
+            <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
+              Search kid-friendly English and Spanish math terms, hear definitions read aloud locally, and open matching visual studios.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSound('click');
+              onOpenGlossary?.();
+            }}
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:py-1.5"
+          >
+            <BookOpenText className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Open Math Glossary</span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
       </section>
 
       {/* Grade Selector Cards */}

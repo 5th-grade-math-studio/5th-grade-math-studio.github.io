@@ -410,4 +410,237 @@ describe('API routes', () => {
       '--update-env-vars "^@^ALLOWED_ORIGINS=https://elementarymath.org,https://www.elementarymath.org,https://5th-grade-math-studio.github.io"'
     );
   });
+
+  it('rejects invalid language codes with 400 and remains backward compatible when language is omitted', async () => {
+    const generateJson = vi.fn<StoryModelClient['generateJson']>().mockResolvedValue({
+      scenario: 'A team packs 768 star charts into 24 boxes for a science mission.',
+      cluePhrases: ['768 star charts', '24 boxes'],
+      clueReason: 'Divide 768 by 24.',
+      vocab: [],
+    });
+    const app = createApp({ storyClient: { generateJson } });
+
+    const badRemix = await request(app).post('/api/v1/stories/remix').send({
+      ...baseRemixPayload,
+      language: 'fr',
+    });
+    expect(badRemix.status).toBe(400);
+
+    const badPdf = await request(app).post('/api/v1/pdf/worksheet').send({
+      title: 'Invalid Language',
+      subtitle: 'Grade 5',
+      directions: 'Solve.',
+      grade: 5,
+      language: 'fr',
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Unit 1',
+          standard: '5.NBT.B.6',
+          prompt: 'Divide 768 by 24.',
+          expectedDisplay: '32',
+        },
+      ],
+    });
+    expect(badPdf.status).toBe(400);
+
+    const omittedLangRes = await request(app).post('/api/v1/stories/remix').send({
+      ...baseRemixPayload,
+      variationSeed: 401,
+    });
+    expect(omittedLangRes.status).toBe(200);
+    expect(omittedLangRes.body.usedFallback).toBe(false);
+    expect(generateJson.mock.calls[0][0].userPrompt).toContain('Output Language: English.');
+  });
+
+  it('isolates singleStoryCache keys between English and Spanish and requests Spanish es-US prompts', async () => {
+    const generateJson = vi
+      .fn<StoryModelClient['generateJson']>()
+      .mockResolvedValueOnce({
+        scenario: 'An observatory packs 768 star charts into 24 boxes. How many charts per box?',
+        cluePhrases: ['768 star charts', '24 boxes'],
+        clueReason: 'Divide 768 by 24.',
+        vocab: [{ term: 'Quotient', definition: 'The result of dividing.' }],
+      })
+      .mockResolvedValueOnce({
+        scenario:
+          'Un observatorio espacial empaca 768 mapas estelares en 24 cajas iguales. ¿Cuántos mapas van en cada caja?',
+        cluePhrases: ['768 mapas estelares', '24 cajas iguales'],
+        clueReason: 'Repartir 768 en 24 grupos iguales significa dividir.',
+        vocab: [
+          {
+            term: 'Cociente de división entera',
+            definition:
+              'El resultado que obtienes cuando repartes una cantidad total en grupos exactamente iguales sin cambiar los dígitos.',
+          },
+          { term: 'Divisor', definition: 'El número de grupos iguales entre los que repartes.' },
+        ],
+      });
+
+    const app = createApp({ storyClient: { generateJson } });
+    const sharedReq = {
+      ...baseRemixPayload,
+      readingLevel: 'standard' as const,
+      variationSeed: 402,
+    };
+
+    const enRes = await request(app).post('/api/v1/stories/remix').send({
+      ...sharedReq,
+      language: 'en',
+    });
+    expect(enRes.status).toBe(200);
+    expect(enRes.body.scenario).toContain('observatory');
+
+    const esRes = await request(app).post('/api/v1/stories/remix').send({
+      ...sharedReq,
+      language: 'es',
+    });
+    expect(esRes.status).toBe(200);
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    expect(esRes.body.usedFallback).toBe(false);
+    expect(esRes.body.scenario).toContain('observatorio');
+    expect(esRes.body.cluePhrases).toEqual(['768 mapas estelares', '24 cajas iguales']);
+    expect(esRes.body.vocab).toHaveLength(2);
+    expect(esRes.body.vocab[0].definition.length).toBeGreaterThan(100);
+
+    const esCall = generateJson.mock.calls[1][0];
+    expect(esCall.maxOutputTokens).toBe(700);
+    expect(esCall.userPrompt).toContain('Output Language: Spanish (es-US');
+    expect(esCall.userPrompt).toContain('3,45');
+    expect(esCall.userPrompt).toContain('2 to 4 helpful math vocabulary items');
+
+    // Second Spanish call hits cache, leaving model calls at 2
+    const esCached = await request(app).post('/api/v1/stories/remix').send({
+      ...sharedReq,
+      language: 'es',
+    });
+    expect(esCached.status).toBe(200);
+    expect(esCached.body.scenario).toBe(esRes.body.scenario);
+    expect(generateJson).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects Spanish spelled-out numbers or comma-decimals and retries/falls back cleanly', async () => {
+    const generateJson = vi
+      .fn<StoryModelClient['generateJson']>()
+      .mockResolvedValueOnce({
+        scenario: 'Sofía compra un cuaderno por $3,45 y lápices por 1.80 en la tienda escolar.',
+        cluePhrases: ['un cuaderno'],
+        clueReason: 'Suma los precios.',
+        vocab: [],
+      })
+      .mockResolvedValueOnce({
+        scenario: 'Sofía compra un cuaderno por $3.45 y lápices de colores por $1.80. ¿Cuánto gasta en total?',
+        cluePhrases: ['$3.45', '$1.80', 'frase inventada'],
+        clueReason: 'Sumar $3.45 y $1.80 da el total.',
+        vocab: [{ term: 'Suma decimal', definition: 'Unir cantidades con punto decimal alineado.' }],
+      });
+
+    const app = createApp({ storyClient: { generateJson } });
+    const moneyPayload = {
+      grade: 5 as const,
+      category: 'Decimal Addition',
+      standard: '5.NBT.B.7',
+      operationSummary: '3.45 + 1.80',
+      requiredNumbers: ['3.45', '1.80'],
+      baseScenario: 'Jordan buys a notebook for $3.45 and colored pencils for $1.80. How much in total?',
+      baseClueReason: 'Add $3.45 and $1.80 to find the total cost.',
+      theme: 'school' as const,
+      readingLevel: 'standard' as const,
+      language: 'es' as const,
+      variationSeed: 403,
+    };
+
+    const retryOk = await request(app).post('/api/v1/stories/remix').send(moneyPayload);
+    expect(retryOk.status).toBe(200);
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    expect(retryOk.body.usedFallback).toBe(false);
+    expect(retryOk.body.cluePhrases).toEqual(['$3.45', '$1.80']);
+
+    // Double failure with Spanish number words ("tres" / "veinticuatro") falls back to baseScenario
+    const failClient: StoryModelClient = {
+      generateJson: vi.fn<StoryModelClient['generateJson']>().mockResolvedValue({
+        scenario: 'Sofía compra un cuaderno por tres dólares y cuarenta y cinco centavos y lápices por uno con ochenta.',
+        cluePhrases: ['tres dólares'],
+        clueReason: 'Suma.',
+        vocab: [],
+      }),
+    };
+    const failApp = createApp({ storyClient: failClient });
+    const fallbackRes = await request(failApp)
+      .post('/api/v1/stories/remix')
+      .send({ ...moneyPayload, variationSeed: 404 });
+
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.body.usedFallback).toBe(true);
+    expect(fallbackRes.body.scenario).toBe(moneyPayload.baseScenario);
+  });
+
+  it('batch-generates Spanish worksheet stories with higher token budget and expanded vocab limits', async () => {
+    const longTerm = 'Multiplicación de factores con valor posicional'; // 47 chars (<= 48)
+    const longDef =
+      'Operación matemática que consiste en sumar un número tantas veces como indica otro número para encontrar el producto total.'; // 123 chars
+
+    const generateJson = vi.fn<StoryModelClient['generateJson']>().mockResolvedValue({
+      items: [
+        {
+          id: 'es-1',
+          scenario: 'Un equipo de robótica arma 24 cajas con 15 tornillos cada una. ¿Cuántos tornillos usan?',
+          cluePhrases: ['24 cajas', '15 tornillos'],
+          clueReason: 'Multiplica 24 por 15 para hallar el total.',
+        },
+        {
+          id: 'es-2',
+          scenario: 'Esta historia cambió los números a noventa y nueve.',
+          cluePhrases: [],
+          clueReason: 'Incorrecto.',
+        },
+      ],
+      vocab: [{ term: longTerm, definition: longDef }],
+    });
+
+    const app = createApp({ storyClient: { generateJson } });
+    const res = await request(app)
+      .post('/api/v1/stories/worksheet')
+      .send({
+        grade: 4,
+        topicLabel: 'Unit 6 · Multiplication',
+        theme: 'makerspace',
+        readingLevel: 'standard',
+        language: 'es',
+        variationSeed: 1,
+        items: [
+          {
+            id: 'es-1',
+            unitLabel: 'Unit 6',
+            standard: '4.NBT.B.5',
+            basePrompt: 'Multiply 24 × 15.',
+            requiredNumbers: ['24', '15'],
+            expectedDisplay: '360',
+            hint: 'Break 15 into 10 + 5.',
+          },
+          {
+            id: 'es-2',
+            unitLabel: 'Unit 6',
+            standard: '4.NBT.B.5',
+            basePrompt: 'Multiply 12 × 14.',
+            requiredNumbers: ['12', '14'],
+            expectedDisplay: '168',
+            hint: 'Break 14 into 10 + 4.',
+          },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.usedFallbackCount).toBe(1);
+    expect(res.body.items[0].usedFallback).toBe(false);
+    expect(res.body.items[0].scenario).toContain('robótica');
+    expect(res.body.items[1].usedFallback).toBe(true);
+    expect(res.body.items[1].scenario).toBe('Multiply 12 × 14.');
+    expect(res.body.vocab).toEqual([{ term: longTerm, definition: longDef }]);
+
+    const call = generateJson.mock.calls[0][0];
+    expect(call.maxOutputTokens).toBe(450 + 2 * 320);
+    expect(call.userPrompt).toContain('Output Language: Spanish (es-US');
+    expect(call.userPrompt).toContain('3-5 helpful math vocabulary words with kid-friendly Spanish definitions');
+  });
 });

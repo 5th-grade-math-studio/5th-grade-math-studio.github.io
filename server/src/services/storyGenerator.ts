@@ -161,8 +161,8 @@ function sanitizeVocab(raw: unknown): VocabItem[] {
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const rec = item as { term?: unknown; definition?: unknown };
-    const term = typeof rec.term === 'string' ? rec.term.trim().slice(0, 40) : '';
-    const definition = typeof rec.definition === 'string' ? rec.definition.trim().slice(0, 160) : '';
+    const term = typeof rec.term === 'string' ? rec.term.trim().slice(0, 48) : '';
+    const definition = typeof rec.definition === 'string' ? rec.definition.trim().slice(0, 200) : '';
     if (term && definition) {
       out.push({ term, definition });
     }
@@ -297,11 +297,28 @@ export async function remixSingleStory(
     b: req.baseScenario,
     t: req.theme,
     r: req.readingLevel,
+    lang: req.language,
     v: req.variationSeed,
   });
 
   const cached = singleStoryCache.get(cacheKey);
   if (cached) return cached;
+
+  const isSpanish = req.language === 'es';
+  const languageGuidance = isSpanish
+    ? [
+        'Output Language: Spanish (es-US / neutral Latin-American elementary classroom Spanish for Grades 3-5).',
+        'Write scenario, cluePhrases, clueReason, and every vocab term and definition in clear, natural Spanish.',
+        'SPANISH NUMBER & SYMBOL RULE: Keep every required number token as exact ASCII digits/symbols (NEVER spell numbers out as Spanish words like "veinticuatro" or "un medio", and NEVER convert US decimal points "." or thousands commas "," into "3,45" or "1.200"). Keep fractions, decimals, coordinate pairs, and $ amounts verbatim.',
+        'Every item in cluePhrases MUST be an exact substring copied verbatim from the Spanish scenario.',
+      ].join(' ')
+    : 'Output Language: English.';
+
+  const vocabPrompt = isSpanish
+    ? 'Include 2 to 4 helpful math vocabulary items in vocab, with each term and kid-friendly definition written in Spanish.'
+    : req.readingLevel === 'ell'
+      ? 'Include 2 or 3 helpful math words in vocab.'
+      : 'Return an empty vocab array unless a tricky math word genuinely helps.';
 
   const buildUserPrompt = (correctionNote?: string) =>
     [
@@ -314,10 +331,9 @@ export async function remixSingleStory(
       `Reference Strategy Clue: ${req.baseClueReason}`,
       `Theme: ${THEME_DESCRIPTIONS[req.theme]}`,
       `Reading Level: ${LEVEL_GUIDANCE[req.readingLevel]}`,
+      languageGuidance,
       `Variation Number: ${req.variationSeed} (make names and setting feel fresh)`,
-      req.readingLevel === 'ell'
-        ? 'Include 2 or 3 helpful math words in vocab.'
-        : 'Return an empty vocab array unless a tricky math word genuinely helps.',
+      vocabPrompt,
       correctionNote ? `IMPORTANT CORRECTION: ${correctionNote}` : null,
     ]
       .filter(Boolean)
@@ -329,7 +345,7 @@ export async function remixSingleStory(
       systemInstruction: BASE_SYSTEM_INSTRUCTION,
       userPrompt: buildUserPrompt(correctionNote),
       responseSchema: SINGLE_STORY_SCHEMA,
-      maxOutputTokens: 450,
+      maxOutputTokens: 700,
     });
 
     const scenario = typeof raw.scenario === 'string' ? raw.scenario.trim() : '';
@@ -348,7 +364,7 @@ export async function remixSingleStory(
         scenario,
         cluePhrases: check.validClues,
         clueReason,
-        vocab: req.readingLevel === 'ell' ? vocab.slice(0, 4) : vocab.slice(0, 3),
+        vocab: isSpanish || req.readingLevel === 'ell' ? vocab.slice(0, 4) : vocab.slice(0, 3),
         usedFallback: false,
       };
       singleStoryCache.set(cacheKey, result);
@@ -357,7 +373,7 @@ export async function remixSingleStory(
 
     correctionNote =
       check.missingNumbers.length > 0
-        ? `Your previous draft was missing these exact numbers: ${check.missingNumbers.join(', ')}. Include every required number verbatim.`
+        ? `Your previous draft was missing these exact numbers: ${check.missingNumbers.join(', ')}. Include every required number verbatim as ASCII digits/symbols without spelling them out or changing "." and ",".`
         : 'Keep the scenario between 20 and 550 characters as plain text.';
   }
 
@@ -389,16 +405,31 @@ export async function generateWorksheetStories(
     )
     .join('\n\n');
 
+  const isSpanish = req.language === 'es';
+  const languageGuidance = isSpanish
+    ? [
+        'Output Language: Spanish (es-US / neutral Latin-American elementary classroom Spanish for Grades 3-5).',
+        'Write scenario, cluePhrases, clueReason, and every vocab term and definition in clear, natural Spanish.',
+        'SPANISH NUMBER & SYMBOL RULE: Keep every required number token as exact ASCII digits/symbols (NEVER spell numbers out as Spanish words like "veinticuatro" or "un medio", and NEVER convert US decimal points "." or thousands commas "," into "3,45" or "1.200"). Keep fractions, decimals, coordinate pairs, and $ amounts verbatim.',
+        'Every item in cluePhrases MUST be an exact substring copied verbatim from that item’s Spanish scenario.',
+      ].join(' ')
+    : 'Output Language: English.';
+
+  const vocabPrompt = isSpanish
+    ? 'Include 3-5 helpful math vocabulary words with kid-friendly Spanish definitions in vocab.'
+    : req.readingLevel === 'ell'
+      ? 'Include 3-5 helpful math vocabulary words with kid-friendly definitions in vocab.'
+      : 'Include 0-3 key math words in vocab.';
+
   const userPrompt = [
     `Grade: ${req.grade}`,
     `Topic: ${req.topicLabel}`,
     `Theme: ${THEME_DESCRIPTIONS[req.theme]}`,
     `Reading Level: ${LEVEL_GUIDANCE[req.readingLevel]}`,
+    languageGuidance,
     `Variation Number: ${req.variationSeed}`,
     `Rewrite ALL ${req.items.length} problems below into cohesive, fun, grade-appropriate word problems matching the theme. Preserve every item id verbatim and NEVER reveal the target answer inside the scenario.`,
-    req.readingLevel === 'ell'
-      ? 'Include 3-5 helpful math vocabulary words with kid-friendly definitions in vocab.'
-      : 'Include 0-3 key math words in vocab.',
+    vocabPrompt,
     '',
     itemDescriptions,
   ].join('\n');
@@ -407,7 +438,7 @@ export async function generateWorksheetStories(
     systemInstruction: BASE_SYSTEM_INSTRUCTION,
     userPrompt,
     responseSchema: BATCH_STORIES_SCHEMA,
-    maxOutputTokens: Math.min(2000, 350 + req.items.length * 260),
+    maxOutputTokens: Math.min(3200, 450 + req.items.length * 320),
   });
 
   const byId = new Map<string, { scenario: string; cluePhrases: string[]; clueReason: string }>();

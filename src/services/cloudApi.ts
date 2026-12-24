@@ -9,6 +9,8 @@ export type StoryTheme =
 
 export type ReadingLevel = 'standard' | 'ell' | 'challenge';
 
+export type StoryLanguage = 'en' | 'es';
+
 export interface VocabItem {
   term: string;
   definition: string;
@@ -24,6 +26,7 @@ export interface StoryRemixRequest {
   baseClueReason: string;
   theme: StoryTheme;
   readingLevel: ReadingLevel;
+  language?: StoryLanguage;
   variationSeed?: number;
 }
 
@@ -50,6 +53,7 @@ export interface WorksheetStoriesRequest {
   topicLabel: string;
   theme: StoryTheme;
   readingLevel: ReadingLevel;
+  language?: StoryLanguage;
   variationSeed?: number;
   items: WorksheetStoryItem[];
 }
@@ -87,6 +91,7 @@ export interface PdfWorksheetRequest {
   grade: 3 | 4 | 5;
   themeLabel?: string;
   readingLevelLabel?: string;
+  language?: StoryLanguage;
   includeAnswerKey?: boolean;
   vocab?: VocabItem[];
   problems: PdfProblem[];
@@ -124,6 +129,11 @@ export const READING_LEVEL_OPTIONS: ReadonlyArray<{ id: ReadingLevel; label: str
   { id: 'standard', label: 'Standard' },
   { id: 'ell', label: 'ELL Friendly' },
   { id: 'challenge', label: 'Challenge' },
+] as const;
+
+export const STORY_LANGUAGE_OPTIONS: ReadonlyArray<{ id: StoryLanguage; label: string }> = [
+  { id: 'en', label: 'English' },
+  { id: 'es', label: 'Spanish (Español)' },
 ] as const;
 
 export class CloudApiError extends Error {

@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyKeypadFallback } from './ClassroomContext.tsx';
 
 function makeMockInput(type: string, value = '', opts: { readOnly?: boolean; disabled?: boolean } = {}) {
@@ -56,5 +58,102 @@ describe('applyKeypadFallback', () => {
     const buttonEl = { tagName: 'BUTTON', value: 'go' } as unknown as Element;
     expect(applyKeypadFallback(buttonEl, '3')).toBe(false);
     expect(applyKeypadFallback(null, '3')).toBe(false);
+  });
+});
+
+describe('ClassroomProvider bilingual speech language support', () => {
+  afterEach(() => {
+    vi.doUnmock('react');
+    vi.doUnmock('../utils/speech.ts');
+    vi.resetModules();
+  });
+
+  it('tracks activeSpeechLangRef across setActiveSpeechText, toggleReadAloud, and speakNow', async () => {
+    vi.resetModules();
+    const speakTextMock = vi.fn();
+    const stopSpeakingMock = vi.fn();
+
+    vi.doMock('../utils/speech.ts', () => ({
+      speakText: speakTextMock,
+      stopSpeaking: stopSpeakingMock,
+    }));
+
+    const stateSlots: unknown[] = [];
+    const refSlots: Array<{ current: unknown }> = [];
+    let stateIdx = 0;
+    let refIdx = 0;
+
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: (initial: unknown) => {
+          const idx = stateIdx++;
+          if (!(idx in stateSlots)) {
+            stateSlots[idx] = typeof initial === 'function' ? (initial as () => unknown)() : initial;
+          }
+          const setter = (next: unknown) => {
+            stateSlots[idx] =
+              typeof next === 'function' ? (next as (prev: unknown) => unknown)(stateSlots[idx]) : next;
+          };
+          return [stateSlots[idx], setter];
+        },
+        useRef: (initial: unknown) => {
+          const idx = refIdx++;
+          if (!(idx in refSlots)) {
+            refSlots[idx] = { current: initial };
+          }
+          return refSlots[idx];
+        },
+        useReducer: (_reducer: unknown, initialArg: unknown, init?: (a: unknown) => unknown) => [
+          init ? init(initialArg) : initialArg,
+          vi.fn(),
+        ],
+        useCallback: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+        useEffect: () => {},
+        useLayoutEffect: () => {},
+      };
+    });
+
+    const { ClassroomProvider, useClassroom } = await import('./ClassroomContext.tsx');
+
+    let capturedCtx: ReturnType<typeof useClassroom> | null = null;
+    function ProbeChild() {
+      capturedCtx = useClassroom();
+      return null;
+    }
+
+    renderToStaticMarkup(createElement(ClassroomProvider, null, createElement(ProbeChild)));
+    expect(capturedCtx).not.toBeNull();
+
+    // 1. speakNow forwards explicit language or defaults to 'en'
+    capturedCtx!.speakNow('1/2 + 1/3');
+    expect(speakTextMock).toHaveBeenLastCalledWith('1/2 + 1/3', 'en');
+
+    capturedCtx!.speakNow('1/2 + 1/3', 'es');
+    expect(speakTextMock).toHaveBeenLastCalledWith('1/2 + 1/3', 'es');
+
+    // 2. setActiveSpeechText stores language when Read Aloud is off, and toggleReadAloud replays in that language
+    speakTextMock.mockClear();
+    capturedCtx!.setActiveSpeechText('Problema 1: Divide 768 ÷ 24', 'es');
+    expect(speakTextMock).not.toHaveBeenCalled();
+
+    capturedCtx!.toggleReadAloud();
+    expect(speakTextMock).toHaveBeenCalledTimes(1);
+    expect(speakTextMock).toHaveBeenLastCalledWith('Problema 1: Divide 768 ÷ 24', 'es');
+
+    // 3. Updating active text while Read Aloud is on speaks immediately in the new language
+    capturedCtx!.setActiveSpeechText('Problem 1: Divide 768 ÷ 24', 'en');
+    expect(speakTextMock).toHaveBeenCalledTimes(2);
+    expect(speakTextMock).toHaveBeenLastCalledWith('Problem 1: Divide 768 ÷ 24', 'en');
+
+    // 4. Changing only lang for identical text triggers re-speak in the updated language
+    capturedCtx!.setActiveSpeechText('768 ÷ 24', 'en');
+    capturedCtx!.setActiveSpeechText('768 ÷ 24', 'es');
+    expect(speakTextMock).toHaveBeenLastCalledWith('768 ÷ 24', 'es');
+
+    // 5. Toggling Read Aloud off stops speaking
+    capturedCtx!.toggleReadAloud();
+    expect(stopSpeakingMock).toHaveBeenCalledTimes(1);
   });
 });

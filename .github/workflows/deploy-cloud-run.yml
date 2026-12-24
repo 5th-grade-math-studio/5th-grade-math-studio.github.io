@@ -12,7 +12,7 @@ permissions: {}
 
 concurrency:
   group: cloud-run-api
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -36,7 +36,7 @@ jobs:
 
   deploy:
     needs: test
-    if: ${{ vars.GCP_PROJECT_ID != '' }}
+    if: ${{ vars.GCP_PROJECT_ID != '' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,11 +50,14 @@ jobs:
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
       - name: Deploy to Cloud Run
+        env:
+          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           gcloud run deploy elementarymath-api \
             --source=./server \
-            --region="${{ vars.GCP_REGION || 'us-central1' }}" \
-            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --region="${GCP_REGION}" \
+            --project="${GCP_PROJECT_ID}" \
             --allow-unauthenticated \
             --min-instances=0 \
             --max-instances=2 \
@@ -64,3 +67,98 @@ jobs:
             --timeout=30s \
             --set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest \
             --set-env-vars="^@^NODE_ENV=production@GEMINI_MODEL=gemini-3.5-flash-lite@ALLOWED_ORIGINS=https://elementarymath.org,https://www.elementarymath.org,https://5th-grade-math-studio.github.io"
+      - name: Capture deployed Cloud Run URL
+        id: service
+        env:
+          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          SERVICE_URL="$(gcloud run services describe elementarymath-api \
+            --region="${GCP_REGION}" \
+            --project="${GCP_PROJECT_ID}" \
+            --format='value(status.url)')"
+          SERVICE_URL="${SERVICE_URL%/}"
+          if [ -z "${SERVICE_URL}" ]; then
+            echo "Failed to resolve deployed Cloud Run service URL." >&2
+            exit 1
+          fi
+          echo "url=${SERVICE_URL}" >> "${GITHUB_OUTPUT}"
+      - name: Smoke check Cloud Run URL, custom domain, and CORS preflight
+        env:
+          SERVICE_URL: ${{ steps.service.outputs.url }}
+          API_SMOKE_URL: ${{ vars.API_SMOKE_URL || 'https://api.elementarymath.org' }}
+        run: |
+          set -euo pipefail
+          SMOKE_BASE="${API_SMOKE_URL%/}"
+
+          check_health() {
+            local base_url="$1"
+            local label="$2"
+            local max_attempts="$3"
+            local delay=2
+            local attempt=1
+
+            while [ "${attempt}" -le "${max_attempts}" ]; do
+              local response=""
+              if response="$(curl -sS --max-time 15 -w '\n%{http_code}' "${base_url}/api/v1/health" 2>&1)"; then
+                local status
+                status="$(printf '%s' "${response}" | tail -n 1)"
+                local body
+                body="$(printf '%s' "${response}" | sed '$d')"
+                if [ "${status}" = "200" ] && printf '%s' "${body}" | node -e "
+                  const fs = require('node:fs');
+                  const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+                  if (data.ok !== true || data.pdfReady !== true || data.storyServiceReady !== true) {
+                    console.error('Unexpected health payload:', data);
+                    process.exit(1);
+                  }
+                "; then
+                  echo "${label} health check passed: ${body}"
+                  return 0
+                fi
+                echo "${label} attempt ${attempt}/${max_attempts} returned HTTP ${status}: ${body}" >&2
+              else
+                echo "${label} attempt ${attempt}/${max_attempts} failed: ${response}" >&2
+              fi
+
+              if [ "${attempt}" -lt "${max_attempts}" ]; then
+                sleep "${delay}"
+                delay=$((delay * 2))
+              fi
+              attempt=$((attempt + 1))
+            done
+
+            echo "${label} health check failed after ${max_attempts} attempts." >&2
+            return 1
+          }
+
+          check_cors_preflight() {
+            local base_url="$1"
+            local label="$2"
+            local headers_file
+            headers_file="$(mktemp)"
+            local status
+            status="$(curl -sS --max-time 15 -o /dev/null -D "${headers_file}" -w '%{http_code}' \
+              -X OPTIONS "${base_url}/api/v1/stories/remix" \
+              -H 'Origin: https://elementarymath.org' \
+              -H 'Access-Control-Request-Method: POST' \
+              -H 'Access-Control-Request-Headers: content-type')"
+            local acao
+            acao="$(awk -F': *' 'tolower($1) == "access-control-allow-origin" { gsub(/\r/, "", $2); print $2; exit }' "${headers_file}")"
+            rm -f "${headers_file}"
+
+            if [ "${status}" != "204" ] && [ "${status}" != "200" ]; then
+              echo "${label} CORS preflight returned unexpected status ${status}" >&2
+              return 1
+            fi
+            if [ "${acao}" != "https://elementarymath.org" ]; then
+              echo "${label} CORS preflight missing expected access-control-allow-origin header (got '${acao}')" >&2
+              return 1
+            fi
+            echo "${label} CORS preflight passed (HTTP ${status}, access-control-allow-origin: ${acao})"
+          }
+
+          check_health "${SERVICE_URL}" "Cloud Run URL" 3
+          check_health "${SMOKE_BASE}" "Custom domain" 5
+          check_cors_preflight "${SERVICE_URL}" "Cloud Run URL"
+          check_cors_preflight "${SMOKE_BASE}" "Custom domain"

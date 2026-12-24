@@ -16,6 +16,9 @@ const OnScreenKeypad = retryableLazy(() =>
 const ScratchPadOverlay = retryableLazy(() =>
   import('./components/ScratchPadOverlay.tsx').then((m) => ({ default: m.ScratchPadOverlay }))
 );
+const MathGlossaryModal = retryableLazy(() =>
+  import('./components/MathGlossaryModal.tsx').then((m) => ({ default: m.MathGlossaryModal }))
+);
 
 const GradeHubPage = retryableLazy(() =>
   import('./pages/GradeHubPage.tsx').then((m) => ({ default: m.GradeHubPage }))
@@ -166,6 +169,8 @@ function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
   const { keypadOpen, scratchPadOpen, scratchPadPolicy, scratchPadState } = useClassroom();
   const [bookmarkToastGrade, setBookmarkToastGrade] = useState<GradeId | null>(null);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [glossaryInitialGrade, setGlossaryInitialGrade] = useState<GradeId | 'all'>('all');
   const [boundaryResetSeq, setBoundaryResetSeq] = useState(0);
   const [isMdUp, setIsMdUp] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
@@ -181,6 +186,11 @@ function MathStudioShell() {
   const navigateAndReset = (nextPath: string, nextParams?: Record<string, string>) => {
     setBoundaryResetSeq((seq) => seq + 1);
     navigate(nextPath, nextParams);
+  };
+
+  const openGlossary = (initialGrade: GradeId | 'all' = 'all') => {
+    setGlossaryInitialGrade(initialGrade);
+    setGlossaryOpen(true);
   };
 
   const boundaryResetKey = `${path}#${boundaryResetSeq}`;
@@ -245,6 +255,7 @@ function MathStudioShell() {
         onHome={() => navigateAndReset('/')}
         backLabel={backLabel}
         shareUrl={getShareUrl()}
+        onOpenGlossary={() => openGlossary(meta.grade ?? 'all')}
       />
 
       <NotebookScribblesLayer grade={meta.grade} />
@@ -254,11 +265,11 @@ function MathStudioShell() {
         <StudioErrorBoundary resetKey={boundaryResetKey} onGoHome={() => navigateAndReset('/')}>
           <Suspense fallback={<StudioLoadingCard />}>
         {path === '/grade-3' ? (
-          <GradeHubPage grade={3} onNavigate={navigate} />
+          <GradeHubPage grade={3} onNavigate={navigate} onOpenGlossary={() => openGlossary(3)} />
         ) : path === '/grade-4' ? (
-          <GradeHubPage grade={4} onNavigate={navigate} />
+          <GradeHubPage grade={4} onNavigate={navigate} onOpenGlossary={() => openGlossary(4)} />
         ) : path === '/grade-5' ? (
-          <GradeHubPage grade={5} onNavigate={navigate} />
+          <GradeHubPage grade={5} onNavigate={navigate} onOpenGlossary={() => openGlossary(5)} />
         ) : path === '/g3/unit-1/equal-groups' ? (
           <G3EqualGroupsStudio params={params} updateParams={updateParams} />
         ) : path === '/g3/unit-1/scaled-graphs' ? (
@@ -320,7 +331,11 @@ function MathStudioShell() {
         ) : path === '/unit-7/coordinate-plane' ? (
           <CoordinatePlaneStudio params={params} updateParams={updateParams} />
         ) : (
-          <LaunchPage onNavigate={navigate} onBookmarkGrade={setBookmarkToastGrade} />
+          <LaunchPage
+            onNavigate={navigate}
+            onBookmarkGrade={setBookmarkToastGrade}
+            onOpenGlossary={() => openGlossary('all')}
+          />
         )}
           </Suspense>
         </StudioErrorBoundary>
@@ -347,6 +362,19 @@ function MathStudioShell() {
         <StudioErrorBoundary resetKey={boundaryResetKey} silent>
           <Suspense fallback={null}>
             <ScratchPadOverlay />
+          </Suspense>
+        </StudioErrorBoundary>
+      )}
+
+      {glossaryOpen && (
+        <StudioErrorBoundary resetKey={boundaryResetKey} silent>
+          <Suspense fallback={null}>
+            <MathGlossaryModal
+              open={glossaryOpen}
+              initialGrade={glossaryInitialGrade}
+              onClose={() => setGlossaryOpen(false)}
+              onNavigate={navigateAndReset}
+            />
           </Suspense>
         </StudioErrorBoundary>
       )}

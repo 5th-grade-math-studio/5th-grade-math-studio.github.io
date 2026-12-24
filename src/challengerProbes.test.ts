@@ -18,6 +18,10 @@ import {
   type G4MultiplySolution,
 } from './math/g4MultiDigitOps.ts';
 import { solveSubtractWithin1000, validateSubtractWithin1000 } from './math/g3AddSub1000.ts';
+import { GRADE_LIST } from './data/curriculum.ts';
+import { MATH_GLOSSARY_ENTRIES, filterGlossaryEntries } from './data/mathGlossary.ts';
+import { formatMathForSpeech } from './utils/speech.ts';
+import deployCloudRunWorkflow from '../.github/workflows/deploy-cloud-run.yml?raw';
 
 const studioSources = import.meta.glob<string>('./units/**/*Studio.tsx', {
   query: '?raw',
@@ -427,6 +431,52 @@ describe('Gate 2 Empirical Challenger Probes', () => {
         const hasSpeedPressed = buttons.some((b) => /aria-pressed=\{[^}]*speed[^}]*===/i.test(b));
         expect(hasSpeedPressed, `${file} speed buttons missing aria-pressed`).toBe(true);
       }
+    });
+  });
+
+  describe('Probe 8: R1 Spanish speech MEASUREMENT_PATTERN Unicode letter boundary regression', () => {
+    it('REGRESSION BUG: must not expand m/L/g into metro/litro/gramo before accented Spanish letters', () => {
+      // Actual units continue to expand cleanly
+      expect(formatMathForSpeech('5 m, 5 mL, 2 hrs', 'es')).toBe('5 metros, 5 mililitros, 2 horas');
+
+      // Spanish prose words beginning with m/L/g followed by an accented letter must stay intact
+      expect(formatMathForSpeech('5 más 3', 'es')).toBe('5 más 3');
+      expect(formatMathForSpeech('4 múltiplos de 6', 'es')).toBe('4 múltiplos de 6');
+      expect(formatMathForSpeech('3 métodos distintos', 'es')).toBe('3 métodos distintos');
+      expect(formatMathForSpeech('2 mínimos comunes', 'es')).toBe('2 mínimos comunes');
+      expect(formatMathForSpeech('5 médicos en la clínica', 'es')).toBe('5 médicos en la clínica');
+      expect(formatMathForSpeech('5 Lápices en la caja', 'es')).toBe('5 Lápices en la caja');
+      expect(formatMathForSpeech('2 güeros', 'es')).toBe('2 güeros');
+    });
+  });
+
+  describe('Probe 9: R2 Glossary studio coverage & R3 Cloud Run WIF workflow audit', () => {
+    it('covers all 27 studios across all 21 units in MATH_GLOSSARY_ENTRIES with accent-insensitive search', () => {
+      const allStudioPaths = new Set(
+        GRADE_LIST.flatMap((g) => g.units.flatMap((u) => u.studios.map((s) => s.path)))
+      );
+      expect(allStudioPaths.size).toBe(27);
+
+      const coveredStudios = new Set(
+        MATH_GLOSSARY_ENTRIES.flatMap((entry) => entry.unitRefs.map((ref) => ref.studioPath))
+      );
+      expect([...allStudioPaths].filter((p) => !coveredStudios.has(p))).toEqual([]);
+
+      expect(filterGlossaryEntries(MATH_GLOSSARY_ENTRIES, { query: 'fraccion' }).length).toBeGreaterThan(0);
+      expect(filterGlossaryEntries(MATH_GLOSSARY_ENTRIES, { query: 'cociente' }).length).toBeGreaterThan(0);
+    });
+
+    it('enforces WIF security invariants in .github/workflows/deploy-cloud-run.yml', () => {
+      expect(deployCloudRunWorkflow).toMatch(/^permissions:\s*\{\s*\}/m);
+      expect(deployCloudRunWorkflow).not.toMatch(/credentials_json/i);
+      const idTokenMatches = [...deployCloudRunWorkflow.matchAll(/id-token:\s*write/g)];
+      expect(idTokenMatches).toHaveLength(1);
+      const usesTargets = [...deployCloudRunWorkflow.matchAll(/uses:\s*([^\s#]+)/g)].map((m) => m[1]);
+      expect(usesTargets.length).toBeGreaterThanOrEqual(4);
+      for (const target of usesTargets) {
+        expect(target, `Unpinned action ${target}`).toMatch(/@[0-9a-f]{40}$/);
+      }
+      expect(deployCloudRunWorkflow).toContain('https://api.elementarymath.org');
     });
   });
 });

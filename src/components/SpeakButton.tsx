@@ -1,13 +1,15 @@
 import { AudioLines } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
+import type { SpeechLanguage } from '../utils/speech.ts';
 
 interface SpeakButtonProps {
   text: string | null | undefined;
+  lang?: SpeechLanguage;
   label?: string;
   className?: string;
 }
 
-export function SpeakButton({ text, label = 'Listen', className = '' }: SpeakButtonProps) {
+export function SpeakButton({ text, lang = 'en', label = 'Listen', className = '' }: SpeakButtonProps) {
   const { speakNow } = useClassroom();
   const trimmed = text?.trim() ?? '';
 
@@ -17,7 +19,7 @@ export function SpeakButton({ text, label = 'Listen', className = '' }: SpeakBut
       disabled={!trimmed}
       onClick={() => {
         if (trimmed) {
-          speakNow(trimmed);
+          speakNow(trimmed, lang);
         }
       }}
       aria-label={trimmed ? `${label} — read this aloud` : `${label} — nothing to read`}

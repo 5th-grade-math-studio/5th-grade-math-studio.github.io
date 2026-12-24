@@ -29,16 +29,18 @@ PDF downloads work even without `GEMINI_API_KEY`. Story Remix returns `503` when
 
 ## One-Time Google Cloud Setup
 
-1. **Enable APIs** (replace `<PROJECT_ID>` with your GCP project ID):
+1. **Enable APIs** (replace `<PROJECT_ID>` with your GCP project ID, e.g. `elementary-math-518601`):
 
 ```bash
 gcloud config set project <PROJECT_ID>
 gcloud services enable \
+  sts.googleapis.com \
+  iamcredentials.googleapis.com \
   run.googleapis.com \
   artifactregistry.googleapis.com \
   cloudbuild.googleapis.com \
   secretmanager.googleapis.com \
-  iamcredentials.googleapis.com
+  --project=<PROJECT_ID>
 ```
 
 2. **Store your Gemini API key in Secret Manager**:
@@ -81,12 +83,73 @@ gcloud run services update elementarymath-api \
    - Re-run the **Deploy to GitHub Pages** workflow so `dist/index.html` and `dist/_headers` lock `connect-src` to that exact single origin.
 
 6. **Enable automatic Cloud Run deploys from GitHub Actions (`.github/workflows/deploy-cloud-run.yml`)**:
-   - Configure **Workload Identity Federation** (no long-lived JSON keys) and add these GitHub Actions **Variables**:
-     - `GCP_PROJECT_ID`
-     - `GCP_REGION` (optional, defaults to `us-central1`)
-     - `GCP_WORKLOAD_IDENTITY_PROVIDER`
-     - `GCP_SERVICE_ACCOUNT`
-   - Grant the deploy service account `roles/run.admin`, `roles/artifactregistry.writer`, `roles/cloudbuild.builds.editor`, and `roles/iam.serviceAccountUser`, and grant the Cloud Run runtime service account `roles/secretmanager.secretAccessor` on `GEMINI_API_KEY`.
+   - The workflow triggers on pushes to `main` touching `server/**` or `.github/workflows/deploy-cloud-run.yml` (plus `workflow_dispatch`), runs `npm ci`, `npm run typecheck`, `npm test`, and `npm run build` in `server/`, deploys `elementarymath-api` via **Workload Identity Federation** (zero static JSON keys), and smoke-checks `/api/v1/health` and `OPTIONS /api/v1/stories/remix` CORS preflight on both the Cloud Run service URL and `API_SMOKE_URL` (default `https://api.elementarymath.org`).
+   - Run these one-time setup commands (project `elementary-math-518601`, project number `406456507169`, region `us-central1`) to create the WIF pool, OIDC provider locked to `refs/heads/main`, least-privilege deploy service account, and GitHub Actions repository variables:
+
+```bash
+# 1. Ensure required APIs are enabled (including sts.googleapis.com for WIF token exchange)
+gcloud services enable \
+  sts.googleapis.com \
+  iamcredentials.googleapis.com \
+  run.googleapis.com \
+  artifactregistry.googleapis.com \
+  cloudbuild.googleapis.com \
+  secretmanager.googleapis.com \
+  --project=elementary-math-518601
+
+# 2. Create Workload Identity Pool and GitHub OIDC Provider locked to main on this repo
+gcloud iam workload-identity-pools create github-actions \
+  --project=elementary-math-518601 \
+  --location=global \
+  --display-name="GitHub Actions Pool"
+
+gcloud iam workload-identity-pools providers create-oidc github-repo \
+  --project=elementary-math-518601 \
+  --location=global \
+  --workload-identity-pool=github-actions \
+  --display-name="GitHub Repo Provider" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
+  --attribute-condition="assertion.repository=='5th-grade-math-studio/5th-grade-math-studio.github.io' && assertion.ref=='refs/heads/main'"
+
+# 3. Create dedicated deploy service account & grant least-privilege roles
+gcloud iam service-accounts create github-cloudrun-deployer \
+  --project=elementary-math-518601 \
+  --display-name="GitHub Actions Cloud Run Deployer"
+
+for ROLE in roles/run.admin roles/artifactregistry.writer roles/cloudbuild.builds.editor roles/storage.objectAdmin; do
+  gcloud projects add-iam-policy-binding elementary-math-518601 \
+    --member="serviceAccount:github-cloudrun-deployer@elementary-math-518601.iam.gserviceaccount.com" \
+    --role="$ROLE"
+done
+
+gcloud iam service-accounts add-iam-policy-binding \
+  406456507169-compute@developer.gserviceaccount.com \
+  --project=elementary-math-518601 \
+  --member="serviceAccount:github-cloudrun-deployer@elementary-math-518601.iam.gserviceaccount.com" \
+  --role="roles/iam.serviceAccountUser"
+
+# Ensure the Cloud Run runtime service account can read GEMINI_API_KEY
+gcloud secrets add-iam-policy-binding GEMINI_API_KEY \
+  --project=elementary-math-518601 \
+  --member="serviceAccount:406456507169-compute@developer.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+
+# 4. Allow GitHub repo principalSet to impersonate the deploy service account via WIF
+gcloud iam service-accounts add-iam-policy-binding \
+  github-cloudrun-deployer@elementary-math-518601.iam.gserviceaccount.com \
+  --project=elementary-math-518601 \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/406456507169/locations/global/workloadIdentityPools/github-actions/attribute.repository/5th-grade-math-studio/5th-grade-math-studio.github.io"
+
+# 5. Set GitHub Actions repository variables (zero secrets/JSON keys needed)
+gh variable set GCP_PROJECT_ID --body "elementary-math-518601" --repo 5th-grade-math-studio/5th-grade-math-studio.github.io
+gh variable set GCP_REGION --body "us-central1" --repo 5th-grade-math-studio/5th-grade-math-studio.github.io
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body "projects/406456507169/locations/global/workloadIdentityPools/github-actions/providers/github-repo" --repo 5th-grade-math-studio/5th-grade-math-studio.github.io
+gh variable set GCP_SERVICE_ACCOUNT --body "github-cloudrun-deployer@elementary-math-518601.iam.gserviceaccount.com" --repo 5th-grade-math-studio/5th-grade-math-studio.github.io
+```
+
+   - Optional variable: `API_SMOKE_URL` (defaults to `https://api.elementarymath.org` in the workflow smoke-check step).
 
 7. **Optional Custom Domain**:
    - Map `api.elementarymath.org` in Cloud Run -> Domain Mappings so school firewalls see a single first-party domain.

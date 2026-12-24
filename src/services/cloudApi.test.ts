@@ -3,6 +3,7 @@ import cloudApiSource from './cloudApi.ts?raw';
 import {
   CloudApiError,
   READING_LEVEL_OPTIONS,
+  STORY_LANGUAGE_OPTIONS,
   STORY_THEME_OPTIONS,
   downloadWorksheetPdf,
   formatStoryRemixErrorNotice,
@@ -12,6 +13,7 @@ import {
   resolveApiBaseUrl,
   savePdfBlob,
   type PdfWorksheetRequest,
+  type StoryLanguage,
   type StoryRemixRequest,
   type WorksheetStoriesRequest,
 } from './cloudApi.ts';
@@ -99,7 +101,11 @@ describe('cloudApi', () => {
       { id: 'ell', label: 'ELL Friendly' },
       { id: 'challenge', label: 'Challenge' },
     ]);
-    for (const opt of [...STORY_THEME_OPTIONS, ...READING_LEVEL_OPTIONS]) {
+    expect(STORY_LANGUAGE_OPTIONS).toEqual([
+      { id: 'en', label: 'English' },
+      { id: 'es', label: 'Spanish (Español)' },
+    ]);
+    for (const opt of [...STORY_THEME_OPTIONS, ...READING_LEVEL_OPTIONS, ...STORY_LANGUAGE_OPTIONS]) {
       expect(opt.label).not.toMatch(FORBIDDEN_AI_WORDS);
     }
   });
@@ -236,6 +242,74 @@ describe('cloudApi', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('http://127.0.0.1:8080/api/v1/stories/worksheet');
     expect(init.credentials).toBe('omit');
+  });
+
+  it('includes optional language in remix, worksheet, and PDF payloads while remaining backward-compatible when omitted', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.elementarymath.org');
+    const esLang: StoryLanguage = 'es';
+    const pdfBlob = new Blob(['%PDF-1.4 mock'], { type: 'application/pdf' });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            scenario: 'Un equipo espacial empaca 768 mapas estelares en 24 cajas.',
+            cluePhrases: ['768 mapas estelares', '24 cajas'],
+            clueReason: 'Divide 768 entre 24.',
+            vocab: [{ term: 'Cociente', definition: 'El resultado de dividir.' }],
+            usedFallback: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 'q-1',
+                scenario: 'Un club arma 24 paquetes con 15 piezas cada uno.',
+                cluePhrases: ['24 paquetes', '15 piezas'],
+                clueReason: 'Multiplica 24 por 15.',
+                usedFallback: false,
+              },
+            ],
+            vocab: [],
+            usedFallbackCount: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(pdfBlob, {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await remixStory({ ...SAMPLE_REMIX_REQ, language: esLang });
+    await generateWorksheetStories({ ...SAMPLE_WORKSHEET_REQ, language: esLang });
+    await downloadWorksheetPdf({ ...SAMPLE_PDF_REQ, language: esLang });
+
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body))).toEqual({
+      ...SAMPLE_REMIX_REQ,
+      language: 'es',
+    });
+    expect(JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body))).toEqual({
+      ...SAMPLE_WORKSHEET_REQ,
+      language: 'es',
+    });
+    expect(JSON.parse(String((fetchMock.mock.calls[2] as [string, RequestInit])[1].body))).toEqual({
+      ...SAMPLE_PDF_REQ,
+      language: 'es',
+    });
+
+    // Backward-compatible omission check: language key is absent when not passed
+    expect('language' in SAMPLE_REMIX_REQ).toBe(false);
+    expect('language' in SAMPLE_WORKSHEET_REQ).toBe(false);
+    expect('language' in SAMPLE_PDF_REQ).toBe(false);
   });
 
   it('maps HTTP 429, 503, 500, and network failures to CloudApiError without AI wording', async () => {

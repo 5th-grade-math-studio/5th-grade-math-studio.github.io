@@ -36,15 +36,17 @@ import {
   isCloudServiceEnabled,
   READING_LEVEL_OPTIONS,
   savePdfBlob,
+  STORY_LANGUAGE_OPTIONS,
   STORY_THEME_OPTIONS,
   type PdfWorksheetRequest,
   type ReadingLevel,
+  type StoryLanguage,
   type StoryTheme,
   type VocabItem,
   type WorksheetStoryItem,
   type WorksheetStoryResultItem,
 } from '../services/cloudApi.ts';
-import { stopSpeaking } from '../utils/speech.ts';
+import { stopSpeaking, type SpeechLanguage } from '../utils/speech.ts';
 
 interface WordProblemStudioPageProps {
   params: Record<string, string>;
@@ -71,6 +73,10 @@ function parseTheme(raw?: string): StoryTheme {
 function parseReadingLevel(raw?: string): ReadingLevel {
   const match = READING_LEVEL_OPTIONS.find((opt) => opt.id === raw);
   return match ? match.id : 'standard';
+}
+
+function parseLanguage(raw?: string): StoryLanguage {
+  return raw === 'es' ? 'es' : 'en';
 }
 
 export function extractRequiredNumbers(text: string): string[] {
@@ -203,13 +209,18 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   const seed: number = parseExitTicketSeed(params.s);
   const theme: StoryTheme = parseTheme(params.theme);
   const readingLevel: ReadingLevel = parseReadingLevel(params.level);
+  const language: StoryLanguage = parseLanguage(params.lang);
   const showKey = params.key === '1';
 
   const cloudEnabled = isCloudServiceEnabled();
 
   const [highlightClues, setHighlightClues] = useState(false);
   const [remixedById, setRemixedById] = useState<Record<string, WorksheetStoryResultItem>>({});
-  const [remixedMeta, setRemixedMeta] = useState<{ theme: StoryTheme; readingLevel: ReadingLevel } | null>(null);
+  const [remixedMeta, setRemixedMeta] = useState<{
+    theme: StoryTheme;
+    readingLevel: ReadingLevel;
+    language: StoryLanguage;
+  } | null>(null);
   const [vocab, setVocab] = useState<VocabItem[]>([]);
   const [variationSeed, setVariationSeed] = useState(1);
   const [remixLoading, setRemixLoading] = useState(false);
@@ -248,7 +259,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     setPdfNotice(null);
   }, [grade, topic, count, seed]);
 
-  // Abort in-flight requests if theme or reading level changes
+  // Abort in-flight requests if theme, reading level, or language changes
   useEffect(() => {
     remixAbortRef.current?.abort();
     remixAbortRef.current = null;
@@ -256,7 +267,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     pdfAbortRef.current = null;
     setRemixLoading(false);
     setPdfLoading(false);
-  }, [theme, readingLevel]);
+  }, [theme, readingLevel, language]);
 
   useEffect(() => {
     return () => {
@@ -294,13 +305,22 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   const hasRemixed = Object.keys(remixedById).length > 0;
 
   useEffect(() => {
+    const activeLang: SpeechLanguage = hasRemixed && remixedMeta?.language === 'es' ? 'es' : 'en';
+    if (activeLang === 'es') {
+      const spanishSummary = resolvedProblems
+        .map((item, idx) => `Problema ${idx + 1}: ${item.activePrompt}`)
+        .join(' ');
+      setActiveSpeechText(spanishSummary, 'es');
+      return;
+    }
     const summary = resolvedProblems
       .map((item, idx) => `Problem ${idx + 1}: ${item.activePrompt}`)
       .join(' ');
     setActiveSpeechText(
-      `Grade ${grade} ${topicMeta.label}, ${themeLabel} theme. ${summary}`
+      `Grade ${grade} ${topicMeta.label}, ${themeLabel} theme. ${summary}`,
+      'en'
     );
-  }, [grade, topicMeta.label, themeLabel, resolvedProblems, setActiveSpeechText]);
+  }, [grade, topicMeta.label, themeLabel, resolvedProblems, hasRemixed, remixedMeta, setActiveSpeechText]);
 
   const syncParams = useCallback(
     (patch: {
@@ -310,6 +330,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       seed?: number;
       theme?: StoryTheme;
       level?: ReadingLevel;
+      lang?: StoryLanguage;
       key?: boolean;
     }) => {
       const nextGrade = patch.grade ?? grade;
@@ -318,6 +339,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       const nextSeed = patch.seed ?? seed;
       const nextTheme = patch.theme ?? theme;
       const nextLevel = patch.level ?? readingLevel;
+      const nextLang = patch.lang ?? language;
       const nextKey = patch.key ?? showKey;
 
       updateParams({
@@ -327,10 +349,11 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         s: String(nextSeed),
         theme: nextTheme,
         level: nextLevel,
+        lang: nextLang === 'es' ? 'es' : undefined,
         key: nextKey ? '1' : undefined,
       });
     },
-    [grade, topic, count, seed, theme, readingLevel, showKey, updateParams]
+    [grade, topic, count, seed, theme, readingLevel, language, showKey, updateParams]
   );
 
   const handleSelectGrade = (nextGrade: ExitTicketGrade) => {
@@ -379,6 +402,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
     const requestedTheme = theme;
     const requestedLevel = readingLevel;
+    const requestedLanguage = language;
     const nextSeed = (variationSeed % 999) + 1;
     setVariationSeed(nextSeed);
     setRemixLoading(true);
@@ -391,6 +415,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
           topicLabel: topicMeta.label.slice(0, 80),
           theme: requestedTheme,
           readingLevel: requestedLevel,
+          language: requestedLanguage,
           variationSeed: nextSeed,
           items: eligibleItems,
         },
@@ -413,7 +438,11 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         setRemixNotice(REMIX_FALLBACK_NOTICE);
       } else {
         setRemixedById(nextMap);
-        setRemixedMeta({ theme: requestedTheme, readingLevel: requestedLevel });
+        setRemixedMeta({
+          theme: requestedTheme,
+          readingLevel: requestedLevel,
+          language: requestedLanguage,
+        });
         setVocab((result.vocab ?? []).slice(0, 6));
         setRemixNotice(
           result.usedFallbackCount > 0 || eligibleItems.length < questions.length
@@ -471,6 +500,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       grade,
       themeLabel: hasRemixed ? activeRemixedThemeLabel.slice(0, 40) : 'Built-In Classroom',
       readingLevelLabel: hasRemixed ? activeRemixedLevelLabel.slice(0, 40) : 'Standard',
+      language: hasRemixed ? (remixedMeta?.language ?? 'en') : 'en',
       includeAnswerKey: showKey,
       vocab: vocab.slice(0, 6),
       problems: resolvedProblems.slice(0, 8).map((item) => ({
@@ -723,6 +753,32 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                 ))}
               </div>
             </div>
+
+            <div className="md:col-span-2">
+              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                Story Language
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {STORY_LANGUAGE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={language === opt.id}
+                    onClick={() => {
+                      playSound('click');
+                      syncParams({ lang: opt.id });
+                    }}
+                    className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      language === opt.id
+                        ? 'border-slate-800 bg-slate-800 text-white shadow-2xs'
+                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Story Remix + View Controls */}
@@ -852,12 +908,16 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   {item.isRemixed && (
                     <span className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-900">
                       {activeRemixedThemeLabel} · {activeRemixedLevelLabel}
+                      {remixedMeta?.language === 'es' ? ' · Spanish (Español)' : ''}
                     </span>
                   )}
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <SpeakButton text={item.activePrompt} />
+                  <SpeakButton
+                    text={item.activePrompt}
+                    lang={item.isRemixed ? (remixedMeta?.language ?? 'en') : 'en'}
+                  />
                   {showKey && (
                     <span className="role-emerald tabular-nums rounded-xl border px-3 py-1 text-xs font-black sm:text-sm">
                       Answer: {item.question.expectedDisplay}

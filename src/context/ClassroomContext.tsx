@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { playSynthesizedSound, type SoundKind } from '../utils/sound.ts';
-import { speakText, stopSpeaking } from '../utils/speech.ts';
+import { speakText, stopSpeaking, type SpeechLanguage } from '../utils/speech.ts';
 import {
   SCRATCH_ERASER_WIDTH,
   createInitialScratchPadState,
@@ -98,8 +98,8 @@ interface ClassroomContextValue {
   playSound: (kind: SoundKind) => void;
   readAloudEnabled: boolean;
   toggleReadAloud: () => void;
-  setActiveSpeechText: (text: string | null) => void;
-  speakNow: (text: string) => void;
+  setActiveSpeechText: (text: string | null, lang?: SpeechLanguage) => void;
+  speakNow: (text: string, lang?: SpeechLanguage) => void;
   scribblesEnabled: boolean;
   toggleScribbles: () => void;
   keypadOpen: boolean;
@@ -142,6 +142,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const keypadHandlerRef = useRef<KeypadHandler | null>(null);
   const readAloudEnabledRef = useRef(false);
   const activeSpeechTextRef = useRef<string | null>(null);
+  const activeSpeechLangRef = useRef<SpeechLanguage>('en');
   const scratchPadPolicyRef = useRef<ScratchPadPolicy>('standard');
   const scratchPadOpenRef = useRef(false);
 
@@ -194,24 +195,26 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       if (!next) {
         stopSpeaking();
       } else if (activeSpeechTextRef.current) {
-        speakText(activeSpeechTextRef.current);
+        speakText(activeSpeechTextRef.current, activeSpeechLangRef.current);
       }
       return next;
     });
   }, []);
 
-  const setActiveSpeechText = useCallback((text: string | null) => {
+  const setActiveSpeechText = useCallback((text: string | null, lang: SpeechLanguage = 'en') => {
     const normalized = text && text.trim() ? text.trim() : null;
-    const changed = activeSpeechTextRef.current !== normalized;
+    const changed =
+      activeSpeechTextRef.current !== normalized || activeSpeechLangRef.current !== lang;
     activeSpeechTextRef.current = normalized;
+    activeSpeechLangRef.current = lang;
     if (readAloudEnabledRef.current && changed && normalized) {
-      speakText(normalized);
+      speakText(normalized, lang);
     }
   }, []);
 
-  const speakNow = useCallback((text: string) => {
+  const speakNow = useCallback((text: string, lang: SpeechLanguage = 'en') => {
     if (text && text.trim()) {
-      speakText(text);
+      speakText(text, lang);
     }
   }, []);
 

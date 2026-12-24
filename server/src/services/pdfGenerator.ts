@@ -26,8 +26,9 @@ const COLORS = {
 };
 
 function sanitizePdfText(text: string): string {
-  // Helvetica in PDFKit supports Latin-1 / WinAnsi cleanly; normalize common math Unicode glyphs
+  // Helvetica in PDFKit supports Latin-1 / WinAnsi cleanly; normalize NFD combining accents to NFC first, then map common math Unicode glyphs
   return text
+    .normalize('NFC')
     .replaceAll('÷', ' / ')
     .replaceAll('×', ' x ')
     .replaceAll('−', '-')
@@ -177,6 +178,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
     const badges: string[] = [`Grade ${spec.grade}`];
     if (spec.themeLabel) badges.push(`Theme: ${spec.themeLabel}`);
     if (spec.readingLevelLabel) badges.push(`Level: ${spec.readingLevelLabel}`);
+    if (spec.language === 'es') badges.push('Language: Spanish (Español)');
 
     let bx = MARGIN;
     for (const rawBadge of badges) {

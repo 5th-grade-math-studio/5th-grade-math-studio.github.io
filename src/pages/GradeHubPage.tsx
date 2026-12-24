@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  BookOpenText,
   ClipboardCheck,
   Compass,
   Presentation,
@@ -23,6 +24,7 @@ const SchoolApprovalModal = retryableLazy(() =>
 interface GradeHubPageProps {
   grade: GradeId;
   onNavigate: (path: string, params?: Record<string, string>) => void;
+  onOpenGlossary?: () => void;
 }
 
 const MODE_BUTTONS: Array<{ id: StudioMode; label: string; icon: typeof Compass }> = [
@@ -32,7 +34,7 @@ const MODE_BUTTONS: Array<{ id: StudioMode; label: string; icon: typeof Compass 
   { id: 'sprint', label: 'Sprint', icon: Zap },
 ];
 
-export function GradeHubPage({ grade, onNavigate }: GradeHubPageProps) {
+export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPageProps) {
   const { playSound } = useClassroom();
   const [approvalOpen, setApprovalOpen] = useState(false);
 
@@ -165,6 +167,17 @@ export function GradeHubPage({ grade, onNavigate }: GradeHubPageProps) {
                 <BookOpen className="h-4 w-4 shrink-0 text-indigo-700" />
                 Word Problem &amp; PDF Studio
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  onOpenGlossary?.();
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-2xs transition hover:border-teal-600/40 hover:bg-teal-50/70 sm:min-h-[40px] sm:py-1.5"
+              >
+                <BookOpenText className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
+                Math Glossary (EN ↔ ES)
               </button>
             </div>
           </div>
