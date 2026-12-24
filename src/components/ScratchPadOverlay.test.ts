@@ -4,7 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appSource from '../App.tsx?raw';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
-import { createInitialScratchPadState, SCRATCH_INKS, type ScratchPadState } from '../utils/scratchPad.ts';
+import {
+  createInitialScratchPadState,
+  SCRATCH_INKS,
+  type ScratchPadPolicy,
+  type ScratchPadState,
+} from '../utils/scratchPad.ts';
 import { AppHeader } from './AppHeader.tsx';
 import appHeaderSource from './AppHeader.tsx?raw';
 import { ScratchPadOverlay } from './ScratchPadOverlay.tsx';
@@ -14,6 +19,7 @@ const mockClassroomOverride = vi.hoisted(() => ({
     classDisplay?: boolean;
     keypadOpen?: boolean;
     scratchPadOpen?: boolean;
+    scratchPadPolicy?: ScratchPadPolicy;
     scratchPadState?: ScratchPadState;
   },
 }));
@@ -44,6 +50,8 @@ vi.mock('../context/ClassroomContext.tsx', async (importOriginal) => {
         registerKeypadHandler: () => {},
         dispatchKeypadKey: () => {},
         scratchPadOpen: false,
+        scratchPadPolicy: 'standard' as ScratchPadPolicy,
+        setScratchPadPolicy: () => {},
         toggleScratchPad: () => {},
         closeScratchPad: () => {},
         scratchPadState: createInitialScratchPadState(),
@@ -211,5 +219,66 @@ describe('ScratchPadOverlay SSR & Classroom integration', () => {
     expect(appSource).toContain('app-shell-dock-left');
     expect(appSource).toContain('app-shell-dock-bottom');
     expect(appSource).toContain('app-shell-dock-bottom-keypad');
+  });
+
+  it('enforces Focus Mode guardrails in ScratchPadOverlay and AppHeader (graph paper, 2 inks, no float, high-visibility open label)', () => {
+    const base = createInitialScratchPadState();
+    mockClassroomOverride.current = {
+      scratchPadOpen: true,
+      scratchPadPolicy: 'focus',
+      scratchPadState: { ...base, dockMode: 'float', inkId: 'rose' },
+    };
+
+    const html = renderToStaticMarkup(createElement(ScratchPadOverlay));
+    expect(html).toContain('scratch-paper-grid-bg');
+    expect(html).toContain('scratch-dock-focus-right');
+    expect(html).toContain('Focus');
+    expect(html).toContain('Math scratch paper — clears when closed or on next problem.');
+    expect(html).not.toContain('scratch-dock-float');
+    expect(html).not.toContain('aria-label="Float scratch pad window"');
+
+    // Only Slate + Teal inks appear in Focus Mode
+    expect(html).toContain('aria-label="Slate Ink"');
+    expect(html).toContain('aria-label="Teal Ink"');
+    for (const removed of ['Indigo Ink', 'Amber Ink', 'Rose Ink', 'Emerald Ink']) {
+      expect(html).not.toContain(`aria-label="${removed}"`);
+    }
+    expect(html).not.toMatch(/\sstyle\s*=/i);
+
+    const headerHtml = renderToStaticMarkup(
+      createElement(AppHeader, {
+        title: 'Exit Ticket · Grade 5',
+        subtitle: 'Student Check',
+        showBack: true,
+        onBack: () => {},
+        shareUrl: 'https://elementarymath.org/#/exit-ticket?grade=5&u=unit-4&n=3&s=4242&go=1',
+      })
+    );
+    expect(headerHtml).toContain('Scratch Pad Open');
+    expect(headerHtml).toContain('aria-label="Scratch Pad Open (Focus Mode) — click to hide and clear"');
+    expect(headerHtml).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('hides Scratch Pad completely across ScratchPadOverlay and AppHeader when policy is off', () => {
+    mockClassroomOverride.current = {
+      scratchPadOpen: true,
+      scratchPadPolicy: 'off',
+      scratchPadState: createInitialScratchPadState(),
+    };
+
+    expect(renderToStaticMarkup(createElement(ScratchPadOverlay))).toBe('');
+
+    const headerHtml = renderToStaticMarkup(
+      createElement(AppHeader, {
+        title: 'Exit Ticket · Grade 5',
+        subtitle: 'Student Check',
+        showBack: true,
+        onBack: () => {},
+        shareUrl: 'https://elementarymath.org/#/exit-ticket?grade=5&u=unit-4&n=3&s=4242&go=1&pad=off',
+      })
+    );
+    expect(headerHtml).not.toContain('Scratch Pad');
+    expect(headerHtml).not.toContain('bg-teal-600 ring-2 ring-white');
+    expect(headerHtml).not.toMatch(/\sstyle\s*=/i);
   });
 });

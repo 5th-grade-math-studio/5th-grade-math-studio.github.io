@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   SCRATCH_ERASER_WIDTH,
+  SCRATCH_FOCUS_INKS,
+  SCRATCH_FOCUS_PEN_WIDTH,
   SCRATCH_INKS,
   SCRATCH_PEN_WIDTH,
   clampFloatOffset,
@@ -9,7 +11,11 @@ import {
   drawScratchCurveStep,
   drawScratchDot,
   drawScratchStroke,
+  getAllowedScratchInks,
   getScratchInkHex,
+  getScratchPenWidth,
+  normalizeScratchInkForPolicy,
+  parseExitTicketPadSetting,
   renderScratchStrokes,
   resolveEffectiveDockMode,
   scratchPadReducer,
@@ -428,5 +434,61 @@ describe('scratchPad pure engine', () => {
     expect(state.strokes).toEqual([]);
     expect(state.redoStack).toEqual([]);
     expect(state.nextStrokeId).toBe(501);
+  });
+
+  it('enforces Focus Mode and Off policy rules for inks, pen width, docking, and reducer transitions', () => {
+    expect(SCRATCH_FOCUS_INKS.map((ink) => ink.id)).toEqual(['slate', 'teal']);
+    expect(getAllowedScratchInks('standard')).toEqual(SCRATCH_INKS);
+    expect(getAllowedScratchInks('focus')).toEqual(SCRATCH_FOCUS_INKS);
+    expect(getAllowedScratchInks('off')).toEqual([]);
+
+    expect(getScratchPenWidth('standard')).toBe(SCRATCH_PEN_WIDTH);
+    expect(getScratchPenWidth('focus')).toBe(SCRATCH_FOCUS_PEN_WIDTH);
+    expect(getScratchPenWidth('off')).toBe(SCRATCH_PEN_WIDTH);
+
+    expect(normalizeScratchInkForPolicy('rose', 'standard')).toBe('rose');
+    expect(normalizeScratchInkForPolicy('teal', 'focus')).toBe('teal');
+    expect(normalizeScratchInkForPolicy('slate', 'focus')).toBe('slate');
+    expect(normalizeScratchInkForPolicy('rose', 'focus')).toBe('slate');
+    expect(normalizeScratchInkForPolicy('amber', 'focus')).toBe('slate');
+
+    expect(parseExitTicketPadSetting(undefined)).toBe('focus');
+    expect(parseExitTicketPadSetting('focus')).toBe('focus');
+    expect(parseExitTicketPadSetting('standard')).toBe('focus');
+    expect(parseExitTicketPadSetting('off')).toBe('off');
+
+    // Focus mode disallows float on desktop and still forces bottom on mobile
+    expect(resolveEffectiveDockMode('float', true, 'focus')).toBe('right');
+    expect(resolveEffectiveDockMode('left', true, 'focus')).toBe('left');
+    expect(resolveEffectiveDockMode('bottom', true, 'focus')).toBe('bottom');
+    expect(resolveEffectiveDockMode('float', false, 'focus')).toBe('bottom');
+    expect(resolveEffectiveDockMode('float', true, 'standard')).toBe('float');
+
+    // Custom Focus pen width is stored cleanly on commitStroke
+    let state = createInitialScratchPadState();
+    state = scratchPadReducer(state, {
+      type: 'commitStroke',
+      tool: 'pen',
+      inkId: 'teal',
+      width: SCRATCH_FOCUS_PEN_WIDTH,
+      points: [{ x: 10, y: 12 }],
+    });
+    expect(state.strokes[0].width).toBe(SCRATCH_FOCUS_PEN_WIDTH);
+
+    // applyPolicy('focus') snaps float -> right and non-focus ink -> slate
+    state = scratchPadReducer(state, { type: 'setInk', inkId: 'rose' });
+    state = scratchPadReducer(state, { type: 'setDockMode', dockMode: 'float' });
+    const focused = scratchPadReducer(state, { type: 'applyPolicy', policy: 'focus' });
+    expect(focused.inkId).toBe('slate');
+    expect(focused.dockMode).toBe('right');
+    expect(scratchPadReducer(focused, { type: 'applyPolicy', policy: 'focus' })).toBe(focused);
+
+    // applyPolicy('off') clears strokes and redo stack
+    const undone = scratchPadReducer(focused, { type: 'undo' });
+    expect(undone.redoStack).toHaveLength(1);
+    const disabled = scratchPadReducer(undone, { type: 'applyPolicy', policy: 'off' });
+    expect(disabled.strokes).toEqual([]);
+    expect(disabled.redoStack).toEqual([]);
+    expect(scratchPadReducer(disabled, { type: 'applyPolicy', policy: 'off' })).toBe(disabled);
   });
 });

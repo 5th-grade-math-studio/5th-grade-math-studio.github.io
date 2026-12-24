@@ -23,12 +23,13 @@ import {
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import {
   SCRATCH_ERASER_WIDTH,
-  SCRATCH_INKS,
-  SCRATCH_PEN_WIDTH,
   clampFloatOffset,
   computeInitialFloatOffset,
   drawScratchCurveStep,
   drawScratchDot,
+  getAllowedScratchInks,
+  getScratchPenWidth,
+  normalizeScratchInkForPolicy,
   renderScratchStrokes,
   resolveEffectiveDockMode,
   type ScratchDockMode,
@@ -94,6 +95,7 @@ export function ScratchPadOverlay() {
     keypadOpen,
     playSound,
     scratchPadOpen,
+    scratchPadPolicy,
     closeScratchPad,
     scratchPadState,
     commitScratchStroke,
@@ -129,7 +131,10 @@ export function ScratchPadOverlay() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const effectiveDockMode = resolveEffectiveDockMode(scratchPadState.dockMode, isMdUp);
+  const isFocusMode = scratchPadPolicy === 'focus';
+  const allowedInks = getAllowedScratchInks(scratchPadPolicy);
+  const penWidth = getScratchPenWidth(scratchPadPolicy);
+  const effectiveDockMode = resolveEffectiveDockMode(scratchPadState.dockMode, isMdUp, scratchPadPolicy);
 
   const replayCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -300,8 +305,8 @@ export function ScratchPadOverlay() {
 
     const pt = toCanvasPoint(canvas, e.clientX, e.clientY);
     const tool = scratchPadState.tool;
-    const inkId = scratchPadState.inkId;
-    const width = tool === 'eraser' ? SCRATCH_ERASER_WIDTH : SCRATCH_PEN_WIDTH;
+    const inkId = normalizeScratchInkForPolicy(scratchPadState.inkId, scratchPadPolicy);
+    const width = tool === 'eraser' ? SCRATCH_ERASER_WIDTH : penWidth;
     const dpr =
       typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
         ? window.devicePixelRatio
@@ -445,22 +450,31 @@ export function ScratchPadOverlay() {
     setScratchFloatOffset(drag.latestOffset);
   };
 
-  if (!scratchPadOpen) return null;
+  if (!scratchPadOpen || scratchPadPolicy === 'off') return null;
 
   const canUndo = scratchPadState.strokes.length > 0;
   const canRedo = scratchPadState.redoStack.length > 0;
   const canClear = canUndo || canRedo;
+  const selectedInkId = normalizeScratchInkForPolicy(scratchPadState.inkId, scratchPadPolicy);
 
   const dockPositionClass =
     effectiveDockMode === 'float'
       ? 'scratch-dock-float rounded-3xl border-2'
       : effectiveDockMode === 'left'
-        ? 'scratch-dock-left rounded-3xl border-2'
+        ? `${isFocusMode ? 'scratch-dock-focus-left' : 'scratch-dock-left'} rounded-3xl border-2`
         : effectiveDockMode === 'right'
-          ? `${keypadOpen ? 'scratch-dock-right-keypad' : 'scratch-dock-right'} rounded-3xl border-2`
+          ? `${
+              isFocusMode
+                ? keypadOpen
+                  ? 'scratch-dock-focus-right-keypad'
+                  : 'scratch-dock-focus-right'
+                : keypadOpen
+                  ? 'scratch-dock-right-keypad'
+                  : 'scratch-dock-right'
+            } rounded-3xl border-2`
           : `${keypadOpen ? 'scratch-dock-bottom-keypad' : 'scratch-dock-bottom'} rounded-t-3xl border-t-2 sm:rounded-3xl sm:border-2`;
 
-  const dockOptions: Array<{
+  const allDockOptions: Array<{
     mode: ScratchDockMode;
     label: string;
     ariaLabel: string;
@@ -472,6 +486,9 @@ export function ScratchPadOverlay() {
     { mode: 'right', label: 'Right', ariaLabel: 'Dock scratch pad to right', Icon: PanelRight, mdOnly: true },
     { mode: 'float', label: 'Float', ariaLabel: 'Float scratch pad window', Icon: Move, mdOnly: true },
   ];
+  const dockOptions = isFocusMode
+    ? allDockOptions.filter((option) => option.mode !== 'float')
+    : allDockOptions;
 
   return (
     <aside
@@ -502,6 +519,11 @@ export function ScratchPadOverlay() {
           <span className="truncate text-xs font-extrabold tracking-tight text-[var(--ink)] sm:text-sm">
             Scratch Pad
           </span>
+          {isFocusMode && (
+            <span className="shrink-0 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-950">
+              Focus
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -594,8 +616,8 @@ export function ScratchPadOverlay() {
           className="order-3 flex basis-full items-center gap-1 md:gap-0.5 xl:order-2 xl:basis-auto"
         >
           <span className="mr-0.5 hidden h-5 w-px bg-[var(--border-warm)] xl:block" aria-hidden="true" />
-          {SCRATCH_INKS.map((ink) => {
-            const isSelected = scratchPadState.tool === 'pen' && scratchPadState.inkId === ink.id;
+          {allowedInks.map((ink) => {
+            const isSelected = scratchPadState.tool === 'pen' && selectedInkId === ink.id;
             return (
               <button
                 key={ink.id}
@@ -665,11 +687,18 @@ export function ScratchPadOverlay() {
       </div>
 
       {/* Notebook Canvas Area */}
-      <div ref={canvasWrapRef} className="scratch-paper-bg relative min-h-0 flex-1 overflow-hidden">
+      <div
+        ref={canvasWrapRef}
+        className={`${isFocusMode ? 'scratch-paper-grid-bg' : 'scratch-paper-bg'} relative min-h-0 flex-1 overflow-hidden`}
+      >
         {!canUndo && (
           <div className="pointer-events-none absolute inset-x-4 top-3 flex items-center gap-1.5 select-none text-xs font-semibold text-slate-400">
             <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Write or sketch here — stays saved while you solve.</span>
+            <span>
+              {isFocusMode
+                ? 'Math scratch paper — clears when closed or on next problem.'
+                : 'Write or sketch here — stays saved while you solve.'}
+            </span>
           </div>
         )}
         <canvas

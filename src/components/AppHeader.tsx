@@ -44,13 +44,17 @@ export function AppHeader({
     keypadOpen,
     toggleKeypad,
     scratchPadOpen,
+    scratchPadPolicy,
     toggleScratchPad,
     playSound,
   } = useClassroom();
   const headerRef = useRef<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
-  const hasActiveMobileTool = classDisplay || readAloudEnabled || keypadOpen || scratchPadOpen;
+  const scratchPadAllowed = scratchPadPolicy !== 'off';
+  const isFocusScratchOpen = scratchPadPolicy === 'focus' && scratchPadOpen;
+  const hasActiveMobileTool =
+    classDisplay || readAloudEnabled || keypadOpen || (scratchPadAllowed && scratchPadOpen);
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -280,27 +284,34 @@ export function AppHeader({
             <span>Keypad</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              playSound('click');
-              toggleScratchPad();
-            }}
-            aria-pressed={scratchPadOpen}
-            aria-label={
-              scratchPadOpen
-                ? 'Scratch Pad Open — click to hide'
-                : 'Scratch Pad Closed — click to open'
-            }
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
-              scratchPadOpen
-                ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
-                : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
-            }`}
-          >
-            <PenLine className="h-3.5 w-3.5 shrink-0" />
-            <span>Scratch Pad</span>
-          </button>
+          {scratchPadAllowed && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click');
+                toggleScratchPad();
+              }}
+              aria-pressed={scratchPadOpen}
+              aria-label={
+                isFocusScratchOpen
+                  ? 'Scratch Pad Open (Focus Mode) — click to hide and clear'
+                  : scratchPadOpen
+                    ? 'Scratch Pad Open — click to hide'
+                    : 'Scratch Pad Closed — click to open'
+              }
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+                scratchPadOpen
+                  ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
+                  : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
+              }`}
+            >
+              {isFocusScratchOpen && (
+                <span className="h-2 w-2 shrink-0 rounded-full bg-white" aria-hidden="true" />
+              )}
+              <PenLine className="h-3.5 w-3.5 shrink-0" />
+              <span>{isFocusScratchOpen ? 'Scratch Pad Open' : 'Scratch Pad'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -399,28 +410,35 @@ export function AppHeader({
             <span>Keypad</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              playSound('click');
-              toggleScratchPad();
-              setMobileToolsOpen(false);
-            }}
-            aria-pressed={scratchPadOpen}
-            aria-label={
-              scratchPadOpen
-                ? 'Scratch Pad Open — click to hide'
-                : 'Scratch Pad Closed — click to open'
-            }
-            className={`col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-              scratchPadOpen
-                ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
-                : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
-            }`}
-          >
-            <PenLine className="h-4 w-4 shrink-0" />
-            <span>Scratch Pad</span>
-          </button>
+          {scratchPadAllowed && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click');
+                toggleScratchPad();
+                setMobileToolsOpen(false);
+              }}
+              aria-pressed={scratchPadOpen}
+              aria-label={
+                isFocusScratchOpen
+                  ? 'Scratch Pad Open (Focus Mode) — click to hide and clear'
+                  : scratchPadOpen
+                    ? 'Scratch Pad Open — click to hide'
+                    : 'Scratch Pad Closed — click to open'
+              }
+              className={`col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                scratchPadOpen
+                  ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
+                  : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
+              }`}
+            >
+              {isFocusScratchOpen && (
+                <span className="h-2 w-2 shrink-0 rounded-full bg-white" aria-hidden="true" />
+              )}
+              <PenLine className="h-4 w-4 shrink-0" />
+              <span>{isFocusScratchOpen ? 'Scratch Pad Open' : 'Scratch Pad'}</span>
+            </button>
+          )}
         </nav>
       )}
     </header>

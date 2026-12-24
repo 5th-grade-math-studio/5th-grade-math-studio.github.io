@@ -1,6 +1,8 @@
 export type ScratchTool = 'pen' | 'eraser';
 export type ScratchInkId = 'slate' | 'teal' | 'indigo' | 'amber' | 'rose' | 'emerald';
 export type ScratchDockMode = 'right' | 'left' | 'bottom' | 'float';
+export type ScratchPadPolicy = 'standard' | 'focus' | 'off';
+export type ExitTicketPadSetting = 'focus' | 'off';
 
 export interface ScratchPoint {
   x: number;
@@ -38,6 +40,7 @@ export interface ScratchInkOption {
 }
 
 export const SCRATCH_PEN_WIDTH = 3;
+export const SCRATCH_FOCUS_PEN_WIDTH = 2.5;
 export const SCRATCH_ERASER_WIDTH = 20;
 
 export const SCRATCH_INKS: readonly ScratchInkOption[] = [
@@ -48,6 +51,34 @@ export const SCRATCH_INKS: readonly ScratchInkOption[] = [
   { id: 'rose', label: 'Rose Ink', hex: '#BE123C', swatchClass: 'scratch-swatch-rose' },
   { id: 'emerald', label: 'Emerald Ink', hex: '#047857', swatchClass: 'scratch-swatch-emerald' },
 ] as const;
+
+export const SCRATCH_FOCUS_INKS: readonly ScratchInkOption[] = SCRATCH_INKS.filter(
+  (ink) => ink.id === 'slate' || ink.id === 'teal'
+);
+
+export function getAllowedScratchInks(policy: ScratchPadPolicy): readonly ScratchInkOption[] {
+  if (policy === 'off') return [];
+  if (policy === 'focus') return SCRATCH_FOCUS_INKS;
+  return SCRATCH_INKS;
+}
+
+export function getScratchPenWidth(policy: ScratchPadPolicy): number {
+  return policy === 'focus' ? SCRATCH_FOCUS_PEN_WIDTH : SCRATCH_PEN_WIDTH;
+}
+
+export function normalizeScratchInkForPolicy(
+  inkId: ScratchInkId,
+  policy: ScratchPadPolicy
+): ScratchInkId {
+  if (policy === 'focus' && inkId !== 'slate' && inkId !== 'teal') {
+    return 'slate';
+  }
+  return inkId;
+}
+
+export function parseExitTicketPadSetting(raw: string | undefined): ExitTicketPadSetting {
+  return raw === 'off' ? 'off' : 'focus';
+}
 
 const INK_HEX_MAP: Record<ScratchInkId, string> = {
   slate: '#1E293B',
@@ -80,6 +111,7 @@ export type ScratchPadAction =
       tool: ScratchTool;
       inkId: ScratchInkId;
       points: readonly ScratchPoint[];
+      width?: number;
     }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -87,7 +119,8 @@ export type ScratchPadAction =
   | { type: 'setTool'; tool: ScratchTool }
   | { type: 'setInk'; inkId: ScratchInkId }
   | { type: 'setDockMode'; dockMode: ScratchDockMode }
-  | { type: 'setFloatOffset'; floatOffset: ScratchOffset | null };
+  | { type: 'setFloatOffset'; floatOffset: ScratchOffset | null }
+  | { type: 'applyPolicy'; policy: ScratchPadPolicy };
 
 function areValidPoints(points: readonly ScratchPoint[]): boolean {
   if (points.length === 0) return false;
@@ -105,11 +138,16 @@ export function scratchPadReducer(state: ScratchPadState, action: ScratchPadActi
       if (!areValidPoints(action.points)) {
         return state;
       }
+      const fallbackWidth = action.tool === 'eraser' ? SCRATCH_ERASER_WIDTH : SCRATCH_PEN_WIDTH;
+      const strokeWidth =
+        action.width !== undefined && Number.isFinite(action.width) && action.width > 0
+          ? action.width
+          : fallbackWidth;
       const stroke: ScratchStroke = {
         id: state.nextStrokeId,
         tool: action.tool,
         inkId: action.inkId,
-        width: action.tool === 'eraser' ? SCRATCH_ERASER_WIDTH : SCRATCH_PEN_WIDTH,
+        width: strokeWidth,
         points: action.points.map((pt) => ({ x: pt.x, y: pt.y })),
       };
       return {
@@ -173,13 +211,39 @@ export function scratchPadReducer(state: ScratchPadState, action: ScratchPadActi
         floatOffset: next,
       };
     }
+    case 'applyPolicy': {
+      if (action.policy === 'off') {
+        if (state.strokes.length === 0 && state.redoStack.length === 0) return state;
+        return {
+          ...state,
+          strokes: [],
+          redoStack: [],
+        };
+      }
+      if (action.policy === 'focus') {
+        const nextInk = normalizeScratchInkForPolicy(state.inkId, 'focus');
+        const nextDock = state.dockMode === 'float' ? 'right' : state.dockMode;
+        if (nextInk === state.inkId && nextDock === state.dockMode) return state;
+        return {
+          ...state,
+          inkId: nextInk,
+          dockMode: nextDock,
+        };
+      }
+      return state;
+    }
     default:
       return state;
   }
 }
 
-export function resolveEffectiveDockMode(dockMode: ScratchDockMode | null, isMdUp: boolean): ScratchDockMode {
+export function resolveEffectiveDockMode(
+  dockMode: ScratchDockMode | null,
+  isMdUp: boolean,
+  policy: ScratchPadPolicy = 'standard'
+): ScratchDockMode {
   if (!isMdUp) return 'bottom';
+  if (policy === 'focus' && dockMode === 'float') return 'right';
   return dockMode ?? 'right';
 }
 

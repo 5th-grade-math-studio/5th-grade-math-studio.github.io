@@ -161,7 +161,7 @@ function StudioLoadingCard() {
 
 function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
-  const { keypadOpen, scratchPadOpen, scratchPadState } = useClassroom();
+  const { keypadOpen, scratchPadOpen, scratchPadPolicy, scratchPadState } = useClassroom();
   const [bookmarkToastGrade, setBookmarkToastGrade] = useState<GradeId | null>(null);
   const [boundaryResetSeq, setBoundaryResetSeq] = useState(0);
   const [isMdUp, setIsMdUp] = useState(() =>
@@ -210,9 +210,10 @@ function MathStudioShell() {
     backLabel = `Back to Grade ${params.grade} Hub`;
   }
 
-  const effectiveScratchDock = scratchPadOpen
-    ? resolveEffectiveDockMode(scratchPadState.dockMode, isMdUp)
-    : null;
+  const effectiveScratchDock =
+    scratchPadOpen && scratchPadPolicy !== 'off'
+      ? resolveEffectiveDockMode(scratchPadState.dockMode, isMdUp, scratchPadPolicy)
+      : null;
 
   const shellPaddingClass =
     effectiveScratchDock === 'bottom'
@@ -220,9 +221,13 @@ function MathStudioShell() {
         ? 'app-shell-dock-bottom-keypad'
         : 'app-shell-dock-bottom'
       : effectiveScratchDock === 'right'
-        ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} app-shell-dock-right`
+        ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} ${
+            scratchPadPolicy === 'focus' ? 'app-shell-dock-focus-right' : 'app-shell-dock-right'
+          }`
         : effectiveScratchDock === 'left'
-          ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} app-shell-dock-left`
+          ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} ${
+              scratchPadPolicy === 'focus' ? 'app-shell-dock-focus-left' : 'app-shell-dock-left'
+            }`
           : keypadOpen
             ? 'pb-[280px] sm:pb-14'
             : 'pb-10 sm:pb-14';

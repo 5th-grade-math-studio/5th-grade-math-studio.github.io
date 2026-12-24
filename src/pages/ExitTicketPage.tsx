@@ -39,6 +39,10 @@ import {
   savePdfBlob,
   type PdfWorksheetRequest,
 } from '../services/cloudApi.ts';
+import {
+  parseExitTicketPadSetting,
+  type ExitTicketPadSetting,
+} from '../utils/scratchPad.ts';
 import { stopSpeaking } from '../utils/speech.ts';
 
 interface ExitTicketPageProps {
@@ -52,6 +56,7 @@ export interface ExitTicketRouteState {
   count: 3 | 4 | 5;
   seed: number;
   isStudentLink: boolean;
+  padSetting: ExitTicketPadSetting;
   syncKey: string;
 }
 
@@ -66,6 +71,7 @@ export type ExitTicketRouteSyncResult =
       seed: number;
       studentMode: boolean;
       studentLinkLocked: boolean;
+      padSetting: ExitTicketPadSetting;
     };
 
 export interface ExitTicketUiFlagsInput {
@@ -91,10 +97,12 @@ export function buildStudentExitTicketUrl(
   grade: ExitTicketGrade,
   topic: ExitTicketTopic,
   count: 3 | 4 | 5,
-  seed: number
+  seed: number,
+  padSetting: ExitTicketPadSetting = 'focus'
 ): string {
   const base = baseHref.split('#')[0];
-  return `${base}#/exit-ticket?grade=${grade}&u=${encodeURIComponent(topic)}&n=${count}&s=${seed}&go=1`;
+  const padSuffix = padSetting === 'off' ? '&pad=off' : '';
+  return `${base}#/exit-ticket?grade=${grade}&u=${encodeURIComponent(topic)}&n=${count}&s=${seed}&go=1${padSuffix}`;
 }
 
 function buildExitTicketSyncKey(
@@ -102,9 +110,10 @@ function buildExitTicketSyncKey(
   topic: ExitTicketTopic,
   count: 3 | 4 | 5,
   seed: number,
-  go: boolean
+  go: boolean,
+  padSetting: ExitTicketPadSetting = 'focus'
 ): string {
-  return `${grade}|${topic}|${count}|${seed}|${go ? '1' : '0'}`;
+  return `${grade}|${topic}|${count}|${seed}|${go ? '1' : '0'}|${padSetting}`;
 }
 
 export function parseExitTicketRouteState(
@@ -115,20 +124,23 @@ export function parseExitTicketRouteState(
   const count = parseExitTicketCount(params.n);
   const seed = parseExitTicketSeed(params.s);
   const isStudentLink = params.go === '1';
+  const padSetting = parseExitTicketPadSetting(params.pad);
   return {
     grade,
     topic,
     count,
     seed,
     isStudentLink,
-    syncKey: buildExitTicketSyncKey(grade, topic, count, seed, isStudentLink),
+    padSetting,
+    syncKey: buildExitTicketSyncKey(grade, topic, count, seed, isStudentLink, padSetting),
   };
 }
 
 export function resolveExitTicketRouteSync(
   params: Record<string, string | undefined>,
   lastAppliedSyncKey: string,
-  prevLocked: boolean
+  prevLocked: boolean,
+  prevPadSetting: ExitTicketPadSetting = 'focus'
 ): ExitTicketRouteSyncResult {
   const incoming = parseExitTicketRouteState(params);
   if (incoming.syncKey === lastAppliedSyncKey) {
@@ -136,6 +148,8 @@ export function resolveExitTicketRouteSync(
   }
   const nextLocked = prevLocked || incoming.isStudentLink;
   const nextStudentMode = nextLocked ? true : incoming.isStudentLink;
+  const nextPadSetting: ExitTicketPadSetting =
+    prevLocked && prevPadSetting === 'off' ? 'off' : incoming.padSetting;
   return {
     shouldSync: true,
     nextSyncKey: incoming.syncKey,
@@ -145,6 +159,7 @@ export function resolveExitTicketRouteSync(
     seed: incoming.seed,
     studentMode: nextStudentMode,
     studentLinkLocked: nextLocked,
+    padSetting: nextPadSetting,
   };
 }
 
@@ -252,13 +267,20 @@ export function ExitTicketPrintSheet({
 }
 
 export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
+  const {
+    playSound,
+    registerKeypadHandler,
+    setActiveSpeechText,
+    clearScratchPad,
+    setScratchPadPolicy,
+  } = useClassroom();
 
   const initialRouteState = parseExitTicketRouteState(params);
   const [grade, setGrade] = useState<ExitTicketGrade>(() => initialRouteState.grade);
   const [topic, setTopic] = useState<ExitTicketTopic>(() => initialRouteState.topic);
   const [count, setCount] = useState<3 | 4 | 5>(() => initialRouteState.count);
   const [seed, setSeed] = useState<number>(() => initialRouteState.seed);
+  const [padSetting, setPadSetting] = useState<ExitTicketPadSetting>(() => initialRouteState.padSetting);
   const [studentMode, setStudentMode] = useState<boolean>(() => initialRouteState.isStudentLink);
   const [studentLinkLocked, setStudentLinkLocked] = useState<boolean>(() => initialRouteState.isStudentLink);
   const [showKey, setShowKey] = useState(false);
@@ -269,6 +291,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   const pdfAbortRef = useRef<AbortController | null>(null);
   const lastAppliedSyncKeyRef = useRef<string>(initialRouteState.syncKey);
   const studentLinkLockedRef = useRef<boolean>(initialRouteState.isStudentLink);
+  const padSettingRef = useRef<ExitTicketPadSetting>(initialRouteState.padSetting);
   const cloudEnabled = isCloudServiceEnabled();
 
   // Student check state (in-memory only!)
@@ -309,9 +332,27 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     setFeedback(null);
     setSolvedSet(new Set());
     setFirstTryWrong(new Set());
-  }, []);
+    clearScratchPad();
+  }, [clearScratchPad]);
 
   studentLinkLockedRef.current = studentLinkLocked;
+  padSettingRef.current = padSetting;
+
+  useEffect(() => {
+    setScratchPadPolicy(studentMode || studentLinkLocked ? padSetting : 'standard');
+  }, [studentMode, studentLinkLocked, padSetting, setScratchPadPolicy]);
+
+  useEffect(() => {
+    return () => {
+      setScratchPadPolicy('standard');
+    };
+  }, [setScratchPadPolicy]);
+
+  useEffect(() => {
+    if (allComplete && padSetting === 'focus') {
+      clearScratchPad();
+    }
+  }, [allComplete, padSetting, clearScratchPad]);
 
   useEffect(() => {
     const syncResult = resolveExitTicketRouteSync(
@@ -321,39 +362,68 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
         n: params.n,
         s: params.s,
         go: params.go,
+        pad: params.pad,
       },
       lastAppliedSyncKeyRef.current,
-      studentLinkLockedRef.current
+      studentLinkLockedRef.current,
+      padSettingRef.current
     );
     if (!syncResult.shouldSync) return;
     lastAppliedSyncKeyRef.current = syncResult.nextSyncKey;
     studentLinkLockedRef.current = studentLinkLockedRef.current || syncResult.studentLinkLocked;
+    padSettingRef.current = syncResult.padSetting;
     setGrade(syncResult.grade);
     setTopic(syncResult.topic);
     setCount(syncResult.count);
     setSeed(syncResult.seed);
+    setPadSetting(syncResult.padSetting);
     setStudentMode(syncResult.studentMode);
     setStudentLinkLocked((prev) => prev || syncResult.studentLinkLocked);
     setShowKey(false);
     setPrinting(false);
     setCopiedLink(false);
     resetRunner();
-  }, [params.grade, params.u, params.n, params.s, params.go, resetRunner]);
+  }, [params.grade, params.u, params.n, params.s, params.go, params.pad, resetRunner]);
 
   const syncUrl = useCallback(
-    (nextTopic: ExitTicketTopic, nextCount: 3 | 4 | 5, nextSeed: number, go: boolean, nextGrade: ExitTicketGrade = grade) => {
+    (
+      nextTopic: ExitTicketTopic,
+      nextCount: 3 | 4 | 5,
+      nextSeed: number,
+      go: boolean,
+      nextGrade: ExitTicketGrade = grade,
+      nextPadSetting: ExitTicketPadSetting = padSetting
+    ) => {
       const effectiveGo = studentLinkLocked ? true : go;
-      lastAppliedSyncKeyRef.current = buildExitTicketSyncKey(nextGrade, nextTopic, nextCount, nextSeed, effectiveGo);
+      const effectivePad: ExitTicketPadSetting =
+        studentLinkLocked && padSettingRef.current === 'off' ? 'off' : nextPadSetting;
+      lastAppliedSyncKeyRef.current = buildExitTicketSyncKey(
+        nextGrade,
+        nextTopic,
+        nextCount,
+        nextSeed,
+        effectiveGo,
+        effectivePad
+      );
       updateParams({
         grade: String(nextGrade),
         u: nextTopic,
         n: String(nextCount),
         s: String(nextSeed),
         go: effectiveGo ? '1' : undefined,
+        pad: effectivePad === 'off' ? 'off' : undefined,
       });
     },
-    [grade, studentLinkLocked, updateParams]
+    [grade, padSetting, studentLinkLocked, updateParams]
   );
+
+  const handleSelectPadSetting = (nextPadSetting: ExitTicketPadSetting) => {
+    if (studentLinkLocked) return;
+    playSound('click');
+    padSettingRef.current = nextPadSetting;
+    setPadSetting(nextPadSetting);
+    syncUrl(topic, count, seed, studentMode, grade, nextPadSetting);
+  };
 
   const handleSelectGrade = (nextGrade: ExitTicketGrade) => {
     if (studentLinkLocked) return;
@@ -375,7 +445,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
 
   const handleCopyStudentLink = async () => {
     playSound('click');
-    const url = buildStudentExitTicketUrl(window.location.href, grade, topic, count, seed);
+    const url = buildStudentExitTicketUrl(window.location.href, grade, topic, count, seed, padSetting);
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
@@ -738,6 +808,49 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 </button>
               </div>
             </div>
+
+            <div>
+              <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                4. Student Scratch Pad
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div
+                  role="group"
+                  aria-label="Student scratch pad setting"
+                  className="inline-flex flex-wrap gap-0.5 rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={padSetting === 'focus'}
+                    onClick={() => handleSelectPadSetting('focus')}
+                    className={`min-h-[44px] rounded-lg px-3 py-1 transition ${
+                      padSetting === 'focus'
+                        ? 'bg-amber-700 text-white shadow-xs'
+                        : 'text-[var(--ink-soft)] hover:bg-amber-50'
+                    }`}
+                  >
+                    Focus Mode
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={padSetting === 'off'}
+                    onClick={() => handleSelectPadSetting('off')}
+                    className={`min-h-[44px] rounded-lg px-3 py-1 transition ${
+                      padSetting === 'off'
+                        ? 'bg-slate-800 text-white shadow-xs'
+                        : 'text-[var(--ink-soft)] hover:bg-slate-100'
+                    }`}
+                  >
+                    Off
+                  </button>
+                </div>
+                <span className="text-xs font-medium text-[var(--ink-muted)]">
+                  {padSetting === 'focus'
+                    ? 'Graph paper · 2 colors · clears on close & next problem'
+                    : 'Scratch Pad hidden on student link'}
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Primary Actions */}
@@ -814,6 +927,9 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                     type="button"
                     onClick={() => {
                       playSound('click');
+                      if (idx !== currentIdx) {
+                        clearScratchPad();
+                      }
                       setCurrentIdx(idx);
                       setInput('');
                       setHintOpen(false);
@@ -988,6 +1104,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                         type="button"
                         onClick={() => {
                           playSound('step');
+                          clearScratchPad();
                           const next = questions.findIndex((_, i) => i > currentIdx && !solvedSet.has(i));
                           const fallback = questions.findIndex((_, i) => !solvedSet.has(i));
                           setCurrentIdx(next >= 0 ? next : fallback >= 0 ? fallback : currentIdx + 1);

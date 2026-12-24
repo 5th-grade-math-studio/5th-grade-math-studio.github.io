@@ -115,6 +115,9 @@ describe('ExitTicketPage student link isolation', () => {
       'Start Student Check',
       'Print Exit Ticket',
       'Exit Ticket Builder',
+      '4. Student Scratch Pad',
+      'Focus Mode',
+      'Off',
     ];
     for (const label of expectedTeacherControls) {
       expect(html).toContain(label);
@@ -228,6 +231,8 @@ describe('ExitTicketPage student link isolation', () => {
           registerKeypadHandler: vi.fn(),
           setActiveSpeechText: vi.fn(),
           speakNow: vi.fn(),
+          clearScratchPad: vi.fn(),
+          setScratchPadPolicy: vi.fn(),
         }),
       }));
 
@@ -276,7 +281,8 @@ describe('ExitTicketPage student link isolation', () => {
       count: 3,
       seed: 4242,
       isStudentLink: false,
-      syncKey: '5|unit-4|3|4242|0',
+      padSetting: 'focus',
+      syncKey: '5|unit-4|3|4242|0|focus',
     });
 
     // 1. StrictMode / no-op idempotency
@@ -285,39 +291,72 @@ describe('ExitTicketPage student link isolation', () => {
       nextSyncKey: teacherState.syncKey,
     });
 
-    // 2. External navigation/hashchange to a go=1 student link locks studentMode and studentLinkLocked
+    // 2. External navigation/hashchange to a go=1 student link locks studentMode and studentLinkLocked (default focus)
     const studentParams = { grade: '5', u: 'unit-4', n: '3', s: '4242', go: '1' };
     const studentLockSync = resolveExitTicketRouteSync(studentParams, teacherState.syncKey, false);
     expect(studentLockSync).toEqual({
       shouldSync: true,
-      nextSyncKey: '5|unit-4|3|4242|1',
+      nextSyncKey: '5|unit-4|3|4242|1|focus',
       grade: 5,
       topic: 'unit-4',
       count: 3,
       seed: 4242,
       studentMode: true,
       studentLinkLocked: true,
+      padSetting: 'focus',
     });
 
     // 3. Sticky lock: removing go=1 in-tab after lock keeps studentLinkLocked=true & studentMode=true
     const removedGoSync = resolveExitTicketRouteSync(
       teacherParams,
-      '5|unit-4|3|4242|1',
-      true
+      '5|unit-4|3|4242|1|focus',
+      true,
+      'focus'
     );
     expect(removedGoSync).toEqual({
       shouldSync: true,
-      nextSyncKey: '5|unit-4|3|4242|0',
+      nextSyncKey: '5|unit-4|3|4242|0|focus',
       grade: 5,
       topic: 'unit-4',
       count: 3,
       seed: 4242,
       studentMode: true,
       studentLinkLocked: true,
+      padSetting: 'focus',
     });
 
-    // 4. Internal teacher preview sets lastAppliedSyncKey before updateParams, so useEffect short-circuits without locking
-    const internalPreviewSyncKey = '5|unit-4|3|4242|1';
+    // 4. Sticky pad=off lock: student stripping &pad=off or go=1 cannot re-enable Scratch Pad
+    const offStudentUrl = buildStudentExitTicketUrl(
+      'https://elementarymath.org/',
+      FIXED_GRADE,
+      FIXED_TOPIC,
+      FIXED_COUNT,
+      FIXED_SEED,
+      'off'
+    );
+    expect(offStudentUrl).toBe('https://elementarymath.org/#/exit-ticket?grade=5&u=unit-4&n=3&s=4242&go=1&pad=off');
+    expect(parseExitTicketRouteState(parseHash(new URL(offStudentUrl).hash).params).padSetting).toBe('off');
+
+    const strippedPadSync = resolveExitTicketRouteSync(
+      studentParams,
+      '5|unit-4|3|4242|1|off',
+      true,
+      'off'
+    );
+    expect(strippedPadSync).toEqual({
+      shouldSync: true,
+      nextSyncKey: '5|unit-4|3|4242|1|focus',
+      grade: 5,
+      topic: 'unit-4',
+      count: 3,
+      seed: 4242,
+      studentMode: true,
+      studentLinkLocked: true,
+      padSetting: 'off',
+    });
+
+    // 5. Internal teacher preview sets lastAppliedSyncKey before updateParams, so useEffect short-circuits without locking
+    const internalPreviewSyncKey = '5|unit-4|3|4242|1|focus';
     expect(resolveExitTicketRouteSync(studentParams, internalPreviewSyncKey, false)).toEqual({
       shouldSync: false,
       nextSyncKey: internalPreviewSyncKey,
