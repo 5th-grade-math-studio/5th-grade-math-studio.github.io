@@ -560,9 +560,9 @@ function renderCoverPageInner(isFreeSampler: boolean): string {
       </div>
       <div class="cover-feature-grid">
         <div class="cover-feature-card"><strong>5 Color-Coded Math Roles Poster</strong><span>Consistent Slate, Amber, Emerald, Rose, and Indigo roles in English &amp; Spanish.</span></div>
-        <div class="cover-feature-card"><strong>${isFreeSampler ? 'Sample Box Division Chart' : '5 Strategy Anchor Charts'}</strong><span>High-resolution vector diagrams with step-by-step carries, splits &amp; fraction bars.</span></div>
-        <div class="cover-feature-card"><strong>${isFreeSampler ? 'Preview Interactive QR Links' : '70-Term Bilingual Glossary'}</strong><span>Every English/Spanish definition paired with a concrete example &amp; studio QR code.</span></div>
-        <div class="cover-feature-card"><strong>${isFreeSampler ? '4-Problem Spiral Mini-Check' : '3 Spiral Review Packets + Keys'}</strong><span>Photocopy-ready student worksheets, graph work boxes, coaching hints &amp; family letter.</span></div>
+        <div class="cover-feature-card"><strong>${isFreeSampler ? 'Sample Box Division Chart' : '5 Strategy Anchor Charts'}</strong><span>${isFreeSampler ? 'Step-by-step vector Box Division chart with carries &amp; fractional remainders (q r/d).' : 'High-resolution vector diagrams with step-by-step carries, splits &amp; fraction bars.'}</span></div>
+        <div class="cover-feature-card"><strong>${isFreeSampler ? 'Preview Interactive QR Links' : '70-Term Bilingual Glossary'}</strong><span>${isFreeSampler ? 'Direct QR codes launching 27 free, zero-login visual math studios on elementarymath.org.' : 'Every English/Spanish definition paired with a concrete example &amp; studio QR code.'}</span></div>
+        <div class="cover-feature-card"><strong>${isFreeSampler ? '4-Problem Spiral Mini-Check' : '3 Spiral Review Packets + Keys'}</strong><span>${isFreeSampler ? 'Photocopy-ready Grade 5 warmup with visual work boxes &amp; a compact answer key.' : 'Photocopy-ready student worksheets, graph work boxes, coaching hints &amp; family letter.'}</span></div>
       </div>
     </div>
 
