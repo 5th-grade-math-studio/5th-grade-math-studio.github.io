@@ -70,6 +70,7 @@ Create `src/units/<slug>/<Unit>Studio.tsx`:
    - Create `src/units/<slug>/worksheet.ts` (6–8 deduplicated, varied problems).
    - Add the `WorksheetVisual` union member in `src/components/worksheet/types.ts`.
    - Add the zero-inline-style renderer in `src/components/worksheet/WorksheetPrintLayout.tsx`.
+   - Supply a topic-matched structured workspace (coordinate grid, number line, box-division frame, area model, strip model, etc.) rather than a blank box, and assert in unit tests that unrevealed answers are never leaked by group/tick counts.
    - Register the builder in `src/units/worksheetAcceptance.test.ts`.
 4. Update expected studio count in `src/visualParity.test.ts`.
 5. If adding/updating Exit Ticket coverage, update `src/math/exitTicket.ts`

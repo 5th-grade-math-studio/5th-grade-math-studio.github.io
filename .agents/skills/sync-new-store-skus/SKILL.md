@@ -18,22 +18,24 @@ Follow these non-negotiable guardrails throughout every sync:
 
 ## Step 1: Read-Only Storefront & Visual Cover Audit
 Inspect both live stores before making any edits:
-1. **Gumroad** (`https://gumroad.com/products` and `https://elementarymathstudio.gumroad.com/`): record exact title, price, `Published` / `Unpublished` status, live URL (`/l/<slug>`), edit URL, and existing cross-links.
-2. **Teachers Pay Teachers** (`https://www.teacherspayteachers.com/My-Products` and `https://www.teacherspayteachers.com/store/elementary-math-studio`): record exact title, numeric ID, price, `Active` / `Inactive` status, live URL (`/Product/...`), edit URL (`/itemsDigital/editNext/<id>`), custom categories, and featured slots. *(Note: allow up to 1 hour for newly published TpT listings to propagate into the public storefront index.)*
-3. **Price Parity Check:** Verify each SKU has the exact same price on Gumroad and TpT Basic (Non-Exclusive). Flag any mismatch before proceeding.
-4. **Cover-vs-Topic Visual Check:** Visually inspect the live cover thumbnail for every new SKU (confirm, e.g., a Box Division cover shows a Box Division diagram and never a reused Number Line diagram from a sibling SKU). Flag any mismatch immediately.
+1. **Gumroad** (`https://gumroad.com/products` and `https://elementarymathstudio.gumroad.com/`): inspect **both** `Published` and `Unpublished`/Draft listings; record exact title, price, `Length: <N> pages`, status, attached PDF filename/size, live URL (`/l/<slug>`), edit URL, companion `elementarymath.org/#/...` route, and existing cross-links.
+2. **Teachers Pay Teachers** (`https://www.teacherspayteachers.com/My-Products` and `https://www.teacherspayteachers.com/store/elementary-math-studio`): inspect **both** `Active` and `Inactive`/Draft tabs; record exact title, numeric ID, price, page count, status, main/preview PDF sizes, live URL (`/Product/...`), edit URL (`/itemsDigital/editNext/<id>`), custom categories, and featured slots. *(Report any Draft/Inactive listing without publishing unprompted; allow up to 1 hour for newly published TpT listings to propagate into the public storefront index.)*
+3. **Price, Metadata & Route Parity Check:** Verify each live SKU has the exact same price and page count (`Length: <N> pages` on Gumroad) on Gumroad and TpT Basic (Non-Exclusive), and confirm every `elementarymath.org/#/...` companion route exists in `src/data/curriculum.ts`. Flag any mismatch before proceeding.
+4. **Cover-vs-Topic Visual Check:** Visually inspect the live cover thumbnail for every new SKU via `read_file` (confirm, e.g., a Box Division cover shows a Box Division diagram and never a reused Number Line diagram from a sibling SKU). Flag any mismatch immediately.
+5. **Automations & CI Health Check:** Query read-only `GetSidecars` to confirm `weekly-sunday-pinterest-pins`, `monday-elementary-math-ops`, and `monthly-elementary-math-tax-digest` are `enabled: true` / `SIDECAR_STATUS_RUNNING` with empty `lastError`, and run `gh run list --limit 2` (sandboxed first, `BypassSandbox: true` fallback on config denial) to verify the latest Pages/API deploys succeeded.
 
 ## Step 2: Upgrade Full Same-Store Cross-Link Funnel
 Update ALL live product descriptions on each store so every SKU links cleanly to its siblings (right before the Attribution / Important Notes / CCSS copyright block):
 - **Gumroad:** Include all sibling Gumroad `/l/<slug>` URLs + contact line `Questions? Email hello@elementarymath.org (school/district inquiries: schools@elementarymath.org).` (zero TpT mentions).
 - **TpT:** Include all sibling TpT `/Product/...` URLs (zero Gumroad mentions; preserve Basic Seller Non-Exclusive status, tags, tax codes, files, covers, previews, and CCSS attribution).
 - Also assign new TpT SKUs to matching Custom Categories (`Grade 3 Math`, `Grade 4 Math`, `Grade 5 Math`, `Bilingual (EN/ES)`, `FREE Resources`) and update Featured Resources if desired.
+- **Sequential File Uploads Only:** Because `browser_sandbox/uploads/` is wiped automatically on cross-domain navigation and subagent turn exit, NEVER run two file-uploading browser subagents concurrently. When swapping mismatched covers or re-uploading PDFs, upload to **Gumroad first**, re-stage the file(s) into `uploads/`, then upload to **TpT second**. *(Pure text cross-link edits that do not upload files may run in parallel.)*
 
 ## Step 3: Add Vertical `1000×1500 px` Pinterest Pins & Mirror Listings
 1. In `store-kit/buildProducts.ts`:
    - Add a new `PinterestPinVariant` entry and `buildPinterestPinHtml()` branch matching the **exact live title, price, page/card count, CCSS standards, and inline vector SVG diagram** (plus a valid `elementarymath.org` studio QR code — zero external font/CDN URLs).
    - Mirror the updated same-store cross-links inside `buildStoreListingFiles()`.
-   - Insert the new Pins into `buildInitialPinterestState()` immediately after the already-published Pins so future rebuilds and `store-kit/out/PINTEREST_SUNDAY_QUEUE.md` stay aligned.
+   - Insert the new Pins into `buildInitialPinterestState()` after existing SKU Pins and **before** evergreen `pin_03`–`pin_06`, alternating `tpt` and `gumroad` destination URLs (and update the queue heading/evergreen week label in `buildPinterestSundayQueue()`).
    - Register the new PNG jobs inside `runBuild()` (`1000×1500`).
 2. In `store-kit/buildProducts.test.ts`:
    - Add the new variants to `pinVariants` (verifying zero external URLs, zero `"Amplify"`, zero forbidden AI words).
@@ -42,7 +44,7 @@ Update ALL live product descriptions on each store so every SKU links cleanly to
 ## Step 4: Build, Test & Visually Inspect
 1. Run `npx.cmd vitest run --root store-kit` and `npm.cmd run typecheck` (sandboxed).
 2. Run `npm.cmd run build:store-kit` (`BypassSandbox: true` on Windows due to headless Edge IPC).
-3. Open every newly rendered `store-kit/out/covers/pin_*_1000x1500.png` with `read_file` to verify crisp typography, zero clipping, and zero overlapping pills/labels. Fix any visual issue and rebuild + re-inspect.
+3. Open every newly rendered `store-kit/out/covers/pin_*_1000x1500.png` (and any new/replaced cover PNG) with `read_file` to verify crisp typography, zero clipping, and **zero overlapping SVG axis labels, tick numbers, arrows, or pills** (e.g., place `y` labels clear of the top tick mark and verify horizontal gaps between adjacent pills). Fix any visual issue and rebuild + re-inspect before merging into live state.
 4. Update the live `store-kit/out/pinterest_automation_state.json` cleanly while **preserving all existing `status: "published"` entries** (`publishedAt` and `pinUrl`), inserting the new Pins at the front of the `queued` list so the active **`Weekly Sunday Pinterest Pins`** automation promotes them first.
 
 ## Step 5: Final Checks & Approval Before Push
