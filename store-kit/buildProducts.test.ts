@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { GRADE_LIST } from '../src/data/curriculum.ts';
+import { MATH_GLOSSARY_ENTRIES } from '../src/data/mathGlossary.ts';
+import {
+  buildCoverHtml,
+  buildFreeSamplerHtml,
+  buildFullBundleHtml,
+  buildPreviewHtml,
+  buildStoreListingFiles,
+  type CoverVariant,
+} from './buildProducts.ts';
+
+const FORBIDDEN_AI_REGEX = /\b(?:ai|gemini|llm|chatgpt|openai)\b|powered by ai/i;
+const ALLOWED_URL_PREFIXES = ['http://www.w3.org/2000/svg', 'https://elementarymath.org'];
+
+function extractAllUrls(content: string): string[] {
+  const matches = content.match(/https?:\/\/[^\s"'<>)\]]+/gi);
+  return matches ?? [];
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function htmlContainsText(html: string, text: string): boolean {
+  const escaped = text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+  return html.includes(text) || html.includes(escaped);
+}
+
+describe('store-kit printable product pipeline', () => {
+  const fullHtml = buildFullBundleHtml();
+  const samplerHtml = buildFreeSamplerHtml();
+  const previewHtml = buildPreviewHtml();
+  const coverVariants: CoverVariant[] = ['bundle', 'sampler', 'thumb-anchors', 'thumb-glossary'];
+  const coverHtmls = coverVariants.map((variant) => ({ variant, html: buildCoverHtml(variant) }));
+  const listings = buildStoreListingFiles();
+
+  it('includes all 70 bilingual glossary terms (English and Spanish) in the full bundle', () => {
+    expect(MATH_GLOSSARY_ENTRIES.length).toBe(70);
+    for (const entry of MATH_GLOSSARY_ENTRIES) {
+      expect(htmlContainsText(fullHtml, entry.termEn), `Missing EN term: ${entry.termEn}`).toBe(true);
+      expect(htmlContainsText(fullHtml, entry.termEs), `Missing ES term: ${entry.termEs}`).toBe(true);
+    }
+  });
+
+  it('includes all 21 units, all 27 studios, and renders valid QR SVG paths', () => {
+    let unitCount = 0;
+    let studioCount = 0;
+    for (const gradeDef of GRADE_LIST) {
+      for (const unit of gradeDef.units) {
+        unitCount += 1;
+        expect(htmlContainsText(fullHtml, unit.title), `Missing unit: ${unit.title}`).toBe(true);
+        for (const studio of unit.studios) {
+          studioCount += 1;
+          expect(htmlContainsText(fullHtml, studio.title), `Missing studio: ${studio.title}`).toBe(true);
+        }
+      }
+    }
+    expect(unitCount).toBe(21);
+    expect(studioCount).toBe(27);
+
+    const qrPaths = fullHtml.match(/shape-rendering="crispEdges"><rect[^>]+><path d="M/g) ?? [];
+    expect(qrPaths.length).toBeGreaterThanOrEqual(70);
+  });
+
+  it('keeps watermark strictly inside Preview PDF and absent from Full Bundle and Free Sampler', () => {
+    expect(previewHtml).toContain('PREVIEW · ELEMENTARYMATH.ORG');
+    expect(fullHtml).not.toContain('PREVIEW · ELEMENTARYMATH.ORG');
+    expect(samplerHtml).not.toContain('PREVIEW · ELEMENTARYMATH.ORG');
+  });
+
+  it('generates exactly the intended page counts for sampler, preview, and full bundle', () => {
+    expect(samplerHtml.match(/<section class="page/g)?.length).toBe(4);
+    expect(previewHtml.match(/<section class="page/g)?.length).toBe(6);
+    expect(fullHtml.match(/<section class="page/g)?.length).toBe(28);
+  });
+
+  it('generates distinct Grade 3, 4, and 5 Spiral Review packets and a 4-problem sampler', () => {
+    expect(samplerHtml.match(/class="problem-card"/g)?.length).toBe(4);
+    expect(fullHtml).toContain('Grade 3 Spiral Review Packet');
+    expect(fullHtml).toContain('Grade 4 Spiral Review Packet');
+    expect(fullHtml).toContain('Grade 5 Spiral Review Packet');
+    expect(fullHtml).toContain('Seed #202603');
+    expect(fullHtml).toContain('Seed #202604');
+    expect(fullHtml).toContain('Seed #202605');
+  });
+
+  it('contains zero external CDN/font URLs and zero forbidden AI words across all HTML and listings', () => {
+    const allDocuments: { name: string; content: string }[] = [
+      { name: 'full-bundle', content: fullHtml },
+      { name: 'free-sampler', content: samplerHtml },
+      { name: 'preview', content: previewHtml },
+      ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
+      ...Object.entries(listings).map(([name, content]) => ({ name, content })),
+    ];
+
+    for (const doc of allDocuments) {
+      const urls = extractAllUrls(doc.content);
+      for (const url of urls) {
+        const isAllowed = ALLOWED_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
+        expect(isAllowed, `Disallowed URL in ${doc.name}: ${url}`).toBe(true);
+      }
+
+      // Strip SVG/HTML style tags? No — check visible text + titles/descriptions
+      const stripped = doc.content.replace(/<style>[\s\S]*?<\/style>/g, '');
+      expect(stripped, `Forbidden AI wording in ${doc.name}`).not.toMatch(FORBIDDEN_AI_REGEX);
+    }
+  });
+
+  it('emits complete copy-paste listing files with zero placeholder tokens', () => {
+    const expectedFiles = [
+      'gumroad_free_sampler.md',
+      'gumroad_paid_bundle.md',
+      'tpt_free_sampler.md',
+      'tpt_paid_bundle.md',
+    ];
+    for (const file of expectedFiles) {
+      expect(listings[file], `Missing listing: ${file}`).toBeTruthy();
+      expect(listings[file]).not.toMatch(/\b(?:TODO|TBD|undefined|NaN)\b/);
+      expect(listings[file]).toMatch(new RegExp(escapeRegExp('elementarymath.org')));
+    }
+  });
+
+  it('uses only valid curriculum/app routes in every rendered elementarymath.org QR link', () => {
+    const validRoutes = new Set<string>(['/', '/grade-3', '/grade-4', '/grade-5', '/warm-up', '/exit-ticket', '/review-packet']);
+    for (const gradeDef of GRADE_LIST) {
+      for (const unit of gradeDef.units) {
+        for (const studio of unit.studios) {
+          validRoutes.add(studio.path);
+        }
+      }
+    }
+
+    const urlMatches = fullHtml.match(/https:\/\/elementarymath\.org\/#\/[^"<\s?]+/g) ?? [];
+    expect(urlMatches.length).toBeGreaterThan(0);
+    for (const rawUrl of urlMatches) {
+      const route = rawUrl.replace('https://elementarymath.org/#', '');
+      expect(validRoutes.has(route), `Invalid route in full bundle: ${route}`).toBe(true);
+    }
+  });
+});

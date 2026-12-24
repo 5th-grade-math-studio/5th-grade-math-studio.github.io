@@ -1,0 +1,1222 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { GRADE_LIST, type GradeCurriculum } from '../src/data/curriculum.ts';
+import { MATH_GLOSSARY_ENTRIES, type MathGlossaryEntry } from '../src/data/mathGlossary.ts';
+import {
+  generateReviewPacket,
+  type ReviewPacketGrade,
+  type ReviewPacketSpec,
+  type ReviewUnitId,
+} from '../src/math/reviewPacket.ts';
+import { generateQrMatrix } from '../src/utils/qrCode.ts';
+import { STRATEGY_ANCHOR_CHARTS, type StrategyAnchorChart } from './templates/anchorDiagrams.ts';
+import { COVER_BASE_CSS, PDF_BASE_CSS } from './templates/pdfStyles.ts';
+
+const SITE_ORIGIN = 'https://elementarymath.org';
+const BRAND_NAME = 'Elementary Math Studio';
+const BRAND_FOOTER = 'Elementary Math Studio · elementarymath.org · Single-Classroom License';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const OUT_DIR = path.join(__dirname, 'out');
+const COVERS_DIR = path.join(OUT_DIR, 'covers');
+const LISTINGS_DIR = path.join(OUT_DIR, 'listings');
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function toFullUrl(routePath: string): string {
+  if (!routePath || routePath === '/') return `${SITE_ORIGIN}/`;
+  const normalized = routePath.startsWith('/') ? routePath : `/${routePath}`;
+  return `${SITE_ORIGIN}/#${normalized}`;
+}
+
+function renderQrSvg(url: string, sizePx: number): string {
+  const qr = generateQrMatrix(url, { ecc: 'M', quietZone: 4 });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${qr.svgViewBoxSize} ${qr.svgViewBoxSize}" width="${sizePx}" height="${sizePx}" shape-rendering="crispEdges"><rect width="${qr.svgViewBoxSize}" height="${qr.svgViewBoxSize}" fill="#FFFFFF"/><path d="${qr.pathData}" fill="#0F172A"/></svg>`;
+}
+
+function renderWatermark(): string {
+  return `<div class="watermark-layer" aria-hidden="true">
+    <div class="watermark-stamp">PREVIEW · ELEMENTARYMATH.ORG</div>
+    <div class="watermark-stamp">PREVIEW · ELEMENTARYMATH.ORG</div>
+    <div class="watermark-stamp">PREVIEW · ELEMENTARYMATH.ORG</div>
+  </div>`;
+}
+
+function renderPage(
+  contentHtml: string,
+  pageNumber: number,
+  totalPages: number,
+  options?: { watermark?: boolean; white?: boolean; footerLeft?: string }
+): string {
+  const pageCls = options?.white ? 'page page-white' : 'page';
+  const left = escapeHtml(options?.footerLeft ?? BRAND_FOOTER);
+  return `<section class="${pageCls}">
+    ${options?.watermark ? renderWatermark() : ''}
+    ${contentHtml}
+    <footer class="page-footer">
+      <span>${left}</span>
+      <span>Page ${pageNumber} of ${totalPages}</span>
+    </footer>
+  </section>`;
+}
+
+function wrapPdfDocument(title: string, pagesHtml: string[]): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>${PDF_BASE_CSS}</style>
+</head>
+<body>
+${pagesHtml.join('\n')}
+</body>
+</html>`;
+}
+
+function renderRoleAccentClass(roleClass: MathGlossaryEntry['roleClass']): string {
+  switch (roleClass) {
+    case 'role-amber':
+      return 'accent-amber';
+    case 'role-emerald':
+      return 'accent-emerald';
+    case 'role-rose':
+      return 'accent-rose';
+    case 'role-indigo':
+      return 'accent-indigo';
+    default:
+      return 'accent-slate';
+  }
+}
+
+function renderGradePill(grade: 3 | 4 | 5): string {
+  const cls = grade === 3 ? 'pill-g3' : grade === 4 ? 'pill-g4' : 'pill-g5';
+  return `<span class="pill ${cls}">G${grade}</span>`;
+}
+
+function renderFiveRolesPosterInner(): string {
+  const roles = [
+    {
+      cls: 'role-slate',
+      badge: '1 · SLATE / PIZARRA',
+      titleEn: 'Dividend · Whole · Base Value',
+      titleEs: 'Dividendo · Entero · Valor base',
+      descEn: 'The starting total you are splitting, comparing, or building upon.',
+      descEs: 'El total inicial que estás dividiendo, comparando o usando de base.',
+      example: '768 in 768 ÷ 24  ·  4 in 4.67',
+    },
+    {
+      cls: 'role-amber',
+      badge: '2 · AMBER / ÁMBAR',
+      titleEn: 'Divisor · Tenths · Key Parameter',
+      titleEs: 'Divisor · Décimos · Parámetro clave',
+      descEn: 'The group size, number of shares, tenths place, or key factor.',
+      descEs: 'El tamaño de grupo, cantidad de partes, décimos o factor clave.',
+      example: '24 in 768 ÷ 24  ·  0.6 in 4.67',
+    },
+    {
+      cls: 'role-emerald',
+      badge: '3 · EMERALD / ESMERALDA',
+      titleEn: 'Quotient · Hundredths · Verified Answer',
+      titleEs: 'Cociente · Centésimos · Respuesta verificada',
+      descEn: 'The final result you earn, build, or confirm with a check.',
+      descEs: 'El resultado final que obtienes, construyes o confirmas.',
+      example: '32 in 768 ÷ 24 = 32  ·  0.07 in 4.67',
+    },
+    {
+      cls: 'role-rose',
+      badge: '4 · ROSE / ROSA',
+      titleEn: 'Product · Thousandths · Subtracted Amount',
+      titleEs: 'Producto · Milésimos · Cantidad restada',
+      descEn: 'Multiplied chunks taken away during division or partial products.',
+      descEs: 'Partes multiplicadas que se restan en división o productos parciales.',
+      example: '− 72 in Box Division  ·  6 × 30 = 180',
+    },
+    {
+      cls: 'role-indigo',
+      badge: '5 · INDIGO / ÍNDIGO',
+      titleEn: 'Remainder · Carry · Midpoint · Annexed 0s',
+      titleEs: 'Residuo · Llevada · Punto medio · Ceros agregados',
+      descEn: 'What carries over, remains as r/d, or holds a place value open.',
+      descEs: 'Lo que se lleva, queda como r/d o mantiene un lugar posicional.',
+      example: '1/4 in 36 1/4  ·  carry 2  ·  680',
+    },
+  ];
+
+  return `<header class="page-header">
+    <div class="page-header-left">
+      <span class="eyebrow">Classroom Anchor Poster · Bilingual EN / ES</span>
+      <h1 class="page-title">The 5 Color-Coded Math Roles</h1>
+      <p class="page-subtitle">Same colors across every Grade 3, 4, and 5 studio so students spot meaning at a glance.</p>
+    </div>
+    <div class="badge-row">
+      <span class="pill pill-g3">Grade 3</span>
+      <span class="pill pill-g4">Grade 4</span>
+      <span class="pill pill-g5">Grade 5</span>
+    </div>
+  </header>
+  <div class="page-body">
+    ${roles
+      .map(
+        (r) => `<div class="card ${r.cls}" style="padding: 13px 16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
+            <span style="font-size:8pt;font-weight:900;letter-spacing:0.06em;">${escapeHtml(r.badge)}</span>
+            <span style="background:rgba(255,255,255,0.8);border:1px solid rgba(15,23,42,0.12);border-radius:999px;padding:2px 9px;font-size:7.6pt;font-weight:800;">${escapeHtml(r.example)}</span>
+          </div>
+          <div style="font-size:12.2pt;font-weight:900;line-height:1.2;">${escapeHtml(r.titleEn)}</div>
+          <div style="font-size:10.4pt;font-weight:800;opacity:0.9;margin-bottom:4px;">${escapeHtml(r.titleEs)}</div>
+          <div style="font-size:8.6pt;line-height:1.3;"><strong>EN:</strong> ${escapeHtml(r.descEn)}<br/><strong>ES:</strong> ${escapeHtml(r.descEs)}</div>
+        </div>`
+      )
+      .join('\n')}
+    <div class="sand-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+      <div>
+        <div class="section-label" style="color:#0f766e;">Classroom Tip · Consejo para el aula</div>
+        <div style="font-size:8.4pt;color:#1e293b;">
+          Project this color legend next to your whiteboard or tuck it inside student math folders. Every interactive visual on <strong>elementarymath.org</strong> matches these exact 5 colors — 100% free with zero student logins!
+        </div>
+      </div>
+      <div class="qr-chip">
+        ${renderQrSvg(toFullUrl('/'), 66)}
+        <div class="qr-chip-meta">
+          <span class="qr-chip-title">Try Free Live</span>
+          <span class="qr-chip-url">elementarymath.org</span>
+          <span>No account needed</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderAnchorChartInner(chart: StrategyAnchorChart): string {
+  const fullUrl = toFullUrl(chart.studioPath);
+  return `<header class="page-header">
+    <div class="page-header-left">
+      <span class="eyebrow">Strategy Anchor Chart ${chart.chartNumber} of ${STRATEGY_ANCHOR_CHARTS.length} · ${escapeHtml(chart.standard)}</span>
+      <h1 class="page-title">${escapeHtml(chart.titleEn)}</h1>
+      <p class="page-subtitle">${escapeHtml(chart.titleEs)} — ${escapeHtml(chart.exampleHeading)}</p>
+    </div>
+    <div class="badge-row">
+      <span class="pill ${chart.gradePillClass}">${escapeHtml(chart.gradeLabel)}</span>
+      <span class="pill pill-teal-soft">EN / ES</span>
+    </div>
+  </header>
+  <div class="page-body">
+    <div class="diagram-box">
+      ${chart.svgDiagram}
+    </div>
+    <div class="two-col">
+      <div class="card accent-slate">
+        <p class="section-label" style="color:#0f766e;">Step-by-Step (English)</p>
+        <ol class="step-list">
+          ${chart.stepsEn.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}
+        </ol>
+      </div>
+      <div class="card accent-emerald">
+        <p class="section-label" style="color:#065f46;">Paso a paso (Español)</p>
+        <ol class="step-list">
+          ${chart.stepsEs.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}
+        </ol>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="sand-card">
+        <p class="section-label" style="color:#92400e;">Ask Your Student</p>
+        <ul class="step-list">
+          ${chart.familyQuestionsEn.map((q) => `<li>${escapeHtml(q)}</li>`).join('')}
+        </ul>
+      </div>
+      <div class="sand-card">
+        <p class="section-label" style="color:#3730a3;">Pregunte a su estudiante</p>
+        <ul class="step-list">
+          ${chart.familyQuestionsEs.map((q) => `<li>${escapeHtml(q)}</li>`).join('')}
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;background:#ffffff;">
+      <div style="display:flex;flex-direction:column;gap:3px;">
+        <span class="eyebrow">Interactive Step-Through Demo · Zero Logins</span>
+        <strong style="font-size:10.5pt;color:#0f172a;">Scan to open the free ${escapeHtml(chart.studioLabel)}</strong>
+        <span style="font-size:8.2pt;color:#475569;">Model this exact strategy live with Sandbox, Step-Through Demo, Guided Practice, and Sprint modes.</span>
+        <span style="font-size:7.6pt;font-weight:700;color:#0f766e;">${escapeHtml(fullUrl)}</span>
+      </div>
+      <div class="qr-chip">
+        ${renderQrSvg(fullUrl, 82)}
+        <div class="qr-chip-meta">
+          <span class="qr-chip-title">Scan Me</span>
+          <span>Free · Ad-Free</span>
+          <span>Phone / Tablet</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderGradeRoadmapInner(gradeDef: GradeCurriculum): string {
+  const pillCls = gradeDef.grade === 3 ? 'pill-g3' : gradeDef.grade === 4 ? 'pill-g4' : 'pill-g5';
+  const hubUrl = toFullUrl(gradeDef.hubPath);
+  const studioCount = gradeDef.units.reduce((sum, u) => sum + u.studios.length, 0);
+
+  const qrSize = gradeDef.grade === 5 ? 38 : 44;
+  return `<header class="page-header" style="${gradeDef.grade === 5 ? 'padding-bottom:6px;margin-bottom:6px;' : ''}">
+    <div class="page-header-left">
+      <span class="eyebrow">Interactive Curriculum Roadmap · ${gradeDef.units.length} Units · ${studioCount} Live Studios</span>
+      <h1 class="page-title">${escapeHtml(gradeDef.label)} Unit Guide &amp; QR Directory</h1>
+      <p class="page-subtitle">Scan any unit QR code to jump straight into its free interactive visual studio — no accounts required.</p>
+    </div>
+    <div class="qr-chip">
+      ${renderQrSvg(hubUrl, 54)}
+      <div class="qr-chip-meta">
+        <span class="pill ${pillCls}" style="align-self:flex-start;">${escapeHtml(gradeDef.shortLabel)} Hub</span>
+        <span class="qr-chip-url">All ${studioCount} Studios</span>
+      </div>
+    </div>
+  </header>
+  <div class="page-body" style="${gradeDef.grade === 5 ? 'gap:6px;' : ''}">
+    <div class="roadmap-list" style="${gradeDef.grade === 5 ? 'gap:5px;' : ''}">
+      ${gradeDef.units
+        .map(
+          (unit) => `<div class="unit-card" style="${gradeDef.grade === 5 ? 'padding:4px 8px;' : ''}">
+            <div class="unit-card-head">
+              <span class="unit-card-title" style="${gradeDef.grade === 5 ? 'font-size:8.6pt;' : ''}"><span class="pill ${pillCls}" style="margin-right:6px;">Unit ${unit.unitNumber}</span>${escapeHtml(unit.emoji)} ${escapeHtml(unit.title)}</span>
+              <span style="font-size:6.8pt;font-weight:700;color:#64748b;white-space:nowrap;">${escapeHtml(unit.studios.map((s) => s.standardTag).join(' · '))}</span>
+            </div>
+            <div class="studio-mini-grid${unit.studios.length === 1 ? ' single-studio' : ''}">
+              ${unit.studios
+                .map(
+                  (studio) => `<div class="studio-mini">
+                    <div class="studio-mini-text">
+                      <span class="studio-mini-name" style="${gradeDef.grade === 5 ? 'font-size:7.6pt;' : ''}">${escapeHtml(studio.title)}</span>
+                      <span class="studio-mini-std" style="${gradeDef.grade === 5 ? 'font-size:6.5pt;' : ''}">${escapeHtml(studio.standardsFull)}</span>
+                      <span style="font-size:${gradeDef.grade === 5 ? '6.3pt' : '6.8pt'};color:#475569;line-height:1.18;">${escapeHtml(studio.skillsSummary)}</span>
+                    </div>
+                    <div style="flex-shrink:0;background:#fff;padding:2px;border-radius:4px;border:1px solid #cbd5e1;">
+                      ${renderQrSvg(toFullUrl(studio.path), qrSize)}
+                    </div>
+                  </div>`
+                )
+                .join('')}
+            </div>
+          </div>`
+        )
+        .join('')}
+    </div>
+  </div>`;
+}
+
+function renderGlossaryPageInner(
+  entries: readonly MathGlossaryEntry[],
+  chunkIndex: number,
+  totalChunks: number,
+  startNum: number
+): string {
+  return `<header class="page-header">
+    <div class="page-header-left">
+      <span class="eyebrow">Bilingual English ↔ Spanish Math Glossary · Part ${chunkIndex + 1} of ${totalChunks}</span>
+      <h1 class="page-title">Illustrated Vocabulary Cards (${startNum}–${startNum + entries.length - 1} of ${MATH_GLOSSARY_ENTRIES.length})</h1>
+      <p class="page-subtitle">Scan any card’s QR code to practice that concept live with sound, Read Aloud (EN/ES), and visual manipulatives.</p>
+    </div>
+    <span class="pill pill-teal-soft">70 Core Terms</span>
+  </header>
+  <div class="page-body">
+    <div class="glossary-grid">
+      ${entries
+        .map((entry) => {
+          const grades = Array.from(new Set(entry.unitRefs.map((r) => r.grade))).sort((a, b) => a - b);
+          const primaryPath = entry.unitRefs[0]?.studioPath ?? '/';
+          const primaryUrl = toFullUrl(primaryPath);
+          return `<div class="glossary-card ${renderRoleAccentClass(entry.roleClass)}">
+            <div>
+              <div class="glossary-terms">
+                <span class="glossary-en">${escapeHtml(entry.termEn)}</span>
+                <span style="color:#94a3b8;font-weight:900;">↔</span>
+                <span class="glossary-es">${escapeHtml(entry.termEs)}</span>
+                ${grades.map((g) => renderGradePill(g)).join('')}
+              </div>
+              <p class="glossary-def"><strong>EN:</strong> ${escapeHtml(entry.defEn)}</p>
+              <p class="glossary-def"><strong>ES:</strong> ${escapeHtml(entry.defEs)}</p>
+              <span class="glossary-ex">Example / Ejemplo: ${escapeHtml(entry.example)}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;">
+              <div style="background:#fff;padding:2px;border:1px solid #cbd5e1;border-radius:4px;">
+                ${renderQrSvg(primaryUrl, 50)}
+              </div>
+              <span style="font-size:6.2pt;font-weight:800;color:#0f766e;">Try Studio</span>
+            </div>
+          </div>`;
+        })
+        .join('')}
+    </div>
+  </div>`;
+}
+
+function renderSpiralStudentInner(
+  packet: ReviewPacketSpec,
+  gradePillClass: 'pill-g3' | 'pill-g4' | 'pill-g5',
+  labelPrefix: string
+): string {
+  const hubPath = packet.grade === 3 ? '/grade-3' : packet.grade === 4 ? '/grade-4' : '/grade-5';
+  const reviewPath = `/review-packet?g=${packet.grade}&u=${packet.units.join(',')}&n=${packet.count}&s=${packet.seed}`;
+  return `<header class="page-header">
+    <div class="page-header-left">
+      <span class="eyebrow">${escapeHtml(labelPrefix)} · ${escapeHtml(packet.subtitle)}</span>
+      <h1 class="page-title">${escapeHtml(packet.title)}</h1>
+      <p class="page-subtitle">Show your work in each box. Check answers with the Teacher Answer Key on the next page.</p>
+    </div>
+    <div class="qr-chip">
+      ${renderQrSvg(toFullUrl(reviewPath), 54)}
+      <div class="qr-chip-meta">
+        <span class="pill ${gradePillClass}" style="align-self:flex-start;">Grade ${packet.grade}</span>
+        <span class="qr-chip-url">Seed #${packet.seed}</span>
+      </div>
+    </div>
+  </header>
+  <div class="page-body">
+    <div class="student-meta">
+      <div>Name / Nombre:<div class="student-meta-line"></div></div>
+      <div>Date / Fecha:<div class="student-meta-line"></div></div>
+      <div>Score:<div class="student-meta-line" style="text-align:right;font-size:8pt;color:#64748b;">/ ${packet.problems.length}</div></div>
+    </div>
+    <div class="problem-grid">
+      ${packet.problems
+        .map(
+          (prob) => `<div class="problem-card">
+            <div class="problem-head">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="problem-num">${prob.number}</span>
+                <span style="font-size:7.2pt;font-weight:800;color:#475569;">${escapeHtml(prob.unitLabel)}</span>
+              </div>
+              <span class="pill pill-slate-soft">${escapeHtml(prob.standard)}</span>
+            </div>
+            <p class="problem-prompt">${escapeHtml(prob.prompt)}</p>
+            ${
+              prob.choices && prob.choices.length > 0
+                ? `<div class="problem-choices">${prob.choices
+                    .map((c) => `<span class="choice-pill">${escapeHtml(c)}</span>`)
+                    .join('')}</div>`
+                : ''
+            }
+            <div class="work-box"><span class="work-box-label">Show Your Thinking / Muestre su trabajo</span></div>
+            <div class="answer-line"><span>Answer:</span><div class="answer-blank"></div></div>
+          </div>`
+        )
+        .join('')}
+    </div>
+    <div class="sand-card" style="padding:6px 10px;display:flex;align-items:center;justify-content:space-between;font-size:7.4pt;">
+      <span><strong>Need a visual hint?</strong> Scan the Grade ${packet.grade} QR code or visit <strong>elementarymath.org/#${escapeHtml(hubPath)}</strong> — free &amp; zero logins!</span>
+      <span style="color:#0f766e;font-weight:800;">Answer Key on next page →</span>
+    </div>
+  </div>`;
+}
+
+function renderSpiralKeyInner(
+  packet: ReviewPacketSpec,
+  gradePillClass: 'pill-g3' | 'pill-g4' | 'pill-g5'
+): string {
+  return `<header class="page-header">
+    <div class="page-header-left">
+      <span class="eyebrow">Teacher Answer Key &amp; Strategy Hints · Seed #${packet.seed}</span>
+      <h1 class="page-title">Grade ${packet.grade} Spiral Review — Answer Key</h1>
+      <p class="page-subtitle">Includes CCSS alignment, verified expected answers, and concise coaching hints for small groups.</p>
+    </div>
+    <span class="pill ${gradePillClass}">Grade ${packet.grade} Key</span>
+  </header>
+  <div class="page-body">
+    <table class="key-table">
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th style="width:110px;">Unit / CCSS</th>
+          <th style="width:140px;">Expected Answer</th>
+          <th>Coaching Hint &amp; Prompt Reference</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${packet.problems
+          .map(
+            (prob) => `<tr>
+              <td style="font-weight:900;color:#0f766e;font-size:9.5pt;">${prob.number}</td>
+              <td><strong>${escapeHtml(prob.unitLabel)}</strong><br/><span style="font-size:7.2pt;color:#64748b;">${escapeHtml(prob.standard)}</span></td>
+              <td><span class="pill role-emerald" style="font-size:8.2pt;padding:3px 9px;">${escapeHtml(prob.expectedDisplay)}</span></td>
+              <td>
+                <div style="font-size:7.6pt;color:#475569;margin-bottom:3px;"><em>${escapeHtml(prob.prompt)}</em></div>
+                <div style="font-size:8pt;color:#0f172a;"><strong>Hint:</strong> ${escapeHtml(prob.hint)}</div>
+              </td>
+            </tr>`
+          )
+          .join('')}
+      </tbody>
+    </table>
+    <div class="sand-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+      <div>
+        <p class="section-label" style="color:#0f766e;">Need Fresh Versions? · Retake &amp; Differentiation</p>
+        <div style="font-size:8.2pt;color:#334155;">
+          Open the free <strong>Spiral Review Packet Builder</strong> at <strong>elementarymath.org/#/review-packet</strong> to swap units, switch between 4, 6, or 8 problems, and print unlimited brand-new versions in one click — no accounts, no student data stored.
+        </div>
+      </div>
+      <div class="qr-chip">
+        ${renderQrSvg(toFullUrl('/review-packet'), 64)}
+        <div class="qr-chip-meta">
+          <span class="qr-chip-title">Packet Builder</span>
+          <span class="qr-chip-url">Unlimited Free</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderFamilyLetterInner(): string {
+  return `<header class="page-header">
+    <div class="page-header-left">
+      <span class="eyebrow">Photocopy-Ready Take-Home Handout · English &amp; Español</span>
+      <h1 class="page-title">Family Math Companion Letter · Carta a las Familias</h1>
+      <p class="page-subtitle">Send home inside Thursday folders or homework binders — families scan once with any phone camera.</p>
+    </div>
+    <div class="qr-chip">
+      ${renderQrSvg(toFullUrl('/'), 60)}
+      <div class="qr-chip-meta">
+        <span class="qr-chip-title">Free Home Math</span>
+        <span class="qr-chip-url">elementarymath.org</span>
+      </div>
+    </div>
+  </header>
+  <div class="page-body">
+    <div class="letter-box">
+      <h3><span>Dear Families,</span><span class="pill pill-teal-soft">English</span></h3>
+      <p>This year our class is using <strong>Elementary Math Studio</strong> (<strong>elementarymath.org</strong>) — a completely <strong>free, ad-free, and private</strong> interactive math notebook designed specifically for Grades 3–5. We are excited to share our visual strategy charts and bilingual vocabulary cards with you!</p>
+      <ul>
+        <li><strong>No logins, passwords, or downloads:</strong> Open it directly on any phone, tablet, Chromebook, or computer.</li>
+        <li><strong>Zero data collected:</strong> No student accounts, no names saved, no cookies, and no ads — ever.</li>
+        <li><strong>Step-by-Step Visual Demos:</strong> If your child gets stuck on homework, scan the QR code on our anchor chart to replay the exact same visual strategy we use in class (plus optional <em>Read Aloud</em> in English or Spanish).</li>
+      </ul>
+      <p style="margin-bottom:4px;"><strong>Try tonight:</strong> Ask your child to show you one problem using our 5 color-coded math roles!</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px;font-size:8pt;color:#475569;">
+        <div>Teacher: ___________________________</div>
+        <div>Class / Room: ______________________</div>
+      </div>
+    </div>
+
+    <div class="letter-box" style="border-left:5px solid #0f766e;">
+      <h3><span>Estimadas familias,</span><span class="pill pill-g5">Español</span></h3>
+      <p>Este año nuestra clase utiliza <strong>Elementary Math Studio</strong> (<strong>elementarymath.org</strong>), un cuaderno interactivo de matemáticas completamente <strong>gratuito, sin anuncios y privado</strong>, diseñado para los grados 3.º a 5.º. ¡Nos alegra compartir con ustedes nuestras láminas de estrategias y tarjetas de vocabulario bilingües!</p>
+      <ul>
+        <li><strong>Sin cuentas, contraseñas ni descargas:</strong> Ábralo directamente desde cualquier teléfono, tableta o computadora.</li>
+        <li><strong>Cero recopilación de datos:</strong> No pide nombres ni correos, no guarda cookies y nunca muestra anuncios.</li>
+        <li><strong>Demostraciones paso a paso:</strong> Si su hijo o hija necesita ayuda con la tarea, escanee el código QR de nuestra lámina para ver exactamente la misma estrategia visual de la clase (con opción de <em>Lectura en voz alta</em> en inglés o español).</li>
+      </ul>
+      <p style="margin-bottom:4px;"><strong>Pruebe esta noche:</strong> Pida a su estudiante que le explique un problema usando los 5 colores de matemáticas.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px;font-size:8pt;color:#475569;">
+        <div>Maestro(a): ________________________</div>
+        <div>Clase / Salón: _____________________</div>
+      </div>
+    </div>
+
+    <div class="sand-card" style="display:flex;align-items:center;justify-content:space-around;gap:10px;padding:9px 12px;">
+      <div style="text-align:center;">${renderQrSvg(toFullUrl('/grade-3'), 64)}<div style="font-size:7.6pt;font-weight:900;color:#b45309;margin-top:2px;">Grade 3 / Grado 3</div></div>
+      <div style="text-align:center;">${renderQrSvg(toFullUrl('/grade-4'), 64)}<div style="font-size:7.6pt;font-weight:900;color:#4f46e5;margin-top:2px;">Grade 4 / Grado 4</div></div>
+      <div style="text-align:center;">${renderQrSvg(toFullUrl('/grade-5'), 64)}<div style="font-size:7.6pt;font-weight:900;color:#0f766e;margin-top:2px;">Grade 5 / Grado 5</div></div>
+      <div style="text-align:center;">${renderQrSvg(toFullUrl('/warm-up'), 64)}<div style="font-size:7.6pt;font-weight:900;color:#0f172a;margin-top:2px;">5-Min Warm-Ups</div></div>
+    </div>
+  </div>`;
+}
+
+function renderCoverPageInner(isFreeSampler: boolean): string {
+  const pillText = isFreeSampler ? 'FREE 4-PAGE SAMPLER' : 'COMPLETE 28-PAGE BUNDLE';
+  const pillBg = isFreeSampler ? '#be123c' : '#0f766e';
+  const titleText = isFreeSampler
+    ? 'Grades 3–5 Bilingual Math Sampler & QR Guide'
+    : 'Grades 3–5 Bilingual Math Family Guide, Anchor Charts & QR Companion';
+  const subtitleText = isFreeSampler
+    ? 'Preview the 5 color-coded math roles, Box Division with fractional remainders, and a sample Grade 5 Spiral Review — linked to 27 free zero-data interactive studios.'
+    : 'Everything you need to connect classroom visuals, English ↔ Spanish vocabulary, and homework support — linked via QR codes to 27 free, zero-data interactive studios.';
+
+  return `<div class="cover-hero">
+    <div>
+      <div class="cover-banner">
+        <span class="brand-mark">Elementary Math Studio</span>
+        <span style="background:${pillBg};color:#fff;padding:6px 14px;border-radius:999px;font-size:8.5pt;font-weight:900;letter-spacing:0.06em;">${pillText}</span>
+      </div>
+      <h1 class="cover-title">${escapeHtml(titleText)}</h1>
+      <p class="cover-sub">${escapeHtml(subtitleText)}</p>
+      <div class="badge-row" style="margin-top:12px;">
+        <span class="pill pill-g3" style="font-size:8.5pt;padding:4px 12px;">Grade 3</span>
+        <span class="pill pill-g4" style="font-size:8.5pt;padding:4px 12px;">Grade 4</span>
+        <span class="pill pill-g5" style="font-size:8.5pt;padding:4px 12px;">Grade 5</span>
+        <span class="pill pill-teal-soft" style="font-size:8.5pt;padding:4px 12px;">English + Español</span>
+        <span class="pill pill-slate-soft" style="font-size:8.5pt;padding:4px 12px;">CCSS &amp; Amplify Aligned</span>
+      </div>
+      <div class="cover-feature-grid">
+        <div class="cover-feature-card"><strong>5 Color-Coded Math Roles Poster</strong><span>Consistent Slate, Amber, Emerald, Rose, and Indigo roles in English &amp; Spanish.</span></div>
+        <div class="cover-feature-card"><strong>${isFreeSampler ? 'Sample Box Division Chart' : '5 Strategy Anchor Charts'}</strong><span>High-resolution vector diagrams with step-by-step carries, splits &amp; fraction bars.</span></div>
+        <div class="cover-feature-card"><strong>${isFreeSampler ? 'Preview Interactive QR Links' : '70-Term Bilingual Glossary'}</strong><span>Every English/Spanish definition paired with a concrete example &amp; studio QR code.</span></div>
+        <div class="cover-feature-card"><strong>${isFreeSampler ? '4-Problem Spiral Mini-Check' : '3 Spiral Review Packets + Keys'}</strong><span>Photocopy-ready student worksheets, graph work boxes, coaching hints &amp; family letter.</span></div>
+      </div>
+    </div>
+
+    <div class="diagram-box" style="padding:12px 14px;gap:8px;">
+      <div style="font-size:8pt;font-weight:900;color:#0f766e;text-transform:uppercase;letter-spacing:0.08em;">Preview · Clean Classroom Notebook Visual Style</div>
+      ${STRATEGY_ANCHOR_CHARTS[2].svgDiagram}
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;background:#0f172a;color:#ffffff;border-radius:14px;padding:12px 16px;">
+      <div style="display:flex;flex-direction:column;gap:2px;">
+        <span style="font-size:7.6pt;font-weight:800;letter-spacing:0.08em;color:#5eead4;text-transform:uppercase;">Zero-Data Student Guarantee</span>
+        <strong style="font-size:12pt;">100% Free Interactive Companion Site</strong>
+        <span style="font-size:8.4pt;color:#cbd5e1;">No logins · No ads · No cookies · No tracking · Scan to open elementarymath.org</span>
+      </div>
+      <div style="background:#ffffff;padding:5px;border-radius:10px;flex-shrink:0;">
+        ${renderQrSvg(toFullUrl('/'), 74)}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderTocAndTermsInner(): string {
+  return `<header class="page-header">
+    <div class="page-header-left">
+      <span class="eyebrow">Teacher Quick-Start &amp; Terms of Use</span>
+      <h1 class="page-title">Table of Contents &amp; Classroom License</h1>
+      <p class="page-subtitle">Prepared by ${BRAND_NAME} · All interactive links open free at elementarymath.org</p>
+    </div>
+    <span class="pill pill-teal-soft">28 Pages Total</span>
+  </header>
+  <div class="page-body">
+    <div class="card">
+      <p class="section-label" style="color:#0f766e;">What’s Inside This Bundle</p>
+      <table class="toc-table">
+        <tr><td><strong>Cover &amp; Quick Overview</strong></td><td class="toc-pg">Page 1</td></tr>
+        <tr><td><strong>Table of Contents, Teacher Quick-Start &amp; Terms of Use</strong></td><td class="toc-pg">Page 2</td></tr>
+        <tr><td><strong>5 Color-Coded Math Roles Master Poster (English &amp; Español)</strong></td><td class="toc-pg">Page 3</td></tr>
+        <tr><td><strong>5 Full-Page Bilingual Strategy Anchor Charts</strong> (Equal Groups, Area Model &amp; Standard Algorithm, Box Division w/ Fractional Remainders, Unlike Fractions, Decimals &amp; Volume)</td><td class="toc-pg">Pages 4–8</td></tr>
+        <tr><td><strong>Grades 3, 4 &amp; 5 Unit Roadmaps &amp; 27-Studio Live QR Directories</strong> (All 21 Amplify-aligned units)</td><td class="toc-pg">Pages 9–11</td></tr>
+        <tr><td><strong>Complete 70-Term Bilingual English ↔ Spanish Math Glossary</strong> (Grade badges, examples &amp; QR links)</td><td class="toc-pg">Pages 12–21</td></tr>
+        <tr><td><strong>3 Multi-Unit Spiral Review Packets + Full Teacher Answer Keys</strong> (Grade 3, Grade 4 &amp; Grade 5)</td><td class="toc-pg">Pages 22–27</td></tr>
+        <tr><td><strong>Photocopy-Ready Bilingual Family Take-Home Letter</strong> (English &amp; Español)</td><td class="toc-pg">Page 28</td></tr>
+      </table>
+    </div>
+    <div class="two-col">
+      <div class="card accent-indigo">
+        <p class="section-label" style="color:#3730a3;">3 Fast Ways to Use This Tomorrow</p>
+        <ol class="step-list">
+          <li><strong>Wall Anchor Charts (Pages 3–8):</strong> Print on color paper or laminate. Scan the bottom-right QR code on a smartboard to launch the exact matching interactive demo during your mini-lesson.</li>
+          <li><strong>Student Math Folders (Pages 12–21):</strong> Copy the bilingual glossary cards relevant to your current unit so multilingual learners and families share exact vocabulary.</li>
+          <li><strong>Homework &amp; Checkpoints (Pages 22–28):</strong> Send the bilingual family letter home once and print fresh spiral reviews anytime from elementarymath.org/#/review-packet.</li>
+        </ol>
+      </div>
+      <div class="card accent-emerald">
+        <p class="section-label" style="color:#065f46;">Zero-Data Student Privacy Note</p>
+        <p style="font-size:8.2pt;margin:0 0 6px;line-height:1.38;">
+          Every QR code in this PDF links strictly to <strong>https://elementarymath.org/</strong> — a safe, privacy-first classroom web app designed for Grades 3–5.
+        </p>
+        <ul class="step-list">
+          <li>No student accounts, names, emails, or logins.</li>
+          <li>No cookies, local storage, ads, or third-party trackers.</li>
+          <li>Works seamlessly on Chromebooks, iPads, phones, and smartboards.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="sand-card">
+      <p class="section-label" style="color:#92400e;">Terms of Use · Single-Classroom License</p>
+      <p style="font-size:8pt;color:#334155;margin:0 0 4px;line-height:1.36;">
+        © ${new Date().getFullYear()} <strong>${BRAND_NAME} (elementarymath.org)</strong>. Your purchase grants a <strong>single-classroom, non-transferable license</strong> for one teacher to print, photocopy, project, or share digitally inside a password-protected classroom portal (such as Google Classroom or Canvas) for your own students and their families.
+      </p>
+      <p style="font-size:8pt;color:#334155;margin:0;line-height:1.36;">
+        Please do <strong>not</strong> redistribute, resell, upload to public file-sharing sites, or share across multiple teachers without purchasing additional licenses. <em>Independent teacher-created companion; aligned to Common Core State Standards (CCSS) and not affiliated with or endorsed by Amplify Education.</em>
+      </p>
+    </div>
+  </div>`;
+}
+
+function makeSpiralPackets(): { g3: ReviewPacketSpec; g4: ReviewPacketSpec; g5: ReviewPacketSpec; sampler: ReviewPacketSpec } {
+  const g3Units: ReviewUnitId[] = ['unit-1', 'unit-2', 'unit-4', 'unit-5'];
+  const g4Units: ReviewUnitId[] = ['unit-1', 'unit-2', 'unit-4', 'unit-6'];
+  const g5Units: ReviewUnitId[] = ['unit-1', 'unit-2', 'unit-4', 'unit-6'];
+  return {
+    g3: generateReviewPacket({ grade: 3, units: g3Units, count: 6, seed: 202603 }),
+    g4: generateReviewPacket({ grade: 4, units: g4Units, count: 6, seed: 202604 }),
+    g5: generateReviewPacket({ grade: 5, units: g5Units, count: 6, seed: 202605 }),
+    sampler: generateReviewPacket({ grade: 5, units: ['unit-1', 'unit-4'], count: 4, seed: 202611 }),
+  };
+}
+
+function chunkGlossary(entries: readonly MathGlossaryEntry[], perPage: number): MathGlossaryEntry[][] {
+  const chunks: MathGlossaryEntry[][] = [];
+  for (let i = 0; i < entries.length; i += perPage) {
+    chunks.push(entries.slice(i, i + perPage));
+  }
+  return chunks;
+}
+
+export function buildFreeSamplerHtml(): string {
+  const { sampler } = makeSpiralPackets();
+  const total = 4;
+  const pages = [
+    renderPage(renderCoverPageInner(true), 1, total),
+    renderPage(renderFiveRolesPosterInner(), 2, total),
+    renderPage(renderAnchorChartInner(STRATEGY_ANCHOR_CHARTS[2]), 3, total),
+    renderPage(
+      `<header class="page-header">
+        <div class="page-header-left">
+          <span class="eyebrow">Free Sampler · Grade 5 Multi-Unit Check</span>
+          <h1 class="page-title">Sample Spiral Review &amp; Answer Key</h1>
+          <p class="page-subtitle">Try this 4-problem warmup tomorrow — plus get the complete 28-page Grades 3–5 Bundle!</p>
+        </div>
+        <span class="pill pill-g5">Free Sample</span>
+      </header>
+      <div class="page-body">
+        <div class="problem-grid" style="flex:0 0 auto;">
+          ${sampler.problems
+            .map(
+              (prob) => `<div class="problem-card">
+                <div class="problem-head">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="problem-num">${prob.number}</span>
+                    <span style="font-size:7.2pt;font-weight:800;color:#475569;">${escapeHtml(prob.unitLabel)}</span>
+                  </div>
+                  <span class="pill pill-slate-soft">${escapeHtml(prob.standard)}</span>
+                </div>
+                <p class="problem-prompt">${escapeHtml(prob.prompt)}</p>
+                <div class="work-box" style="min-height:66px;"><span class="work-box-label">Work Space</span></div>
+                <div class="answer-line"><span>Answer:</span><div class="answer-blank"></div></div>
+              </div>`
+            )
+            .join('')}
+        </div>
+        <div class="sand-card" style="padding:8px 12px;">
+          <p class="section-label" style="color:#065f46;">Compact Answer Key (Fold Before Copying)</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:7.6pt;color:#0f172a;">
+            ${sampler.problems
+              .map(
+                (p) => `<div><strong>#${p.number}:</strong> ${escapeHtml(p.expectedDisplay)} <span style="color:#64748b;">(${escapeHtml(p.standard)})</span></div>`
+              )
+              .join('')}
+          </div>
+        </div>
+        <div class="card" style="background:#0f172a;color:#ffffff;border-color:#0f172a;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;">
+          <div>
+            <div style="font-size:7.6pt;font-weight:900;color:#5eead4;text-transform:uppercase;letter-spacing:0.08em;">Love This Sampler?</div>
+            <strong style="font-size:12pt;display:block;margin:2px 0;">Get the Complete 28-Page Grades 3–5 Bilingual Bundle</strong>
+            <span style="font-size:8pt;color:#cbd5e1;">All 5 Bilingual Strategy Anchor Charts · 70-Term EN/ES Glossary · 21-Unit QR Roadmaps · 3 Full Spiral Review Packets &amp; Keys · Bilingual Family Letter.</span>
+          </div>
+          <div style="background:#14b8a6;color:#0f172a;border-radius:10px;padding:8px 12px;text-align:center;flex-shrink:0;">
+            <strong style="font-size:14pt;display:block;line-height:1;">\$19</strong>
+            <span style="font-size:6.8pt;font-weight:800;">Launch Price</span>
+          </div>
+        </div>
+        <p style="font-size:7pt;color:#64748b;margin:0;text-align:center;">
+          Free single-classroom sample by ${BRAND_NAME} (elementarymath.org). Share freely with parents and students!
+        </p>
+      </div>`,
+      4,
+      total
+    ),
+  ];
+  return wrapPdfDocument('Elementary Math Studio - Free Grades 3-5 Sampler', pages);
+}
+
+export function buildFullBundleHtml(): string {
+  const { g3, g4, g5 } = makeSpiralPackets();
+  const glossaryChunks = chunkGlossary(MATH_GLOSSARY_ENTRIES, 7);
+  const total = 1 + 1 + 1 + STRATEGY_ANCHOR_CHARTS.length + GRADE_LIST.length + glossaryChunks.length + 6 + 1;
+  const pages: string[] = [];
+  let p = 1;
+
+  // P1: Cover
+  pages.push(renderPage(renderCoverPageInner(false), p++, total));
+  // P2: TOC & Terms
+  pages.push(renderPage(renderTocAndTermsInner(), p++, total));
+  // P3: 5 Color-Coded Math Roles
+  pages.push(renderPage(renderFiveRolesPosterInner(), p++, total));
+  // P4-P8: 5 Strategy Anchor Charts
+  for (const chart of STRATEGY_ANCHOR_CHARTS) {
+    pages.push(renderPage(renderAnchorChartInner(chart), p++, total));
+  }
+  // P9-P11: 3 Grade Roadmaps & QR Directories
+  for (const gradeDef of GRADE_LIST) {
+    pages.push(renderPage(renderGradeRoadmapInner(gradeDef), p++, total));
+  }
+  // P12-P21: 70-Term Bilingual Glossary (7 per page = 10 pages)
+  glossaryChunks.forEach((chunk, idx) => {
+    pages.push(
+      renderPage(renderGlossaryPageInner(chunk, idx, glossaryChunks.length, idx * 7 + 1), p++, total)
+    );
+  });
+  // P22-P27: 3 Spiral Review Packets + Keys
+  const reviewSpecs: { spec: ReviewPacketSpec; cls: 'pill-g3' | 'pill-g4' | 'pill-g5'; label: string }[] = [
+    { spec: g3, cls: 'pill-g3', label: 'Grade 3 Multi-Unit Review' },
+    { spec: g4, cls: 'pill-g4', label: 'Grade 4 Multi-Unit Review' },
+    { spec: g5, cls: 'pill-g5', label: 'Grade 5 Multi-Unit Review' },
+  ];
+  for (const item of reviewSpecs) {
+    pages.push(renderPage(renderSpiralStudentInner(item.spec, item.cls, item.label), p++, total, { white: true }));
+    pages.push(renderPage(renderSpiralKeyInner(item.spec, item.cls), p++, total));
+  }
+  // P28: Bilingual Family Letter
+  pages.push(renderPage(renderFamilyLetterInner(), p++, total));
+
+  return wrapPdfDocument('Elementary Math Studio - Grades 3-5 Bilingual Companion Bundle', pages);
+}
+
+export function buildPreviewHtml(): string {
+  const { g5 } = makeSpiralPackets();
+  const firstGlossaryChunk = MATH_GLOSSARY_ENTRIES.slice(0, 7);
+  const total = 6;
+  const pages = [
+    renderPage(renderCoverPageInner(false), 1, total, { watermark: true }),
+    renderPage(renderTocAndTermsInner(), 2, total, { watermark: true }),
+    renderPage(renderFiveRolesPosterInner(), 3, total, { watermark: true }),
+    renderPage(renderAnchorChartInner(STRATEGY_ANCHOR_CHARTS[1]), 4, total, { watermark: true }),
+    renderPage(renderGlossaryPageInner(firstGlossaryChunk, 0, 10, 1), 5, total, { watermark: true }),
+    renderPage(renderSpiralStudentInner(g5, 'pill-g5', 'Grade 5 Sample Review'), 6, total, {
+      watermark: true,
+      white: true,
+    }),
+  ];
+  return wrapPdfDocument('Elementary Math Studio - Watermarked Bundle Preview', pages);
+}
+
+export type CoverVariant = 'bundle' | 'sampler' | 'thumb-anchors' | 'thumb-glossary';
+
+export function buildCoverHtml(variant: CoverVariant): string {
+  let body = '';
+
+  if (variant === 'bundle' || variant === 'sampler') {
+    const isSampler = variant === 'sampler';
+    body = `<div class="canvas">
+      ${isSampler ? '<div class="ribbon">FREE SAMPLE</div>' : ''}
+      <div>
+        <div class="top-bar"${isSampler ? ' style="padding-right:165px;"' : ''}>
+          <div class="brand-pill">Elementary Math Studio</div>
+          <div class="grade-pills">
+            <span class="gp gp-3">G3</span>
+            <span class="gp gp-4">G4</span>
+            <span class="gp gp-5">G5</span>
+          </div>
+        </div>
+        <h1 class="hero-title">${isSampler ? 'Free Bilingual <span>Math Sampler</span>' : 'Grades 3–5 <span>Bilingual Math</span> Companion'}</h1>
+        <p class="hero-sub">${isSampler ? '4-Page Preview · 5 Math Role Colors, Box Division Anchor Chart &amp; Spiral Check' : 'Family Guide · 5-Color Anchor Charts · 70-Term EN/ES Glossary · Live QR Studios'}</p>
+      </div>
+
+      <div class="mockup-stage">
+        <div class="sheet-card" style="width:880px;display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:18px;font-weight:900;color:#0f766e;text-transform:uppercase;letter-spacing:0.06em;">5 Color-Coded Math Roles</span>
+            <span style="font-size:16px;font-weight:800;color:#475569;">English &amp; Español</span>
+          </div>
+          <div class="role-chip-row">
+            <div class="role-mini rm-slate">Whole<br/><span style="font-size:12px;font-weight:700;">Entero</span></div>
+            <div class="role-mini rm-amber">Divisor<br/><span style="font-size:12px;font-weight:700;">Décimos</span></div>
+            <div class="role-mini rm-emerald">Answer<br/><span style="font-size:12px;font-weight:700;">Cociente</span></div>
+            <div class="role-mini rm-rose">Subtract<br/><span style="font-size:12px;font-weight:700;">Producto</span></div>
+            <div class="role-mini rm-indigo">Carry / r/d<br/><span style="font-size:12px;font-weight:700;">Residuo</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;">
+            <div style="width:100%;">${STRATEGY_ANCHOR_CHARTS[isSampler ? 2 : 1].svgDiagram}</div>
+            <div style="background:#f5f1ea;border:2px solid #dfd7cb;border-radius:16px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;">
+              ${renderQrSvg(toFullUrl(isSampler ? '/division?mode=demo' : '/'), 132)}
+              <span style="font-size:14px;font-weight:900;color:#0f766e;">Scan Live!</span>
+              <span style="font-size:11px;font-weight:700;color:#475569;">Zero Logins</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-strip">
+        <div class="bottom-stat"><strong>${isSampler ? '4' : '28'}</strong><span>Print-Ready Pages</span></div>
+        <div class="bottom-stat"><strong>${isSampler ? 'EN/ES' : '70'}</strong><span>${isSampler ? 'Bilingual Poster' : 'Glossary Terms'}</span></div>
+        <div class="bottom-stat"><strong>27</strong><span>Free QR Studios</span></div>
+        <div class="bottom-stat"><strong>${isSampler ? '$0' : 'Zero'}</strong><span>${isSampler ? 'Free Download' : 'Ads or Logins'}</span></div>
+      </div>
+    </div>`;
+  } else if (variant === 'thumb-anchors') {
+    body = `<div class="canvas">
+      <div>
+        <div class="top-bar">
+          <div class="brand-pill">What’s Inside · Part 1</div>
+          <div class="grade-pills"><span class="gp gp-3">G3</span><span class="gp gp-4">G4</span><span class="gp gp-5">G5</span></div>
+        </div>
+        <h1 class="hero-title" style="font-size:54px;">5 Full-Page <span>Bilingual</span> Anchor Charts</h1>
+        <p class="hero-sub">Crisp vector diagrams with English &amp; Español steps + parent prompts + QR codes.</p>
+      </div>
+      <div class="mockup-stage" style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:center;">
+        <div class="sheet-card" style="padding:14px;">
+          <div style="font-size:15px;font-weight:900;color:#b45309;margin-bottom:6px;">1. Equal Groups &amp; Split Arrays</div>
+          ${STRATEGY_ANCHOR_CHARTS[0].svgDiagram}
+        </div>
+        <div class="sheet-card" style="padding:14px;">
+          <div style="font-size:15px;font-weight:900;color:#0f766e;margin-bottom:6px;">2. Area Model &amp; Standard Algorithm</div>
+          ${STRATEGY_ANCHOR_CHARTS[1].svgDiagram}
+        </div>
+        <div class="sheet-card" style="padding:14px;">
+          <div style="font-size:15px;font-weight:900;color:#4f46e5;margin-bottom:6px;">3. Box Division w/ Fractions</div>
+          ${STRATEGY_ANCHOR_CHARTS[2].svgDiagram}
+        </div>
+        <div class="sheet-card" style="padding:14px;">
+          <div style="font-size:15px;font-weight:900;color:#065f46;margin-bottom:6px;">4. Equivalent &amp; Unlike Fractions</div>
+          ${STRATEGY_ANCHOR_CHARTS[3].svgDiagram}
+        </div>
+      </div>
+      <div class="bottom-strip">
+        <div style="font-size:21px;font-weight:800;line-height:1.25;">+ Chart 5: <span style="color:#5eead4;">Decimal Place Value (×10 / ÷10) &amp; Volume Layers</span></div>
+        <span style="background:#5eead4;color:#0f172a;padding:9px 18px;border-radius:999px;font-size:17px;font-weight:900;white-space:nowrap;flex-shrink:0;">CCSS Aligned</span>
+      </div>
+    </div>`;
+  } else {
+    const sampleTerms = MATH_GLOSSARY_ENTRIES.slice(0, 4);
+    body = `<div class="canvas">
+      <div>
+        <div class="top-bar">
+          <div class="brand-pill">What’s Inside · Part 2</div>
+          <div class="grade-pills"><span class="gp gp-5">70 Terms</span></div>
+        </div>
+        <h1 class="hero-title" style="font-size:52px;">Bilingual Glossary, <span>QR Roadmaps</span> &amp; Reviews</h1>
+        <p class="hero-sub">Every English ↔ Spanish math term paired with an example and live studio QR code.</p>
+      </div>
+      <div class="mockup-stage" style="display:flex;flex-direction:column;gap:14px;width:100%;">
+        ${sampleTerms
+          .map(
+            (term) => `<div class="sheet-card" style="width:100%;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-left:10px solid #0f766e;">
+              <div>
+                <div style="font-size:23px;font-weight:900;color:#0f172a;">${escapeHtml(term.termEn)} <span style="color:#0f766e;">↔ ${escapeHtml(term.termEs)}</span></div>
+                <div style="font-size:16px;color:#334155;margin:2px 0;"><strong>EN:</strong> ${escapeHtml(term.defEn)}</div>
+                <div style="font-size:15px;color:#475569;"><strong>ES:</strong> ${escapeHtml(term.defEs)}</div>
+              </div>
+              <div style="background:#faf7f2;border:2px solid #dfd7cb;border-radius:12px;padding:6px;flex-shrink:0;">
+                ${renderQrSvg(toFullUrl(term.unitRefs[0]?.studioPath ?? '/'), 78)}
+              </div>
+            </div>`
+          )
+          .join('')}
+      </div>
+      <div class="bottom-strip">
+        <div class="bottom-stat"><strong>21</strong><span>Unit Roadmaps</span></div>
+        <div class="bottom-stat"><strong>3</strong><span>Spiral Reviews + Keys</span></div>
+        <div class="bottom-stat"><strong>EN/ES</strong><span>Family Letter</span></div>
+        <div class="bottom-stat"><strong>100%</strong><span>Print-Ready</span></div>
+      </div>
+    </div>`;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elementary Math Cover - ${escapeHtml(variant)}</title>
+  <style>${COVER_BASE_CSS}</style>
+</head>
+<body>${body}</body>
+</html>`;
+}
+
+export function buildStoreListingFiles(): Record<string, string> {
+  return {
+    'gumroad_free_sampler.md': `# Gumroad Free Listing — SKU 0
+
+**Title:** FREE Grades 3–5 Bilingual Math Sampler — 5-Color Strategy Roles, Box Division Chart & Spiral Check
+
+**Price:** \$0 (Pay what you want — suggested \$0)
+
+**Files to Attach:**
+- \`01_ElementaryMath_Free_Sampler_Grades_3-5.pdf\` (4 pages)
+- Cover image: \`covers/cover_free_sampler_1000x1000.png\`
+
+**Description (Copy & Paste):**
+
+Give your Grades 3, 4, and 5 students (and families!) an instant visual boost with this **free 4-page Bilingual Math Sampler** from Elementary Math Studio (elementarymath.org).
+
+### What’s Included (4 Ready-to-Print Pages)
+- **Page 1 — Cover & Quick Overview** with scannable QR code to 27 free, zero-data interactive math studios
+- **Page 2 — The 5 Color-Coded Math Roles Classroom Poster (English & Español)** — Slate, Amber, Emerald, Rose, and Indigo roles that stay consistent across every grade
+- **Page 3 — Box Division with Fractional Remainders Anchor Chart (EN / ES)** — step-by-step carries, remainder check (\`r < d\`), mixed-number form (\`36 1/4\`), parent questions, and a live Step-Through Demo QR code
+- **Page 4 — Sample Grade 5 Multi-Unit Spiral Review Mini-Check** — 4 problems with graph-paper work boxes and compact answer key
+
+### Safe & Privacy-First Classroom Companion
+Every QR code opens directly on **elementarymath.org** — 100% free, ad-free, no student logins, no cookies, and no tracking.
+
+Love the sampler? Grab the **Complete 28-Page Grades 3–5 Bilingual Companion Bundle** (all 5 anchor charts, 70-term EN/ES glossary, 21-unit QR roadmaps, 3 spiral review packets + keys, and bilingual family take-home letter)!
+`,
+
+    'gumroad_paid_bundle.md': `# Gumroad Paid Listing — SKU 1
+
+**Title:** Grades 3–5 Bilingual Math Family Guide, 5-Color Anchor Charts & QR Companion Bundle (28 Pages)
+
+**Price:** \$19 Introductory Launch Price (regular price \$25 after first 10 reviews)
+
+**Files to Attach:**
+- Main PDF: \`02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf\` (28 pages)
+- Cover + Gallery:
+  - \`covers/cover_bundle_1000x1000.png\`
+  - \`covers/thumb_01_anchor_charts_1000x1000.png\`
+  - \`covers/thumb_02_glossary_qr_1000x1000.png\`
+- Preview PDF (optional preview link): \`03_ElementaryMath_Bundle_Preview_Watermarked.pdf\`
+
+**Description (Copy & Paste):**
+
+Connect your whiteboard, multilingual learners, and families at home with this **28-page print-ready Grades 3–5 Bilingual Math Companion Bundle** — aligned to Common Core State Standards (CCSS) and Amplify-aligned units, with scannable QR codes linking straight to **27 free, zero-data interactive math studios** at elementarymath.org!
+
+> **Launch Special:** Introductory price of **\$19** (regular price **\$25** after our first 10 teacher reviews).
+
+### What’s Inside (28 US Letter Print-Ready Pages)
+- **Master 5 Color-Coded Math Roles Poster (EN / ES):** Consistent Slate, Amber, Emerald, Rose, and Indigo math roles for walls and student folders.
+- **5 Full-Page Bilingual Strategy Anchor Charts (Vector Crisp Diagrams):**
+  1. Equal Groups & Split Tile Arrays (Grade 3)
+  2. Area Model & Standard Algorithm Multiplication with Carries (Grades 4–5)
+  3. Box Division with Fractional Remainders \`q r/d\` (Grades 4–5)
+  4. Equivalent & Unlike Fractions Strip Model (Grades 3–5)
+  5. Decimal Place Value (\`×10 / ÷10\`) & Volume Layers (Grades 4–5)
+- **Grades 3, 4 & 5 Unit Roadmaps & 27-Studio QR Directories:** All 21 units organized with CCSS standards and direct QR codes.
+- **Complete 70-Term Bilingual English ↔ Spanish Math Glossary:** Illustrated vocabulary cards with grade badges (G3 / G4 / G5), role color bars, definitions in English and Español, concrete examples, and live studio QR codes.
+- **3 Multi-Unit Spiral Review Packets + Full Teacher Answer Keys:** Ready-to-copy 6-problem checks for Grade 3, Grade 4, and Grade 5 with graph-paper work boxes, standards, and coaching hints.
+- **Photocopy-Ready Bilingual Family Take-Home Letter (EN / ES):** Drop right into homework folders with teacher fill-in blanks and grade QR codes.
+
+### Zero-Data Student Guarantee
+All linked studios at **elementarymath.org** are 100% free, ad-free, cookie-free, and require **zero student accounts or logins**. Works on Chromebooks, iPads, phones, and smartboards.
+
+### License
+Single-classroom, non-transferable license for one teacher (print, project, or share in a password-protected classroom portal). Independent teacher-created companion; not affiliated with or endorsed by Amplify Education.
+`,
+
+    'tpt_free_sampler.md': `# TpT Basic Seller — REQUIRED FIRST FREE UPLOAD (SKU 0)
+
+**Title:** FREE Grades 3-5 Bilingual Math Anchor Chart, Math Roles Poster & Spiral Review Sampler
+
+**Price:** FREE (\$0.00)
+
+**Grades:** 3rd, 4th, 5th  
+**Subjects:** Math, Bilingual / ESL / ELL, Test Prep  
+**Resource Types:** Anchor Charts, Posters, Study Guides, Printables  
+**Standards:** 3.OA.A.1, 4.NBT.B.6, 5.NBT.B.6, 5.MD.C.5, 5.NF.B.3
+
+**Upload Files:**
+- Resource PDF: \`01_ElementaryMath_Free_Sampler_Grades_3-5.pdf\`
+- Main Cover: \`covers/cover_free_sampler_1000x1000.png\`
+
+**Description (Copy & Paste):**
+
+Try out the **Warm Classroom Notebook** visual system with this **free 4-page Grades 3–5 Bilingual Math Sampler**!
+
+Inside this freebie:
+1. Cover with direct QR code to 27 free, zero-data interactive math studios at elementarymath.org
+2. **5 Color-Coded Math Roles Poster** (English & Español)
+3. **Box Division with Fractional Remainders** Bilingual Anchor Chart (\`145 ÷ 4 = 36 1/4\`) + Demo QR code
+4. **Grade 5 Multi-Unit Spiral Review Mini-Check** (4 problems + graph work boxes + compact answer key)
+
+Every linked interactive visual is **100% free, ad-free, login-free, and zero-data** for students.
+
+Independent teacher-created resource; aligned to CCSS and not affiliated with or endorsed by Amplify Education.
+`,
+
+    'tpt_paid_bundle.md': `# TpT Basic Seller — Paid Flagship Upload (SKU 1)
+
+**Title:** Grades 3-5 Bilingual Math Family Guide, Anchor Charts, 70-Term EN/ES Glossary & QR Spiral Review Bundle
+
+**Price:** \$19.00 (Launch Price — regular \$25.00)
+
+**Grades:** 3rd, 4th, 5th  
+**Subjects:** Math, Basic Operations, Fractions, Decimals, Bilingual / ESL / ELL  
+**Resource Types:** Anchor Charts, Posters, Study Guides, Homework, Printables, Scaffolded Notes  
+**Standards:** 3.OA.A.1–3, 3.MD.C.7, 3.NF.A.3, 4.NBT.B.5–6, 4.NF.A.1, 5.NBT.A.1–3, 5.NBT.B.5–6, 5.NF.A.1, 5.NF.B.3, 5.MD.C.3–5
+
+**Upload Files:**
+- Main Resource PDF: \`02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf\` (28 pages)
+- Preview PDF: \`03_ElementaryMath_Bundle_Preview_Watermarked.pdf\` (6 watermarked pages)
+- Cover Image: \`covers/cover_bundle_1000x1000.png\`
+- Thumbnails: \`covers/thumb_01_anchor_charts_1000x1000.png\`, \`covers/thumb_02_glossary_qr_1000x1000.png\`
+
+**Description (Copy & Paste):**
+
+Save hours of prep while giving English learners, classroom students, and families crystal-clear visual math support! This **28-page US Letter PDF bundle** covers all **21 Amplify-aligned units across Grades 3, 4, and 5** and pairs printable anchor charts and vocabulary cards with **scannable QR codes** to 27 free, zero-data interactive studios on elementarymath.org.
+
+### Included in This 28-Page Bundle
+- **Master 5 Color-Coded Math Roles Poster (EN / ES)**
+- **5 Full-Page Bilingual Strategy Anchor Charts** (Equal Groups & Split Arrays, Area Model & Standard Algorithm with Carries, Box Division with Fractional Remainders, Equivalent & Unlike Fractions, Decimal Place Value ×10/÷10 & Prism Volume) — each with English & Español steps, family discussion questions, and a live Step-Through Demo QR code
+- **Grades 3, 4 & 5 Unit Roadmaps & 27-Studio QR Directories**
+- **Complete 70-Term Bilingual English ↔ Spanish Math Glossary** (with grade badges, role colors, concrete examples & QR links)
+- **3 Multi-Unit Spiral Review Packets + Full Teacher Answer Keys** (Grades 3, 4 & 5 — 6 problems each with graph work boxes, CCSS tags, and coaching hints)
+- **Photocopy-Ready Bilingual Family Take-Home Letter (English & Español)**
+
+### Important Notes
+- **Privacy-First:** Every QR code opens a 100% free, ad-free, login-free web studio with zero student data collection.
+- **License:** Single-classroom license for one teacher. Independent teacher-created companion; not affiliated with or endorsed by Amplify Education.
+`,
+  };
+}
+
+function findHeadlessBrowser(): string {
+  const candidates = [
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error('Could not locate a local Edge or Chrome binary for headless PDF/PNG rendering.');
+}
+
+function renderWithHeadlessBrowser(
+  browserPath: string,
+  htmlContent: string,
+  outPath: string,
+  mode: 'pdf' | 'png'
+): void {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emath-store-kit-'));
+  const htmlPath = path.join(tmpDir, 'render.html');
+  const userDataDir = path.join(tmpDir, 'profile');
+  fs.mkdirSync(userDataDir, { recursive: true });
+  fs.writeFileSync(htmlPath, htmlContent, 'utf8');
+
+  const fileUrl = pathToFileURL(htmlPath).href;
+  const commonFlags = [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    `--user-data-dir=${userDataDir}`,
+  ];
+
+  const args =
+    mode === 'pdf'
+      ? [...commonFlags, '--no-pdf-header-footer', `--print-to-pdf=${outPath}`, fileUrl]
+      : [
+          ...commonFlags,
+          '--force-device-scale-factor=1',
+          '--window-size=1000,1000',
+          '--hide-scrollbars',
+          `--screenshot=${outPath}`,
+          fileUrl,
+        ];
+
+  try {
+    execFileSync(browserPath, args, { stdio: 'pipe', timeout: 60_000 });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function readPngDimensions(pngPath: string): { width: number; height: number } {
+  const buf = fs.readFileSync(pngPath);
+  const sig = buf.subarray(0, 8);
+  const expected = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (!sig.equals(expected)) {
+    throw new Error(`Invalid PNG header in ${pngPath}`);
+  }
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+  };
+}
+
+function buildUploadChecklist(): string {
+  return `ELEMENTARY MATH STUDIO — ASAP UPLOAD CHECKLIST
+==============================================
+
+1. GUMROAD (Day 1 — $0 upfront, Merchant of Record handles global tax)
+   [ ] Sign up at https://gumroad.com/ as "Elementary Math Studio" & connect payout
+   [ ] Upload SKU 0 (Free $0):
+       - File: store-kit/out/01_ElementaryMath_Free_Sampler_Grades_3-5.pdf
+       - Cover: store-kit/out/covers/cover_free_sampler_1000x1000.png
+       - Copy: store-kit/out/listings/gumroad_free_sampler.md
+   [ ] Upload SKU 1 ($19 launch / $25 regular):
+       - File: store-kit/out/02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf
+       - Preview Images: covers/cover_bundle_1000x1000.png, thumb_01_anchor_charts_1000x1000.png, thumb_02_glossary_qr_1000x1000.png
+       - Copy: store-kit/out/listings/gumroad_paid_bundle.md
+   [ ] Download SKU 0 yourself and scan 1 QR code with your phone to verify live link!
+
+2. TEACHERS PAY TEACHERS — BASIC SELLER (Week 1 — $29 one-time, NON-EXCLUSIVE)
+   [ ] Choose BASIC Seller ($29 one-time) — DO NOT choose Exclusive Seller!
+   [ ] Upload #1 (MUST be FREE):
+       - File: store-kit/out/01_ElementaryMath_Free_Sampler_Grades_3-5.pdf
+       - Cover: store-kit/out/covers/cover_free_sampler_1000x1000.png
+       - Copy: store-kit/out/listings/tpt_free_sampler.md
+   [ ] Upload #2 (Paid $19 launch):
+       - File: store-kit/out/02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf
+       - Preview Slot: store-kit/out/03_ElementaryMath_Bundle_Preview_Watermarked.pdf
+       - Cover + Thumbs: covers/cover_bundle_1000x1000.png, thumb_01_anchor_charts_1000x1000.png, thumb_02_glossary_qr_1000x1000.png
+       - Copy: store-kit/out/listings/tpt_paid_bundle.md
+
+3. SCHOOL GIFT SEPARATION CHECK
+   [ ] Keep elementarymath.org 100% free of store links or donation banners during January school rollout!
+`;
+}
+
+export function runBuild(): void {
+  const browserPath = findHeadlessBrowser();
+  fs.mkdirSync(COVERS_DIR, { recursive: true });
+  fs.mkdirSync(LISTINGS_DIR, { recursive: true });
+
+  console.log(`Using headless browser: ${browserPath}`);
+
+  const pdfJobs = [
+    {
+      name: '01_ElementaryMath_Free_Sampler_Grades_3-5.pdf',
+      html: buildFreeSamplerHtml(),
+    },
+    {
+      name: '02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf',
+      html: buildFullBundleHtml(),
+    },
+    {
+      name: '03_ElementaryMath_Bundle_Preview_Watermarked.pdf',
+      html: buildPreviewHtml(),
+    },
+  ];
+
+  for (const job of pdfJobs) {
+    const outPath = path.join(OUT_DIR, job.name);
+    renderWithHeadlessBrowser(browserPath, job.html, outPath, 'pdf');
+    const sizeKb = (fs.statSync(outPath).size / 1024).toFixed(1);
+    console.log(`PDF ready: ${job.name} (${sizeKb} KB)`);
+  }
+
+  const coverJobs: { name: string; variant: CoverVariant }[] = [
+    { name: 'cover_bundle_1000x1000.png', variant: 'bundle' },
+    { name: 'cover_free_sampler_1000x1000.png', variant: 'sampler' },
+    { name: 'thumb_01_anchor_charts_1000x1000.png', variant: 'thumb-anchors' },
+    { name: 'thumb_02_glossary_qr_1000x1000.png', variant: 'thumb-glossary' },
+  ];
+
+  for (const job of coverJobs) {
+    const outPath = path.join(COVERS_DIR, job.name);
+    renderWithHeadlessBrowser(browserPath, buildCoverHtml(job.variant), outPath, 'png');
+    const dims = readPngDimensions(outPath);
+    const sizeKb = (fs.statSync(outPath).size / 1024).toFixed(1);
+    if (dims.width !== 1000 || dims.height !== 1000) {
+      throw new Error(`Expected 1000x1000 PNG for ${job.name}, got ${dims.width}x${dims.height}`);
+    }
+    console.log(`PNG ready: covers/${job.name} (${dims.width}x${dims.height}, ${sizeKb} KB)`);
+  }
+
+  const listings = buildStoreListingFiles();
+  for (const [filename, content] of Object.entries(listings)) {
+    fs.writeFileSync(path.join(LISTINGS_DIR, filename), content, 'utf8');
+  }
+  fs.writeFileSync(path.join(OUT_DIR, 'UPLOAD_CHECKLIST.txt'), buildUploadChecklist(), 'utf8');
+  console.log(`Listings ready: ${Object.keys(listings).length} files + UPLOAD_CHECKLIST.txt`);
+}
+
+const isDirectRun =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (isDirectRun) {
+  runBuild();
+}
