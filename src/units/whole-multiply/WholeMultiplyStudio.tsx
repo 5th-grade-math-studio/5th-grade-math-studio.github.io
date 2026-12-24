@@ -150,7 +150,7 @@ function getActiveAreaRowIdx(
 
 export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildWholeMultiplyWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildWholeMultiplyWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [view, setView] = useState<ViewMode>('both');
 
@@ -428,6 +428,9 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         }}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">

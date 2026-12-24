@@ -50,7 +50,7 @@ function parseTab(raw?: string): SubTab {
 
 export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildPowersOfTenWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildPowersOfTenWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
   const tabRef = useRef(tab);
@@ -293,6 +293,9 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         }}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">

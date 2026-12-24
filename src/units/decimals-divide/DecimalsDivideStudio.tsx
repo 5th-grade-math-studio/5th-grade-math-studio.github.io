@@ -83,7 +83,7 @@ function parseMode(raw?: string): StudioMode {
 
 export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsDivideWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsDivideWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
 
   const initValid = validateDecimalDivision(params.a ?? '', params.b ?? '').valid;
@@ -526,6 +526,9 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
         }}
         colorKey={DIV_COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">

@@ -697,6 +697,14 @@ export function getRouteMeta(path: string): RouteMeta {
       grade: 5,
     };
   }
+  if (path === '/warm-up') {
+    return {
+      title: 'Daily Warm-Up',
+      subtitle: '5-Minute Number Talk · Projector Mode',
+      showBack: true,
+      backPath: '/',
+    };
+  }
   if (path === '/exit-ticket') {
     return {
       title: 'Exit Ticket Check',

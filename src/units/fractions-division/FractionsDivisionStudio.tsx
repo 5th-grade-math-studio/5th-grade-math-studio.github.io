@@ -58,7 +58,7 @@ function parseTab(raw?: string): SubTab {
 
 export function FractionsDivisionStudio({ params, updateParams }: FractionsDivisionStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildFractionsDivisionWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildFractionsDivisionWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
   const tabRef = useRef(tab);
@@ -347,6 +347,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
         }}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">

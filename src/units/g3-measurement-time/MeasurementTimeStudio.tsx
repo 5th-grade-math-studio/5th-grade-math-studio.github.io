@@ -99,7 +99,7 @@ function parseUnit(raw?: string): MeasureUnit {
 
 export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG3MeasurementTimeWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3MeasurementTimeWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G3Unit6Tab>(() => parseTab(params.tab));
@@ -1109,6 +1109,9 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

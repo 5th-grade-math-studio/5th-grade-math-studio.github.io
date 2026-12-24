@@ -128,7 +128,7 @@ function parseShapeId(raw?: string): ShapeId {
 
 export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG4AnglesShapesWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4AnglesShapesWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G4Unit7Tab>(() => parseTab(params.tab));
@@ -761,6 +761,9 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

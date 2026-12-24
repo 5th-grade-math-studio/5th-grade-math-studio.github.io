@@ -60,7 +60,7 @@ function parseTab(raw?: string): ModelTab {
 
 export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultiplyStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsMultiplyWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsMultiplyWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<ModelTab>(() => parseTab(params.tab));
   const tabRef = useRef(tab);
@@ -458,6 +458,9 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
         }}
         colorKey={MULT_COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">

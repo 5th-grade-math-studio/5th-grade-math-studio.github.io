@@ -61,7 +61,7 @@ function parseTab(raw?: string): VolTab {
 
 export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildVolumeWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildVolumeWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<VolTab>(() => parseTab(params.tab));
   const tabRef = useRef(tab);
@@ -401,6 +401,9 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         }}
         colorKey={VOL_COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">

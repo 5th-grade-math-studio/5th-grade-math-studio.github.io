@@ -55,7 +55,7 @@ function parseMode(raw?: string): StudioMode {
 
 export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsAddSubWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsAddSubWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
 
   const [aStr, setAStr] = useState(params.a && validateAddSub(params.a, params.b ?? '0', params.op === 'sub' ? 'sub' : 'add').valid ? params.a : '0.45');
@@ -406,6 +406,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
         onChange={handleModeChange}
         colorKey={ADD_SUB_COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">

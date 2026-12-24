@@ -254,7 +254,7 @@ const HUNDRED_CELLS = Array.from({ length: 100 }, (_, i) => i + 1);
 
 export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiplesStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG4FactorsMultiplesWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4FactorsMultiplesWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G4Unit1Tab>(() => parseTab(params.tab));
@@ -847,6 +847,9 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

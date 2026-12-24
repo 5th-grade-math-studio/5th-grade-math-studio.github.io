@@ -145,7 +145,7 @@ function parseClampedInt(raw: string | undefined, fallback: number, min: number,
 
 export function FractionsNumberLineStudio({ params, updateParams }: FractionsNumberLineStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG3FractionsNumberLineWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3FractionsNumberLineWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G3Unit5Tab>(() => parseTab(params.tab));
@@ -930,6 +930,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

@@ -108,7 +108,7 @@ function buildDivVisibility(steps: ReturnType<typeof solveDivide1d>['steps'], bo
 
 export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG4MultiDigitOpsWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4MultiDigitOpsWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G4Unit6Tab>(() => parseTab(params.tab));
@@ -872,6 +872,9 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-6">

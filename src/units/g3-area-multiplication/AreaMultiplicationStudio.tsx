@@ -106,7 +106,7 @@ function createFullCellSet(rows: number, cols: number): Set<string> {
 
 export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplicationStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG3AreaMultiplicationWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3AreaMultiplicationWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G3Unit2Tab>(() => parseTab(params.tab));
@@ -834,6 +834,9 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

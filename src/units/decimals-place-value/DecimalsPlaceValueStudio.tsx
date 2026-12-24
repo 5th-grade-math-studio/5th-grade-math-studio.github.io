@@ -247,7 +247,7 @@ function parseTab(raw?: string): SubTopic {
 
 export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlaceValueStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildDecimalsPlaceValueWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsPlaceValueWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
   const [tab, setTab] = useState<SubTopic>(() => parseTab(params.tab));
   const tabRef = useRef(tab);
@@ -813,6 +813,9 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
         onChange={handleModeChange}
         colorKey={DECIMAL_COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">

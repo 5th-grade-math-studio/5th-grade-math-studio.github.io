@@ -23,6 +23,9 @@ const GradeHubPage = retryableLazy(() =>
 const ExitTicketPage = retryableLazy(() =>
   import('./pages/ExitTicketPage.tsx').then((m) => ({ default: m.ExitTicketPage }))
 );
+const WarmUpPage = retryableLazy(() =>
+  import('./pages/WarmUpPage.tsx').then((m) => ({ default: m.WarmUpPage }))
+);
 const WordProblemStudioPage = retryableLazy(() =>
   import('./pages/WordProblemStudioPage.tsx').then((m) => ({ default: m.WordProblemStudioPage }))
 );
@@ -203,7 +206,7 @@ function MathStudioShell() {
     meta.backPath === '/' ? 'Back to All Grades' : meta.grade ? `Back to Grade ${meta.grade} Hub` : 'Back';
 
   if (
-    (path === '/exit-ticket' || path === '/word-problems') &&
+    (path === '/exit-ticket' || path === '/word-problems' || path === '/warm-up') &&
     (params.grade === '3' || params.grade === '4' || params.grade === '5')
   ) {
     backPath = `/grade-${params.grade}`;
@@ -308,6 +311,8 @@ function MathStudioShell() {
           <DecimalsDivideStudio params={params} updateParams={updateParams} />
         ) : path === '/unit-6/unlike-fractions' ? (
           <FractionsUnlikeStudio params={params} updateParams={updateParams} />
+        ) : path === '/warm-up' ? (
+          <WarmUpPage params={params} updateParams={updateParams} onNavigate={navigate} />
         ) : path === '/exit-ticket' ? (
           <ExitTicketPage params={params} updateParams={updateParams} />
         ) : path === '/word-problems' ? (

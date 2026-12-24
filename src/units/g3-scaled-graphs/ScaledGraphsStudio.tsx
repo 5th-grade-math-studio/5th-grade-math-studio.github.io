@@ -518,7 +518,7 @@ function ScaleKeyBadge({ scale, unitWord, graphType, highlight = false }: ScaleK
 
 export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG3ScaledGraphsWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3ScaledGraphsWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [graphType, setGraphType] = useState<GraphViewMode>(() => parseView(params.view));
@@ -965,6 +965,9 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

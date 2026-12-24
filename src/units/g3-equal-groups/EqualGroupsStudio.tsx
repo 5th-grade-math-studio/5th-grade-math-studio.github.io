@@ -441,7 +441,7 @@ function TileArrayBoard({
 
 export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG3EqualGroupsWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3EqualGroupsWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [view, setView] = useState<ViewMode>(() => parseView(params.view));
@@ -830,6 +830,9 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

@@ -101,7 +101,7 @@ function parseInitialMode(raw?: string): StudioMode {
 
 export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildBoxDivisionWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildBoxDivisionWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
 
   // Shared problem state for Explore / Demo / Guided
@@ -680,6 +680,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         onChange={handleModeChange}
         colorKey={DIVISION_COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <section className="studio-card rounded-3xl p-3 sm:p-5">

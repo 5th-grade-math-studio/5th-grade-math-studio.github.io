@@ -109,7 +109,7 @@ const GUIDED_SUB_POOL: Array<[number, number]> = [
 
 export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG3AddSub1000Worksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3AddSub1000Worksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G3Unit3Tab>(() => parseTab(params.tab));
@@ -997,6 +997,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">

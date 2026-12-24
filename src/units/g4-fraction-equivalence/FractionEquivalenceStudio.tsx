@@ -115,7 +115,7 @@ function parseClampedInt(raw: string | undefined, fallback: number, min: number,
 
 export function FractionEquivalenceStudio({ params, updateParams }: FractionEquivalenceStudioProps) {
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, printOverlay } = useWorksheetPrint(buildG4FractionEquivalenceWorksheet);
+  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4FractionEquivalenceWorksheet);
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G4Unit2Tab>(() => parseTab(params.tab));
@@ -663,6 +663,9 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
         onChange={handleModeChange}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
+        onDownloadPdf={triggerDownloadPdf}
+        pdfLoading={pdfLoading}
+        pdfNotice={pdfNotice}
       />
 
       <div className="mb-1 flex flex-wrap items-start gap-2">
