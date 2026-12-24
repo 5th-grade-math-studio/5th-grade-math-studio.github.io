@@ -144,7 +144,7 @@ jobs:
               -H 'Access-Control-Request-Method: POST' \
               -H 'Access-Control-Request-Headers: content-type')"
             local acao
-            acao="$(awk -F': *' 'tolower($1) == "access-control-allow-origin" { gsub(/\r/, "", $2); print $2; exit }' "${headers_file}")"
+            acao="$(awk 'tolower($0) ~ /^access-control-allow-origin:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }' "${headers_file}")"
             rm -f "${headers_file}"
 
             if [ "${status}" != "204" ] && [ "${status}" != "200" ]; then
