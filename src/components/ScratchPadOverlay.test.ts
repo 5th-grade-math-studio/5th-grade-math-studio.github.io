@@ -408,4 +408,53 @@ describe('ScratchPadOverlay SSR & Classroom integration', () => {
     expect(indexCssSource).toContain('.app-shell-dock-focus-left #app-shell-workspace > main');
     expect(indexCssSource).toContain('transform: none;');
   });
+
+  it('prevents narrow Scratch Pad title truncation via @container header wrap and keeps Class Display AppHeader titles roomy below 2xl', () => {
+    const base = createInitialScratchPadState();
+    mockClassroomOverride.current = {
+      scratchPadOpen: true,
+      scratchPadPolicy: 'standard',
+      scratchPadFocusMode: true,
+      scratchPadState: { ...base, dockMode: 'right' },
+    };
+    const padHtml = renderToStaticMarkup(createElement(ScratchPadOverlay));
+    expect(padHtml).toContain('@container');
+    expect(padHtml).toContain('flex-wrap');
+    expect(padHtml).toContain('whitespace-nowrap');
+    expect(padHtml).toContain('@[380px]:order-2');
+    expect(padHtml).toContain('@[380px]:basis-auto');
+    expect(padHtml).toContain('@[380px]:hidden');
+    expect(padHtml).toContain('@[380px]:order-3');
+    expect(padHtml).toContain('>Dock</span>');
+    expect(padHtml).toContain('min-w-[30px] items-center justify-center rounded-lg px-1 py-1');
+    expect(padHtml).not.toContain('min-w-[30px] items-center justify-center rounded-lg px-1.5 py-1');
+    expect(padHtml).not.toMatch(/\sstyle\s*=/i);
+
+    mockClassroomOverride.current = {
+      classDisplay: true,
+      scratchPadOpen: true,
+      scratchPadPolicy: 'standard',
+      scratchPadFocusMode: true,
+      scratchPadState: { ...base, dockMode: 'right' },
+    };
+    const cdHeaderHtml = renderToStaticMarkup(
+      createElement(AppHeader, {
+        title: 'Box Division Studio',
+        subtitle: 'Grade 5 · Unit 4 · Multi-Digit Whole Numbers',
+        showBack: true,
+        onBack: () => {},
+        onOpenGlossary: () => {},
+        shareUrl: 'https://elementarymath.org/#/division',
+      })
+    );
+    expect(cdHeaderHtml).toContain('Scratch Pad Open');
+    expect(cdHeaderHtml).toContain('sm:px-3');
+    expect(cdHeaderHtml).toContain('h-[36px] w-[36px]');
+    expect(cdHeaderHtml).toContain('h-[13px] w-[13px]');
+    expect(cdHeaderHtml).toContain('px-[5px]');
+    expect(cdHeaderHtml).toContain('gap-[3px]');
+    expect(cdHeaderHtml).toContain('2xl:px-3');
+    expect(cdHeaderHtml).toContain('2xl:h-3.5');
+    expect(cdHeaderHtml).not.toMatch(/\sstyle\s*=/i);
+  });
 });

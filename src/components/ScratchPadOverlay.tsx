@@ -651,7 +651,7 @@ export function ScratchPadOverlay() {
       tabIndex={-1}
       role="region"
       aria-label="Scratch pad"
-      className={`no-print fixed z-40 flex flex-col overflow-hidden border-[var(--border-warm)] bg-[#fffdf9]/98 shadow-2xl backdrop-blur-sm focus:outline-none ${dockPositionClass}`}
+      className={`@container no-print fixed z-40 flex flex-col overflow-hidden border-[var(--border-warm)] bg-[#fffdf9]/98 shadow-2xl backdrop-blur-sm focus:outline-none ${dockPositionClass}`}
     >
       {/* Header + Dock Controls (+ Drag Handle in Float mode) */}
       <div
@@ -660,18 +660,18 @@ export function ScratchPadOverlay() {
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
         onLostPointerCapture={finishDrag}
-        className={`flex shrink-0 items-center justify-between gap-1.5 border-b border-[var(--border-warm)] bg-[var(--surface-strip)]/95 px-2.5 py-1 ${
+        className={`flex shrink-0 flex-wrap items-center justify-between gap-x-1.5 gap-y-1 border-b border-[var(--border-warm)] bg-[var(--surface-strip)]/95 px-2.5 py-1 ${
           effectiveDockMode === 'float' ? 'touch-none cursor-grab active:cursor-grabbing select-none' : ''
         }`}
       >
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="order-1 flex min-w-0 items-center gap-1.5">
           {effectiveDockMode === 'float' && (
             <GripHorizontal className="h-4 w-4 shrink-0 text-[var(--ink-soft)]" aria-hidden="true" />
           )}
           <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-700 text-white">
             <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <span className="truncate text-xs font-extrabold tracking-tight text-[var(--ink)] sm:text-sm">
+          <span className="truncate whitespace-nowrap text-xs font-extrabold tracking-tight text-[var(--ink)] sm:text-sm">
             Scratch Pad
           </span>
           {isFocusMode && (isMdUp || isFocusLocked) && (
@@ -681,10 +681,14 @@ export function ScratchPadOverlay() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          {!isMdUp && focusControl}
-
-          <div className="hidden items-center gap-0.5 rounded-xl border border-[var(--border-warm)] bg-white/80 p-0.5 md:flex">
+        <div className="order-3 hidden basis-full items-center justify-between gap-2 md:flex @[380px]:order-2 @[380px]:ml-auto @[380px]:basis-auto @[380px]:justify-end">
+          <span
+            className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)] @[380px]:hidden"
+            aria-hidden="true"
+          >
+            Dock
+          </span>
+          <div className="flex items-center gap-0.5 rounded-xl border border-[var(--border-warm)] bg-white/80 p-0.5">
             {dockOptions.map(({ mode, ariaLabel, Icon, mdOnly }) => {
               const isActive = effectiveDockMode === mode;
               return (
@@ -699,7 +703,7 @@ export function ScratchPadOverlay() {
                   aria-label={ariaLabel}
                   className={`${
                     mdOnly ? 'hidden md:inline-flex' : 'inline-flex'
-                  } min-h-[30px] min-w-[30px] items-center justify-center rounded-lg px-1.5 py-1 text-xs font-bold transition ${
+                  } min-h-[30px] min-w-[30px] items-center justify-center rounded-lg px-1 py-1 text-xs font-bold transition ${
                     isActive
                       ? 'bg-slate-800 text-white shadow-2xs'
                       : 'text-[var(--ink-muted)] hover:bg-slate-100'
@@ -710,6 +714,10 @@ export function ScratchPadOverlay() {
               );
             })}
           </div>
+        </div>
+
+        <div className="order-2 flex shrink-0 items-center gap-1 @[380px]:order-3">
+          {!isMdUp && focusControl}
 
           <button
             type="button"

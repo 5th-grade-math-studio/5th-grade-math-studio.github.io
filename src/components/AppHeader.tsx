@@ -65,11 +65,20 @@ export function AppHeader({
     classDisplay || readAloudEnabled || keypadOpen || (scratchPadAllowed && scratchPadOpen);
   const expandLabelClass = classDisplay ? 'hidden 2xl:inline' : 'hidden xl:inline';
   const desktopNavClass = classDisplay
-    ? 'no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap 2xl:gap-1.5'
+    ? 'no-print hidden min-w-0 items-center gap-[3px] md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap 2xl:gap-1.5'
     : 'no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap xl:gap-1.5';
   const desktopBtnBase = classDisplay
-    ? 'inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-1 text-[11px] font-bold transition 2xl:gap-1.5 2xl:px-3 2xl:py-1.5 2xl:text-xs'
+    ? 'inline-flex min-h-[38px] items-center justify-center gap-[3px] whitespace-nowrap rounded-full border px-[5px] py-1 text-[11px] font-bold transition 2xl:gap-1.5 2xl:px-3 2xl:py-1.5 2xl:text-xs'
     : 'inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs';
+  const desktopIconClass = classDisplay
+    ? 'h-[13px] w-[13px] shrink-0 2xl:h-3.5 2xl:w-3.5'
+    : 'h-3.5 w-3.5 shrink-0';
+  const headerInnerClass = classDisplay
+    ? 'mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 py-2 sm:px-3 sm:py-2.5 xl:max-w-[78rem] 2xl:max-w-[84rem] 2xl:px-5'
+    : 'mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5 xl:max-w-[78rem] 2xl:max-w-[84rem]';
+  const headerLogoClass = classDisplay
+    ? 'flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm 2xl:h-10 2xl:w-10'
+    : 'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm xl:h-10 xl:w-10';
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -124,7 +133,7 @@ export function AppHeader({
 
   return (
     <header ref={headerRef} className="sticky top-0 z-30 border-b border-[var(--border-warm)] bg-[#fffdf9]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5 xl:max-w-[78rem] 2xl:max-w-[84rem]">
+      <div className={headerInnerClass}>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           {showBack && onBack && (
             <button
@@ -151,7 +160,7 @@ export function AppHeader({
             className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left"
           >
             <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm xl:h-10 xl:w-10"
+              className={headerLogoClass}
               aria-hidden="true"
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
@@ -236,7 +245,7 @@ export function AppHeader({
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
             }`}
           >
-            <Monitor className="h-3.5 w-3.5 shrink-0" />
+            <Monitor className={desktopIconClass} />
             <span>
               Class<span className={expandLabelClass}> Display</span>
             </span>
@@ -254,9 +263,9 @@ export function AppHeader({
             }`}
           >
             {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              <Volume2 className={desktopIconClass} />
             ) : (
-              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+              <VolumeX className={desktopIconClass} />
             )}
             {soundEnabled ? (
               <span>
@@ -285,7 +294,7 @@ export function AppHeader({
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
             }`}
           >
-            <AudioLines className="h-3.5 w-3.5 shrink-0" />
+            <AudioLines className={desktopIconClass} />
             <span>
               Read<span className={expandLabelClass}> Aloud</span>
             </span>
@@ -305,7 +314,7 @@ export function AppHeader({
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400 hover:bg-indigo-50/70'
             }`}
           >
-            <Keyboard className="h-3.5 w-3.5 shrink-0" />
+            <Keyboard className={desktopIconClass} />
             <span>Keypad</span>
           </button>
 
@@ -319,7 +328,7 @@ export function AppHeader({
               aria-label="Open bilingual math vocabulary glossary"
               className={`${desktopBtnBase} border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900`}
             >
-              <BookOpenText className="h-3.5 w-3.5 shrink-0" />
+              <BookOpenText className={desktopIconClass} />
               <span>Glossary</span>
             </button>
           )}
@@ -336,12 +345,12 @@ export function AppHeader({
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 shrink-0" />
+                <Check className={desktopIconClass} />
                 <span>Copied!</span>
               </>
             ) : (
               <>
-                <Link2 className="h-3.5 w-3.5 shrink-0" />
+                <Link2 className={desktopIconClass} />
                 <span>
                   Copy<span className={expandLabelClass}> Link</span>
                 </span>
@@ -358,7 +367,7 @@ export function AppHeader({
             aria-label="Show QR code for this lesson"
             className={`${desktopBtnBase} border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900`}
           >
-            <QrCode className="h-3.5 w-3.5 shrink-0" />
+            <QrCode className={desktopIconClass} />
             <span>
               QR<span className={expandLabelClass}> Code</span>
             </span>
@@ -386,9 +395,16 @@ export function AppHeader({
               }`}
             >
               {isFocusScratchOpen && (
-                <span className="h-2 w-2 shrink-0 rounded-full bg-white" aria-hidden="true" />
+                <span
+                  className={
+                    classDisplay
+                      ? 'h-[7px] w-[7px] shrink-0 rounded-full bg-white 2xl:h-2 2xl:w-2'
+                      : 'h-2 w-2 shrink-0 rounded-full bg-white'
+                  }
+                  aria-hidden="true"
+                />
               )}
-              <PenLine className="h-3.5 w-3.5 shrink-0" />
+              <PenLine className={desktopIconClass} />
               <span>{isFocusScratchOpen ? 'Scratch Pad Open' : 'Scratch Pad'}</span>
             </button>
           )}
