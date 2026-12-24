@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { StudioMode } from '../components/ModeSwitcher.tsx';
+import { CurriculumSearchBar } from '../components/CurriculumSearchBar.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import { CURRICULUM_BY_GRADE, GRADE_LIST, type GradeId } from '../data/curriculum.ts';
 import { retryableLazy } from '../utils/retryableLazy.ts';
@@ -173,6 +174,11 @@ export function GradeHubPage({ grade, onNavigate }: GradeHubPageProps) {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* Instant Standards & Skill Search */}
+      <section aria-label="Search standards and skills" className="mb-5">
+        <CurriculumSearchBar gradeFilter={grade} onNavigate={onNavigate} />
       </section>
 
       {/* Quick Jump Strip for Units */}

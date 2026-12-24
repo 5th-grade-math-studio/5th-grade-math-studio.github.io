@@ -1,5 +1,6 @@
 import { Suspense, useState, type MouseEvent } from 'react';
 import { ArrowRight, Bookmark, BookOpen, ClipboardCheck, ShieldCheck } from 'lucide-react';
+import { CurriculumSearchBar } from '../components/CurriculumSearchBar.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import { GRADE_LIST, type GradeCurriculum, type GradeId } from '../data/curriculum.ts';
 import { retryableLazy } from '../utils/retryableLazy.ts';
@@ -128,6 +129,11 @@ export function LaunchPage({ onNavigate, onBookmarkGrade }: LaunchPageProps) {
             </span>
           ))}
         </div>
+      </section>
+
+      {/* Instant Standards & Skill Search */}
+      <section aria-label="Search standards and skills" className="mb-5 sm:mb-6">
+        <CurriculumSearchBar onNavigate={onNavigate} />
       </section>
 
       {/* Grade Selector Cards */}

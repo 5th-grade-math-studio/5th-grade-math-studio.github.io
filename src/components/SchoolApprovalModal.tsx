@@ -48,13 +48,21 @@ const PRIVACY_ITEMS = [
   { title: 'Zero Accounts or PII', detail: 'No logins, student names, emails, profiles, rosters, or persistent identifiers.' },
   { title: 'Zero Client Storage', detail: 'Never writes to localStorage, sessionStorage, IndexedDB, Cache API, or cookies.' },
   { title: 'Zero Analytics or Trackers', detail: 'No third-party beacons, ad scripts, telemetry, or error-reporting SDKs.' },
-  { title: 'Zero Third-Party Assets', detail: 'All fonts, icons, SVGs, Web Audio chimes, and Speech Synthesis run locally in-browser with zero external CDNs.' },
-  { title: 'Strict Content Security Policy', detail: "Production builds enforce script-src 'self', style-src 'self', frame-ancestors 'none', object-src 'none', form-action 'none', SHA-384 Subresource Integrity, and connect-src 'none' by default (or a single validated first-party HTTPS origin when optional story/PDF services are enabled)." },
+  {
+    title: 'Zero Third-Party Assets',
+    detail:
+      'Core studios run 100% client-side at elementarymath.org with all fonts, icons, SVGs, Web Audio chimes, and Speech Synthesis bundled locally—zero third-party domains, zero CDNs, zero Google Fonts, and zero analytics beacons.',
+  },
+  {
+    title: 'Strict Content Security Policy',
+    detail:
+      "Production builds enforce script-src 'self', style-src 'self', frame-ancestors 'none', object-src 'none', form-action 'none', SHA-384 Subresource Integrity, and connect-src 'none' by default. Even when optional Story & PDF downloads are enabled, only first-party api.elementarymath.org is used alongside elementarymath.org, so school IT only needs to allow *.elementarymath.org.",
+  },
   { title: 'HTTPS & Transport Security', detail: 'Served over TLS 1.3 with forced HTTPS redirect, 1-year HSTS (preload), no-referrer, X-Frame-Options: DENY, X-Content-Type-Options: nosniff, and locked-down Permissions-Policy.' },
 ];
 
 const OPTIONAL_SERVICE_DISCLOSURE =
-  'When enabled at build time via a single validated first-party HTTPS Cloud Run endpoint, the optional "Remix this story", "Word Problem & PDF Studio", and "Download PDF" tools send only structured math parameters (grade, CCSS standard, numbers, operation summary) and theme/reading-level chips using credentials: omit. Zero student PII, zero logins, zero cookies, zero client storage, and zero database or request-body persistence. When unconfigured, connect-src \'none\' is enforced and all built-in stories and browser printing work 100% offline.';
+  "When enabled at build time, the optional \"Remix this story\", \"Word Problem & PDF Studio\", and \"Download PDF\" tools communicate only with first-party api.elementarymath.org alongside elementarymath.org—school IT only needs to allow *.elementarymath.org (zero third-party domains, zero CDNs, zero Google Fonts, zero analytics beacons). Requests send only structured math parameters (grade, CCSS standard, numbers, operation summary) and theme/reading-level chips using credentials: 'omit', with zero student PII, zero logins, zero cookies, zero client storage, and zero database or request-body persistence. When unconfigured, connect-src 'none' is enforced and all built-in stories and browser printing work 100% offline.";
 
 function ItSummaryPrintSheet() {
   return (
@@ -84,6 +92,21 @@ function ItSummaryPrintSheet() {
         <p className="mt-1 text-[8.5px] text-slate-700">
           <strong>Optional Stateless Story &amp; PDF Service:</strong> {OPTIONAL_SERVICE_DISCLOSURE}
         </p>
+        <div className="mt-1 rounded-md border border-slate-300 bg-slate-50 px-1.5 py-1 text-[8px] leading-tight text-slate-700">
+          <strong className="text-slate-900">Classroom Controls:</strong>{' '}
+          <span>
+            <strong>Locked Student Exit Tickets (&amp;go=1):</strong> Student links lock into Student Check mode, hiding
+            Teacher Builder, Print/PDF export, and Answer Keys even if a student removes &amp;go=1 or edits the URL hash
+            in-tab.
+          </span>{' '}
+          <span>
+            <strong>Classroom-Safe Scratch Pad (Focus Mode &amp; &amp;pad=off):</strong> Strictly in-memory mouse and
+            touchscreen canvas (zero storage, zero image uploads). In Exit Ticket Focus Mode, it uses graph paper, a
+            2-color fine pencil (Slate &amp; Teal), docked-only positioning, and auto-clears on close or next problem;
+            teachers can also toggle Scratch Pad Off (sticky &amp;pad=off) to hide it everywhere in-tab even if edited
+            out of the hash.
+          </span>
+        </div>
       </section>
 
       <section className="mt-2 space-y-1.5">
@@ -349,6 +372,30 @@ export function SchoolApprovalModal({
                 <p className="mt-1 font-medium text-[var(--ink-muted)]">{OPTIONAL_SERVICE_DISCLOSURE}</p>
               </div>
 
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs leading-relaxed text-slate-800 sm:text-sm">
+                <div className="font-black text-slate-900">Classroom Controls</div>
+                <ul className="mt-1.5 list-disc space-y-1.5 pl-4 font-medium text-[var(--ink-muted)]">
+                  <li>
+                    <strong className="text-slate-900">Locked Student Exit Tickets (&amp;go=1):</strong> Student links
+                    generated from the Exit Ticket Builder lock into Student Check mode, hiding the Teacher Builder,
+                    Print/PDF export, and Answer Keys even if a student removes{' '}
+                    <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px]">&amp;go=1</code> or edits the
+                    URL hash in-tab.
+                  </li>
+                  <li>
+                    <strong className="text-slate-900">Classroom-Safe Scratch Pad (Focus Mode &amp; &amp;pad=off):</strong>{' '}
+                    Strictly in-memory mouse and touchscreen drawing canvas (zero storage, zero image uploads). In Exit
+                    Ticket <strong>Focus Mode</strong>, it uses graph paper, a 2-color fine pencil (Slate &amp; Teal),
+                    docked-only positioning (no floating window), and auto-clears when closed or when advancing to the
+                    next problem. Teachers can also toggle Scratch Pad <strong>Off</strong> on student Exit Ticket links
+                    (sticky <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px]">&amp;pad=off</code>),
+                    hiding the Scratch Pad everywhere in-tab even if{' '}
+                    <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px]">&amp;pad=off</code> is
+                    edited out of the hash.
+                  </li>
+                </ul>
+              </div>
+
               <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3.5 text-xs font-semibold leading-relaxed text-teal-950 sm:text-sm">
                 <strong>Automated CI Verification:</strong> Every build runs a security test suite verifying zero
                 mixed-content URLs, zero external runtime hosts, zero storage/cookie APIs, and strict Content Security
@@ -493,7 +540,7 @@ export function SchoolApprovalModal({
                 {
                   badge: '2 · Google Classroom Links',
                   color: 'role-amber',
-                  body: 'Dial in the exact problem you want, press Copy Link, and paste it into Google Classroom. Or open Exit Ticket Builder to share a deterministic 3–5 problem check with zero logins.',
+                  body: 'Dial in the exact studio problem you want and press Copy Link to paste into Google Classroom. Or open Exit Ticket Builder to share a locked Student Exit Ticket link (&go=1) for a deterministic 3–5 problem check with zero logins (hiding Teacher Builder, Print, and Answer Keys), and choose the Focus Mode / Off Scratch Pad toggle (&pad=off) before copying.',
                 },
                 {
                   badge: '3 · Paper Practice & Keys',
@@ -503,7 +550,7 @@ export function SchoolApprovalModal({
                 {
                   badge: '4 · ELL & IEP Accommodations',
                   color: 'role-indigo',
-                  body: 'Use the Read Aloud button (local browser speech synthesis — zero internet required), Story Mode clue highlighting, and the on-screen Keypad for touch Chromebooks.',
+                  body: 'Use the Read Aloud button (local browser speech synthesis — zero internet required), Story Mode clue highlighting, the on-screen Keypad, and the native mouse/touch Scratch Pad for touch Chromebooks and tablets.',
                 },
               ].map((card) => (
                 <div key={card.badge} className="rounded-2xl border border-[var(--border-warm)] bg-white p-4">
