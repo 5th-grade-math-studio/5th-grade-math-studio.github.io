@@ -156,4 +156,122 @@ describe('ClassroomProvider bilingual speech language support', () => {
     capturedCtx!.toggleReadAloud();
     expect(stopSpeakingMock).toHaveBeenCalledTimes(1);
   });
+
+  it('toggles Focus Mode in regular studios, clears on close while focused, and ignores toggle when route policy is locked', async () => {
+    vi.resetModules();
+    const dispatched: Array<{ type: string; [k: string]: unknown }> = [];
+    const stateSlots: unknown[] = [];
+    const refSlots: Array<{ current: unknown }> = [];
+    let stateIdx = 0;
+    let refIdx = 0;
+
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: (initial: unknown) => {
+          const idx = stateIdx++;
+          if (!(idx in stateSlots)) {
+            stateSlots[idx] = typeof initial === 'function' ? (initial as () => unknown)() : initial;
+          }
+          const setter = (next: unknown) => {
+            stateSlots[idx] =
+              typeof next === 'function' ? (next as (prev: unknown) => unknown)(stateSlots[idx]) : next;
+          };
+          return [stateSlots[idx], setter];
+        },
+        useRef: (initial: unknown) => {
+          const idx = refIdx++;
+          if (!(idx in refSlots)) {
+            refSlots[idx] = { current: initial };
+          }
+          return refSlots[idx];
+        },
+        useReducer: (_reducer: unknown, initialArg: unknown, init?: (a: unknown) => unknown) => [
+          init ? init(initialArg) : initialArg,
+          (action: { type: string; [k: string]: unknown }) => dispatched.push(action),
+        ],
+        useCallback: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+        useEffect: () => {},
+        useLayoutEffect: () => {},
+      };
+    });
+
+    const { ClassroomProvider, useClassroom } = await import('./ClassroomContext.tsx');
+    let capturedCtx: ReturnType<typeof useClassroom> | null = null;
+    function ProbeChild() {
+      capturedCtx = useClassroom();
+      return null;
+    }
+
+    const renderProbe = () => {
+      stateIdx = 0;
+      refIdx = 0;
+      renderToStaticMarkup(createElement(ClassroomProvider, null, createElement(ProbeChild)));
+    };
+
+    renderProbe();
+    expect(capturedCtx!.scratchPadPolicy).toBe('standard');
+    expect(capturedCtx!.scratchPadFocusMode).toBe(false);
+    expect(capturedCtx!.effectiveScratchPadPolicy).toBe('standard');
+
+    // Toggle Focus Mode ON in standard studio -> dispatches applyPolicy: focus & enforces focus ink/dock
+    capturedCtx!.toggleScratchPadFocus();
+    renderProbe();
+    expect(capturedCtx!.scratchPadFocusMode).toBe(true);
+    expect(capturedCtx!.effectiveScratchPadPolicy).toBe('focus');
+    expect(dispatched).toContainEqual({ type: 'applyPolicy', policy: 'focus' });
+
+    dispatched.length = 0;
+    capturedCtx!.setScratchInk('rose');
+    expect(dispatched).toContainEqual({ type: 'setInk', inkId: 'slate' });
+
+    dispatched.length = 0;
+    capturedCtx!.setScratchDockMode('float');
+    expect(dispatched).toContainEqual({ type: 'setDockMode', dockMode: 'right' });
+
+    dispatched.length = 0;
+    capturedCtx!.commitScratchStroke('pen', 'rose', [{ x: 4, y: 4 }]);
+    expect(dispatched).toContainEqual({
+      type: 'commitStroke',
+      tool: 'pen',
+      inkId: 'slate',
+      points: [{ x: 4, y: 4 }],
+      width: 2.5,
+    });
+
+    // Closing while user Focus Mode is ON clears strokes
+    dispatched.length = 0;
+    capturedCtx!.closeScratchPad();
+    expect(dispatched).toContainEqual({ type: 'clear' });
+
+    // Toggling Focus Mode OFF returns to standard mode
+    capturedCtx!.toggleScratchPadFocus();
+    renderProbe();
+    expect(capturedCtx!.scratchPadFocusMode).toBe(false);
+    expect(capturedCtx!.effectiveScratchPadPolicy).toBe('standard');
+
+    dispatched.length = 0;
+    capturedCtx!.closeScratchPad();
+    expect(dispatched).not.toContainEqual({ type: 'clear' });
+
+    // Locked Exit Ticket 'focus' policy blocks toggleScratchPadFocus
+    capturedCtx!.setScratchPadPolicy('focus');
+    renderProbe();
+    capturedCtx!.toggleScratchPadFocus();
+    renderProbe();
+    expect(capturedCtx!.scratchPadFocusMode).toBe(false);
+    expect(capturedCtx!.effectiveScratchPadPolicy).toBe('focus');
+
+    // Locked Exit Ticket 'off' policy blocks toggleScratchPadFocus and strokes
+    capturedCtx!.setScratchPadPolicy('off');
+    renderProbe();
+    capturedCtx!.toggleScratchPadFocus();
+    renderProbe();
+    expect(capturedCtx!.scratchPadFocusMode).toBe(false);
+    expect(capturedCtx!.effectiveScratchPadPolicy).toBe('off');
+    dispatched.length = 0;
+    capturedCtx!.commitScratchStroke('pen', 'slate', [{ x: 1, y: 1 }]);
+    expect(dispatched).toEqual([]);
+  });
 });

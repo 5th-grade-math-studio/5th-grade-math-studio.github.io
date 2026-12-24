@@ -6,6 +6,7 @@ import {
   createInitialScratchPadState,
   getScratchPenWidth,
   normalizeScratchInkForPolicy,
+  resolveEffectiveScratchPadPolicy,
   scratchPadReducer,
   type ScratchDockMode,
   type ScratchInkId,
@@ -110,7 +111,10 @@ interface ClassroomContextValue {
   dispatchKeypadKey: (key: KeypadKey) => void;
   scratchPadOpen: boolean;
   scratchPadPolicy: ScratchPadPolicy;
+  scratchPadFocusMode: boolean;
+  effectiveScratchPadPolicy: ScratchPadPolicy;
   setScratchPadPolicy: (policy: ScratchPadPolicy) => void;
+  toggleScratchPadFocus: () => void;
   toggleScratchPad: () => void;
   closeScratchPad: () => void;
   scratchPadState: ScratchPadState;
@@ -136,6 +140,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [scratchPadOpen, setScratchPadOpen] = useState(false);
   const [scratchPadPolicy, setScratchPadPolicyState] = useState<ScratchPadPolicy>('standard');
+  const [scratchPadFocusMode, setScratchPadFocusMode] = useState(false);
   const [scratchPadState, dispatchScratchPad] = useReducer(
     scratchPadReducer,
     undefined,
@@ -146,7 +151,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const activeSpeechTextRef = useRef<string | null>(null);
   const activeSpeechLangRef = useRef<SpeechLanguage>('en');
   const scratchPadPolicyRef = useRef<ScratchPadPolicy>('standard');
+  const scratchPadFocusModeRef = useRef(false);
   const scratchPadOpenRef = useRef(false);
+  const effectiveScratchPadPolicy = resolveEffectiveScratchPadPolicy(
+    scratchPadPolicy,
+    scratchPadFocusMode
+  );
 
   useEffect(() => {
     readAloudEnabledRef.current = readAloudEnabled;
@@ -155,6 +165,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     scratchPadPolicyRef.current = scratchPadPolicy;
   }, [scratchPadPolicy]);
+
+  useEffect(() => {
+    scratchPadFocusModeRef.current = scratchPadFocusMode;
+  }, [scratchPadFocusMode]);
 
   useEffect(() => {
     scratchPadOpenRef.current = scratchPadOpen;
@@ -244,10 +258,24 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const toggleScratchPadFocus = useCallback(() => {
+    if (scratchPadPolicyRef.current !== 'standard') return;
+    const next = !scratchPadFocusModeRef.current;
+    scratchPadFocusModeRef.current = next;
+    setScratchPadFocusMode(next);
+    if (next) {
+      dispatchScratchPad({ type: 'applyPolicy', policy: 'focus' });
+    }
+  }, []);
+
   const closeScratchPad = useCallback(() => {
     scratchPadOpenRef.current = false;
     setScratchPadOpen(false);
-    if (scratchPadPolicyRef.current === 'focus') {
+    const activePolicy = resolveEffectiveScratchPadPolicy(
+      scratchPadPolicyRef.current,
+      scratchPadFocusModeRef.current
+    );
+    if (activePolicy === 'focus') {
       dispatchScratchPad({ type: 'clear' });
     }
   }, []);
@@ -264,7 +292,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const commitScratchStroke = useCallback(
     (tool: ScratchTool, inkId: ScratchInkId, points: ScratchPoint[]) => {
-      const policy = scratchPadPolicyRef.current;
+      const policy = resolveEffectiveScratchPadPolicy(
+        scratchPadPolicyRef.current,
+        scratchPadFocusModeRef.current
+      );
       if (policy === 'off') return;
       const safeInk = normalizeScratchInkForPolicy(inkId, policy);
       const width = tool === 'eraser' ? SCRATCH_ERASER_WIDTH : getScratchPenWidth(policy);
@@ -290,12 +321,20 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setScratchInk = useCallback((inkId: ScratchInkId) => {
-    const safeInk = normalizeScratchInkForPolicy(inkId, scratchPadPolicyRef.current);
+    const activePolicy = resolveEffectiveScratchPadPolicy(
+      scratchPadPolicyRef.current,
+      scratchPadFocusModeRef.current
+    );
+    const safeInk = normalizeScratchInkForPolicy(inkId, activePolicy);
     dispatchScratchPad({ type: 'setInk', inkId: safeInk });
   }, []);
 
   const setScratchDockMode = useCallback((dockMode: ScratchDockMode) => {
-    if (scratchPadPolicyRef.current === 'focus' && dockMode === 'float') {
+    const activePolicy = resolveEffectiveScratchPadPolicy(
+      scratchPadPolicyRef.current,
+      scratchPadFocusModeRef.current
+    );
+    if (activePolicy === 'focus' && dockMode === 'float') {
       dispatchScratchPad({ type: 'setDockMode', dockMode: 'right' });
       return;
     }
@@ -349,7 +388,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         dispatchKeypadKey,
         scratchPadOpen,
         scratchPadPolicy,
+        scratchPadFocusMode,
+        effectiveScratchPadPolicy,
         setScratchPadPolicy,
+        toggleScratchPadFocus,
         toggleScratchPad,
         closeScratchPad,
         scratchPadState,

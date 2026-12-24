@@ -49,7 +49,7 @@ export function AppHeader({
     keypadOpen,
     toggleKeypad,
     scratchPadOpen,
-    scratchPadPolicy,
+    effectiveScratchPadPolicy,
     toggleScratchPad,
     playSound,
   } = useClassroom();
@@ -57,12 +57,19 @@ export function AppHeader({
   const [copied, setCopied] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-  const scratchPadAllowed = scratchPadPolicy !== 'off';
+  const scratchPadAllowed = effectiveScratchPadPolicy !== 'off';
   const mobileTrayCount = 5 + (scratchPadAllowed ? 1 : 0) + (onOpenGlossary ? 1 : 0);
   const qrSpansTwoCols = mobileTrayCount % 2 === 1;
-  const isFocusScratchOpen = scratchPadPolicy === 'focus' && scratchPadOpen;
+  const isFocusScratchOpen = effectiveScratchPadPolicy === 'focus' && scratchPadOpen;
   const hasActiveMobileTool =
     classDisplay || readAloudEnabled || keypadOpen || (scratchPadAllowed && scratchPadOpen);
+  const expandLabelClass = classDisplay ? 'hidden 2xl:inline' : 'hidden xl:inline';
+  const desktopNavClass = classDisplay
+    ? 'no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap 2xl:gap-1.5'
+    : 'no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap xl:gap-1.5';
+  const desktopBtnBase = classDisplay
+    ? 'inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-1 text-[11px] font-bold transition 2xl:gap-1.5 2xl:px-3 2xl:py-1.5 2xl:text-xs'
+    : 'inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs';
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -213,7 +220,7 @@ export function AppHeader({
         {/* Desktop / Chromebook toolbar (md+) */}
         <nav
           aria-label="Classroom controls"
-          className="no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap xl:gap-1.5"
+          className={desktopNavClass}
         >
           <button
             type="button"
@@ -223,7 +230,7 @@ export function AppHeader({
             }}
             aria-pressed={classDisplay}
             aria-label={classDisplay ? 'Class Display Mode On — click to turn off' : 'Class Display Mode Off — click to enlarge for projector'}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
+            className={`${desktopBtnBase} ${
               classDisplay
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -231,7 +238,7 @@ export function AppHeader({
           >
             <Monitor className="h-3.5 w-3.5 shrink-0" />
             <span>
-              Class<span className="hidden xl:inline"> Display</span>
+              Class<span className={expandLabelClass}> Display</span>
             </span>
           </button>
 
@@ -240,7 +247,7 @@ export function AppHeader({
             onClick={toggleSound}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Muted — click to enable'}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
+            className={`${desktopBtnBase} ${
               soundEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-soft)] hover:border-slate-300 hover:bg-slate-50'
@@ -253,7 +260,7 @@ export function AppHeader({
             )}
             {soundEnabled ? (
               <span>
-                Sound<span className="hidden xl:inline"> On</span>
+                Sound<span className={expandLabelClass}> On</span>
               </span>
             ) : (
               <span>Muted</span>
@@ -272,7 +279,7 @@ export function AppHeader({
                 ? 'Read Aloud On — click to turn off'
                 : 'Read Aloud Off — click to read prompts and feedback aloud'
             }
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
+            className={`${desktopBtnBase} ${
               readAloudEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -280,7 +287,7 @@ export function AppHeader({
           >
             <AudioLines className="h-3.5 w-3.5 shrink-0" />
             <span>
-              Read<span className="hidden xl:inline"> Aloud</span>
+              Read<span className={expandLabelClass}> Aloud</span>
             </span>
           </button>
 
@@ -292,7 +299,7 @@ export function AppHeader({
             }}
             aria-pressed={keypadOpen}
             aria-label="Toggle on-screen keypad"
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
+            className={`${desktopBtnBase} ${
               keypadOpen
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400 hover:bg-indigo-50/70'
@@ -300,6 +307,61 @@ export function AppHeader({
           >
             <Keyboard className="h-3.5 w-3.5 shrink-0" />
             <span>Keypad</span>
+          </button>
+
+          {onOpenGlossary && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click');
+                onOpenGlossary();
+              }}
+              aria-label="Open bilingual math vocabulary glossary"
+              className={`${desktopBtnBase} border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900`}
+            >
+              <BookOpenText className="h-3.5 w-3.5 shrink-0" />
+              <span>Glossary</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void handleCopyLink()}
+            aria-label="Copy stateless link to this lesson"
+            className={`${desktopBtnBase} ${
+              copied
+                ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
+                : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
+            }`}
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span>Copied!</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Copy<span className={expandLabelClass}> Link</span>
+                </span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSound('click');
+              setQrOpen(true);
+            }}
+            aria-label="Show QR code for this lesson"
+            className={`${desktopBtnBase} border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900`}
+          >
+            <QrCode className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              QR<span className={expandLabelClass}> Code</span>
+            </span>
           </button>
 
           {scratchPadAllowed && (
@@ -317,7 +379,7 @@ export function AppHeader({
                     ? 'Scratch Pad Open — click to hide'
                     : 'Scratch Pad Closed — click to open'
               }
-              className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
+              className={`${desktopBtnBase} ${
                 scratchPadOpen
                   ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
@@ -330,61 +392,6 @@ export function AppHeader({
               <span>{isFocusScratchOpen ? 'Scratch Pad Open' : 'Scratch Pad'}</span>
             </button>
           )}
-
-          {onOpenGlossary && (
-            <button
-              type="button"
-              onClick={() => {
-                playSound('click');
-                onOpenGlossary();
-              }}
-              aria-label="Open bilingual math vocabulary glossary"
-              className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-warm)] bg-white px-2 py-1 text-[11px] font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900 xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs"
-            >
-              <BookOpenText className="h-3.5 w-3.5 shrink-0" />
-              <span>Glossary</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => void handleCopyLink()}
-            aria-label="Copy stateless link to this lesson"
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
-              copied
-                ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
-                : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
-            }`}
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 shrink-0" />
-                <span>Copied!</span>
-              </>
-            ) : (
-              <>
-                <Link2 className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Copy<span className="hidden xl:inline"> Link</span>
-                </span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playSound('click');
-              setQrOpen(true);
-            }}
-            aria-label="Show QR code for this lesson"
-            className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-warm)] bg-white px-2 py-1 text-[11px] font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900 xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs"
-          >
-            <QrCode className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              QR<span className="hidden xl:inline"> Code</span>
-            </span>
-          </button>
         </nav>
       </div>
 
@@ -460,6 +467,22 @@ export function AppHeader({
             <span>Keypad</span>
           </button>
 
+          {onOpenGlossary && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click');
+                setMobileToolsOpen(false);
+                onOpenGlossary();
+              }}
+              aria-label="Open bilingual math vocabulary glossary"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900"
+            >
+              <BookOpenText className="h-4 w-4 shrink-0" />
+              <span>Glossary</span>
+            </button>
+          )}
+
           {scratchPadAllowed && (
             <button
               type="button"
@@ -487,22 +510,6 @@ export function AppHeader({
               )}
               <PenLine className="h-4 w-4 shrink-0" />
               <span>{isFocusScratchOpen ? 'Scratch Pad Open' : 'Scratch Pad'}</span>
-            </button>
-          )}
-
-          {onOpenGlossary && (
-            <button
-              type="button"
-              onClick={() => {
-                playSound('click');
-                setMobileToolsOpen(false);
-                onOpenGlossary();
-              }}
-              aria-label="Open bilingual math vocabulary glossary"
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900"
-            >
-              <BookOpenText className="h-4 w-4 shrink-0" />
-              <span>Glossary</span>
             </button>
           )}
 

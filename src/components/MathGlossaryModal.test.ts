@@ -174,6 +174,9 @@ describe('MathGlossaryModal and shared glossary navigation', () => {
       toggleKeypad: vi.fn(),
       scratchPadOpen: false,
       scratchPadPolicy,
+      effectiveScratchPadPolicy: scratchPadPolicy,
+      scratchPadFocusMode: false,
+      toggleScratchPadFocus: vi.fn(),
       toggleScratchPad: vi.fn(),
       playSound,
     });
@@ -216,6 +219,20 @@ describe('MathGlossaryModal and shared glossary navigation', () => {
     expect(navsNormal).toHaveLength(2);
     const desktopButtonsNormal = collectElements(navsNormal[0], 'button');
     expect(desktopButtonsNormal.some((b) => getTextContent(b).includes('QR Code'))).toBe(true);
+    const desktopLabels = desktopButtonsNormal.map((b) => getTextContent(b));
+    expect(desktopLabels).toEqual([
+      'Class Display',
+      'Sound On',
+      'Read Aloud',
+      'Keypad',
+      'Glossary',
+      'Copy Link',
+      'QR Code',
+      'Scratch Pad',
+    ]);
+    // Verify normal mode expands labels at xl: (1280px)
+    expect(desktopButtonsNormal[0].props.className).toContain('xl:px-3');
+    expect(navsNormal[0].props.className).toContain('xl:gap-1.5');
 
     const mobileTrayNormal = navsNormal[1];
     const mobileButtonsNormal = collectElements(mobileTrayNormal, 'button');
@@ -275,6 +292,49 @@ describe('MathGlossaryModal and shared glossary navigation', () => {
     const mobileQrOff = mobileButtonsOff.find((b) => getTextContent(b).includes('QR Code'));
     expect(mobileQrOff).toBeDefined();
     expect(mobileQrOff!.props.className).not.toContain('col-span-2');
+
+    // When classDisplay is true (20px root font), desktop labels defer expansion from xl: (1280px) to 2xl: (1536px)
+    // so the 8-button toolbar never crowds the logo or crushes the title at 1280px/1440px.
+    vi.resetModules();
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: <T,>(initialState: T | (() => T)) => [
+          typeof initialState === 'function' ? (initialState as () => T)() : initialState,
+          vi.fn(),
+        ],
+        useRef: <T,>(initialValue: T) => ({ current: initialValue }),
+        useEffect: vi.fn(),
+        useLayoutEffect: vi.fn(),
+      };
+    });
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({ ...makeMockContext('normal'), classDisplay: true }),
+    }));
+    const { AppHeader: IsolatedHeaderClass } = await import('./AppHeader.tsx');
+    const treeClass = IsolatedHeaderClass({
+      title: 'Box Division Studio',
+      subtitle: 'Grade 5 · Unit 4',
+      shareUrl: 'https://elementarymath.org/#/division',
+      onOpenGlossary,
+    });
+    const navClass = collectElements(treeClass, 'nav')[0];
+    const btnsClass = collectElements(navClass, 'button');
+    expect(navClass.props.className).toContain('2xl:gap-1.5');
+    expect(navClass.props.className).not.toMatch(/(?:^|\s)xl:gap-1\.5(?:\s|$)/);
+    expect(btnsClass[0].props.className).toContain('2xl:px-3');
+    expect(btnsClass[0].props.className).not.toMatch(/(?:^|\s)xl:px-3(?:\s|$)/);
+    expect(btnsClass.map((b) => getTextContent(b))).toEqual([
+      'Class Display',
+      'Sound On',
+      'Read Aloud',
+      'Keypad',
+      'Glossary',
+      'Copy Link',
+      'QR Code',
+      'Scratch Pad',
+    ]);
   });
 
   it('renders dedicated Glossary sections/buttons in LaunchPage and GradeHubPage', () => {

@@ -6,6 +6,7 @@ import appSource from '../App.tsx?raw';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
 import {
   createInitialScratchPadState,
+  resolveEffectiveScratchPadPolicy,
   SCRATCH_INKS,
   type ScratchPadPolicy,
   type ScratchPadState,
@@ -30,6 +31,8 @@ const mockClassroomOverride = vi.hoisted(() => ({
     keypadOpen?: boolean;
     scratchPadOpen?: boolean;
     scratchPadPolicy?: ScratchPadPolicy;
+    scratchPadFocusMode?: boolean;
+    effectiveScratchPadPolicy?: ScratchPadPolicy;
     scratchPadState?: ScratchPadState;
   },
 }));
@@ -42,6 +45,8 @@ vi.mock('../context/ClassroomContext.tsx', async (importOriginal) => {
       if (!mockClassroomOverride.current) {
         return actual.useClassroom();
       }
+      const routePolicy = mockClassroomOverride.current.scratchPadPolicy ?? ('standard' as ScratchPadPolicy);
+      const focusToggle = mockClassroomOverride.current.scratchPadFocusMode ?? false;
       return {
         classDisplay: false,
         toggleClassDisplay: () => {},
@@ -60,8 +65,11 @@ vi.mock('../context/ClassroomContext.tsx', async (importOriginal) => {
         registerKeypadHandler: () => {},
         dispatchKeypadKey: () => {},
         scratchPadOpen: false,
-        scratchPadPolicy: 'standard' as ScratchPadPolicy,
+        scratchPadPolicy: routePolicy,
+        scratchPadFocusMode: focusToggle,
+        effectiveScratchPadPolicy: resolveEffectiveScratchPadPolicy(routePolicy, focusToggle),
         setScratchPadPolicy: () => {},
+        toggleScratchPadFocus: () => {},
         toggleScratchPad: () => {},
         closeScratchPad: () => {},
         scratchPadState: createInitialScratchPadState(),
@@ -272,6 +280,67 @@ describe('ScratchPadOverlay SSR & Classroom integration', () => {
     expect(headerHtml).toContain('Scratch Pad Open');
     expect(headerHtml).toContain('aria-label="Scratch Pad Open (Focus Mode) — click to hide and clear"');
     expect(headerHtml).not.toMatch(/\sstyle\s*=/i);
+
+    // Locked Exit Ticket Focus Mode hides toggle button and shows non-interactive Locked pill
+    expect(html).toContain('Locked');
+    expect(html).not.toContain('aria-label="Focus Mode On — click to switch back to standard Scratch Pad"');
+    expect(html).not.toContain('aria-label="Focus Mode Off — click to switch to graph paper and 2-color fine pencil"');
+  });
+
+  it('exposes Focus Mode toggle inside regular studio Scratch Pad (OFF and ON states) and clears resize grip in float mode', () => {
+    const base = createInitialScratchPadState();
+
+    // Regular studio standard mode: Focus Mode toggle OFF, float resize grip gets pr-8 footer clearance
+    mockClassroomOverride.current = {
+      scratchPadOpen: true,
+      scratchPadPolicy: 'standard',
+      scratchPadFocusMode: false,
+      scratchPadState: { ...base, dockMode: 'float' },
+    };
+    const standardHtml = renderToStaticMarkup(createElement(ScratchPadOverlay));
+    expect(standardHtml).toContain('aria-pressed="false"');
+    expect(standardHtml).toContain('aria-label="Focus Mode Off — click to switch to graph paper and 2-color fine pencil"');
+    expect(standardHtml).toContain('Dot grid · 6 colors');
+    expect(standardHtml).toContain(' · saved in tab');
+    expect(standardHtml).not.toContain('Lined paper');
+    expect(standardHtml).toContain('pr-8');
+    expect(standardHtml).not.toContain('Locked');
+    expect(standardHtml).not.toMatch(/\sstyle\s*=/i);
+
+    // Regular studio user-toggled Focus Mode ON: graph paper, 2 inks, no float, toggle stays interactive, clears-on-close copy
+    mockClassroomOverride.current = {
+      scratchPadOpen: true,
+      scratchPadPolicy: 'standard',
+      scratchPadFocusMode: true,
+      scratchPadState: { ...base, dockMode: 'float', inkId: 'rose' },
+    };
+    const toggledFocusHtml = renderToStaticMarkup(createElement(ScratchPadOverlay));
+    expect(toggledFocusHtml).toContain('scratch-paper-grid-bg');
+    expect(toggledFocusHtml).toContain('scratch-dock-focus-right');
+    expect(toggledFocusHtml).not.toContain('scratch-dock-float');
+    expect(toggledFocusHtml).toContain('aria-label="Slate Ink"');
+    expect(toggledFocusHtml).toContain('aria-label="Teal Ink"');
+    expect(toggledFocusHtml).not.toContain('aria-label="Rose Ink"');
+    expect(toggledFocusHtml).toContain('Math scratch paper — clears when closed.');
+    expect(toggledFocusHtml).not.toContain('or on next problem');
+    expect(toggledFocusHtml).toContain('aria-label="Focus Mode On — click to switch back to standard Scratch Pad"');
+    expect(toggledFocusHtml.replace(/<[^>]+>/g, '')).toContain('Focus Mode On');
+    expect(toggledFocusHtml).toContain('Graph · 2 colors');
+    expect(toggledFocusHtml).toContain(' · clears on close');
+    expect(toggledFocusHtml).not.toContain('Locked');
+    expect(toggledFocusHtml).not.toMatch(/\sstyle\s*=/i);
+
+    const toggledHeaderHtml = renderToStaticMarkup(
+      createElement(AppHeader, {
+        title: 'Box Division',
+        subtitle: 'Guided Builder',
+        showBack: true,
+        onBack: () => {},
+        shareUrl: 'https://elementarymath.org/#/division',
+      })
+    );
+    expect(toggledHeaderHtml).toContain('Scratch Pad Open');
+    expect(toggledHeaderHtml).toContain('aria-label="Scratch Pad Open (Focus Mode) — click to hide and clear"');
   });
 
   it('hides Scratch Pad completely across ScratchPadOverlay and AppHeader when policy is off', () => {

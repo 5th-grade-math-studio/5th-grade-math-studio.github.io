@@ -21,6 +21,7 @@ import {
   parseExitTicketPadSetting,
   renderScratchStrokes,
   resolveEffectiveDockMode,
+  resolveEffectiveScratchPadPolicy,
   scratchPadReducer,
   type ScratchInkId,
   type ScratchStroke,
@@ -493,6 +494,15 @@ describe('scratchPad pure engine', () => {
     expect(disabled.strokes).toEqual([]);
     expect(disabled.redoStack).toEqual([]);
     expect(scratchPadReducer(disabled, { type: 'applyPolicy', policy: 'off' })).toBe(disabled);
+  });
+
+  it('resolves effective Scratch Pad policy so Exit Ticket locks always override user Focus Mode toggle', () => {
+    expect(resolveEffectiveScratchPadPolicy('standard', false)).toBe('standard');
+    expect(resolveEffectiveScratchPadPolicy('standard', true)).toBe('focus');
+    expect(resolveEffectiveScratchPadPolicy('focus', false)).toBe('focus');
+    expect(resolveEffectiveScratchPadPolicy('focus', true)).toBe('focus');
+    expect(resolveEffectiveScratchPadPolicy('off', false)).toBe('off');
+    expect(resolveEffectiveScratchPadPolicy('off', true)).toBe('off');
   });
 
   it('clamps floating scratch pad dimensions against floatOffset and viewport bounds', () => {

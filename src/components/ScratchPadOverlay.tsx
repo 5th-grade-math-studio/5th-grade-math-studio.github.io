@@ -8,7 +8,9 @@ import {
 } from 'react';
 import {
   Eraser,
+  Grid2x2,
   GripHorizontal,
+  Lock,
   Move,
   PanelBottom,
   PanelLeft,
@@ -110,6 +112,8 @@ export function ScratchPadOverlay() {
     playSound,
     scratchPadOpen,
     scratchPadPolicy,
+    effectiveScratchPadPolicy,
+    toggleScratchPadFocus,
     closeScratchPad,
     scratchPadState,
     commitScratchStroke,
@@ -149,10 +153,15 @@ export function ScratchPadOverlay() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const isFocusMode = scratchPadPolicy === 'focus';
-  const allowedInks = getAllowedScratchInks(scratchPadPolicy);
-  const penWidth = getScratchPenWidth(scratchPadPolicy);
-  const effectiveDockMode = resolveEffectiveDockMode(scratchPadState.dockMode, isMdUp, scratchPadPolicy);
+  const isFocusLocked = scratchPadPolicy === 'focus';
+  const isFocusMode = effectiveScratchPadPolicy === 'focus';
+  const allowedInks = getAllowedScratchInks(effectiveScratchPadPolicy);
+  const penWidth = getScratchPenWidth(effectiveScratchPadPolicy);
+  const effectiveDockMode = resolveEffectiveDockMode(
+    scratchPadState.dockMode,
+    isMdUp,
+    effectiveScratchPadPolicy
+  );
 
   const replayCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -343,7 +352,7 @@ export function ScratchPadOverlay() {
 
     const pt = toCanvasPoint(canvas, e.clientX, e.clientY);
     const tool = scratchPadState.tool;
-    const inkId = normalizeScratchInkForPolicy(scratchPadState.inkId, scratchPadPolicy);
+    const inkId = normalizeScratchInkForPolicy(scratchPadState.inkId, effectiveScratchPadPolicy);
     const width = tool === 'eraser' ? SCRATCH_ERASER_WIDTH : penWidth;
     const dpr =
       typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
@@ -561,12 +570,12 @@ export function ScratchPadOverlay() {
     setScratchFloatSize(resize.latestSize);
   };
 
-  if (!scratchPadOpen || scratchPadPolicy === 'off') return null;
+  if (!scratchPadOpen || effectiveScratchPadPolicy === 'off') return null;
 
   const canUndo = scratchPadState.strokes.length > 0;
   const canRedo = scratchPadState.redoStack.length > 0;
   const canClear = canUndo || canRedo;
-  const selectedInkId = normalizeScratchInkForPolicy(scratchPadState.inkId, scratchPadPolicy);
+  const selectedInkId = normalizeScratchInkForPolicy(scratchPadState.inkId, effectiveScratchPadPolicy);
 
   const dockPositionClass =
     effectiveDockMode === 'float'
@@ -601,6 +610,41 @@ export function ScratchPadOverlay() {
     ? allDockOptions.filter((option) => option.mode !== 'float')
     : allDockOptions;
 
+  const focusControl =
+    scratchPadPolicy === 'standard' ? (
+      <button
+        type="button"
+        onClick={() => {
+          playSound('click');
+          toggleScratchPadFocus();
+        }}
+        aria-pressed={isFocusMode}
+        aria-label={
+          isFocusMode
+            ? 'Focus Mode On — click to switch back to standard Scratch Pad'
+            : 'Focus Mode Off — click to switch to graph paper and 2-color fine pencil'
+        }
+        className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border font-extrabold transition ${
+          isMdUp ? 'min-h-[30px] px-2 text-[10px]' : 'min-h-[44px] px-2.5 text-[11px]'
+        } ${
+          isFocusMode
+            ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
+            : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70 hover:text-amber-900'
+        }`}
+      >
+        <Grid2x2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          Focus<span className="hidden sm:inline"> Mode</span>
+          {isFocusMode ? ' On' : ''}
+        </span>
+      </button>
+    ) : (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-950">
+        <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <span>Locked</span>
+      </span>
+    );
+
   return (
     <aside
       ref={asideRef}
@@ -630,7 +674,7 @@ export function ScratchPadOverlay() {
           <span className="truncate text-xs font-extrabold tracking-tight text-[var(--ink)] sm:text-sm">
             Scratch Pad
           </span>
-          {isFocusMode && (
+          {isFocusMode && (isMdUp || isFocusLocked) && (
             <span className="shrink-0 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-950">
               Focus
             </span>
@@ -638,6 +682,8 @@ export function ScratchPadOverlay() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {!isMdUp && focusControl}
+
           <div className="hidden items-center gap-0.5 rounded-xl border border-[var(--border-warm)] bg-white/80 p-0.5 md:flex">
             {dockOptions.map(({ mode, ariaLabel, Icon, mdOnly }) => {
               const isActive = effectiveDockMode === mode;
@@ -806,9 +852,11 @@ export function ScratchPadOverlay() {
           <div className="pointer-events-none absolute inset-x-4 top-3 flex items-center gap-1.5 select-none text-xs font-semibold text-slate-400">
             <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
-              {isFocusMode
+              {isFocusLocked
                 ? 'Math scratch paper — clears when closed or on next problem.'
-                : 'Write or sketch here — stays saved while you solve.'}
+                : isFocusMode
+                  ? 'Math scratch paper — clears when closed.'
+                  : 'Write or sketch here — stays saved while you solve.'}
             </span>
           </div>
         )}
@@ -823,6 +871,33 @@ export function ScratchPadOverlay() {
           className="absolute inset-0 block h-full w-full cursor-crosshair touch-none select-none"
         />
       </div>
+
+      {/* Mode Footer Bar (md+ only; on mobile control sits in header bar to preserve canvas height) */}
+      {isMdUp && (
+        <div
+          className={`flex shrink-0 items-center justify-between gap-2 border-t border-[var(--border-warm)] bg-[var(--surface-strip)]/95 px-2.5 py-1 ${
+            effectiveDockMode === 'float' ? 'pr-8' : ''
+          }`}
+        >
+          <span className="truncate text-[10px] font-semibold text-[var(--ink-soft)] sm:text-[11px]">
+            {isFocusLocked ? (
+              <>
+                Exit Ticket · Graph<span className="hidden lg:inline"> · 2 colors</span>
+              </>
+            ) : isFocusMode ? (
+              <>
+                Graph · 2 colors<span className="hidden lg:inline"> · clears on close</span>
+              </>
+            ) : (
+              <>
+                Dot grid · 6 colors<span className="hidden lg:inline"> · saved in tab</span>
+              </>
+            )}
+          </span>
+
+          {focusControl}
+        </div>
+      )}
 
       {effectiveDockMode === 'float' && (
         <button

@@ -86,6 +86,15 @@ export function parseExitTicketPadSetting(raw: string | undefined): ExitTicketPa
   return raw === 'off' ? 'off' : 'focus';
 }
 
+export function resolveEffectiveScratchPadPolicy(
+  routePolicy: ScratchPadPolicy,
+  userFocusMode: boolean
+): ScratchPadPolicy {
+  if (routePolicy === 'off') return 'off';
+  if (routePolicy === 'focus') return 'focus';
+  return userFocusMode ? 'focus' : 'standard';
+}
+
 const INK_HEX_MAP: Record<ScratchInkId, string> = {
   slate: '#1E293B',
   teal: '#0F766E',
