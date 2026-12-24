@@ -1,0 +1,326 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ClassroomProvider } from '../context/ClassroomContext.tsx';
+import { parseHash } from '../hooks/useHashRoute.ts';
+import { generateExitTicket } from '../math/exitTicket.ts';
+import {
+  buildStudentExitTicketUrl,
+  ExitTicketPage,
+  ExitTicketPrintSheet,
+  getExitTicketUiFlags,
+  parseExitTicketRouteState,
+  resolveExitTicketRouteSync,
+} from './ExitTicketPage.tsx';
+
+const FIXED_TOPIC = 'unit-4' as const;
+const FIXED_GRADE = 5 as const;
+const FIXED_COUNT = 3 as const;
+const FIXED_SEED = 4242;
+
+describe('ExitTicketPage student link isolation', () => {
+  afterEach(() => {
+    vi.doUnmock('react');
+    vi.doUnmock('../context/ClassroomContext.tsx');
+    vi.resetModules();
+  });
+
+  it('isolates generated student link round-trip (buildStudentExitTicketUrl -> parseHash -> ExitTicketPage SSR)', () => {
+    const studentUrl = buildStudentExitTicketUrl(
+      'https://elementarymath.org/',
+      FIXED_GRADE,
+      FIXED_TOPIC,
+      FIXED_COUNT,
+      FIXED_SEED
+    );
+    expect(studentUrl).toBe('https://elementarymath.org/#/exit-ticket?grade=5&u=unit-4&n=3&s=4242&go=1');
+
+    const parsed = parseHash(new URL(studentUrl).hash);
+    expect(parsed.path).toBe('/exit-ticket');
+    expect(parsed.params).toEqual({
+      grade: '5',
+      u: 'unit-4',
+      n: '3',
+      s: '4242',
+      go: '1',
+    });
+
+    const questions = generateExitTicket(FIXED_TOPIC, FIXED_COUNT, FIXED_SEED);
+    expect(questions).toHaveLength(FIXED_COUNT);
+
+    const html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ExitTicketPage, {
+          params: parsed.params,
+          updateParams: vi.fn(),
+        })
+      )
+    );
+
+    // Student status pill and active question prompt are rendered
+    expect(html).toContain(`Exit Ticket · Grade ${FIXED_GRADE}`);
+    expect(html).toContain(`Set #${FIXED_SEED}`);
+    expect(html).toContain(questions[0].prompt);
+    expect(html).toContain(`0 / ${FIXED_COUNT} Solved`);
+
+    // Teacher builder, mode toggle, and answer-key surfaces must be completely absent
+    const forbiddenControls = [
+      'Teacher Builder',
+      'Show Answer Key',
+      'Hide Answer Key',
+      'Teacher Answer Key',
+      'Print Exit Ticket',
+      'Download PDF',
+      'Back to Teacher Builder',
+      'role-emerald',
+    ];
+    for (const label of forbiddenControls) {
+      expect(html).not.toContain(label);
+    }
+
+    // None of the generated answer strings should appear anywhere in the student HTML
+    for (const q of questions) {
+      expect(q.prompt).not.toContain(q.expectedDisplay);
+      expect(html).not.toContain(q.expectedDisplay);
+    }
+
+    // Strict CSP: zero inline style= attributes
+    expect(html).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('retains Teacher Builder controls and mode toggle on normal teacher route without go=1', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ExitTicketPage, {
+          params: {
+            grade: String(FIXED_GRADE),
+            u: FIXED_TOPIC,
+            n: String(FIXED_COUNT),
+            s: String(FIXED_SEED),
+          },
+          updateParams: vi.fn(),
+        })
+      )
+    );
+
+    const expectedTeacherControls = [
+      'Teacher Builder',
+      'Student Check',
+      'Show Answer Key',
+      'Copy Student Link',
+      'Start Student Check',
+      'Print Exit Ticket',
+      'Exit Ticket Builder',
+    ];
+    for (const label of expectedTeacherControls) {
+      expect(html).toContain(label);
+    }
+    expect(html).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('gates Page-2 Teacher Answer Key in ExitTicketPrintSheet via includeAnswerKey', () => {
+    const questions = generateExitTicket(FIXED_TOPIC, FIXED_COUNT, FIXED_SEED);
+
+    const withKeyHtml = renderToStaticMarkup(
+      createElement(ExitTicketPrintSheet, {
+        topicLabel: 'Unit 4 · Multiplication & Box Division',
+        questions,
+        includeAnswerKey: true,
+      })
+    );
+    expect(withKeyHtml).toContain('Teacher Answer Key');
+    for (const q of questions) {
+      expect(withKeyHtml).toContain(q.prompt);
+      expect(withKeyHtml).toContain(q.expectedDisplay);
+    }
+
+    const withoutKeyHtml = renderToStaticMarkup(
+      createElement(ExitTicketPrintSheet, {
+        topicLabel: 'Unit 4 · Multiplication & Box Division',
+        questions,
+        includeAnswerKey: false,
+      })
+    );
+    expect(withoutKeyHtml).not.toContain('Teacher Answer Key');
+    for (const q of questions) {
+      expect(withoutKeyHtml).toContain(q.prompt);
+      expect(withoutKeyHtml).not.toContain(q.expectedDisplay);
+    }
+  });
+
+  it('omits Back to Teacher Builder when studentLinkLocked is true on completion and retains it in teacher preview', async () => {
+    expect(
+      getExitTicketUiFlags({
+        studentMode: true,
+        studentLinkLocked: true,
+        allComplete: true,
+        cloudEnabled: true,
+      })
+    ).toEqual({
+      showModeToggle: false,
+      showTeacherBuilder: false,
+      showStudentRunner: true,
+      showPrintButton: false,
+      showDownloadPdfButton: false,
+      showBackToBuilderOnComplete: false,
+      includePrintAnswerKey: false,
+      allowPrintPortal: false,
+    });
+
+    expect(
+      getExitTicketUiFlags({
+        studentMode: true,
+        studentLinkLocked: false,
+        allComplete: true,
+        cloudEnabled: true,
+      })
+    ).toEqual({
+      showModeToggle: true,
+      showTeacherBuilder: false,
+      showStudentRunner: true,
+      showPrintButton: false,
+      showDownloadPdfButton: false,
+      showBackToBuilderOnComplete: true,
+      includePrintAnswerKey: false,
+      allowPrintPortal: false,
+    });
+
+    const renderCompletionHtml = async (options: {
+      params: Record<string, string>;
+      forceStudentMode?: boolean;
+    }) => {
+      vi.resetModules();
+      let setCallIdx = 0;
+      let booleanCallIdx = 0;
+
+      vi.doMock('react', async () => {
+        const actual = await vi.importActual<typeof import('react')>('react');
+        return {
+          ...actual,
+          useState: <T,>(initialState: T | (() => T)) => {
+            const resolved =
+              typeof initialState === 'function' ? (initialState as () => T)() : initialState;
+            if (resolved instanceof Set) {
+              setCallIdx += 1;
+              if (setCallIdx === 1) {
+                return [new Set([0, 1, 2]) as unknown as T, vi.fn()];
+              }
+            }
+            if (typeof resolved === 'boolean') {
+              booleanCallIdx += 1;
+              // 1st boolean state is studentMode, 2nd is studentLinkLocked
+              if (options.forceStudentMode && booleanCallIdx === 1) {
+                return [true as unknown as T, vi.fn()];
+              }
+            }
+            return [resolved, vi.fn()];
+          },
+        };
+      });
+
+      vi.doMock('../context/ClassroomContext.tsx', () => ({
+        useClassroom: () => ({
+          playSound: vi.fn(),
+          registerKeypadHandler: vi.fn(),
+          setActiveSpeechText: vi.fn(),
+          speakNow: vi.fn(),
+        }),
+      }));
+
+      const { ExitTicketPage: IsolatedExitTicketPage } = await import('./ExitTicketPage.tsx');
+      return renderToStaticMarkup(
+        createElement(IsolatedExitTicketPage, {
+          params: options.params,
+          updateParams: vi.fn(),
+        })
+      );
+    };
+
+    const lockedCompleteHtml = await renderCompletionHtml({
+      params: {
+        grade: String(FIXED_GRADE),
+        u: FIXED_TOPIC,
+        n: String(FIXED_COUNT),
+        s: String(FIXED_SEED),
+        go: '1',
+      },
+    });
+    expect(lockedCompleteHtml).toContain('Exit Ticket Complete!');
+    expect(lockedCompleteHtml).not.toContain('Back to Teacher Builder');
+    expect(lockedCompleteHtml).not.toContain('Teacher Builder');
+
+    const teacherPreviewCompleteHtml = await renderCompletionHtml({
+      params: {
+        grade: String(FIXED_GRADE),
+        u: FIXED_TOPIC,
+        n: String(FIXED_COUNT),
+        s: String(FIXED_SEED),
+      },
+      forceStudentMode: true,
+    });
+    expect(teacherPreviewCompleteHtml).toContain('Exit Ticket Complete!');
+    expect(teacherPreviewCompleteHtml).toContain('Back to Teacher Builder');
+    expect(teacherPreviewCompleteHtml).toContain('Teacher Builder');
+  });
+
+  it('resolves route sync with StrictMode idempotency, external go=1 locking, sticky in-tab lock, and non-locking teacher preview', () => {
+    const teacherParams = { grade: '5', u: 'unit-4', n: '3', s: '4242' };
+    const teacherState = parseExitTicketRouteState(teacherParams);
+    expect(teacherState).toEqual({
+      grade: 5,
+      topic: 'unit-4',
+      count: 3,
+      seed: 4242,
+      isStudentLink: false,
+      syncKey: '5|unit-4|3|4242|0',
+    });
+
+    // 1. StrictMode / no-op idempotency
+    expect(resolveExitTicketRouteSync(teacherParams, teacherState.syncKey, false)).toEqual({
+      shouldSync: false,
+      nextSyncKey: teacherState.syncKey,
+    });
+
+    // 2. External navigation/hashchange to a go=1 student link locks studentMode and studentLinkLocked
+    const studentParams = { grade: '5', u: 'unit-4', n: '3', s: '4242', go: '1' };
+    const studentLockSync = resolveExitTicketRouteSync(studentParams, teacherState.syncKey, false);
+    expect(studentLockSync).toEqual({
+      shouldSync: true,
+      nextSyncKey: '5|unit-4|3|4242|1',
+      grade: 5,
+      topic: 'unit-4',
+      count: 3,
+      seed: 4242,
+      studentMode: true,
+      studentLinkLocked: true,
+    });
+
+    // 3. Sticky lock: removing go=1 in-tab after lock keeps studentLinkLocked=true & studentMode=true
+    const removedGoSync = resolveExitTicketRouteSync(
+      teacherParams,
+      '5|unit-4|3|4242|1',
+      true
+    );
+    expect(removedGoSync).toEqual({
+      shouldSync: true,
+      nextSyncKey: '5|unit-4|3|4242|0',
+      grade: 5,
+      topic: 'unit-4',
+      count: 3,
+      seed: 4242,
+      studentMode: true,
+      studentLinkLocked: true,
+    });
+
+    // 4. Internal teacher preview sets lastAppliedSyncKey before updateParams, so useEffect short-circuits without locking
+    const internalPreviewSyncKey = '5|unit-4|3|4242|1';
+    expect(resolveExitTicketRouteSync(studentParams, internalPreviewSyncKey, false)).toEqual({
+      shouldSync: false,
+      nextSyncKey: internalPreviewSyncKey,
+    });
+  });
+});
