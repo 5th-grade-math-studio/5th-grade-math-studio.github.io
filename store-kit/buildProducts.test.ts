@@ -6,7 +6,11 @@ import {
   buildFreeSamplerHtml,
   buildFullBundleHtml,
   buildPreviewHtml,
+  buildSchoolFlyerHtml,
+  buildSchoolGiftEmail,
   buildStoreListingFiles,
+  buildTptAvatarHtml,
+  buildTptBannerHtml,
   type CoverVariant,
 } from './buildProducts.ts';
 
@@ -95,6 +99,8 @@ describe('store-kit printable product pipeline', () => {
       { name: 'full-bundle', content: fullHtml },
       { name: 'free-sampler', content: samplerHtml },
       { name: 'preview', content: previewHtml },
+      { name: 'tpt-banner', content: buildTptBannerHtml() },
+      { name: 'tpt-avatar', content: buildTptAvatarHtml() },
       ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
       ...Object.entries(listings).map(([name, content]) => ({ name, content })),
     ];
@@ -137,6 +143,8 @@ describe('store-kit printable product pipeline', () => {
       { name: 'full-bundle', content: fullHtml },
       { name: 'free-sampler', content: samplerHtml },
       { name: 'preview', content: previewHtml },
+      { name: 'tpt-banner', content: buildTptBannerHtml() },
+      { name: 'tpt-avatar', content: buildTptAvatarHtml() },
       ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
       ...Object.entries(listings).map(([name, content]) => ({ name, content })),
     ];
@@ -147,6 +155,37 @@ describe('store-kit printable product pipeline', () => {
         /regular price \$25|launch special|launch price/i
       );
     }
+  });
+
+  it('builds a clean 1-page New Years Gift school flyer and staff email with zero commercial/store mentions', () => {
+    const flyerHtml = buildSchoolFlyerHtml();
+    const emailText = buildSchoolGiftEmail();
+    const ccssNotice =
+      '© Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.';
+
+    expect(flyerHtml.match(/<section class="page/g)?.length).toBe(1);
+    expect(flyerHtml).toContain(ccssNotice);
+
+    const commercialPattern =
+      /\b(?:gumroad|teacherspayteachers|tpt|bundle|buy|price|purchase|storefront)\b|\$\d+/i;
+    for (const [label, content] of [
+      ['school-flyer', flyerHtml],
+      ['staff-email', emailText],
+    ] as const) {
+      expect(content, `Commercial reference in ${label}`).not.toMatch(commercialPattern);
+      expect(content, `Trademark mention in ${label}`).not.toMatch(/\bamplify\b/i);
+      const stripped = content.replace(/<style>[\s\S]*?<\/style>/g, '');
+      expect(stripped, `Forbidden AI wording in ${label}`).not.toMatch(FORBIDDEN_AI_REGEX);
+      for (const url of extractAllUrls(content)) {
+        expect(
+          ALLOWED_URL_PREFIXES.some((prefix) => url.startsWith(prefix)),
+          `Disallowed URL in ${label}: ${url}`
+        ).toBe(true);
+      }
+    }
+
+    const qrCount = flyerHtml.match(/shape-rendering="crispEdges"><rect[^>]+><path d="M/g)?.length ?? 0;
+    expect(qrCount).toBe(5);
   });
 
   it('uses only valid curriculum/app routes in every rendered elementarymath.org QR link', () => {

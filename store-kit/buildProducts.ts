@@ -1081,11 +1081,462 @@ function findHeadlessBrowser(): string {
   throw new Error('Could not locate a local Edge or Chrome binary for headless PDF/PNG rendering.');
 }
 
+export function buildSchoolFlyerHtml(): string {
+  const flyerContent = `<div style="display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:8px;border-bottom:2.5px solid #0f766e;">
+      <div style="display:flex;flex-direction:column;gap:3px;min-width:0;">
+        <div class="badge-row">
+          <span class="brand-mark" style="padding:4px 11px;font-size:7.6pt;">Elementary Math Studio</span>
+          <span class="pill pill-amber-soft" style="font-size:7.4pt;padding:3px 9px;">New Year’s Gift · Free for Grades 3–5</span>
+        </div>
+        <h1 style="margin:3px 0 0;font-size:23pt;font-weight:900;line-height:1.05;letter-spacing:-0.025em;color:#0f172a;">Elementary Math (Grades 3–5)</h1>
+        <p style="margin:1px 0 0;font-size:9.8pt;font-weight:700;color:#334155;line-height:1.25;">Interactive Visual Math Studios, 5-Minute Smartboard Warm-Ups &amp; Locked Exit Tickets</p>
+        <div class="badge-row" style="margin-top:3px;">
+          <span class="pill pill-g3">Grade 3 · 8 Studios</span>
+          <span class="pill pill-g4">Grade 4 · 7 Studios</span>
+          <span class="pill pill-g5">Grade 5 · 12 Studios</span>
+          <span class="pill pill-teal-soft">English + Español</span>
+        </div>
+      </div>
+      <div class="qr-chip" style="flex-direction:column;align-items:center;padding:6px 9px;gap:2px;border:2px solid #0f766e;">
+        ${renderQrSvg(toFullUrl('/'), 82)}
+        <span style="font-size:7.4pt;font-weight:900;color:#0f172a;white-space:nowrap;">Scan to Try Live</span>
+        <span style="font-size:6.8pt;font-weight:800;color:#0f766e;white-space:nowrap;">elementarymath.org</span>
+        <span style="font-size:6.1pt;font-weight:700;color:#64748b;white-space:nowrap;">Zero Logins · Free</span>
+      </div>
+    </header>
+
+    <div class="two-col" style="gap:10px;align-items:stretch;">
+      <div class="card accent-slate" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;">
+        <div>
+          <p class="section-label" style="color:#0f766e;font-size:7.8pt;">4-Step Teacher Quick-Start · Zero Prep</p>
+          <p style="margin:0;font-size:7.5pt;color:#475569;">Everything launches straight from your browser — ready for the first day back from break.</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:8pt;line-height:1.3;color:#1e293b;">
+          <div style="display:flex;gap:7px;align-items:flex-start;">
+            <span class="problem-num" style="flex-shrink:0;margin-top:1px;background:#b45309;width:18px;height:18px;font-size:8pt;">1</span>
+            <div><strong>Open on Any Device:</strong> Works instantly on Chromebooks, iPads, phones, and Smartboards at <strong>elementarymath.org</strong> — no installs or passwords.</div>
+          </div>
+          <div style="display:flex;gap:7px;align-items:flex-start;">
+            <span class="problem-num" style="flex-shrink:0;margin-top:1px;background:#4f46e5;width:18px;height:18px;font-size:8pt;">2</span>
+            <div><strong>5-Minute Bell-to-Bell Warm-Ups:</strong> Launch Notice &amp; Wonder, WODB, Find the Error, and Mental Math with a <em>Hide/Reveal Answer</em> curtain, fresh problem batches, and a silent timer.</div>
+          </div>
+          <div style="display:flex;gap:7px;align-items:flex-start;">
+            <span class="problem-num" style="flex-shrink:0;margin-top:1px;background:#0f766e;width:18px;height:18px;font-size:8pt;">3</span>
+            <div><strong>27 Interactive Visual Studios:</strong> Every unit shares the same 4-mode rhythm (<strong>Explore → Demo → Guided → Sprint</strong>) plus <em>Class Display</em> zoom, Focus-Mode <em>Scratch Pad</em>, and <em>EN / ES Glossary + Read Aloud</em>.</div>
+          </div>
+          <div style="display:flex;gap:7px;align-items:flex-start;">
+            <span class="problem-num" style="flex-shrink:0;margin-top:1px;background:#0f172a;width:18px;height:18px;font-size:8pt;">4</span>
+            <div><strong>Locked Exit Tickets &amp; Spiral Reviews:</strong> Display a Smartboard QR code or student link with teacher answers locked away — plus printable worksheets and mixed-unit review packets.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card role-emerald" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-width:2px;">
+        <div>
+          <p class="section-label" style="color:#065f46;font-size:7.8pt;">School IT &amp; Principal Privacy Guarantee</p>
+          <p style="margin:0;font-size:7.5pt;color:#064e3b;">Built specifically so administrators and IT teams can approve it with zero friction.</p>
+        </div>
+        <ul class="step-list" style="color:#064e3b;font-size:7.95pt;line-height:1.32;padding-left:15px;display:flex;flex-direction:column;gap:4px;">
+          <li><strong>Zero Student Accounts or PII:</strong> Never asks for student names, emails, passwords, or class rosters.</li>
+          <li><strong>Zero Storage, Cookies, or Ads:</strong> No cookies, no localStorage, no IndexedDB, no analytics, no third-party trackers, and zero ads.</li>
+          <li><strong>School-Filter Friendly:</strong> Zero external CDNs, fonts, or embeds; all visual manipulatives and sounds run locally inside <strong>elementarymath.org</strong>.</li>
+          <li><strong>Optional Stateless PDF &amp; Story Service:</strong> Uses first-party <strong>api.elementarymath.org</strong> with zero student data retained.</li>
+          <li><strong>FERPA &amp; COPPA Aligned by Design:</strong> Session stats live strictly in temporary memory and clear automatically when the tab closes.</li>
+        </ul>
+        <div style="margin-top:auto;background:rgba(255,255,255,0.9);border:1.5px solid #10b981;border-radius:8px;padding:6px 9px;font-size:7.2pt;color:#065f46;font-weight:700;">
+          Full technical CSP / SHA-384 SRI security brief: click <strong>“For Schools &amp; IT”</strong> on the home page at elementarymath.org.
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:8px 12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+        <span class="section-label" style="color:#0f766e;margin:0;font-size:7.2pt;">One Consistent Visual System · 5 Color-Coded Math Roles</span>
+        <span style="font-size:7pt;font-weight:800;color:#64748b;">Same colors across Grades 3, 4 &amp; 5</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:6px;text-align:center;">
+        <div class="role-slate" style="border-radius:8px;padding:5px 4px;"><strong style="display:block;font-size:7.8pt;">Whole / Dividend</strong><span style="font-size:6.6pt;">Entero · Base value</span></div>
+        <div class="role-amber" style="border-radius:8px;padding:5px 4px;"><strong style="display:block;font-size:7.8pt;">Divisor / Tenths</strong><span style="font-size:6.6pt;">Key parameter</span></div>
+        <div class="role-emerald" style="border-radius:8px;padding:5px 4px;"><strong style="display:block;font-size:7.8pt;">Quotient / Answer</strong><span style="font-size:6.6pt;">Hundredths · Verified</span></div>
+        <div class="role-rose" style="border-radius:8px;padding:5px 4px;"><strong style="display:block;font-size:7.8pt;">Product / Subtract</strong><span style="font-size:6.6pt;">Thousandths · Chunk</span></div>
+        <div class="role-indigo" style="border-radius:8px;padding:5px 4px;"><strong style="display:block;font-size:7.8pt;">Carry / r/d / 0s</strong><span style="font-size:6.6pt;">Remainder · Midpoint</span></div>
+      </div>
+    </div>
+
+    <div class="sand-card" style="padding:8px 12px;display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="section-label" style="color:#0f172a;margin:0;font-size:7.2pt;">Direct Quick-Launch QR Codes · Scan From Any Phone, Tablet, or Chromebook</span>
+        <span style="font-size:6.8pt;font-weight:700;color:#475569;">Bookmark your grade hub!</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;">
+        <div class="card" style="padding:6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;">
+          ${renderQrSvg(toFullUrl('/grade-3'), 68)}
+          <span class="pill pill-g3" style="font-size:7pt;padding:2px 8px;">Grade 3 Hub</span>
+          <span style="font-size:6.3pt;font-weight:700;color:#475569;">#/grade-3 · 8 Studios</span>
+        </div>
+        <div class="card" style="padding:6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;">
+          ${renderQrSvg(toFullUrl('/grade-4'), 68)}
+          <span class="pill pill-g4" style="font-size:7pt;padding:2px 8px;">Grade 4 Hub</span>
+          <span style="font-size:6.3pt;font-weight:700;color:#475569;">#/grade-4 · 7 Studios</span>
+        </div>
+        <div class="card" style="padding:6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;">
+          ${renderQrSvg(toFullUrl('/grade-5'), 68)}
+          <span class="pill pill-g5" style="font-size:7pt;padding:2px 8px;">Grade 5 Hub</span>
+          <span style="font-size:6.3pt;font-weight:700;color:#475569;">#/grade-5 · 12 Studios</span>
+        </div>
+        <div class="card" style="padding:6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;">
+          ${renderQrSvg(toFullUrl('/warm-up'), 68)}
+          <span class="pill" style="background:#0f172a;color:#5eead4;font-size:7pt;padding:2px 8px;">5-Min Warm-Ups</span>
+          <span style="font-size:6.3pt;font-weight:700;color:#475569;">#/warm-up · All Grades</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:8px 12px;background:#0f172a;color:#ffffff;border-color:#0f172a;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div>
+        <strong style="font-size:9.2pt;color:#5eead4;display:block;">Built for Everyday Elementary Classrooms</strong>
+        <span style="font-size:7.4pt;color:#e2e8f0;">Try a 5-minute warm-up your first week back — share ideas or feedback anytime so we can keep improving it for our students!</span>
+      </div>
+      <span style="background:#14b8a6;color:#0f172a;font-weight:900;font-size:7.6pt;padding:5px 11px;border-radius:999px;white-space:nowrap;flex-shrink:0;">100% Free Forever</span>
+    </div>
+
+    <p style="font-size:6.2pt;color:#64748b;margin:0;text-align:center;line-height:1.25;">
+      Independent educator-created classroom resource; aligned to Common Core State Standards and not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.<br/>
+      Common Core State Standards: © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.
+    </p>
+  </div>`;
+
+  return wrapPdfDocument('Elementary Math Studio - New Years Gift School Flyer', [
+    renderPage(flyerContent, 1, 1, {
+      footerLeft: 'Elementary Math Studio · elementarymath.org · 100% Free, Ad-Free & Zero-Data for Schools',
+    }),
+  ]);
+}
+
+export function buildSchoolGiftEmail(): string {
+  return `Subject: Happy New Year! Free, Ad-Free Visual Math Tool for Grades 3–5 (Zero Logins)
+
+Hi everyone,
+
+Happy New Year! Over winter break, I built a free classroom resource to share with our Grades 3–5 team as a small New Year's gift:
+
+https://elementarymath.org/
+
+What it is:
+- 27 interactive visual math studios covering Grades 3, 4, and 5 (Explore, Step-Through Demo, Guided Practice, and Sprint modes)
+- 5-minute bell-to-bell Smartboard Warm-Ups with a Hide/Reveal Answer curtain and silent timer
+- Locked student Exit Tickets (QR code or link) where answers stay hidden from students
+- Focus-Mode Scratch Pad, Class Display projector zoom, and built-in English / Spanish Glossary + Read Aloud
+- Instant printable worksheets and multi-unit spiral review packets
+
+Why it's easy for IT and safe for students:
+- 100% free and completely ad-free
+- Zero student accounts, logins, names, emails, or cookies
+- Zero analytics or tracking — everything runs cleanly inside school filters
+- Click "For Schools & IT" on the home page for the full technical privacy summary (I've also attached a 1-page printable quick-start flyer with QR codes for easy bookmarking!)
+
+Please try a 5-minute warm-up or one of your current unit's demos whenever it fits your schedule, and let me know if there's any visual or feature that would help your students even more this semester.
+
+Warmly,
+[Your Name]
+`;
+}
+
+export function buildTptBannerHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elementary Math Studio - TpT Banner</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      width: 1200px;
+      height: 320px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      background-color: #faf7f2;
+      background-image: radial-gradient(#dfd7cb 1.8px, transparent 1.8px);
+      background-size: 22px 22px;
+      color: #0f172a;
+    }
+    .banner {
+      position: relative;
+      width: 1200px;
+      height: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 26px 40px 22px 255px;
+      gap: 24px;
+    }
+    .top-stripe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background: linear-gradient(90deg, #b45309 0%, #4f46e5 50%, #0f766e 100%);
+    }
+    .left-accent {
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 0;
+      width: 220px;
+      background: rgba(15, 118, 110, 0.06);
+      border-right: 2px dashed #dfd7cb;
+    }
+    .copy {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      z-index: 2;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .p {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .p-g3 { background: #b45309; color: #ffffff; }
+    .p-g4 { background: #4f46e5; color: #ffffff; }
+    .p-g5 { background: #0f766e; color: #ffffff; }
+    .p-es { background: #ccfbf1; color: #0f766e; border: 1.5px solid #99f6e4; }
+    .p-ccss { background: #eef2f6; color: #334155; border: 1.5px solid #cbd5e1; }
+    h1 {
+      margin: 0;
+      font-size: 48px;
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      line-height: 1.04;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+    h1 span { color: #0f766e; }
+    .sub {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+    .roles {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .rc {
+      padding: 5px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1.5px solid transparent;
+      white-space: nowrap;
+    }
+    .rc-s { background: #eef2f6; border-color: #cbd5e1; color: #1e293b; }
+    .rc-a { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    .rc-e { background: #d1fae5; border-color: #10b981; color: #065f46; }
+    .rc-r { background: #ffe4e6; border-color: #fb7185; color: #9f1239; }
+    .rc-i { background: #e0e7ff; border-color: #6366f1; color: #3730a3; }
+    .mini-card {
+      width: 240px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border: 2.5px solid #dfd7cb;
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 2;
+    }
+    .mini-head {
+      font-size: 11px;
+      font-weight: 900;
+      color: #0f766e;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-align: center;
+    }
+    .array-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+    .tile {
+      height: 22px;
+      border-radius: 5px;
+      border: 1.5px solid #f59e0b;
+      background: #fef3c7;
+    }
+    .tile-e {
+      border-color: #10b981;
+      background: #d1fae5;
+    }
+    .mini-foot {
+      background: #0f172a;
+      color: #5eead4;
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .bottom-line {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: #0f766e;
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <div class="top-stripe"></div>
+    <div class="left-accent"></div>
+    <div class="copy">
+      <div class="pills">
+        <span class="p p-g3">Grade 3</span>
+        <span class="p p-g4">Grade 4</span>
+        <span class="p p-g5">Grade 5</span>
+        <span class="p p-es">English + Español</span>
+        <span class="p p-ccss">CCSS Aligned</span>
+      </div>
+      <h1>Elementary <span>Math Studio</span></h1>
+      <p class="sub">Color-Coded Anchor Charts · Bilingual Glossaries · Spiral Reviews</p>
+      <div class="roles">
+        <span class="rc rc-s">Whole</span>
+        <span class="rc rc-a">Divisor</span>
+        <span class="rc rc-e">Answer</span>
+        <span class="rc rc-r">Product</span>
+        <span class="rc rc-i">Carry / r/d</span>
+      </div>
+    </div>
+    <div class="mini-card">
+      <div class="mini-head">Visual Math Notebook</div>
+      <div class="array-grid">
+        <div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile tile-e"></div>
+        <div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile tile-e"></div>
+        <div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile tile-e"></div>
+        <div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile tile-e"></div>
+      </div>
+      <div class="mini-foot">(4 × 5) + (4 × 1) = 24</div>
+    </div>
+    <div class="bottom-line"></div>
+  </div>
+</body>
+</html>`;
+}
+
+export function buildTptAvatarHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elementary Math Studio - TpT Avatar</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      width: 600px;
+      height: 600px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #0f766e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .outer {
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle at 30% 25%, #14b8a6 0%, #0f766e 60%, #115e59 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+    }
+    .notebook {
+      width: 340px;
+      height: 340px;
+      background-color: #faf7f2;
+      background-image: radial-gradient(#dfd7cb 2px, transparent 2px);
+      background-size: 20px 20px;
+      border-radius: 56px;
+      padding: 26px;
+      box-shadow: 0 22px 44px rgba(15, 23, 42, 0.28);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 16px;
+    }
+    .q {
+      border-radius: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 86px;
+      font-weight: 900;
+      line-height: 1;
+      border: 4px solid transparent;
+    }
+    .q-plus { background: #eef2f6; border-color: #cbd5e1; color: #1e293b; }
+    .q-minus { background: #ffe4e6; border-color: #fb7185; color: #9f1239; }
+    .q-times { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    .q-div { background: #d1fae5; border-color: #10b981; color: #065f46; }
+    .badge {
+      background: #0f172a;
+      color: #5eead4;
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      padding: 8px 34px;
+      border-radius: 999px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+    }
+  </style>
+</head>
+<body>
+  <div class="outer">
+    <div class="notebook">
+      <div class="q q-plus">+</div>
+      <div class="q q-minus">−</div>
+      <div class="q q-times">×</div>
+      <div class="q q-div">÷</div>
+    </div>
+    <div class="badge">G3–5</div>
+  </div>
+</body>
+</html>`;
+}
+
 function renderWithHeadlessBrowser(
   browserPath: string,
   htmlContent: string,
   outPath: string,
-  mode: 'pdf' | 'png'
+  mode: 'pdf' | 'png',
+  width = 1000,
+  height = 1000
 ): void {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emath-store-kit-'));
   const htmlPath = path.join(tmpDir, 'render.html');
@@ -1109,7 +1560,7 @@ function renderWithHeadlessBrowser(
       : [
           ...commonFlags,
           '--force-device-scale-factor=1',
-          '--window-size=1000,1000',
+          `--window-size=${width},${height}`,
           '--hide-scrollbars',
           `--screenshot=${outPath}`,
           fileUrl,
@@ -1188,6 +1639,10 @@ export function runBuild(): void {
       name: '03_ElementaryMath_Bundle_Preview_Watermarked.pdf',
       html: buildPreviewHtml(),
     },
+    {
+      name: '04_New_Years_Gift_School_Flyer_1pg.pdf',
+      html: buildSchoolFlyerHtml(),
+    },
   ];
 
   for (const job of pdfJobs) {
@@ -1197,20 +1652,24 @@ export function runBuild(): void {
     console.log(`PDF ready: ${job.name} (${sizeKb} KB)`);
   }
 
-  const coverJobs: { name: string; variant: CoverVariant }[] = [
-    { name: 'cover_bundle_1000x1000.png', variant: 'bundle' },
-    { name: 'cover_free_sampler_1000x1000.png', variant: 'sampler' },
-    { name: 'thumb_01_anchor_charts_1000x1000.png', variant: 'thumb-anchors' },
-    { name: 'thumb_02_glossary_qr_1000x1000.png', variant: 'thumb-glossary' },
+  const imageJobs: { name: string; html: string; width: number; height: number }[] = [
+    { name: 'cover_bundle_1000x1000.png', html: buildCoverHtml('bundle'), width: 1000, height: 1000 },
+    { name: 'cover_free_sampler_1000x1000.png', html: buildCoverHtml('sampler'), width: 1000, height: 1000 },
+    { name: 'thumb_01_anchor_charts_1000x1000.png', html: buildCoverHtml('thumb-anchors'), width: 1000, height: 1000 },
+    { name: 'thumb_02_glossary_qr_1000x1000.png', html: buildCoverHtml('thumb-glossary'), width: 1000, height: 1000 },
+    { name: 'tpt_banner_1200x320.png', html: buildTptBannerHtml(), width: 1200, height: 320 },
+    { name: 'tpt_avatar_600x600.png', html: buildTptAvatarHtml(), width: 600, height: 600 },
   ];
 
-  for (const job of coverJobs) {
+  for (const job of imageJobs) {
     const outPath = path.join(COVERS_DIR, job.name);
-    renderWithHeadlessBrowser(browserPath, buildCoverHtml(job.variant), outPath, 'png');
+    renderWithHeadlessBrowser(browserPath, job.html, outPath, 'png', job.width, job.height);
     const dims = readPngDimensions(outPath);
     const sizeKb = (fs.statSync(outPath).size / 1024).toFixed(1);
-    if (dims.width !== 1000 || dims.height !== 1000) {
-      throw new Error(`Expected 1000x1000 PNG for ${job.name}, got ${dims.width}x${dims.height}`);
+    if (dims.width !== job.width || dims.height !== job.height) {
+      throw new Error(
+        `Expected ${job.width}x${job.height} PNG for ${job.name}, got ${dims.width}x${dims.height}`
+      );
     }
     console.log(`PNG ready: covers/${job.name} (${dims.width}x${dims.height}, ${sizeKb} KB)`);
   }
@@ -1220,7 +1679,10 @@ export function runBuild(): void {
     fs.writeFileSync(path.join(LISTINGS_DIR, filename), content, 'utf8');
   }
   fs.writeFileSync(path.join(OUT_DIR, 'UPLOAD_CHECKLIST.txt'), buildUploadChecklist(), 'utf8');
-  console.log(`Listings ready: ${Object.keys(listings).length} files + UPLOAD_CHECKLIST.txt`);
+  fs.writeFileSync(path.join(OUT_DIR, 'NEW_YEARS_STAFF_EMAIL.txt'), buildSchoolGiftEmail(), 'utf8');
+  console.log(
+    `Listings ready: ${Object.keys(listings).length} files + UPLOAD_CHECKLIST.txt + NEW_YEARS_STAFF_EMAIL.txt`
+  );
 }
 
 const isDirectRun =
