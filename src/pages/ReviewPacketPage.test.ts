@@ -311,12 +311,26 @@ describe('ReviewPacketPage', () => {
   });
 
   it('gates Download PDF via cloudApi.ts and triggers downloadWorksheetPdf + amber fallback on failure', async () => {
-    // 1. Disabled by default when VITE_API_BASE_URL is unset
+    // 1. Disabled when cloudApi.isCloudServiceEnabled() returns false (even if VITE_API_BASE_URL is set in CI/Cloudflare)
+    vi.resetModules();
+    vi.doMock('../services/cloudApi.ts', async () => {
+      const actual = await vi.importActual<typeof import('../services/cloudApi.ts')>(
+        '../services/cloudApi.ts'
+      );
+      return {
+        ...actual,
+        isCloudServiceEnabled: () => false,
+      };
+    });
+    const { ClassroomProvider: OfflineClassroomProvider } = await import(
+      '../context/ClassroomContext.tsx'
+    );
+    const { ReviewPacketPage: OfflineReviewPacketPage } = await import('./ReviewPacketPage.tsx');
     const offlineHtml = renderToStaticMarkup(
       createElement(
-        ClassroomProvider,
+        OfflineClassroomProvider,
         null,
-        createElement(ReviewPacketPage, { params: {}, updateParams: vi.fn() })
+        createElement(OfflineReviewPacketPage, { params: {}, updateParams: vi.fn() })
       )
     );
     expect(offlineHtml).not.toContain('Download PDF');

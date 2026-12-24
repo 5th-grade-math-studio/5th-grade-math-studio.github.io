@@ -273,7 +273,8 @@ describe('visual parity and cross-mode regression guards', () => {
       expect(tableHtml).toContain('×');
       expect(tableHtml).toContain('+');
       expect(tableHtml).toContain('border-dashed');
-      expect(tableHtml).not.toContain(prob.answer.replace(/,/g, ''));
+      const tableVisibleText = tableHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      expect(tableVisibleText).not.toContain(prob.answer.replace(/,/g, ''));
       expect(answerKeyHtml).toContain(`Answer: ${prob.answer}`);
     }
 
