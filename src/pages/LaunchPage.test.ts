@@ -319,10 +319,10 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     expect(sectionLabels).toEqual([
       'hero',
       'Choose a grade level',
+      'Teacher Prep & Print Tools',
       'Search standards and skills',
       'Bilingual Math Vocabulary Glossary',
       'Bell-to-Bell Lesson Cycle and Daily Warm-Up',
-      'Teacher Prep & Print Tools',
     ]);
 
     const gradeHubsSection = sections[1];

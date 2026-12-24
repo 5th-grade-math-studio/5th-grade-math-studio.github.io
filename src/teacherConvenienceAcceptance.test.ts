@@ -560,7 +560,7 @@ describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
     expect(updateParams).not.toHaveBeenCalled();
   });
 
-  it('R4: Homepage keeps For Students Grade 3/4/5 hubs prominent below the Hero and collapses Teacher Prep & Print Tools below', async () => {
+  it('R4: Homepage keeps For Students Grade 3/4/5 hubs prominent below the Hero and collapses Teacher Prep & Print Tools directly above Standards & Skill Search', async () => {
     // 1. Integrated App render at default homepage route (#/)
     vi.resetModules();
     vi.stubGlobal('window', {
@@ -579,7 +579,8 @@ describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
 
     const heroSection = sections[0];
     const studentHubsSection = sections[1];
-    const teacherToolsSection = sections[sections.length - 1];
+    const teacherToolsSection = sections[2];
+    const searchSection = sections[3];
 
     expect(heroSection).toContain('Elementary Math');
     expect(heroSection).not.toContain('Exit Ticket Builder');
@@ -595,6 +596,7 @@ describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
     expect(teacherToolsSection).toContain('Teacher Prep &amp; Print Tools');
     expect(teacherToolsSection).toContain('aria-expanded="false"');
     expect(teacherToolsSection).toMatch(/id="teacher-prep-tools-panel"[^>]*hidden/);
+    expect(searchSection).toContain('aria-label="Search standards and skills"');
 
     // 2. Interactive LaunchPage check: expanding Teacher Prep & Print Tools reveals & routes all 3 teacher tools
     vi.resetModules();
