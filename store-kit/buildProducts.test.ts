@@ -5,6 +5,7 @@ import {
   buildCoverHtml,
   buildFreeSamplerHtml,
   buildFullBundleHtml,
+  buildInitialPinterestState,
   buildPinterestPinHtml,
   buildPinterestSundayQueue,
   buildPreviewHtml,
@@ -50,6 +51,8 @@ describe('store-kit printable product pipeline', () => {
     'five-roles',
     'area-model',
     'bilingual-glossary',
+    'unlike-fractions',
+    'decimals-volume',
   ];
   const pinHtmls = pinVariants.map((variant) => ({ variant, html: buildPinterestPinHtml(variant) }));
   const pinterestQueue = buildPinterestSundayQueue();
@@ -159,13 +162,38 @@ describe('store-kit printable product pipeline', () => {
     expect(listings['tpt_free_sampler.md']).toContain('18950095');
     expect(listings['tpt_paid_bundle.md']).toContain('18950071');
 
-    for (const filename of [
+    const expectedPins = [
       'pin_01_box_division_1000x1500.png',
       'pin_02_five_roles_1000x1500.png',
       'pin_03_area_model_1000x1500.png',
       'pin_04_bilingual_glossary_1000x1500.png',
-    ]) {
+      'pin_05_unlike_fractions_1000x1500.png',
+      'pin_06_decimals_volume_1000x1500.png',
+    ];
+    for (const filename of expectedPins) {
       expect(pinterestQueue, `Missing pin filename in queue: ${filename}`).toContain(filename);
+    }
+    const pinState = buildInitialPinterestState();
+    expect(pinState.pins.map((p) => p.filename)).toEqual(expectedPins);
+    expect(pinState.pins.filter((p) => p.status === 'published').map((p) => p.id)).toEqual([
+      'pin_01',
+      'pin_02',
+    ]);
+    expect(pinState.pins.filter((p) => p.status === 'queued').map((p) => p.id)).toEqual([
+      'pin_03',
+      'pin_04',
+      'pin_05',
+      'pin_06',
+    ]);
+    for (const pin of pinState.pins) {
+      expect(
+        queueAllowed.some((prefix) => pin.destinationUrl.startsWith(prefix)),
+        `Disallowed destinationUrl in pinState ${pin.id}: ${pin.destinationUrl}`
+      ).toBe(true);
+      expect(pin.title).not.toMatch(FORBIDDEN_AI_REGEX);
+      expect(pin.description).not.toMatch(FORBIDDEN_AI_REGEX);
+      expect(pin.title).not.toMatch(/\bamplify\b/i);
+      expect(pin.description).not.toMatch(/\bamplify\b/i);
     }
     for (const url of extractAllUrls(pinterestQueue)) {
       expect(

@@ -927,7 +927,30 @@ export type PinterestPinVariant =
   | 'box-division'
   | 'five-roles'
   | 'area-model'
-  | 'bilingual-glossary';
+  | 'bilingual-glossary'
+  | 'unlike-fractions'
+  | 'decimals-volume';
+
+export interface PinterestPinQueueEntry {
+  id: string;
+  filename: string;
+  week: number;
+  store: 'tpt' | 'gumroad';
+  title: string;
+  description: string;
+  altText: string;
+  destinationUrl: string;
+  status: 'published' | 'queued';
+  publishedAt: string | null;
+  pinUrl: string | null;
+}
+
+export interface PinterestAutomationState {
+  boardName: string;
+  boardUrl: string;
+  evergreenRotationDays: number;
+  pins: PinterestPinQueueEntry[];
+}
 
 const PIN_BASE_CSS = `
   * { box-sizing: border-box; }
@@ -1307,6 +1330,96 @@ export function buildPinterestPinHtml(variant: PinterestPinVariant): string {
         <div class="pin-stat"><strong>3</strong><span>Spiral Reviews</span></div>
       </div>
     </div>`;
+  } else if (variant === 'unlike-fractions') {
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag pin-tag-free">FREE 4-PAGE SAMPLER</div>
+        </div>
+        <h1 class="pin-title">Equivalent &amp; <span>Unlike Fractions</span> Strip Model</h1>
+        <p class="pin-subtitle">Show why <strong>1/2 + 1/3 = 5/6</strong> (and NOT 2/5!) using color-coded strips in EN &amp; ES.</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-3">Grade 3</span>
+          <span class="gp gp-4">Grade 4</span>
+          <span class="gp gp-5">Grade 5</span>
+          <span class="gp gp-es">EN + ES</span>
+        </div>
+      </div>
+
+      <div class="pin-card">
+        <div style="font-size:20px;font-weight:900;color:#0f766e;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">Bilingual Strip Model · 1/2 + 1/3 = 5/6</div>
+        ${STRATEGY_ANCHOR_CHARTS[3].svgDiagram}
+        <div class="pin-steps">
+          <div class="pin-step"><span class="pin-step-num">1</span><div><strong>Find same-size pieces:</strong> Turn halves &amp; thirds into <strong>sixths (6)</strong>.</div></div>
+          <div class="pin-step"><span class="pin-step-num">2</span><div><strong>Rename both strips:</strong> <strong>1/2 = 3/6</strong> and <strong>1/3 = 2/6</strong>.</div></div>
+          <div class="pin-step"><span class="pin-step-num">3</span><div><strong>Add numerators only:</strong> 3/6 + 2/6 = <strong>5/6</strong> — keep the sixths!</div></div>
+        </div>
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <span style="font-size:17px;font-weight:900;color:#0f766e;text-transform:uppercase;letter-spacing:0.06em;">Scan for Free Live Demo</span>
+          <strong style="font-size:27px;color:#0f172a;line-height:1.15;">Compare fraction strips live on your smartboard!</strong>
+          <span style="font-size:19px;color:#475569;font-weight:700;">elementarymath.org · 100% Free · Zero Student Logins</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/unit-6/unlike-fractions?mode=demo'), 126)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>G3–5</strong><span>All Fractions</span></div>
+        <div class="pin-stat"><strong>EN/ES</strong><span>Bilingual Steps</span></div>
+        <div class="pin-stat"><strong>CCSS</strong><span>3.NF.3 · 5.NF.1</span></div>
+        <div class="pin-stat"><strong>$0</strong><span>Free Sampler</span></div>
+      </div>
+    </div>`;
+  } else if (variant === 'decimals-volume') {
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag pin-tag-bundle">28-PAGE BUNDLE</div>
+        </div>
+        <h1 class="pin-title">Decimal Place Value <span>(×10 / ÷10)</span> &amp; Volume</h1>
+        <p class="pin-subtitle">Watch digits shift across the decimal point &amp; count 3D prism layers clearly!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-5">Grade 5</span>
+          <span class="gp gp-es">CCSS 5.NBT.A · 5.MD.C</span>
+        </div>
+      </div>
+
+      <div class="pin-card">
+        <div style="font-size:20px;font-weight:900;color:#0f766e;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">Bilingual Anchor Chart · 4.67 × 10 = 46.7</div>
+        ${STRATEGY_ANCHOR_CHARTS[4].svgDiagram}
+        <div class="pin-steps">
+          <div class="pin-step"><span class="pin-step-num">1</span><div><strong>Digits shift, point stays:</strong> For <strong>×10</strong>, shift every digit 1 place LEFT.</div></div>
+          <div class="pin-step"><span class="pin-step-num">2</span><div><strong>Color-coded places:</strong> Ones (slate), Tenths (amber), Hundredths (emerald).</div></div>
+          <div class="pin-step"><span class="pin-step-num">3</span><div><strong>3D volume in layers:</strong> Find base area (<strong>l × w</strong>), then multiply by height!</div></div>
+        </div>
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <span style="font-size:17px;font-weight:900;color:#0f766e;text-transform:uppercase;letter-spacing:0.06em;">Part of 28-Page Bundle</span>
+          <strong style="font-size:27px;color:#0f172a;line-height:1.15;">5 anchor charts, 70 EN/ES terms &amp; 3 spiral reviews!</strong>
+          <span style="font-size:19px;color:#475569;font-weight:700;">Interactive Step-Through Demo QR codes · Zero logins</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/decimals/place-value?mode=demo'), 126)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>28</strong><span>Print Pages</span></div>
+        <div class="pin-stat"><strong>5</strong><span>Anchor Charts</span></div>
+        <div class="pin-stat"><strong>70</strong><span>EN/ES Terms</span></div>
+        <div class="pin-stat"><strong>3</strong><span>Spiral Reviews</span></div>
+      </div>
+    </div>`;
   } else {
     const sampleTerms = MATH_GLOSSARY_ENTRIES.slice(0, 5);
     const accentClasses = ['', 'v-amber', 'v-emerald', 'v-rose', 'v-indigo'];
@@ -1364,47 +1477,135 @@ export function buildPinterestPinHtml(variant: PinterestPinVariant): string {
 </html>`;
 }
 
-export function buildPinterestSundayQueue(): string {
-  return `# Elementary Math Studio — 4-Week Sunday Night Pinterest Queue
+export function buildInitialPinterestState(): PinterestAutomationState {
+  return {
+    boardName: 'Grades 3–5 Math Anchor Charts & Freebies',
+    boardUrl: 'https://www.pinterest.com/davefazzino/grades-35-math-anchor-charts-freebies/',
+    evergreenRotationDays: 21,
+    pins: [
+      {
+        id: 'pin_01',
+        filename: 'pin_01_box_division_1000x1500.png',
+        week: 1,
+        store: 'tpt',
+        title: 'FREE Box Division Anchor Chart with Fractional Remainders (EN/ES)',
+        description:
+          'Help Grades 4 and 5 students master long division with clean visual carries and fractional remainders (r/d)! This free 4-page Bilingual Math Sampler includes the 5 Color-Coded Math Roles Poster (English & Spanish), the Box Division Anchor Chart (145 ÷ 4 = 36 1/4), a Grade 5 Spiral Review mini-check, and QR codes linking to free zero-login interactive demos. CCSS 4.NBT.B.6, 5.NBT.B.6, 5.NF.B.3. #4thGradeMath #5thGradeMath #MathAnchorCharts #BilingualMath #BoxDivision #TeacherFreebie',
+        altText:
+          'Vertical Warm Classroom Notebook anchor chart showing Box Division for 145 divided by 4 equals 36 and 1/4, with indigo carries, three step-by-step instructions, and a QR code for a free interactive math demo.',
+        destinationUrl:
+          'https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071',
+        status: 'published',
+        publishedAt: '2026-12-24',
+        pinUrl: 'https://www.pinterest.com/pin/317222367527773726/',
+      },
+      {
+        id: 'pin_02',
+        filename: 'pin_02_five_roles_1000x1500.png',
+        week: 1,
+        store: 'gumroad',
+        title: 'FREE 5 Color-Coded Math Roles Classroom Poster (Grades 3–5 EN/ES)',
+        description:
+          'Give multilingual learners and upper-elementary students one consistent color system for every unit! Slate = Whole/Dividend, Amber = Divisor/Tenths, Emerald = Answer/Quotient, Rose = Product/Subtracted, Indigo = Carry/Remainder. Grab this free 4-page Bilingual Math Sampler with printable poster, Box Division chart, and QR codes to 27 free, ad-free interactive math studios. #ElementaryMath #Grades3to5 #ELLSupport #BilingualClassroom #MathPosters #FreePrintable',
+        altText:
+          'Five color-coded bilingual math role cards (Slate, Amber, Emerald, Rose, Indigo) in English and Spanish for Grades 3 to 5 with examples and a QR code to free interactive math studios.',
+        destinationUrl: 'https://elementarymathstudio.gumroad.com/l/mazlw',
+        status: 'published',
+        publishedAt: '2026-12-24',
+        pinUrl: 'https://www.pinterest.com/pin/317222367527773728/',
+      },
+      {
+        id: 'pin_03',
+        filename: 'pin_03_area_model_1000x1500.png',
+        week: 2,
+        store: 'tpt',
+        title: 'Area Model to Standard Algorithm Anchor Chart + Bilingual Bundle',
+        description:
+          'Bridge partial products and standard algorithm multiplication with carries side by side! This 28-page print-ready Grades 3–5 Bilingual Math Companion Bundle includes 5 vector anchor charts (English & Spanish), a 70-term EN/ES glossary with QR codes, 21-unit roadmaps, 3 spiral review packets with answer keys, and a bilingual family letter. CCSS 4.NBT.B.5, 5.NBT.B.5. #MultiplicationStrategies #AreaModel #StandardAlgorithm #5thGradeMath #4thGradeMath #BilingualMath',
+        altText:
+          'Side-by-side anchor chart comparing the 2x2 area model and the standard algorithm with carried 2 and indigo placeholder zero for 34 times 26 equals 884, plus QR code to live demo.',
+        destinationUrl:
+          'https://www.teacherspayteachers.com/Product/Grades-3-5-Bilingual-Math-Anchor-Charts-ENES-Glossary-QR-Companion-18950095',
+        status: 'queued',
+        publishedAt: null,
+        pinUrl: null,
+      },
+      {
+        id: 'pin_04',
+        filename: 'pin_04_bilingual_glossary_1000x1500.png',
+        week: 3,
+        store: 'gumroad',
+        title: '70-Term Bilingual Math Glossary (EN/ES) with QR Demos | Grades 3–5',
+        description:
+          'Support English learners and families at home with 70 illustrated English-to-Spanish math vocabulary cards paired with concrete examples, grade badges (G3, G4, G5), and scannable QR codes to free, zero-login interactive visual studios! Part of the 28-page Grades 3–5 Bilingual Math Companion Bundle. #DualLanguage #ELLMath #SpanishMath #Grades3to5 #MathVocabulary #ElementaryTeachers',
+        altText:
+          'Five illustrated bilingual English and Spanish math vocabulary cards with color-coded left bars, definitions, and QR codes linking to interactive visual math studios.',
+        destinationUrl: 'https://elementarymathstudio.gumroad.com/l/ljadkb',
+        status: 'queued',
+        publishedAt: null,
+        pinUrl: null,
+      },
+      {
+        id: 'pin_05',
+        filename: 'pin_05_unlike_fractions_1000x1500.png',
+        week: 4,
+        store: 'tpt',
+        title: 'Equivalent & Unlike Fractions Strip Model Chart (EN/ES) | Free Sampler',
+        description:
+          'Help Grades 3–5 students see WHY 1/2 + 1/3 equals 5/6 instead of 2/5! Grab our free 4-page Bilingual Math Sampler with the 5 Color-Coded Math Roles Poster, Box Division Anchor Chart, Grade 5 Spiral Check, and QR codes linking straight to free, zero-login fraction strip and division visual demos. CCSS 3.NF.A.3, 4.NF.A.1, 5.NF.A.1. #FractionsAnchorChart #5thGradeMath #4thGradeMath #BilingualMath #TeacherFreebie #ElementaryMath',
+        altText:
+          'Vertical bilingual fraction strip anchor chart showing 1/2 equals 3/6 and 1/3 equals 2/6 summing to 5/6 with three clear steps and a QR code for a free interactive demo.',
+        destinationUrl:
+          'https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071',
+        status: 'queued',
+        publishedAt: null,
+        pinUrl: null,
+      },
+      {
+        id: 'pin_06',
+        filename: 'pin_06_decimals_volume_1000x1500.png',
+        week: 5,
+        store: 'gumroad',
+        title: 'Decimal Place Value (×10 / ÷10) & Volume Anchor Chart | Grades 3–5',
+        description:
+          'Teach students that digits shift across the decimal point (never move the dot!) and visualize 3D prism volume layer by layer! Featured inside our 28-page Grades 3–5 Bilingual Math Companion Bundle alongside 4 more vector anchor charts, 70 EN/ES vocabulary cards, 21-unit QR roadmaps, 3 spiral review packets + keys, and a bilingual family letter. CCSS 5.NBT.A.1–3, 5.MD.C.3–5. #DecimalPlaceValue #Volume5thGrade #5thGradeMath #MathAnchorCharts #ELLMath #BilingualClassroom',
+        altText:
+          'Vertical anchor chart showing 4.67 times 10 shifting digits one place left to 46.7 with color-coded Ones, Tenths, and Hundredths columns plus a 3D prism volume layer guide and QR code.',
+        destinationUrl: 'https://elementarymathstudio.gumroad.com/l/ljadkb',
+        status: 'queued',
+        publishedAt: null,
+        pinUrl: null,
+      },
+    ],
+  };
+}
 
-Post 1–2 vertical **1000×1500 px (2:3)** Pins every Sunday evening (7–9 PM Eastern) when Grades 3–5 teachers plan their week. Keep every Pin pointing to **the board \`Grades 3–5 Math Anchor Charts & Freebies\`**.
+export function buildPinterestSundayQueue(): string {
+  const state = buildInitialPinterestState();
+  const sections = state.pins
+    .map((pin) => {
+      const statusBadge = pin.status === 'published' ? 'PUBLISHED' : 'QUEUED';
+      const storeLabel = pin.store === 'tpt' ? 'TpT' : 'Gumroad';
+      return `## Week ${pin.week} — ${pin.id.replace('_', ' ').toUpperCase()} (${statusBadge}) · ${storeLabel}
+- **Image:** \`store-kit/out/covers/${pin.filename}\`
+- **Board:** \`${state.boardName}\`
+- **Destination URL:** ${pin.destinationUrl}
+- **Title:** ${pin.title}
+- **Description:** ${pin.description}
+- **Alt Text:** ${pin.altText}`;
+    })
+    .join('\n\n');
+
+  return `# Elementary Math Studio — 6-Pin Sunday Night Pinterest Queue
+
+Post 1 vertical **1000×1500 px (2:3)** Pin every Sunday evening (7:00 PM America/New_York) when Grades 3–5 teachers plan their week. Keep every Pin pointing to **the board \`${state.boardName}\`**.
 
 ---
 
-## Week 1 — Pin 1 (PUBLISH NOW) · TpT Free Sampler
-- **Image:** \`store-kit/out/covers/pin_01_box_division_1000x1500.png\`
-- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
-- **Destination URL:** https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071
-- **Title:** FREE Box Division Anchor Chart with Fractional Remainders (EN/ES)
-- **Description:** Help Grades 4 and 5 students master long division with clean visual carries and fractional remainders (r/d)! This free 4-page Bilingual Math Sampler includes the 5 Color-Coded Math Roles Poster (English & Spanish), the Box Division Anchor Chart (145 ÷ 4 = 36 1/4), a Grade 5 Spiral Review mini-check, and QR codes linking to free zero-login interactive demos. CCSS 4.NBT.B.6, 5.NBT.B.6, 5.NF.B.3. #4thGradeMath #5thGradeMath #MathAnchorCharts #BilingualMath #BoxDivision #TeacherFreebie
-- **Alt Text:** Vertical Warm Classroom Notebook anchor chart showing Box Division for 145 divided by 4 equals 36 and 1/4, with indigo carries, three step-by-step instructions, and a QR code for a free interactive math demo.
+${sections}
 
-## Week 1 — Pin 2 (PUBLISH NOW) · Gumroad Free Sampler
-- **Image:** \`store-kit/out/covers/pin_02_five_roles_1000x1500.png\`
-- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
-- **Destination URL:** https://elementarymathstudio.gumroad.com/l/mazlw
-- **Title:** FREE 5 Color-Coded Math Roles Classroom Poster (Grades 3–5 EN/ES)
-- **Description:** Give multilingual learners and upper-elementary students one consistent color system for every unit! Slate = Whole/Dividend, Amber = Divisor/Tenths, Emerald = Answer/Quotient, Rose = Product/Subtracted, Indigo = Carry/Remainder. Grab this free 4-page Bilingual Math Sampler with printable poster, Box Division chart, and QR codes to 27 free, ad-free interactive math studios. #ElementaryMath #Grades3to5 #ELLSupport #BilingualClassroom #MathPosters #FreePrintable
-- **Alt Text:** Five color-coded bilingual math role cards (Slate, Amber, Emerald, Rose, Indigo) in English and Spanish for Grades 3 to 5 with examples and a QR code to free interactive math studios.
-
-## Week 2 — Pin 3 (Next Sunday) · TpT Full 28-Page Bundle
-- **Image:** \`store-kit/out/covers/pin_03_area_model_1000x1500.png\`
-- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
-- **Destination URL:** https://www.teacherspayteachers.com/Product/Grades-3-5-Bilingual-Math-Anchor-Charts-ENES-Glossary-QR-Companion-18950095
-- **Title:** Area Model to Standard Algorithm Anchor Chart + Bilingual Bundle
-- **Description:** Bridge partial products and standard algorithm multiplication with carries side by side! This 28-page print-ready Grades 3–5 Bilingual Math Companion Bundle includes 5 vector anchor charts (English & Spanish), a 70-term EN/ES glossary with QR codes, 21-unit roadmaps, 3 spiral review packets with answer keys, and a bilingual family letter. CCSS 4.NBT.B.5, 5.NBT.B.5. #MultiplicationStrategies #AreaModel #StandardAlgorithm #5thGradeMath #4thGradeMath #BilingualMath
-- **Alt Text:** Side-by-side anchor chart comparing the 2x2 area model and the standard algorithm with carried 2 and indigo placeholder zero for 34 times 26 equals 884, plus QR code to live demo.
-
-## Week 3 — Pin 4 (Following Sunday) · Gumroad Full 28-Page Bundle
-- **Image:** \`store-kit/out/covers/pin_04_bilingual_glossary_1000x1500.png\`
-- **Board:** \`Grades 3–5 Math Anchor Charts & Freebies\`
-- **Destination URL:** https://elementarymathstudio.gumroad.com/l/ljadkb
-- **Title:** 70-Term Bilingual Math Glossary (EN/ES) with QR Demos | Grades 3–5
-- **Description:** Support English learners and families at home with 70 illustrated English-to-Spanish math vocabulary cards paired with concrete examples, grade badges (G3, G4, G5), and scannable QR codes to free, zero-login interactive visual studios! Part of the 28-page Grades 3–5 Bilingual Math Companion Bundle. #DualLanguage #ELLMath #SpanishMath #Grades3to5 #MathVocabulary #ElementaryTeachers
-- **Alt Text:** Five illustrated bilingual English and Spanish math vocabulary cards with color-coded left bars, definitions, and QR codes linking to interactive visual math studios.
-
-## Week 4 — Repeat Cycle
-Re-pin or create a fresh cover highlighting **Equivalent & Unlike Fractions** or **Decimal Place Value (×10 / ÷10)** linking back to either Free Sampler, then repeat the free → paid rotation every Sunday.
+## Week 6+ — Evergreen Rotation Rule
+Once all queued Pins are published, the automation rotates back to the Pin with the oldest \`publishedAt\` date that is at least **${state.evergreenRotationDays} days old**, refreshing the SEO title and description variation while keeping the exact live destination URL (or picks up any newly added SKU #2/#3 Pins first).
 `;
 }
 
@@ -2162,6 +2363,8 @@ export function runBuild(): void {
     { name: 'pin_02_five_roles_1000x1500.png', html: buildPinterestPinHtml('five-roles'), width: 1000, height: 1500 },
     { name: 'pin_03_area_model_1000x1500.png', html: buildPinterestPinHtml('area-model'), width: 1000, height: 1500 },
     { name: 'pin_04_bilingual_glossary_1000x1500.png', html: buildPinterestPinHtml('bilingual-glossary'), width: 1000, height: 1500 },
+    { name: 'pin_05_unlike_fractions_1000x1500.png', html: buildPinterestPinHtml('unlike-fractions'), width: 1000, height: 1500 },
+    { name: 'pin_06_decimals_volume_1000x1500.png', html: buildPinterestPinHtml('decimals-volume'), width: 1000, height: 1500 },
   ];
 
   for (const job of imageJobs) {
@@ -2184,6 +2387,10 @@ export function runBuild(): void {
   fs.writeFileSync(path.join(OUT_DIR, 'UPLOAD_CHECKLIST.txt'), buildUploadChecklist(), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'NEW_YEARS_STAFF_EMAIL.txt'), buildSchoolGiftEmail(), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'PINTEREST_SUNDAY_QUEUE.md'), buildPinterestSundayQueue(), 'utf8');
+  const pinStatePath = path.join(OUT_DIR, 'pinterest_automation_state.json');
+  if (!fs.existsSync(pinStatePath)) {
+    fs.writeFileSync(pinStatePath, JSON.stringify(buildInitialPinterestState(), null, 2), 'utf8');
+  }
   console.log(
     `Listings ready: ${Object.keys(listings).length} files + UPLOAD_CHECKLIST.txt + NEW_YEARS_STAFF_EMAIL.txt + PINTEREST_SUNDAY_QUEUE.md`
   );
