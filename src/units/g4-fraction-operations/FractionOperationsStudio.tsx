@@ -609,18 +609,20 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
     }
   }, [sprintSolved, sprintProblem, sprintWhole, sprintNum, sprintDen, playSound]);
 
-  // Auto-play demo timer
+  // Auto-play demo timer (StrictMode-safe: playSound outside updater)
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
     if (demoStep >= demoSteps.length - 1) {
       setAutoPlay(false);
       return;
     }
+    const next = Math.min(demoStep + 1, demoSteps.length - 1);
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+      setDemoStep(next);
+      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
 
   // Demo keyboard arrows
   useEffect(() => {
@@ -630,16 +632,23 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+        if (demoStep < demoSteps.length - 1) {
+          const next = demoStep + 1;
+          setDemoStep(next);
+          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(s - 1, 0));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStep, demoSteps.length, playSound]);
 
   // On-screen Touch Keypad wiring
   useEffect(() => {
@@ -1046,12 +1055,13 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                 <button
                   key={f.id}
                   type="button"
+                  aria-pressed={sprintFilter === f.id}
                   onClick={() => {
                     playSound('click');
                     setSprintFilter(f.id);
                     nextSprintProblem(f.id);
                   }}
-                  className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                     sprintFilter === f.id
                       ? 'border-indigo-700 bg-indigo-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1107,12 +1117,15 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`animate-step-pop mb-4 flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                  className={`animate-step-pop mb-4 flex items-center justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>{sprintFeedback.message}</span>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{sprintFeedback.message}</span>
+                  </div>
+                  <SpeakButton text={sprintFeedback.message} />
                 </div>
               )}
 
@@ -1171,7 +1184,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                           playSound('click');
                           applyAddSub(p.op, p.aNum, p.bNum, p.den);
                         }}
-                        className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                           active
                             ? 'border-indigo-700 bg-indigo-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1198,7 +1211,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                           playSound('click');
                           applyMixed(p.op, p.a, p.b);
                         }}
-                        className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                           active
                             ? 'border-indigo-700 bg-indigo-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1219,7 +1232,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                           playSound('click');
                           applyWholeTimes(p.k, p.num, p.den);
                         }}
-                        className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                           active
                             ? 'border-indigo-700 bg-indigo-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1239,8 +1252,9 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       <button
                         key={opChoice}
                         type="button"
+                        aria-pressed={asOp === opChoice}
                         onClick={() => applyAddSub(opChoice, asA, asB, asDen)}
-                        className={`min-h-[36px] rounded-lg px-3 text-xs font-black transition ${
+                        className={`min-h-[44px] rounded-lg px-3 text-xs font-black transition ${
                           asOp === opChoice
                             ? 'bg-indigo-700 text-white'
                             : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -1257,7 +1271,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       aria-label="Select denominator"
                       value={asDen}
                       onChange={(e) => applyAddSub(asOp, asA, asB, Number.parseInt(e.target.value, 10))}
-                      className="role-indigo tabular-nums min-h-[40px] rounded-xl border-2 px-2.5 text-sm font-black"
+                      className="role-indigo tabular-nums min-h-[44px] rounded-xl border-2 px-2.5 text-sm font-black"
                     >
                       {LIKE_DENOMS.map((d) => (
                         <option key={d} value={d}>
@@ -1273,18 +1287,18 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       type="button"
                       aria-label="Decrease first numerator"
                       onClick={() => applyAddSub(asOp, asA - 1, asB, asDen)}
-                      className="min-h-[40px] min-w-[40px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
                     >
                       −
                     </button>
-                    <span className="role-slate tabular-nums inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-xl border px-2 text-sm font-black">
+                    <span className="role-slate tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-2 text-sm font-black">
                       {asA}/{asDen}
                     </span>
                     <button
                       type="button"
                       aria-label="Increase first numerator"
                       onClick={() => applyAddSub(asOp, asA + 1, asB, asDen)}
-                      className="min-h-[40px] min-w-[40px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
                     >
                       +
                     </button>
@@ -1296,18 +1310,18 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       type="button"
                       aria-label="Decrease second numerator"
                       onClick={() => applyAddSub(asOp, asA, asB - 1, asDen)}
-                      className="min-h-[40px] min-w-[40px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
                     >
                       −
                     </button>
-                    <span className="role-amber tabular-nums inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-xl border px-2 text-sm font-black">
+                    <span className="role-amber tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-2 text-sm font-black">
                       {asB}/{asDen}
                     </span>
                     <button
                       type="button"
                       aria-label="Increase second numerator"
                       onClick={() => applyAddSub(asOp, asA, asB + 1, asDen)}
-                      className="min-h-[40px] min-w-[40px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white font-black"
                     >
                       +
                     </button>
@@ -1322,8 +1336,9 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       <button
                         key={opChoice}
                         type="button"
+                        aria-pressed={mxOp === opChoice}
                         onClick={() => applyMixed(opChoice, mxA, mxB)}
-                        className={`min-h-[36px] rounded-lg px-3 text-xs font-black transition ${
+                        className={`min-h-[44px] rounded-lg px-3 text-xs font-black transition ${
                           mxOp === opChoice
                             ? 'bg-indigo-700 text-white'
                             : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
@@ -1347,7 +1362,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                           { whole: mxB.whole, num: Math.min(nextD - 1, mxB.num), den: nextD }
                         );
                       }}
-                      className="role-indigo tabular-nums min-h-[40px] rounded-xl border-2 px-2.5 text-sm font-black"
+                      className="role-indigo tabular-nums min-h-[44px] rounded-xl border-2 px-2.5 text-sm font-black"
                     >
                       {LIKE_DENOMS.map((d) => (
                         <option key={d} value={d}>
@@ -1365,7 +1380,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       onChange={(e) =>
                         applyMixed(mxOp, { ...mxA, whole: Number.parseInt(e.target.value, 10) }, mxB)
                       }
-                      className="role-slate tabular-nums min-h-[36px] rounded-lg border px-2 text-xs font-black"
+                      className="role-slate tabular-nums min-h-[44px] rounded-lg border px-2 text-xs font-black"
                     >
                       {[0, 1, 2, 3, 4, 5].map((w) => (
                         <option key={w} value={w}>
@@ -1379,7 +1394,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       onChange={(e) =>
                         applyMixed(mxOp, { ...mxA, num: Number.parseInt(e.target.value, 10) }, mxB)
                       }
-                      className="role-slate tabular-nums min-h-[36px] rounded-lg border px-2 text-xs font-black"
+                      className="role-slate tabular-nums min-h-[44px] rounded-lg border px-2 text-xs font-black"
                     >
                       {Array.from({ length: mxDen }, (_, n) => (
                         <option key={n} value={n}>
@@ -1397,7 +1412,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       onChange={(e) =>
                         applyMixed(mxOp, mxA, { ...mxB, whole: Number.parseInt(e.target.value, 10) })
                       }
-                      className="role-amber tabular-nums min-h-[36px] rounded-lg border px-2 text-xs font-black"
+                      className="role-amber tabular-nums min-h-[44px] rounded-lg border px-2 text-xs font-black"
                     >
                       {[0, 1, 2, 3, 4, 5].map((w) => (
                         <option key={w} value={w}>
@@ -1411,7 +1426,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       onChange={(e) =>
                         applyMixed(mxOp, mxA, { ...mxB, num: Number.parseInt(e.target.value, 10) })
                       }
-                      className="role-amber tabular-nums min-h-[36px] rounded-lg border px-2 text-xs font-black"
+                      className="role-amber tabular-nums min-h-[44px] rounded-lg border px-2 text-xs font-black"
                     >
                       {Array.from({ length: mxDen }, (_, n) => (
                         <option key={n} value={n}>
@@ -1431,8 +1446,9 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       <button
                         key={kVal}
                         type="button"
+                        aria-pressed={wtK === kVal}
                         onClick={() => applyWholeTimes(kVal, wtNum, wtDen)}
-                        className={`tabular-nums min-h-[40px] min-w-[40px] rounded-xl border text-sm font-black transition ${
+                        className={`tabular-nums min-h-[44px] min-w-[44px] rounded-xl border text-sm font-black transition ${
                           wtK === kVal
                             ? 'border-indigo-700 bg-indigo-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1449,7 +1465,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       aria-label="Select fraction numerator"
                       value={wtNum}
                       onChange={(e) => applyWholeTimes(wtK, Number.parseInt(e.target.value, 10), wtDen)}
-                      className="role-indigo tabular-nums min-h-[40px] rounded-xl border-2 px-2.5 text-sm font-black"
+                      className="role-indigo tabular-nums min-h-[44px] rounded-xl border-2 px-2.5 text-sm font-black"
                     >
                       {Array.from({ length: wtDen - 1 }, (_, i) => i + 1).map((n) => (
                         <option key={n} value={n}>
@@ -1468,7 +1484,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                         const nextD = Number.parseInt(e.target.value, 10);
                         applyWholeTimes(wtK, Math.min(nextD - 1, wtNum), nextD);
                       }}
-                      className="role-indigo tabular-nums min-h-[40px] rounded-xl border-2 px-2.5 text-sm font-black"
+                      className="role-indigo tabular-nums min-h-[44px] rounded-xl border-2 px-2.5 text-sm font-black"
                     >
                       {LIKE_DENOMS.map((d) => (
                         <option key={d} value={d}>
@@ -1540,9 +1556,12 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       type="button"
                       disabled={demoStep >= demoSteps.length - 1}
                       onClick={() => {
-                        playSound('click');
                         setAutoPlay(false);
-                        setDemoStep((s) => Math.min(demoSteps.length - 1, s + 1));
+                        if (demoStep < demoSteps.length - 1) {
+                          const next = demoStep + 1;
+                          setDemoStep(next);
+                          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+                        }
                       }}
                       className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                     >
@@ -1551,12 +1570,17 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                     </button>
                     <button
                       type="button"
+                      aria-pressed={autoPlay}
                       onClick={() => {
                         playSound('click');
                         if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                         setAutoPlay((v) => !v);
                       }}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-extrabold text-indigo-900"
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold ${
+                        autoPlay
+                          ? 'border-amber-500 bg-amber-100 text-amber-950'
+                          : 'border-indigo-300 bg-white text-indigo-900'
+                      }`}
                     >
                       {autoPlay ? (
                         <Pause className="h-4 w-4" aria-hidden="true" />
@@ -1579,21 +1603,30 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                    {(['slow', 'normal', 'fast'] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setSpeed(s)}
-                        className={`min-h-[36px] rounded-lg px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
-                          speed === s
-                            ? 'bg-indigo-700 text-white'
-                            : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                      {(['slow', 'normal', 'fast'] as const).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          aria-pressed={speed === s}
+                          onClick={() => setSpeed(s)}
+                          className={`min-h-[44px] rounded-lg px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
+                            speed === s
+                              ? 'bg-indigo-700 text-white'
+                              : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                          }`}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                      Step {demoStep + 1} / {demoSteps.length}
+                    </span>
+                    <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                      Keys: ← →
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1751,7 +1784,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                           applyWholeTimes(p.k, p.num, p.den);
                         }
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 hover:bg-indigo-50"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-50"
                     >
                       <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                       New Problem
@@ -1797,7 +1830,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                           type="button"
                           disabled={guidedSolved}
                           onClick={handleShowGuidedStep}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3.5 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
                         >
                           <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                           Show Step
@@ -1843,11 +1876,12 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`mt-2.5 rounded-xl border p-2.5 text-xs font-bold ${
+                        className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border p-2.5 text-xs font-bold ${
                           guidedStep1Feedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
                       >
-                        {guidedStep1Feedback.message}
+                        <span>{guidedStep1Feedback.message}</span>
+                        <SpeakButton text={guidedStep1Feedback.message} />
                       </div>
                     )}
                   </div>
@@ -1899,12 +1933,15 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`animate-step-pop mt-3 flex items-start gap-2 rounded-xl border-2 p-3 text-xs font-bold sm:text-sm ${
+                        className={`animate-step-pop mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-xs font-bold sm:text-sm ${
                           guidedFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
                       >
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>{guidedFeedback.message}</span>
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{guidedFeedback.message}</span>
+                        </div>
+                        <SpeakButton text={guidedFeedback.message} />
                       </div>
                     )}
                   </div>

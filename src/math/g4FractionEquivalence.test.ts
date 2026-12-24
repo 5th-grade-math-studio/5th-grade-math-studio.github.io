@@ -75,6 +75,13 @@ describe('g4FractionEquivalence math engine', () => {
     expect(onlyDen.ok).toBe(false);
     expect(onlyDen.kind).toBe('only-den-changed');
 
+    // Regression: singular "1 piece" vs plural "pieces" when denominator is 1
+    const onlyDenOne = checkEquivalentGuess(2, 3, 2, 1);
+    expect(onlyDenOne.ok).toBe(false);
+    expect(onlyDenOne.kind).toBe('only-den-changed');
+    expect(onlyDenOne.message).toContain('1 piece ');
+    expect(onlyDenOne.message).not.toContain('1 pieces');
+
     // Changed only numerator: 2/3 -> 4/3
     const onlyNum = checkEquivalentGuess(2, 3, 4, 3);
     expect(onlyNum.ok).toBe(false);

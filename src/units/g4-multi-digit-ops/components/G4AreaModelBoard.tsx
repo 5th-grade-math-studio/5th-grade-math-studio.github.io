@@ -4,6 +4,7 @@ interface G4AreaModelBoardProps {
   solution: G4MultiplySolution;
   revealedCells: Set<number>;
   revealTotal: boolean;
+  activeRowIdx?: number | null;
   activeCellIndex?: number | null;
   onToggleCell?: (idx: number) => void;
 }
@@ -19,6 +20,7 @@ export function G4AreaModelBoard({
   solution,
   revealedCells,
   revealTotal,
+  activeRowIdx = null,
   activeCellIndex = null,
   onToggleCell,
 }: G4AreaModelBoardProps) {
@@ -39,17 +41,17 @@ export function G4AreaModelBoard({
                 key={cp.value}
                 className="role-slate tabular-nums flex min-h-[48px] flex-col items-center justify-center rounded-xl border-2 px-2 py-1.5 text-center"
               >
-                <span className="text-[10px] font-bold uppercase tracking-wide opacity-75">
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
                   {cp.placeName}
                 </span>
                 <span className="text-lg font-black leading-tight sm:text-xl">{cp.label}</span>
               </div>
             ))}
 
-            {solution.rowParts.map((rp) => (
+            {solution.rowParts.map((rp, rIdx) => (
               <div key={rp.value} className="contents">
                 <div className="role-amber tabular-nums flex min-h-[70px] flex-col items-center justify-center rounded-xl border-2 px-2 py-2 text-center">
-                  <span className="text-[10px] font-bold uppercase tracking-wide opacity-75">
+                  <span className="text-xs font-bold uppercase tracking-wide text-amber-900">
                     {rp.placeName}
                   </span>
                   <span className="text-lg font-black leading-tight sm:text-xl">{rp.label}</span>
@@ -60,7 +62,10 @@ export function G4AreaModelBoard({
                   );
                   if (!cell) return null;
                   const shown = revealTotal || revealedCells.has(cell.index);
-                  const isActive = activeCellIndex === cell.index;
+                  const isCellActive = activeCellIndex !== null && activeCellIndex === cell.index;
+                  const isRowActive = activeRowIdx !== null && rIdx === activeRowIdx;
+                  const isHighlightedRowOnly = isRowActive && activeCellIndex === null;
+                  const isSiblingInActiveRow = isRowActive && !isCellActive && activeCellIndex !== null;
 
                   return (
                     <button
@@ -72,14 +77,22 @@ export function G4AreaModelBoard({
                       className={`flex min-h-[70px] flex-col items-center justify-center rounded-xl border-2 px-1.5 py-2 transition sm:min-h-[78px] ${
                         shown
                           ? 'role-emerald animate-step-pop shadow-xs'
-                          : isActive
-                            ? 'border-indigo-600 bg-emerald-50/70 text-emerald-950 ring-2 ring-indigo-500/60'
-                            : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
-                      } ${isActive && shown ? 'ring-2 ring-indigo-600' : ''} ${
-                        onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'
-                      }`}
+                          : isCellActive || isHighlightedRowOnly
+                            ? 'border-dashed border-indigo-600 bg-emerald-50/70 text-emerald-950'
+                            : isSiblingInActiveRow
+                              ? 'border-dashed border-indigo-400 bg-emerald-50/50 text-emerald-900'
+                              : 'border-dashed border-emerald-400 bg-emerald-50/40 text-emerald-800'
+                      } ${
+                        isCellActive
+                          ? 'border-indigo-700 ring-2 ring-indigo-600'
+                          : isHighlightedRowOnly
+                            ? 'border-indigo-600 ring-2 ring-indigo-500/70'
+                            : isSiblingInActiveRow
+                              ? 'ring-1 ring-indigo-400/60'
+                              : ''
+                      } ${onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
-                      <span className="tabular-nums text-[10px] font-bold opacity-80">
+                      <span className={`tabular-nums text-xs font-bold ${shown ? 'text-emerald-900' : 'text-emerald-800'}`}>
                         {formatInt(rp.value)} × {formatInt(cp.value)}
                       </span>
                       <span className="tabular-nums text-base font-black sm:text-xl">
@@ -105,7 +118,7 @@ export function G4AreaModelBoard({
                 className={`tabular-nums rounded-lg border px-2 py-0.5 ${
                   shown
                     ? 'role-emerald font-extrabold'
-                    : 'border-dashed border-emerald-400/80 bg-emerald-50/40 text-emerald-800/80'
+                    : 'border-dashed border-emerald-400 bg-emerald-50/45 text-emerald-800'
                 }`}
               >
                 {shown ? formatInt(c.product) : '?'}
@@ -118,7 +131,7 @@ export function G4AreaModelBoard({
           className={`tabular-nums rounded-lg border-2 px-2.5 py-0.5 font-black ${
             revealTotal || (allCellsRevealed && !onToggleCell)
               ? 'border-emerald-700 bg-emerald-700 text-white'
-              : 'border-dashed border-emerald-400/80 bg-emerald-50/40 text-emerald-800/80'
+              : 'border-dashed border-emerald-400 bg-emerald-50/45 text-emerald-800'
           }`}
         >
           {revealTotal ? formatInt(solution.product) : '?'}

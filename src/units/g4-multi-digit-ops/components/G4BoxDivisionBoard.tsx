@@ -55,7 +55,7 @@ export function G4BoxDivisionBoard({
       {/* Mobile Divisor Pill */}
       <div className="flex justify-center sm:hidden">
         <div className="role-amber inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1 shadow-xs">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider">Divisor</span>
+          <span className="text-xs font-extrabold uppercase tracking-wider">Divisor</span>
           <span className="tabular-nums text-lg font-black leading-none">{solution.divisor}</span>
         </div>
       </div>
@@ -65,7 +65,7 @@ export function G4BoxDivisionBoard({
           {/* Desktop Left Divisor Card */}
           <div className="hidden shrink-0 flex-col items-center pt-10 sm:flex">
             <div className="role-amber flex min-w-[78px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 shadow-xs">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Divisor</span>
+              <span className="text-xs font-extrabold uppercase tracking-wider">Divisor</span>
               <span className="tabular-nums text-3xl font-black leading-tight">
                 {solution.divisor}
               </span>
@@ -73,17 +73,20 @@ export function G4BoxDivisionBoard({
           </div>
 
           {/* Place-Value Columns Grid */}
-          <div className={`grid min-w-[270px] flex-1 max-w-[600px] gap-2 sm:gap-3 ${gridClass}`}>
+          <div className={`grid min-w-[290px] flex-1 max-w-[640px] gap-2.5 sm:gap-5 ${gridClass}`}>
             {solution.boxes.map((box, idx) => {
               const vis = getVis(idx);
               const isActive = activeBoxIndex === idx;
               const showCarryIn = box.carriedIn > 0 && vis.showCarryIn;
               const phaseInfo = isActive && activePhase ? PHASE_BADGE[activePhase] : null;
+              const showArrow =
+                box.carriesOutToNext &&
+                (vis.showCarryOut || (isActive && activePhase === 'bringUp'));
 
               return (
-                <div key={box.place} className="flex min-w-0 flex-col items-center">
+                <div key={box.place} className="relative flex min-w-0 flex-col items-center">
                   {/* Top Place Label + Quotient Box (role-emerald) */}
-                  <span className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)] sm:text-[11px]">
+                  <span className="mb-1 text-xs font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
                     {box.shortLabel}
                   </span>
                   <button
@@ -91,12 +94,12 @@ export function G4BoxDivisionBoard({
                     disabled={!interactive}
                     onClick={() => onToggleCell?.(idx, 'quotient')}
                     aria-label={`${box.placeLabel} quotient ${vis.showQuotient ? box.quotientDigit : 'hidden'}`}
-                    className={`tabular-nums mb-2 flex h-11 w-full items-center justify-center rounded-xl border-2 text-xl font-black transition sm:h-12 sm:text-2xl ${
+                    className={`tabular-nums mb-2 flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-xl font-black transition sm:min-h-[48px] sm:text-2xl ${
                       vis.showQuotient
                         ? 'role-emerald animate-step-pop shadow-xs'
                         : isActive && activePhase === 'divide'
-                          ? 'border-emerald-500 bg-emerald-50/75 text-emerald-800 ring-2 ring-emerald-400/70'
-                          : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-400/70'
+                          : 'border-dashed border-emerald-400 bg-emerald-50/45 text-emerald-800'
                     } ${interactive ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                   >
                     {vis.showQuotient ? box.quotientDigit : '?'}
@@ -111,19 +114,19 @@ export function G4BoxDivisionBoard({
                     }`}
                   >
                     {/* Header: properly spaced place name + phase/carry badge */}
-                    <div className="mb-1.5 flex min-h-[20px] flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <span className="text-[9px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-[10px]">
+                    <div className="mb-1.5 flex min-h-[24px] flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                         <span className="sm:hidden">{box.shortLabel}</span>
                         <span className="hidden sm:inline">{box.placeLabel}</span>
                       </span>
                       {phaseInfo ? (
                         <span
-                          className={`rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold uppercase leading-none ${phaseInfo.cls}`}
+                          className={`rounded-full border px-1.5 py-0.5 text-xs font-extrabold uppercase leading-none ${phaseInfo.cls}`}
                         >
                           {phaseInfo.label}
                         </span>
                       ) : showCarryIn ? (
-                        <span className="role-indigo tabular-nums rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold leading-none">
+                        <span className="role-indigo tabular-nums rounded-full border px-1.5 py-0.5 text-xs font-extrabold leading-none">
                           ↗{box.carriedIn}
                         </span>
                       ) : null}
@@ -135,12 +138,12 @@ export function G4BoxDivisionBoard({
                       disabled={!interactive}
                       onClick={() => onToggleCell?.(idx, 'carry')}
                       aria-label={`${box.placeLabel} working value ${showCarryIn ? box.workingValue : box.originalDigit}`}
-                      className={`role-slate tabular-nums flex h-11 w-full items-center justify-center rounded-xl border-2 text-lg font-black transition sm:h-12 sm:text-2xl ${
-                        isActive && activePhase === 'divide' ? 'ring-2 ring-indigo-400/70' : ''
+                      className={`role-slate tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-lg font-black transition sm:min-h-[48px] sm:text-2xl ${
+                        isActive && activePhase === 'divide' ? 'ring-2 ring-indigo-500/70' : ''
                       } ${interactive ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
                       {showCarryIn && (
-                        <span className="role-indigo animate-carry-in mr-0.5 rounded border px-1 text-base font-black sm:text-xl">
+                        <span className="role-indigo animate-carry-in mr-0.5 rounded-md border px-1 text-base font-black sm:text-xl">
                           {box.carriedIn}
                         </span>
                       )}
@@ -154,12 +157,12 @@ export function G4BoxDivisionBoard({
                         disabled={!interactive}
                         onClick={() => onToggleCell?.(idx, 'product')}
                         aria-label={`${box.placeLabel} product ${vis.showProduct ? box.product : 'hidden'}`}
-                        className={`tabular-nums flex h-9 w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:h-10 sm:text-lg ${
+                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop'
                             : isActive && activePhase === 'multiply'
-                              ? 'border-rose-400 bg-rose-50/75 text-rose-800 ring-2 ring-rose-300'
-                              : 'border-dashed border-rose-300/80 bg-rose-50/35 text-rose-700/80'
+                              ? 'border-rose-400 bg-rose-50 text-rose-800 ring-2 ring-rose-300'
+                              : 'border-dashed border-rose-300 bg-rose-50/45 text-rose-800'
                         } ${interactive ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                       >
                         {vis.showProduct ? `−${box.product}` : '− ?'}
@@ -173,12 +176,12 @@ export function G4BoxDivisionBoard({
                         disabled={!interactive}
                         onClick={() => onToggleCell?.(idx, 'remainder')}
                         aria-label={`${box.placeLabel} remainder ${vis.showRemainder ? box.remainder : 'hidden'}`}
-                        className={`tabular-nums flex h-9 w-full items-center justify-center gap-1 rounded-lg border-2 text-sm font-black transition sm:h-10 sm:text-lg ${
+                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg border-2 text-sm font-black transition sm:text-lg ${
                           vis.showRemainder
                             ? 'role-indigo animate-step-pop'
                             : isActive && activePhase === 'subtract'
-                              ? 'border-indigo-400 bg-indigo-50/75 text-indigo-800 ring-2 ring-indigo-300'
-                              : 'border-dashed border-indigo-300/80 bg-indigo-50/35 text-indigo-700/80'
+                              ? 'border-indigo-400 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-300'
+                              : 'border-dashed border-indigo-300 bg-indigo-50/45 text-indigo-800'
                         } ${
                           isActive && activePhase === 'bringUp' ? 'ring-2 ring-indigo-500' : ''
                         } ${interactive ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
@@ -198,12 +201,48 @@ export function G4BoxDivisionBoard({
                       </button>
                     </div>
 
+                    {/* Emerald r < d ✓ check badge derived from completed subtract step */}
+                    {vis.showRemainder && (
+                      <div
+                        aria-label={`${box.placeLabel} check ${box.remainder} less than ${solution.divisor} verified`}
+                        className="tabular-nums animate-step-pop mt-1.5 flex w-full items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-1.5 py-1 text-xs font-extrabold text-emerald-900"
+                      >
+                        <span className="sm:hidden">{box.remainder}&lt;{solution.divisor} ✓</span>
+                        <span className="hidden sm:inline">{box.remainder} &lt; {solution.divisor} ✓</span>
+                      </div>
+                    )}
+
                     {idx === solution.boxes.length - 1 && vis.showRemainder && (
-                      <div className="tabular-nums mt-1.5 text-center text-[10px] font-extrabold uppercase tracking-wide text-indigo-800">
+                      <div className="tabular-nums mt-1.5 text-center text-xs font-extrabold uppercase tracking-wide text-indigo-800">
                         {box.remainder === 0 ? 'Exact (R 0)' : `Remainder: R ${box.remainder}`}
                       </div>
                     )}
                   </div>
+
+                  {/* Curved SVG Carry-Up Arrow linking remainder to next column's tens digit */}
+                  {showArrow && (
+                    <svg
+                      viewBox="0 0 84 36"
+                      className="pointer-events-none absolute -right-6 top-[120px] z-10 h-6 w-12 sm:-right-9 sm:top-[132px] sm:h-8 sm:w-[74px]"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M 6 30 C 28 30, 44 6, 76 8"
+                        stroke={isActive && activePhase === 'bringUp' ? '#4338CA' : '#6366F1'}
+                        strokeWidth={isActive && activePhase === 'bringUp' ? '3.4' : '2.8'}
+                        strokeDasharray={vis.showCarryOut ? undefined : '5 4'}
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M 69 3 L 78 8 L 71 15"
+                        stroke={isActive && activePhase === 'bringUp' ? '#4338CA' : '#6366F1'}
+                        strokeWidth={isActive && activePhase === 'bringUp' ? '3.4' : '2.8'}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  )}
                 </div>
               );
             })}

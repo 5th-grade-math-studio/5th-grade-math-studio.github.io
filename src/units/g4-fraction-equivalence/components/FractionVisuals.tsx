@@ -36,9 +36,10 @@ export function DualFractionStripsSvg({
   const barW = 420;
   const barH = 38;
   const topY = 18;
-  const bottomY = 74;
+  const showBridgeBadge = Boolean(showBottom && bottom && bottomUnshadedHint);
+  const bottomY = showBridgeBadge ? 92 : 74;
   const totalW = 540;
-  const totalH = showBottom ? 132 : 76;
+  const totalH = showBottom ? bottomY + barH + 20 : 76;
 
   const topFill = '#c7d2fe';
   const topStroke = '#4338ca';
@@ -46,11 +47,17 @@ export function DualFractionStripsSvg({
     bottomTone === 'emerald' ? '#a7f3d0' : bottomTone === 'amber' ? '#fde68a' : '#cbd5e1';
   const bottomStroke =
     bottomTone === 'emerald' ? '#059669' : bottomTone === 'amber' ? '#d97706' : '#475569';
+  const unshadedHintFill =
+    bottomTone === 'emerald' ? '#ecfdf5' : bottomTone === 'amber' ? '#fffbeb' : '#f1f5f9';
+  const unshadedHintText =
+    bottomTone === 'emerald' ? '#065f46' : bottomTone === 'amber' ? '#92400e' : '#334155';
 
   const alignX = barX + (safeNumA * barW) / safeDenA;
   const partWA = barW / safeDenA;
   const partWB = barW / safeDenB;
   const isInteractive = Boolean(onTopPartClick || onBottomPartClick);
+  const bridgeOp = safeDenB < safeDenA ? '÷' : '×';
+  const bridgeLabel = `(${safeNumA} ${bridgeOp} ?) / (${safeDenA} ${bridgeOp} ?) = ?/${safeDenB}`;
 
   return (
     <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
@@ -163,36 +170,65 @@ export function DualFractionStripsSvg({
             {Array.from({ length: safeDenB }, (_, idx) => {
               const shaded = idx < safeNumB;
               const x = barX + idx * partWB;
+              const showDashedHint = bottomUnshadedHint && !shaded;
               return (
-                <rect
-                  key={`bot-${idx}`}
-                  x={x}
-                  y={bottomY}
-                  width={partWB}
-                  height={barH}
-                  fill={shaded ? bottomFill : bottomUnshadedHint ? '#f8fafc' : '#ffffff'}
-                  stroke={bottomStroke}
-                  strokeWidth={1.35}
-                  role={onBottomPartClick ? 'button' : undefined}
-                  tabIndex={onBottomPartClick ? 0 : undefined}
-                  aria-label={
-                    onBottomPartClick
-                      ? `Bottom strip part ${idx + 1} of ${safeDenB}${shaded ? ', shaded' : ''}`
-                      : undefined
-                  }
-                  onClick={onBottomPartClick ? () => onBottomPartClick(idx) : undefined}
-                  onKeyDown={
-                    onBottomPartClick
-                      ? (e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            onBottomPartClick(idx);
+                <g key={`bot-${idx}`}>
+                  <rect
+                    x={x}
+                    y={bottomY}
+                    width={partWB}
+                    height={barH}
+                    fill={shaded ? bottomFill : bottomUnshadedHint ? unshadedHintFill : '#ffffff'}
+                    stroke={bottomStroke}
+                    strokeWidth={1.35}
+                    role={onBottomPartClick ? 'button' : undefined}
+                    tabIndex={onBottomPartClick ? 0 : undefined}
+                    aria-label={
+                      onBottomPartClick
+                        ? `Bottom strip part ${idx + 1} of ${safeDenB}${shaded ? ', shaded' : ''}`
+                        : undefined
+                    }
+                    onClick={onBottomPartClick ? () => onBottomPartClick(idx) : undefined}
+                    onKeyDown={
+                      onBottomPartClick
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onBottomPartClick(idx);
+                            }
                           }
-                        }
-                      : undefined
-                  }
-                  className={onBottomPartClick ? 'cursor-pointer transition hover:opacity-85' : undefined}
-                />
+                        : undefined
+                    }
+                    className={onBottomPartClick ? 'cursor-pointer transition hover:opacity-85' : undefined}
+                  />
+                  {showDashedHint && (
+                    <>
+                      <rect
+                        x={x + 2}
+                        y={bottomY + 2}
+                        width={Math.max(2, partWB - 4)}
+                        height={barH - 4}
+                        rx={2}
+                        fill="none"
+                        stroke={bottomStroke}
+                        strokeWidth={1.25}
+                        strokeDasharray="3 2"
+                        pointerEvents="none"
+                      />
+                      <text
+                        x={x + partWB / 2}
+                        y={bottomY + barH / 2 + 4}
+                        textAnchor="middle"
+                        fontSize={safeDenB <= 12 ? 12 : 9.5}
+                        fontWeight="900"
+                        fill={unshadedHintText}
+                        pointerEvents="none"
+                      >
+                        ?
+                      </text>
+                    </>
+                  )}
+                </g>
               );
             })}
 
@@ -220,8 +256,9 @@ export function DualFractionStripsSvg({
               height={barH}
               rx={4}
               fill="none"
-              stroke="#1e293b"
+              stroke={bottomUnshadedHint && safeNumB === 0 ? bottomStroke : '#1e293b'}
               strokeWidth={1.8}
+              strokeDasharray={bottomUnshadedHint && safeNumB === 0 ? '5 3' : undefined}
               pointerEvents="none"
             />
           </>
@@ -241,6 +278,34 @@ export function DualFractionStripsSvg({
           />
         )}
 
+        {/* Scaling bridge badge when bottom strip is unrevealed */}
+        {showBridgeBadge && (
+          <g pointerEvents="none">
+            <rect
+              x={barX + barW / 2 - 122}
+              y={topY + barH + 6}
+              width={244}
+              height={22}
+              rx={8}
+              fill="#eef2ff"
+              stroke="#6366f1"
+              strokeWidth={1.4}
+              strokeDasharray="4 2"
+            />
+            <text
+              x={barX + barW / 2}
+              y={topY + barH + 21}
+              textAnchor="middle"
+              fontSize="11.5"
+              fontWeight="800"
+              fill="#312e81"
+              className="tabular-nums"
+            >
+              {bridgeLabel}
+            </text>
+          </g>
+        )}
+
         {/* 0 and 1 whole markers under strip */}
         <text x={barX} y={totalH - 3} textAnchor="middle" fontSize="11" fontWeight="800" fill="#64748b">
           0
@@ -258,6 +323,8 @@ interface BenchmarkNumberLineSvgProps {
   fractionB?: Fraction | null;
   showHalfBenchmark?: boolean;
   showSubdivisionTicks?: number;
+  pendingSlotA?: string | null;
+  pendingSlotB?: string | null;
 }
 
 export function BenchmarkNumberLineSvg({
@@ -265,6 +332,8 @@ export function BenchmarkNumberLineSvg({
   fractionB,
   showHalfBenchmark = true,
   showSubdivisionTicks,
+  pendingSlotA,
+  pendingSlotB,
 }: BenchmarkNumberLineSvgProps) {
   const startX = 48;
   const endX = 492;
@@ -326,7 +395,7 @@ export function BenchmarkNumberLineSvg({
           <g>
             <line
               x1={halfX}
-              y1={14}
+              y1={!fractionA && pendingSlotA ? 32 : 14}
               x2={halfX}
               y2={lineY + 10}
               stroke="#d97706"
@@ -353,6 +422,110 @@ export function BenchmarkNumberLineSvg({
               className="tabular-nums"
             >
               1/2
+            </text>
+          </g>
+        )}
+
+        {/* Dashed pre-prediction slot A (above line before checking) */}
+        {!fractionA && pendingSlotA && (
+          <g>
+            <line
+              x1={halfX - 78}
+              y1={17}
+              x2={halfX - 46}
+              y2={17}
+              stroke="#6366f1"
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+            />
+            <text x={halfX - 84} y={21} textAnchor="end" fontSize="11" fontWeight="900" fill="#4338ca">
+              ←
+            </text>
+            <rect
+              x={halfX - 44}
+              y={5}
+              width={88}
+              height={24}
+              rx={8}
+              fill="#eef2ff"
+              stroke="#4f46e5"
+              strokeWidth={1.6}
+              strokeDasharray="4 3"
+            />
+            <text
+              x={halfX}
+              y={21}
+              textAnchor="middle"
+              fontSize="12"
+              fontWeight="900"
+              fill="#312e81"
+              className="tabular-nums"
+            >
+              {pendingSlotA}
+            </text>
+            <line
+              x1={halfX + 46}
+              y1={17}
+              x2={halfX + 78}
+              y2={17}
+              stroke="#6366f1"
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+            />
+            <text x={halfX + 84} y={21} textAnchor="start" fontSize="11" fontWeight="900" fill="#4338ca">
+              →
+            </text>
+          </g>
+        )}
+
+        {/* Dashed pre-prediction slot B (below line before checking) */}
+        {!fractionB && pendingSlotB && (
+          <g>
+            <line
+              x1={halfX - 78}
+              y1={104}
+              x2={halfX - 46}
+              y2={104}
+              stroke="#10b981"
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+            />
+            <text x={halfX - 84} y={108} textAnchor="end" fontSize="11" fontWeight="900" fill="#065f46">
+              ←
+            </text>
+            <rect
+              x={halfX - 44}
+              y={92}
+              width={88}
+              height={24}
+              rx={8}
+              fill="#ecfdf5"
+              stroke="#059669"
+              strokeWidth={1.6}
+              strokeDasharray="4 3"
+            />
+            <text
+              x={halfX}
+              y={108}
+              textAnchor="middle"
+              fontSize="12"
+              fontWeight="900"
+              fill="#065f46"
+              className="tabular-nums"
+            >
+              {pendingSlotB}
+            </text>
+            <line
+              x1={halfX + 46}
+              y1={104}
+              x2={halfX + 78}
+              y2={104}
+              stroke="#10b981"
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+            />
+            <text x={halfX + 84} y={108} textAnchor="start" fontSize="11" fontWeight="900" fill="#065f46">
+              →
             </text>
           </g>
         )}

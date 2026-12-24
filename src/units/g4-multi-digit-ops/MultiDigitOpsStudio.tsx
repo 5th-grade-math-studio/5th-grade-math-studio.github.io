@@ -22,6 +22,7 @@ import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import {
+  buildG4MultiplyAlgoSteps,
   buildMultiplyDemoSteps,
   DIV_1D_PRESETS,
   formatInt,
@@ -31,6 +32,7 @@ import {
   generateMultiply2dProblem,
   getDivisionSprintFeedback,
   getDivisionStepFeedback,
+  getG4MultiplyStepFeedback,
   getG4Unit6SprintKey,
   getMultiplyDiagnosticFeedback,
   MULT_1D_PRESETS,
@@ -41,12 +43,17 @@ import {
   validateDivide1d,
   validateMultiply1d,
   validateMultiply2d,
+  type G4MultAlgoPhase,
+  type G4MultAlgoPlan,
+  type G4MultAlgoStep,
   type G4Unit6SprintProblem,
   type G4Unit6Tab,
 } from '../../math/g4MultiDigitOps.ts';
 import { stopSpeaking } from '../../utils/speech.ts';
+import { MultiplesHelper } from '../box-division/MultiplesHelper.tsx';
 import { G4AreaModelBoard } from './components/G4AreaModelBoard.tsx';
 import { G4BoxDivisionBoard, type G4DivColumnVisibility } from './components/G4BoxDivisionBoard.tsx';
+import { G4StandardAlgoCard } from './components/G4StandardAlgoCard.tsx';
 import { buildG4MultiDigitOpsWorksheet } from './worksheet.ts';
 
 interface MultiDigitOpsStudioProps {
@@ -54,6 +61,7 @@ interface MultiDigitOpsStudioProps {
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
+type ViewMode = 'both' | 'area' | 'standard';
 type SpeedKey = 'slow' | 'normal' | 'fast';
 
 const SPEED_MS: Record<SpeedKey, number> = {
@@ -80,7 +88,110 @@ function parseTab(raw?: string): G4Unit6Tab {
   return 'multiply-1d';
 }
 
-function buildDivVisibility(steps: ReturnType<typeof solveDivide1d>['steps'], boxCount: number, completedCount: number): G4DivColumnVisibility[] {
+interface AlgoRevealState {
+  revealedOnesCols: Set<number>;
+  revealedOnesCarries: Set<number>;
+  revealedTensCols: Set<number>;
+  revealedTensCarries: Set<number>;
+  revealedSumCols: Set<number>;
+  revealedAddCarries: Set<number>;
+  revealedAreaCells: Set<number>;
+  crossOutOnesCarries: boolean;
+}
+
+function computeAlgoRevealState(
+  plan: G4MultAlgoPlan,
+  completedCount: number,
+  activeStep: G4MultAlgoStep | null = null
+): AlgoRevealState {
+  const revealedOnesCols = new Set<number>();
+  const revealedOnesCarries = new Set<number>();
+  const revealedTensCols = new Set<number>();
+  const revealedTensCarries = new Set<number>();
+  const revealedSumCols = new Set<number>();
+  const revealedAddCarries = new Set<number>();
+  const revealedAreaCells = new Set<number>();
+
+  const limit = Math.max(0, Math.min(completedCount, plan.steps.length));
+  for (let i = 0; i < limit; i++) {
+    const step = plan.steps[i];
+    if (step.phase === 'ones') {
+      revealedOnesCols.add(step.writeCol);
+      if (step.spillCol !== null) revealedOnesCols.add(step.spillCol);
+      if (step.carryOut > 0 && step.carryTargetCol !== null) {
+        revealedOnesCarries.add(step.carryTargetCol);
+      }
+    } else if (step.phase === 'tens') {
+      revealedTensCols.add(step.writeCol);
+      if (step.spillCol !== null) revealedTensCols.add(step.spillCol);
+      if (step.carryOut > 0 && step.carryTargetCol !== null) {
+        revealedTensCarries.add(step.carryTargetCol);
+      }
+    } else {
+      revealedSumCols.add(step.writeCol);
+      if (step.spillCol !== null) revealedSumCols.add(step.spillCol);
+      if (step.carryOut > 0 && step.carryTargetCol !== null) {
+        revealedAddCarries.add(step.carryTargetCol);
+      }
+    }
+    if (step.areaCellIdx !== null) {
+      revealedAreaCells.add(step.areaCellIdx);
+    }
+  }
+
+  const latestCompleted = limit > 0 ? plan.steps[limit - 1] : null;
+  const crossOutOnesCarries =
+    latestCompleted?.phase === 'tens' ||
+    latestCompleted?.phase === 'sum' ||
+    activeStep?.phase === 'tens' ||
+    activeStep?.phase === 'sum';
+
+  return {
+    revealedOnesCols,
+    revealedOnesCarries,
+    revealedTensCols,
+    revealedTensCarries,
+    revealedSumCols,
+    revealedAddCarries,
+    revealedAreaCells,
+    crossOutOnesCarries,
+  };
+}
+
+function getActiveCols(step: G4MultAlgoStep | null): number[] | undefined {
+  if (!step) return undefined;
+  return step.spillCol !== null ? [step.writeCol, step.spillCol] : [step.writeCol];
+}
+
+function getActiveCarryCol(step: G4MultAlgoStep | null): number | null {
+  if (!step || step.carryIn <= 0) return null;
+  return step.phase === 'sum' ? step.writeCol : step.aCol;
+}
+
+function getActiveAreaRowIdx(
+  phase: G4MultAlgoPhase | null | undefined,
+  rowCount: number,
+  hasTensPhase: boolean
+): number | null {
+  if (!phase) return null;
+  if (rowCount === 2) {
+    if (phase === 'ones') return 1;
+    if (phase === 'tens') return 0;
+    return null;
+  }
+  if (rowCount === 1) {
+    if (!hasTensPhase && phase === 'ones') return 0;
+    if (hasTensPhase && phase === 'tens') return 0;
+    return null;
+  }
+  return null;
+}
+
+function buildDivVisibility(
+  steps: ReturnType<typeof solveDivide1d>['steps'],
+  boxCount: number,
+  completedCount: number
+): G4DivColumnVisibility[] {
   const vis: G4DivColumnVisibility[] = Array.from({ length: boxCount }, () => ({
     showQuotient: false,
     showCarryIn: false,
@@ -112,6 +223,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [tab, setTab] = useState<G4Unit6Tab>(() => parseTab(params.tab));
+  const [view, setView] = useState<ViewMode>('both');
 
   // Tab 1: multiply-1d state
   const initM1 = useMemo(() => {
@@ -152,8 +264,11 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     () => (tab === 'multiply-2d' ? solveMultiply2d(m2A, m2B) : solveMultiply1d(m1A, m1B)),
     [tab, m1A, m1B, m2A, m2B]
   );
+  const mulAlgoPlan = useMemo(() => buildG4MultiplyAlgoSteps(mulSolution), [mulSolution]);
   const divSolution = useMemo(() => solveDivide1d(dividend, divisor), [dividend, divisor]);
   const mulDemoSteps = useMemo(() => buildMultiplyDemoSteps(mulSolution), [mulSolution]);
+
+  const isAlgoDriven = tab !== 'divide-1d' && view !== 'area';
 
   // Explore state
   const [exploreMulCells, setExploreMulCells] = useState<Set<number>>(
@@ -175,7 +290,8 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   const [speed, setSpeed] = useState<SpeedKey>('normal');
 
   // Guided state (Multiply)
-  const [guidedMulStep, setGuidedMulStep] = useState(0); // 0..cells.length (cells.length = final sum)
+  const [guidedMulStep, setGuidedMulStep] = useState(0); // area mode: 0..cells.length
+  const [guidedMulAlgoStep, setGuidedMulAlgoStep] = useState(0); // algo mode: 0..algoPlan.steps.length - 1
   const [guidedMulInput, setGuidedMulInput] = useState('');
   const [guidedMulSolved, setGuidedMulSolved] = useState(false);
 
@@ -183,6 +299,10 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   const [guidedDivStepIdx, setGuidedDivStepIdx] = useState(0);
   const [guidedDivInput, setGuidedDivInput] = useState('');
   const [guidedFeedback, setGuidedFeedback] = useState<{ ok: boolean; info?: boolean; message: string } | null>(null);
+  const [showMultiples, setShowMultiples] = useState(
+    () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
+  );
+  const [spotlightFactor, setSpotlightFactor] = useState<number | null>(null);
 
   const guidedInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -201,7 +321,12 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   const sprintQRef = useRef<HTMLInputElement | null>(null);
   const sprintRRef = useRef<HTMLInputElement | null>(null);
 
-  const demoMaxStep = tab === 'divide-1d' ? divSolution.steps.length : mulDemoSteps.length - 1;
+  const demoMaxStep =
+    tab === 'divide-1d'
+      ? divSolution.steps.length
+      : isAlgoDriven
+        ? mulAlgoPlan.steps.length
+        : mulDemoSteps.length - 1;
 
   const resetInteractionState = useCallback(
     (nextMulCount?: number, nextDivBoxes?: number) => {
@@ -220,11 +345,13 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       setDemoStep(0);
       setAutoPlay(false);
       setGuidedMulStep(0);
+      setGuidedMulAlgoStep(0);
       setGuidedMulInput('');
       setGuidedMulSolved(false);
       setGuidedDivStepIdx(0);
       setGuidedDivInput('');
       setGuidedFeedback(null);
+      setSpotlightFactor(null);
     },
     [mulSolution.cells.length, divSolution.boxes.length]
   );
@@ -329,7 +456,14 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     setMode(nextMode);
     setDemoStep(0);
     setAutoPlay(false);
+    setGuidedMulStep(0);
+    setGuidedMulAlgoStep(0);
+    setGuidedMulInput('');
+    setGuidedMulSolved(false);
+    setGuidedDivStepIdx(0);
+    setGuidedDivInput('');
     setGuidedFeedback(null);
+    setSpotlightFactor(null);
     if (nextMode === 'sprint') {
       nextSprintProblem(tab);
     }
@@ -343,11 +477,13 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     setDemoStep(0);
     setAutoPlay(false);
     setGuidedMulStep(0);
+    setGuidedMulAlgoStep(0);
     setGuidedMulInput('');
     setGuidedMulSolved(false);
     setGuidedDivStepIdx(0);
     setGuidedDivInput('');
     setGuidedFeedback(null);
+    setSpotlightFactor(null);
     if (mode === 'sprint') {
       nextSprintProblem(nextTab);
     }
@@ -361,19 +497,32 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     updateParams({ tab: nextTab });
   };
 
-  // Demo Auto-Play
+  const handleViewChange = (nextView: ViewMode) => {
+    if (nextView === view) return;
+    playSound('click');
+    if ((view === 'area') !== (nextView === 'area')) {
+      setDemoStep(0);
+      setAutoPlay(false);
+      setGuidedMulStep(0);
+      setGuidedMulAlgoStep(0);
+      setGuidedMulInput('');
+      setGuidedMulSolved(false);
+      setGuidedFeedback(null);
+    }
+    setView(nextView);
+  };
+
+  // Demo Auto-Play (StrictMode-safe: playSound outside React state updater)
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
     if (demoStep >= demoMaxStep) {
       setAutoPlay(false);
       return;
     }
+    const next = Math.min(demoMaxStep, demoStep + 1);
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => {
-        const next = Math.min(demoMaxStep, s + 1);
-        playSound(next === demoMaxStep ? 'complete' : 'step');
-        return next;
-      });
+      setDemoStep(next);
+      playSound(next === demoMaxStep ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
   }, [mode, autoPlay, demoStep, demoMaxStep, speed, playSound]);
@@ -386,24 +535,31 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => {
-          const next = Math.min(demoMaxStep, s + 1);
-          if (next !== s) playSound(next === demoMaxStep ? 'complete' : 'step');
-          return next;
-        });
+        if (demoStep < demoMaxStep) {
+          const next = Math.min(demoMaxStep, demoStep + 1);
+          setDemoStep(next);
+          playSound(next === demoMaxStep ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => {
-          const next = Math.max(0, s - 1);
-          if (next !== s) playSound('click');
-          return next;
-        });
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoMaxStep, playSound]);
+  }, [mode, demoStep, demoMaxStep, playSound]);
+
+  const currentGuidedAlgoStep = useMemo(
+    () =>
+      tab !== 'divide-1d' && isAlgoDriven && !guidedMulSolved
+        ? (mulAlgoPlan.steps[guidedMulAlgoStep] ?? null)
+        : null,
+    [tab, isAlgoDriven, guidedMulSolved, mulAlgoPlan, guidedMulAlgoStep]
+  );
 
   // Guided Check (Multiply)
   const handleGuidedMulCheck = useCallback(() => {
@@ -411,6 +567,37 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     const raw = guidedMulInput.replace(/,/g, '').trim();
     if (!raw) return;
     const userVal = Number.parseInt(raw, 10);
+
+    if (isAlgoDriven) {
+      if (!currentGuidedAlgoStep) return;
+      if (userVal === currentGuidedAlgoStep.expectedInput) {
+        const isLast = guidedMulAlgoStep + 1 >= mulAlgoPlan.steps.length;
+        playSound(isLast ? 'complete' : 'correct');
+        setGuidedMulInput('');
+        if (isLast) {
+          setGuidedMulSolved(true);
+          setGuidedFeedback({
+            ok: true,
+            message: `Solved! ${formatInt(mulSolution.a)} × ${formatInt(mulSolution.b)} = ${formatInt(mulSolution.product)}.`,
+          });
+        } else {
+          const nextStep = mulAlgoPlan.steps[guidedMulAlgoStep + 1];
+          setGuidedMulAlgoStep(guidedMulAlgoStep + 1);
+          setGuidedFeedback({
+            ok: true,
+            message: `${currentGuidedAlgoStep.narration} Next: ${nextStep.promptTitle}`,
+          });
+          window.setTimeout(() => guidedInputRef.current?.focus(), 40);
+        }
+      } else {
+        playSound('nudge');
+        setGuidedFeedback({
+          ok: false,
+          message: getG4MultiplyStepFeedback(currentGuidedAlgoStep, userVal),
+        });
+      }
+      return;
+    }
 
     const isSumStep = guidedMulStep >= mulSolution.cells.length;
     if (isSumStep) {
@@ -457,10 +644,38 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
         }),
       });
     }
-  }, [guidedMulSolved, guidedMulInput, guidedMulStep, mulSolution, playSound]);
+  }, [
+    guidedMulSolved,
+    guidedMulInput,
+    isAlgoDriven,
+    currentGuidedAlgoStep,
+    guidedMulAlgoStep,
+    mulAlgoPlan,
+    guidedMulStep,
+    mulSolution,
+    playSound,
+  ]);
 
   const handleGuidedMulShowStep = () => {
     if (guidedMulSolved) return;
+    if (isAlgoDriven) {
+      if (!currentGuidedAlgoStep) return;
+      const isLast = guidedMulAlgoStep + 1 >= mulAlgoPlan.steps.length;
+      playSound(isLast ? 'complete' : 'step');
+      setGuidedMulInput('');
+      if (isLast) {
+        setGuidedMulSolved(true);
+      } else {
+        setGuidedMulAlgoStep((s) => s + 1);
+      }
+      setGuidedFeedback({
+        ok: true,
+        info: true,
+        message: currentGuidedAlgoStep.narration,
+      });
+      return;
+    }
+
     playSound('step');
     if (guidedMulStep >= mulSolution.cells.length) {
       setGuidedMulSolved(true);
@@ -489,6 +704,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     if (!activeGuidedDivStep) return;
     if (activeGuidedDivStep.phase === 'bringUp') {
       playSound('step');
+      setSpotlightFactor(null);
       setGuidedFeedback({
         ok: true,
         message: activeGuidedDivStep.narration,
@@ -505,6 +721,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     if (userVal === activeGuidedDivStep.expectedValue) {
       const isLast = guidedDivStepIdx + 1 >= divSolution.steps.length;
       playSound(isLast ? 'complete' : 'correct');
+      setSpotlightFactor(null);
       setGuidedFeedback({
         ok: true,
         message: activeGuidedDivStep.narration,
@@ -524,6 +741,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   const handleGuidedDivShowStep = () => {
     if (!activeGuidedDivStep) return;
     playSound('step');
+    setSpotlightFactor(null);
     setGuidedFeedback({
       ok: true,
       info: true,
@@ -531,6 +749,30 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     });
     setGuidedDivStepIdx((s) => s + 1);
     setGuidedDivInput('');
+  };
+
+  const handleGuidedSelectMultiple = (factor: number, product: number) => {
+    if (!activeGuidedDivStep) return;
+    playSound('click');
+    if (activeGuidedDivStep.phase === 'divide') {
+      setGuidedDivInput(String(factor));
+      setGuidedFeedback({
+        ok: true,
+        info: true,
+        message: `Selected ${divisor} × ${factor} = ${product}. Press Check to see if ${factor} is the largest digit that fits!`,
+      });
+      guidedInputRef.current?.focus();
+    } else if (activeGuidedDivStep.phase === 'multiply') {
+      setGuidedDivInput(String(product));
+      setGuidedFeedback({
+        ok: true,
+        info: true,
+        message: `Selected ${divisor} × ${factor} = ${product}. Press Check to verify your product!`,
+      });
+      guidedInputRef.current?.focus();
+    } else {
+      setSpotlightFactor((prev) => (prev === factor ? null : factor));
+    }
   };
 
   // Sprint Check
@@ -652,11 +894,43 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     registerKeypadHandler,
   ]);
 
+  // Derived Explore state for Standard Algorithm sync
+  const exploreOnesRowRevealed = useMemo(() => {
+    if (!mulAlgoPlan.hasTensPhase) {
+      return exploreMulCells.size === mulSolution.cells.length;
+    }
+    if (mulSolution.rowParts.length === 2) {
+      return mulSolution.cells.every((c) => c.rowIdx !== 1 || exploreMulCells.has(c.index));
+    }
+    return exploreMulCells.size === mulSolution.cells.length;
+  }, [mulAlgoPlan.hasTensPhase, mulSolution, exploreMulCells]);
+
+  const exploreTensRowRevealed = useMemo(() => {
+    if (!mulAlgoPlan.hasTensPhase) return false;
+    return mulSolution.cells.every((c) => c.rowIdx !== 0 || exploreMulCells.has(c.index));
+  }, [mulAlgoPlan.hasTensPhase, mulSolution, exploreMulCells]);
+
   // Derived Demo & Guided board state
   const currentMulDemo = mulDemoSteps[Math.min(demoStep, mulDemoSteps.length - 1)];
   const demoMulRevealed = useMemo(
     () => new Set(currentMulDemo?.revealedCellIndices ?? []),
     [currentMulDemo]
+  );
+
+  const currentDemoAlgoStep = useMemo(
+    () => (isAlgoDriven && demoStep > 0 ? (mulAlgoPlan.steps[demoStep - 1] ?? null) : null),
+    [isAlgoDriven, mulAlgoPlan, demoStep]
+  );
+  const demoAlgoRevealState = useMemo(
+    () => computeAlgoRevealState(mulAlgoPlan, demoStep),
+    [mulAlgoPlan, demoStep]
+  );
+  const demoAlgoActiveRowIdx = useMemo(
+    () =>
+      demoStep >= mulAlgoPlan.steps.length
+        ? null
+        : getActiveAreaRowIdx(currentDemoAlgoStep?.phase, mulSolution.rowParts.length, mulAlgoPlan.hasTensPhase),
+    [demoStep, mulAlgoPlan.steps.length, mulAlgoPlan.hasTensPhase, currentDemoAlgoStep, mulSolution.rowParts.length]
   );
 
   const guidedMulRevealed = useMemo(() => {
@@ -665,6 +939,23 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     for (let i = 0; i < count; i++) s.add(i);
     return s;
   }, [guidedMulSolved, guidedMulStep, mulSolution.cells.length]);
+
+  const guidedAlgoRevealState = useMemo(
+    () =>
+      computeAlgoRevealState(
+        mulAlgoPlan,
+        guidedMulSolved ? mulAlgoPlan.steps.length : guidedMulAlgoStep,
+        currentGuidedAlgoStep
+      ),
+    [mulAlgoPlan, guidedMulSolved, guidedMulAlgoStep, currentGuidedAlgoStep]
+  );
+  const guidedAlgoActiveRowIdx = useMemo(
+    () =>
+      guidedMulSolved
+        ? null
+        : getActiveAreaRowIdx(currentGuidedAlgoStep?.phase, mulSolution.rowParts.length, mulAlgoPlan.hasTensPhase),
+    [guidedMulSolved, currentGuidedAlgoStep, mulSolution.rowParts.length, mulAlgoPlan.hasTensPhase]
+  );
 
   const demoDivVis = useMemo(
     () => buildDivVisibility(divSolution.steps, divSolution.boxes.length, demoStep),
@@ -682,6 +973,12 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
   const demoNarration = useMemo(() => {
     if (tab !== 'divide-1d') {
+      if (isAlgoDriven) {
+        if (demoStep === 0) {
+          return `Start with ${formatInt(mulSolution.a)} × ${mulSolution.b}. Click Next Step (or press →) to multiply the ones digit (${mulSolution.b % 10}).`;
+        }
+        return mulAlgoPlan.steps[demoStep - 1]?.narration ?? '';
+      }
       return currentMulDemo ? `${currentMulDemo.title}. ${currentMulDemo.narration}` : '';
     }
     if (demoStep === 0) {
@@ -691,26 +988,53 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       return `${divSolution.steps[divSolution.steps.length - 1].narration} Answer: ${divSolution.answerLabel}. Check: ${divSolution.checkFormula}.`;
     }
     return divSolution.steps[demoStep - 1].narration;
-  }, [tab, currentMulDemo, demoStep, dividend, divisor, divSolution]);
+  }, [tab, isAlgoDriven, demoStep, mulSolution, mulAlgoPlan, currentMulDemo, dividend, divisor, divSolution]);
 
-  const guidedPrompt = useMemo(() => {
+  const guidedStepBadge = useMemo(() => {
+    if (tab !== 'divide-1d') {
+      if (guidedMulSolved) return null;
+      return isAlgoDriven
+        ? `Step ${guidedMulAlgoStep + 1} / ${mulAlgoPlan.steps.length}`
+        : `Step ${guidedMulStep + 1} / ${mulSolution.cells.length + 1}`;
+    }
+    if (guidedDivComplete) return null;
+    return `Step ${guidedDivStepIdx + 1} / ${divSolution.steps.length}`;
+  }, [
+    tab,
+    guidedMulSolved,
+    isAlgoDriven,
+    guidedMulAlgoStep,
+    mulAlgoPlan.steps.length,
+    guidedMulStep,
+    mulSolution.cells.length,
+    guidedDivComplete,
+    guidedDivStepIdx,
+    divSolution.steps.length,
+  ]);
+
+  const guidedPromptTitle = useMemo(() => {
     if (tab !== 'divide-1d') {
       if (guidedMulSolved) {
         return `Solved! ${formatInt(mulSolution.a)} × ${formatInt(mulSolution.b)} = ${formatInt(mulSolution.product)}.`;
+      }
+      if (isAlgoDriven) {
+        return currentGuidedAlgoStep?.promptTitle ?? '';
       }
       if (guidedMulStep >= mulSolution.cells.length) {
         return `Final Step: Add all partial products (${mulSolution.cells.map((c) => formatInt(c.product)).join(' + ')}) = ?`;
       }
       const cell = mulSolution.cells[guidedMulStep];
-      return `Step ${guidedMulStep + 1} of ${mulSolution.cells.length + 1}: What is ${formatInt(cell.rowVal)} × ${formatInt(cell.colVal)}?`;
+      return `What is ${formatInt(cell.rowVal)} × ${formatInt(cell.colVal)}?`;
     }
     if (guidedDivComplete) {
       return `Solved! ${formatInt(dividend)} ÷ ${divisor} = ${divSolution.answerLabel}. Check: ${divSolution.checkFormula}.`;
     }
-    return activeGuidedDivStep ? `${activeGuidedDivStep.promptTitle} ${activeGuidedDivStep.promptTip}` : '';
+    return activeGuidedDivStep?.promptTitle ?? '';
   }, [
     tab,
     guidedMulSolved,
+    isAlgoDriven,
+    currentGuidedAlgoStep,
     guidedMulStep,
     mulSolution,
     guidedDivComplete,
@@ -720,19 +1044,50 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     activeGuidedDivStep,
   ]);
 
+  const guidedPromptTip = useMemo(() => {
+    if (tab !== 'divide-1d') {
+      if (guidedMulSolved) return null;
+      if (isAlgoDriven) return currentGuidedAlgoStep?.promptTip ?? null;
+      if (guidedMulStep >= mulSolution.cells.length) {
+        return 'Line up every partial product by place value and add carefully.';
+      }
+      const cell = mulSolution.cells[guidedMulStep];
+      return `Multiply the basic fact first, then keep all place-value zeros for ${formatInt(cell.rowVal)} × ${formatInt(cell.colVal)}.`;
+    }
+    if (guidedDivComplete) return null;
+    return activeGuidedDivStep?.promptTip ?? null;
+  }, [
+    tab,
+    guidedMulSolved,
+    isAlgoDriven,
+    currentGuidedAlgoStep,
+    guidedMulStep,
+    mulSolution,
+    guidedDivComplete,
+    activeGuidedDivStep,
+  ]);
+
+  const guidedPromptSpeech = useMemo(
+    () => (guidedPromptTip ? `${guidedPromptTitle} ${guidedPromptTip}` : guidedPromptTitle),
+    [guidedPromptTitle, guidedPromptTip]
+  );
+
   const exploreSummary = useMemo(() => {
     if (tab === 'divide-1d') {
       return `Explore ${formatInt(dividend)} ÷ ${divisor} = ${divSolution.answerLabel}. Click any quotient, product, carry, or remainder cell to show or hide it.`;
     }
-    return `Explore ${formatInt(mulSolution.a)} × ${formatInt(mulSolution.b)} = ${formatInt(mulSolution.product)}. Click any area box to show or hide its partial product.`;
-  }, [tab, dividend, divisor, divSolution.answerLabel, mulSolution]);
+    if (view === 'standard') {
+      return `Standard algorithm for ${formatInt(mulSolution.a)} × ${mulSolution.b} = ${formatInt(mulSolution.product)}. Use Reveal All or Hide All, or switch to Side-by-Side or Area Model.`;
+    }
+    return `Explore ${formatInt(mulSolution.a)} × ${mulSolution.b} = ${formatInt(mulSolution.product)}. Click any area box to show or hide its partial product.`;
+  }, [tab, view, dividend, divisor, divSolution.answerLabel, mulSolution]);
 
   const activeSpeechText = useMemo(() => {
     if (mode === 'sprint') return sprintFeedback?.message ?? sprintProblem.prompt;
     if (mode === 'demo') return demoNarration;
-    if (mode === 'guided') return guidedFeedback?.message ?? guidedPrompt;
+    if (mode === 'guided') return guidedFeedback?.message ?? guidedPromptSpeech;
     return exploreSummary;
-  }, [mode, sprintFeedback, sprintProblem.prompt, demoNarration, guidedFeedback, guidedPrompt, exploreSummary]);
+  }, [mode, sprintFeedback, sprintProblem.prompt, demoNarration, guidedFeedback, guidedPromptSpeech, exploreSummary]);
 
   useEffect(() => {
     setActiveSpeechText(activeSpeechText);
@@ -812,11 +1167,13 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     setDemoStep(0);
     setAutoPlay(false);
     setGuidedMulStep(0);
+    setGuidedMulAlgoStep(0);
     setGuidedMulInput('');
     setGuidedMulSolved(false);
     setGuidedDivStepIdx(0);
     setGuidedDivInput('');
     setGuidedFeedback(null);
+    setSpotlightFactor(null);
     if (modeRef.current === 'sprint') {
       nextSprintProblemRef.current(nextTab);
     }
@@ -858,7 +1215,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
+        <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide">
           <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" />
           Grade 4 · Unit 6 · 4.NBT.B.5–6
         </span>
@@ -880,25 +1237,25 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-6">
         <div className="mb-1 flex flex-wrap items-start gap-2">
           <QuickTipCard
-            title="Multi-Digit Area Models & Box Division"
+            title="Multi-Digit Area Models, Standard Algorithm & Box Division"
             steps={[
               {
-                label: 'Break Apart by Place Value',
-                detail: 'Split multi-digit numbers into thousands, hundreds, tens, and ones so every area box is a basic fact plus place-value zeros.',
+                label: 'Break Apart or Multiply by Place',
+                detail: 'Split multi-digit factors into area boxes or multiply right-to-left in the standard algorithm, carrying tens above.',
                 roleClass: 'role-slate',
               },
               {
-                label: 'Add Partial Products',
-                detail: 'Sum every box inside the area model to get the total product without losing place-value zeros.',
+                label: 'Sum Partial Products',
+                detail: 'Add every partial product (remembering the 0 placeholder when multiplying by tens) without losing place-value zeros.',
                 roleClass: 'role-emerald',
               },
               {
                 label: 'Box Division Left-to-Right',
-                detail: 'Divide, multiply, subtract, and carry any leftover up to the next place. Check with quotient × divisor + remainder = dividend.',
+                detail: 'Divide, multiply, subtract, verify remainder < divisor, and carry leftovers up to the next place.',
                 roleClass: 'role-indigo',
               },
             ]}
-            commonMistake="Watch out for dropped place-value zeros (like writing 300 × 4 = 120 instead of 1,200) and skipping 0 in the quotient when a working value is smaller than the divisor!"
+            commonMistake="Watch out for dropped place-value zeros (like writing 300 × 4 = 120 instead of 1,200), forgetting the 0 placeholder in Row 2, and skipping 0 in the quotient when a working value is smaller than the divisor!"
           />
           <StoryContextCard className="mb-3" problem={buildWordProblem(storySpec)} />
         </div>
@@ -955,7 +1312,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                         playSound('click');
                         applyMultiply1d(p.a, p.b);
                       }}
-                      className={`tabular-nums min-h-[40px] rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-bold transition ${
                         active
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-300'
@@ -976,7 +1333,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                         playSound('click');
                         applyMultiply2d(p.a, p.b);
                       }}
-                      className={`tabular-nums min-h-[40px] rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-bold transition ${
                         active
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-300'
@@ -997,7 +1354,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                         playSound('click');
                         applyDivide1d(p.dividend, p.divisor);
                       }}
-                      className={`tabular-nums min-h-[40px] rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-bold transition ${
                         active
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-300'
@@ -1103,26 +1460,73 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 </button>
               </div>
 
-              {mode === 'explore' && (
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                {tab !== 'divide-1d' && (
+                  <div
+                    role="group"
+                    aria-label="Multiplication view mode"
+                    className="flex rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-bold"
+                  >
+                    {(
+                      [
+                        { id: 'both', label: 'Side-by-Side' },
+                        { id: 'area', label: 'Area Model' },
+                        { id: 'standard', label: 'Standard' },
+                      ] as Array<{ id: ViewMode; label: string }>
+                    ).map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        aria-pressed={view === v.id}
+                        onClick={() => handleViewChange(v.id)}
+                        className={`min-h-[44px] rounded-lg px-2.5 py-1 transition ${
+                          view === v.id
+                            ? 'bg-white text-[var(--ink)] shadow-xs'
+                            : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {mode === 'guided' && tab === 'divide-1d' && (
                   <button
                     type="button"
-                    onClick={() => setAllExploreVisible(true)}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900"
+                    aria-pressed={showMultiples}
+                    onClick={() => setShowMultiples((v) => !v)}
+                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                      showMultiples
+                        ? 'border-amber-400 bg-amber-100 text-amber-950'
+                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                    }`}
                   >
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    Reveal All
+                    Easy Multiples
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setAllExploreVisible(false)}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink-muted)]"
-                  >
-                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    Hide All
-                  </button>
-                </div>
-              )}
+                )}
+
+                {mode === 'explore' && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAllExploreVisible(true)}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      Reveal All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAllExploreVisible(false)}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink-muted)]"
+                    >
+                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      Hide All
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {inputErr && (
@@ -1141,23 +1545,37 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
               <SpeakButton text={exploreSummary} />
             </div>
 
-            <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
-              {tab === 'divide-1d' ? (
+            {tab === 'divide-1d' ? (
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
                 <G4BoxDivisionBoard
                   solution={divSolution}
                   visibility={exploreDivVis}
                   onToggleCell={toggleExploreDivCell}
                   showAnswerSummary={exploreDivVis.every((v) => v.showQuotient && v.showRemainder)}
                 />
-              ) : (
-                <G4AreaModelBoard
-                  solution={mulSolution}
-                  revealedCells={exploreMulCells}
-                  revealTotal={exploreMulCells.size === mulSolution.cells.length}
-                  onToggleCell={toggleExploreMulCell}
-                />
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
+                {(view === 'both' || view === 'area') && (
+                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                    <G4AreaModelBoard
+                      solution={mulSolution}
+                      revealedCells={exploreMulCells}
+                      revealTotal={exploreMulCells.size === mulSolution.cells.length}
+                      onToggleCell={toggleExploreMulCell}
+                    />
+                  </div>
+                )}
+                {(view === 'both' || view === 'standard') && (
+                  <G4StandardAlgoCard
+                    plan={mulAlgoPlan}
+                    revealOnesRow={exploreOnesRowRevealed}
+                    revealTensRow={exploreTensRowRevealed}
+                    revealSum={exploreMulCells.size === mulSolution.cells.length}
+                  />
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -1171,8 +1589,10 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   disabled={demoStep === 0}
                   onClick={() => {
                     setAutoPlay(false);
-                    playSound('click');
-                    setDemoStep((s) => Math.max(0, s - 1));
+                    if (demoStep > 0) {
+                      playSound('click');
+                      setDemoStep(demoStep - 1);
+                    }
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
@@ -1184,11 +1604,11 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   disabled={demoStep >= demoMaxStep}
                   onClick={() => {
                     setAutoPlay(false);
-                    setDemoStep((s) => {
-                      const next = Math.min(demoMaxStep, s + 1);
+                    if (demoStep < demoMaxStep) {
+                      const next = Math.min(demoMaxStep, demoStep + 1);
+                      setDemoStep(next);
                       playSound(next === demoMaxStep ? 'complete' : 'step');
-                      return next;
-                    });
+                    }
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-600 px-3.5 text-xs font-extrabold text-white hover:bg-indigo-700 disabled:opacity-40"
                 >
@@ -1197,6 +1617,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     if (demoStep >= demoMaxStep) setDemoStep(0);
                     setAutoPlay((p) => !p);
@@ -1229,13 +1650,14 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
+                <div className="flex items-center rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
                   {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
                     <button
                       key={s}
                       type="button"
+                      aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[36px] rounded-lg px-2 py-1 capitalize ${
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
                         speed === s ? 'bg-indigo-600 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1248,9 +1670,11 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                     ? demoStep === 0
                       ? 'Ready'
                       : `Step ${demoStep} / ${divSolution.steps.length}`
-                    : `Step ${currentMulDemo.stepNumber} / ${mulDemoSteps.length}`}
+                    : isAlgoDriven
+                      ? `Step ${demoStep} / ${mulAlgoPlan.steps.length}`
+                      : `Step ${currentMulDemo.stepNumber} / ${mulDemoSteps.length}`}
                 </span>
-                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-xs font-semibold text-[var(--ink-soft)] md:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1261,8 +1685,8 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
               <SpeakButton text={demoNarration} />
             </div>
 
-            <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
-              {tab === 'divide-1d' ? (
+            {tab === 'divide-1d' ? (
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
                 <G4BoxDivisionBoard
                   solution={divSolution}
                   visibility={demoDivVis}
@@ -1270,81 +1694,211 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   activePhase={demoDivActiveStep?.phase ?? null}
                   showAnswerSummary={demoStep >= divSolution.steps.length}
                 />
-              ) : (
+              </div>
+            ) : isAlgoDriven ? (
+              <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
+                {view === 'both' && (
+                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                    <G4AreaModelBoard
+                      solution={mulSolution}
+                      revealedCells={demoAlgoRevealState.revealedAreaCells}
+                      revealTotal={demoStep >= mulAlgoPlan.steps.length}
+                      activeRowIdx={demoAlgoActiveRowIdx}
+                      activeCellIndex={demoStep >= mulAlgoPlan.steps.length ? null : (currentDemoAlgoStep?.areaCellIdx ?? null)}
+                    />
+                  </div>
+                )}
+                <G4StandardAlgoCard
+                  plan={mulAlgoPlan}
+                  revealedOnesCols={demoAlgoRevealState.revealedOnesCols}
+                  revealedOnesCarries={demoAlgoRevealState.revealedOnesCarries}
+                  revealedTensCols={demoAlgoRevealState.revealedTensCols}
+                  revealedTensCarries={demoAlgoRevealState.revealedTensCarries}
+                  revealedSumCols={demoAlgoRevealState.revealedSumCols}
+                  revealedAddCarries={demoAlgoRevealState.revealedAddCarries}
+                  revealOnesRow={false}
+                  revealTensRow={false}
+                  revealSum={demoStep >= mulAlgoPlan.steps.length}
+                  crossOutOnesCarries={demoAlgoRevealState.crossOutOnesCarries}
+                  activePhase={currentDemoAlgoStep?.phase ?? null}
+                  activeCols={getActiveCols(currentDemoAlgoStep)}
+                  activeCarryCol={getActiveCarryCol(currentDemoAlgoStep)}
+                  activeFactorACol={currentDemoAlgoStep?.aCol ?? null}
+                  activeFactorBCol={currentDemoAlgoStep?.bCol ?? null}
+                />
+              </div>
+            ) : (
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
                 <G4AreaModelBoard
                   solution={mulSolution}
                   revealedCells={demoMulRevealed}
                   revealTotal={Boolean(currentMulDemo?.showTotal)}
                   activeCellIndex={currentMulDemo?.activeCellIndex ?? null}
                 />
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
 
         {/* ==================== GUIDED MODE ==================== */}
         {mode === 'guided' && (
-          <div className="space-y-4">
-            <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+          <div className={tab === 'divide-1d' && showMultiples ? 'grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_228px]' : 'space-y-4'}>
+            <div className="min-w-0 space-y-4">
               {tab === 'divide-1d' ? (
-                <G4BoxDivisionBoard
-                  solution={divSolution}
-                  visibility={guidedDivVis}
-                  activeBoxIndex={activeGuidedDivStep?.boxIndex ?? null}
-                  activePhase={activeGuidedDivStep?.phase ?? null}
-                  showAnswerSummary={guidedDivComplete}
-                />
-              ) : (
-                <G4AreaModelBoard
-                  solution={mulSolution}
-                  revealedCells={guidedMulRevealed}
-                  revealTotal={guidedMulSolved}
-                  activeCellIndex={
-                    !guidedMulSolved && guidedMulStep < mulSolution.cells.length
-                      ? guidedMulStep
-                      : null
-                  }
-                />
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 sm:p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
-                  <span className="tabular-nums">{guidedPrompt}</span>
-                  <SpeakButton text={guidedPrompt} />
+                <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                  <G4BoxDivisionBoard
+                    solution={divSolution}
+                    visibility={guidedDivVis}
+                    activeBoxIndex={activeGuidedDivStep?.boxIndex ?? null}
+                    activePhase={activeGuidedDivStep?.phase ?? null}
+                    showAnswerSummary={guidedDivComplete}
+                  />
                 </div>
+              ) : isAlgoDriven ? (
+                <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
+                  {view === 'both' && (
+                    <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                      <G4AreaModelBoard
+                        solution={mulSolution}
+                        revealedCells={guidedAlgoRevealState.revealedAreaCells}
+                        revealTotal={guidedMulSolved}
+                        activeRowIdx={guidedAlgoActiveRowIdx}
+                        activeCellIndex={guidedMulSolved ? null : (currentGuidedAlgoStep?.areaCellIdx ?? null)}
+                      />
+                    </div>
+                  )}
+                  <G4StandardAlgoCard
+                    plan={mulAlgoPlan}
+                    revealedOnesCols={guidedAlgoRevealState.revealedOnesCols}
+                    revealedOnesCarries={guidedAlgoRevealState.revealedOnesCarries}
+                    revealedTensCols={guidedAlgoRevealState.revealedTensCols}
+                    revealedTensCarries={guidedAlgoRevealState.revealedTensCarries}
+                    revealedSumCols={guidedAlgoRevealState.revealedSumCols}
+                    revealedAddCarries={guidedAlgoRevealState.revealedAddCarries}
+                    revealOnesRow={false}
+                    revealTensRow={false}
+                    revealSum={guidedMulSolved}
+                    crossOutOnesCarries={guidedAlgoRevealState.crossOutOnesCarries}
+                    activePhase={currentGuidedAlgoStep?.phase ?? null}
+                    activeCols={getActiveCols(currentGuidedAlgoStep)}
+                    activeCarryCol={getActiveCarryCol(currentGuidedAlgoStep)}
+                    activeFactorACol={currentGuidedAlgoStep?.aCol ?? null}
+                    activeFactorBCol={currentGuidedAlgoStep?.bCol ?? null}
+                  />
+                </div>
+              ) : (
+                <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                  <G4AreaModelBoard
+                    solution={mulSolution}
+                    revealedCells={guidedMulRevealed}
+                    revealTotal={guidedMulSolved}
+                    activeCellIndex={
+                      !guidedMulSolved && guidedMulStep < mulSolution.cells.length
+                        ? guidedMulStep
+                        : null
+                    }
+                  />
+                </div>
+              )}
 
-                <div className="flex flex-wrap shrink-0 items-center gap-2">
-                  {tab !== 'divide-1d' ? (
-                    !guidedMulSolved ? (
-                      <>
-                        <input
-                          ref={guidedInputRef}
-                          type="text"
-                          inputMode="numeric"
-                          value={guidedMulInput}
-                          onChange={(e) => setGuidedMulInput(e.target.value.replace(/[^\d]/g, ''))}
-                          onKeyDown={(e) => e.key === 'Enter' && handleGuidedMulCheck()}
-                          aria-label="Enter partial product or total"
-                          placeholder="?"
-                          className="tabular-nums h-11 w-28 rounded-xl border-2 border-indigo-500 bg-white text-center text-lg font-black"
-                        />
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 sm:p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                      {guidedStepBadge && (
+                        <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-0.5 text-xs font-extrabold text-[var(--ink-soft)]">
+                          {guidedStepBadge}
+                        </span>
+                      )}
+                      <span className="tabular-nums">{guidedPromptTitle}</span>
+                      <SpeakButton text={guidedPromptSpeech} />
+                    </div>
+                    {guidedPromptTip && (
+                      <p className="text-xs font-semibold text-[var(--ink-soft)]">
+                        {guidedPromptTip}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap shrink-0 items-center gap-2">
+                    {tab !== 'divide-1d' ? (
+                      !guidedMulSolved ? (
+                        <>
+                          <input
+                            ref={guidedInputRef}
+                            type="text"
+                            inputMode="numeric"
+                            value={guidedMulInput}
+                            onChange={(e) => setGuidedMulInput(e.target.value.replace(/[^\d]/g, ''))}
+                            onKeyDown={(e) => e.key === 'Enter' && handleGuidedMulCheck()}
+                            aria-label={guidedPromptTitle || 'Enter multiplication step answer'}
+                            placeholder="?"
+                            className="tabular-nums h-11 w-28 rounded-xl border-2 border-indigo-500 bg-white text-center text-lg font-black"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleGuidedMulCheck}
+                            className="min-h-[44px] rounded-xl bg-indigo-600 px-4 text-sm font-extrabold text-white hover:bg-indigo-700"
+                          >
+                            Check
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleGuidedMulShowStep}
+                            className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
+                          >
+                            Show Step
+                          </button>
+                        </>
+                      ) : (
                         <button
                           type="button"
-                          onClick={handleGuidedMulCheck}
-                          className="min-h-[44px] rounded-xl bg-indigo-600 px-4 text-sm font-extrabold text-white hover:bg-indigo-700"
+                          onClick={handleRandomProblem}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-sm font-extrabold text-white"
                         >
-                          Check
+                          <Dices className="h-4 w-4" aria-hidden="true" />
+                          Next Problem
                         </button>
+                      )
+                    ) : !guidedDivComplete && activeGuidedDivStep ? (
+                      activeGuidedDivStep.phase === 'bringUp' ? (
                         <button
                           type="button"
-                          onClick={handleGuidedMulShowStep}
-                          className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
+                          onClick={handleGuidedDivCheck}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-extrabold text-white hover:bg-indigo-700"
                         >
-                          Show Step
+                          <CornerUpRight className="h-4 w-4" aria-hidden="true" />
+                          Carry Up
                         </button>
-                      </>
+                      ) : (
+                        <>
+                          <input
+                            ref={guidedInputRef}
+                            type="text"
+                            inputMode="numeric"
+                            value={guidedDivInput}
+                            onChange={(e) => setGuidedDivInput(e.target.value.replace(/[^\d]/g, ''))}
+                            onKeyDown={(e) => e.key === 'Enter' && handleGuidedDivCheck()}
+                            aria-label="Enter division step value"
+                            placeholder="?"
+                            className="tabular-nums h-11 w-24 rounded-xl border-2 border-indigo-500 bg-white text-center text-lg font-black"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleGuidedDivCheck}
+                            className="min-h-[44px] rounded-xl bg-indigo-600 px-4 text-sm font-extrabold text-white hover:bg-indigo-700"
+                          >
+                            Check
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleGuidedDivShowStep}
+                            className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
+                          >
+                            Show Step
+                          </button>
+                        </>
+                      )
                     ) : (
                       <button
                         type="button"
@@ -1354,81 +1908,45 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                         <Dices className="h-4 w-4" aria-hidden="true" />
                         Next Problem
                       </button>
-                    )
-                  ) : !guidedDivComplete && activeGuidedDivStep ? (
-                    activeGuidedDivStep.phase === 'bringUp' ? (
-                      <button
-                        type="button"
-                        onClick={handleGuidedDivCheck}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-extrabold text-white hover:bg-indigo-700"
-                      >
-                        <CornerUpRight className="h-4 w-4" aria-hidden="true" />
-                        Carry Up
-                      </button>
-                    ) : (
-                      <>
-                        <input
-                          ref={guidedInputRef}
-                          type="text"
-                          inputMode="numeric"
-                          value={guidedDivInput}
-                          onChange={(e) => setGuidedDivInput(e.target.value.replace(/[^\d]/g, ''))}
-                          onKeyDown={(e) => e.key === 'Enter' && handleGuidedDivCheck()}
-                          aria-label="Enter division step value"
-                          placeholder="?"
-                          className="tabular-nums h-11 w-24 rounded-xl border-2 border-indigo-500 bg-white text-center text-lg font-black"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleGuidedDivCheck}
-                          className="min-h-[44px] rounded-xl bg-indigo-600 px-4 text-sm font-extrabold text-white hover:bg-indigo-700"
-                        >
-                          Check
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleGuidedDivShowStep}
-                          className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-50"
-                        >
-                          Show Step
-                        </button>
-                      </>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleRandomProblem}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-sm font-extrabold text-white"
-                    >
-                      <Dices className="h-4 w-4" aria-hidden="true" />
-                      Next Problem
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {guidedFeedback && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold sm:text-sm ${
-                    guidedFeedback.info
-                      ? 'role-indigo'
-                      : guidedFeedback.ok
-                        ? 'role-emerald'
-                        : 'role-rose'
-                  }`}
-                >
-                  <span>
-                    {guidedFeedback.ok && !guidedFeedback.info && (
-                      <CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />
                     )}
-                    {guidedFeedback.message}
-                  </span>
-                  <SpeakButton text={guidedFeedback.message} />
+                  </div>
                 </div>
-              )}
+
+                {guidedFeedback && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold sm:text-sm ${
+                      guidedFeedback.info
+                        ? 'role-indigo'
+                        : guidedFeedback.ok
+                          ? 'role-emerald'
+                          : 'role-rose'
+                    }`}
+                  >
+                    <span>
+                      {guidedFeedback.ok && !guidedFeedback.info && (
+                        <CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />
+                      )}
+                      {guidedFeedback.message}
+                    </span>
+                    <SpeakButton text={guidedFeedback.message} />
+                  </div>
+                )}
+              </div>
             </div>
+
+            {tab === 'divide-1d' && showMultiples && (
+              <MultiplesHelper
+                divisor={divisor}
+                mode="guided"
+                activePhase={activeGuidedDivStep?.phase ?? null}
+                workingValue={activeGuidedDivStep?.workingValue ?? null}
+                spotlightFactor={spotlightFactor}
+                onSelectRow={handleGuidedSelectMultiple}
+                onHide={() => setShowMultiples(false)}
+              />
+            )}
           </div>
         )}
 
@@ -1446,7 +1964,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
             <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="role-indigo rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
+                <span className="role-indigo rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide">
                   {sprintProblem.kind === 'multiply-1d'
                     ? 'Multi-Digit × 1-Digit'
                     : sprintProblem.kind === 'multiply-2d'
@@ -1463,7 +1981,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
               {sprintProblem.kind === 'divide-1d' ? (
                 <div className="mb-4 flex flex-wrap items-end gap-2.5">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                    <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                       Quotient (Q)
                     </span>
                     <input
@@ -1489,7 +2007,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   <span className="pb-2.5 text-lg font-black text-indigo-800">R</span>
 
                   <label className="flex flex-col gap-1">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
+                    <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                       Remainder (0 if exact)
                     </span>
                     <input

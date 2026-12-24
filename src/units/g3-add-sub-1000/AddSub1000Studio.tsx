@@ -179,7 +179,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
 
   // Explore toggles
   const [exploreShowRegrouping, setExploreShowRegrouping] = useState<boolean>(true);
-  const [exploreRevealAnswer, setExploreRevealAnswer] = useState<boolean>(true);
+  const [exploreRevealedPlaces, setExploreRevealedPlaces] = useState<Set<PlaceKey>>(
+    () => new Set<PlaceKey>(['th', 'h', 't', 'o'])
+  );
 
   // Demo state
   const [demoStepIdx, setDemoStepIdx] = useState<number>(0);
@@ -212,6 +214,17 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   const subSolution = useMemo(() => solveSubtractWithin1000(subA, subB), [subA, subB]);
 
   const activeVerticalSol = tab === 'addition' ? addSolution : subSolution;
+
+  const exploreAllResultPlaces = useMemo(
+    () => activeVerticalSol.columns.filter((c) => !c.resultBlank).map((c) => c.place),
+    [activeVerticalSol]
+  );
+  const exploreRevealAnswer = useMemo(
+    () =>
+      exploreAllResultPlaces.length > 0 &&
+      exploreAllResultPlaces.every((p) => exploreRevealedPlaces.has(p)),
+    [exploreAllResultPlaces, exploreRevealedPlaces]
+  );
 
   const totalDemoSteps = useMemo(() => {
     if (tab === 'rounding') return roundDemoSteps.length;
@@ -252,6 +265,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       setAddDraftA(String(nextA));
       setAddDraftB(String(nextB));
       setAddErr(null);
+      setExploreRevealedPlaces(new Set<PlaceKey>(['th', 'h', 't', 'o']));
       setDemoStepIdx(0);
       setDemoPlaying(false);
       setGuidedStepIdx(0);
@@ -276,6 +290,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       setSubDraftA(String(nextA));
       setSubDraftB(String(nextB));
       setSubErr(null);
+      setExploreRevealedPlaces(new Set<PlaceKey>(['th', 'h', 't', 'o']));
       setDemoStepIdx(0);
       setDemoPlaying(false);
       setGuidedStepIdx(0);
@@ -390,13 +405,51 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     return subSolution.steps[idx]?.topSnapshotAfter;
   }, [tab, guidedStepIdx, subSolution.steps]);
 
+  const demoCrossedIntermediates = useMemo(() => {
+    if (tab !== 'subtraction' || demoStepIdx === 0) return undefined;
+    const idx = Math.min(demoStepIdx - 1, subSolution.steps.length - 1);
+    return subSolution.steps[idx]?.crossedIntermediate;
+  }, [tab, demoStepIdx, subSolution.steps]);
+
+  const guidedCrossedIntermediates = useMemo(() => {
+    if (tab !== 'subtraction' || guidedStepIdx === 0) return undefined;
+    const idx = Math.min(guidedStepIdx - 1, subSolution.steps.length - 1);
+    return subSolution.steps[idx]?.crossedIntermediate;
+  }, [tab, guidedStepIdx, subSolution.steps]);
+
   const activeDemoVerticalStep =
     tab !== 'rounding' && demoStepIdx > 0 ? activeVerticalSol.steps[demoStepIdx - 1] ?? null : null;
 
   const activeGuidedVerticalStep =
     tab !== 'rounding' && !guidedDone ? activeVerticalSol.steps[guidedStepIdx] ?? null : null;
 
-  // Demo Auto-play & keyboard arrows
+  const demoActiveRegroupPlace: PlaceKey | null = useMemo(() => {
+    if (!activeDemoVerticalStep) return null;
+    if (activeDemoVerticalStep.op === 'add' && activeDemoVerticalStep.carryOut > 0) {
+      return activeDemoVerticalStep.carryIntoPlace;
+    }
+    if (activeDemoVerticalStep.op === 'sub' && activeDemoVerticalStep.stepType === 'borrow') {
+      return activeDemoVerticalStep.place;
+    }
+    return null;
+  }, [activeDemoVerticalStep]);
+
+  const guidedActiveRegroupPlace: PlaceKey | null = useMemo(() => {
+    if (!activeGuidedVerticalStep) return null;
+    if (activeGuidedVerticalStep.op === 'add' && activeGuidedVerticalStep.carryIn > 0) {
+      return activeGuidedVerticalStep.place;
+    }
+    if (
+      activeGuidedVerticalStep.op === 'sub' &&
+      activeGuidedVerticalStep.stepType === 'subtract' &&
+      activeGuidedVerticalStep.effectiveTop !== activeGuidedVerticalStep.digitA
+    ) {
+      return activeGuidedVerticalStep.place;
+    }
+    return null;
+  }, [activeGuidedVerticalStep]);
+
+  // Demo Auto-play & keyboard arrows (StrictMode-safe: playSound outside state updater)
   useEffect(() => {
     if (mode !== 'demo' || !demoPlaying) return;
     if (demoStepIdx >= maxDemoIdx) {
@@ -404,11 +457,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       return;
     }
     const t = window.setTimeout(() => {
-      setDemoStepIdx((p) => {
-        const next = Math.min(maxDemoIdx, p + 1);
-        playSound(next === maxDemoIdx ? 'complete' : 'step');
-        return next;
-      });
+      const next = Math.min(maxDemoIdx, demoStepIdx + 1);
+      playSound(next === maxDemoIdx ? 'complete' : 'step');
+      setDemoStepIdx(next);
     }, SPEED_MS[demoSpeed]);
     return () => window.clearTimeout(t);
   }, [mode, demoPlaying, demoStepIdx, maxDemoIdx, demoSpeed, playSound]);
@@ -420,16 +471,24 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.min(maxDemoIdx, p + 1));
+        const next = Math.min(maxDemoIdx, demoStepIdx + 1);
+        if (next !== demoStepIdx) {
+          playSound(next === maxDemoIdx ? 'complete' : 'step');
+          setDemoStepIdx(next);
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.max(0, p - 1));
+        const prev = Math.max(0, demoStepIdx - 1);
+        if (prev !== demoStepIdx) {
+          playSound('click');
+          setDemoStepIdx(prev);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, maxDemoIdx]);
+  }, [mode, demoStepIdx, maxDemoIdx, playSound]);
 
   // Guided check & show step handlers
   const handleGuidedCheck = useCallback(() => {
@@ -751,7 +810,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                       playSound('click');
                       applyRounding(p.value, p.nearest);
                     }}
-                    className={`min-h-[36px] rounded-full border px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
+                    className={`min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-extrabold tabular-nums transition ${
                       active
                         ? 'border-amber-700 bg-amber-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -774,7 +833,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                       playSound('click');
                       applyRounding(roundN, target);
                     }}
-                    className={`min-h-[34px] rounded-lg px-2.5 py-1 tabular-nums transition ${
+                    className={`min-h-[44px] rounded-lg px-3 py-1.5 tabular-nums transition ${
                       roundNearest === target
                         ? 'bg-amber-700 text-white'
                         : 'text-[var(--ink-muted)] hover:bg-amber-50'
@@ -791,12 +850,12 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 aria-label="Number to round (1 to 999)"
                 onChange={(e) => setRoundDraft(e.target.value.replace(/[^\d]/g, ''))}
                 onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomRound()}
-                className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                className="tabular-nums min-h-[44px] w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
               />
               <button
                 type="button"
                 onClick={handleLoadCustomRound}
-                className="min-h-[36px] rounded-xl bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800"
+                className="min-h-[44px] rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800"
               >
                 Load
               </button>
@@ -814,7 +873,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     applyRounding(roundN - 10, roundNearest);
                   }}
                   disabled={roundN <= 1}
-                  className="min-h-[34px] rounded-lg border border-[var(--border-warm)] bg-white px-2 text-xs font-black tabular-nums hover:bg-amber-50 disabled:opacity-40"
+                  className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-white px-2 text-xs font-black tabular-nums hover:bg-amber-50 disabled:opacity-40"
                 >
                   −10
                 </button>
@@ -826,9 +885,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     applyRounding(roundN - 1, roundNearest);
                   }}
                   disabled={roundN <= 1}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-4 w-4" />
                 </button>
                 <input
                   type="range"
@@ -847,9 +906,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     applyRounding(roundN + 1, roundNearest);
                   }}
                   disabled={roundN >= 999}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
@@ -858,7 +917,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     applyRounding(roundN + 10, roundNearest);
                   }}
                   disabled={roundN >= 999}
-                  className="min-h-[34px] rounded-lg border border-[var(--border-warm)] bg-white px-2 text-xs font-black tabular-nums hover:bg-amber-50 disabled:opacity-40"
+                  className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-white px-2 text-xs font-black tabular-nums hover:bg-amber-50 disabled:opacity-40"
                 >
                   +10
                 </button>
@@ -901,7 +960,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     if (isAdd) applyAddition(p.a, p.b);
                     else applySubtraction(p.a, p.b);
                   }}
-                  className={`min-h-[36px] rounded-full border px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
+                  className={`min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-extrabold tabular-nums transition ${
                     active
                       ? 'border-amber-700 bg-amber-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -928,7 +987,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 else setSubDraftA(clean);
               }}
               onKeyDown={(e) => e.key === 'Enter' && (isAdd ? handleLoadCustomAdd() : handleLoadCustomSub())}
-              className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+              className="tabular-nums min-h-[44px] w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
             />
             <span className="text-base font-black text-amber-800">{isAdd ? '+' : '−'}</span>
             <input
@@ -942,12 +1001,12 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 else setSubDraftB(clean);
               }}
               onKeyDown={(e) => e.key === 'Enter' && (isAdd ? handleLoadCustomAdd() : handleLoadCustomSub())}
-              className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+              className="tabular-nums min-h-[44px] w-20 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
             />
             <button
               type="button"
               onClick={isAdd ? handleLoadCustomAdd : handleLoadCustomSub}
-              className="min-h-[36px] rounded-xl bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800"
+              className="min-h-[44px] rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800"
             >
               Load
             </button>
@@ -959,7 +1018,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 if (p.kind === 'add') applyAddition(p.a, p.b);
                 else if (p.kind === 'sub') applySubtraction(p.a, p.b);
               }}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink)] hover:bg-amber-50"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-amber-50"
             >
               <Dices className="h-3.5 w-3.5 text-amber-700" />
               Random
@@ -1113,7 +1172,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                       playSound('click');
                       setExploreShowRegrouping((v) => !v);
                     }}
-                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
                       exploreShowRegrouping
                         ? 'border-indigo-400 bg-indigo-100 text-indigo-950'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1126,16 +1185,23 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     aria-pressed={exploreRevealAnswer}
                     onClick={() => {
                       playSound('click');
-                      setExploreRevealAnswer((v) => !v);
+                      if (exploreRevealAnswer) {
+                        setExploreRevealedPlaces(new Set());
+                      } else {
+                        setExploreRevealedPlaces(new Set(exploreAllResultPlaces));
+                      }
                     }}
-                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
                       exploreRevealAnswer
                         ? 'border-emerald-400 bg-emerald-100 text-emerald-950'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
                     }`}
                   >
-                    {exploreRevealAnswer ? 'Answer Shown' : 'Reveal Answer'}
+                    {exploreRevealAnswer ? 'Hide All' : 'Reveal All'}
                   </button>
+                  <span className="text-xs font-semibold text-[var(--ink-soft)]">
+                    Tap any answer box to reveal or hide its digit
+                  </span>
                 </div>
 
                 <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -1143,10 +1209,21 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     <PlaceValueVerticalBoard
                       solution={activeVerticalSol}
                       showRegrouping={exploreShowRegrouping}
+                      revealedPlaces={exploreRevealedPlaces}
                       revealedCarries={exploreShowRegrouping ? exploreCarries : new Set()}
                       revealedBorrows={exploreShowRegrouping ? exploreBorrows : new Set()}
                       revealAllResult={exploreRevealAnswer}
                       defaultShowBase10={true}
+                      interactive={true}
+                      onTogglePlace={(place) => {
+                        playSound('click');
+                        setExploreRevealedPlaces((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(place)) next.delete(place);
+                          else next.add(place);
+                          return next;
+                        });
+                      }}
                     />
                   </div>
 
@@ -1192,7 +1269,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     setDemoPlaying(false);
                     setDemoStepIdx((p) => Math.max(0, p - 1));
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Prev Step
@@ -1201,23 +1278,25 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   type="button"
                   disabled={demoStepIdx >= maxDemoIdx}
                   onClick={() => {
-                    playSound('step');
+                    const next = Math.min(maxDemoIdx, demoStepIdx + 1);
+                    playSound(next === maxDemoIdx ? 'complete' : 'step');
                     setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.min(maxDemoIdx, p + 1));
+                    setDemoStepIdx(next);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
+                  aria-pressed={demoPlaying}
                   onClick={() => {
                     playSound('click');
                     if (demoStepIdx >= maxDemoIdx) setDemoStepIdx(0);
                     setDemoPlaying((p) => !p);
                   }}
-                  className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                  className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-extrabold ${
                     demoPlaying
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800'
@@ -1233,14 +1312,14 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     setDemoPlaying(false);
                     setDemoStepIdx(0);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-bold text-[var(--ink-muted)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
                   {(['slow', 'normal', 'fast'] as const).map((s) => (
                     <button
@@ -1248,7 +1327,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                       type="button"
                       aria-pressed={demoSpeed === s}
                       onClick={() => setDemoSpeed(s)}
-                      className={`rounded-lg px-2 py-1 capitalize ${
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
                         demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1258,6 +1337,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
                   {tab === 'rounding' ? `Step ${demoStepIdx + 1} / ${totalDemoSteps}` : `Step ${demoStepIdx} / ${maxDemoIdx}`}
+                </span>
+                <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] sm:inline-flex">
+                  Keys: ← →
                 </span>
               </div>
             </div>
@@ -1292,7 +1374,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   revealedCarries={demoBoardSets.revealedCarries}
                   revealedBorrows={demoBoardSets.revealedBorrows}
                   overrideTops={demoOverrideTops}
+                  crossedIntermediates={demoCrossedIntermediates}
                   activePlace={activeDemoVerticalStep?.place ?? null}
+                  activeRegroupPlace={demoActiveRegroupPlace}
                   revealAllResult={demoStepIdx >= maxDemoIdx}
                 />
               </div>
@@ -1317,7 +1401,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 <button
                   type="button"
                   onClick={handleNextGuidedProblem}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
                 >
                   <Dices className="h-3.5 w-3.5 text-amber-700" />
                   Next Problem
@@ -1415,7 +1499,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   revealedCarries={guidedBoardSets.revealedCarries}
                   revealedBorrows={guidedBoardSets.revealedBorrows}
                   overrideTops={guidedOverrideTops}
+                  crossedIntermediates={guidedCrossedIntermediates}
                   activePlace={activeGuidedVerticalStep?.place ?? null}
+                  activeRegroupPlace={guidedActiveRegroupPlace}
                   revealAllResult={guidedDone}
                 />
               </div>
@@ -1444,7 +1530,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                       setSprintFilter(item.id);
                       handleNextSprintProblem(item.id);
                     }}
-                    className={`min-h-[34px] rounded-lg px-2.5 py-1 transition ${
+                    className={`min-h-[44px] rounded-lg px-3 py-1.5 transition ${
                       sprintFilter === item.id
                         ? 'bg-amber-700 text-white'
                         : 'text-[var(--ink-muted)] hover:bg-white'
@@ -1458,7 +1544,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
               <button
                 type="button"
                 onClick={() => handleNextSprintProblem(sprintFilter)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
               >
                 <Dices className="h-3.5 w-3.5 text-amber-700" />
                 Skip / New

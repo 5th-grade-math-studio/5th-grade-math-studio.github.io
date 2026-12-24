@@ -162,6 +162,9 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   const [decDraftA, setDecDraftA] = useState<string>(decA);
   const [decDraftB, setDecDraftB] = useState<string>(decB);
   const [decErr, setDecErr] = useState<string | null>(null);
+  const [demoTenthsDraft, setDemoTenthsDraft] = useState<string>('3');
+  const [demoHundredthsDraft, setDemoHundredthsDraft] = useState<string>('27');
+  const [demoCustomErr, setDemoCustomErr] = useState<string | null>(null);
 
   // Demo state
   const [demoStep, setDemoStep] = useState<number>(0);
@@ -171,13 +174,13 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   // Guided state
   const [guidedBuildIdx, setGuidedBuildIdx] = useState<number>(0);
   const [guidedPvInput, setGuidedPvInput] = useState<string>('');
-  const [guidedPvFeedback, setGuidedPvFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [guidedPvFeedback, setGuidedPvFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [guidedPvSolved, setGuidedPvSolved] = useState<boolean>(false);
 
   const [guidedRndIdx, setGuidedRndIdx] = useState<number>(0);
   const [guidedRndStep, setGuidedRndStep] = useState<0 | 1>(0);
   const [guidedRndInput, setGuidedRndInput] = useState<string>('');
-  const [guidedRndFeedback, setGuidedRndFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [guidedRndFeedback, setGuidedRndFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [guidedRndSolved, setGuidedRndSolved] = useState<boolean>(false);
   const guidedRndInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -188,7 +191,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   const [guidedDecDenInput, setGuidedDecDenInput] = useState<string>('100');
   const [guidedDecInput, setGuidedDecInput] = useState<string>('');
   const [guidedDecFocusField, setGuidedDecFocusField] = useState<'num' | 'den' | 'dec'>('num');
-  const [guidedDecFeedback, setGuidedDecFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [guidedDecFeedback, setGuidedDecFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [guidedDecSolved, setGuidedDecSolved] = useState<boolean>(false);
 
   // Sprint state
@@ -318,7 +321,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   const handleGuidedPvCheck = useCallback(() => {
     if (guidedPvSolved || !guidedPvInput.trim()) return;
     const fb = getWholePlaceValueFeedback(guidedTargetWhole, guidedPvInput);
-    setGuidedPvFeedback({ ok: fb.ok, message: fb.message });
+    setGuidedPvFeedback({ tone: fb.ok ? 'success' : 'error', message: fb.message });
     playSound(fb.ok ? 'complete' : 'nudge');
     if (fb.ok) setGuidedPvSolved(true);
   }, [guidedPvSolved, guidedPvInput, guidedTargetWhole, playSound]);
@@ -331,8 +334,8 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     const nextLen = Math.min(targetStr.length, cur.length + 1);
     setGuidedPvInput(targetStr.slice(0, nextLen));
     setGuidedPvFeedback({
-      ok: false,
-      message: `Hint: Start with "${targetStr.slice(0, nextLen)}" — remember to put 0 in any empty place-value columns!`,
+      tone: 'info',
+      message: `Step tip: Start with "${targetStr.slice(0, nextLen)}" — remember to put 0 in any empty place-value columns!`,
     });
     playSound('click');
   }, [guidedPvSolved, guidedTargetWhole, guidedPvInput, playSound]);
@@ -346,14 +349,14 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
         setGuidedRndStep(1);
         setGuidedRndInput('');
         setGuidedRndFeedback({
-          ok: true,
+          tone: 'success',
           message: `Correct! The ${guidedRoundRes.deciderPlaceLabel} digit is ${guidedRoundRes.deciderDigit}. Now enter ${guidedRoundRes.formatted} rounded to the nearest ${formatWholeComma(guidedRoundRes.roundTo)}.`,
         });
         window.setTimeout(() => guidedRndInputRef.current?.focus(), 40);
       } else {
         playSound('nudge');
         setGuidedRndFeedback({
-          ok: false,
+          tone: 'error',
           message: `Look one place to the RIGHT of ${guidedRoundRes.roundToLabel}: what digit is in the ${guidedRoundRes.deciderPlaceLabel} place?`,
         });
       }
@@ -361,7 +364,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     }
 
     const fb = getWholeRoundingFeedback(guidedRoundRes, guidedRndInput);
-    setGuidedRndFeedback({ ok: fb.ok, message: fb.message });
+    setGuidedRndFeedback({ tone: fb.ok ? 'success' : 'error', message: fb.message });
     playSound(fb.ok ? 'complete' : 'nudge');
     if (fb.ok) setGuidedRndSolved(true);
   }, [guidedRndSolved, guidedRndInput, guidedRndStep, guidedRoundRes, playSound]);
@@ -372,14 +375,14 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     if (guidedRndStep === 0) {
       setGuidedRndInput(String(guidedRoundRes.deciderDigit));
       setGuidedRndFeedback({
-        ok: false,
-        message: `Hint: The ${guidedRoundRes.deciderPlaceLabel} digit is ${guidedRoundRes.deciderDigit}. Click Check Step to lock it in!`,
+        tone: 'info',
+        message: `Step tip: The ${guidedRoundRes.deciderPlaceLabel} digit is ${guidedRoundRes.deciderDigit}. Click Check Step to lock it in!`,
       });
     } else {
       setGuidedRndInput(String(guidedRoundRes.rounded));
       setGuidedRndFeedback({
-        ok: false,
-        message: `Hint: Since ${guidedRoundRes.deciderDigit} ${
+        tone: 'info',
+        message: `Step tip: Since ${guidedRoundRes.deciderDigit} ${
           guidedRoundRes.direction === 'up' ? '≥ 5, round UP' : '< 5, round DOWN'
         } to ${guidedRoundRes.roundedFormatted} (keep all trailing zeros!).`,
       });
@@ -401,12 +404,12 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
         setGuidedDecStep(1);
         setGuidedDecFocusField('dec');
         setGuidedDecFeedback({
-          ok: true,
+          tone: 'success',
           message: `${fb.message} Now write ${guidedDecSum.fractionStr} as a decimal (0.xx).`,
         });
       } else {
         playSound('nudge');
-        setGuidedDecFeedback({ ok: false, message: fb.message });
+        setGuidedDecFeedback({ tone: 'error', message: fb.message });
       }
       return;
     }
@@ -416,13 +419,13 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
       playSound('complete');
       setGuidedDecSolved(true);
       setGuidedDecFeedback({
-        ok: true,
+        tone: 'success',
         message: `Awesome! ${guidedDecSum.equationLabel}.`,
       });
     } else {
       playSound('nudge');
       setGuidedDecFeedback({
-        ok: false,
+        tone: 'error',
         message: `Write ${guidedDecSum.totalHundredths} hundredths in decimal form (like 0.${String(
           guidedDecSum.totalHundredths
         ).padStart(2, '0')}).`,
@@ -434,7 +437,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     (choice: '<' | '=' | '>') => {
       if (guidedDecSolved) return;
       const fb = getHundredthsCompareFeedback(guidedDecCmpRes, choice);
-      setGuidedDecFeedback({ ok: fb.ok, message: fb.message });
+      setGuidedDecFeedback({ tone: fb.ok ? 'success' : 'error', message: fb.message });
       playSound(fb.ok ? 'complete' : 'nudge');
       if (fb.ok) setGuidedDecSolved(true);
     },
@@ -446,8 +449,8 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     playSound('click');
     if (guidedDecMode === 'compare') {
       setGuidedDecFeedback({
-        ok: false,
-        message: `Hint: ${guidedDecCmpRes.aRaw} = ${guidedDecCmpRes.aScaled}/100 and ${guidedDecCmpRes.bRaw} = ${guidedDecCmpRes.bScaled}/100 on the 10×10 grid.`,
+        tone: 'info',
+        message: `Step tip: ${guidedDecCmpRes.aRaw} = ${guidedDecCmpRes.aScaled}/100 and ${guidedDecCmpRes.bRaw} = ${guidedDecCmpRes.bScaled}/100 on the 10×10 grid.`,
       });
       return;
     }
@@ -455,14 +458,14 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
       setGuidedDecNumInput(String(guidedDecSum.totalHundredths));
       setGuidedDecDenInput('100');
       setGuidedDecFeedback({
-        ok: false,
-        message: `Hint: ${guidedDecSum.tenthsNum}/10 = ${guidedDecSum.equivalentHundredths}/100, plus ${guidedDecSum.hundredthsNum}/100 = ${guidedDecSum.totalHundredths}/100.`,
+        tone: 'info',
+        message: `Step tip: ${guidedDecSum.tenthsNum}/10 = ${guidedDecSum.equivalentHundredths}/100, plus ${guidedDecSum.hundredthsNum}/100 = ${guidedDecSum.totalHundredths}/100.`,
       });
     } else {
       setGuidedDecInput(guidedDecSum.decimalStr);
       setGuidedDecFeedback({
-        ok: false,
-        message: `Hint: ${guidedDecSum.totalHundredths}/100 is ${guidedDecSum.decimalStr}.`,
+        tone: 'info',
+        message: `Step tip: ${guidedDecSum.totalHundredths}/100 is ${guidedDecSum.decimalStr}.`,
       });
     }
   }, [guidedDecSolved, guidedDecMode, guidedDecCmpRes, guidedDecStep, guidedDecSum, playSound]);
@@ -572,7 +575,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     [sprintSolved, sprintProblem, recordSprintOutcome]
   );
 
-  // Auto-play demo timer
+  // Auto-play demo timer (StrictMode-safe: playSound runs outside state updater)
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
     if (demoStep >= demoSteps.length - 1) {
@@ -580,10 +583,12 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
       return;
     }
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+      const next = Math.min(demoStep + 1, demoSteps.length - 1);
+      setDemoStep(next);
+      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
 
   // Demo keyboard arrows
   useEffect(() => {
@@ -593,16 +598,23 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+        if (demoStep < demoSteps.length - 1) {
+          const next = demoStep + 1;
+          setDemoStep(next);
+          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(0, s - 1));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStep, demoSteps.length, playSound]);
 
   // On-screen Touch Keypad Wiring
   useEffect(() => {
@@ -786,9 +798,11 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     if (!p.valid) {
       playSound('nudge');
       setWholeMsg(p.error ?? 'Enter a whole number up to 999,999.');
+      setDemoCustomErr(p.error ?? 'Enter a whole number up to 999,999.');
       return;
     }
     playSound('click');
+    setDemoCustomErr(null);
     selectWholeN(p.value);
   };
 
@@ -796,10 +810,35 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
     const p = parseWholeNumber(roundDraft);
     if (!p.valid) {
       playSound('nudge');
+      setDemoCustomErr(p.error ?? 'Enter a whole number up to 999,999.');
       return;
     }
     playSound('click');
+    setDemoCustomErr(null);
     selectRoundProblem(p.value, roundTo);
+  };
+
+  const handleApplyDemoDecimals = () => {
+    const tTrim = demoTenthsDraft.trim();
+    const hTrim = demoHundredthsDraft.trim();
+    if (!/^\d+$/.test(tTrim) || !/^\d+$/.test(hTrim)) {
+      playSound('nudge');
+      setDemoCustomErr('Enter whole numbers: 0–9 for tenths and 0–99 for hundredths.');
+      return;
+    }
+    const t = Number.parseInt(tTrim, 10);
+    const h = Number.parseInt(hTrim, 10);
+    if (t < 0 || t > 9 || h < 0 || h > 99) {
+      playSound('nudge');
+      setDemoCustomErr('Keep tenths between 0 and 9, and hundredths between 0 and 99.');
+      return;
+    }
+    playSound('click');
+    setDemoCustomErr(null);
+    setTenthsNum(t);
+    setHundredthsNum(h);
+    setDemoStep(0);
+    setAutoPlay(false);
   };
 
   const handleApplyCompareDecimals = () => {
@@ -1049,12 +1088,13 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                 <button
                   key={f.id}
                   type="button"
+                  aria-pressed={sprintFilter === f.id}
                   onClick={() => {
                     playSound('click');
                     setSprintFilter(f.id);
                     nextSprintProblem(f.id);
                   }}
-                  className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                     sprintFilter === f.id
                       ? 'border-indigo-600 bg-indigo-600 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1175,12 +1215,15 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`animate-step-pop mb-4 flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                  className={`animate-step-pop mb-4 flex items-start justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>{sprintFeedback.message}</span>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{sprintFeedback.message}</span>
+                  </div>
+                  <SpeakButton text={sprintFeedback.message} />
                 </div>
               )}
 
@@ -1200,76 +1243,174 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
         ) : mode === 'demo' ? (
           /* ==================== DEMO MODE ==================== */
           <div className="space-y-4">
-            {/* Presets */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
-                Presets:
-              </span>
-              {tab === 'place-value' &&
-                WHOLE_PRESETS.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => {
-                      playSound('click');
-                      selectWholeN(n);
+            {/* Presets & Custom Loader */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
+                  Presets:
+                </span>
+                {tab === 'place-value' &&
+                  WHOLE_PRESETS.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        setDemoCustomErr(null);
+                        selectWholeN(n);
+                      }}
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        wholeN === n
+                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                      }`}
+                    >
+                      {formatWholeComma(n)}
+                    </button>
+                  ))}
+                {tab === 'round-whole' &&
+                  ROUND_PRESETS.map((item) => (
+                    <button
+                      key={`${item.value}-${item.roundTo}`}
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        setDemoCustomErr(null);
+                        selectRoundProblem(item.value, item.roundTo);
+                      }}
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        roundVal === item.value && roundTo === item.roundTo
+                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                      }`}
+                    >
+                      {formatWholeComma(item.value)} → {formatWholeComma(item.roundTo)}
+                    </button>
+                  ))}
+                {tab === 'decimals' &&
+                  (
+                    [
+                      [3, 27],
+                      [4, 15],
+                      [6, 8],
+                      [7, 45],
+                    ] as Array<[number, number]>
+                  ).map(([t, h]) => (
+                    <button
+                      key={`${t}-${h}`}
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        setDemoCustomErr(null);
+                        setTenthsNum(t);
+                        setHundredthsNum(h);
+                        setDemoTenthsDraft(String(t));
+                        setDemoHundredthsDraft(String(h));
+                        setDemoStep(0);
+                        setAutoPlay(false);
+                      }}
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        tenthsNum === t && hundredthsNum === h
+                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                      }`}
+                    >
+                      {t}/10 + {h}/100
+                    </button>
+                  ))}
+              </div>
+
+              {/* Custom Demo Loader */}
+              {tab === 'place-value' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={wholeDraft}
+                    onChange={(e) => setWholeDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyWholeDraft();
                     }}
-                    className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
-                      wholeN === n
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                    }`}
-                  >
-                    {formatWholeComma(n)}
-                  </button>
-                ))}
-              {tab === 'round-whole' &&
-                ROUND_PRESETS.map((item) => (
+                    aria-label="Custom whole number for demo"
+                    placeholder="0–999999"
+                    className="tabular-nums h-11 w-28 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-center text-sm font-black"
+                  />
                   <button
-                    key={`${item.value}-${item.roundTo}`}
                     type="button"
-                    onClick={() => {
-                      playSound('click');
-                      selectRoundProblem(item.value, item.roundTo);
-                    }}
-                    className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
-                      roundVal === item.value && roundTo === item.roundTo
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                    }`}
+                    onClick={handleApplyWholeDraft}
+                    className="min-h-[44px] rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-indigo-700"
                   >
-                    {formatWholeComma(item.value)} → {formatWholeComma(item.roundTo)}
+                    Load
                   </button>
-                ))}
-              {tab === 'decimals' &&
-                (
-                  [
-                    [3, 27],
-                    [4, 15],
-                    [6, 8],
-                    [7, 45],
-                  ] as Array<[number, number]>
-                ).map(([t, h]) => (
+                </div>
+              )}
+
+              {tab === 'round-whole' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={roundDraft}
+                    onChange={(e) => setRoundDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyRoundDraft();
+                    }}
+                    aria-label="Custom number to round in demo"
+                    placeholder="0–999999"
+                    className="tabular-nums h-11 w-28 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-center text-sm font-black"
+                  />
                   <button
-                    key={`${t}-${h}`}
                     type="button"
-                    onClick={() => {
-                      playSound('click');
-                      setTenthsNum(t);
-                      setHundredthsNum(h);
-                      setDemoStep(0);
-                      setAutoPlay(false);
-                    }}
-                    className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
-                      tenthsNum === t && hundredthsNum === h
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                    }`}
+                    onClick={handleApplyRoundDraft}
+                    className="min-h-[44px] rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-indigo-700"
                   >
-                    {t}/10 + {h}/100
+                    Load
                   </button>
-                ))}
+                </div>
+              )}
+
+              {tab === 'decimals' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={demoTenthsDraft}
+                    onChange={(e) => setDemoTenthsDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyDemoDecimals();
+                    }}
+                    aria-label="Custom tenths numerator (0 to 9)"
+                    className="tabular-nums h-11 w-14 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                  />
+                  <span className="text-xs font-black text-[var(--ink-soft)]">/10 +</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={demoHundredthsDraft}
+                    onChange={(e) => setDemoHundredthsDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyDemoDecimals();
+                    }}
+                    aria-label="Custom hundredths numerator (0 to 99)"
+                    className="tabular-nums h-11 w-16 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                  />
+                  <span className="text-xs font-black text-[var(--ink-soft)]">/100</span>
+                  <button
+                    type="button"
+                    onClick={handleApplyDemoDecimals}
+                    className="min-h-[44px] rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-indigo-700"
+                  >
+                    Load
+                  </button>
+                </div>
+              )}
             </div>
+
+            {demoCustomErr && (
+              <div role="status" aria-live="polite" className="role-rose rounded-xl border px-3 py-2 text-xs font-bold">
+                {demoCustomErr}
+              </div>
+            )}
 
             {/* Narration Banner */}
             <div className="role-indigo rounded-2xl border-2 p-3.5 sm:p-4">
@@ -1357,9 +1498,12 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
                   onClick={() => {
-                    playSound('click');
                     setAutoPlay(false);
-                    setDemoStep((s) => Math.min(demoSteps.length - 1, s + 1));
+                    if (demoStep < demoSteps.length - 1) {
+                      const next = demoStep + 1;
+                      setDemoStep(next);
+                      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+                    }
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
@@ -1368,12 +1512,17 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     playSound('click');
                     if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                     setAutoPlay((v) => !v);
                   }}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-extrabold text-indigo-900"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold ${
+                    autoPlay
+                      ? 'border-amber-500 bg-amber-100 text-amber-950'
+                      : 'border-indigo-300 bg-white text-indigo-900'
+                  }`}
                 >
                   {autoPlay ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                   {autoPlay ? 'Pause' : 'Auto-Play'}
@@ -1392,19 +1541,28 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                {(['slow', 'normal', 'fast'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSpeed(s)}
-                    className={`min-h-[36px] rounded-lg px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
-                      speed === s ? 'bg-indigo-600 text-white' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 text-xs font-extrabold capitalize transition ${
+                        speed === s ? 'bg-indigo-600 text-white' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                  Step {demoStep + 1} / {demoSteps.length}
+                </span>
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                  Keys: ← →
+                </span>
               </div>
             </div>
           </div>
@@ -1422,7 +1580,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                     type="button"
                     disabled={guidedPvSolved}
                     onClick={handleGuidedPvHint}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
                   >
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                     Show Step
@@ -1488,12 +1646,23 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 flex items-start gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
-                      guidedPvFeedback.ok ? 'role-emerald' : 'role-rose'
+                    className={`animate-step-pop mt-3 flex items-start justify-between gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
+                      guidedPvFeedback.tone === 'success'
+                        ? 'role-emerald'
+                        : guidedPvFeedback.tone === 'info'
+                          ? 'role-indigo'
+                          : 'role-rose'
                     }`}
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    <span>{guidedPvFeedback.message}</span>
+                    <div className="flex items-start gap-2">
+                      {guidedPvFeedback.tone === 'info' ? (
+                        <Lightbulb className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{guidedPvFeedback.message}</span>
+                    </div>
+                    <SpeakButton text={guidedPvFeedback.message} />
                   </div>
                 )}
               </div>
@@ -1514,7 +1683,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                         playSound('click');
                         selectWholeN(n);
                       }}
-                      className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                         wholeN === n
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1655,7 +1824,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                     type="button"
                     disabled={guidedRndSolved}
                     onClick={handleGuidedRoundHint}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
                   >
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                     Show Step
@@ -1720,12 +1889,23 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 flex items-start gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
-                      guidedRndFeedback.ok ? 'role-emerald' : 'role-rose'
+                    className={`animate-step-pop mt-3 flex items-start justify-between gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
+                      guidedRndFeedback.tone === 'success'
+                        ? 'role-emerald'
+                        : guidedRndFeedback.tone === 'info'
+                          ? 'role-indigo'
+                          : 'role-rose'
                     }`}
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    <span>{guidedRndFeedback.message}</span>
+                    <div className="flex items-start gap-2">
+                      {guidedRndFeedback.tone === 'info' ? (
+                        <Lightbulb className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{guidedRndFeedback.message}</span>
+                    </div>
+                    <SpeakButton text={guidedRndFeedback.message} />
                   </div>
                 )}
               </div>
@@ -1742,11 +1922,12 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                     <button
                       key={pl}
                       type="button"
+                      aria-pressed={roundTo === pl}
                       onClick={() => {
                         playSound('click');
                         selectRoundProblem(roundVal, pl);
                       }}
-                      className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                         roundTo === pl
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1791,7 +1972,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                       playSound('click');
                       selectRoundProblem(item.value, item.roundTo);
                     }}
-                    className="tabular-nums min-h-[36px] rounded-full border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-bold text-[var(--ink-muted)] hover:border-indigo-400"
+                    className="tabular-nums min-h-[44px] rounded-full border border-[var(--border-warm)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:border-indigo-400"
                   >
                     {formatWholeComma(item.value)} → {formatWholeComma(item.roundTo)}
                   </button>
@@ -1813,6 +1994,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  aria-pressed={guidedDecMode === 'add'}
                   onClick={() => {
                     playSound('click');
                     setGuidedDecMode('add');
@@ -1820,7 +2002,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                     setGuidedDecFeedback(null);
                     setGuidedDecSolved(false);
                   }}
-                  className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                  className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-extrabold ${
                     guidedDecMode === 'add'
                       ? 'border-indigo-600 bg-indigo-600 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1830,13 +2012,14 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                 </button>
                 <button
                   type="button"
+                  aria-pressed={guidedDecMode === 'compare'}
                   onClick={() => {
                     playSound('click');
                     setGuidedDecMode('compare');
                     setGuidedDecFeedback(null);
                     setGuidedDecSolved(false);
                   }}
-                  className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                  className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-extrabold ${
                     guidedDecMode === 'compare'
                       ? 'border-indigo-600 bg-indigo-600 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1849,7 +2032,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                 type="button"
                 disabled={guidedDecSolved}
                 onClick={handleGuidedDecHint}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
               >
                 <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                 Show Step
@@ -1973,12 +2156,23 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-4 flex items-start gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
-                      guidedDecFeedback.ok ? 'role-emerald' : 'role-rose'
+                    className={`animate-step-pop mt-4 flex items-start justify-between gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
+                      guidedDecFeedback.tone === 'success'
+                        ? 'role-emerald'
+                        : guidedDecFeedback.tone === 'info'
+                          ? 'role-indigo'
+                          : 'role-rose'
                     }`}
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    <span>{guidedDecFeedback.message}</span>
+                    <div className="flex items-start gap-2">
+                      {guidedDecFeedback.tone === 'info' ? (
+                        <Lightbulb className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{guidedDecFeedback.message}</span>
+                    </div>
+                    <SpeakButton text={guidedDecFeedback.message} />
                   </div>
                 )}
               </div>
@@ -2047,12 +2241,23 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-4 flex items-start gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
-                      guidedDecFeedback.ok ? 'role-emerald' : 'role-rose'
+                    className={`animate-step-pop mt-4 flex items-start justify-between gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
+                      guidedDecFeedback.tone === 'success'
+                        ? 'role-emerald'
+                        : guidedDecFeedback.tone === 'info'
+                          ? 'role-indigo'
+                          : 'role-rose'
                     }`}
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    <span>{guidedDecFeedback.message}</span>
+                    <div className="flex items-start gap-2">
+                      {guidedDecFeedback.tone === 'info' ? (
+                        <Lightbulb className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{guidedDecFeedback.message}</span>
+                    </div>
+                    <SpeakButton text={guidedDecFeedback.message} />
                   </div>
                 )}
               </div>
@@ -2196,7 +2401,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
                       setDecErr(null);
                       updateParams({ decA: a, decB: b });
                     }}
-                    className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold ${
                       decA === a && decB === b
                         ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)]'

@@ -10,12 +10,29 @@ import {
   toMixedNumber,
 } from './math/fractions.ts';
 import { buildWordProblem, type WordProblemSpec } from './math/wordProblems.ts';
+import {
+  buildG4MultiplyAlgoSteps,
+  getG4MultiplyStepFeedback,
+  solveMultiply1d,
+  solveMultiply2d,
+  type G4MultiplySolution,
+} from './math/g4MultiDigitOps.ts';
+import { solveSubtractWithin1000, validateSubtractWithin1000 } from './math/g3AddSub1000.ts';
 
 const studioSources = import.meta.glob<string>('./units/**/*Studio.tsx', {
   query: '?raw',
   import: 'default',
   eager: true,
 });
+
+const g34UnitSources = import.meta.glob<string>(
+  ['./units/g3-*/**/*.ts', './units/g3-*/**/*.tsx', './units/g4-*/**/*.ts', './units/g4-*/**/*.tsx'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }
+);
 
 describe('Gate 2 Empirical Challenger Probes', () => {
   describe('Probe 1: R5.4 fractions.ts -0 and sign edge cases', () => {
@@ -215,6 +232,200 @@ describe('Gate 2 Empirical Challenger Probes', () => {
         expect(block, `${file} params.tab useEffect must not call updateParams`).not.toMatch(/updateParams\s*\(/);
         expect(block, `${file} params.tab useEffect must not call playSound`).not.toMatch(/playSound\s*\(/);
         expect(block, `${file} params.tab useEffect must guard with tabRef.current`).toMatch(/tabRef\.current/);
+      }
+    });
+  });
+
+  describe('Probe 5: buildG4MultiplyAlgoSteps differential & boundary invariants', () => {
+    function assembleAligned(aligned: Array<number | null>): number {
+      let acc = 0;
+      let started = false;
+      for (const d of aligned) {
+        if (d === null) {
+          if (started) throw new Error(`Null gap in aligned digits: ${JSON.stringify(aligned)}`);
+          continue;
+        }
+        started = true;
+        acc = acc * 10 + d;
+      }
+      return started ? acc : 0;
+    }
+
+    it('matches a * b, partial-product sum, step replay, and valid areaCellIdx across boundary 1d and 2d cases', () => {
+      const cases: G4MultiplySolution[] = [
+        solveMultiply1d(1005, 9),
+        solveMultiply1d(9999, 9),
+        solveMultiply1d(102, 3),
+        solveMultiply1d(121, 3),
+        solveMultiply1d(99, 9),
+        solveMultiply1d(10, 2),
+        solveMultiply2d(11, 11),
+        solveMultiply2d(99, 99),
+        solveMultiply2d(20, 30),
+        solveMultiply2d(47, 38),
+        solveMultiply2d(40, 25),
+        {
+          kind: 'multiply-2d',
+          a: 10,
+          b: 10,
+          colParts: [{ label: '10', value: 10, placeName: 'tens' }],
+          rowParts: [{ label: '10', value: 10, placeName: 'tens' }],
+          cells: [
+            {
+              index: 0,
+              rowIdx: 0,
+              colIdx: 0,
+              rowVal: 10,
+              colVal: 10,
+              colPlaceName: 'tens',
+              product: 100,
+              equation: '10 × 10 = 100',
+            },
+          ],
+          rowSums: [100],
+          product: 100,
+          sumEquation: '100',
+        },
+      ];
+
+      for (const sol of cases) {
+        const plan = buildG4MultiplyAlgoSteps(sol);
+        const expected = sol.a * sol.b;
+        expect(plan.totalCols).toBeLessThanOrEqual(6);
+        expect(assembleAligned(plan.sumAligned)).toBe(expected);
+
+        const onesDigit = sol.b % 10;
+        const tensDigit = Math.floor(sol.b / 10);
+        const onesVal = assembleAligned(plan.onesRowAligned);
+        expect(onesVal).toBe(sol.a * onesDigit);
+
+        if (plan.hasTensPhase) {
+          const tensVal = assembleAligned(plan.tensRowAligned);
+          expect(tensVal).toBe(sol.a * tensDigit * 10);
+          expect(onesVal + tensVal).toBe(expected);
+        }
+
+        const r1: Array<number | null> = new Array(plan.totalCols).fill(null);
+        const r2: Array<number | null> = new Array(plan.totalCols).fill(null);
+        const sum: Array<number | null> = new Array(plan.totalCols).fill(null);
+
+        for (const step of plan.steps) {
+          if (step.areaCellIdx !== null) {
+            expect(step.areaCellIdx).toBeGreaterThanOrEqual(0);
+            expect(step.areaCellIdx).toBeLessThan(sol.cells.length);
+          }
+          if (step.phase === 'ones') {
+            r1[step.writeCol] = step.writeDigit;
+            if (step.spillCol !== null) r1[step.spillCol] = step.spillDigit;
+          } else if (step.phase === 'tens') {
+            r2[step.writeCol] = step.writeDigit;
+            if (step.spillCol !== null) r2[step.spillCol] = step.spillDigit;
+          } else {
+            sum[step.writeCol] = step.writeDigit;
+            if (step.spillCol !== null) sum[step.spillCol] = step.spillDigit;
+          }
+        }
+        expect(r1).toEqual(plan.onesRowAligned);
+        expect(r2).toEqual(plan.tensRowAligned);
+        if (plan.hasTensPhase) expect(sum).toEqual(plan.sumAligned);
+      }
+    });
+
+    it('gives non-spoiling diagnostic feedback on wrong multiplication step answers', () => {
+      const plan = buildG4MultiplyAlgoSteps(solveMultiply2d(47, 38));
+      const carryStep = plan.steps.find((s) => s.kind === 'multiply-digit' && s.carryIn > 0)!;
+      const forgotCarryMsg = getG4MultiplyStepFeedback(carryStep, carryStep.baseWithoutCarry);
+      expect(forgotCarryMsg).toContain(`+${carryStep.carryIn}`);
+      expect(forgotCarryMsg).not.toMatch(new RegExp(`=\\s*${carryStep.expectedInput}\\b`));
+
+      const zeroStep = plan.steps.find((s) => s.kind === 'zero-placeholder')!;
+      expect(getG4MultiplyStepFeedback(zeroStep, 5)).toContain('zero placeholder');
+
+      const planZero = buildG4MultiplyAlgoSteps(solveMultiply1d(1005, 9));
+      const zeroPlusCarry = planZero.steps.find((s) => s.aDigit === 0 && s.carryIn > 0)!;
+      expect(getG4MultiplyStepFeedback(zeroPlusCarry, 9 + zeroPlusCarry.carryIn)).toContain('9 × 0 is 0');
+    });
+  });
+
+  describe('Probe 6: g3AddSub1000 across-zero subtraction invariants', () => {
+    it('tracks crossedIntermediate / intermediateCrossedOut only when a 0 column passes through 10 to 9', () => {
+      const acrossZeroCases: Array<[number, number, Array<'h' | 't'>]> = [
+        [500, 268, ['t']],
+        [1000, 437, ['h', 't']],
+        [1000, 999, ['h', 't']],
+        [304, 158, ['t']],
+        [805, 17, ['t']],
+      ];
+      for (const [a, b, expectedCrossed] of acrossZeroCases) {
+        const sol = solveSubtractWithin1000(a, b);
+        expect(sol.difference).toBe(a - b);
+        expect(sol.hasBorrowAcrossZero).toBe(true);
+        for (const place of expectedCrossed) {
+          const col = sol.columns.find((c) => c.place === place)!;
+          expect(col.intermediateCrossedOut, `${a}-${b} ${place}`).toBe(10);
+          expect(col.finalTopDigit, `${a}-${b} ${place}`).toBe(9);
+        }
+      }
+
+      // 200 - 10: tens borrows from hundreds to 10, never lends to ones -> no intermediateCrossedOut
+      const noLend = solveSubtractWithin1000(200, 10);
+      expect(noLend.difference).toBe(190);
+      expect(noLend.columns.find((c) => c.place === 't')?.intermediateCrossedOut).toBeNull();
+
+      // 500 - 200: no borrows at all
+      const noBorrow = solveSubtractWithin1000(500, 200);
+      expect(noBorrow.columns.every((c) => c.intermediateCrossedOut == null)).toBe(true);
+
+      // 543 - 268: non-zero tens never gets intermediateCrossedOut
+      const nonZero = solveSubtractWithin1000(543, 268);
+      expect(nonZero.columns.every((c) => c.intermediateCrossedOut == null)).toBe(true);
+
+      // Subtrahends < 10 are rejected by validation
+      expect(validateSubtractWithin1000(200, 1).valid).toBe(false);
+      expect(validateSubtractWithin1000(805, 7).valid).toBe(false);
+    });
+  });
+
+  describe('Probe 7: Static & structural UI parity across all 15 G3/G4 studios', () => {
+    it('enforces copy, contrast, scroll-safe centering, StrictMode-safe demo timers, and aria-pressed on all 15 G3/G4 studios', () => {
+      const g34Studios = Object.entries(studioSources).filter(
+        ([file]) => file.startsWith('./units/g3-') || file.startsWith('./units/g4-')
+      );
+      expect(g34Studios).toHaveLength(15);
+
+      for (const [file, src] of Object.entries(g34UnitSources)) {
+        const isG3 = file.startsWith('./units/g3-');
+        const stripped = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+        expect(stripped, `${file} user-facing copy must not mention Gemini/LLM`).not.toMatch(/\b(?:Gemini|LLM)\b/);
+        expect(stripped, `${file} user-facing copy must not mention AI`).not.toMatch(/['"`>][^'"`<]*\bAI\b[^'"`<]*['"`<]/);
+        expect(src, `${file} must not contain Show Hint / Hide Hint / Hint:`).not.toMatch(/Show Hint|Hide Hint|\bHint:/i);
+        expect(src, `${file} must not contain inline styles`).not.toMatch(/\bstyle\s*=\s*(?:\{\{|["'])/);
+        expect(src, `${file} must not use hover:bg-teal-600`).not.toContain('hover:bg-teal-600');
+        if (isG3) {
+          expect(src, `${file} G3 must not use bg-amber-600`).not.toMatch(/\bbg-amber-600\b/);
+          expect(src, `${file} G3 must not use orange-*`).not.toMatch(/\b(?:bg|border|text|ring|accent)-orange-/);
+        }
+
+        const classMatches = src.match(/className\s*=\s*(?:"[^"]*"|\{`[^`]*`\}|\{[^}]*\})/gs) ?? [];
+        for (const cm of classMatches) {
+          if (cm.includes('justify-center') && cm.includes('overflow-x-auto')) {
+            expect(cm, `${file} overflow-x-auto must pair with justify-start`).toContain('justify-start');
+          }
+        }
+
+        expect(src, `${file} must not call playSound inside setDemoStep* updater`).not.toMatch(
+          /setDemoStep\w*\s*\(\s*\([^)]*\)\s*=>\s*\{[\s\S]{0,600}?\bplaySound\b/
+        );
+      }
+
+      for (const [file, src] of g34Studios) {
+        const buttons = src.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
+        const autoBtn = buttons.find((b) => b.includes('Auto-Play') && b.includes('Pause'));
+        expect(autoBtn, `${file} missing Auto-Play button`).toBeDefined();
+        expect(autoBtn!, `${file} Auto-Play button missing aria-pressed`).toContain('aria-pressed');
+
+        const hasSpeedPressed = buttons.some((b) => /aria-pressed=\{[^}]*speed[^}]*===/i.test(b));
+        expect(hasSpeedPressed, `${file} speed buttons missing aria-pressed`).toBe(true);
       }
     });
   });

@@ -464,7 +464,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     [sprintSolved, sprintProblem, playSound]
   );
 
-  // Auto-play demo timer
+  // Auto-play demo timer (StrictMode-safe: playSound runs outside state updater)
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
     if (demoStep >= demoSteps.length - 1) {
@@ -472,10 +472,12 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       return;
     }
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+      const next = Math.min(demoStep + 1, demoSteps.length - 1);
+      setDemoStep(next);
+      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
 
   // Demo keyboard arrows
   useEffect(() => {
@@ -485,16 +487,23 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+        if (demoStep < demoSteps.length - 1) {
+          const next = demoStep + 1;
+          setDemoStep(next);
+          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(s - 1, 0));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStep, demoSteps.length, playSound]);
 
   // On-screen keypad wiring
   useEffect(() => {
@@ -851,13 +860,14 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     <button
                       key={topic.id}
                       type="button"
+                      aria-pressed={tab === topic.id}
                       onClick={() => {
                         playSound('click');
                         setTab(topic.id);
                         updateParams({ tab: topic.id });
                         nextSprintProblem(topic.id);
                       }}
-                      className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                         tab === topic.id
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'border-indigo-200 bg-white text-indigo-900 hover:bg-indigo-50'
@@ -953,12 +963,15 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`animate-step-pop flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                      className={`animate-step-pop flex items-start justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                         sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
                     >
-                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span>{sprintFeedback.message}</span>
+                      <div className="flex items-start gap-2.5">
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span>{sprintFeedback.message}</span>
+                      </div>
+                      <SpeakButton text={sprintFeedback.message} />
                     </div>
                   )}
 
@@ -996,7 +1009,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       playSound('click');
                       switchProtractorDeg(presetDeg);
                     }}
-                    className={`tabular-nums min-h-[40px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       deg === presetDeg
                         ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1014,7 +1027,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       playSound('click');
                       switchAngleSumValues(preset.partA, preset.partB, preset.context);
                     }}
-                    className={`tabular-nums min-h-[40px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       partA === preset.partA && partB === preset.partB && sumContext === preset.context
                         ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1032,7 +1045,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       playSound('click');
                       switchShape(s.id);
                     }}
-                    className={`min-h-[40px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       shapeId === s.id
                         ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1171,9 +1184,12 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
                   onClick={() => {
-                    playSound('click');
                     setAutoPlay(false);
-                    setDemoStep((s) => Math.min(demoSteps.length - 1, s + 1));
+                    if (demoStep < demoSteps.length - 1) {
+                      const next = demoStep + 1;
+                      setDemoStep(next);
+                      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+                    }
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-indigo-700 disabled:opacity-40"
                 >
@@ -1182,12 +1198,17 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     playSound('click');
                     if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                     setAutoPlay((v) => !v);
                   }}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-extrabold text-indigo-900"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold ${
+                    autoPlay
+                      ? 'border-amber-500 bg-amber-100 text-amber-950'
+                      : 'border-indigo-300 bg-white text-indigo-900'
+                  }`}
                 >
                   {autoPlay ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                   {autoPlay ? 'Pause' : 'Auto-Play'}
@@ -1206,19 +1227,28 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                {(['slow', 'normal', 'fast'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSpeed(s)}
-                    className={`min-h-[36px] rounded-lg px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
-                      speed === s ? 'bg-indigo-600 text-white' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 text-xs font-extrabold capitalize transition ${
+                        speed === s ? 'bg-indigo-600 text-white' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                  Step {demoStep + 1} / {demoSteps.length}
+                </span>
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                  Keys: ← →
+                </span>
               </div>
             </div>
           </div>
@@ -1240,7 +1270,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                           playSound('click');
                           switchProtractorDeg(presetDeg);
                         }}
-                        className={`tabular-nums min-h-[40px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                           deg === presetDeg
                             ? 'border-indigo-600 bg-indigo-600 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1413,7 +1443,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                                 ? 'role-emerald border-emerald-500'
                                 : protMeasureDone
                                   ? 'border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100'
-                                  : 'border-dashed border-indigo-300/80 bg-[var(--surface-strip)]/50 text-[var(--ink-soft)] opacity-60'
+                                  : 'border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed'
                             }`}
                           >
                             {cls}
@@ -1426,11 +1456,12 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`animate-step-pop rounded-xl border-2 p-3 text-xs font-bold leading-snug ${
+                        className={`animate-step-pop flex items-start justify-between gap-2 rounded-xl border-2 p-3 text-xs font-bold leading-snug ${
                           protFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
                       >
-                        {protFeedback.message}
+                        <span>{protFeedback.message}</span>
+                        <SpeakButton text={protFeedback.message} />
                       </div>
                     )}
                   </div>
@@ -1458,11 +1489,12 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       <button
                         key={ctx.id}
                         type="button"
+                        aria-pressed={sumContext === ctx.id}
                         onClick={() => {
                           playSound('click');
                           switchAngleSumValues(partA, partB, ctx.id);
                         }}
-                        className={`min-h-[40px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                           sumContext === ctx.id
                             ? 'border-indigo-600 bg-indigo-600 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1634,11 +1666,12 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`animate-step-pop rounded-xl border-2 p-3 text-xs font-bold leading-snug ${
+                        className={`animate-step-pop flex items-start justify-between gap-2 rounded-xl border-2 p-3 text-xs font-bold leading-snug ${
                           sumFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
                       >
-                        {sumFeedback.message}
+                        <span>{sumFeedback.message}</span>
+                        <SpeakButton text={sumFeedback.message} />
                       </div>
                     )}
                   </div>
@@ -1659,7 +1692,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       playSound('click');
                       switchShape(s.id);
                     }}
-                    className={`min-h-[40px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       shapeId === s.id
                         ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1725,7 +1758,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     type="button"
                     aria-pressed={showParallel}
                     onClick={() => setShowParallel((v) => !v)}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-extrabold ${
                       showParallel ? 'role-indigo border-indigo-400' : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
                     }`}
                   >
@@ -1736,7 +1769,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     type="button"
                     aria-pressed={showRightAngles}
                     onClick={() => setShowRightAngles((v) => !v)}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-extrabold ${
                       showRightAngles ? 'role-emerald border-emerald-400' : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
                     }`}
                   >
@@ -1747,7 +1780,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     type="button"
                     aria-pressed={showEqualTicks}
                     onClick={() => setShowEqualTicks((v) => !v)}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-extrabold ${
                       showEqualTicks ? 'role-slate border-slate-400' : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
                     }`}
                   >
@@ -1759,7 +1792,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       type="button"
                       aria-pressed={showFoldLines}
                       onClick={() => setShowFoldLines((v) => !v)}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-extrabold ${
                         showFoldLines ? 'role-amber border-amber-400' : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
                       }`}
                     >
@@ -1798,7 +1831,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                           key={line.id}
                           type="button"
                           onClick={() => handleSelectFoldLine(line)}
-                          className={`min-h-[40px] rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${cls}`}
+                          className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${cls}`}
                         >
                           {line.label}
                         </button>
@@ -1856,11 +1889,12 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`animate-step-pop mt-2.5 rounded-xl border-2 p-2.5 text-xs font-bold leading-snug ${
+                        className={`animate-step-pop mt-2.5 flex items-start justify-between gap-2 rounded-xl border-2 p-2.5 text-xs font-bold leading-snug ${
                           shapeFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
                       >
-                        {shapeFeedback.message}
+                        <span>{shapeFeedback.message}</span>
+                        <SpeakButton text={shapeFeedback.message} />
                       </div>
                     )}
                   </div>

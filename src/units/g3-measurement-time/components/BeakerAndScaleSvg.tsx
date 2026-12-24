@@ -155,7 +155,7 @@ export function GraduatedBeakerSvg({
   const svgW = hasTwo ? 360 : 196;
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex w-full justify-start overflow-x-auto px-1 sm:justify-center">
       <svg
         viewBox={`0 0 ${svgW} 214`}
         className="h-52 w-auto max-w-full shrink-0"
@@ -303,7 +303,7 @@ export function DialScaleSvg({
   const svgW = hasTwo ? 360 : 196;
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex w-full justify-start overflow-x-auto px-1 sm:justify-center">
       <svg
         viewBox={`0 0 ${svgW} 224`}
         className="h-52 w-auto max-w-full shrink-0"

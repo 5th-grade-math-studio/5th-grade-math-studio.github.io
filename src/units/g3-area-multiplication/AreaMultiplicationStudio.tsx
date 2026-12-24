@@ -302,7 +302,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     updateParams({ tab: nextTab });
   };
 
-  // Demo Auto-Play timer
+  // Demo Auto-Play timer (StrictMode-safe: playSound outside state updater)
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
     if (demoStepIdx >= demoSteps.length - 1) {
@@ -310,8 +310,9 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
       return;
     }
     const timer = window.setTimeout(() => {
-      playSound('step');
-      setDemoStepIdx((i) => Math.min(demoSteps.length - 1, i + 1));
+      const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
+      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+      setDemoStepIdx(next);
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
   }, [mode, autoPlay, demoStepIdx, demoSteps.length, speed, playSound]);
@@ -324,24 +325,24 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStepIdx((i) => {
-          const next = Math.min(demoSteps.length - 1, i + 1);
-          if (next !== i) playSound('step');
-          return next;
-        });
+        const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
+        if (next !== demoStepIdx) {
+          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+          setDemoStepIdx(next);
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStepIdx((i) => {
-          const next = Math.max(0, i - 1);
-          if (next !== i) playSound('click');
-          return next;
-        });
+        const prev = Math.max(0, demoStepIdx - 1);
+        if (prev !== demoStepIdx) {
+          playSound('click');
+          setDemoStepIdx(prev);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length, playSound]);
+  }, [mode, demoStepIdx, demoSteps.length, playSound]);
 
   const applyCustomDemo = () => {
     if (tab === 'tiling') {
@@ -933,7 +934,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleTabChange(item.id)}
-                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:min-h-[38px] sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                       active
                         ? 'bg-amber-700 text-white shadow-sm'
                         : 'text-[var(--ink-muted)] hover:bg-white/70 hover:text-[var(--ink)]'
@@ -965,7 +966,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                     setSprintFilter(opt.id);
                     handleNextSprintProblem(opt.id);
                   }}
-                  className={`min-h-[36px] rounded-xl border px-3 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
                     sprintFilter === opt.id
                       ? 'border-amber-700 bg-amber-700 text-white shadow-xs'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1004,7 +1005,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         playSound('click');
                         syncTilingDims(rows - 1, cols);
                       }}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
@@ -1025,7 +1026,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         playSound('click');
                         syncTilingDims(rows + 1, cols);
                       }}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-amber-50 disabled:opacity-40"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -1050,7 +1051,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         playSound('click');
                         syncTilingDims(rows, cols - 1);
                       }}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
@@ -1071,7 +1072,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         playSound('click');
                         syncTilingDims(rows, cols + 1);
                       }}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -1085,7 +1086,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                       playSound('click');
                       setTiledCells(createFullCellSet(rows, cols));
                     }}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-amber-800"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-amber-800"
                   >
                     <Grid2x2 className="h-3.5 w-3.5" />
                     Fill All Squares
@@ -1096,7 +1097,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                       playSound('click');
                       setTiledCells(new Set());
                     }}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-100"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-slate-100"
                   >
                     <Eraser className="h-3.5 w-3.5" />
                     Clear Tiles
@@ -1141,7 +1142,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncTilingDims(rows - 1, safeDistCols, safeSplitCol);
                         }}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -1162,7 +1163,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncTilingDims(rows + 1, safeDistCols, safeSplitCol);
                         }}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -1185,7 +1186,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncTilingDims(rows, safeDistCols - 1, safeSplitCol);
                         }}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -1206,7 +1207,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncTilingDims(rows, safeDistCols + 1, safeSplitCol);
                         }}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -1268,7 +1269,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows - 1, outerCols, cutRows, cutCols);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -1280,7 +1281,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows + 1, outerCols, cutRows, cutCols);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -1301,7 +1302,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows, outerCols - 1, cutRows, cutCols);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -1313,7 +1314,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows, outerCols + 1, cutRows, cutCols);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-slate-100 disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -1334,7 +1335,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows, outerCols, cutRows - 1, cutCols);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -1346,7 +1347,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows, outerCols, cutRows + 1, cutCols);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -1367,7 +1368,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows, outerCols, cutRows, cutCols - 1);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -1379,7 +1380,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(outerRows, outerCols, cutRows, cutCols + 1);
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white hover:bg-rose-50 disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -1420,7 +1421,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncTilingDims(p.rows, p.cols);
                         }}
-                        className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
+                        className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-xs font-extrabold tabular-nums transition ${
                           rows === p.rows && cols === p.cols
                             ? 'border-amber-600 bg-amber-100 text-amber-950'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1438,7 +1439,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncTilingDims(p.rows, p.cols, p.splitCol);
                         }}
-                        className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
+                        className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-xs font-extrabold tabular-nums transition ${
                           rows === p.rows && safeDistCols === p.cols && safeSplitCol === p.splitCol
                             ? 'border-amber-600 bg-amber-100 text-amber-950'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1456,7 +1457,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           playSound('click');
                           syncCompositeDims(p.outerRows, p.outerCols, p.cutRows, p.cutCols);
                         }}
-                        className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
+                        className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-xs font-extrabold tabular-nums transition ${
                           outerRows === p.outerRows &&
                           outerCols === p.outerCols &&
                           cutRows === p.cutRows &&
@@ -1483,7 +1484,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         inputMode="numeric"
                         value={draftR}
                         onChange={(e) => setDraftR(e.target.value)}
-                        className="w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
+                        className="min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
                       />
                       <label htmlFor="demo-cols" className="text-[11px] font-bold text-[var(--ink-soft)]">
                         Cols
@@ -1494,7 +1495,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         inputMode="numeric"
                         value={draftC}
                         onChange={(e) => setDraftC(e.target.value)}
-                        className="w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
+                        className="min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
                       />
                       {tab === 'distributive' && (
                         <>
@@ -1507,7 +1508,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                             inputMode="numeric"
                             value={draftSplit}
                             onChange={(e) => setDraftSplit(e.target.value)}
-                            className="w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
+                            className="min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black tabular-nums"
                           />
                         </>
                       )}
@@ -1523,7 +1524,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         inputMode="numeric"
                         value={draftOR}
                         onChange={(e) => setDraftOR(e.target.value)}
-                        className="w-10 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
+                        className="min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
                       />
                       <label htmlFor="demo-oc" className="text-[11px] font-bold text-[var(--ink-soft)]">
                         W
@@ -1534,7 +1535,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         inputMode="numeric"
                         value={draftOC}
                         onChange={(e) => setDraftOC(e.target.value)}
-                        className="w-10 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
+                        className="min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
                       />
                       <label htmlFor="demo-cr" className="text-[11px] font-bold text-[var(--ink-soft)]">
                         CutH
@@ -1545,7 +1546,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         inputMode="numeric"
                         value={draftCR}
                         onChange={(e) => setDraftCR(e.target.value)}
-                        className="w-10 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
+                        className="min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
                       />
                       <label htmlFor="demo-cc" className="text-[11px] font-bold text-[var(--ink-soft)]">
                         CutW
@@ -1556,14 +1557,14 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         inputMode="numeric"
                         value={draftCC}
                         onChange={(e) => setDraftCC(e.target.value)}
-                        className="w-10 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
+                        className="min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 py-1 text-center text-xs font-black tabular-nums"
                       />
                     </>
                   )}
                   <button
                     type="button"
                     onClick={applyCustomDemo}
-                    className="ml-auto min-h-[34px] rounded-lg bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800"
+                    className="ml-auto min-h-[44px] rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800"
                   >
                     Load
                   </button>
@@ -1597,7 +1598,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         setAutoPlay(false);
                         setDemoStepIdx((i) => Math.max(0, i - 1));
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       Prev Step
@@ -1606,23 +1607,29 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                       type="button"
                       disabled={demoStepIdx >= demoSteps.length - 1}
                       onClick={() => {
-                        playSound('step');
+                        const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
+                        playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
                         setAutoPlay(false);
-                        setDemoStepIdx((i) => Math.min(demoSteps.length - 1, i + 1));
+                        setDemoStepIdx(next);
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                     >
                       Next Step
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
+                      aria-pressed={autoPlay}
                       onClick={() => {
                         playSound('click');
                         if (demoStepIdx >= demoSteps.length - 1) setDemoStepIdx(0);
                         setAutoPlay((v) => !v);
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-teal-700 bg-teal-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-teal-800"
+                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                        autoPlay
+                          ? 'border-amber-500 bg-amber-100 text-amber-950'
+                          : 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800'
+                      }`}
                     >
                       {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       {autoPlay ? 'Pause' : 'Auto-Play'}
@@ -1634,29 +1641,37 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                         setAutoPlay(false);
                         setDemoStepIdx(0);
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-100"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-100"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       Reset
                     </button>
                   </div>
 
-                  <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                    {(['slow', 'normal', 'fast'] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        aria-pressed={speed === s}
-                        onClick={() => setSpeed(s)}
-                        className={`rounded-lg px-2 py-1 text-[11px] font-bold capitalize transition ${
-                          speed === s
-                            ? 'bg-indigo-100 text-indigo-900'
-                            : 'text-[var(--ink-soft)] hover:bg-slate-100'
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                      {(['slow', 'normal', 'fast'] as const).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          aria-pressed={speed === s}
+                          onClick={() => setSpeed(s)}
+                          className={`min-h-[44px] rounded-lg px-2.5 py-1.5 text-[11px] font-bold capitalize transition ${
+                            speed === s
+                              ? 'bg-indigo-100 text-indigo-900'
+                              : 'text-[var(--ink-soft)] hover:bg-slate-100'
+                          }`}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                      Step {demoStepIdx + 1} / {demoSteps.length}
+                    </span>
+                    <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] sm:inline-flex">
+                      Keys: ← →
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1684,7 +1699,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                   <button
                     type="button"
                     onClick={handleNextGuidedProblem}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
                   >
                     <Dices className="h-3.5 w-3.5 text-amber-700" />
                     Next Problem
@@ -1730,14 +1745,19 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
-                      guidedFeedback.ok
-                        ? 'role-emerald'
-                        : 'role-rose'
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      guidedFeedback.info
+                        ? 'role-indigo'
+                        : guidedFeedback.ok
+                          ? 'role-emerald'
+                          : 'role-rose'
                     }`}
                   >
-                    {guidedFeedback.ok && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
-                    <span>{guidedFeedback.text}</span>
+                    <div className="flex items-start gap-2">
+                      {guidedFeedback.ok && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
+                      <span>{guidedFeedback.text}</span>
+                    </div>
+                    <SpeakButton text={guidedFeedback.text} />
                   </div>
                 )}
               </div>
@@ -1805,12 +1825,15 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                       sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
-                    {sprintFeedback.ok && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
-                    <span>{sprintFeedback.text}</span>
+                    <div className="flex items-start gap-2">
+                      {sprintFeedback.ok && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
+                      <span>{sprintFeedback.text}</span>
+                    </div>
+                    <SpeakButton text={sprintFeedback.text} />
                   </div>
                 )}
               </div>

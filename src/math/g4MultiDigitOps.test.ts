@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildG4MultiplyAlgoSteps,
   buildMultiplyDemoSteps,
   decomposeMultiDigit,
   generateDivide1dProblem,
@@ -8,6 +9,7 @@ import {
   generateMultiply2dProblem,
   getDivisionSprintFeedback,
   getDivisionStepFeedback,
+  getG4MultiplyStepFeedback,
   getG4Unit6SprintKey,
   getMultiplyDiagnosticFeedback,
   solveDivide1d,
@@ -210,5 +212,130 @@ describe('g4MultiDigitOps random problem generators', () => {
         prev = next;
       }
     }
+  });
+});
+
+describe('g4MultiDigitOps standard algorithm steps (buildG4MultiplyAlgoSteps)', () => {
+  it('builds 4d × 1d steps with zero carries cleanly', () => {
+    const sol = solveMultiply1d(1234, 2);
+    const plan = buildG4MultiplyAlgoSteps(sol);
+
+    expect(plan.kind).toBe('multiply-1d');
+    expect(plan.hasTensPhase).toBe(false);
+    expect(plan.totalCols).toBe(4);
+    expect(plan.placeLabels).toEqual(['Th', 'H', 'T', 'O']);
+    expect(plan.onesCarriesAligned).toEqual([0, 0, 0, 0]);
+    expect(plan.onesRowAligned).toEqual([2, 4, 6, 8]);
+    expect(plan.sumAligned).toEqual([2, 4, 6, 8]);
+    expect(plan.steps).toHaveLength(4);
+    expect(plan.steps.every((s) => s.phase === 'ones' && s.carryOut === 0)).toBe(true);
+    expect(plan.steps.map((s) => s.areaCellIdx)).toEqual([3, 2, 1, 0]);
+  });
+
+  it('builds 4d × 1d steps with multi-carries, zero digit, and left-spill', () => {
+    // 2,056 × 6 = 12,336 (5 total cols: TTh, Th, H, T, O)
+    const sol = solveMultiply1d(2056, 6);
+    const plan = buildG4MultiplyAlgoSteps(sol);
+
+    expect(plan.totalCols).toBe(5);
+    expect(plan.placeLabels).toEqual(['TTh', 'Th', 'H', 'T', 'O']);
+    expect(plan.aAligned).toEqual([null, 2, 0, 5, 6]);
+    expect(plan.bAligned).toEqual([null, null, null, null, 6]);
+    expect(plan.onesCarriesAligned).toEqual([0, 0, 3, 3, 0]);
+    expect(plan.onesRowAligned).toEqual([1, 2, 3, 3, 6]);
+    expect(plan.steps).toHaveLength(4);
+
+    // Step 0: 6 × 6 = 36 -> writeCol 4, carryOut 3 -> carryTargetCol 3, areaCellIdx 2 (6×6)
+    expect(plan.steps[0].expectedInput).toBe(36);
+    expect(plan.steps[0].writeCol).toBe(4);
+    expect(plan.steps[0].writeDigit).toBe(6);
+    expect(plan.steps[0].carryOut).toBe(3);
+    expect(plan.steps[0].carryTargetCol).toBe(3);
+    expect(plan.steps[0].areaCellIdx).toBe(2);
+
+    // Step 1: 6 × 5 + 3 = 33 -> writeCol 3, carryOut 3 -> carryTargetCol 2, areaCellIdx 1 (6×50)
+    expect(plan.steps[1].carryIn).toBe(3);
+    expect(plan.steps[1].expectedInput).toBe(33);
+    expect(plan.steps[1].carryTargetCol).toBe(2);
+    expect(plan.steps[1].areaCellIdx).toBe(1);
+
+    // Step 2: 6 × 0 + 3 = 3 -> writeCol 2, zero-place skips area cell (areaCellIdx = null)
+    expect(plan.steps[2].aDigit).toBe(0);
+    expect(plan.steps[2].carryIn).toBe(3);
+    expect(plan.steps[2].expectedInput).toBe(3);
+    expect(plan.steps[2].areaCellIdx).toBeNull();
+
+    // Step 3: 6 × 2 = 12 -> writeCol 1, spillCol 0, spillDigit 1, areaCellIdx 0 (6×2000)
+    expect(plan.steps[3].expectedInput).toBe(12);
+    expect(plan.steps[3].writeCol).toBe(1);
+    expect(plan.steps[3].writeDigit).toBe(2);
+    expect(plan.steps[3].spillCol).toBe(0);
+    expect(plan.steps[3].spillDigit).toBe(1);
+    expect(plan.steps[3].areaCellIdx).toBe(0);
+
+    // Diagnostic check when forgetting carry on zero digit
+    expect(getG4MultiplyStepFeedback(plan.steps[2], 9)).toContain('6 × 0 is 0');
+    expect(getG4MultiplyStepFeedback(plan.steps[1], 30)).toContain('+3 carry');
+  });
+
+  it('builds 2d × 2d steps with ones carries, zero placeholder, tens carries, addition carries, and areaCellIdx sync', () => {
+    // 47 × 28 = 1,316
+    // Ones row: 8 × 47 = 376 (+5 carry above 4)
+    // Tens row: 20 × 47 = 940 (+1 carry above 4)
+    // Sum: 376 + 940 = 1,316 (+1 addition carry to thousands)
+    const sol = solveMultiply2d(47, 28);
+    const plan = buildG4MultiplyAlgoSteps(sol);
+
+    expect(plan.kind).toBe('multiply-2d');
+    expect(plan.hasTensPhase).toBe(true);
+    expect(plan.totalCols).toBe(4);
+    expect(plan.placeLabels).toEqual(['Th', 'H', 'T', 'O']);
+    expect(plan.onesCarriesAligned).toEqual([0, 0, 5, 0]);
+    expect(plan.tensCarriesAligned).toEqual([0, 0, 1, 0]);
+    expect(plan.onesRowAligned).toEqual([null, 3, 7, 6]);
+    expect(plan.tensRowAligned).toEqual([null, 9, 4, 0]);
+    expect(plan.additionCarries).toEqual([0, 1, 0, 0]);
+    expect(plan.sumAligned).toEqual([1, 3, 1, 6]);
+
+    // Phases: 2 ones steps, 1 zero-placeholder + 2 tens steps, 3 sum steps = 8 steps
+    expect(plan.steps).toHaveLength(8);
+    expect(plan.steps.map((s) => s.phase)).toEqual([
+      'ones',
+      'ones',
+      'tens',
+      'tens',
+      'tens',
+      'sum',
+      'sum',
+      'sum',
+    ]);
+
+    // Area cell mapping:
+    // sol.cells: [0: 20×40=800, 1: 20×7=140, 2: 8×40=320, 3: 8×7=56]
+    expect(plan.steps[0].areaCellIdx).toBe(3); // 8×7
+    expect(plan.steps[1].areaCellIdx).toBe(2); // 8×40
+    expect(plan.steps[2].kind).toBe('zero-placeholder');
+    expect(plan.steps[2].areaCellIdx).toBeNull();
+    expect(plan.steps[3].areaCellIdx).toBe(1); // 20×7
+    expect(plan.steps[4].areaCellIdx).toBe(0); // 20×40
+    expect(plan.steps[5].kind).toBe('add-column');
+    expect(plan.steps[6].expectedInput).toBe(11);
+    expect(plan.steps[6].carryOut).toBe(1);
+    expect(plan.steps[6].carryTargetCol).toBe(1);
+    expect(plan.steps[7].carryIn).toBe(1);
+    expect(plan.steps[7].expectedInput).toBe(13);
+    expect(plan.steps[7].spillCol).toBe(0);
+    expect(plan.steps[7].spillDigit).toBe(1);
+
+    expect(getG4MultiplyStepFeedback(plan.steps[2], 5)).toContain('zero placeholder');
+    expect(getG4MultiplyStepFeedback(plan.steps[7], 12)).toContain('+1 carry');
+  });
+
+  it('handles 2d × 20 cleanly without breaking aligned rows', () => {
+    const sol = solveMultiply2d(24, 20);
+    const plan = buildG4MultiplyAlgoSteps(sol);
+    expect(plan.onesRowAligned).toEqual([null, 0, 0]);
+    expect(plan.tensRowAligned).toEqual([4, 8, 0]);
+    expect(plan.sumAligned).toEqual([4, 8, 0]);
   });
 });

@@ -90,6 +90,19 @@ describe('g3AreaMultiplication math engine', () => {
       expect(steps).toHaveLength(4);
       expect(steps[3].showAnswer).toBe(true);
     }
+    const singleRowSteps = buildTilingDemoSteps({
+      rows: 1,
+      cols: 1,
+      area: 1,
+      perimeter: 4,
+      sumTrap: 2,
+      repeatedAddition: '1',
+      equation: '1 × 1 = 1',
+      commutativeEquation: '1 × 1 = 1',
+    });
+    expect(singleRowSteps[0].equationDisplay).toBe('1 row × 1 col');
+    expect(singleRowSteps[1].equationDisplay).toBe('1 row = 1 sq unit');
+    expect(singleRowSteps[3].equationDisplay).toBe('1 × 1 = 1 sq unit');
     for (const p of DISTRIBUTIVE_PRESETS) {
       const steps = buildDistributiveDemoSteps(solveDistributiveArea(p.rows, p.cols, p.splitCol));
       expect(steps).toHaveLength(4);

@@ -277,7 +277,7 @@ export function checkEquivalentGuess(
     return {
       ok: false,
       kind: 'only-den-changed',
-      message: `You changed only the denominator (${baseDen} → ${guessDen}) and kept ${baseNum} on top! Cutting the whole into ${guessDen} pieces changes each piece's size, so the numerator must scale by the same factor too.`,
+      message: `You changed only the denominator (${baseDen} → ${guessDen}) and kept ${baseNum} on top! Cutting the whole into ${guessDen} ${guessDen === 1 ? 'piece' : 'pieces'} changes each piece's size, so the numerator must scale by the same factor too.`,
     };
   }
 

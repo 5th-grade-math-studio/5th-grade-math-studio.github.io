@@ -94,9 +94,7 @@ describe('P2 Polish acceptance and regression checks', () => {
       './units/fractions-division/FractionsDivisionStudio.tsx',
       './units/powers-of-ten/PowersOfTenStudio.tsx',
     ]);
-    const legacyHeightStudios = new Set([
-      './units/g3-equal-groups/EqualGroupsStudio.tsx',
-    ]);
+    const legacyHeightStudios = new Set<string>([]);
 
     for (const [file, src] of entries) {
       expect(src, `${file} must provide Auto-Play control`).toContain('Auto-Play');

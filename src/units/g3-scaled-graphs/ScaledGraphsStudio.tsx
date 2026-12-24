@@ -651,16 +651,16 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     setExploreDataset(cloneDataset(template, scale));
   };
 
-  // Demo controls & keyboard shortcuts
+  // Demo controls & keyboard shortcuts (StrictMode-safe: playSound outside state updater)
   const goDemoStep = useCallback(
     (delta: number) => {
-      setDemoStepIdx((prev) => {
-        const next = Math.max(0, Math.min(demoSteps.length - 1, prev + delta));
-        if (next !== prev) playSound('step');
-        return next;
-      });
+      const next = Math.max(0, Math.min(demoSteps.length - 1, demoStepIdx + delta));
+      if (next !== demoStepIdx) {
+        playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+        setDemoStepIdx(next);
+      }
     },
-    [demoSteps.length, playSound]
+    [demoStepIdx, demoSteps.length, playSound]
   );
 
   useEffect(() => {
@@ -683,18 +683,17 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
-    const id = window.setInterval(() => {
-      setDemoStepIdx((prev) => {
-        if (prev >= demoSteps.length - 1) {
-          setAutoPlay(false);
-          return prev;
-        }
-        playSound('step');
-        return prev + 1;
-      });
+    if (demoStepIdx >= demoSteps.length - 1) {
+      setAutoPlay(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
+      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+      setDemoStepIdx(next);
     }, DEMO_SPEED_MS[demoSpeed]);
-    return () => window.clearInterval(id);
-  }, [mode, autoPlay, demoSpeed, demoSteps.length, playSound]);
+    return () => window.clearTimeout(timer);
+  }, [mode, autoPlay, demoStepIdx, demoSpeed, demoSteps.length, playSound]);
 
   // Guided handlers
   const loadNextGuided = useCallback(() => {
@@ -1010,7 +1009,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleThemeChange(ds.id)}
-                    className={`min-h-[38px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                       active
                         ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:border-amber-400 hover:bg-amber-50 hover:text-amber-950'
@@ -1032,7 +1031,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 type="button"
                 aria-pressed={graphType === 'picture'}
                 onClick={() => handleViewChange('picture')}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition sm:text-sm ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                   graphType === 'picture'
                     ? 'bg-amber-700 text-white shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -1045,7 +1044,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 type="button"
                 aria-pressed={graphType === 'bar'}
                 onClick={() => handleViewChange('bar')}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition sm:text-sm ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                   graphType === 'bar'
                     ? 'bg-amber-700 text-white shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -1077,7 +1076,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleScaleChange(s)}
-                    className={`min-h-[38px] min-w-[52px] tabular-nums rounded-xl border-[1.5px] px-3 py-1 text-sm font-black transition ${
+                    className={`min-h-[44px] min-w-[52px] tabular-nums rounded-xl border-[1.5px] px-3 py-1.5 text-sm font-black transition ${
                       active
                         ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:border-amber-400 hover:bg-amber-50'
@@ -1091,7 +1090,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               <button
                 type="button"
                 onClick={resetExploreDataset}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-bold text-[var(--ink-muted)] transition hover:bg-slate-100"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink-muted)] transition hover:bg-slate-100"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
@@ -1133,7 +1132,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                       disabled={cat.iconCount <= 1}
                       aria-label={`Remove one symbol from ${cat.label}`}
                       onClick={() => adjustExploreCategory(cat.id, -1)}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-current/25 bg-white/90 text-[var(--ink)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-current/25 bg-white/90 text-[var(--ink)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Minus className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -1143,7 +1142,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                       disabled={cat.iconCount >= 8}
                       aria-label={`Add one symbol to ${cat.label}`}
                       onClick={() => adjustExploreCategory(cat.id, 1)}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-current/25 bg-white/90 text-[var(--ink)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-current/25 bg-white/90 text-[var(--ink)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -1187,7 +1186,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                       setDemoIdx(idx);
                       setDemoStepIdx(0);
                     }}
-                    className={`min-h-[38px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                       active
                         ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:border-amber-400 hover:bg-amber-50'
@@ -1260,7 +1259,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                   setAutoPlay(false);
                   goDemoStep(-1);
                 }}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] transition hover:bg-[var(--surface-strip)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] transition hover:bg-[var(--surface-strip)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span>Previous</span>
@@ -1272,7 +1271,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                   setAutoPlay(false);
                   goDemoStep(1);
                 }}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>Next Step</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1284,7 +1283,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                   setAutoPlay(false);
                   setDemoStepIdx(0);
                 }}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)] transition hover:bg-slate-200/70 sm:text-sm"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)] transition hover:bg-slate-200/70 sm:text-sm"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 <span>Reset</span>
@@ -1300,7 +1299,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                   if (demoStepIdx >= demoSteps.length - 1) setDemoStepIdx(0);
                   setAutoPlay((v) => !v);
                 }}
-                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-extrabold transition sm:text-sm ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-extrabold transition sm:text-sm ${
                   autoPlay
                     ? 'border-rose-400 bg-rose-50 text-rose-900'
                     : 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100'
@@ -1329,7 +1328,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                       playSound('click');
                       setDemoSpeed(spd);
                     }}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-extrabold capitalize transition ${
+                    className={`min-h-[44px] rounded-lg px-2.5 py-1.5 text-xs font-extrabold capitalize transition ${
                       demoSpeed === spd
                         ? 'bg-slate-800 text-white'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -1339,6 +1338,13 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                   </button>
                 ))}
               </div>
+
+              <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                Step {demoStepIdx + 1} / {demoSteps.length}
+              </span>
+              <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] sm:inline-flex">
+                Keys: ← →
+              </span>
             </div>
           </div>
 

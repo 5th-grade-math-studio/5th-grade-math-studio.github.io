@@ -36,7 +36,7 @@ export function QuadAttributeSvg({
               type="button"
               aria-pressed={showRightAngles}
               onClick={onToggleRightAngles}
-              className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+              className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                 showRightAngles
                   ? 'border-emerald-600 bg-emerald-100 text-emerald-950'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -50,7 +50,7 @@ export function QuadAttributeSvg({
               type="button"
               aria-pressed={showParallel}
               onClick={onToggleParallel}
-              className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+              className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                 showParallel
                   ? 'border-indigo-600 bg-indigo-100 text-indigo-950'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -64,7 +64,7 @@ export function QuadAttributeSvg({
               type="button"
               aria-pressed={showEqualTicks}
               onClick={onToggleEqualTicks}
-              className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+              className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                 showEqualTicks
                   ? 'border-amber-700 bg-amber-100 text-amber-950'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'

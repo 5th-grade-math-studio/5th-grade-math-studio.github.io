@@ -282,7 +282,7 @@ export function FactTriangleSvg({
                   type="button"
                   disabled={!onEquationSelect}
                   onClick={() => onEquationSelect?.(fullIdx, eq)}
-                  className={`flex min-h-[42px] items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left transition ${
+                  className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left transition ${
                     onEquationSelect ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-xs' : 'cursor-default'
                   } ${
                     isHighlighted

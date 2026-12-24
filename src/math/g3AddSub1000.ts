@@ -56,6 +56,7 @@ export interface AddSubColumn {
   digitB: number | null;
   carryIn: number;
   finalTopDigit: number | null;
+  intermediateCrossedOut?: number | null;
   resultDigit: number | null;
   aBlank: boolean;
   bBlank: boolean;
@@ -108,6 +109,7 @@ export interface SubStep {
   expectedInput: number;
   topSnapshotBefore: Partial<Record<PlaceKey, number>>;
   topSnapshotAfter: Partial<Record<PlaceKey, number>>;
+  crossedIntermediate?: Partial<Record<PlaceKey, number>>;
   changedPlaces: PlaceKey[];
   title: string;
   narration: string;
@@ -533,6 +535,7 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
   };
 
   const work: Record<PlaceKey, number> = { ...origA };
+  const intermediateCrossed: Partial<Record<PlaceKey, number>> = {};
   const resultMap: Record<PlaceKey, number> = { th: 0, h: 0, t: 0, o: 0 };
   const steps: SubStep[] = [];
   let hasBorrowAcrossZero = false;
@@ -546,6 +549,12 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
       }
     }
     return out;
+  };
+
+  const intermediateSnapshot = (): Partial<Record<PlaceKey, number>> | undefined => {
+    const entries = Object.entries(intermediateCrossed) as Array<[PlaceKey, number]>;
+    if (entries.length === 0) return undefined;
+    return { ...intermediateCrossed };
   };
 
   const activePlaces: PlaceKey[] = hasThousands ? ['o', 't', 'h'] : a >= 100 ? ['o', 't', 'h'] : ['o', 't'];
@@ -577,9 +586,14 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
         const oldDonor = work[donorPlace];
         const oldReceiver = work[receiverPlace];
 
+        if (origA[donorPlace] === 0 && oldDonor === 10) {
+          intermediateCrossed[donorPlace] = 10;
+        }
+
         work[donorPlace] = oldDonor - 1;
         work[receiverPlace] = oldReceiver + 10;
         const after = snapshot();
+        const crossed = intermediateSnapshot();
         const isFinalReceive = receiverPlace === place;
         const crossZeroNote =
           oldReceiver === 0 && !isFinalReceive
@@ -602,6 +616,7 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
           expectedInput: work[receiverPlace],
           topSnapshotBefore: before,
           topSnapshotAfter: after,
+          ...(crossed ? { crossedIntermediate: crossed } : {}),
           changedPlaces: [donorPlace, receiverPlace],
           title:
             oldReceiver === 0 && idx === donorIdx
@@ -618,6 +633,7 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
     const diffDigit = topNow - bottomDigit;
     resultMap[place] = diffDigit;
     const snap = snapshot();
+    const crossed = intermediateSnapshot();
 
     steps.push({
       stepNumber: steps.length + 1,
@@ -635,6 +651,7 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
       expectedInput: diffDigit,
       topSnapshotBefore: snap,
       topSnapshotAfter: snap,
+      ...(crossed ? { crossedIntermediate: crossed } : {}),
       changedPlaces: [],
       title: `Subtract ${meta.label}`,
       narration: `${meta.label}: ${topNow} − ${bottomDigit} = ${diffDigit}. Write ${diffDigit} in the ${meta.label} answer box.`,
@@ -658,6 +675,7 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
       digitB: bBlank ? null : dB[place],
       carryIn: 0,
       finalTopDigit: aBlank ? null : work[place],
+      intermediateCrossedOut: aBlank ? null : (intermediateCrossed[place] ?? null),
       resultDigit: resultBlank ? null : resultMap[place],
       aBlank,
       bBlank,

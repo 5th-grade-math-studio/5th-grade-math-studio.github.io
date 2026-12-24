@@ -288,9 +288,10 @@ export function MultiplicationDivisionStudio({
       setIsAutoPlaying(false);
       return;
     }
+    const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
     const timer = window.setTimeout(() => {
-      playSound('step');
-      setDemoStepIdx((i) => Math.min(demoSteps.length - 1, i + 1));
+      setDemoStepIdx(next);
+      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
   }, [mode, isAutoPlaying, demoStepIdx, demoSteps.length, speed, playSound]);
@@ -303,16 +304,23 @@ export function MultiplicationDivisionStudio({
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setIsAutoPlaying(false);
-        setDemoStepIdx((i) => Math.min(demoSteps.length - 1, i + 1));
+        if (demoStepIdx < demoSteps.length - 1) {
+          const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
+          setDemoStepIdx(next);
+          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setIsAutoPlaying(false);
-        setDemoStepIdx((i) => Math.max(0, i - 1));
+        if (demoStepIdx > 0) {
+          setDemoStepIdx(demoStepIdx - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStepIdx, demoSteps.length, playSound]);
 
   const applyCustomDemo = () => {
     if (tab === 'share-group') {
@@ -1162,7 +1170,7 @@ export function MultiplicationDivisionStudio({
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleTabChange(t.id)}
-                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:min-h-[38px] sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
                       active
                         ? 'bg-amber-700 text-white shadow-sm'
                         : 'text-[var(--ink-muted)] hover:bg-white/70 hover:text-[var(--ink)]'
@@ -1191,7 +1199,7 @@ export function MultiplicationDivisionStudio({
                       setSprintFilter(f.id);
                       handleNextSprintProblem(f.id);
                     }}
-                    className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition sm:min-h-[36px] ${
+                    className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
                       active
                         ? 'border-amber-700 bg-amber-700 text-white shadow-xs'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1233,7 +1241,7 @@ export function MultiplicationDivisionStudio({
                       playSound('click');
                       syncFactors(factorA - 1, factorB);
                     }}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50 disabled:opacity-40 sm:h-8 sm:w-8"
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50 disabled:opacity-40"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -1254,7 +1262,7 @@ export function MultiplicationDivisionStudio({
                       playSound('click');
                       syncFactors(factorA + 1, factorB);
                     }}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50 disabled:opacity-40 sm:h-8 sm:w-8"
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50 disabled:opacity-40"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -1282,7 +1290,7 @@ export function MultiplicationDivisionStudio({
                       playSound('click');
                       syncFactors(factorA, factorB - 1);
                     }}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40 sm:h-8 sm:w-8"
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -1303,7 +1311,7 @@ export function MultiplicationDivisionStudio({
                       playSound('click');
                       syncFactors(factorA, factorB + 1);
                     }}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40 sm:h-8 sm:w-8"
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -1328,7 +1336,7 @@ export function MultiplicationDivisionStudio({
                         playSound('click');
                         syncFactors(factorB, factorA);
                       }}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-1 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Swap Factors
@@ -1363,7 +1371,7 @@ export function MultiplicationDivisionStudio({
                             setDraftDiv(String(opt.id === 'share' ? factorA : factorB));
                             updateParams({ kind: opt.id });
                           }}
-                          className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                          className={`min-h-[44px] rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
                             divKind === opt.id
                               ? 'bg-amber-700 text-white shadow-2xs'
                               : 'text-[var(--ink-muted)] hover:bg-white'
@@ -1374,7 +1382,7 @@ export function MultiplicationDivisionStudio({
                       ))}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {SHARE_GROUP_THEME_LIST.map((t) => (
                       <button
                         key={t.id}
@@ -1384,7 +1392,7 @@ export function MultiplicationDivisionStudio({
                           playSound('click');
                           setThemeId(t.id);
                         }}
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-bold transition ${
+                        className={`min-h-[44px] rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                           themeId === t.id
                             ? 'border-amber-500 bg-amber-100 text-amber-950'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1410,7 +1418,7 @@ export function MultiplicationDivisionStudio({
                         playSound('click');
                         setExploreRevealUnknown((v) => !v);
                       }}
-                      className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg border px-2.5 py-0.5 text-xs font-extrabold transition ${
+                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg border px-3 py-1 text-xs font-extrabold transition ${
                         exploreRevealUnknown
                           ? 'border-emerald-600 bg-emerald-700 text-white'
                           : 'border-indigo-400 bg-white text-indigo-950 hover:bg-indigo-100'
@@ -1438,7 +1446,7 @@ export function MultiplicationDivisionStudio({
                           setExploreRevealUnknown(false);
                           updateParams({ missing: opt.id });
                         }}
-                        className={`tabular-nums min-h-[34px] rounded-lg border px-2 py-1 text-xs font-extrabold transition ${
+                        className={`tabular-nums min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
                           missingRole === opt.id
                             ? 'border-amber-700 bg-amber-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1613,7 +1621,7 @@ export function MultiplicationDivisionStudio({
                           playSound('click');
                           setShowSkipBridge((v) => !v);
                         }}
-                        className="rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink-muted)] hover:bg-amber-50"
+                        className="min-h-[44px] rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-1 text-[11px] font-bold text-[var(--ink-muted)] hover:bg-amber-50"
                       >
                         {showSkipBridge ? 'Hide' : 'Show'}
                       </button>
@@ -1666,7 +1674,7 @@ export function MultiplicationDivisionStudio({
                             playSound('click');
                             syncFactors(preset.factorA, preset.factorB);
                           }}
-                          className={`tabular-nums min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
+                          className={`tabular-nums min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
                             active
                               ? 'border-amber-700 bg-amber-700 text-white'
                               : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1698,7 +1706,7 @@ export function MultiplicationDivisionStudio({
                               syncFactors(q, preset.divisor, { kind: preset.kind });
                             }
                           }}
-                          className={`tabular-nums min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
+                          className={`tabular-nums min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
                             active
                               ? 'border-amber-700 bg-amber-700 text-white'
                               : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1724,7 +1732,7 @@ export function MultiplicationDivisionStudio({
                             setMissingRole(preset.missing);
                             syncFactors(preset.factorA, preset.factorB, { missing: preset.missing });
                           }}
-                          className={`tabular-nums min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
+                          className={`tabular-nums min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
                             active
                               ? 'border-amber-700 bg-amber-700 text-white'
                               : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1782,7 +1790,7 @@ export function MultiplicationDivisionStudio({
                   <button
                     type="button"
                     onClick={applyCustomDemo}
-                    className="min-h-[34px] rounded-lg bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800"
+                    className="min-h-[44px] rounded-lg bg-amber-700 px-3.5 py-1 text-xs font-extrabold text-white hover:bg-amber-800"
                   >
                     Load
                   </button>
@@ -1816,12 +1824,14 @@ export function MultiplicationDivisionStudio({
                   <button
                     type="button"
                     onClick={() => {
-                      playSound('click');
                       setIsAutoPlaying(false);
-                      setDemoStepIdx((i) => Math.max(0, i - 1));
+                      if (demoStepIdx > 0) {
+                        playSound('click');
+                        setDemoStepIdx(demoStepIdx - 1);
+                      }
                     }}
                     disabled={demoStepIdx === 0}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40 sm:min-h-[36px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Prev Step
@@ -1829,24 +1839,28 @@ export function MultiplicationDivisionStudio({
                   <button
                     type="button"
                     onClick={() => {
-                      playSound('step');
                       setIsAutoPlaying(false);
-                      setDemoStepIdx((i) => Math.min(demoSteps.length - 1, i + 1));
+                      if (demoStepIdx < demoSteps.length - 1) {
+                        const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
+                        setDemoStepIdx(next);
+                        playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+                      }
                     }}
                     disabled={demoStepIdx >= demoSteps.length - 1}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40 sm:min-h-[36px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                   >
                     Next Step
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
+                    aria-pressed={isAutoPlaying}
                     onClick={() => {
                       playSound('click');
                       if (demoStepIdx >= demoSteps.length - 1) setDemoStepIdx(0);
                       setIsAutoPlaying((v) => !v);
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-teal-600 sm:min-h-[36px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-teal-800"
                   >
                     {isAutoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                     {isAutoPlaying ? 'Pause' : 'Auto-Play'}
@@ -1858,29 +1872,37 @@ export function MultiplicationDivisionStudio({
                       setIsAutoPlaying(false);
                       setDemoStepIdx(0);
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-100 sm:min-h-[36px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-100"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reset
                   </button>
                 </div>
 
-                <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                  {(['slow', 'normal', 'fast'] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      aria-pressed={speed === s}
-                      onClick={() => setSpeed(s)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize transition ${
-                        speed === s
-                          ? 'bg-indigo-100 text-indigo-900'
-                          : 'text-[var(--ink-soft)] hover:bg-slate-100'
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                    {(['slow', 'normal', 'fast'] as const).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        aria-pressed={speed === s}
+                        onClick={() => setSpeed(s)}
+                        className={`min-h-[44px] rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize transition ${
+                          speed === s
+                            ? 'bg-indigo-100 text-indigo-900'
+                            : 'text-[var(--ink-soft)] hover:bg-slate-100'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
+                    Step {demoStepIdx + 1} / {demoSteps.length}
+                  </span>
+                  <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                    Keys: ← →
+                  </span>
                 </div>
               </div>
             </div>
@@ -2005,7 +2027,7 @@ export function MultiplicationDivisionStudio({
                 <button
                   type="button"
                   onClick={handleNextGuidedProblem}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-amber-50"
                 >
                   <Dices className="h-3.5 w-3.5 text-amber-700" />
                   Next Problem
@@ -2111,16 +2133,19 @@ export function MultiplicationDivisionStudio({
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     guidedFeedback.kind === 'ok'
                       ? 'role-emerald'
                       : 'role-rose'
                   }`}
                 >
-                  {guidedFeedback.kind === 'ok' && (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                  )}
-                  <span>{guidedFeedback.text}</span>
+                  <span className="flex items-start gap-2">
+                    {guidedFeedback.kind === 'ok' && (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    )}
+                    <span>{guidedFeedback.text}</span>
+                  </span>
+                  <SpeakButton text={guidedFeedback.text} />
                 </div>
               )}
             </div>
@@ -2213,14 +2238,17 @@ export function MultiplicationDivisionStudio({
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     sprintFeedback.kind === 'ok' ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  {sprintFeedback.kind === 'ok' && (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                  )}
-                  <span>{sprintFeedback.text}</span>
+                  <span className="flex items-start gap-2">
+                    {sprintFeedback.kind === 'ok' && (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    )}
+                    <span>{sprintFeedback.text}</span>
+                  </span>
+                  <SpeakButton text={sprintFeedback.text} />
                 </div>
               )}
             </div>

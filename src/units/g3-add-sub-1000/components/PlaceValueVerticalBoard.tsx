@@ -9,9 +9,13 @@ interface PlaceValueVerticalBoardProps {
   revealedCarries?: Set<PlaceKey>;
   revealedBorrows?: Set<PlaceKey>;
   overrideTops?: Partial<Record<PlaceKey, number>>;
+  crossedIntermediates?: Partial<Record<PlaceKey, number>>;
   activePlace?: PlaceKey | null;
+  activeRegroupPlace?: PlaceKey | null;
   revealAllResult?: boolean;
   defaultShowBase10?: boolean;
+  interactive?: boolean;
+  onTogglePlace?: (place: PlaceKey) => void;
 }
 
 function BaseTenRowSvg({
@@ -175,9 +179,13 @@ export function PlaceValueVerticalBoard({
   revealedCarries = new Set<PlaceKey>(),
   revealedBorrows = new Set<PlaceKey>(),
   overrideTops,
+  crossedIntermediates,
   activePlace = null,
+  activeRegroupPlace = null,
   revealAllResult = false,
   defaultShowBase10 = false,
+  interactive = false,
+  onTogglePlace,
 }: PlaceValueVerticalBoardProps) {
   const [showBase10, setShowBase10] = useState(defaultShowBase10);
   const { columns, op } = solution;
@@ -205,7 +213,7 @@ export function PlaceValueVerticalBoard({
             ))}
 
             {/* Row 2: Carry / Regroup Row */}
-            <div className="text-[10px] font-extrabold uppercase tracking-tight text-indigo-700">
+            <div className="flex min-h-[2.25rem] items-center justify-center text-[10px] font-extrabold uppercase tracking-tight text-indigo-700">
               {showRegrouping ? (op === 'add' ? 'Carry' : 'Regroup') : ''}
             </div>
             {columns.map((col) => {
@@ -226,15 +234,47 @@ export function PlaceValueVerticalBoard({
                     col.finalTopDigit !== col.digitA &&
                     (revealAllResult || revealedBorrows.has(col.place)));
 
+              const crossedIntVal =
+                op === 'sub' && showRegrouping
+                  ? crossedIntermediates !== undefined
+                    ? crossedIntermediates[col.place]
+                    : (revealAllResult || revealedBorrows.has(col.place))
+                      ? col.intermediateCrossedOut
+                      : null
+                  : null;
+
+              const isActiveRegroup = activeRegroupPlace === col.place;
+
               return (
-                <div key={`reg-${col.place}`} className="flex h-7 items-center justify-center">
+                <div
+                  key={`reg-${col.place}`}
+                  className="flex min-h-[2.25rem] flex-col items-center justify-end gap-0.5"
+                >
                   {showCarry && (
-                    <span className="animate-carry-in role-indigo tabular-nums rounded-full border px-1.5 py-0.5 text-[11px] font-black leading-none">
+                    <span
+                      aria-label={`Carry plus ${col.carryIn} into ${col.label}`}
+                      className={`animate-carry-in role-indigo tabular-nums inline-flex items-center justify-center rounded-md border px-1.5 py-0.5 text-[11px] font-black leading-none ${
+                        isActiveRegroup ? 'border-teal-700 ring-2 ring-teal-600/60' : ''
+                      }`}
+                    >
                       +{col.carryIn}
                     </span>
                   )}
+                  {showRegrouping && crossedIntVal !== null && crossedIntVal !== undefined && (
+                    <span
+                      aria-label={`Crossed out intermediate ${crossedIntVal} in ${col.label}`}
+                      className="tabular-nums inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[11px] font-black leading-none text-slate-700 line-through decoration-2 decoration-slate-700"
+                    >
+                      {crossedIntVal}
+                    </span>
+                  )}
                   {showRegrouping && wasModified && topBadgeDigit !== null && topBadgeDigit !== undefined && (
-                    <span className="animate-step-pop role-indigo tabular-nums rounded-lg border px-1.5 py-0.5 text-xs font-black leading-none">
+                    <span
+                      aria-label={`Regrouped ${col.label} to ${topBadgeDigit}`}
+                      className={`animate-step-pop role-indigo tabular-nums inline-flex items-center justify-center rounded-md border px-1.5 py-0.5 text-xs font-black leading-none ${
+                        isActiveRegroup ? 'border-teal-700 ring-2 ring-teal-600/60' : ''
+                      }`}
+                    >
                       {topBadgeDigit}
                     </span>
                   )}
@@ -262,10 +302,14 @@ export function PlaceValueVerticalBoard({
                   className={`tabular-nums flex h-12 items-center justify-center rounded-xl border-2 text-2xl font-black transition ${
                     col.aBlank
                       ? 'border-transparent bg-transparent'
-                      : activePlace === col.place
-                        ? 'border-amber-500 bg-amber-50 text-slate-900'
-                        : 'border-slate-200 bg-slate-50 text-slate-900'
-                  } ${isCrossed ? 'line-through decoration-rose-500 decoration-2 opacity-60' : ''}`}
+                      : isCrossed
+                        ? `border-slate-300 bg-slate-100 text-slate-700 line-through decoration-2 decoration-slate-700 ${
+                            activePlace === col.place ? 'ring-2 ring-amber-400' : ''
+                          }`
+                        : activePlace === col.place
+                          ? 'border-amber-500 bg-amber-50 text-slate-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-900'
+                  }`}
                 >
                   {col.aBlank ? '' : col.digitA}
                 </div>
@@ -300,19 +344,33 @@ export function PlaceValueVerticalBoard({
               const shown = revealAllResult || revealedPlaces.has(col.place);
               const hasStepForPlace = solution.steps.some((s) => s.place === col.place);
               const renderBlank = col.resultBlank && (shown || !hasStepForPlace);
+              const cellClasses = `tabular-nums flex h-12 w-full items-center justify-center rounded-xl border-2 text-2xl font-black transition ${
+                renderBlank
+                  ? 'border-transparent bg-transparent'
+                  : shown
+                    ? 'animate-step-pop border-emerald-600 bg-emerald-200 text-emerald-950'
+                    : activePlace === col.place
+                      ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700 ring-2 ring-emerald-200'
+                      : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
+              }`;
+
+              if (interactive && onTogglePlace && !renderBlank) {
+                return (
+                  <button
+                    key={`r-${col.place}`}
+                    type="button"
+                    aria-pressed={shown}
+                    aria-label={`${col.label} answer cell: ${shown ? col.resultDigit : 'hidden'}. Toggle reveal`}
+                    onClick={() => onTogglePlace(col.place)}
+                    className={`${cellClasses} min-h-[44px] cursor-pointer hover:ring-2 hover:ring-amber-400`}
+                  >
+                    {shown ? col.resultDigit : '?'}
+                  </button>
+                );
+              }
+
               return (
-                <div
-                  key={`r-${col.place}`}
-                  className={`tabular-nums flex h-12 items-center justify-center rounded-xl border-2 text-2xl font-black transition ${
-                    renderBlank
-                      ? 'border-transparent bg-transparent'
-                      : shown
-                        ? 'animate-step-pop border-emerald-600 bg-emerald-200 text-emerald-950'
-                        : activePlace === col.place
-                          ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700 ring-2 ring-emerald-200'
-                          : 'border-dashed border-emerald-400/80 bg-emerald-50/35 text-emerald-800/80'
-                  }`}
-                >
+                <div key={`r-${col.place}`} className={cellClasses}>
                   {renderBlank ? '' : shown ? col.resultDigit : '?'}
                 </div>
               );
@@ -327,7 +385,7 @@ export function PlaceValueVerticalBoard({
           type="button"
           aria-pressed={showBase10}
           onClick={() => setShowBase10((v) => !v)}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
             showBase10
               ? 'border-amber-500 bg-amber-100 text-amber-950'
               : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'

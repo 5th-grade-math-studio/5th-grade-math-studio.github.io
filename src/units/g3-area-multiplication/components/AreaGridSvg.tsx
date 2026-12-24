@@ -67,8 +67,8 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
             {interactive
               ? `${tiledCount} of ${rows * cols} tiled`
               : showAreaLabel
-                ? `Area = ${rows * cols} sq units`
-                : `${rows} rows × ${cols} cols`}
+                ? `Area = ${rows * cols} ${rows * cols === 1 ? 'sq unit' : 'sq units'}`
+                : `${rows} ${rows === 1 ? 'row' : 'rows'} × ${cols} ${cols === 1 ? 'col' : 'cols'}`}
           </span>
         </div>
 
@@ -193,7 +193,9 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
               fontWeight="700"
               fill="#475569"
             >
-              {showAreaLabel ? `${rows} × ${cols} = ${rows * cols} square units` : `${rows} rows of ${cols} unit squares`}
+              {showAreaLabel
+                ? `${rows} × ${cols} = ${rows * cols} ${rows * cols === 1 ? 'square unit' : 'square units'}`
+                : `${rows} ${rows === 1 ? 'row' : 'rows'} of ${cols} ${cols === 1 ? 'unit square' : 'unit squares'}`}
             </text>
           </svg>
         </div>
@@ -479,7 +481,7 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
               type="button"
               aria-pressed={cutMode === 'horizontal'}
               onClick={() => onCutModeChange('horizontal')}
-              className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
                 cutMode === 'horizontal'
                   ? 'bg-amber-700 text-white shadow-2xs'
                   : 'text-[var(--ink-muted)] hover:bg-amber-50'
@@ -491,7 +493,7 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
               type="button"
               aria-pressed={cutMode === 'vertical'}
               onClick={() => onCutModeChange('vertical')}
-              className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
                 cutMode === 'vertical'
                   ? 'bg-amber-700 text-white shadow-2xs'
                   : 'text-[var(--ink-muted)] hover:bg-amber-50'

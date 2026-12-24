@@ -73,10 +73,10 @@ export function SixPlaceChart({
                   <span className="text-[11px] font-black tracking-wide sm:text-xs">
                     {meta.shortLabel}
                   </span>
-                  <span className="mb-1 hidden text-center text-[9px] font-bold leading-tight opacity-75 sm:block">
+                  <span className="mb-1 hidden text-center text-[10px] font-bold leading-tight text-[var(--ink-muted)] sm:block">
                     {meta.label}
                   </span>
-                  <span className="tabular-nums mb-1.5 text-[9px] font-bold opacity-75 sm:text-[10px]">
+                  <span className="tabular-nums mb-1.5 text-[10px] font-bold text-[var(--ink-muted)]">
                     {formatWholeComma(meta.unitValue)}
                   </span>
 
@@ -85,20 +85,20 @@ export function SixPlaceChart({
                       type="button"
                       aria-label={`Increase ${meta.label} digit`}
                       onClick={() => onStepDigit(meta.key, 1)}
-                      className="mb-1 flex h-7 w-full items-center justify-center rounded-lg border border-black/15 bg-white/90 text-xs font-black text-[var(--ink)] hover:bg-white"
+                      className="mb-1 flex min-h-[44px] min-w-[44px] w-full items-center justify-center rounded-lg border border-black/15 bg-white/90 text-sm font-black text-[var(--ink)] hover:bg-white"
                     >
                       +
                     </button>
                   )}
 
                   <div
-                    className={`tabular-nums flex h-11 w-full items-center justify-center rounded-xl border bg-white/95 text-xl font-black text-[var(--ink)] shadow-inner sm:h-13 sm:text-2xl ${
+                    className={`tabular-nums flex h-11 w-full items-center justify-center rounded-xl border text-xl font-black shadow-inner sm:h-13 sm:text-2xl ${
                       hideDigits
-                        ? 'border-dashed border-indigo-400/80 text-indigo-400'
-                        : 'border-black/10'
+                        ? 'border-dashed border-indigo-300 bg-indigo-50/60 text-indigo-800'
+                        : 'border-black/10 bg-white/95 text-[var(--ink)]'
                     } ${digit !== null && !hideDigits ? animClass : ''}`}
                   >
-                    {hideDigits ? '?' : digit !== null ? digit : <span className="text-sm text-slate-300">·</span>}
+                    {hideDigits ? '?' : digit !== null ? digit : <span className="text-sm text-slate-400">·</span>}
                   </div>
 
                   {compareDecomp && (
@@ -122,14 +122,14 @@ export function SixPlaceChart({
                       type="button"
                       aria-label={`Decrease ${meta.label} digit`}
                       onClick={() => onStepDigit(meta.key, -1)}
-                      className="mt-1 flex h-7 w-full items-center justify-center rounded-lg border border-black/15 bg-white/90 text-xs font-black text-[var(--ink)] hover:bg-white"
+                      className="mt-1 flex min-h-[44px] min-w-[44px] w-full items-center justify-center rounded-lg border border-black/15 bg-white/90 text-sm font-black text-[var(--ink)] hover:bg-white"
                     >
                       −
                     </button>
                   )}
 
                   {!compareDecomp && !hideDigits && (
-                    <span className="tabular-nums mt-1 truncate text-[10px] font-bold opacity-80">
+                    <span className="tabular-nums mt-1 truncate text-[10px] font-bold text-[var(--ink-muted)]">
                       {digit !== null && digit > 0 ? formatWholeComma(decomp.digitValues[meta.key]) : '—'}
                     </span>
                   )}

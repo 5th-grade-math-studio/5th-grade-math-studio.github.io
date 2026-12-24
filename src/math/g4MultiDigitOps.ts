@@ -38,6 +38,59 @@ export interface G4MultiplyDemoStep {
   showTotal: boolean;
 }
 
+export type G4MultAlgoPhase = 'ones' | 'tens' | 'sum';
+
+export type G4MultAlgoStepKind =
+  | 'multiply-digit'
+  | 'zero-placeholder'
+  | 'add-column';
+
+export interface G4MultAlgoStep {
+  index: number;
+  phase: G4MultAlgoPhase;
+  kind: G4MultAlgoStepKind;
+  multiplierDigit: number | null;
+  aDigit: number | null;
+  aCol: number | null;
+  bCol: number | null;
+  r1Digit: number | null;
+  r2Digit: number | null;
+  carryIn: number;
+  baseWithoutCarry: number;
+  expectedInput: number;
+  writeCol: number;
+  writeDigit: number;
+  spillCol: number | null;
+  spillDigit: number | null;
+  carryOut: number;
+  carryTargetCol: number | null;
+  areaCellIdx: number | null;
+  placeLabel: string;
+  promptTitle: string;
+  promptTip: string;
+  narration: string;
+}
+
+export interface G4MultAlgoPlan {
+  a: number;
+  b: number;
+  kind: 'multiply-1d' | 'multiply-2d';
+  totalCols: number;
+  placeLabels: string[];
+  aAligned: Array<number | null>;
+  bAligned: Array<number | null>;
+  onesRowAligned: Array<number | null>;
+  tensRowAligned: Array<number | null>;
+  sumAligned: Array<number | null>;
+  onesCarriesAligned: number[];
+  tensCarriesAligned: number[];
+  additionCarries: number[];
+  onesDigit: number;
+  tensDigit: number;
+  hasTensPhase: boolean;
+  steps: G4MultAlgoStep[];
+}
+
 export type G4DivPlaceKey = 'thousands' | 'hundreds' | 'tens' | 'ones';
 
 export interface G4DivBoxColumn {
@@ -350,6 +403,472 @@ export function buildMultiplyDemoSteps(sol: G4MultiplySolution): G4MultiplyDemoS
   });
 
   return steps;
+}
+
+const SHORT_PLACE_LABELS = ['M', 'HTh', 'TTh', 'Th', 'H', 'T', 'O'];
+const FULL_PLACE_WORDS = [
+  'ones',
+  'tens',
+  'hundreds',
+  'thousands',
+  'ten-thousands',
+  'hundred-thousands',
+  'millions',
+];
+
+function buildAlgoPlaceLabels(totalCols: number): string[] {
+  if (totalCols <= SHORT_PLACE_LABELS.length) {
+    return SHORT_PLACE_LABELS.slice(SHORT_PLACE_LABELS.length - totalCols);
+  }
+  const extraCount = totalCols - SHORT_PLACE_LABELS.length;
+  const extra: string[] = [];
+  for (let i = extraCount; i >= 1; i--) {
+    extra.push(`10^${SHORT_PLACE_LABELS.length - 1 + i}`);
+  }
+  return [...extra, ...SHORT_PLACE_LABELS];
+}
+
+function algoPlaceWordForCol(col: number, totalCols: number): string {
+  const offsetFromRight = totalCols - 1 - col;
+  if (offsetFromRight >= 0 && offsetFromRight < FULL_PLACE_WORDS.length) {
+    return FULL_PLACE_WORDS[offsetFromRight];
+  }
+  return `10^${offsetFromRight}s`;
+}
+
+function rightAlignAlgoDigits(digitsStr: string, totalCols: number): Array<number | null> {
+  const aligned: Array<number | null> = new Array(totalCols).fill(null);
+  const startCol = totalCols - digitsStr.length;
+  for (let i = 0; i < digitsStr.length; i++) {
+    aligned[startCol + i] = Number(digitsStr[i]);
+  }
+  return aligned;
+}
+
+export function buildG4MultiplyAlgoSteps(sol: G4MultiplySolution): G4MultAlgoPlan {
+  if (!Number.isInteger(sol.a) || !Number.isInteger(sol.b) || sol.a < 10 || sol.b < 2 || sol.b > 99) {
+    throw new Error('buildG4MultiplyAlgoSteps requires integer factors with 10 <= a <= 9999 and 2 <= b <= 99.');
+  }
+
+  const aStr = String(sol.a);
+  const bStr = String(sol.b);
+  const prodStr = String(sol.a * sol.b);
+  const totalCols = Math.max(aStr.length, bStr.length, prodStr.length);
+  const placeLabels = buildAlgoPlaceLabels(totalCols);
+
+  const aAligned = rightAlignAlgoDigits(aStr, totalCols);
+  const bAligned = rightAlignAlgoDigits(bStr, totalCols);
+  const onesRowAligned: Array<number | null> = new Array(totalCols).fill(null);
+  const tensRowAligned: Array<number | null> = new Array(totalCols).fill(null);
+  const sumAligned: Array<number | null> = new Array(totalCols).fill(null);
+  const onesCarriesAligned: number[] = new Array(totalCols).fill(0);
+  const tensCarriesAligned: number[] = new Array(totalCols).fill(0);
+  const additionCarries: number[] = new Array(totalCols).fill(0);
+
+  const steps: G4MultAlgoStep[] = [];
+  const aStartCol = totalCols - aStr.length;
+  const onesDigit = sol.b % 10;
+  const tensDigit = Math.floor(sol.b / 10);
+  const hasTensPhase = tensDigit > 0;
+
+  const findAreaCellIdx = (rowVal: number, colVal: number): number | null => {
+    const found = sol.cells.find((c) => c.rowVal === rowVal && c.colVal === colVal);
+    return found ? found.index : null;
+  };
+
+  // Phase 1: Multiply a by onesDigit right-to-left
+  let carryIn = 0;
+  const onesBCol = totalCols - 1;
+  for (let i = aStr.length - 1; i >= 0; i--) {
+    const aDigit = Number(aStr[i]);
+    const aCol = aStartCol + i;
+    const writeCol = aCol;
+    const baseWithoutCarry = aDigit * onesDigit;
+    const raw = baseWithoutCarry + carryIn;
+    const writeDigit = raw % 10;
+
+    let carryOut = 0;
+    let carryTargetCol: number | null = null;
+    let spillCol: number | null = null;
+    let spillDigit: number | null = null;
+
+    if (i > 0) {
+      carryOut = Math.floor(raw / 10);
+      if (carryOut > 0) {
+        carryTargetCol = aCol - 1;
+        onesCarriesAligned[carryTargetCol] = carryOut;
+      }
+    } else if (raw >= 10) {
+      spillCol = aCol - 1;
+      spillDigit = Math.floor(raw / 10);
+    }
+
+    onesRowAligned[writeCol] = writeDigit;
+    if (spillCol !== null && spillDigit !== null) {
+      onesRowAligned[spillCol] = spillDigit;
+    }
+
+    const aPlaceVal = aDigit * 10 ** (aStr.length - 1 - i);
+    const areaCellIdx = aDigit > 0 && onesDigit > 0 ? findAreaCellIdx(onesDigit, aPlaceVal) : null;
+
+    const placeLabel = algoPlaceWordForCol(writeCol, totalCols);
+    const promptTitle =
+      carryIn > 0
+        ? `Multiply and add the carry: ${onesDigit} × ${aDigit} + ${carryIn} = ?`
+        : `Multiply ${placeLabel}: ${onesDigit} × ${aDigit} = ?`;
+
+    const promptTip =
+      carryIn > 0
+        ? `Multiply ${onesDigit} × ${aDigit} first, then add the +${carryIn} carry.`
+        : aDigit === 0 || onesDigit === 0
+          ? 'Any number times 0 equals 0.'
+          : `Multiply ${onesDigit} × ${aDigit} and enter the full product (regrouping carries automatically).`;
+
+    const expr =
+      carryIn > 0 ? `${onesDigit} × ${aDigit} + ${carryIn} = ${raw}` : `${onesDigit} × ${aDigit} = ${raw}`;
+
+    let narration: string;
+    if (carryOut > 0 && carryTargetCol !== null) {
+      narration = `${expr}. Write ${writeDigit} in the ${placeLabel} column and carry +${carryOut} above the ${algoPlaceWordForCol(carryTargetCol, totalCols)} digit.`;
+    } else if (spillCol !== null && spillDigit !== null) {
+      narration = `${expr}. Write ${writeDigit} in the ${placeLabel} column and ${spillDigit} in the ${algoPlaceWordForCol(spillCol, totalCols)} column.`;
+    } else {
+      narration = `${expr}. Write ${writeDigit} in the ${placeLabel} column.`;
+    }
+
+    steps.push({
+      index: steps.length,
+      phase: 'ones',
+      kind: 'multiply-digit',
+      multiplierDigit: onesDigit,
+      aDigit,
+      aCol,
+      bCol: onesBCol,
+      r1Digit: null,
+      r2Digit: null,
+      carryIn,
+      baseWithoutCarry,
+      expectedInput: raw,
+      writeCol,
+      writeDigit,
+      spillCol,
+      spillDigit,
+      carryOut,
+      carryTargetCol,
+      areaCellIdx,
+      placeLabel,
+      promptTitle,
+      promptTip,
+      narration,
+    });
+
+    carryIn = carryOut;
+  }
+
+  if (!hasTensPhase) {
+    for (let c = 0; c < totalCols; c++) {
+      sumAligned[c] = onesRowAligned[c];
+    }
+    return {
+      a: sol.a,
+      b: sol.b,
+      kind: sol.kind,
+      totalCols,
+      placeLabels,
+      aAligned,
+      bAligned,
+      onesRowAligned,
+      tensRowAligned,
+      sumAligned,
+      onesCarriesAligned,
+      tensCarriesAligned,
+      additionCarries,
+      onesDigit,
+      tensDigit,
+      hasTensPhase,
+      steps,
+    };
+  }
+
+  // Phase 2: Zero placeholder + multiply a by tensDigit right-to-left
+  const tensBCol = totalCols - 2;
+  const zeroWriteCol = totalCols - 1;
+  tensRowAligned[zeroWriteCol] = 0;
+  steps.push({
+    index: steps.length,
+    phase: 'tens',
+    kind: 'zero-placeholder',
+    multiplierDigit: null,
+    aDigit: null,
+    aCol: null,
+    bCol: tensBCol,
+    r1Digit: null,
+    r2Digit: null,
+    carryIn: 0,
+    baseWithoutCarry: 0,
+    expectedInput: 0,
+    writeCol: zeroWriteCol,
+    writeDigit: 0,
+    spillCol: null,
+    spillDigit: null,
+    carryOut: 0,
+    carryTargetCol: null,
+    areaCellIdx: null,
+    placeLabel: 'ones',
+    promptTitle: 'Zero placeholder: Enter 0 in the ones spot',
+    promptTip: `Because you are multiplying by tens (${tensDigit}0), start Row 2 with 0 in the ones column.`,
+    narration: `Place a 0 placeholder in the ones column because we are multiplying by tens (${tensDigit}0).`,
+  });
+
+  carryIn = 0;
+  for (let i = aStr.length - 1; i >= 0; i--) {
+    const aDigit = Number(aStr[i]);
+    const aCol = aStartCol + i;
+    const writeCol = aCol - 1;
+    const baseWithoutCarry = aDigit * tensDigit;
+    const raw = baseWithoutCarry + carryIn;
+    const writeDigit = raw % 10;
+
+    let carryOut = 0;
+    let carryTargetCol: number | null = null;
+    let spillCol: number | null = null;
+    let spillDigit: number | null = null;
+
+    if (i > 0) {
+      carryOut = Math.floor(raw / 10);
+      if (carryOut > 0) {
+        carryTargetCol = aCol - 1;
+        tensCarriesAligned[carryTargetCol] = carryOut;
+      }
+    } else if (raw >= 10) {
+      spillCol = writeCol - 1;
+      spillDigit = Math.floor(raw / 10);
+    }
+
+    tensRowAligned[writeCol] = writeDigit;
+    if (spillCol !== null && spillDigit !== null) {
+      tensRowAligned[spillCol] = spillDigit;
+    }
+
+    const aPlaceVal = aDigit * 10 ** (aStr.length - 1 - i);
+    const areaCellIdx = aDigit > 0 && tensDigit > 0 ? findAreaCellIdx(tensDigit * 10, aPlaceVal) : null;
+
+    const placeLabel = algoPlaceWordForCol(writeCol, totalCols);
+    const promptTitle =
+      carryIn > 0
+        ? `Multiply and add the carry: ${tensDigit} × ${aDigit} + ${carryIn} = ?`
+        : `Multiply ${placeLabel}: ${tensDigit} × ${aDigit} = ?`;
+
+    const promptTip =
+      carryIn > 0
+        ? `Multiply ${tensDigit} × ${aDigit} first, then add the +${carryIn} carry.`
+        : aDigit === 0
+          ? 'Any number times 0 equals 0.'
+          : `Multiply ${tensDigit} × ${aDigit} and enter the full product (regrouping carries automatically).`;
+
+    const expr =
+      carryIn > 0 ? `${tensDigit} × ${aDigit} + ${carryIn} = ${raw}` : `${tensDigit} × ${aDigit} = ${raw}`;
+
+    let narration: string;
+    if (carryOut > 0 && carryTargetCol !== null) {
+      narration = `${expr}. Write ${writeDigit} in the ${placeLabel} column and carry +${carryOut} above the ${algoPlaceWordForCol(carryTargetCol, totalCols)} digit.`;
+    } else if (spillCol !== null && spillDigit !== null) {
+      narration = `${expr}. Write ${writeDigit} in the ${placeLabel} column and ${spillDigit} in the ${algoPlaceWordForCol(spillCol, totalCols)} column.`;
+    } else {
+      narration = `${expr}. Write ${writeDigit} in the ${placeLabel} column.`;
+    }
+
+    steps.push({
+      index: steps.length,
+      phase: 'tens',
+      kind: 'multiply-digit',
+      multiplierDigit: tensDigit,
+      aDigit,
+      aCol,
+      bCol: tensBCol,
+      r1Digit: null,
+      r2Digit: null,
+      carryIn,
+      baseWithoutCarry,
+      expectedInput: raw,
+      writeCol,
+      writeDigit,
+      spillCol,
+      spillDigit,
+      carryOut,
+      carryTargetCol,
+      areaCellIdx,
+      placeLabel,
+      promptTitle,
+      promptTip,
+      narration,
+    });
+
+    carryIn = carryOut;
+  }
+
+  // Phase 3: Add Row 1 + Row 2 right-to-left
+  let leftmostOperandCol = totalCols - 1;
+  for (let c = 0; c < totalCols; c++) {
+    if (onesRowAligned[c] !== null || tensRowAligned[c] !== null) {
+      leftmostOperandCol = c;
+      break;
+    }
+  }
+
+  carryIn = 0;
+  for (let col = totalCols - 1; col >= leftmostOperandCol; col--) {
+    const r1Raw = onesRowAligned[col];
+    const r2Raw = tensRowAligned[col];
+    const r1 = r1Raw ?? 0;
+    const r2 = r2Raw ?? 0;
+    const baseWithoutCarry = r1 + r2;
+    const raw = baseWithoutCarry + carryIn;
+    const writeDigit = raw % 10;
+
+    let carryOut = 0;
+    let carryTargetCol: number | null = null;
+    let spillCol: number | null = null;
+    let spillDigit: number | null = null;
+
+    if (col > leftmostOperandCol) {
+      carryOut = Math.floor(raw / 10);
+      if (carryOut > 0) {
+        carryTargetCol = col - 1;
+        additionCarries[carryTargetCol] = carryOut;
+      }
+    } else if (raw >= 10) {
+      spillCol = col - 1;
+      spillDigit = Math.floor(raw / 10);
+    }
+
+    sumAligned[col] = writeDigit;
+    if (spillCol !== null && spillDigit !== null) {
+      sumAligned[spillCol] = spillDigit;
+    }
+
+    const placeLabel = algoPlaceWordForCol(col, totalCols);
+    const promptTitle =
+      carryIn > 0
+        ? r1Raw === null
+          ? `Add ${placeLabel} with carry: ${r2} + ${carryIn} = ?`
+          : `Add ${placeLabel} with carry: ${r1} + ${r2} + ${carryIn} = ?`
+        : `Add ${placeLabel}: ${r1} + ${r2} = ?`;
+
+    const promptTip =
+      carryIn > 0
+        ? `Add the digits in the ${placeLabel} column, and don't forget the +${carryIn} carry.`
+        : `Add the digits in the ${placeLabel} column.`;
+
+    const exprParts =
+      r1Raw === null
+        ? carryIn > 0
+          ? `${r2} + ${carryIn}`
+          : `${r2}`
+        : carryIn > 0
+          ? `${r1} + ${r2} + ${carryIn}`
+          : `${r1} + ${r2}`;
+    const expr = `${exprParts} = ${raw}`;
+
+    let narration: string;
+    if (carryOut > 0 && carryTargetCol !== null) {
+      narration = `Add the ${placeLabel} column: ${expr}. Write ${writeDigit} and carry +${carryOut} to the ${algoPlaceWordForCol(carryTargetCol, totalCols)} column.`;
+    } else if (spillCol !== null && spillDigit !== null) {
+      narration = `Add the ${placeLabel} column: ${expr}. Write ${writeDigit} in ${placeLabel} and ${spillDigit} in ${algoPlaceWordForCol(spillCol, totalCols)}.`;
+    } else {
+      narration = `Add the ${placeLabel} column: ${expr}. Write ${writeDigit} in the ${placeLabel} column.`;
+    }
+
+    steps.push({
+      index: steps.length,
+      phase: 'sum',
+      kind: 'add-column',
+      multiplierDigit: null,
+      aDigit: null,
+      aCol: null,
+      bCol: null,
+      r1Digit: r1,
+      r2Digit: r2,
+      carryIn,
+      baseWithoutCarry,
+      expectedInput: raw,
+      writeCol: col,
+      writeDigit,
+      spillCol,
+      spillDigit,
+      carryOut,
+      carryTargetCol,
+      areaCellIdx: null,
+      placeLabel,
+      promptTitle,
+      promptTip,
+      narration,
+    });
+
+    carryIn = carryOut;
+  }
+
+  return {
+    a: sol.a,
+    b: sol.b,
+    kind: sol.kind,
+    totalCols,
+    placeLabels,
+    aAligned,
+    bAligned,
+    onesRowAligned,
+    tensRowAligned,
+    sumAligned,
+    onesCarriesAligned,
+    tensCarriesAligned,
+    additionCarries,
+    onesDigit,
+    tensDigit,
+    hasTensPhase,
+    steps,
+  };
+}
+
+export function getG4MultiplyStepFeedback(step: G4MultAlgoStep, userVal: number): string {
+  if (!Number.isFinite(userVal) || userVal < 0) return 'Enter a whole number.';
+  if (step.kind === 'zero-placeholder' && userVal !== 0) {
+    return 'Watch the zero placeholder! Multiplying by tens always starts with a 0 in the ones spot.';
+  }
+  if (step.kind === 'multiply-digit') {
+    if (step.carryIn > 0 && userVal === step.baseWithoutCarry) {
+      return `Don't forget the +${step.carryIn} carry! Multiply ${step.multiplierDigit} × ${step.aDigit} first, then add ${step.carryIn}.`;
+    }
+    if (step.aDigit === 0) {
+      if (step.carryIn > 0 && step.multiplierDigit !== null && userVal === step.multiplierDigit + step.carryIn) {
+        return `Remember: ${step.multiplierDigit} × 0 is 0 (not ${step.multiplierDigit}), then add the +${step.carryIn} carry.`;
+      }
+      if (step.carryIn > 0 && userVal === step.carryIn * 10) {
+        return `Multiply ${step.multiplierDigit} × 0 = 0 first, then add ${step.carryIn}.`;
+      }
+      return `Any number times 0 equals 0${step.carryIn > 0 ? `, then add the +${step.carryIn} carry` : ''}.`;
+    }
+    if (
+      step.aDigit !== null &&
+      step.multiplierDigit !== null &&
+      step.aDigit > 1 &&
+      step.multiplierDigit > 1 &&
+      userVal === step.aDigit + step.multiplierDigit + step.carryIn
+    ) {
+      return `Careful — multiply ${step.multiplierDigit} × ${step.aDigit}, don't add them.`;
+    }
+    return userVal < step.expectedInput
+      ? 'Too small — double-check that multiplication fact and any carry.'
+      : 'Too big — double-check that multiplication fact and any carry.';
+  }
+  if (step.kind === 'add-column') {
+    if (step.carryIn > 0 && userVal === step.baseWithoutCarry) {
+      return `Don't forget the +${step.carryIn} carry at the top of the ${step.placeLabel} column!`;
+    }
+    return userVal < step.expectedInput
+      ? 'Too small — add the digits in this column (and any carry).'
+      : 'Too big — check the digits in this column carefully.';
+  }
+  return 'Check your work and try again.';
 }
 
 export function solveDivide1d(dividend: number, divisor: number): G4DivideSolution {

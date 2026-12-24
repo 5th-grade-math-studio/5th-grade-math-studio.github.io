@@ -129,6 +129,11 @@ export function ComparisonMeasurementStudio({
   const [demoStep, setDemoStep] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [speed, setSpeed] = useState<SpeedKey>('normal');
+  const [demoBaseDraft, setDemoBaseDraft] = useState<string>(() => String(baseVal));
+  const [demoTimesDraft, setDemoTimesDraft] = useState<string>(() => String(timesVal));
+  const [demoMajorDraft, setDemoMajorDraft] = useState<string>(() => String(majorAmt));
+  const [demoMinorDraft, setDemoMinorDraft] = useState<string>(() => String(minorAmt));
+  const [demoCustomErr, setDemoCustomErr] = useState<string | null>(null);
 
   // Guided Tab 1 state
   const [guidedCmpProblem, setGuidedCmpProblem] = useState<MultiplicativeComparisonProblem>(() =>
@@ -200,6 +205,9 @@ export function ComparisonMeasurementStudio({
       const clampedT = Math.max(2, Math.min(12, nextTimes));
       setBaseVal(clampedB);
       setTimesVal(clampedT);
+      setDemoBaseDraft(String(clampedB));
+      setDemoTimesDraft(String(clampedT));
+      setDemoCustomErr(null);
       setDemoStep(0);
       setAutoPlay(false);
       updateParams({ base: String(clampedB), times: String(clampedT) });
@@ -215,6 +223,9 @@ export function ComparisonMeasurementStudio({
       setConvId(spec.id);
       setMajorAmt(clampedMajor);
       setMinorAmt(clampedMinor);
+      setDemoMajorDraft(String(clampedMajor));
+      setDemoMinorDraft(String(clampedMinor));
+      setDemoCustomErr(null);
       setDemoStep(0);
       setAutoPlay(false);
       updateParams({
@@ -225,6 +236,58 @@ export function ComparisonMeasurementStudio({
     },
     [updateParams]
   );
+
+  const handleApplyDemoCustom = useCallback(() => {
+    if (tab === 'times-as-many') {
+      const bTrim = demoBaseDraft.trim();
+      const tTrim = demoTimesDraft.trim();
+      if (!/^\d+$/.test(bTrim) || !/^\d+$/.test(tTrim)) {
+        playSound('nudge');
+        setDemoCustomErr('Enter whole numbers: Base 2–25 and Times 2–12.');
+        return;
+      }
+      const b = Number.parseInt(bTrim, 10);
+      const t = Number.parseInt(tTrim, 10);
+      if (b < 2 || b > 25 || t < 2 || t > 12) {
+        playSound('nudge');
+        setDemoCustomErr('Keep Base between 2 and 25, and Times between 2 and 12.');
+        return;
+      }
+      playSound('click');
+      switchComparisonParams(b, t);
+      return;
+    }
+
+    const majTrim = demoMajorDraft.trim();
+    const minTrim = demoMinorDraft.trim() || '0';
+    if (!/^\d+$/.test(majTrim) || !/^\d+$/.test(minTrim)) {
+      playSound('nudge');
+      setDemoCustomErr(`Enter whole numbers: ${activeConvSpec.fromPlural} 1–25 and ${activeConvSpec.toPlural} 0–${activeConvSpec.factor - 1}.`);
+      return;
+    }
+    const maj = Number.parseInt(majTrim, 10);
+    const min = Number.parseInt(minTrim, 10);
+    if (maj < 1 || maj > 25 || min < 0 || min >= activeConvSpec.factor) {
+      playSound('nudge');
+      setDemoCustomErr(`Keep ${activeConvSpec.fromPlural} between 1 and 25, and extra ${activeConvSpec.toPlural} between 0 and ${activeConvSpec.factor - 1}.`);
+      return;
+    }
+    playSound('click');
+    switchConversionParams(convId, maj, min);
+  }, [
+    tab,
+    demoBaseDraft,
+    demoTimesDraft,
+    demoMajorDraft,
+    demoMinorDraft,
+    activeConvSpec.fromPlural,
+    activeConvSpec.toPlural,
+    activeConvSpec.factor,
+    convId,
+    playSound,
+    switchComparisonParams,
+    switchConversionParams,
+  ]);
 
   const nextGuidedCmpProblem = useCallback(() => {
     setGuidedCmpProblem(generateComparisonProblem());
@@ -338,7 +401,7 @@ export function ComparisonMeasurementStudio({
     }
   }, [sprintSolved, sprintInput, sprintProblem, playSound]);
 
-  // Demo Auto-Play timer
+  // Demo Auto-Play timer (StrictMode-safe: playSound runs outside state updater)
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
     if (demoStep >= currentDemoSteps.length - 1) {
@@ -346,10 +409,12 @@ export function ComparisonMeasurementStudio({
       return;
     }
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, currentDemoSteps.length - 1));
+      const next = Math.min(demoStep + 1, currentDemoSteps.length - 1);
+      setDemoStep(next);
+      playSound(next >= currentDemoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, currentDemoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, currentDemoSteps.length, speed, playSound]);
 
   // Demo keyboard arrows
   useEffect(() => {
@@ -359,16 +424,23 @@ export function ComparisonMeasurementStudio({
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, currentDemoSteps.length - 1));
+        if (demoStep < currentDemoSteps.length - 1) {
+          const next = demoStep + 1;
+          setDemoStep(next);
+          playSound(next >= currentDemoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(s - 1, 0));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, currentDemoSteps.length]);
+  }, [mode, demoStep, currentDemoSteps.length, playSound]);
 
   // On-screen keypad wiring
   useEffect(() => {
@@ -721,14 +793,15 @@ export function ComparisonMeasurementStudio({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    aria-pressed={sprintRuleShown}
                     onClick={() => {
                       playSound('click');
                       setSprintRuleShown((v) => !v);
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900"
                   >
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                    {sprintRuleShown ? 'Hide Hint' : 'Show Hint'}
+                    {sprintRuleShown ? 'Hide Step' : 'Show Step'}
                   </button>
                   <SpeakButton text={sprintProblem.prompt} />
                 </div>
@@ -739,8 +812,8 @@ export function ComparisonMeasurementStudio({
               </h2>
 
               {sprintRuleShown && (
-                <div className="role-amber animate-step-pop mb-4 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm">
-                  Hint: <span className="tabular-nums font-black">{sprintProblem.stepHint}</span>
+                <div className="role-indigo animate-step-pop mb-4 rounded-xl border px-3.5 py-2.5 text-xs font-bold sm:text-sm">
+                  Step tip: <span className="tabular-nums font-black">{sprintProblem.stepHint}</span>
                 </div>
               )}
 
@@ -803,12 +876,15 @@ export function ComparisonMeasurementStudio({
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`animate-step-pop mb-4 flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                  className={`animate-step-pop mb-4 flex items-start justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>{sprintFeedback.message}</span>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{sprintFeedback.message}</span>
+                  </div>
+                  <SpeakButton text={sprintFeedback.message} />
                 </div>
               )}
 
@@ -830,48 +906,125 @@ export function ComparisonMeasurementStudio({
         ) : mode === 'demo' ? (
           /* DEMO MODE */
           <div className="space-y-4">
-            {/* Presets */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
-                Presets:
-              </span>
-              {tab === 'times-as-many'
-                ? COMPARISON_PRESETS.map((p) => (
-                    <button
-                      key={`${p.base}-${p.times}`}
-                      type="button"
-                      onClick={() => {
-                        playSound('click');
-                        switchComparisonParams(p.base, p.times);
-                      }}
-                      className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
-                        baseVal === p.base && timesVal === p.times
-                          ? 'border-indigo-700 bg-indigo-700 text-white'
-                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                      }`}
-                    >
-                      {p.times} × {p.base}
-                    </button>
-                  ))
-                : availableConversions.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        playSound('click');
-                        const sampleMinor = c.id === 'm-cm' ? 35 : c.id === 'ft-in' ? 4 : 0;
-                        switchConversionParams(c.id, c.defaultAmount, sampleMinor);
-                      }}
-                      className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
-                        convId === c.id
-                          ? 'border-indigo-700 bg-indigo-700 text-white'
-                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                      }`}
-                    >
-                      {c.fromUnit} → {c.toUnit}
-                    </button>
-                  ))}
+            {/* Presets & Custom Demo Loader */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
+                  Presets:
+                </span>
+                {tab === 'times-as-many'
+                  ? COMPARISON_PRESETS.map((p) => (
+                      <button
+                        key={`${p.base}-${p.times}`}
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          switchComparisonParams(p.base, p.times);
+                        }}
+                        className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                          baseVal === p.base && timesVal === p.times
+                            ? 'border-indigo-700 bg-indigo-700 text-white'
+                            : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                        }`}
+                      >
+                        {p.times} × {p.base}
+                      </button>
+                    ))
+                  : availableConversions.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          const sampleMinor = c.id === 'm-cm' ? 35 : c.id === 'ft-in' ? 4 : 0;
+                          switchConversionParams(c.id, c.defaultAmount, sampleMinor);
+                        }}
+                        className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                          convId === c.id
+                            ? 'border-indigo-700 bg-indigo-700 text-white'
+                            : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                        }`}
+                      >
+                        {c.fromUnit} → {c.toUnit}
+                      </button>
+                    ))}
+              </div>
+
+              {tab === 'times-as-many' ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={demoTimesDraft}
+                    onChange={(e) => setDemoTimesDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyDemoCustom();
+                    }}
+                    aria-label="Custom times multiplier (2 to 12)"
+                    className="tabular-nums h-11 w-14 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                  />
+                  <span className="text-xs font-black text-[var(--ink-soft)]">×</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={demoBaseDraft}
+                    onChange={(e) => setDemoBaseDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyDemoCustom();
+                    }}
+                    aria-label="Custom base amount (2 to 25)"
+                    className="tabular-nums h-11 w-14 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyDemoCustom}
+                    className="min-h-[44px] rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-indigo-800"
+                  >
+                    Load
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={demoMajorDraft}
+                    onChange={(e) => setDemoMajorDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyDemoCustom();
+                    }}
+                    aria-label={`Custom ${activeConvSpec.fromPlural} (1 to 25)`}
+                    className="tabular-nums h-11 w-16 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                  />
+                  <span className="text-xs font-black text-[var(--ink-soft)]">{activeConvSpec.fromUnit}</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={demoMinorDraft}
+                    onChange={(e) => setDemoMinorDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyDemoCustom();
+                    }}
+                    aria-label={`Custom extra ${activeConvSpec.toPlural}`}
+                    className="tabular-nums h-11 w-16 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                  />
+                  <span className="text-xs font-black text-[var(--ink-soft)]">{activeConvSpec.toUnit}</span>
+                  <button
+                    type="button"
+                    onClick={handleApplyDemoCustom}
+                    className="min-h-[44px] rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-indigo-800"
+                  >
+                    Load
+                  </button>
+                </div>
+              )}
             </div>
+
+            {demoCustomErr && (
+              <div role="status" aria-live="polite" className="role-rose rounded-xl border px-3 py-2 text-xs font-bold">
+                {demoCustomErr}
+              </div>
+            )}
 
             {/* Narration Banner */}
             <div className="role-indigo rounded-2xl border-2 p-3.5 sm:p-4">
@@ -931,9 +1084,12 @@ export function ComparisonMeasurementStudio({
                   type="button"
                   disabled={demoStep >= currentDemoSteps.length - 1}
                   onClick={() => {
-                    playSound('click');
                     setAutoPlay(false);
-                    setDemoStep((s) => Math.min(currentDemoSteps.length - 1, s + 1));
+                    if (demoStep < currentDemoSteps.length - 1) {
+                      const next = demoStep + 1;
+                      setDemoStep(next);
+                      playSound(next >= currentDemoSteps.length - 1 ? 'complete' : 'step');
+                    }
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
@@ -942,12 +1098,17 @@ export function ComparisonMeasurementStudio({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     playSound('click');
                     if (demoStep >= currentDemoSteps.length - 1) setDemoStep(0);
                     setAutoPlay((v) => !v);
                   }}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-extrabold text-indigo-900"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold ${
+                    autoPlay
+                      ? 'border-amber-500 bg-amber-100 text-amber-950'
+                      : 'border-indigo-300 bg-white text-indigo-900'
+                  }`}
                 >
                   {autoPlay ? (
                     <Pause className="h-4 w-4" aria-hidden="true" />
@@ -970,21 +1131,30 @@ export function ComparisonMeasurementStudio({
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                {(['slow', 'normal', 'fast'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSpeed(s)}
-                    className={`min-h-[36px] rounded-lg px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
-                      speed === s
-                        ? 'bg-indigo-700 text-white'
-                        : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 text-xs font-extrabold capitalize transition ${
+                        speed === s
+                          ? 'bg-indigo-700 text-white'
+                          : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                  Step {currentDemoStepIdx + 1} / {currentDemoSteps.length}
+                </span>
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                  Keys: ← →
+                </span>
               </div>
             </div>
           </div>
@@ -1005,7 +1175,7 @@ export function ComparisonMeasurementStudio({
                         playSound('click');
                         switchComparisonParams(p.base, p.times);
                       }}
-                      className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                         baseVal === p.base && timesVal === p.times
                           ? 'border-indigo-700 bg-indigo-700 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1023,7 +1193,7 @@ export function ComparisonMeasurementStudio({
                     playSound('click');
                     setShowAdditiveGhost((v) => !v);
                   }}
-                  className={`min-h-[40px] rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition ${
                     showAdditiveGhost
                       ? 'role-rose'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1046,7 +1216,7 @@ export function ComparisonMeasurementStudio({
                       type="button"
                       aria-label="Decrease base amount"
                       onClick={() => switchComparisonParams(baseVal - 1, timesVal)}
-                      className="h-9 w-9 rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
                     >
                       −
                     </button>
@@ -1065,7 +1235,7 @@ export function ComparisonMeasurementStudio({
                       type="button"
                       aria-label="Increase base amount"
                       onClick={() => switchComparisonParams(baseVal + 1, timesVal)}
-                      className="h-9 w-9 rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
                     >
                       +
                     </button>
@@ -1084,7 +1254,7 @@ export function ComparisonMeasurementStudio({
                       type="button"
                       aria-label="Decrease times multiplier"
                       onClick={() => switchComparisonParams(baseVal, timesVal - 1)}
-                      className="h-9 w-9 rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
                     >
                       −
                     </button>
@@ -1103,7 +1273,7 @@ export function ComparisonMeasurementStudio({
                       type="button"
                       aria-label="Increase times multiplier"
                       onClick={() => switchComparisonParams(baseVal, timesVal + 1)}
-                      className="h-9 w-9 rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
+                      className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
                     >
                       +
                     </button>
@@ -1168,7 +1338,7 @@ export function ComparisonMeasurementStudio({
                         playSound('click');
                         setGuidedCmpStepShown(true);
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
                     >
                       <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                       Show Step
@@ -1179,7 +1349,7 @@ export function ComparisonMeasurementStudio({
                         playSound('click');
                         nextGuidedCmpProblem();
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900"
                     >
                       <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                       New Problem
@@ -1193,8 +1363,8 @@ export function ComparisonMeasurementStudio({
                 </h2>
 
                 {guidedCmpStepShown && (
-                  <div className="role-amber animate-step-pop mb-4 rounded-xl border px-3.5 py-2.5 text-sm font-bold">
-                    Step Hint: Write the multiplicative equation{' '}
+                  <div className="role-indigo animate-step-pop mb-4 rounded-xl border px-3.5 py-2.5 text-sm font-bold">
+                    Step tip: Write the multiplicative equation{' '}
                     <span className="tabular-nums font-black">{guidedCmpProblem.equationHint}</span>
                   </div>
                 )}
@@ -1241,12 +1411,15 @@ export function ComparisonMeasurementStudio({
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-4 flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                    className={`animate-step-pop mt-4 flex items-start justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                       guidedCmpFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    <span>{guidedCmpFeedback.message}</span>
+                    <div className="flex items-start gap-2.5">
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span>{guidedCmpFeedback.message}</span>
+                    </div>
+                    <SpeakButton text={guidedCmpFeedback.message} />
                   </div>
                 )}
               </div>
@@ -1265,11 +1438,12 @@ export function ComparisonMeasurementStudio({
                   <button
                     key={c.id}
                     type="button"
+                    aria-pressed={convId === c.id}
                     onClick={() => {
                       playSound('click');
                       switchConversionParams(c.id, c.defaultAmount, 0);
                     }}
-                    className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       convId === c.id
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1295,7 +1469,7 @@ export function ComparisonMeasurementStudio({
                     type="button"
                     aria-label={`Decrease ${activeConvSpec.fromPlural}`}
                     onClick={() => switchConversionParams(convId, majorAmt - 1, safeMinor)}
-                    className="h-9 w-9 rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
+                    className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
                   >
                     −
                   </button>
@@ -1318,7 +1492,7 @@ export function ComparisonMeasurementStudio({
                     type="button"
                     aria-label={`Increase ${activeConvSpec.fromPlural}`}
                     onClick={() => switchConversionParams(convId, majorAmt + 1, safeMinor)}
-                    className="h-9 w-9 rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
+                    className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] font-black"
                   >
                     +
                   </button>
@@ -1337,11 +1511,12 @@ export function ComparisonMeasurementStudio({
                     <button
                       key={opt}
                       type="button"
+                      aria-pressed={safeMinor === opt}
                       onClick={() => {
                         playSound('click');
                         switchConversionParams(convId, majorAmt, opt);
                       }}
-                      className={`tabular-nums min-h-[36px] rounded-full border px-2.5 py-1 text-xs font-extrabold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
                         safeMinor === opt
                           ? 'border-indigo-700 bg-indigo-700 text-white'
                           : 'border-[var(--border-warm)] bg-[var(--surface-strip)]/60 text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1379,7 +1554,7 @@ export function ComparisonMeasurementStudio({
                       playSound('click');
                       setGuidedConvStepShown(true);
                     }}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
                   >
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                     Show Step
@@ -1390,7 +1565,7 @@ export function ComparisonMeasurementStudio({
                       playSound('click');
                       nextGuidedConvProblem(tab);
                     }}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900"
                   >
                     <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                     New Problem
@@ -1404,8 +1579,8 @@ export function ComparisonMeasurementStudio({
               </h2>
 
               {guidedConvStepShown && (
-                <div className="role-amber animate-step-pop mb-4 rounded-xl border px-3.5 py-2.5 text-sm font-bold">
-                  Step Hint: <span className="tabular-nums font-black">{guidedConvProblem.stepHint}</span>
+                <div className="role-indigo animate-step-pop mb-4 rounded-xl border px-3.5 py-2.5 text-sm font-bold">
+                  Step tip: <span className="tabular-nums font-black">{guidedConvProblem.stepHint}</span>
                 </div>
               )}
 
@@ -1440,12 +1615,15 @@ export function ComparisonMeasurementStudio({
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`animate-step-pop mb-4 flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                  className={`animate-step-pop mb-4 flex items-start justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                     guidedConvFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>{guidedConvFeedback.message}</span>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{guidedConvFeedback.message}</span>
+                  </div>
+                  <SpeakButton text={guidedConvFeedback.message} />
                 </div>
               )}
             </div>

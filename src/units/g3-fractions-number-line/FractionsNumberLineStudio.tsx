@@ -591,11 +591,13 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setAutoPlay(false);
       return;
     }
+    const next = Math.min(demoStep + 1, demoSteps.length - 1);
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+      setDemoStep(next);
+      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
 
   // Demo Left/Right keyboard shortcuts
   useEffect(() => {
@@ -605,16 +607,23 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+        if (demoStep < demoSteps.length - 1) {
+          const next = Math.min(demoStep + 1, demoSteps.length - 1);
+          setDemoStep(next);
+          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(s - 1, 0));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStep, demoSteps.length, playSound]);
 
   // Touch Keypad handler registration
   useEffect(() => {
@@ -1077,7 +1086,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     setSprintFilter(f.id);
                     nextSprintProblem(f.id);
                   }}
-                  className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                     sprintFilter === f.id
                       ? 'border-amber-700 bg-amber-700 text-white'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-400'
@@ -1221,12 +1230,15 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`animate-step-pop mb-4 flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                  className={`animate-step-pop mb-4 flex items-center justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>{sprintFeedback.message}</span>
+                  <span className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{sprintFeedback.message}</span>
+                  </span>
+                  <SpeakButton text={sprintFeedback.message} />
                 </div>
               )}
 
@@ -1265,7 +1277,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncNumberLine(p.num, p.den, p.maxWhole);
                             }}
-                            className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                            className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                               active
                                 ? 'border-amber-700 bg-amber-700 text-white'
                                 : 'border-amber-200 bg-white text-amber-950 hover:border-amber-400'
@@ -1287,7 +1299,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncEquivalence(p.numA, p.denA, p.numB, p.denB, p.maxWhole);
                             }}
-                            className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                            className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                               active
                                 ? 'border-amber-700 bg-amber-700 text-white'
                                 : 'border-amber-200 bg-white text-amber-950 hover:border-amber-400'
@@ -1312,7 +1324,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncCompare(p.a.num, p.a.den, p.b.num, p.b.den);
                             }}
-                            className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                            className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                               active
                                 ? 'border-amber-700 bg-amber-700 text-white'
                                 : 'border-amber-200 bg-white text-amber-950 hover:border-amber-400'
@@ -1333,8 +1345,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       <button
                         key={s}
                         type="button"
+                        aria-pressed={speed === s}
                         onClick={() => setSpeed(s)}
-                        className={`rounded-lg px-2 py-1 text-[11px] font-extrabold capitalize transition ${
+                        className={`min-h-[44px] rounded-lg px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
                           speed === s
                             ? 'bg-amber-700 text-white'
                             : 'text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1361,7 +1374,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                         setCustomError(null);
                       }}
                       aria-label="Custom numerator"
-                      className="tabular-nums h-9 w-16 rounded-lg border border-amber-300 px-2 text-center text-sm font-black text-[var(--ink)]"
+                      className="tabular-nums h-11 w-16 rounded-lg border border-amber-300 px-2 text-center text-sm font-black text-[var(--ink)]"
                     />
                     <span className="font-black text-[var(--ink-soft)]">/</span>
                     <input
@@ -1373,7 +1386,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                         setCustomError(null);
                       }}
                       aria-label="Custom denominator"
-                      className="tabular-nums h-9 w-16 rounded-lg border border-amber-300 px-2 text-center text-sm font-black text-[var(--ink)]"
+                      className="tabular-nums h-11 w-16 rounded-lg border border-amber-300 px-2 text-center text-sm font-black text-[var(--ink)]"
                     />
                     <span className="text-xs font-bold text-[var(--ink-soft)]">on 0–</span>
                     <div className="flex gap-1">
@@ -1382,7 +1395,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                           key={w}
                           type="button"
                           onClick={() => setCustomMaxWhole(w)}
-                          className={`tabular-nums rounded-lg border px-2 py-1 text-xs font-black ${
+                          className={`tabular-nums min-h-[44px] min-w-[44px] rounded-lg border px-2.5 py-1 text-xs font-black ${
                             customMaxWhole === w
                               ? 'border-amber-700 bg-amber-700 text-white'
                               : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)]'
@@ -1395,7 +1408,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     <button
                       type="button"
                       onClick={applyCustomNumberLine}
-                      className="min-h-[36px] rounded-lg bg-amber-700 px-3 py-1 text-xs font-black text-white hover:bg-amber-800"
+                      className="min-h-[44px] rounded-lg bg-amber-700 px-3.5 py-1 text-xs font-black text-white hover:bg-amber-800"
                     >
                       Load
                     </button>
@@ -1413,9 +1426,11 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     type="button"
                     disabled={demoStep === 0}
                     onClick={() => {
-                      playSound('step');
                       setAutoPlay(false);
-                      setDemoStep((s) => Math.max(0, s - 1));
+                      if (demoStep > 0) {
+                        playSound('click');
+                        setDemoStep(demoStep - 1);
+                      }
                     }}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-extrabold text-amber-950 transition hover:bg-amber-50 disabled:opacity-40"
                   >
@@ -1426,9 +1441,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     type="button"
                     disabled={demoStep >= demoSteps.length - 1}
                     onClick={() => {
-                      playSound('step');
                       setAutoPlay(false);
-                      setDemoStep((s) => Math.min(demoSteps.length - 1, s + 1));
+                      if (demoStep < demoSteps.length - 1) {
+                        const next = Math.min(demoSteps.length - 1, demoStep + 1);
+                        setDemoStep(next);
+                        playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+                      }
                     }}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-4 py-2 text-xs font-black text-white shadow-xs transition hover:bg-amber-800 disabled:opacity-40"
                   >
@@ -1437,6 +1455,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                   </button>
                   <button
                     type="button"
+                    aria-pressed={autoPlay}
                     onClick={() => {
                       playSound('click');
                       if (demoStep >= demoSteps.length - 1) setDemoStep(0);
@@ -1468,9 +1487,14 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Reset</span>
                   </button>
-                  <span className="tabular-nums ml-auto text-xs font-black text-[var(--ink-soft)]">
-                    Step {demoStep + 1} / {demoSteps.length} (← / → keys)
-                  </span>
+                  <div className="ml-auto flex flex-wrap items-center gap-2">
+                    <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
+                      Step {demoStep + 1} / {demoSteps.length}
+                    </span>
+                    <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                      Keys: ← →
+                    </span>
+                  </div>
                 </div>
 
                 {/* Narration Banner */}
@@ -1509,7 +1533,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 playSound('click');
                                 syncNumberLine(Math.min(numA, w * (denA === 1 ? 4 : denA)), denA === 1 ? 4 : denA, w);
                               }}
-                              className={`tabular-nums min-h-[38px] rounded-xl border px-3 py-1 text-xs font-black transition ${
+                              className={`tabular-nums min-h-[44px] rounded-xl border px-3 py-1 text-xs font-black transition ${
                                 maxWhole === w
                                   ? 'border-amber-700 bg-amber-700 text-white'
                                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-400'
@@ -1533,7 +1557,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncNumberLine(Math.min(numA, maxWhole * d), d, maxWhole);
                             }}
-                            className={`tabular-nums min-h-[40px] min-w-[44px] rounded-xl border px-3 py-1 text-sm font-black transition ${
+                            className={`tabular-nums min-h-[44px] min-w-[44px] rounded-xl border px-3 py-1 text-sm font-black transition ${
                               denA === d
                                 ? 'border-amber-700 bg-amber-700 text-white'
                                 : 'border-amber-200 bg-white text-amber-950 hover:border-amber-400'
@@ -1556,7 +1580,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                             syncNumberLine(numA - 1, nlModel.den, maxWhole);
                           }}
                           aria-label="Decrease numerator"
-                          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
                         >
                           <Minus className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -1571,7 +1595,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                             syncNumberLine(numA + 1, nlModel.den, maxWhole);
                           }}
                           aria-label="Increase numerator"
-                          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
                         >
                           <Plus className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -1702,11 +1726,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                         <div
                           role="status"
                           aria-live="polite"
-                          className={`mt-2.5 rounded-xl border p-2.5 text-xs font-bold ${
+                          className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border p-2.5 text-xs font-bold ${
                             guidedStep1Feedback.ok ? 'role-emerald' : 'role-rose'
                           }`}
                         >
-                          {guidedStep1Feedback.message}
+                          <span>{guidedStep1Feedback.message}</span>
+                          <SpeakButton text={guidedStep1Feedback.message} />
                         </div>
                       )}
                     </div>
@@ -1755,11 +1780,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                         <div
                           role="status"
                           aria-live="polite"
-                          className={`mt-3 rounded-xl border-2 p-3 text-sm font-bold ${
+                          className={`mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-sm font-bold ${
                             guidedNlFeedback.ok ? 'role-emerald' : 'role-rose'
                           }`}
                         >
-                          {guidedNlFeedback.message}
+                          <span>{guidedNlFeedback.message}</span>
+                          <SpeakButton text={guidedNlFeedback.message} />
                         </div>
                       )}
                     </div>
@@ -1802,7 +1828,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 playSound('click');
                                 syncEquivalence(numA, denA, numB, denB, w);
                               }}
-                              className={`tabular-nums min-h-[38px] rounded-xl border px-3 py-1 text-xs font-black ${
+                              className={`tabular-nums min-h-[44px] rounded-xl border px-3 py-1 text-xs font-black ${
                                 maxWhole === w
                                   ? 'border-amber-700 bg-amber-700 text-white'
                                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1826,9 +1852,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 syncEquivalence(numA - 1, denA, numB, denB, maxWhole);
                               }}
                               aria-label="Decrease top numerator"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
                             >
-                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Minus className="h-4 w-4" aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -1838,9 +1864,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 syncEquivalence(numA + 1, denA, numB, denB, maxWhole);
                               }}
                               aria-label="Increase top numerator"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
                             >
-                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Plus className="h-4 w-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
@@ -1853,7 +1879,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 playSound('click');
                                 syncEquivalence(Math.min(numA, maxWhole * d), d, numB, denB, maxWhole);
                               }}
-                              className={`tabular-nums min-h-[38px] min-w-[42px] rounded-xl border px-2.5 py-1 text-xs font-black ${
+                              className={`tabular-nums min-h-[44px] min-w-[44px] rounded-xl border px-2.5 py-1 text-xs font-black ${
                                 denA === d
                                   ? 'border-amber-700 bg-amber-700 text-white'
                                   : 'border-amber-200 bg-white text-amber-950'
@@ -1877,9 +1903,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 syncEquivalence(numA, denA, numB - 1, denB, maxWhole);
                               }}
                               aria-label="Decrease bottom numerator"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
                             >
-                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Minus className="h-4 w-4" aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -1889,9 +1915,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 syncEquivalence(numA, denA, numB + 1, denB, maxWhole);
                               }}
                               aria-label="Increase bottom numerator"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
                             >
-                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Plus className="h-4 w-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
@@ -1904,7 +1930,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                                 playSound('click');
                                 syncEquivalence(numA, denA, Math.min(numB, maxWhole * d), d, maxWhole);
                               }}
-                              className={`tabular-nums min-h-[38px] min-w-[42px] rounded-xl border px-2.5 py-1 text-xs font-black ${
+                              className={`tabular-nums min-h-[44px] min-w-[44px] rounded-xl border px-2.5 py-1 text-xs font-black ${
                                 denB === d
                                   ? 'border-emerald-700 bg-emerald-700 text-white'
                                   : 'border-emerald-200 bg-white text-emerald-950'
@@ -1932,7 +1958,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncEquivalence(q.nA, q.dA, q.nB, q.dB, q.w);
                             }}
-                            className="tabular-nums rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-900 hover:bg-emerald-100"
+                            className="tabular-nums min-h-[44px] rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-900 hover:bg-emerald-100"
                           >
                             {q.label}
                           </button>
@@ -2079,8 +2105,11 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     </div>
 
                     {guidedEqHintShown && !guidedEqSolved && (
-                      <div className="role-indigo mb-3 rounded-xl border p-3 text-xs font-bold">
-                        Hint: Look at the vertical dashed guide! Shade bottom pieces until the emerald bar ends right under the dashed line.
+                      <div className="role-indigo mb-3 flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-bold">
+                        <span>
+                          Step tip: Look at the vertical dashed guide! Shade bottom pieces until the emerald bar ends right under the dashed line.
+                        </span>
+                        <SpeakButton text="Step tip: Look at the vertical dashed guide! Shade bottom pieces until the emerald bar ends right under the dashed line." />
                       </div>
                     )}
 
@@ -2088,11 +2117,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`mb-3 rounded-xl border-2 p-3 text-sm font-bold ${
+                        className={`mb-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-sm font-bold ${
                           guidedEqFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
                       >
-                        {guidedEqFeedback.message}
+                        <span>{guidedEqFeedback.message}</span>
+                        <SpeakButton text={guidedEqFeedback.message} />
                       </div>
                     )}
 
@@ -2135,9 +2165,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                             syncCompare(numA - 1, denA === 1 ? 4 : denA, numB, denB === 1 ? 8 : denB);
                           }}
                           aria-label="Decrease Strip A numerator"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
                         >
-                          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Minus className="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
@@ -2147,9 +2177,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                             syncCompare(numA + 1, denA === 1 ? 4 : denA, numB, denB === 1 ? 8 : denB);
                           }}
                           aria-label="Increase Strip A numerator"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-950 hover:bg-amber-50 disabled:opacity-40"
                         >
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Plus className="h-4 w-4" aria-hidden="true" />
                         </button>
                         {G3_DENOMINATORS.map((d) => (
                           <button
@@ -2159,7 +2189,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncCompare(Math.min(numA, d), d, numB, denB === 1 ? 8 : denB);
                             }}
-                            className={`tabular-nums min-h-[38px] min-w-[40px] rounded-xl border px-2.5 py-1 text-xs font-black ${
+                            className={`tabular-nums min-h-[44px] min-w-[44px] rounded-xl border px-2.5 py-1 text-xs font-black ${
                               denA === d
                                 ? 'border-amber-700 bg-amber-700 text-white'
                                 : 'border-amber-200 bg-white text-amber-950'
@@ -2181,9 +2211,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                             syncCompare(numA, denA === 1 ? 4 : denA, numB - 1, denB === 1 ? 8 : denB);
                           }}
                           aria-label="Decrease Strip B numerator"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
                         >
-                          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Minus className="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
@@ -2193,9 +2223,9 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                             syncCompare(numA, denA === 1 ? 4 : denA, numB + 1, denB === 1 ? 8 : denB);
                           }}
                           aria-label="Increase Strip B numerator"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-950 hover:bg-emerald-50 disabled:opacity-40"
                         >
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Plus className="h-4 w-4" aria-hidden="true" />
                         </button>
                         {G3_DENOMINATORS.map((d) => (
                           <button
@@ -2205,7 +2235,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncCompare(numA, denA === 1 ? 4 : denA, Math.min(numB, d), d);
                             }}
-                            className={`tabular-nums min-h-[38px] min-w-[40px] rounded-xl border px-2.5 py-1 text-xs font-black ${
+                            className={`tabular-nums min-h-[44px] min-w-[44px] rounded-xl border px-2.5 py-1 text-xs font-black ${
                               denB === d
                                 ? 'border-emerald-700 bg-emerald-700 text-white'
                                 : 'border-emerald-200 bg-white text-emerald-950'
@@ -2224,7 +2254,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                               playSound('click');
                               syncCompare(p.a.num, p.a.den, p.b.num, p.b.den);
                             }}
-                            className="tabular-nums rounded-full border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-950 hover:bg-amber-50"
+                            className="tabular-nums min-h-[44px] rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-950 hover:bg-amber-50"
                           >
                             {p.label}
                           </button>
@@ -2352,11 +2382,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`mb-3 rounded-xl border-2 p-3 text-sm font-bold ${
+                        className={`mb-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-sm font-bold ${
                           guidedCmpFeedback.ok ? 'role-emerald' : 'role-rose'
                         }`}
                       >
-                        {guidedCmpFeedback.message}
+                        <span>{guidedCmpFeedback.message}</span>
+                        <SpeakButton text={guidedCmpFeedback.message} />
                       </div>
                     )}
 

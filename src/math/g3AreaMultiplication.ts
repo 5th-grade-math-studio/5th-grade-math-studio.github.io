@@ -332,12 +332,16 @@ export function solveCompositeLShape(
 }
 
 export function buildTilingDemoSteps(sol: TilingSolution): AreaDemoStep[] {
+  const rowWord = sol.rows === 1 ? 'row' : 'rows';
+  const colWord = sol.cols === 1 ? 'col' : 'cols';
+  const sqWord = sol.cols === 1 ? 'unit square' : 'unit squares';
+  const areaSqWord = sol.area === 1 ? 'square unit' : 'square units';
   return [
     {
       stepNumber: 1,
       title: 'Measure the side lengths',
-      narration: `Look at the outer sides of the rectangle: ${sol.rows} units tall (rows) and ${sol.cols} units wide (columns).`,
-      equationDisplay: `${sol.rows} rows × ${sol.cols} cols`,
+      narration: `Look at the outer sides of the rectangle: ${sol.rows} ${sol.rows === 1 ? 'unit' : 'units'} tall (${rowWord}) and ${sol.cols} ${sol.cols === 1 ? 'unit' : 'units'} wide (${sol.cols === 1 ? 'column' : 'columns'}).`,
+      equationDisplay: `${sol.rows} ${rowWord} × ${sol.cols} ${colWord}`,
       highlightMode: 'none',
       highlightedRows: 0,
       showAnswer: false,
@@ -345,8 +349,8 @@ export function buildTilingDemoSteps(sol: TilingSolution): AreaDemoStep[] {
     {
       stepNumber: 2,
       title: 'Tile the first row',
-      narration: `Tile 1 full row across the top: it takes ${sol.cols} unit squares to reach the right edge.`,
-      equationDisplay: `1 row = ${sol.cols} sq units`,
+      narration: `Tile 1 full row across the top: it takes ${sol.cols} ${sqWord} to reach the right edge.`,
+      equationDisplay: `1 row = ${sol.cols} ${sol.cols === 1 ? 'sq unit' : 'sq units'}`,
       highlightMode: 'rows',
       highlightedRows: 1,
       showAnswer: false,
@@ -354,7 +358,7 @@ export function buildTilingDemoSteps(sol: TilingSolution): AreaDemoStep[] {
     {
       stepNumber: 3,
       title: 'Repeat for all rows',
-      narration: `Fill all ${sol.rows} rows with ${sol.cols} squares each: ${sol.repeatedAddition}.`,
+      narration: `Fill all ${sol.rows} ${rowWord} with ${sol.cols} ${sol.cols === 1 ? 'square' : 'squares'} each: ${sol.repeatedAddition}.`,
       equationDisplay: `${sol.rows} × ${sol.cols} = ?`,
       highlightMode: 'all',
       highlightedRows: sol.rows,
@@ -363,8 +367,8 @@ export function buildTilingDemoSteps(sol: TilingSolution): AreaDemoStep[] {
     {
       stepNumber: 4,
       title: 'Multiply side lengths for area',
-      narration: `Instead of counting one square at a time, multiply the side lengths: ${sol.rows} × ${sol.cols} = ${sol.area} square units!`,
-      equationDisplay: `${sol.equation} sq units`,
+      narration: `Instead of counting one square at a time, multiply the side lengths: ${sol.rows} × ${sol.cols} = ${sol.area} ${areaSqWord}!`,
+      equationDisplay: `${sol.equation} ${sol.area === 1 ? 'sq unit' : 'sq units'}`,
       highlightMode: 'all',
       highlightedRows: sol.rows,
       showAnswer: true,

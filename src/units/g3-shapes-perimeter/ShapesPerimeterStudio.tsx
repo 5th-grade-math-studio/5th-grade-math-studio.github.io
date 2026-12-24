@@ -415,7 +415,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       setGuidedQuadOverlayHint(true);
       setGuidedQuadFeedback({
         ok: true,
-        message: `Hint: Check the visual marks — ${currentQuad.sidesSummary}, ${currentQuad.anglesSummary}, ${currentQuad.parallelSummary}.`,
+        message: `Step 1: Check the visual marks — ${currentQuad.sidesSummary}, ${currentQuad.anglesSummary}, ${currentQuad.parallelSummary}.`,
       });
       return;
     }
@@ -528,8 +528,8 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
         ok: true,
         message:
           activeGuidedCmp.targetMetric === 'area'
-            ? `Hint: Area counts the unit squares inside Rect B: ${mB.rows} rows × ${mB.cols} columns.`
-            : `Hint: Perimeter adds all 4 outside edges of Rect B: ${mB.rows} + ${mB.cols} + ${mB.rows} + ${mB.cols}.`,
+            ? `Step 1: Area counts the unit squares inside Rect B: ${mB.rows} rows × ${mB.cols} columns.`
+            : `Step 1: Perimeter adds all 4 outside edges of Rect B: ${mB.rows} + ${mB.cols} + ${mB.rows} + ${mB.cols}.`,
       });
       return;
     }
@@ -642,11 +642,13 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       setAutoPlay(false);
       return;
     }
+    const next = Math.min(demoStep + 1, demoSteps.length - 1);
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+      setDemoStep(next);
+      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
 
   // Demo keyboard arrows
   useEffect(() => {
@@ -656,16 +658,23 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+        if (demoStep < demoSteps.length - 1) {
+          const next = Math.min(demoStep + 1, demoSteps.length - 1);
+          setDemoStep(next);
+          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(s - 1, 0));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStep, demoSteps.length, playSound]);
 
   // On-screen Keypad wiring
   useEffect(() => {
@@ -1021,7 +1030,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                         updateParams({ tab: topic.id });
                         nextSprintProblem(topic.id);
                       }}
-                      className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                         tab === topic.id
                           ? 'border-amber-700 bg-amber-700 text-white'
                           : 'border-amber-300 bg-white text-amber-900 hover:bg-amber-50'
@@ -1136,11 +1145,12 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
                     >
-                      {sprintFeedback.message}
+                      <span>{sprintFeedback.message}</span>
+                      <SpeakButton text={sprintFeedback.message} />
                     </div>
                   )}
 
@@ -1176,7 +1186,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       key={q.id}
                       type="button"
                       onClick={() => switchQuad(q.id)}
-                      className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                         quadId === q.id
                           ? 'border-amber-700 bg-amber-700 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1199,7 +1209,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                         key={p.id}
                         type="button"
                         onClick={() => switchPolygon(p.kind, [...p.sides])}
-                        className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                           polyKind === p.kind && sides.join(',') === p.sides.join(',')
                             ? 'border-amber-700 bg-amber-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1217,7 +1227,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                         setDemoStep(0);
                         setAutoPlay(false);
                       }}
-                      className={`min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                         demoUseMissing
                           ? 'border-rose-500 bg-rose-100 text-rose-950'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1236,13 +1246,13 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       type="text"
                       value={customSidesText}
                       onChange={(e) => setCustomSidesText(e.target.value)}
-                      className="tabular-nums min-h-[38px] w-44 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-sm font-bold text-[var(--ink)]"
+                      className="tabular-nums min-h-[44px] w-44 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-sm font-bold text-[var(--ink)]"
                       placeholder="6, 8, 7"
                     />
                     <button
                       type="button"
                       onClick={applyCustomDemoSides}
-                      className="min-h-[38px] rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800"
+                      className="min-h-[44px] rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800"
                     >
                       Load Polygon
                     </button>
@@ -1266,7 +1276,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                         key={p.id}
                         type="button"
                         onClick={() => applyRectDims(p.rowsA, p.colsA, p.rowsB, p.colsB)}
-                        className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                           rowsA === p.rowsA &&
                           colsA === p.colsA &&
                           rowsB === p.rowsB &&
@@ -1288,7 +1298,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       inputMode="numeric"
                       value={draftRA}
                       onChange={(e) => setDraftRA(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
-                      className="tabular-nums min-h-[38px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
+                      className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
                     />
                     <span>×</span>
                     <input
@@ -1297,7 +1307,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       inputMode="numeric"
                       value={draftCA}
                       onChange={(e) => setDraftCA(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
-                      className="tabular-nums min-h-[38px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
+                      className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
                     />
                     <span className="ml-2">Rect B:</span>
                     <input
@@ -1306,7 +1316,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       inputMode="numeric"
                       value={draftRB}
                       onChange={(e) => setDraftRB(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
-                      className="tabular-nums min-h-[38px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
+                      className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
                     />
                     <span>×</span>
                     <input
@@ -1315,7 +1325,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       inputMode="numeric"
                       value={draftCB}
                       onChange={(e) => setDraftCB(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
-                      className="tabular-nums min-h-[38px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
+                      className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center font-black text-[var(--ink)]"
                     />
                     <button
                       type="button"
@@ -1327,7 +1337,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           Number.parseInt(draftCB, 10)
                         )
                       }
-                      className="min-h-[38px] rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800"
+                      className="min-h-[44px] rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800"
                     >
                       Compare Pair
                     </button>
@@ -1348,11 +1358,13 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   type="button"
                   disabled={demoStep === 0}
                   onClick={() => {
-                    playSound('step');
                     setAutoPlay(false);
-                    setDemoStep((s) => Math.max(0, s - 1));
+                    if (demoStep > 0) {
+                      playSound('click');
+                      setDemoStep(demoStep - 1);
+                    }
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   Prev Step
@@ -1361,23 +1373,27 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
                   onClick={() => {
-                    playSound('step');
                     setAutoPlay(false);
-                    setDemoStep((s) => Math.min(demoSteps.length - 1, s + 1));
+                    if (demoStep < demoSteps.length - 1) {
+                      const next = Math.min(demoSteps.length - 1, demoStep + 1);
+                      setDemoStep(next);
+                      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+                    }
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-amber-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     playSound('click');
                     if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                     setAutoPlay((p) => !p);
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-amber-400 bg-amber-100 px-3 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-400 bg-amber-100 px-3 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-200"
                 >
                   {autoPlay ? (
                     <>
@@ -1396,14 +1412,14 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     setAutoPlay(false);
                     setDemoStep(0);
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Reset
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {(['slow', 'normal', 'fast'] as const).map((sp) => (
                   <button
                     key={sp}
@@ -1413,7 +1429,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       playSound('click');
                       setSpeed(sp);
                     }}
-                    className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
+                    className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
                       speed === sp
                         ? 'border-amber-700 bg-amber-700 text-white'
                         : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-100'
@@ -1422,8 +1438,11 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     {sp}
                   </button>
                 ))}
-                <span className="tabular-nums ml-1 text-xs font-black text-amber-950">
-                  Step {demoStep + 1}/{demoSteps.length}
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
+                  Step {demoStep + 1} / {demoSteps.length}
+                </span>
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                  Keys: ← →
                 </span>
               </div>
             </div>
@@ -1560,11 +1579,12 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         guidedQuadFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
                     >
-                      {guidedQuadFeedback.message}
+                      <span>{guidedQuadFeedback.message}</span>
+                      <SpeakButton text={guidedQuadFeedback.message} />
                     </div>
                   )}
                 </div>
@@ -1667,11 +1687,12 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`tabular-nums rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
+                      className={`tabular-nums flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         guidedPerimFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
                     >
-                      {guidedPerimFeedback.message}
+                      <span>{guidedPerimFeedback.message}</span>
+                      <SpeakButton text={guidedPerimFeedback.message} />
                     </div>
                   )}
                 </div>
@@ -1757,11 +1778,12 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`tabular-nums rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
+                      className={`tabular-nums flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
                         guidedCmpFeedback.ok ? 'role-emerald' : 'role-rose'
                       }`}
                     >
-                      {guidedCmpFeedback.message}
+                      <span>{guidedCmpFeedback.message}</span>
+                      <SpeakButton text={guidedCmpFeedback.message} />
                     </div>
                   )}
                 </div>
@@ -1855,7 +1877,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           playSound('click');
                           setExploreHideMissing((v) => !v);
                         }}
-                        className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                        className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                           exploreHideMissing
                             ? 'border-rose-500 bg-rose-100 text-rose-950'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1870,7 +1892,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           key={k}
                           type="button"
                           onClick={() => switchPolygon(k)}
-                          className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                          className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
                             polyKind === k
                               ? 'border-amber-700 bg-amber-700 text-white'
                               : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1900,7 +1922,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                               type="button"
                               aria-label={`Decrease side ${idx + 1}`}
                               onClick={() => handleAdjustExploreSide(idx, -1)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50"
+                              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50"
                             >
                               <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -1911,7 +1933,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                               type="button"
                               aria-label={`Increase side ${idx + 1}`}
                               onClick={() => handleAdjustExploreSide(idx, 1)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50"
+                              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50"
                             >
                               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -1960,7 +1982,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       key={p.id}
                       type="button"
                       onClick={() => applyRectDims(p.rowsA, p.colsA, p.rowsB, p.colsB)}
-                      className={`tabular-nums min-h-[38px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
                         rowsA === p.rowsA &&
                         colsA === p.colsA &&
                         rowsB === p.rowsB &&
@@ -1986,7 +2008,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Decrease Rect A rows"
                           onClick={() => applyRectDims(rowsA - 1, colsA, rowsB, colsB)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1995,7 +2017,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Increase Rect A rows"
                           onClick={() => applyRectDims(rowsA + 1, colsA, rowsB, colsB)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -2006,7 +2028,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Decrease Rect A columns"
                           onClick={() => applyRectDims(rowsA, colsA - 1, rowsB, colsB)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -2015,7 +2037,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Increase Rect A columns"
                           onClick={() => applyRectDims(rowsA, colsA + 1, rowsB, colsB)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-amber-300 bg-white"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -2034,7 +2056,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Decrease Rect B rows"
                           onClick={() => applyRectDims(rowsA, colsA, rowsB - 1, colsB)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-indigo-300 bg-white"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -2043,7 +2065,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Increase Rect B rows"
                           onClick={() => applyRectDims(rowsA, colsA, rowsB + 1, colsB)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-indigo-300 bg-white"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -2054,7 +2076,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Decrease Rect B columns"
                           onClick={() => applyRectDims(rowsA, colsA, rowsB, colsB - 1)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-indigo-300 bg-white"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -2063,7 +2085,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                           type="button"
                           aria-label="Increase Rect B columns"
                           onClick={() => applyRectDims(rowsA, colsA, rowsB, colsB + 1)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-300 bg-white"
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-indigo-300 bg-white"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>

@@ -144,7 +144,7 @@ export function ShareGroupVisual({
             type="button"
             aria-pressed={showArrayPreview}
             onClick={onToggleArrayPreview}
-            className={`min-h-[34px] shrink-0 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
+            className={`min-h-[44px] shrink-0 rounded-xl border px-3 py-1 text-xs font-extrabold transition ${
               showArrayPreview
                 ? 'border-amber-700 bg-amber-700 text-white shadow-2xs'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'

@@ -181,6 +181,33 @@ describe('g3AddSub1000 subtraction engine (including borrowing across zeros)', (
     expect(hSub?.resultDigit).toBe(5);
   });
 
+  it('tracks intermediate crossed-out 10 history on across-zero double borrows (500 - 268, 1000 - 437)', () => {
+    const sol500 = solveSubtractWithin1000(500, 268);
+    expect(sol500.difference).toBe(232);
+    expect(sol500.hasBorrowAcrossZero).toBe(true);
+    // Step 1: H->T leaves T at 10 (not yet crossed out)
+    expect(sol500.steps[0].topSnapshotAfter).toEqual({ h: 4, t: 10 });
+    expect(sol500.steps[0].crossedIntermediate).toBeUndefined();
+    // Step 2: T->O crosses out T=10 -> 9
+    expect(sol500.steps[1].topSnapshotAfter).toEqual({ h: 4, t: 9, o: 10 });
+    expect(sol500.steps[1].crossedIntermediate).toEqual({ t: 10 });
+    expect(sol500.steps[2].crossedIntermediate).toEqual({ t: 10 });
+    expect(sol500.columns.find((c) => c.place === 't')?.intermediateCrossedOut).toBe(10);
+    expect(sol500.columns.find((c) => c.place === 'h')?.intermediateCrossedOut).toBeNull();
+    expect(sol500.columns.find((c) => c.place === 'o')?.intermediateCrossedOut).toBeNull();
+
+    const sol1000 = solveSubtractWithin1000(1000, 437);
+    expect(sol1000.steps[0].topSnapshotAfter).toEqual({ th: 0, h: 10 });
+    expect(sol1000.steps[0].crossedIntermediate).toBeUndefined();
+    expect(sol1000.steps[1].topSnapshotAfter).toEqual({ th: 0, h: 9, t: 10 });
+    expect(sol1000.steps[1].crossedIntermediate).toEqual({ h: 10 });
+    expect(sol1000.steps[2].topSnapshotAfter).toEqual({ th: 0, h: 9, t: 9, o: 10 });
+    expect(sol1000.steps[2].crossedIntermediate).toEqual({ h: 10, t: 10 });
+    expect(sol1000.columns.find((c) => c.place === 'h')?.intermediateCrossedOut).toBe(10);
+    expect(sol1000.columns.find((c) => c.place === 't')?.intermediateCrossedOut).toBe(10);
+    expect(sol1000.columns.find((c) => c.place === 'o')?.intermediateCrossedOut).toBeNull();
+  });
+
   it('diagnoses upside-down subtraction and leaving zero as 10 instead of 9', () => {
     const sol500 = solveSubtractWithin1000(500, 264);
     const onesSub = sol500.steps[2]; // 10 - 4 = 6 (orig 0, 4)

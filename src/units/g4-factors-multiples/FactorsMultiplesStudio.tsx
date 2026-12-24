@@ -213,7 +213,7 @@ function InteractiveTileRectSvg({ rows, cols, target }: InteractiveRectSvgProps)
   }
 
   return (
-    <div className="flex items-center justify-center overflow-x-auto rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3">
+    <div className="flex items-center justify-start overflow-x-auto px-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3 sm:justify-center">
       <svg
         width={totalW}
         height={totalH}
@@ -593,7 +593,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
     [tab, sprintProblem]
   );
 
-  // Auto-play demo timer
+  // Auto-play demo timer (StrictMode-safe: playSound runs outside state updater)
   useEffect(() => {
     if (mode !== 'demo' || !autoPlay) return;
     if (demoStep >= demoSteps.length - 1) {
@@ -601,10 +601,12 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
       return;
     }
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+      const next = Math.min(demoStep + 1, demoSteps.length - 1);
+      setDemoStep(next);
+      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
 
   // Demo keyboard arrows
   useEffect(() => {
@@ -614,16 +616,23 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+        if (demoStep < demoSteps.length - 1) {
+          const next = demoStep + 1;
+          setDemoStep(next);
+          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(s - 1, 0));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStep, demoSteps.length, playSound]);
 
   // On-screen keypad wiring
   useEffect(() => {
@@ -991,12 +1000,15 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`animate-step-pop mb-4 flex items-start gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
+                  className={`animate-step-pop mb-4 flex items-start justify-between gap-2.5 rounded-2xl border-2 p-3.5 text-sm font-bold ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>{sprintFeedback.message}</span>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{sprintFeedback.message}</span>
+                  </div>
+                  <SpeakButton text={sprintFeedback.message} />
                 </div>
               )}
 
@@ -1056,7 +1068,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchTargetN(n);
                     }}
-                    className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       targetN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1074,7 +1086,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchPrimeN(n);
                     }}
-                    className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       primeN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1092,7 +1104,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchMultiplesBases(a, b);
                     }}
-                    className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       baseA === a && baseB === b
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1237,7 +1249,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     setAutoPlay(false);
                     setDemoStep((s) => Math.max(0, s - 1));
                   }}
-                  className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   Prev
@@ -1246,23 +1258,31 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
                   onClick={() => {
-                    playSound('click');
                     setAutoPlay(false);
-                    setDemoStep((s) => Math.min(demoSteps.length - 1, s + 1));
+                    if (demoStep < demoSteps.length - 1) {
+                      const next = demoStep + 1;
+                      setDemoStep(next);
+                      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
+                    }
                   }}
-                  className="inline-flex min-h-[42px] items-center gap-1 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     playSound('click');
                     if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                     setAutoPlay((v) => !v);
                   }}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-extrabold text-indigo-900"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold ${
+                    autoPlay
+                      ? 'border-amber-500 bg-amber-100 text-amber-950'
+                      : 'border-indigo-300 bg-white text-indigo-900'
+                  }`}
                 >
                   {autoPlay ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                   {autoPlay ? 'Pause' : 'Auto-Play'}
@@ -1274,26 +1294,35 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     setAutoPlay(false);
                     setDemoStep(0);
                   }}
-                  className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)]"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)]"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   Reset
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                {(['slow', 'normal', 'fast'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSpeed(s)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
-                      speed === s ? 'bg-indigo-700 text-white' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
+                      className={`min-h-[44px] rounded-lg px-2.5 py-1 text-xs font-extrabold capitalize transition ${
+                        speed === s ? 'bg-indigo-700 text-white' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
+                  Step {demoStep + 1} / {demoSteps.length}
+                </span>
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                  Keys: ← →
+                </span>
               </div>
             </div>
           </div>
@@ -1313,7 +1342,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchTargetN(n);
                     }}
-                    className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       targetN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1329,18 +1358,18 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   type="button"
                   aria-label="Decrease target number"
                   onClick={() => switchTargetN(targetN - 1)}
-                  className="h-9 w-9 rounded-xl border border-[var(--border-warm)] bg-white text-base font-black text-[var(--ink)]"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white text-base font-black text-[var(--ink)]"
                 >
                   −
                 </button>
-                <span className="role-slate tabular-nums inline-flex h-9 min-w-[52px] items-center justify-center rounded-xl border px-2 text-base font-black">
+                <span className="role-slate tabular-nums inline-flex min-h-[44px] min-w-[52px] items-center justify-center rounded-xl border px-2 text-base font-black">
                   {targetN}
                 </span>
                 <button
                   type="button"
                   aria-label="Increase target number"
                   onClick={() => switchTargetN(targetN + 1)}
-                  className="h-9 w-9 rounded-xl border border-[var(--border-warm)] bg-white text-base font-black text-[var(--ink)]"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white text-base font-black text-[var(--ink)]"
                 >
                   +
                 </button>
@@ -1352,7 +1381,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       setGuidedFactorIdx(nextIdx);
                       switchTargetN(GUIDED_FACTOR_TARGETS[nextIdx]);
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900"
                   >
                     <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                     New Target
@@ -1372,7 +1401,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     type="button"
                     disabled={allPairsFound}
                     onClick={handleShowFactorHint}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-indigo-400 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900 disabled:opacity-45"
                   >
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                     Show Step
@@ -1414,7 +1443,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         type="button"
                         aria-label="Fewer rows"
                         onClick={() => setRectRows((r) => Math.max(1, r - 1))}
-                        className="h-8 w-8 rounded-lg border border-[var(--border-warm)] bg-white font-black"
+                        className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-white font-black"
                       >
                         −
                       </button>
@@ -1431,7 +1460,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         type="button"
                         aria-label="More rows"
                         onClick={() => setRectRows((r) => Math.min(activeMaxDim, r + 1))}
-                        className="h-8 w-8 rounded-lg border border-[var(--border-warm)] bg-white font-black"
+                        className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-white font-black"
                       >
                         +
                       </button>
@@ -1448,7 +1477,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         type="button"
                         aria-label="Fewer columns"
                         onClick={() => setRectCols((c) => Math.max(1, c - 1))}
-                        className="h-8 w-8 rounded-lg border border-[var(--border-warm)] bg-white font-black"
+                        className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-white font-black"
                       >
                         −
                       </button>
@@ -1465,7 +1494,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         type="button"
                         aria-label="More columns"
                         onClick={() => setRectCols((c) => Math.min(activeMaxDim, c + 1))}
-                        className="h-8 w-8 rounded-lg border border-[var(--border-warm)] bg-white font-black"
+                        className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-warm)] bg-white font-black"
                       >
                         +
                       </button>
@@ -1564,13 +1593,13 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       }}
                       placeholder={`Try a # for ${targetN}`}
                       aria-label={`Test a candidate factor of ${targetN}`}
-                      className="tabular-nums h-10 w-32 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 px-3 text-sm font-black text-[var(--ink)]"
+                      className="tabular-nums h-11 w-32 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 px-3 text-sm font-black text-[var(--ink)]"
                     />
                     <button
                       type="button"
                       disabled={!factorCheckInput.trim()}
                       onClick={handleCheckFactorInput}
-                      className="min-h-[40px] rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-black text-white disabled:opacity-45"
+                      className="min-h-[44px] rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-black text-white disabled:opacity-45"
                     >
                       Check Factor
                     </button>
@@ -1579,11 +1608,12 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`mt-2.5 rounded-xl border p-2.5 text-xs font-bold leading-snug ${
+                      className={`mt-2.5 flex items-start justify-between gap-2 rounded-xl border p-2.5 text-xs font-bold leading-snug ${
                         factorCheckResult.ok ? 'role-emerald' : 'role-rose'
                       }`}
                     >
-                      {factorCheckResult.message}
+                      <span>{factorCheckResult.message}</span>
+                      <SpeakButton text={factorCheckResult.message} />
                     </div>
                   )}
                 </div>
@@ -1606,7 +1636,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchPrimeN(n);
                     }}
-                    className={`tabular-nums min-h-[36px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       primeN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1622,18 +1652,18 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   type="button"
                   aria-label="Decrease number"
                   onClick={() => switchPrimeN(primeN - 1)}
-                  className="h-9 w-9 rounded-xl border border-[var(--border-warm)] bg-white text-base font-black"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white text-base font-black"
                 >
                   −
                 </button>
-                <span className="role-slate tabular-nums inline-flex h-9 min-w-[52px] items-center justify-center rounded-xl border px-2 text-base font-black">
+                <span className="role-slate tabular-nums inline-flex min-h-[44px] min-w-[52px] items-center justify-center rounded-xl border px-2 text-base font-black">
                   {primeN}
                 </span>
                 <button
                   type="button"
                   aria-label="Increase number"
                   onClick={() => switchPrimeN(primeN + 1)}
-                  className="h-9 w-9 rounded-xl border border-[var(--border-warm)] bg-white text-base font-black"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-warm)] bg-white text-base font-black"
                 >
                   +
                 </button>
@@ -1645,7 +1675,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       setGuidedPrimeIdx(nextIdx);
                       switchPrimeN(GUIDED_PRIME_POOL[nextIdx]);
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900"
                   >
                     <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                     Next #
@@ -1687,11 +1717,12 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 rounded-2xl border-2 p-3 text-sm font-bold ${
+                    className={`animate-step-pop mt-3 flex items-start justify-between gap-2 rounded-2xl border-2 p-3 text-sm font-bold ${
                       primeFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
-                    {primeFeedback.message}
+                    <span>{primeFeedback.message}</span>
+                    <SpeakButton text={primeFeedback.message} />
                   </div>
                 )}
               </div>
@@ -1761,7 +1792,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     aria-label="Select Base A"
                     value={baseA}
                     onChange={(e) => switchMultiplesBases(Number.parseInt(e.target.value, 10), baseB)}
-                    className="role-amber tabular-nums min-h-[38px] rounded-xl border-2 px-2.5 text-sm font-black"
+                    className="role-amber tabular-nums min-h-[44px] rounded-xl border-2 px-3 text-sm font-black"
                   >
                     {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((v) => (
                       <option key={v} value={v}>
@@ -1782,7 +1813,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         e.target.value === 'none' ? null : Number.parseInt(e.target.value, 10)
                       )
                     }
-                    className="role-indigo tabular-nums min-h-[38px] rounded-xl border-2 px-2.5 text-sm font-black"
+                    className="role-indigo tabular-nums min-h-[44px] rounded-xl border-2 px-3 text-sm font-black"
                   >
                     <option value="none">None</option>
                     {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((v) => (
@@ -1803,7 +1834,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchMultiplesBases(a, b);
                     }}
-                    className={`tabular-nums min-h-[34px] rounded-full border px-2.5 py-1 text-xs font-extrabold transition ${
+                    className={`tabular-nums min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
                       baseA === a && baseB === b
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1821,6 +1852,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      aria-pressed={guidedMultKind === 'lcm'}
                       onClick={() => {
                         setGuidedMultKind('lcm');
                         setMultFeedback(null);
@@ -1828,7 +1860,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                         setMultInput('');
                         if (baseB === null) switchMultiplesBases(baseA, baseA === 4 ? 6 : 4);
                       }}
-                      className={`rounded-full border px-3 py-1 text-xs font-extrabold ${
+                      className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold ${
                         guidedMultKind === 'lcm' ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-white text-[var(--ink-muted)] border-[var(--border-warm)]'
                       }`}
                     >
@@ -1836,13 +1868,14 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     </button>
                     <button
                       type="button"
+                      aria-pressed={guidedMultKind === 'multiple'}
                       onClick={() => {
                         setGuidedMultKind('multiple');
                         setMultFeedback(null);
                         setMultSolved(false);
                         setMultInput('');
                       }}
-                      className={`rounded-full border px-3 py-1 text-xs font-extrabold ${
+                      className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold ${
                         guidedMultKind === 'multiple' ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-white text-[var(--ink-muted)] border-[var(--border-warm)]'
                       }`}
                     >
@@ -1858,7 +1891,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       const [na, nb] = GUIDED_MULT_PAIRS[nextIdx];
                       switchMultiplesBases(na, nb);
                     }}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3 py-1 text-xs font-extrabold text-indigo-900"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-indigo-900"
                   >
                     <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                     New Pair
@@ -1900,11 +1933,12 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 rounded-xl border-2 p-2.5 text-xs font-bold sm:text-sm ${
+                    className={`animate-step-pop mt-3 flex items-start justify-between gap-2 rounded-xl border-2 p-2.5 text-xs font-bold sm:text-sm ${
                       multFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
-                    {multFeedback.message}
+                    <span>{multFeedback.message}</span>
+                    <SpeakButton text={multFeedback.message} />
                   </div>
                 )}
               </div>

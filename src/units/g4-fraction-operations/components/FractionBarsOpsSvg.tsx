@@ -96,7 +96,7 @@ export function AddSubBarsSvg({
   const row1Y = 26;
   const row2Y = row1Y + barH + 26;
   const rowResY = (op === 'add' && showSecondOperand ? row2Y : row1Y) + barH + 34;
-  const svgH = (showResult ? rowResY + barH : (op === 'add' && showSecondOperand ? row2Y : row1Y) + barH) + 28;
+  const svgH = rowResY + barH + 28;
 
   const renderMultiUnitRow = (
     totalPieces: number,
@@ -142,12 +142,13 @@ export function AddSubBarsSvg({
   };
 
   return (
-    <svg
-      viewBox={`0 0 ${svgW} ${svgH}`}
-      className="mx-auto block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
-      role="img"
-      aria-label={`Partitioned fraction bars for ${solution.equationLabel}`}
-    >
+    <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        className="block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
+        role="img"
+        aria-label={`Partitioned fraction bars for ${solution.equationLabel}`}
+      >
       {/* Row 1: First fraction (with crossed-out pieces if subtraction & showSecondOperand) */}
       <text x={labelX} y={row1Y + 17} fontSize="13" fontWeight="800" fill="#1e293b">
         {aNum}/{den}
@@ -182,28 +183,61 @@ export function AddSubBarsSvg({
       )}
 
       {/* Row 3: Result */}
-      {showResult && (
-        <g>
-          <line
-            x1={barStartX}
-            y1={rowResY - 18}
-            x2={barStartX + totalBarsW}
-            y2={rowResY - 18}
-            stroke="#cbd5e1"
-            strokeWidth="1.2"
-            strokeDasharray="4 3"
-          />
-          <text x={labelX} y={rowResY + 17} fontSize="13" fontWeight="900" fill="#065f46">
-            = {solution.formattedLike}
-          </text>
-          <text x={barStartX} y={rowResY - 5} fontSize="10.5" fontWeight="800" fill="#065f46">
-            Total: {resultNum}/{den}
-            {resultNum >= den ? ` = ${solution.formattedLike}` : ''}
-          </text>
-          {renderMultiUnitRow(resultNum, rowResY, '#a7f3d0', '#059669', 0, 'res')}
-        </g>
-      )}
+      <g>
+        <line
+          x1={barStartX}
+          y1={rowResY - 18}
+          x2={barStartX + totalBarsW}
+          y2={rowResY - 18}
+          stroke="#cbd5e1"
+          strokeWidth="1.2"
+          strokeDasharray="4 3"
+        />
+        {showResult ? (
+          <>
+            <text x={labelX} y={rowResY + 17} fontSize="13" fontWeight="900" fill="#065f46">
+              = {solution.formattedLike}
+            </text>
+            <text x={barStartX} y={rowResY - 5} fontSize="10.5" fontWeight="800" fill="#065f46">
+              Total: {resultNum}/{den}
+              {resultNum >= den ? ` = ${solution.formattedLike}` : ''}
+            </text>
+            {renderMultiUnitRow(resultNum, rowResY, '#a7f3d0', '#059669', 0, 'res')}
+          </>
+        ) : (
+          <>
+            <text x={labelX} y={rowResY + 17} fontSize="13" fontWeight="900" fill="#065f46">
+              = ?
+            </text>
+            <text x={barStartX} y={rowResY - 5} fontSize="10.5" fontWeight="800" fill="#065f46">
+              Result: ?
+            </text>
+            <rect
+              x={barStartX}
+              y={rowResY}
+              width={220}
+              height={barH}
+              rx="6"
+              fill="#ecfdf5"
+              stroke="#10b981"
+              strokeWidth="1.6"
+              strokeDasharray="5 3"
+            />
+            <text
+              x={barStartX + 110}
+              y={rowResY + 17}
+              textAnchor="middle"
+              fontSize="13"
+              fontWeight="900"
+              fill="#065f46"
+            >
+              ?
+            </text>
+          </>
+        )}
+      </g>
     </svg>
+    </div>
   );
 }
 
@@ -235,6 +269,7 @@ export function MixedBarsSvg({
 
   const row1Y = 28;
   const showBorrowBanner = op === 'sub' && needsBorrow && showBorrow;
+  const awaitingBorrow = op === 'sub' && needsBorrow && !showBorrow;
 
   const rowWidth = (w: number, hasNum: boolean, isBorrow: boolean) => {
     const effW = isBorrow ? Math.max(0, w - 1) : w;
@@ -259,6 +294,7 @@ export function MixedBarsSvg({
     stroke: string,
     options?: {
       borrowSplitLast?: boolean;
+      borrowPendingLast?: boolean;
       crossedWholes?: number;
       crossedFracPieces?: number;
       prefix?: string;
@@ -267,6 +303,7 @@ export function MixedBarsSvg({
     const elements = [];
     const prefix = options?.prefix ?? 'mx';
     const borrowSplitLast = options?.borrowSplitLast ?? false;
+    const borrowPendingLast = options?.borrowPendingLast ?? false;
     const crossedWholes = options?.crossedWholes ?? 0;
     const crossedFrac = options?.crossedFracPieces ?? 0;
 
@@ -274,7 +311,9 @@ export function MixedBarsSvg({
     const effectiveWholes = borrowSplitLast ? Math.max(0, wholes - 1) : wholes;
     for (let i = 0; i < effectiveWholes; i++) {
       const bx = startX + i * (wholeW + wholeGap);
-      const isCrossedWhole = crossedWholes > 0 && i >= effectiveWholes - crossedWholes;
+      const isBorrowPending = borrowPendingLast && i === effectiveWholes - 1;
+      const isCrossedWhole =
+        !isBorrowPending && crossedWholes > 0 && i >= effectiveWholes - crossedWholes;
       elements.push(
         <g key={`${prefix}-w-${i}`}>
           <rect
@@ -283,9 +322,10 @@ export function MixedBarsSvg({
             width={wholeW}
             height={barH}
             rx="4"
-            fill={isCrossedWhole ? '#ffe4e6' : fill}
-            stroke={isCrossedWhole ? '#e11d48' : stroke}
-            strokeWidth="1.4"
+            fill={isBorrowPending ? '#eef2ff' : isCrossedWhole ? '#ffe4e6' : fill}
+            stroke={isBorrowPending ? '#4f46e5' : isCrossedWhole ? '#e11d48' : stroke}
+            strokeWidth={isBorrowPending ? '1.6' : '1.4'}
+            strokeDasharray={isBorrowPending ? '4 3' : undefined}
           />
           <text
             x={bx + wholeW / 2}
@@ -293,7 +333,7 @@ export function MixedBarsSvg({
             textAnchor="middle"
             fontSize="12"
             fontWeight="900"
-            fill={isCrossedWhole ? '#9f1239' : '#0f172a'}
+            fill={isBorrowPending ? '#312e81' : isCrossedWhole ? '#9f1239' : '#0f172a'}
           >
             1
           </text>
@@ -363,41 +403,90 @@ export function MixedBarsSvg({
     return <g>{elements}</g>;
   };
 
-  const row2Y = row1Y + barH + (showBorrowBanner ? 34 : 28);
+  const row2Y = row1Y + barH + (showBorrowBanner ? 34 : awaitingBorrow ? 42 : 28);
   const rowResY =
-    (op === 'add' && showSecondOperand ? row2Y : row1Y) + barH + 38;
-  const bottomY = showResult
-    ? rowResY + barH
-    : op === 'add' && showSecondOperand
-      ? row2Y + barH
-      : row1Y + barH;
-  const svgH = bottomY + 26;
+    (op === 'add' && showSecondOperand ? row2Y : row1Y) +
+    barH +
+    (awaitingBorrow ? 56 : 38);
+  const svgH = rowResY + barH + 26;
+
+  const borrowBlockCenterX =
+    startX + Math.max(0, a.whole - 1) * (wholeW + wholeGap) + wholeW / 2;
+  const borrowPillW = 124;
+  const borrowPillX = Math.max(
+    startX,
+    Math.min(svgW - 14 - borrowPillW, borrowBlockCenterX - borrowPillW / 2)
+  );
+  const borrowPillY = row1Y + barH + 7;
 
   return (
-    <svg
-      viewBox={`0 0 ${svgW} ${svgH}`}
-      className="mx-auto block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
-      role="img"
-      aria-label={`Mixed number fraction bars for ${solution.equationLabel}`}
-    >
+    <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        className="block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
+        role="img"
+        aria-label={`Mixed number fraction bars for ${solution.equationLabel}`}
+      >
       {/* Row 1: Operand A */}
       <text x={labelX} y={row1Y + 17} fontSize="13" fontWeight="900" fill="#1e293b">
         {solution.aLabel}
       </text>
       {op === 'sub' ? (
         <>
-          <text x={startX} y={row1Y - 8} fontSize="10.5" fontWeight="800" fill={showBorrowBanner ? '#3730a3' : '#475569'}>
+          <text
+            x={startX}
+            y={row1Y - 8}
+            fontSize="10.5"
+            fontWeight="800"
+            fill={showBorrowBanner || awaitingBorrow ? '#3730a3' : '#475569'}
+          >
             {showBorrowBanner
-              ? `Borrowed 1 whole (${den}/${den}) → ${aAfterBorrow.whole} ${aAfterBorrow.num}/${den}`
-              : `Start with ${solution.aLabel}`}
-            {showSecondOperand ? ` · Cross out ${solution.bLabel}` : ''}
+              ? `Borrowed 1 whole (${den}/${den}) → ${aAfterBorrow.whole} ${aAfterBorrow.num}/${den}${showSecondOperand ? ` · Cross out ${solution.bLabel}` : ''}`
+              : awaitingBorrow
+                ? `Need to subtract ${solution.bLabel}: regroup 1 whole → ?/${den} first`
+                : `Start with ${solution.aLabel}${showSecondOperand ? ` · Cross out ${solution.bLabel}` : ''}`}
           </text>
           {renderWholeRow(a.whole, a.num, row1Y, '#cbd5e1', '#475569', {
             borrowSplitLast: showBorrowBanner,
-            crossedWholes: showSecondOperand ? b.whole : 0,
-            crossedFracPieces: showSecondOperand ? b.num : 0,
+            borrowPendingLast: awaitingBorrow,
+            crossedWholes: awaitingBorrow ? 0 : showSecondOperand ? b.whole : 0,
+            crossedFracPieces: awaitingBorrow ? 0 : showSecondOperand ? b.num : 0,
             prefix: 'sub-a',
           })}
+          {awaitingBorrow && a.whole > 0 && (
+            <g pointerEvents="none">
+              <line
+                x1={borrowBlockCenterX}
+                y1={row1Y + barH}
+                x2={borrowBlockCenterX}
+                y2={borrowPillY}
+                stroke="#4f46e5"
+                strokeWidth="1.5"
+                strokeDasharray="3 2"
+              />
+              <rect
+                x={borrowPillX}
+                y={borrowPillY}
+                width={borrowPillW}
+                height={20}
+                rx="6"
+                fill="#eef2ff"
+                stroke="#4f46e5"
+                strokeWidth="1.4"
+                strokeDasharray="4 2"
+              />
+              <text
+                x={borrowPillX + borrowPillW / 2}
+                y={borrowPillY + 13.5}
+                textAnchor="middle"
+                fontSize="10.5"
+                fontWeight="800"
+                fill="#312e81"
+              >
+                1 whole → ?/{den}
+              </text>
+            </g>
+          )}
         </>
       ) : (
         <>
@@ -429,32 +518,65 @@ export function MixedBarsSvg({
       )}
 
       {/* Result Row */}
-      {showResult && (
-        <g>
-          <line
-            x1={startX}
-            y1={rowResY - 20}
-            x2={svgW - 16}
-            y2={rowResY - 20}
-            stroke="#cbd5e1"
-            strokeWidth="1.2"
-            strokeDasharray="4 3"
-          />
-          <text x={labelX} y={rowResY + 17} fontSize="13" fontWeight="900" fill="#065f46">
-            = {formatMixedLike(resultLike)}
-          </text>
-          <text x={startX} y={rowResY - 6} fontSize="10.5" fontWeight="800" fill="#065f46">
-            Result: {formatMixedLike(resultLike)}
-            {solution.formattedSimplified !== solution.formattedLike
-              ? ` (simplifies to ${solution.formattedSimplified})`
-              : ''}
-          </text>
-          {renderWholeRow(resultLike.whole, resultLike.num, rowResY, '#a7f3d0', '#059669', {
-            prefix: 'res',
-          })}
-        </g>
-      )}
+      <g>
+        <line
+          x1={startX}
+          y1={rowResY - 20}
+          x2={svgW - 16}
+          y2={rowResY - 20}
+          stroke="#cbd5e1"
+          strokeWidth="1.2"
+          strokeDasharray="4 3"
+        />
+        {showResult ? (
+          <>
+            <text x={labelX} y={rowResY + 17} fontSize="13" fontWeight="900" fill="#065f46">
+              = {formatMixedLike(resultLike)}
+            </text>
+            <text x={startX} y={rowResY - 6} fontSize="10.5" fontWeight="800" fill="#065f46">
+              Result: {formatMixedLike(resultLike)}
+              {solution.formattedSimplified !== solution.formattedLike
+                ? ` (simplifies to ${solution.formattedSimplified})`
+                : ''}
+            </text>
+            {renderWholeRow(resultLike.whole, resultLike.num, rowResY, '#a7f3d0', '#059669', {
+              prefix: 'res',
+            })}
+          </>
+        ) : (
+          <>
+            <text x={labelX} y={rowResY + 17} fontSize="13" fontWeight="900" fill="#065f46">
+              = ?
+            </text>
+            <text x={startX} y={rowResY - 6} fontSize="10.5" fontWeight="800" fill="#065f46">
+              Result: ?
+            </text>
+            <rect
+              x={startX}
+              y={rowResY}
+              width={200}
+              height={barH}
+              rx="6"
+              fill="#ecfdf5"
+              stroke="#10b981"
+              strokeWidth="1.6"
+              strokeDasharray="5 3"
+            />
+            <text
+              x={startX + 100}
+              y={rowResY + 17}
+              textAnchor="middle"
+              fontSize="13"
+              fontWeight="900"
+              fill="#065f46"
+            >
+              ?
+            </text>
+          </>
+        )}
+      </g>
     </svg>
+    </div>
   );
 }
 
@@ -495,12 +617,13 @@ export function WholeTimesBarsSvg({
   const svgH = nlY + 44;
 
   return (
-    <svg
-      viewBox={`0 0 ${svgW} ${svgH}`}
-      className="mx-auto block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
-      role="img"
-      aria-label={`Stacked fraction bars and number line hops for ${solution.equationLabel}`}
-    >
+    <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        className="block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
+        role="img"
+        aria-label={`Stacked fraction bars and number line hops for ${solution.equationLabel}`}
+      >
       <text x={barX} y={14} fontSize="11" fontWeight="800" fill="#3730a3">
         {shownCopies} {shownCopies === 1 ? 'copy' : 'copies'} of {num}/{den}
       </text>
@@ -641,5 +764,6 @@ export function WholeTimesBarsSvg({
         </g>
       )}
     </svg>
+    </div>
   );
 }

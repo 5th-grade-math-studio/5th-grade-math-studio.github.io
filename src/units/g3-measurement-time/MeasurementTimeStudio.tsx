@@ -635,11 +635,13 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
       setAutoPlay(false);
       return;
     }
+    const next = Math.min(demoStep + 1, demoSteps.length - 1);
     const timer = window.setTimeout(() => {
-      setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+      setDemoStep(next);
+      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
     }, SPEED_MS[speed]);
     return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed]);
+  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
 
   // Demo keyboard shortcuts (← / →)
   useEffect(() => {
@@ -649,16 +651,23 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.min(s + 1, demoSteps.length - 1));
+        if (demoStep < demoSteps.length - 1) {
+          const next = Math.min(demoStep + 1, demoSteps.length - 1);
+          setDemoStep(next);
+          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setAutoPlay(false);
-        setDemoStep((s) => Math.max(s - 1, 0));
+        if (demoStep > 0) {
+          setDemoStep(demoStep - 1);
+          playSound('click');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoSteps.length]);
+  }, [mode, demoStep, demoSteps.length, playSound]);
 
   // Touch Keypad wiring
   useEffect(() => {
@@ -1162,7 +1171,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleTabChange(item.id)}
-                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:min-h-[38px] sm:text-sm ${
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:text-sm ${
                       active
                         ? 'bg-amber-700 text-white shadow-sm'
                         : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-amber-50 hover:text-amber-950'
@@ -1192,7 +1201,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     playSound('click');
                     setShowMinuteRing((v) => !v);
                   }}
-                  className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                  className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                     showMinuteRing
                       ? 'border-amber-400 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1214,7 +1223,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       const next = addMinutes(startHour, startMinute, -60);
                       applyTimeProblem(next.hour, next.minute, elapsedMinutes);
                     }}
-                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50 sm:min-h-[36px]"
+                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50"
                   >
                     −1 hr
                   </button>
@@ -1225,7 +1234,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       const next = addMinutes(startHour, startMinute, 60);
                       applyTimeProblem(next.hour, next.minute, elapsedMinutes);
                     }}
-                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50 sm:min-h-[36px]"
+                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50"
                   >
                     +1 hr
                   </button>
@@ -1236,7 +1245,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       const next = addMinutes(startHour, startMinute, -5);
                       applyTimeProblem(next.hour, next.minute, elapsedMinutes);
                     }}
-                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50 sm:min-h-[36px]"
+                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50"
                   >
                     −5 min
                   </button>
@@ -1247,7 +1256,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       const next = addMinutes(startHour, startMinute, 5);
                       applyTimeProblem(next.hour, next.minute, elapsedMinutes);
                     }}
-                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50 sm:min-h-[36px]"
+                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50"
                   >
                     +5 min
                   </button>
@@ -1258,7 +1267,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       const next = addMinutes(startHour, startMinute, 1);
                       applyTimeProblem(next.hour, next.minute, elapsedMinutes);
                     }}
-                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50 sm:min-h-[36px]"
+                    className="min-h-[44px] rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50"
                   >
                     +1 min
                   </button>
@@ -1289,7 +1298,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                         playSound('click');
                         applyTimeProblem(startHour, startMinute, m);
                       }}
-                      className={`min-h-[36px] rounded-lg border px-2.5 text-xs font-bold tabular-nums transition ${
+                      className={`min-h-[44px] rounded-lg border px-2.5 text-xs font-bold tabular-nums transition ${
                         elapsedMinutes === m
                           ? 'border-amber-700 bg-amber-700 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1361,7 +1370,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     playSound('click');
                     setExplorePlotMode('ruler');
                   }}
-                  className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:min-h-[38px] ${
+                  className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
                     explorePlotMode === 'ruler'
                       ? 'bg-amber-700 text-white shadow-xs'
                       : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1376,7 +1385,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     playSound('click');
                     setExplorePlotMode('plot');
                   }}
-                  className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:min-h-[38px] ${
+                  className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
                     explorePlotMode === 'plot'
                       ? 'bg-amber-700 text-white shadow-xs'
                       : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1396,7 +1405,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       setRulerQuarters(next);
                       updateParams({ q: String(next) });
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50 sm:min-h-[38px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50"
                   >
                     <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>¼ in</span>
@@ -1409,7 +1418,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       setRulerQuarters(next);
                       updateParams({ q: String(next) });
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50 sm:min-h-[38px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold hover:bg-amber-50"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>¼ in</span>
@@ -1426,7 +1435,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                         setPlotDatasetIdx(idx);
                         setPlotQuarters([...ds.quarters]);
                       }}
-                      className={`min-h-[36px] rounded-lg border px-2.5 text-xs font-bold transition ${
+                      className={`min-h-[44px] rounded-lg border px-2.5 text-xs font-bold transition ${
                         plotDatasetIdx === idx
                           ? 'border-amber-700 bg-amber-700 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
@@ -1441,7 +1450,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       playSound('click');
                       setPlotQuarters([]);
                     }}
-                    className="min-h-[36px] rounded-lg border border-rose-300 bg-rose-50 px-2.5 text-xs font-bold text-rose-800 hover:bg-rose-100"
+                    className="min-h-[44px] rounded-lg border border-rose-300 bg-rose-50 px-2.5 text-xs font-bold text-rose-800 hover:bg-rose-100"
                   >
                     Clear X Marks
                   </button>
@@ -1590,7 +1599,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     playSound('click');
                     setCompareSecond((v) => !v);
                   }}
-                  className={`min-h-[36px] rounded-xl border px-3 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-xl border px-3 text-xs font-extrabold transition ${
                     compareSecond
                       ? 'border-indigo-500 bg-indigo-100 text-indigo-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1664,7 +1673,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                           playSound('click');
                           applyTimeProblem(p.startHour, p.startMinute, p.elapsedMinutes);
                         }}
-                        className={`min-h-[36px] rounded-lg border px-2.5 text-xs font-bold tabular-nums transition ${
+                        className={`min-h-[44px] rounded-lg border px-2.5 text-xs font-bold tabular-nums transition ${
                           active
                             ? 'border-amber-700 bg-amber-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1687,7 +1696,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                         setDemoStep(0);
                         setAutoPlay(false);
                       }}
-                      className={`min-h-[36px] rounded-lg border px-2.5 text-xs font-bold transition ${
+                      className={`min-h-[44px] rounded-lg border px-2.5 text-xs font-bold transition ${
                         plotDatasetIdx === idx
                           ? 'border-amber-700 bg-amber-700 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1708,7 +1717,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                         setDemoStep(0);
                         setAutoPlay(false);
                       }}
-                      className={`min-h-[36px] rounded-lg border px-2.5 text-xs font-bold transition ${
+                      className={`min-h-[44px] rounded-lg border px-2.5 text-xs font-bold transition ${
                         vmPresetIdx === idx
                           ? 'border-amber-700 bg-amber-700 text-white'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
@@ -1727,7 +1736,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     value={customH}
                     onChange={(e) => setCustomH(e.target.value.replace(/[^\d]/g, ''))}
                     aria-label="Custom start hour"
-                    className="tabular-nums h-9 w-12 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
+                    className="tabular-nums h-11 w-12 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
                   />
                   <span className="font-black">:</span>
                   <input
@@ -1736,7 +1745,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     value={customM}
                     onChange={(e) => setCustomM(e.target.value.replace(/[^\d]/g, ''))}
                     aria-label="Custom start minute"
-                    className="tabular-nums h-9 w-12 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
+                    className="tabular-nums h-11 w-12 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
                   />
                   <span className="text-xs font-bold text-[var(--ink-soft)]">+</span>
                   <input
@@ -1745,13 +1754,13 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     value={customEl}
                     onChange={(e) => setCustomEl(e.target.value.replace(/[^\d]/g, ''))}
                     aria-label="Custom elapsed minutes"
-                    className="tabular-nums h-9 w-14 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
+                    className="tabular-nums h-11 w-14 rounded-lg border border-[var(--border-warm)] bg-white px-1.5 text-center text-xs font-bold"
                   />
                   <span className="text-xs font-bold text-[var(--ink-soft)]">min</span>
                   <button
                     type="button"
                     onClick={handleLoadCustomTime}
-                    className="min-h-[36px] rounded-lg bg-amber-700 px-3 text-xs font-extrabold text-white hover:bg-amber-800"
+                    className="min-h-[44px] rounded-lg bg-amber-700 px-3.5 text-xs font-extrabold text-white hover:bg-amber-800"
                   >
                     Load
                   </button>
@@ -1860,11 +1869,13 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     type="button"
                     disabled={demoStep === 0}
                     onClick={() => {
-                      playSound('step');
                       setAutoPlay(false);
-                      setDemoStep((s) => Math.max(0, s - 1));
+                      if (demoStep > 0) {
+                        playSound('click');
+                        setDemoStep(demoStep - 1);
+                      }
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold disabled:opacity-40 sm:min-h-[38px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold disabled:opacity-40"
                   >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Prev Step</span>
@@ -1873,23 +1884,27 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     type="button"
                     disabled={demoStep >= demoSteps.length - 1}
                     onClick={() => {
-                      playSound('step');
                       setAutoPlay(false);
-                      setDemoStep((s) => Math.min(demoSteps.length - 1, s + 1));
+                      if (demoStep < demoSteps.length - 1) {
+                        const next = Math.min(demoSteps.length - 1, demoStep + 1);
+                        setDemoStep(next);
+                        playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
+                      }
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40 sm:min-h-[38px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                   >
                     <span>Next Step</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
+                    aria-pressed={autoPlay}
                     onClick={() => {
                       playSound('click');
                       if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                       setAutoPlay((v) => !v);
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100 sm:min-h-[38px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
                   >
                     {autoPlay ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                     <span>{autoPlay ? 'Pause' : 'Auto-Play'}</span>
@@ -1901,28 +1916,37 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       setAutoPlay(false);
                       setDemoStep(0);
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink-muted)] sm:min-h-[38px]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink-muted)]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Reset</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1">
-                  {(['slow', 'normal', 'fast'] as const).map((sp) => (
-                    <button
-                      key={sp}
-                      type="button"
-                      onClick={() => setSpeed(sp)}
-                      className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold capitalize transition ${
-                        speed === sp
-                          ? 'bg-slate-800 text-white'
-                          : 'border border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
-                      }`}
-                    >
-                      {sp}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    {(['slow', 'normal', 'fast'] as const).map((sp) => (
+                      <button
+                        key={sp}
+                        type="button"
+                        aria-pressed={speed === sp}
+                        onClick={() => setSpeed(sp)}
+                        className={`min-h-[44px] rounded-lg px-2.5 text-xs font-bold capitalize transition ${
+                          speed === sp
+                            ? 'bg-slate-800 text-white'
+                            : 'border border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {sp}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
+                    Step {Math.min(demoStep + 1, demoSteps.length)} / {demoSteps.length}
+                  </span>
+                  <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                    Keys: ← →
+                  </span>
                 </div>
               </div>
             </div>
@@ -1941,7 +1965,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                 <button
                   type="button"
                   onClick={handleNextGuidedProblem}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-extrabold text-amber-950 hover:bg-amber-100"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-extrabold text-amber-950 hover:bg-amber-100"
                 >
                   <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>New Problem</span>
@@ -2065,11 +2089,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-2.5 rounded-xl border px-3 py-2 text-xs font-bold ${
+                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
                     guidedStep1Feedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  {guidedStep1Feedback.message}
+                  <span>{guidedStep1Feedback.message}</span>
+                  <SpeakButton text={guidedStep1Feedback.message} />
                 </div>
               )}
             </div>
@@ -2151,11 +2176,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                    className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                       guidedFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
-                    {guidedFeedback.message}
+                    <span>{guidedFeedback.message}</span>
+                    <SpeakButton text={guidedFeedback.message} />
                   </div>
                 )}
               </div>
@@ -2195,7 +2221,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                       setSprintFilter(f.id);
                       nextSprintProblem(f.id);
                     }}
-                    className={`min-h-[38px] rounded-xl border px-3 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-extrabold transition ${
                       sprintFilter === f.id
                         ? 'border-amber-700 bg-amber-700 text-white'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-amber-50'
@@ -2389,11 +2415,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >
-                  {sprintFeedback.message}
+                  <span>{sprintFeedback.message}</span>
+                  <SpeakButton text={sprintFeedback.message} />
                 </div>
               )}
             </div>
