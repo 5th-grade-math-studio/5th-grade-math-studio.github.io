@@ -6,7 +6,9 @@ import { ClassroomProvider } from '../context/ClassroomContext.tsx';
 import { CURRICULUM_BY_GRADE, getRouteMeta, type GradeId } from '../data/curriculum.ts';
 import {
   getExitTicketTopicForWarmUp,
+  getWarmUpBatchPrompt,
   getWarmUpPrompt,
+  type WarmUpGrade,
   type WarmUpRoutine,
   type WarmUpUnitNumber,
 } from '../math/warmUp.ts';
@@ -379,5 +381,202 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
       expect(xVal).toBeGreaterThanOrEqual(12);
       expect(xVal).toBeLessThanOrEqual(308);
     }
+  });
+});
+
+describe('WarmUpPage offline question batch UI, reveal gating, and route-sync invariants', () => {
+  afterEach(() => {
+    vi.doUnmock('react');
+    vi.doUnmock('../context/ClassroomContext.tsx');
+    vi.resetModules();
+  });
+
+  it('renders New Question Batch on curated mode and renders Fresh Batch + Curated Set across all 84 (grade × unit × routine) combinations with b=<seed>', () => {
+    const curatedHtml = decodeHtml(renderWarmUp({ grade: '5', unit: '1', routine: 'mental-math' }));
+    expect(curatedHtml).toContain('New Question Batch');
+    expect(curatedHtml).not.toContain('Fresh Batch');
+    expect(curatedHtml).not.toContain('Curated Set');
+
+    const seed = 314159;
+    const grades: readonly WarmUpGrade[] = [3, 4, 5];
+    const units: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
+    const routines: readonly WarmUpRoutine[] = ['mental-math', 'find-error', 'notice-wonder', 'wodb'];
+    let renderedCount = 0;
+
+    for (const grade of grades) {
+      for (const unit of units) {
+        for (const routine of routines) {
+          renderedCount += 1;
+          const prompt = getWarmUpBatchPrompt(grade, unit, routine, 0, seed);
+          const html = renderWarmUp({
+            grade: String(grade),
+            unit: String(unit),
+            routine,
+            v: '0',
+            b: String(seed),
+          });
+          const decoded = decodeHtml(html);
+
+          expect(decoded).toContain('Fresh Batch');
+          expect(decoded).toContain('New Question Batch');
+          expect(decoded).toContain('Curated Set');
+          expect(decoded).toContain(`Grade ${grade} · Unit ${unit}`);
+          expect(decoded).toContain(prompt.headline);
+          expect(decoded).toContain(prompt.stimulus);
+
+          // Anti-spoiler check while revealed === false
+          expect(decoded).toContain('Answer Hidden — Think & Discuss First');
+          expect(decoded).not.toContain('Answer & Strategies Revealed');
+          expect(prompt.headline).not.toContain(prompt.revealAnswer);
+          expect(prompt.stimulus).not.toContain(prompt.revealAnswer);
+          if (!/^\d{1,2}$/.test(prompt.revealAnswer)) {
+            expect(decoded).not.toContain(prompt.revealAnswer);
+          }
+          for (const strategy of prompt.revealStrategies) {
+            expect(decoded).not.toContain(strategy);
+          }
+          if (prompt.wodbItems) {
+            for (const item of prompt.wodbItems) {
+              expect(decoded).toContain(item.display);
+              expect(decoded).not.toContain(item.whyUnique);
+            }
+          }
+
+          // Strict CSP, AI-free, WCAG accessible amber
+          expect(html).not.toMatch(/\sstyle\s*=/i);
+          expect(html).not.toMatch(FORBIDDEN_AI_WORDS);
+          expect(html).not.toMatch(/\bbg-amber-600\b/);
+          expect(html).not.toMatch(/\b(?:bg|border|text|ring|accent)-orange-/);
+          if (grade === 3) {
+            expect(html).toContain('bg-amber-700');
+          }
+        }
+      }
+    }
+
+    expect(renderedCount).toBe(84);
+  });
+
+  it('gates generated batch revealAnswer, strategies, WODB whyUnique, and Read Aloud speech behind revealed === true', async () => {
+    const seed = 678901;
+    const wodbPrompt = getWarmUpBatchPrompt(4, 5, 'wodb', 1, seed);
+
+    // 1. Speech helper gating on generated prompt
+    const hiddenSpeech = buildWarmUpSpeechText(wodbPrompt, false);
+    expect(hiddenSpeech).toContain(wodbPrompt.headline);
+    expect(hiddenSpeech).toContain(wodbPrompt.stimulus);
+    expect(hiddenSpeech).not.toContain(wodbPrompt.revealAnswer);
+    for (const item of wodbPrompt.wodbItems!) {
+      expect(hiddenSpeech).toContain(`Option ${item.label}: ${item.display}`);
+      expect(hiddenSpeech).not.toContain(item.whyUnique);
+    }
+
+    const revealedSpeech = buildWarmUpSpeechText(wodbPrompt, true);
+    expect(revealedSpeech).toContain(`Answer: ${wodbPrompt.revealAnswer}`);
+    for (const item of wodbPrompt.wodbItems!) {
+      expect(revealedSpeech).toContain(`Why ${item.label} is unique: ${item.whyUnique}`);
+    }
+
+    // 2. Hidden SSR render
+    const hiddenHtml = decodeHtml(
+      renderWarmUp({ grade: '4', unit: '5', routine: 'wodb', v: '1', b: String(seed) })
+    );
+    expect(hiddenHtml).toContain(wodbPrompt.headline);
+    expect(hiddenHtml).not.toContain(wodbPrompt.revealAnswer);
+    for (const item of wodbPrompt.wodbItems!) {
+      expect(hiddenHtml).not.toContain(item.whyUnique);
+    }
+
+    // 3. Revealed SSR render (confirming revealed remains the sole boolean useState)
+    vi.resetModules();
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: <T,>(initialState: T | (() => T)) => {
+          const resolved =
+            typeof initialState === 'function' ? (initialState as () => T)() : initialState;
+          if (typeof resolved === 'boolean') {
+            return [true as unknown as T, vi.fn()];
+          }
+          return [resolved, vi.fn()];
+        },
+      };
+    });
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({
+        playSound: vi.fn(),
+        setActiveSpeechText: vi.fn(),
+        speakNow: vi.fn(),
+      }),
+    }));
+
+    const { WarmUpPage: IsolatedWarmUpPage } = await import('./WarmUpPage.tsx');
+    const revealedHtml = renderToStaticMarkup(
+      createElement(IsolatedWarmUpPage, {
+        params: { grade: '4', unit: '5', routine: 'wodb', v: '1', b: String(seed) },
+        updateParams: vi.fn(),
+        onNavigate: vi.fn(),
+      })
+    );
+    const decodedRevealed = decodeHtml(revealedHtml);
+    expect(decodedRevealed).toContain('Fresh Batch');
+    expect(decodedRevealed).toContain('Answer & Strategies Revealed');
+    expect(decodedRevealed).toContain(wodbPrompt.revealAnswer);
+    for (const item of wodbPrompt.wodbItems!) {
+      expect(decodedRevealed).toContain(item.whyUnique);
+    }
+    expect(revealedHtml).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('preserves revealed as the sole boolean useState and syncs b=<seed> cleanly across handlers without breaking timer/route contracts', () => {
+    // 1. Only a single useState<boolean>(...) in WarmUpPage.tsx
+    const booleanStates = warmUpPageSource.match(/useState<boolean>\s*\(/g) ?? [];
+    expect(booleanStates).toHaveLength(1);
+    expect(warmUpPageSource).toContain('const [revealed, setRevealed] = useState<boolean>(false);');
+
+    // 2. parseWarmUpRouteState & resolveWarmUpRouteSync preserve exact return structure
+    expect(parseWarmUpRouteState({ grade: '4', unit: '3', routine: 'find-error', v: '1', t: '3', b: '555123' })).toEqual({
+      grade: 4,
+      unitNumber: 3,
+      routine: 'find-error',
+      variationIndex: 1,
+      durationMinutes: 3,
+      syncKey: '4|3|find-error|1|3',
+    });
+
+    // 3. Handler wiring: Next Prompt & Duration preserve batchSeed; Grade/Unit/Routine/Curated Set reset to 0; Generate preserves timer
+    expect(warmUpPageSource).toMatch(
+      /const handleNextPrompt = \(\) => \{[\s\S]*?syncHashParams\(grade, unitNumber, routine, nextVar, timerState\.durationMinutes, batchSeed\);[\s\S]*?\};/
+    );
+    expect(warmUpPageSource).toMatch(
+      /const handleSelectDuration = \(nextDuration: WarmUpDurationMinutes\) => \{[\s\S]*?syncHashParams\(grade, unitNumber, routine, variationIndex, nextDuration, batchSeed\);[\s\S]*?\};/
+    );
+    expect(warmUpPageSource).toMatch(
+      /const handleSelectGrade = \(nextGrade: WarmUpGrade\) => \{[\s\S]*?setBatchSeed\(0\);[\s\S]*?syncHashParams\(nextGrade, unitNumber, routine, 0, timerState\.durationMinutes, 0\);[\s\S]*?\};/
+    );
+    expect(warmUpPageSource).toMatch(
+      /const handleSelectUnit = \(nextUnit: WarmUpUnitNumber\) => \{[\s\S]*?setBatchSeed\(0\);[\s\S]*?syncHashParams\(grade, nextUnit, routine, 0, timerState\.durationMinutes, 0\);[\s\S]*?\};/
+    );
+    expect(warmUpPageSource).toMatch(
+      /const handleSelectRoutine = \(nextRoutine: WarmUpRoutine\) => \{[\s\S]*?setBatchSeed\(0\);[\s\S]*?syncHashParams\(grade, unitNumber, nextRoutine, 0, timerState\.durationMinutes, 0\);[\s\S]*?\};/
+    );
+
+    const genMatch = warmUpPageSource.match(/const handleGenerateNewBatch = \(\) => \{[\s\S]*?\};/);
+    expect(genMatch).not.toBeNull();
+    expect(genMatch![0]).toContain('pickNextWarmUpSeed(grade, unitNumber, routine, batchSeed, prompts)');
+    expect(genMatch![0]).toContain('syncHashParams(grade, unitNumber, routine, 0, timerState.durationMinutes, nextSeed)');
+    expect(genMatch![0]).not.toContain('setTimerState');
+    expect(genMatch![0]).not.toContain('resetWarmUpTimer');
+
+    const curatedMatch = warmUpPageSource.match(/const handleUseCuratedSet = \(\) => \{[\s\S]*?\};/);
+    expect(curatedMatch).not.toBeNull();
+    expect(curatedMatch![0]).toContain('setBatchSeed(0)');
+    expect(curatedMatch![0]).toContain('syncHashParams(grade, unitNumber, routine, 0, timerState.durationMinutes, 0)');
+    expect(curatedMatch![0]).not.toContain('setTimerState');
+
+    // 4. External params.b route-sync effect listens to params.b
+    expect(warmUpPageSource).toContain('}, [params.grade, params.unit, params.routine, params.v, params.t, params.b]);');
+    expect(warmUpPageSource).toContain('const incomingBatchSeed = parseWarmUpBatchSeed(params.b);');
   });
 });

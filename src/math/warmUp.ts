@@ -3690,3 +3690,14 @@ export function getWarmUpPrompt(
     list.length > 0 ? ((Math.floor(variationIndex) % list.length) + list.length) % list.length : 0;
   return list[safeIdx];
 }
+
+export {
+  WARM_UP_BATCH_SIZE,
+  generateWarmUpBatch,
+  getWarmUpBatchPrompt,
+  getWarmUpBatchPrompts,
+  parseWarmUpBatchSeed,
+  pickNextWarmUpSeed,
+  randomWarmUpSeed,
+  type GenerateWarmUpBatchOptions,
+} from './warmUpGenerator.ts';

@@ -12,6 +12,7 @@ import {
   Puzzle,
   RefreshCw,
   RotateCcw,
+  Shuffle,
   Timer,
   Zap,
 } from 'lucide-react';
@@ -26,13 +27,16 @@ import {
   createWarmUpTimerState,
   formatWarmUpTimer,
   getExitTicketTopicForWarmUp,
-  getWarmUpPrompt,
+  getWarmUpBatchPrompt,
+  getWarmUpBatchPrompts,
   getWarmUpPrompts,
+  parseWarmUpBatchSeed,
   parseWarmUpDuration,
   parseWarmUpGrade,
   parseWarmUpRoutine,
   parseWarmUpUnit,
   parseWarmUpVariation,
+  pickNextWarmUpSeed,
   resetWarmUpTimer,
   startOrPauseWarmUpTimer,
   tickWarmUpTimer,
@@ -149,37 +153,72 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
   const { playSound, setActiveSpeechText } = useClassroom();
 
   const initialRoute = parseWarmUpRouteState(params);
+  const initialBatchSeed = parseWarmUpBatchSeed(params.b);
+  const initialBatchCount = getWarmUpBatchPrompts(
+    initialRoute.grade,
+    initialRoute.unitNumber,
+    initialRoute.routine,
+    initialBatchSeed
+  ).length;
+  const initialVariationIndex = parseWarmUpVariation(params.v, initialBatchCount);
   const [grade, setGrade] = useState<WarmUpGrade>(() => initialRoute.grade);
   const [unitNumber, setUnitNumber] = useState<WarmUpUnitNumber>(() => initialRoute.unitNumber);
   const [routine, setRoutine] = useState<WarmUpRoutine>(() => initialRoute.routine);
-  const [variationIndex, setVariationIndex] = useState<number>(() => initialRoute.variationIndex);
+  const [variationIndex, setVariationIndex] = useState<number>(() => initialVariationIndex);
+  const [batchSeed, setBatchSeed] = useState<number>(() => initialBatchSeed);
   const [revealed, setRevealed] = useState<boolean>(false);
   const [timerState, setTimerState] = useState<WarmUpTimerState>(() =>
     createWarmUpTimerState(initialRoute.durationMinutes)
   );
 
   const lastAppliedSyncKeyRef = useRef<string>(initialRoute.syncKey);
+  const lastAppliedBatchSeedRef = useRef<number>(initialBatchSeed);
 
   useEffect(() => {
-    const syncResult = resolveWarmUpRouteSync(
-      {
-        grade: params.grade,
-        unit: params.unit,
-        routine: params.routine,
-        v: params.v,
-        t: params.t,
-      },
-      lastAppliedSyncKeyRef.current
-    );
-    if (!syncResult.shouldSync) return;
-    lastAppliedSyncKeyRef.current = syncResult.nextSyncKey;
-    setGrade(syncResult.grade);
-    setUnitNumber(syncResult.unitNumber);
-    setRoutine(syncResult.routine);
-    setVariationIndex(syncResult.variationIndex);
+    const routeParams = {
+      grade: params.grade,
+      unit: params.unit,
+      routine: params.routine,
+      v: params.v,
+      t: params.t,
+    };
+    const syncResult = resolveWarmUpRouteSync(routeParams, lastAppliedSyncKeyRef.current);
+    const incomingBatchSeed = parseWarmUpBatchSeed(params.b);
+    const batchChanged = incomingBatchSeed !== lastAppliedBatchSeedRef.current;
+
+    if (!syncResult.shouldSync && !batchChanged) return;
+
+    if (syncResult.shouldSync) {
+      const batchPromptCount = getWarmUpBatchPrompts(
+        syncResult.grade,
+        syncResult.unitNumber,
+        syncResult.routine,
+        incomingBatchSeed
+      ).length;
+      lastAppliedSyncKeyRef.current = syncResult.nextSyncKey;
+      lastAppliedBatchSeedRef.current = incomingBatchSeed;
+      setGrade(syncResult.grade);
+      setUnitNumber(syncResult.unitNumber);
+      setRoutine(syncResult.routine);
+      setBatchSeed(incomingBatchSeed);
+      setVariationIndex(parseWarmUpVariation(params.v, batchPromptCount));
+      setRevealed(false);
+      setTimerState(createWarmUpTimerState(syncResult.durationMinutes));
+      return;
+    }
+
+    const incomingRoute = parseWarmUpRouteState(routeParams);
+    const batchPromptCount = getWarmUpBatchPrompts(
+      incomingRoute.grade,
+      incomingRoute.unitNumber,
+      incomingRoute.routine,
+      incomingBatchSeed
+    ).length;
+    lastAppliedBatchSeedRef.current = incomingBatchSeed;
+    setBatchSeed(incomingBatchSeed);
+    setVariationIndex(parseWarmUpVariation(params.v, batchPromptCount));
     setRevealed(false);
-    setTimerState(createWarmUpTimerState(syncResult.durationMinutes));
-  }, [params.grade, params.unit, params.routine, params.v, params.t]);
+  }, [params.grade, params.unit, params.routine, params.v, params.t, params.b]);
 
   // Silent visual countdown — strictly zero Web Audio / playSound calls on tick or completion
   useEffect(() => {
@@ -197,12 +236,12 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
   );
 
   const prompts = useMemo(
-    () => getWarmUpPrompts(grade, unitNumber, routine),
-    [grade, unitNumber, routine]
+    () => getWarmUpBatchPrompts(grade, unitNumber, routine, batchSeed),
+    [grade, unitNumber, routine, batchSeed]
   );
   const activePrompt = useMemo(
-    () => getWarmUpPrompt(grade, unitNumber, routine, variationIndex),
-    [grade, unitNumber, routine, variationIndex]
+    () => getWarmUpBatchPrompt(grade, unitNumber, routine, variationIndex, batchSeed),
+    [grade, unitNumber, routine, variationIndex, batchSeed]
   );
 
   const speechText = useMemo(
@@ -227,7 +266,8 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
       nextUnit: WarmUpUnitNumber,
       nextRoutine: WarmUpRoutine,
       nextVariation: number,
-      nextDuration: WarmUpDurationMinutes
+      nextDuration: WarmUpDurationMinutes,
+      nextBatchSeed: number
     ) => {
       lastAppliedSyncKeyRef.current = buildWarmUpSyncKey(
         nextGrade,
@@ -236,12 +276,14 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
         nextVariation,
         nextDuration
       );
+      lastAppliedBatchSeedRef.current = nextBatchSeed;
       updateParams({
         grade: String(nextGrade),
         unit: String(nextUnit),
         routine: nextRoutine,
         v: String(nextVariation),
         t: String(nextDuration),
+        b: nextBatchSeed > 0 ? String(nextBatchSeed) : undefined,
       });
     },
     [updateParams]
@@ -251,24 +293,27 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
     playSound('click');
     setGrade(nextGrade);
     setVariationIndex(0);
+    setBatchSeed(0);
     setRevealed(false);
-    syncHashParams(nextGrade, unitNumber, routine, 0, timerState.durationMinutes);
+    syncHashParams(nextGrade, unitNumber, routine, 0, timerState.durationMinutes, 0);
   };
 
   const handleSelectUnit = (nextUnit: WarmUpUnitNumber) => {
     playSound('click');
     setUnitNumber(nextUnit);
     setVariationIndex(0);
+    setBatchSeed(0);
     setRevealed(false);
-    syncHashParams(grade, nextUnit, routine, 0, timerState.durationMinutes);
+    syncHashParams(grade, nextUnit, routine, 0, timerState.durationMinutes, 0);
   };
 
   const handleSelectRoutine = (nextRoutine: WarmUpRoutine) => {
     playSound('click');
     setRoutine(nextRoutine);
     setVariationIndex(0);
+    setBatchSeed(0);
     setRevealed(false);
-    syncHashParams(grade, unitNumber, nextRoutine, 0, timerState.durationMinutes);
+    syncHashParams(grade, unitNumber, nextRoutine, 0, timerState.durationMinutes, 0);
   };
 
   const handleNextPrompt = () => {
@@ -276,20 +321,37 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
     const nextVar = prompts.length > 0 ? (variationIndex + 1) % prompts.length : 0;
     setVariationIndex(nextVar);
     setRevealed(false);
-    syncHashParams(grade, unitNumber, routine, nextVar, timerState.durationMinutes);
+    syncHashParams(grade, unitNumber, routine, nextVar, timerState.durationMinutes, batchSeed);
   };
 
   const handleSelectDuration = (nextDuration: WarmUpDurationMinutes) => {
     setTimerState((prev) => resetWarmUpTimer(prev, nextDuration));
-    syncHashParams(grade, unitNumber, routine, variationIndex, nextDuration);
+    syncHashParams(grade, unitNumber, routine, variationIndex, nextDuration, batchSeed);
+  };
+
+  const handleGenerateNewBatch = () => {
+    playSound('click');
+    const nextSeed = pickNextWarmUpSeed(grade, unitNumber, routine, batchSeed, prompts);
+    setBatchSeed(nextSeed);
+    setVariationIndex(0);
+    setRevealed(false);
+    syncHashParams(grade, unitNumber, routine, 0, timerState.durationMinutes, nextSeed);
+  };
+
+  const handleUseCuratedSet = () => {
+    playSound('click');
+    setBatchSeed(0);
+    setVariationIndex(0);
+    setRevealed(false);
+    syncHashParams(grade, unitNumber, routine, 0, timerState.durationMinutes, 0);
   };
 
   const gradeActiveTabCls =
     grade === 3
-      ? 'bg-amber-700 text-white shadow-xs'
+      ? 'bg-amber-700 hover:bg-amber-800 text-white shadow-xs'
       : grade === 4
-        ? 'bg-indigo-600 text-white shadow-xs'
-        : 'bg-teal-700 text-white shadow-xs';
+        ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+        : 'bg-teal-700 hover:bg-teal-800 text-white shadow-xs';
 
   const activeRoutineMeta =
     WARM_UP_ROUTINES.find((r) => r.id === routine) ?? WARM_UP_ROUTINES[0];
@@ -543,6 +605,11 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
               <span className="text-xs font-bold text-[var(--ink-soft)] tabular-nums">
                 Prompt {variationIndex + 1} of {prompts.length}
               </span>
+              {batchSeed > 0 && (
+                <span className="role-indigo rounded-full border px-2.5 py-0.5 text-[11px] font-black">
+                  Fresh Batch
+                </span>
+              )}
             </div>
             <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink)] sm:text-3xl">
               {activePrompt.headline}
@@ -562,6 +629,26 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
               <RefreshCw className="h-4 w-4 text-teal-700" aria-hidden="true" />
               <span>Next Prompt</span>
             </button>
+            <button
+              type="button"
+              onClick={handleGenerateNewBatch}
+              aria-label={`Generate a new batch of Grade ${grade} Unit ${unitNumber} ${activeRoutineMeta.label} questions`}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${gradeActiveTabCls}`}
+            >
+              <Shuffle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>New Question Batch</span>
+            </button>
+            {batchSeed > 0 && (
+              <button
+                type="button"
+                onClick={handleUseCuratedSet}
+                aria-label="Return to built-in curated prompts"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] transition hover:bg-white"
+              >
+                <RotateCcw className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+                <span>Curated Set</span>
+              </button>
+            )}
           </div>
         </div>
 

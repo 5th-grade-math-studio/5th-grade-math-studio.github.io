@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
 import {
+  WARM_UP_BATCH_SIZE,
   WARM_UP_DURATIONS,
   WARM_UP_ROUTINES,
   computeTimerBarWidth,
   createWarmUpTimerState,
   formatWarmUpTimer,
   getExitTicketTopicForWarmUp,
+  getWarmUpBatchPrompt,
+  getWarmUpBatchPrompts,
   getWarmUpPrompt,
   getWarmUpPrompts,
+  parseWarmUpBatchSeed,
   parseWarmUpDuration,
   parseWarmUpGrade,
   parseWarmUpRoutine,
   parseWarmUpUnit,
   parseWarmUpVariation,
+  pickNextWarmUpSeed,
+  randomWarmUpSeed,
   resetWarmUpTimer,
   startOrPauseWarmUpTimer,
   tickWarmUpTimer,
@@ -412,5 +418,65 @@ describe('warmUp pure silent visual timer helpers', () => {
     expect(computeTimerBarWidth(200, 120)).toBe(360);
     expect(computeTimerBarWidth(30, 60, 200)).toBe(100);
     expect(computeTimerBarWidth(10, 0)).toBe(0);
+  });
+});
+
+describe('warmUp batch API re-exports and 84-combo integration', () => {
+  it('returns curated prompts for batchSeed <= 0 and deterministic generated prompts for batchSeed > 0 across all 84 combinations', () => {
+    expect(WARM_UP_BATCH_SIZE).toBe(2);
+    expect(parseWarmUpBatchSeed(undefined)).toBe(0);
+    expect(parseWarmUpBatchSeed('0')).toBe(0);
+    expect(parseWarmUpBatchSeed('246810')).toBe(246810);
+
+    const randSeed = randomWarmUpSeed();
+    expect(randSeed).toBeGreaterThanOrEqual(100_000);
+    expect(randSeed).toBeLessThanOrEqual(999_999);
+
+    const fixedSeed = 246810;
+    let comboCount = 0;
+
+    for (const grade of GRADES) {
+      for (const unitNumber of UNITS) {
+        for (const routine of ROUTINES) {
+          comboCount += 1;
+          const curated = getWarmUpPrompts(grade, unitNumber, routine);
+
+          // batchSeed = 0 and negative batchSeed fall back to curated prompts
+          expect(getWarmUpBatchPrompts(grade, unitNumber, routine, 0)).toEqual(curated);
+          expect(getWarmUpBatchPrompts(grade, unitNumber, routine, -7)).toEqual(curated);
+          expect(getWarmUpBatchPrompt(grade, unitNumber, routine, 0, 0)).toEqual(
+            getWarmUpPrompt(grade, unitNumber, routine, 0)
+          );
+          expect(getWarmUpBatchPrompt(grade, unitNumber, routine, 1, 0)).toEqual(
+            getWarmUpPrompt(grade, unitNumber, routine, 1)
+          );
+
+          // batchSeed > 0 returns deterministic generated prompts
+          const generated = getWarmUpBatchPrompts(grade, unitNumber, routine, fixedSeed);
+          expect(generated).toHaveLength(WARM_UP_BATCH_SIZE);
+          expect(getWarmUpBatchPrompts(grade, unitNumber, routine, fixedSeed)).toEqual(generated);
+          expect(generated[0].id).toBe(`g${grade}-u${unitNumber}-${routine}-b${fixedSeed}-0`);
+          expect(generated[1].id).toBe(`g${grade}-u${unitNumber}-${routine}-b${fixedSeed}-1`);
+
+          // Wrap-around indexing on getWarmUpBatchPrompt
+          expect(getWarmUpBatchPrompt(grade, unitNumber, routine, 0, fixedSeed)).toEqual(generated[0]);
+          expect(getWarmUpBatchPrompt(grade, unitNumber, routine, 1, fixedSeed)).toEqual(generated[1]);
+          expect(getWarmUpBatchPrompt(grade, unitNumber, routine, generated.length, fixedSeed)).toEqual(
+            generated[0]
+          );
+          expect(getWarmUpBatchPrompt(grade, unitNumber, routine, -1, fixedSeed)).toEqual(
+            generated[generated.length - 1]
+          );
+
+          // pickNextWarmUpSeed yields a valid fresh seed distinct from fixedSeed
+          const nextSeed = pickNextWarmUpSeed(grade, unitNumber, routine, fixedSeed, generated);
+          expect(nextSeed).toBeGreaterThanOrEqual(100_000);
+          expect(nextSeed).toBeLessThanOrEqual(999_999);
+          expect(nextSeed).not.toBe(fixedSeed);
+        }
+      }
+    }
+
+    expect(comboCount).toBe(84);
   });
 });
