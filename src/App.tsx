@@ -26,6 +26,9 @@ const GradeHubPage = retryableLazy(() =>
 const ExitTicketPage = retryableLazy(() =>
   import('./pages/ExitTicketPage.tsx').then((m) => ({ default: m.ExitTicketPage }))
 );
+const ReviewPacketPage = retryableLazy(() =>
+  import('./pages/ReviewPacketPage.tsx').then((m) => ({ default: m.ReviewPacketPage }))
+);
 const WarmUpPage = retryableLazy(() =>
   import('./pages/WarmUpPage.tsx').then((m) => ({ default: m.WarmUpPage }))
 );
@@ -216,7 +219,7 @@ function MathStudioShell() {
     meta.backPath === '/' ? 'Back to All Grades' : meta.grade ? `Back to Grade ${meta.grade} Hub` : 'Back';
 
   if (
-    (path === '/exit-ticket' || path === '/word-problems' || path === '/warm-up') &&
+    (path === '/exit-ticket' || path === '/review-packet' || path === '/word-problems' || path === '/warm-up') &&
     (params.grade === '3' || params.grade === '4' || params.grade === '5')
   ) {
     backPath = `/grade-${params.grade}`;
@@ -326,6 +329,8 @@ function MathStudioShell() {
           <WarmUpPage params={params} updateParams={updateParams} onNavigate={navigate} />
         ) : path === '/exit-ticket' ? (
           <ExitTicketPage params={params} updateParams={updateParams} />
+        ) : path === '/review-packet' ? (
+          <ReviewPacketPage params={params} updateParams={updateParams} />
         ) : path === '/word-problems' ? (
           <WordProblemStudioPage params={params} updateParams={updateParams} />
         ) : path === '/unit-7/coordinate-plane' ? (

@@ -661,6 +661,8 @@ export const CURRICULUM_BY_GRADE: Record<GradeId, GradeCurriculum> = {
   5: GRADE_LIST[2],
 };
 
+export const REVIEW_PACKET_PATH = '/review-packet';
+
 export interface RouteMeta {
   title: string;
   subtitle: string;
@@ -709,6 +711,14 @@ export function getRouteMeta(path: string): RouteMeta {
     return {
       title: 'Exit Ticket Check',
       subtitle: 'Stateless 3–5 Problem Quick Check',
+      showBack: true,
+      backPath: '/',
+    };
+  }
+  if (path === REVIEW_PACKET_PATH) {
+    return {
+      title: 'Spiral Review Packet',
+      subtitle: 'Multi-Unit Practice Sheet & Teacher Answer Key',
       showBack: true,
       backPath: '/',
     };

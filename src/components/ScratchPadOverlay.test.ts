@@ -207,9 +207,10 @@ describe('ScratchPadOverlay SSR & Classroom integration', () => {
     expect(openHeader).toContain('bg-teal-600 ring-2 ring-white');
     expect(openHeader).not.toMatch(/\sstyle\s*=/i);
 
-    // Mobile tray includes col-span-2 44px Scratch Pad button
-    expect(appHeaderSource).toContain('col-span-2 inline-flex min-h-[44px]');
+    // Mobile tray includes 44px Scratch Pad button and balanced grid-cols-2 layout
+    expect(appHeaderSource).toContain('inline-flex min-h-[44px]');
     expect(appHeaderSource).toContain('toggleScratchPad()');
+    expect(appHeaderSource).toContain('qrSpansTwoCols');
 
     // App.tsx mounts AppHeader above all routes (Exit Tickets, Student Links, Word Problems, Grade 3-5 Studios)
     // and mounts ScratchPadOverlay in a silent StudioErrorBoundary with shell dock padding

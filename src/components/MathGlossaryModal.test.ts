@@ -214,19 +214,27 @@ describe('MathGlossaryModal and shared glossary navigation', () => {
 
     const navsNormal = collectElements(treeNormal, 'nav');
     expect(navsNormal).toHaveLength(2);
+    const desktopButtonsNormal = collectElements(navsNormal[0], 'button');
+    expect(desktopButtonsNormal.some((b) => getTextContent(b).includes('QR Code'))).toBe(true);
+
     const mobileTrayNormal = navsNormal[1];
     const mobileButtonsNormal = collectElements(mobileTrayNormal, 'button');
-    expect(mobileButtonsNormal).toHaveLength(6);
+    expect(mobileButtonsNormal).toHaveLength(7);
     const mobileGlossaryNormal = mobileButtonsNormal.find((b) => getTextContent(b).includes('Glossary'));
     expect(mobileGlossaryNormal).toBeDefined();
     expect(mobileGlossaryNormal!.props.className).not.toContain('col-span-2');
     expect(mobileGlossaryNormal!.props.className).toContain('min-h-[44px]');
 
+    const mobileQrNormal = mobileButtonsNormal.find((b) => getTextContent(b).includes('QR Code'));
+    expect(mobileQrNormal).toBeDefined();
+    expect(mobileQrNormal!.props.className).toContain('col-span-2');
+    expect(mobileQrNormal!.props.className).toContain('min-h-[44px]');
+
     mobileGlossaryNormal!.props.onClick!({});
     expect(setMobileToolsOpen).toHaveBeenCalledWith(false);
     expect(onOpenGlossary).toHaveBeenCalledTimes(1);
 
-    // When scratchPadPolicy === 'off', Glossary spans 2 columns cleanly to avoid an orphan half-row
+    // When scratchPadPolicy === 'off', Glossary + QR Code form a balanced 6-button (3x2) tray without col-span-2
     vi.resetModules();
     useStateCall = 0;
     vi.doMock('react', async () => {
@@ -261,9 +269,12 @@ describe('MathGlossaryModal and shared glossary navigation', () => {
     });
     const mobileTrayOff = collectElements(treeOff, 'nav')[1];
     const mobileButtonsOff = collectElements(mobileTrayOff, 'button');
-    expect(mobileButtonsOff).toHaveLength(5);
+    expect(mobileButtonsOff).toHaveLength(6);
     const mobileGlossaryOff = mobileButtonsOff.find((b) => getTextContent(b).includes('Glossary'));
-    expect(mobileGlossaryOff!.props.className).toContain('col-span-2');
+    expect(mobileGlossaryOff!.props.className).not.toContain('col-span-2');
+    const mobileQrOff = mobileButtonsOff.find((b) => getTextContent(b).includes('QR Code'));
+    expect(mobileQrOff).toBeDefined();
+    expect(mobileQrOff!.props.className).not.toContain('col-span-2');
   });
 
   it('renders dedicated Glossary sections/buttons in LaunchPage and GradeHubPage', () => {

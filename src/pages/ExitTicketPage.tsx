@@ -12,10 +12,12 @@ import {
   Link2,
   Play,
   Printer,
+  QrCode,
   RotateCcw,
   Shuffle,
   Sparkles,
 } from 'lucide-react';
+import { QrShareModal } from '../components/QrShareModal.tsx';
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { useClassroom, type KeypadKey } from '../context/ClassroomContext.tsx';
 import {
@@ -285,6 +287,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   const [studentLinkLocked, setStudentLinkLocked] = useState<boolean>(() => initialRouteState.isStudentLink);
   const [showKey, setShowKey] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
@@ -316,6 +319,19 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     allComplete,
     cloudEnabled,
   });
+
+  const studentShareUrl = buildStudentExitTicketUrl(
+    typeof window !== 'undefined' ? window.location.href : '/',
+    grade,
+    topic,
+    count,
+    seed,
+    padSetting
+  );
+  const qrTitle = `Grade ${grade} Exit Ticket`;
+  const qrSubtitle = `Grade ${grade} Exit Ticket · ${topicMeta.shortLabel} · Set #${seed} · ${
+    padSetting === 'off' ? 'Scratch Pad Off' : 'Focus Mode'
+  }`;
 
   const firstTryScore = useMemo(() => {
     let score = 0;
@@ -382,6 +398,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     setShowKey(false);
     setPrinting(false);
     setCopiedLink(false);
+    setQrOpen(false);
     resetRunner();
   }, [params.grade, params.u, params.n, params.s, params.go, params.pad, resetRunner]);
 
@@ -622,6 +639,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 playSound('click');
                 setStudentMode(true);
                 setShowKey(false);
+                setQrOpen(false);
                 resetRunner();
                 syncUrl(topic, count, seed, true);
               }}
@@ -871,9 +889,22 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
             <button
               type="button"
               onClick={() => {
+                playSound('click');
+                setQrOpen(true);
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-indigo-600 bg-indigo-50 px-4 text-sm font-extrabold text-indigo-950 transition hover:bg-indigo-100 sm:w-auto"
+            >
+              <QrCode className="h-4 w-4" />
+              Show QR Code
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 playSound('step');
                 setStudentMode(true);
                 setShowKey(false);
+                setQrOpen(false);
                 resetRunner();
                 syncUrl(topic, count, seed, true);
               }}
@@ -1178,6 +1209,16 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
             </div>
           )}
         </section>
+      )}
+
+      {uiFlags.showTeacherBuilder && (
+        <QrShareModal
+          open={qrOpen}
+          url={studentShareUrl}
+          title={qrTitle}
+          subtitle={qrSubtitle}
+          onClose={() => setQrOpen(false)}
+        />
       )}
 
       {printing && uiFlags.allowPrintPortal && typeof document !== 'undefined'

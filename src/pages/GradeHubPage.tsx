@@ -6,6 +6,7 @@ import {
   BookOpenText,
   ClipboardCheck,
   Compass,
+  Layers,
   Presentation,
   Puzzle,
   ShieldCheck,
@@ -155,6 +156,18 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                 <ClipboardCheck className="h-4 w-4 shrink-0" />
                 Exit Ticket Builder
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  onNavigate('/review-packet', { grade: String(grade) });
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 sm:min-h-[40px] sm:py-1.5"
+              >
+                <Layers className="h-4 w-4 shrink-0 text-indigo-700" aria-hidden="true" />
+                Spiral Review Packet
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </button>
               <button
                 type="button"

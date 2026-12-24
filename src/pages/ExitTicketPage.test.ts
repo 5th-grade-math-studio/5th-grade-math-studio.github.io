@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
@@ -65,7 +65,7 @@ describe('ExitTicketPage student link isolation', () => {
     expect(html).toContain(questions[0].prompt);
     expect(html).toContain(`0 / ${FIXED_COUNT} Solved`);
 
-    // Teacher builder, mode toggle, and answer-key surfaces must be completely absent
+    // Teacher builder, mode toggle, QR share, and answer-key surfaces must be completely absent
     const forbiddenControls = [
       'Teacher Builder',
       'Show Answer Key',
@@ -74,6 +74,7 @@ describe('ExitTicketPage student link isolation', () => {
       'Print Exit Ticket',
       'Download PDF',
       'Back to Teacher Builder',
+      'Show QR Code',
       'role-emerald',
     ];
     for (const label of forbiddenControls) {
@@ -112,6 +113,7 @@ describe('ExitTicketPage student link isolation', () => {
       'Student Check',
       'Show Answer Key',
       'Copy Student Link',
+      'Show QR Code',
       'Start Student Check',
       'Print Exit Ticket',
       'Exit Ticket Builder',
@@ -122,7 +124,125 @@ describe('ExitTicketPage student link isolation', () => {
     for (const label of expectedTeacherControls) {
       expect(html).toContain(label);
     }
+    expect(html.indexOf('Copy Student Link')).toBeLessThan(html.indexOf('Show QR Code'));
     expect(html).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('wires Show QR Code in Teacher Builder with locked student URL (&go=1) and Focus Mode / Scratch Pad Off subtitle', async () => {
+    const inspectBuilderQr = async (params: Record<string, string>) => {
+      vi.resetModules();
+      const setQrOpen = vi.fn();
+      let booleanCallIdx = 0;
+
+      vi.doMock('react', async () => {
+        const actual = await vi.importActual<typeof import('react')>('react');
+        return {
+          ...actual,
+          useState: <T,>(initialState: T | (() => T)) => {
+            const resolved =
+              typeof initialState === 'function' ? (initialState as () => T)() : initialState;
+            if (typeof resolved === 'boolean') {
+              booleanCallIdx += 1;
+              // 1: studentMode, 2: studentLinkLocked, 3: showKey, 4: copiedLink, 5: qrOpen
+              if (booleanCallIdx === 5) {
+                return [true as unknown as T, setQrOpen];
+              }
+            }
+            return [resolved, vi.fn()];
+          },
+          useRef: <T,>(initialValue: T) => ({ current: initialValue }),
+          useEffect: vi.fn(),
+          useMemo: <T,>(factory: () => T) => factory(),
+          useCallback: <T,>(fn: T) => fn,
+        };
+      });
+
+      vi.doMock('../context/ClassroomContext.tsx', () => ({
+        useClassroom: () => ({
+          playSound: vi.fn(),
+          registerKeypadHandler: vi.fn(),
+          setActiveSpeechText: vi.fn(),
+          speakNow: vi.fn(),
+          clearScratchPad: vi.fn(),
+          setScratchPadPolicy: vi.fn(),
+        }),
+      }));
+
+      const { QrShareModal: IsolatedQrShareModal } = await import('../components/QrShareModal.tsx');
+      const { ExitTicketPage: IsolatedExitTicketPage } = await import('./ExitTicketPage.tsx');
+      const tree = IsolatedExitTicketPage({
+        params,
+        updateParams: vi.fn(),
+      });
+
+      const findNodes = <T,>(
+        node: ReactNode,
+        match: (el: ReactElement) => boolean,
+        out: T[] = []
+      ): T[] => {
+        if (Array.isArray(node)) {
+          for (const child of node) findNodes(child, match, out);
+          return out;
+        }
+        if (!isValidElement(node)) return out;
+        if (match(node)) out.push(node as unknown as T);
+        const props = node.props as { children?: ReactNode };
+        if (props?.children !== undefined) findNodes(props.children, match, out);
+        return out;
+      };
+
+      const buttons = findNodes<ReactElement<{ onClick?: () => void; children?: ReactNode }>>(
+        tree,
+        (el) => el.type === 'button'
+      );
+      const getText = (n: ReactNode): string => {
+        if (typeof n === 'string' || typeof n === 'number') return String(n);
+        if (Array.isArray(n)) return n.map(getText).join('');
+        if (!isValidElement(n)) return '';
+        const p = n.props as { children?: ReactNode };
+        return p?.children !== undefined ? getText(p.children) : '';
+      };
+
+      const copyIdx = buttons.findIndex((b) => getText(b).includes('Copy Student Link'));
+      const qrIdx = buttons.findIndex((b) => getText(b).includes('Show QR Code'));
+      expect(copyIdx).toBeGreaterThan(-1);
+      expect(qrIdx).toBe(copyIdx + 1);
+
+      buttons[qrIdx].props.onClick!();
+      expect(setQrOpen).toHaveBeenCalledWith(true);
+
+      const modals = findNodes<
+        ReactElement<{ open: boolean; url: string; title: string; subtitle?: string }>
+      >(tree, (el) => el.type === IsolatedQrShareModal);
+      expect(modals).toHaveLength(1);
+      return modals[0].props;
+    };
+
+    const focusModal = await inspectBuilderQr({
+      grade: '5',
+      u: 'unit-4',
+      n: '3',
+      s: '4242',
+    });
+    expect(focusModal.open).toBe(true);
+    expect(focusModal.title).toBe('Grade 5 Exit Ticket');
+    expect(focusModal.url).toContain('#/exit-ticket?grade=5&u=unit-4&n=3&s=4242&go=1');
+    expect(focusModal.url).not.toContain('&pad=off');
+    expect(focusModal.subtitle).toContain('Set #4242');
+    expect(focusModal.subtitle).toContain('Focus Mode');
+
+    const padOffModal = await inspectBuilderQr({
+      grade: '3',
+      u: 'g3-unit-2',
+      n: '4',
+      s: '1357',
+      pad: 'off',
+    });
+    expect(padOffModal.open).toBe(true);
+    expect(padOffModal.title).toBe('Grade 3 Exit Ticket');
+    expect(padOffModal.url).toContain('#/exit-ticket?grade=3&u=g3-unit-2&n=4&s=1357&go=1&pad=off');
+    expect(padOffModal.subtitle).toContain('Set #1357');
+    expect(padOffModal.subtitle).toContain('Scratch Pad Off');
   });
 
   it('gates Page-2 Teacher Answer Key in ExitTicketPrintSheet via includeAnswerKey', () => {

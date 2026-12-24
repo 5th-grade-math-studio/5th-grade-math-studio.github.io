@@ -282,6 +282,60 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
       }
     }
   });
+
+  it('renders the Multi-Unit Spiral Review Packet Builder section below the hero and routes to /review-packet', async () => {
+    const html = renderToStaticMarkup(
+      createElement(ClassroomProvider, null, createElement(LaunchPage, { onNavigate: vi.fn() }))
+    );
+    expect(html).toContain('aria-label="Multi-Unit Spiral Review Packet Builder"');
+    expect(html).toContain('Open Review Packet Builder');
+    expect(html).toContain('Grade 3 Review Packet');
+    expect(html).toContain('Grade 4 Review Packet');
+    expect(html).toContain('Grade 5 Review Packet');
+
+    const playSound = vi.fn();
+    const onNavigate = vi.fn();
+
+    vi.resetModules();
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: <T,>(initialState: T | (() => T)) => [
+          typeof initialState === 'function' ? (initialState as () => T)() : initialState,
+          vi.fn(),
+        ],
+      };
+    });
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({ playSound }),
+    }));
+
+    const { LaunchPage: IsolatedLaunchPage } = await import('./LaunchPage.tsx');
+    const tree = IsolatedLaunchPage({ onNavigate });
+    const sections = collectElements(tree, 'section');
+    const reviewSection = sections.find(
+      (s) => (s.props as { 'aria-label'?: string })['aria-label'] === 'Multi-Unit Spiral Review Packet Builder'
+    );
+    expect(reviewSection).toBeDefined();
+    expect(sections.indexOf(reviewSection!)).toBeGreaterThan(0);
+
+    const buttons = collectElements(reviewSection!, 'button');
+    const openBtn = buttons.find((b) => getTextContent(b).includes('Open Review Packet Builder'));
+    expect(openBtn).toBeDefined();
+    expect(openBtn!.props.className).toContain('min-h-[44px]');
+    openBtn!.props.onClick!({});
+    expect(onNavigate).toHaveBeenCalledWith('/review-packet');
+
+    for (const g of [3, 4, 5]) {
+      onNavigate.mockClear();
+      const gradeBtn = buttons.find((b) => getTextContent(b).includes(`Grade ${g} Review Packet`));
+      expect(gradeBtn).toBeDefined();
+      expect(gradeBtn!.props.className).toContain('min-h-[44px]');
+      gradeBtn!.props.onClick!({});
+      expect(onNavigate).toHaveBeenCalledWith('/review-packet', { grade: String(g) });
+    }
+  });
 });
 
 describe('BookmarkToast', () => {
