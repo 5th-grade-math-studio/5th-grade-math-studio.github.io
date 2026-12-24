@@ -14,6 +14,7 @@ import {
 import { generateQrMatrix } from '../src/utils/qrCode.ts';
 import { STRATEGY_ANCHOR_CHARTS, type StrategyAnchorChart } from './templates/anchorDiagrams.ts';
 import { COVER_BASE_CSS, PDF_BASE_CSS } from './templates/pdfStyles.ts';
+import { renderSpiralWorkspaceHtml, type SpiralWorkspaceGrade } from './templates/spiralWorkspaces.ts';
 
 const SITE_ORIGIN = 'https://elementarymath.org';
 const BRAND_NAME = 'Elementary Math Studio';
@@ -366,6 +367,7 @@ function renderSpiralStudentInner(
   gradePillClass: 'pill-g3' | 'pill-g4' | 'pill-g5',
   labelPrefix: string
 ): string {
+  const wsGrade: SpiralWorkspaceGrade = packet.grade === 3 ? 'g3' : packet.grade === 4 ? 'g4' : 'g5';
   const hubPath = packet.grade === 3 ? '/grade-3' : packet.grade === 4 ? '/grade-4' : '/grade-5';
   const reviewPath = `/review-packet?g=${packet.grade}&u=${packet.units.join(',')}&n=${packet.count}&s=${packet.seed}`;
   return `<header class="page-header">
@@ -391,7 +393,7 @@ function renderSpiralStudentInner(
     <div class="problem-grid">
       ${packet.problems
         .map(
-          (prob) => `<div class="problem-card">
+          (prob, idx) => `<div class="problem-card">
             <div class="problem-head">
               <div style="display:flex;align-items:center;gap:6px;">
                 <span class="problem-num">${prob.number}</span>
@@ -407,7 +409,7 @@ function renderSpiralStudentInner(
                     .join('')}</div>`
                 : ''
             }
-            <div class="work-box"><span class="work-box-label">Show Your Thinking / Muestre su trabajo</span></div>
+            ${renderSpiralWorkspaceHtml(wsGrade, idx, prob.prompt)}
             <div class="answer-line"><span>Answer:</span><div class="answer-blank"></div></div>
           </div>`
         )
@@ -681,7 +683,7 @@ export function buildFreeSamplerHtml(): string {
         <div class="problem-grid" style="flex:0 0 auto;">
           ${sampler.problems
             .map(
-              (prob) => `<div class="problem-card">
+              (prob, idx) => `<div class="problem-card">
                 <div class="problem-head">
                   <div style="display:flex;align-items:center;gap:6px;">
                     <span class="problem-num">${prob.number}</span>
@@ -690,7 +692,7 @@ export function buildFreeSamplerHtml(): string {
                   <span class="pill pill-slate-soft">${escapeHtml(prob.standard)}</span>
                 </div>
                 <p class="problem-prompt">${escapeHtml(prob.prompt)}</p>
-                <div class="work-box" style="min-height:66px;"><span class="work-box-label">Work Space</span></div>
+                ${renderSpiralWorkspaceHtml('sampler', idx, prob.prompt)}
                 <div class="answer-line"><span>Answer:</span><div class="answer-blank"></div></div>
               </div>`
             )

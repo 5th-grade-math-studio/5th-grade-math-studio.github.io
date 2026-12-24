@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { QrShareModal } from '../components/QrShareModal.tsx';
 import { SpeakButton } from '../components/SpeakButton.tsx';
+import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom, type KeypadKey } from '../context/ClassroomContext.tsx';
 import {
   EXIT_TICKET_TOPICS,
@@ -34,6 +35,10 @@ import {
   type ExitTicketQuestion,
   type ExitTicketTopic,
 } from '../math/exitTicket.ts';
+import {
+  deriveTopicPdfWorkspace,
+  deriveTopicPrintVisual,
+} from '../math/printWorkspace.ts';
 import {
   CloudApiError,
   downloadWorksheetPdf,
@@ -184,10 +189,12 @@ export function getExitTicketUiFlags({
 }
 
 export function ExitTicketPrintSheet({
+  topic,
   topicLabel,
   questions,
   includeAnswerKey,
 }: {
+  topic?: ExitTicketTopic;
   topicLabel: string;
   questions: ExitTicketQuestion[];
   includeAnswerKey: boolean;
@@ -210,29 +217,50 @@ export function ExitTicketPrintSheet({
         </div>
 
         <div className="mt-4 space-y-3">
-          {questions.map((q, idx) => (
-            <div key={q.id} className="print-card rounded-xl border-2 border-slate-400 p-3">
-              <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
-                <span>
-                  #{idx + 1} · {q.unitLabel}
-                </span>
-                <span className="font-mono">{q.standard}</span>
-              </div>
-              <p className="mt-1 text-sm font-bold text-slate-900">{q.prompt}</p>
-              {q.choices && (
-                <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold">
-                  {q.choices.map((c) => (
-                    <span key={c} className="rounded border border-slate-400 px-2 py-0.5">
-                      ☐ {c}
-                    </span>
-                  ))}
+          {questions.map((q, idx) => {
+            const inferredTopic: ExitTicketTopic =
+              topic ??
+              (q.standard.startsWith('3.')
+                ? 'g3-mixed'
+                : q.standard.startsWith('4.')
+                  ? 'g4-mixed'
+                  : 'mixed');
+            const visual = deriveTopicPrintVisual(inferredTopic, q.prompt, q.standard);
+            return (
+              <div key={q.id} className="print-card rounded-xl border-2 border-slate-400 p-3">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
+                  <span>
+                    #{idx + 1} · {q.unitLabel}
+                  </span>
+                  <span className="font-mono">{q.standard}</span>
                 </div>
-              )}
-              <div className="mt-3 flex min-h-[70px] items-end justify-end rounded-lg border border-dashed border-slate-300 p-2 text-xs font-bold text-slate-600">
-                Answer: ______________________
+                <p className="mt-1 text-sm font-bold text-slate-900">{q.prompt}</p>
+                {q.choices && (
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold">
+                    {q.choices.map((c) => (
+                      <span key={c} className="rounded border border-slate-400 px-2 py-0.5">
+                        ☐ {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {visual ? (
+                  <div className="mt-2 space-y-1.5">
+                    <div className="compact-print-visual">
+                      <ProblemVisual visual={visual} />
+                    </div>
+                    <div className="text-right text-xs font-bold text-slate-600">
+                      Answer: ______________________
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex min-h-[70px] items-end justify-end rounded-lg border border-dashed border-slate-300 p-2 text-xs font-bold text-slate-600">
+                    Answer: ______________________
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -507,16 +535,20 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
       directions: 'Show your thinking cleanly in each box. Zero accounts or logins needed.',
       grade,
       includeAnswerKey: true,
-      problems: questions.slice(0, 8).map((q) => ({
-        id: q.id,
-        unitLabel: q.unitLabel.slice(0, 60),
-        standard: q.standard.slice(0, 40),
-        prompt: q.prompt.slice(0, 600),
-        choices: q.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
-        expectedDisplay: q.expectedDisplay.slice(0, 80),
-        hint: q.hint.slice(0, 400),
-        workStyle: 'box',
-      })),
+      problems: questions.slice(0, 8).map((q) => {
+        const workspace = deriveTopicPdfWorkspace(topic, q.prompt, q.standard);
+        return {
+          id: q.id,
+          unitLabel: q.unitLabel.slice(0, 60),
+          standard: q.standard.slice(0, 40),
+          prompt: q.prompt.slice(0, 600),
+          choices: q.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
+          expectedDisplay: q.expectedDisplay.slice(0, 80),
+          hint: q.hint.slice(0, 400),
+          workStyle: 'box',
+          ...(workspace ? { workspace } : {}),
+        };
+      }),
     };
 
     try {
@@ -1224,6 +1256,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
       {printing && uiFlags.allowPrintPortal && typeof document !== 'undefined'
         ? createPortal(
             <ExitTicketPrintSheet
+              topic={topic}
               topicLabel={topicMeta.label}
               questions={questions}
               includeAnswerKey={uiFlags.includePrintAnswerKey}

@@ -1,5 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { PdfWorkspaceSchema, type PdfWorkspaceSpec } from '../schemas.js';
 import { generateWorksheetPdf } from './pdfGenerator.js';
 
 function extractPdfContentText(buffer: Buffer): string {
@@ -225,5 +226,194 @@ describe('generateWorksheetPdf', () => {
     expect(content).toContain('Fracción y Niños');
     expect(content).toContain('Lee con atención y explica tu método.');
     expect(content).toContain('¿Cuántos niños comparten la fracción 1/2? ¡Explícalo!');
+  });
+
+  it('renders crisp non-spoiling vector PDFs for all 23 workspace kinds without breaking fallback', async () => {
+    const allWorkspaces: PdfWorkspaceSpec[] = [
+      { kind: 'box-division', dividend: 768, divisor: 24, digits: 3 },
+      { kind: 'decimals-divide', dividendStr: '6.48', divisor: 12, digits: 3, decimalAfterBoxIndex: 0, shiftHint: 'Multiply by 10' },
+      { kind: 'decimals-add-sub', op: 'sub', aStr: '8.45', bStr: '2.7', columns: ['O', '.', 't', 'h'] },
+      { kind: 'area-model', factorA: 34, factorB: 26 },
+      { kind: 'coordinate-plane', maxAxis: 10, connectPolygon: true, points: [{ x: 2, y: 3, label: 'A' }, { x: 6, y: 3, label: 'B' }] },
+      { kind: 'number-line', min: 0, max: 2, stepDenom: 4, highlightTicks: [1] },
+      { kind: 'fraction-bars', bars: [{ total: 4, shaded: 3, label: '3/4' }, { total: 6, shaded: 1, label: '1/6' }], showBlankStrip: true },
+      { kind: 'tape-diagram', parts: 4, partLabel: '6', totalLabel: '24', multiplier: 4 },
+      { kind: 'hundredths-grid', shadedA: 40, shadedB: 38 },
+      { kind: 'place-value-table', columns: ['Th', 'H', 'T', 'O'], seedRows: [['4', '5', '0', '2']] },
+      { kind: 'unit-grid', cols: 9, rows: 6, cutoutW: 3, cutoutH: 1 },
+      { kind: 'shape-diagram', shapeType: 'missing-side', sides: [5, 4, 5, 4], missingIndex: 1, knownPerimeter: 18, shapeLabel: 'Rectangle' },
+      { kind: 'protractor', angleDeg: 65, showRay: true },
+      { kind: 'angle-diagram', totalDeg: 90, knownDeg: 35 },
+      { kind: 'clock', hour: 3, minute: 25 },
+      { kind: 'ruler', maxInches: 5, quarterInches: 9 },
+      { kind: 'line-plot', labels: ['1', '1 1/4', '1 1/2'], counts: [2, 1, 3] },
+      { kind: 'beaker', capacityMl: 1000, fillMl: 650, hideLabel: true },
+      { kind: 'scale', maxKg: 10, massKg: 4.5, hideLabel: true },
+      { kind: 'volume-prism', variant: 'composite', length: 4, width: 3, height: 2, l2: 2, w2: 3, h2: 4 },
+      { kind: 'conversion-table', fromUnit: 'm', toUnit: 'cm', factor: 100, rows: [{ from: '1', to: '100' }, { from: '3', to: '' }] },
+      { kind: 'multiples-strip', numbers: [4, 6], length: 6 },
+      { kind: 'scaled-graph', graphType: 'bar', scale: 5, categories: [{ label: 'Soccer', count: 4 }, { label: 'Art', count: 3 }] },
+    ];
+
+    expect(allWorkspaces).toHaveLength(23);
+    for (const ws of allWorkspaces) {
+      expect(() => PdfWorkspaceSchema.parse(ws)).not.toThrow();
+    }
+
+    for (let i = 0; i < allWorkspaces.length; i += 6) {
+      const batch = allWorkspaces.slice(i, i + 6);
+      const buffer = await generateWorksheetPdf({
+        title: `Workspace Batch ${i / 6 + 1}`,
+        subtitle: 'Vector Workspace Render Test',
+        directions: 'Use each workspace to show your thinking. '.repeat(5).trim(),
+        grade: 5,
+        includeAnswerKey: false,
+        problems: batch.map((ws, idx) => ({
+          id: idx + 1,
+          unitLabel: `Workspace ${ws.kind}`,
+          standard: '5.NBT.B.6',
+          prompt: `Solve using the ${ws.kind} workspace.`,
+          expectedDisplay: 'OK',
+          workStyle: 'box',
+          workspace: ws,
+        })),
+      });
+
+      expect(buffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
+      expect(buffer.length).toBeGreaterThan(2000);
+      const text = extractPdfContentText(buffer);
+      expect(text).toContain('Answer:');
+      if (batch.some((b) => b.kind === 'coordinate-plane')) {
+        expect(text).toContain('x');
+        expect(text).toContain('y');
+        expect(text).toContain('10');
+      }
+      if (batch.some((b) => b.kind === 'angle-diagram')) {
+        expect(text).toContain('Total: 90°');
+        expect(text).toContain('?°');
+      }
+      if (batch.some((b) => b.kind === 'beaker')) {
+        expect(text).toContain('Max: 1000 mL');
+        expect(text).not.toContain('650');
+      }
+    }
+  });
+
+  it('handles missing-total angle-diagram, dual L/g beaker & scale, triangle/hexagon symmetry, and shifted decimals-divide without spoilers', async () => {
+    const buffer = await generateWorksheetPdf({
+      title: 'Gate 1 and Gate 2 Regression Suite',
+      subtitle: 'Angles, Measurement, Symmetry, and Decimal Division',
+      directions: 'Solve each problem carefully.',
+      grade: 4,
+      includeAnswerKey: false,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Unit 7',
+          standard: '4.MD.C.7',
+          prompt: 'Find the total angle measure.',
+          expectedDisplay: '115°',
+          workspace: {
+            kind: 'angle-diagram',
+            totalDeg: 115,
+            knownDeg: 45,
+            angleBDeg: 70,
+            unknown: 'total',
+          },
+        },
+        {
+          id: 2,
+          unitLabel: 'Unit 6',
+          standard: '3.MD.A.2',
+          prompt: 'Compare the two beakers in liters.',
+          expectedDisplay: '3 L',
+          workspace: {
+            kind: 'beaker',
+            capacityMl: 10,
+            fillMl: 4,
+            secondFillMl: 7,
+            unit: 'L',
+            hideLabel: true,
+          },
+        },
+        {
+          id: 3,
+          unitLabel: 'Unit 6',
+          standard: '3.MD.A.2',
+          prompt: 'Find the combined mass in grams.',
+          expectedDisplay: '950 g',
+          workspace: {
+            kind: 'scale',
+            maxKg: 1000,
+            massKg: 350,
+            secondMassKg: 600,
+            unit: 'g',
+            hideLabel: true,
+          },
+        },
+        {
+          id: 4,
+          unitLabel: 'Unit 7',
+          standard: '4.G.A.3',
+          prompt: 'How many lines of symmetry does an Equilateral Triangle have?',
+          expectedDisplay: '3',
+          workspace: {
+            kind: 'shape-diagram',
+            shapeType: 'symmetry',
+            shapeLabel: 'Equilateral Triangle',
+          },
+        },
+        {
+          id: 5,
+          unitLabel: 'Unit 7',
+          standard: '4.G.A.3',
+          prompt: 'How many lines of symmetry does a Regular Hexagon have?',
+          expectedDisplay: '6',
+          workspace: {
+            kind: 'shape-diagram',
+            shapeType: 'symmetry',
+            shapeLabel: 'Regular Hexagon',
+          },
+        },
+        {
+          id: 6,
+          unitLabel: 'Unit 6',
+          standard: '5.NBT.B.7',
+          prompt: 'Divide 0.35 by 0.05.',
+          expectedDisplay: '7',
+          workspace: {
+            kind: 'decimals-divide',
+            dividendStr: '0.35',
+            divisor: 5,
+            digits: 3,
+            decimalAfterBoxIndex: 1,
+          },
+        },
+      ],
+    });
+
+    expect(buffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
+    const text = extractPdfContentText(buffer);
+    // Fix #1: unknown === 'total' renders both parts and Total: ?° without leaking 115°
+    expect(text).toContain('45°');
+    expect(text).toContain('70°');
+    expect(text).toContain('Total: ?°');
+    expect(text).not.toContain('115°');
+
+    // Fix #2: dual beaker with L and dual scale with g
+    expect(text).toContain('Max: 10 L');
+    expect(text).toContain('A');
+    expect(text).toContain('B');
+    expect(text).toContain('g');
+
+    // Fix #3: triangle & hexagon labels present
+    expect(text).toContain('Equilateral Triangle');
+    expect(text).toContain('Regular Hexagon');
+
+    // Fix #4: shifted 0.35 with decimalAfterBoxIndex: 1 renders ['3', '5', '0']
+    const lines = text.split('\n');
+    const divIdx = lines.indexOf('5');
+    expect(divIdx).toBeGreaterThanOrEqual(0);
+    expect([lines[divIdx + 1], lines[divIdx + 3], lines[divIdx + 5]]).toEqual(['3', '5', '0']);
   });
 });

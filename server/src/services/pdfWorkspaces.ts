@@ -1,0 +1,2090 @@
+import type { PdfWorkspaceSpec } from '../schemas.js';
+
+const WS_COLORS = {
+  ink: '#1E293B',
+  muted: '#475569',
+  soft: '#64748B',
+  border: '#CBD5E1',
+  darkBorder: '#334155',
+  gridLine: '#CBD5E1',
+  gridLight: '#E2E8F0',
+  white: '#FFFFFF',
+  sand: '#F5F1EA',
+  slateBg: '#EEF2F6',
+  amberBg: '#FEF3C7',
+  amberStroke: '#D97706',
+  amberText: '#92400E',
+  indigoBg: '#E0E7FF',
+  indigoStroke: '#4F46E5',
+  indigoText: '#3730A3',
+  emeraldBg: '#D1FAE5',
+  emeraldStroke: '#10B981',
+  emeraldText: '#065F46',
+  roseText: '#9F1239',
+};
+
+export function sanitizeWorkspaceText(text: string): string {
+  return text
+    .normalize('NFC')
+    .replaceAll('÷', ' / ')
+    .replaceAll('×', ' x ')
+    .replaceAll('−', '-')
+    .replaceAll('—', '-')
+    .replaceAll('–', '-')
+    .replaceAll('’', "'")
+    .replaceAll('‘', "'")
+    .replaceAll('“', '"')
+    .replaceAll('”', '"')
+    .replaceAll('→', '->')
+    .replaceAll('≤', '<=')
+    .replaceAll('≥', '>=')
+    .replaceAll('≠', '!=')
+    .replaceAll('□', '[ ]')
+    .replaceAll('·', ' | ')
+    .replaceAll('…', '...')
+    .replaceAll('⁰', '^0')
+    .replaceAll('¹', '^1')
+    .replaceAll('²', '^2')
+    .replaceAll('³', '^3')
+    .replaceAll('⁴', '^4')
+    .replaceAll('⁵', '^5')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+}
+
+export function getWorkspaceHeight(workspace: PdfWorkspaceSpec): number {
+  switch (workspace.kind) {
+    case 'coordinate-plane':
+      return 134;
+    case 'volume-prism':
+      return 116;
+    case 'protractor':
+    case 'clock':
+    case 'beaker':
+    case 'scale':
+    case 'hundredths-grid':
+    case 'unit-grid':
+    case 'shape-diagram':
+    case 'area-model':
+    case 'scaled-graph':
+    case 'conversion-table':
+      return 110;
+    case 'angle-diagram':
+    case 'decimals-add-sub':
+    case 'line-plot':
+      return 104;
+    case 'box-division':
+    case 'decimals-divide':
+    case 'fraction-bars':
+      return 98;
+    case 'tape-diagram':
+    case 'number-line':
+    case 'ruler':
+    case 'place-value-table':
+    case 'multiples-strip':
+      return 90;
+  }
+}
+
+function drawAnswerLine(doc: PDFKit.PDFDocument, x: number, y: number, width: number): void {
+  doc.save();
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(WS_COLORS.muted)
+    .text('Answer: ________________________', x, y, {
+      width,
+      align: 'right',
+      lineBreak: false,
+    });
+  doc.restore();
+}
+
+function decomposeNumber(n: number): number[] {
+  if (!Number.isFinite(n) || n <= 0) return [0];
+  const s = String(n);
+  if (s.includes('.')) {
+    const [intStr, fracStr = ''] = s.split('.');
+    const parts: number[] = [];
+    for (let i = 0; i < intStr.length; i++) {
+      const d = Number(intStr[i]);
+      if (d > 0) parts.push(d * Math.pow(10, intStr.length - 1 - i));
+    }
+    for (let i = 0; i < fracStr.length; i++) {
+      const d = Number(fracStr[i]);
+      if (d > 0) parts.push(Number((d * Math.pow(10, -(i + 1))).toFixed(4)));
+    }
+    return parts.length > 0 ? parts : [n];
+  }
+  const intVal = Math.round(n);
+  const str = String(intVal);
+  const parts: number[] = [];
+  for (let i = 0; i < str.length; i++) {
+    const d = Number(str[i]);
+    if (d > 0) parts.push(d * Math.pow(10, str.length - 1 - i));
+  }
+  return parts.length > 0 ? parts : [intVal];
+}
+
+function drawBoxDivision(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'box-division' }>
+): void {
+  const digitsCount = Math.max(1, Math.min(8, spec.digits));
+  const rawStr = String(Math.max(0, Math.round(spec.dividend))).padStart(digitsCount, '0').slice(-digitsCount);
+  const placeNames = ['M', 'HTh', 'TTh', 'Th', 'H', 'T', 'O'];
+
+  const divW = 36;
+  const gap = 5;
+  const areaX = x + divW + 10;
+  const areaW = Math.min(w - divW - 24, digitsCount * 72);
+  const boxW = (areaW - (digitsCount - 1) * gap) / digitsCount;
+
+  // Divisor badge
+  const divY = y + 24;
+  doc.roundedRect(x + 4, divY, divW, 20, 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(9)
+    .fillColor(WS_COLORS.amberText)
+    .text(sanitizeWorkspaceText(String(spec.divisor)), x + 4, divY + 6, {
+      width: divW,
+      align: 'center',
+      lineBreak: false,
+    });
+
+  for (let i = 0; i < digitsCount; i++) {
+    const bx = areaX + i * (boxW + gap);
+    const fromRight = digitsCount - 1 - i;
+    const pLabel = placeNames[placeNames.length - 1 - fromRight] ?? '';
+
+    if (pLabel) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7)
+        .fillColor(WS_COLORS.soft)
+        .text(pLabel, bx, y + 1, { width: boxW, align: 'center', lineBreak: false });
+    }
+
+    // Top quotient cap
+    doc.rect(bx, y + 10, boxW, 14).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
+    // Main division box
+    const mainY = y + 24;
+    const mainH = Math.max(36, h - 26);
+    doc.rect(bx, mainY, boxW, mainH).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+
+    // Digit at top-right of main box
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9.5)
+      .fillColor(WS_COLORS.ink)
+      .text(rawStr[i] ?? '0', bx + 4, mainY + 3, {
+        width: boxW - 8,
+        align: 'right',
+        lineBreak: false,
+      });
+
+    // Dashed subtraction line
+    const subY = mainY + mainH * 0.56;
+    doc.save();
+    doc.dash(2, { space: 2 }).moveTo(bx + 4, subY).lineTo(bx + boxW - 4, subY).lineWidth(0.6).strokeColor(WS_COLORS.soft).stroke();
+    doc.undash();
+    doc.restore();
+
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor(WS_COLORS.soft)
+      .text('-', bx + 4, subY - 9, { width: 10, lineBreak: false });
+
+    if (i < digitsCount - 1) {
+      doc
+        .font('Helvetica')
+        .fontSize(7)
+        .fillColor(WS_COLORS.soft)
+        .text('->', bx + boxW - 14, mainY + mainH - 10, { width: 12, align: 'right', lineBreak: false });
+    }
+  }
+}
+
+function drawDecimalsDivide(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'decimals-divide' }>
+): void {
+  let topOffset = 0;
+  if (spec.shiftHint) {
+    doc
+      .font('Helvetica')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.muted)
+      .text(sanitizeWorkspaceText(spec.shiftHint), x + 4, y, { width: w - 8, lineBreak: false });
+    topOffset = 11;
+  }
+
+  const cleanRaw = spec.dividendStr.trim().replace(/,/g, '');
+  const [rawInt = '0', rawFrac = ''] = cleanRaw.split('.');
+  const intDigits = rawInt.replace(/[^0-9]/g, '') || '0';
+  const fracDigits = rawFrac.replace(/[^0-9]/g, '');
+  const digitsCount = Math.max(1, Math.min(8, spec.digits));
+  const decIdx =
+    spec.decimalAfterBoxIndex !== undefined
+      ? spec.decimalAfterBoxIndex
+      : cleanRaw.includes('.')
+        ? Math.max(0, intDigits.length - 1)
+        : undefined;
+
+  let boxDigits: string[];
+  if (decIdx !== undefined) {
+    const beforeCount = Math.max(1, Math.min(digitsCount, decIdx + 1));
+    const afterCount = Math.max(0, digitsCount - beforeCount);
+    if (intDigits === '0' && beforeCount > 1) {
+      const sig = (intDigits + fracDigits).replace(/^0+/, '') || '0';
+      boxDigits = sig.padEnd(digitsCount, '0').slice(0, digitsCount).split('');
+    } else {
+      const beforeStr = intDigits.padStart(beforeCount, '0').slice(-beforeCount);
+      const afterStr = fracDigits.padEnd(afterCount, '0').slice(0, afterCount);
+      boxDigits = (beforeStr + afterStr).split('');
+    }
+  } else {
+    const allDigits = (intDigits + fracDigits) || '0';
+    boxDigits = allDigits.padEnd(digitsCount, '0').slice(0, digitsCount).split('');
+  }
+
+  const divW = 36;
+  const gap = 5;
+  const areaX = x + divW + 10;
+  const areaW = Math.min(w - divW - 24, digitsCount * 70);
+  const boxW = (areaW - (digitsCount - 1) * gap) / digitsCount;
+
+  const divY = y + topOffset + 18;
+  doc.roundedRect(x + 4, divY, divW, 20, 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(9)
+    .fillColor(WS_COLORS.amberText)
+    .text(sanitizeWorkspaceText(String(spec.divisor)), x + 4, divY + 6, {
+      width: divW,
+      align: 'center',
+      lineBreak: false,
+    });
+
+  const capY = y + topOffset + 4;
+  const mainY = capY + 14;
+  const mainH = Math.max(32, h - topOffset - 20);
+
+  for (let i = 0; i < digitsCount; i++) {
+    const bx = areaX + i * (boxW + gap);
+    doc.rect(bx, capY, boxW, 14).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
+    doc.rect(bx, mainY, boxW, mainH).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9)
+      .fillColor(WS_COLORS.ink)
+      .text(boxDigits[i] ?? '0', bx + 4, mainY + 3, {
+        width: boxW - 8,
+        align: 'right',
+        lineBreak: false,
+      });
+
+    const subY = mainY + mainH * 0.56;
+    doc.save();
+    doc.dash(2, { space: 2 }).moveTo(bx + 4, subY).lineTo(bx + boxW - 4, subY).lineWidth(0.6).strokeColor(WS_COLORS.soft).stroke();
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor(WS_COLORS.soft)
+      .text('-', bx + 4, subY - 9, { width: 10, lineBreak: false });
+
+    if (decIdx !== undefined && i === decIdx && i < digitsCount - 1) {
+      const dotX = bx + boxW + gap / 2;
+      doc.circle(dotX, capY + 10, 2.2).fill(WS_COLORS.ink);
+      doc.circle(dotX, mainY + 9, 2.2).fill(WS_COLORS.ink);
+    }
+  }
+}
+
+function drawDecimalsAddSub(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'decimals-add-sub' }>
+): void {
+  const cols = spec.columns.slice(0, 12);
+  const nCols = cols.length;
+  const cellW = Math.min(24, (w - 32) / nCols);
+  const rowH = Math.min(16, (h - 8) / 5);
+  const tableW = nCols * cellW;
+  const ox = x + Math.max(20, (w - tableW) / 2);
+
+  const mapToCols = (raw: string): Record<number, string> => {
+    const out: Record<number, string> = {};
+    const dotCol = cols.indexOf('.');
+    const clean = raw.trim().replace(/,/g, '');
+    const [intPart = '', fracPart = ''] = clean.split('.');
+    if (dotCol >= 0) {
+      out[dotCol] = '.';
+      for (let i = 0; i < intPart.length && dotCol - 1 - i >= 0; i++) {
+        out[dotCol - 1 - i] = intPart[intPart.length - 1 - i];
+      }
+      for (let i = 0; i < fracPart.length && dotCol + 1 + i < nCols; i++) {
+        out[dotCol + 1 + i] = fracPart[i];
+      }
+    } else {
+      for (let i = 0; i < clean.length && nCols - 1 - i >= 0; i++) {
+        out[nCols - 1 - i] = clean[clean.length - 1 - i];
+      }
+    }
+    return out;
+  };
+
+  const mapA = mapToCols(spec.aStr);
+  const mapB = mapToCols(spec.bStr);
+
+  // Header row
+  for (let c = 0; c < nCols; c++) {
+    const cx = ox + c * cellW;
+    doc.rect(cx, y, cellW, rowH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.muted)
+      .text(sanitizeWorkspaceText(cols[c]), cx, y + 4, {
+        width: cellW,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+
+  // Carry row
+  const carryY = y + rowH;
+  for (let c = 0; c < nCols; c++) {
+    const cx = ox + c * cellW;
+    if (cols[c] !== '.') {
+      doc.save();
+      doc.dash(2, { space: 2 }).rect(cx, carryY, cellW, rowH - 2).lineWidth(0.5).strokeColor(WS_COLORS.border).stroke();
+      doc.undash();
+      doc.restore();
+    }
+  }
+
+  // Row A & Row B
+  const rowAY = carryY + rowH - 1;
+  const rowBY = rowAY + rowH;
+  for (let c = 0; c < nCols; c++) {
+    const cx = ox + c * cellW;
+    doc.rect(cx, rowAY, cellW, rowH).fillAndStroke(WS_COLORS.white, WS_COLORS.border);
+    if (mapA[c]) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(9)
+        .fillColor(WS_COLORS.ink)
+        .text(mapA[c], cx, rowAY + 4, { width: cellW, align: 'center', lineBreak: false });
+    }
+    doc.rect(cx, rowBY, cellW, rowH).fillAndStroke(WS_COLORS.white, WS_COLORS.border);
+    if (mapB[c]) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(9)
+        .fillColor(WS_COLORS.ink)
+        .text(mapB[c], cx, rowBY + 4, { width: cellW, align: 'center', lineBreak: false });
+    }
+  }
+
+  // Operator symbol & thick rule
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(10.5)
+    .fillColor(WS_COLORS.ink)
+    .text(spec.op === 'add' ? '+' : '-', ox - 16, rowBY + 3, {
+      width: 12,
+      align: 'right',
+      lineBreak: false,
+    });
+  const ansY = rowBY + rowH;
+  doc.moveTo(ox - 12, ansY).lineTo(ox + tableW, ansY).lineWidth(1.5).strokeColor(WS_COLORS.ink).stroke();
+
+  // Answer row
+  for (let c = 0; c < nCols; c++) {
+    const cx = ox + c * cellW;
+    doc.rect(cx, ansY + 1, cellW, rowH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+    if (cols[c] === '.') {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(9)
+        .fillColor(WS_COLORS.ink)
+        .text('.', cx, ansY + 5, { width: cellW, align: 'center', lineBreak: false });
+    }
+  }
+}
+
+function drawAreaModel(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'area-model' }>
+): void {
+  const colParts = decomposeNumber(spec.factorA).slice(0, 4);
+  const rowParts = decomposeNumber(spec.factorB).slice(0, 3);
+  const labelW = 34;
+  const headerH = 14;
+  const gridW = Math.min(w - labelW - 8, colParts.length * 64);
+  const gridH = Math.min(h - headerH - 8, rowParts.length * 28);
+  const cellW = gridW / colParts.length;
+  const cellH = gridH / rowParts.length;
+  const gx = x + labelW;
+  const gy = y + headerH;
+
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8.5)
+    .fillColor(WS_COLORS.muted)
+    .text('x', x + 8, y + 2, { width: 20, align: 'center', lineBreak: false });
+
+  for (let c = 0; c < colParts.length; c++) {
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.ink)
+      .text(String(colParts[c]), gx + c * cellW, y + 2, {
+        width: cellW,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+
+  for (let r = 0; r < rowParts.length; r++) {
+    const ry = gy + r * cellH;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.ink)
+      .text(String(rowParts[r]), x + 2, ry + cellH / 2 - 4, {
+        width: labelW - 6,
+        align: 'right',
+        lineBreak: false,
+      });
+    for (let c = 0; c < colParts.length; c++) {
+      doc.rect(gx + c * cellW, ry, cellW, cellH).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+    }
+  }
+}
+
+function drawCoordinatePlane(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'coordinate-plane' }>
+): void {
+  const maxAxis = Math.max(4, Math.min(20, spec.maxAxis ?? 10));
+  const padL = 22;
+  const padB = 16;
+  const padT = 16;
+  const padR = 16;
+  const size = Math.min(w - padL - padR, h - padT - padB);
+  const ox = x + Math.max(padL, (w - size - padL - padR) / 2 + padL);
+  const oy = y + padT;
+  const step = size / maxAxis;
+
+  const toX = (vx: number) => ox + vx * step;
+  const toY = (vy: number) => oy + (maxAxis - vy) * step;
+
+  const labelStep = maxAxis <= 10 ? 2 : Math.ceil(maxAxis / 5);
+
+  for (let i = 0; i <= maxAxis; i++) {
+    const gx = toX(i);
+    const gy = toY(i);
+    doc
+      .moveTo(gx, oy)
+      .lineTo(gx, oy + size)
+      .lineWidth(i === 0 ? 1.2 : 0.45)
+      .strokeColor(i === 0 ? WS_COLORS.ink : WS_COLORS.gridLine)
+      .stroke();
+    doc
+      .moveTo(ox, gy)
+      .lineTo(ox + size, gy)
+      .lineWidth(i === 0 ? 1.2 : 0.45)
+      .strokeColor(i === 0 ? WS_COLORS.ink : WS_COLORS.gridLine)
+      .stroke();
+
+    if (i % labelStep === 0 || i === maxAxis) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(6.5)
+        .fillColor(WS_COLORS.muted)
+        .text(String(i), gx - 7, oy + size + 3, { width: 14, align: 'center', lineBreak: false });
+      if (i > 0) {
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(6.5)
+          .fillColor(WS_COLORS.muted)
+          .text(String(i), ox - 16, gy - 3, { width: 13, align: 'right', lineBreak: false });
+      }
+    }
+  }
+
+  // Axis arrows & x / y labels
+  const topY = oy - 6;
+  doc.moveTo(ox, oy + 2).lineTo(ox, topY).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+  doc.polygon([ox, topY - 3], [ox - 2.5, topY + 2], [ox + 2.5, topY + 2]).fill(WS_COLORS.ink);
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(7.5)
+    .fillColor(WS_COLORS.ink)
+    .text('y', ox + 6, topY - 4, { width: 10, lineBreak: false });
+
+  const rightX = ox + size + 6;
+  doc.moveTo(ox + size - 2, oy + size).lineTo(rightX, oy + size).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+  doc.polygon([rightX + 3, oy + size], [rightX - 2, oy + size - 2.5], [rightX - 2, oy + size + 2.5]).fill(WS_COLORS.ink);
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(7.5)
+    .fillColor(WS_COLORS.ink)
+    .text('x', rightX + 4, oy + size - 4, { width: 8, lineBreak: false });
+
+  // Points & optional polygon
+  const pts = (spec.points ?? []).filter(
+    (p) => p.x >= 0 && p.x <= maxAxis && p.y >= 0 && p.y <= maxAxis
+  );
+  if (spec.connectPolygon && pts.length >= 2) {
+    doc.save();
+    doc.dash(3, { space: 2 }).lineWidth(1.1).strokeColor(WS_COLORS.darkBorder);
+    doc.moveTo(toX(pts[0].x), toY(pts[0].y));
+    for (let i = 1; i < pts.length; i++) {
+      doc.lineTo(toX(pts[i].x), toY(pts[i].y));
+    }
+    doc.stroke();
+    doc.undash();
+    doc.restore();
+  }
+
+  for (const pt of pts) {
+    const px = toX(pt.x);
+    const py = toY(pt.y);
+    doc.circle(px, py, 2.8).fillAndStroke(WS_COLORS.indigoStroke, WS_COLORS.ink);
+    if (pt.label) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(WS_COLORS.ink)
+        .text(sanitizeWorkspaceText(pt.label), px + 4, py - 8, { width: 24, lineBreak: false });
+    }
+  }
+}
+
+function drawNumberLine(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'number-line' }>
+): void {
+  const minVal = spec.min;
+  const maxVal = spec.max > spec.min ? spec.max : spec.min + 1;
+  const span = maxVal - minVal;
+  const padX = 24;
+  const lineX1 = x + padX;
+  const lineX2 = x + w - padX;
+  const lineW = lineX2 - lineX1;
+  const lineY = y + h * 0.52;
+
+  doc.moveTo(lineX1 - 6, lineY).lineTo(lineX2 + 6, lineY).lineWidth(1.3).strokeColor(WS_COLORS.darkBorder).stroke();
+
+  const rawTotalSubticks = Math.round(span * Math.max(1, spec.stepDenom));
+  const useUnitTicks = rawTotalSubticks > 0 && rawTotalSubticks <= 32;
+  const tickCount = useUnitTicks ? rawTotalSubticks : 10;
+
+  for (let i = 0; i <= tickCount; i++) {
+    const frac = i / tickCount;
+    const tx = lineX1 + frac * lineW;
+    const isEnd = i === 0 || i === tickCount;
+    const isWhole = useUnitTicks ? i % spec.stepDenom === 0 : i === 5;
+    const halfH = isEnd ? 8 : isWhole ? 6 : 4;
+    doc
+      .moveTo(tx, lineY - halfH)
+      .lineTo(tx, lineY + halfH)
+      .lineWidth(isEnd ? 1.4 : isWhole ? 1.1 : 0.7)
+      .strokeColor(isEnd || isWhole ? WS_COLORS.ink : WS_COLORS.muted)
+      .stroke();
+
+    if (spec.tickLabels && spec.tickLabels[i] !== undefined) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(WS_COLORS.ink)
+        .text(sanitizeWorkspaceText(spec.tickLabels[i]), tx - 16, lineY + 11, {
+          width: 32,
+          align: 'center',
+          lineBreak: false,
+        });
+    } else if (isEnd || (useUnitTicks && isWhole) || (!useUnitTicks && i === 5)) {
+      const val = minVal + frac * span;
+      const label = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(isWhole && !useUnitTicks ? WS_COLORS.indigoText : WS_COLORS.ink)
+        .text(label, tx - 18, lineY + 11, { width: 36, align: 'center', lineBreak: false });
+    }
+  }
+
+  if (spec.highlightTicks) {
+    for (const val of spec.highlightTicks) {
+      if (val < minVal || val > maxVal) continue;
+      const px = lineX1 + ((val - minVal) / span) * lineW;
+      doc.circle(px, lineY, 3.6).fillAndStroke(WS_COLORS.amberStroke, WS_COLORS.ink);
+    }
+  }
+}
+
+function drawFractionBars(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'fraction-bars' }>
+): void {
+  const bars = spec.bars.slice(0, 6);
+  const totalRows = bars.length + (spec.showBlankStrip ? 1 : 0);
+  const rowGap = 4;
+  const barH = Math.min(16, Math.max(9, (h - (totalRows - 1) * rowGap) / totalRows));
+  const labelW = 46;
+  const barX = x + labelW + 4;
+  const barW = Math.min(340, w - labelW - 14);
+  const fills = [WS_COLORS.indigoBg, WS_COLORS.amberBg, WS_COLORS.emeraldBg, WS_COLORS.slateBg];
+
+  bars.forEach((bar, bIdx) => {
+    const by = y + bIdx * (barH + rowGap);
+    const total = Math.max(1, Math.min(24, bar.total));
+    const shaded = Math.max(0, Math.min(total, bar.shaded));
+    const segW = barW / total;
+    if (bar.label) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.ink)
+        .text(sanitizeWorkspaceText(bar.label), x, by + barH / 2 - 4, {
+          width: labelW,
+          align: 'right',
+          lineBreak: false,
+        });
+    }
+    for (let s = 0; s < total; s++) {
+      doc
+        .rect(barX + s * segW, by, segW, barH)
+        .fillAndStroke(s < shaded ? fills[bIdx % fills.length] : WS_COLORS.white, WS_COLORS.darkBorder);
+    }
+  });
+
+  if (spec.showBlankStrip) {
+    const by = y + bars.length * (barH + rowGap);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7)
+      .fillColor(WS_COLORS.muted)
+      .text('Model:', x, by + barH / 2 - 3.5, { width: labelW, align: 'right', lineBreak: false });
+    doc.save();
+    doc.dash(3, { space: 2 }).rect(barX, by, barW, barH).lineWidth(0.9).strokeColor(WS_COLORS.muted).stroke();
+    doc.undash();
+    doc.restore();
+  }
+}
+
+function drawTapeDiagram(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'tape-diagram' }>
+): void {
+  const parts = Math.max(1, Math.min(16, spec.parts));
+  const labelW = 38;
+  const trackX = x + labelW + 6;
+  const maxTrackW = Math.min(w - labelW - 20, parts * 44);
+  const segW = Math.max(16, maxTrackW / parts);
+  const boxH = Math.min(18, (h - 22) / 2);
+
+  // Base 1-unit bar
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(WS_COLORS.muted)
+    .text('Base', x, y + 6, { width: labelW, align: 'right', lineBreak: false });
+  doc.roundedRect(trackX, y + 2, Math.min(60, segW), boxH, 2).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(WS_COLORS.ink)
+    .text(sanitizeWorkspaceText(spec.partLabel ?? '?'), trackX, y + 6, {
+      width: Math.min(60, segW),
+      align: 'center',
+      lineBreak: false,
+    });
+
+  if (spec.totalLabel) {
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(WS_COLORS.emeraldText)
+      .text(sanitizeWorkspaceText(`Total: ${spec.totalLabel}`), trackX + segW + 14, y + 6, {
+        width: 140,
+        lineBreak: false,
+      });
+  }
+
+  // Multi-part tape
+  const row2Y = y + boxH + 10;
+  const multLabel = spec.multiplier ? `${spec.multiplier}x` : `${parts} parts`;
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(WS_COLORS.indigoText)
+    .text(sanitizeWorkspaceText(multLabel), x, row2Y + 5, { width: labelW, align: 'right', lineBreak: false });
+
+  for (let i = 0; i < parts; i++) {
+    const sx = trackX + i * segW;
+    doc.rect(sx, row2Y, segW, boxH).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
+    if (segW >= 18) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(WS_COLORS.indigoText)
+        .text(sanitizeWorkspaceText(spec.partLabel ?? '?'), sx, row2Y + 5, {
+          width: segW,
+          align: 'center',
+          lineBreak: false,
+        });
+    }
+  }
+}
+
+function drawHundredthsGrid(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'hundredths-grid' }>
+): void {
+  const hasTwo = spec.shadedB !== undefined;
+  const size = Math.min(h - 6, hasTwo ? (w - 28) / 2 : w - 16, 92);
+  const cell = size / 10;
+
+  const drawOne = (ox: number, shadedCount: number | undefined, fillColor: string) => {
+    const clamped = Math.max(0, Math.min(100, shadedCount ?? 0));
+    if (clamped > 0) {
+      for (let idx = 0; idx < clamped; idx++) {
+        const col = Math.floor(idx / 10);
+        const row = idx % 10;
+        doc.rect(ox + col * cell, y + 2 + row * cell, cell, cell).fill(fillColor);
+      }
+    }
+    for (let i = 1; i < 10; i++) {
+      doc
+        .moveTo(ox + i * cell, y + 2)
+        .lineTo(ox + i * cell, y + 2 + size)
+        .lineWidth(0.45)
+        .strokeColor(WS_COLORS.soft)
+        .stroke();
+      doc
+        .moveTo(ox, y + 2 + i * cell)
+        .lineTo(ox + size, y + 2 + i * cell)
+        .lineWidth(0.45)
+        .strokeColor(WS_COLORS.soft)
+        .stroke();
+    }
+    doc.rect(ox, y + 2, size, size).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+  };
+
+  if (hasTwo) {
+    const totalW = size * 2 + 20;
+    const startX = x + (w - totalW) / 2;
+    drawOne(startX, spec.shadedA, WS_COLORS.indigoBg);
+    drawOne(startX + size + 20, spec.shadedB, WS_COLORS.amberBg);
+  } else {
+    drawOne(x + (w - size) / 2, spec.shadedA, WS_COLORS.indigoBg);
+  }
+}
+
+function drawPlaceValueTable(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'place-value-table' }>
+): void {
+  const cols = spec.columns.slice(0, 12);
+  const nCols = cols.length;
+  const seedRows = spec.seedRows ?? [];
+  const totalRows = Math.max(3, 1 + seedRows.length + 1);
+  const rowH = Math.min(18, h / totalRows);
+  const colW = Math.min(54, w / nCols);
+  const ox = x + (w - colW * nCols) / 2;
+
+  for (let c = 0; c < nCols; c++) {
+    doc.rect(ox + c * colW, y, colW, rowH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(WS_COLORS.ink)
+      .text(sanitizeWorkspaceText(cols[c]), ox + c * colW, y + 4, {
+        width: colW,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+
+  const dataRowCount = totalRows - 1;
+  for (let r = 0; r < dataRowCount; r++) {
+    const ry = y + (r + 1) * rowH;
+    const seed = seedRows[r] ?? [];
+    for (let c = 0; c < nCols; c++) {
+      doc.rect(ox + c * colW, ry, colW, rowH).fillAndStroke(WS_COLORS.white, WS_COLORS.border);
+      const val = seed[c] ?? (cols[c] === '.' ? '.' : '');
+      if (val) {
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8.5)
+          .fillColor(WS_COLORS.ink)
+          .text(sanitizeWorkspaceText(val), ox + c * colW, ry + 4, {
+            width: colW,
+            align: 'center',
+            lineBreak: false,
+          });
+      }
+    }
+  }
+}
+
+function drawUnitGrid(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'unit-grid' }>
+): void {
+  const cols = Math.max(1, Math.min(20, spec.cols));
+  const rows = Math.max(1, Math.min(20, spec.rows));
+  const cutW = Math.max(0, Math.min(cols - 1, Math.round(spec.cutoutW ?? 0)));
+  const cutH = Math.max(0, Math.min(rows - 1, Math.round(spec.cutoutH ?? 0)));
+
+  const padL = 18;
+  const padT = 14;
+  const padR = 14;
+  const padB = 12;
+  const cell = Math.min((w - padL - padR) / cols, (h - padT - padB) / rows, 14);
+  const gridW = cols * cell;
+  const gridH = rows * cell;
+  const ox = x + padL + (w - padL - padR - gridW) / 2;
+  const oy = y + padT;
+
+  const hasRectHighlight = spec.rectW !== undefined && spec.rectH !== undefined && cutW === 0 && cutH === 0;
+  const hlW = Math.min(cols, Math.round(spec.rectW ?? cols));
+  const hlH = Math.min(rows, Math.round(spec.rectH ?? rows));
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (cutW > 0 && cutH > 0 && r < cutH && c >= cols - cutW) continue;
+      const inRect = hasRectHighlight && r < hlH && c < hlW;
+      doc
+        .rect(ox + c * cell, oy + r * cell, cell, cell)
+        .fillAndStroke(inRect ? WS_COLORS.amberBg : WS_COLORS.white, WS_COLORS.border);
+    }
+  }
+
+  // Outer perimeter stroke
+  if (cutW > 0 && cutH > 0) {
+    const topCols = cols - cutW;
+    const cx = ox + topCols * cell;
+    const cy = oy + cutH * cell;
+    doc
+      .polygon(
+        [ox, oy],
+        [cx, oy],
+        [cx, cy],
+        [ox + gridW, cy],
+        [ox + gridW, oy + gridH],
+        [ox, oy + gridH]
+      )
+      .lineWidth(1.3)
+      .strokeColor(WS_COLORS.ink)
+      .stroke();
+    doc.font('Helvetica-Bold').fontSize(7.5).fillColor(WS_COLORS.ink);
+    doc.text(String(topCols), ox, oy - 10, { width: topCols * cell, align: 'center', lineBreak: false });
+    doc.text(String(rows), ox - 16, oy + gridH / 2 - 4, { width: 13, align: 'right', lineBreak: false });
+    doc.text(String(cols), ox, oy + gridH + 2, { width: gridW, align: 'center', lineBreak: false });
+    doc.text(String(rows - cutH), ox + gridW + 3, cy + ((rows - cutH) * cell) / 2 - 4, {
+      width: 14,
+      lineBreak: false,
+    });
+  } else {
+    const drawW = hasRectHighlight ? hlW * cell : gridW;
+    const drawH = hasRectHighlight ? hlH * cell : gridH;
+    doc.rect(ox, oy, drawW, drawH).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
+    doc.font('Helvetica-Bold').fontSize(7.5).fillColor(WS_COLORS.ink);
+    doc.text(String(hasRectHighlight ? hlW : cols), ox, oy - 10, {
+      width: drawW,
+      align: 'center',
+      lineBreak: false,
+    });
+    doc.text(String(hasRectHighlight ? hlH : rows), ox - 16, oy + drawH / 2 - 4, {
+      width: 13,
+      align: 'right',
+      lineBreak: false,
+    });
+  }
+}
+
+function inferSideCountFromLabel(shapeLabel?: string): number | undefined {
+  const lbl = (shapeLabel ?? '').toLowerCase();
+  if (!lbl) return undefined;
+  if (
+    lbl.includes('triangle') ||
+    lbl.includes('equilateral') ||
+    lbl.includes('isosceles') ||
+    lbl.includes('scalene')
+  ) {
+    return 3;
+  }
+  if (lbl.includes('pentagon')) return 5;
+  if (lbl.includes('hexagon')) return 6;
+  if (lbl.includes('octagon')) return 8;
+  if (
+    lbl.includes('square') ||
+    lbl.includes('rectangle') ||
+    lbl.includes('rhombus') ||
+    lbl.includes('trapezoid') ||
+    lbl.includes('parallelogram') ||
+    lbl.includes('quad')
+  ) {
+    return 4;
+  }
+  return undefined;
+}
+
+function getPolygonVertices(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  sideCount: number,
+  shapeLabel?: string
+): Array<[number, number]> {
+  const lbl = (shapeLabel ?? '').toLowerCase();
+  if (lbl.includes('right') && lbl.includes('triangle')) {
+    return [
+      [cx - rx * 0.75, cy - ry * 0.8],
+      [cx - rx * 0.75, cy + ry * 0.8],
+      [cx + rx * 0.85, cy + ry * 0.8],
+    ];
+  }
+  if (lbl.includes('isosceles') && !lbl.includes('trapezoid')) {
+    return [
+      [cx, cy - ry * 0.85],
+      [cx - rx * 0.55, cy + ry * 0.8],
+      [cx + rx * 0.55, cy + ry * 0.8],
+    ];
+  }
+  if (lbl.includes('scalene')) {
+    return [
+      [cx - rx * 0.55, cy - ry * 0.75],
+      [cx - rx * 0.8, cy + ry * 0.8],
+      [cx + rx * 0.85, cy + ry * 0.8],
+    ];
+  }
+  if (lbl.includes('equilateral') || lbl.includes('triangle')) {
+    return [
+      [cx, cy - ry * 0.85],
+      [cx - rx * 0.75, cy + ry * 0.8],
+      [cx + rx * 0.75, cy + ry * 0.8],
+    ];
+  }
+  if (lbl.includes('right')) {
+    return [
+      [cx - rx * 0.75, cy - ry * 0.8],
+      [cx - rx * 0.75, cy + ry * 0.8],
+      [cx + rx * 0.85, cy + ry * 0.8],
+    ];
+  }
+  if (lbl.includes('pentagon')) {
+    const verts: Array<[number, number]> = [];
+    for (let i = 0; i < 5; i++) {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+      verts.push([cx + rx * 0.78 * Math.cos(angle), cy + ry * 0.85 * Math.sin(angle)]);
+    }
+    return verts;
+  }
+  if (lbl.includes('hexagon')) {
+    const verts: Array<[number, number]> = [];
+    for (let i = 0; i < 6; i++) {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / 6;
+      verts.push([cx + rx * 0.78 * Math.cos(angle), cy + ry * 0.85 * Math.sin(angle)]);
+    }
+    return verts;
+  }
+  if (lbl.includes('octagon')) {
+    const verts: Array<[number, number]> = [];
+    for (let i = 0; i < 8; i++) {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / 8;
+      verts.push([cx + rx * 0.78 * Math.cos(angle), cy + ry * 0.85 * Math.sin(angle)]);
+    }
+    return verts;
+  }
+  if (lbl.includes('square')) {
+    const s = Math.min(rx, ry) * 0.8;
+    return [
+      [cx - s, cy - s],
+      [cx + s, cy - s],
+      [cx + s, cy + s],
+      [cx - s, cy + s],
+    ];
+  }
+  if (lbl.includes('rhombus')) {
+    return [
+      [cx, cy - ry * 0.85],
+      [cx + rx * 0.85, cy],
+      [cx, cy + ry * 0.85],
+      [cx - rx * 0.85, cy],
+    ];
+  }
+  if (lbl.includes('trapezoid')) {
+    return [
+      [cx - rx * 0.45, cy - ry * 0.7],
+      [cx + rx * 0.45, cy - ry * 0.7],
+      [cx + rx * 0.88, cy + ry * 0.7],
+      [cx - rx * 0.88, cy + ry * 0.7],
+    ];
+  }
+  if (lbl.includes('parallelogram')) {
+    return [
+      [cx - rx * 0.5, cy - ry * 0.7],
+      [cx + rx * 0.85, cy - ry * 0.7],
+      [cx + rx * 0.5, cy + ry * 0.7],
+      [cx - rx * 0.85, cy + ry * 0.7],
+    ];
+  }
+  if (lbl.includes('rectangle') || sideCount === 4) {
+    return [
+      [cx - rx * 0.85, cy - ry * 0.65],
+      [cx + rx * 0.85, cy - ry * 0.65],
+      [cx + rx * 0.85, cy + ry * 0.65],
+      [cx - rx * 0.85, cy + ry * 0.65],
+    ];
+  }
+  const n = Math.max(3, Math.min(8, sideCount));
+  const verts: Array<[number, number]> = [];
+  for (let i = 0; i < n; i++) {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    verts.push([cx + rx * 0.82 * Math.cos(angle), cy + ry * 0.82 * Math.sin(angle)]);
+  }
+  return verts;
+}
+
+function drawShapeDiagram(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'shape-diagram' }>
+): void {
+  if (spec.gridCols && spec.gridRows) {
+    const cols = Math.max(2, Math.min(20, spec.gridCols));
+    const rows = Math.max(2, Math.min(20, spec.gridRows));
+    const cell = Math.min((w - 20) / cols, (h - 14) / rows, 13);
+    const gx = x + (w - cols * cell) / 2;
+    const gy = y + 4;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        doc.rect(gx + c * cell, gy + r * cell, cell, cell).lineWidth(0.5).strokeColor(WS_COLORS.border).stroke();
+      }
+    }
+    return;
+  }
+
+  const labelSides = inferSideCountFromLabel(spec.shapeLabel);
+  const hasExplicitSides = Boolean(spec.sides && spec.sides.length >= 3);
+  const sides = hasExplicitSides ? spec.sides! : [5, 3, 5, 3];
+  const sideCount = hasExplicitSides ? sides.length : (labelSides ?? 4);
+  const labelTop = spec.shapeLabel ? 14 : 4;
+  if (spec.shapeLabel) {
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(WS_COLORS.ink)
+      .text(sanitizeWorkspaceText(spec.shapeLabel), x, y + 1, {
+        width: w,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+
+  const cx = x + w / 2;
+  const cy = y + labelTop + (h - labelTop - 10) / 2;
+  const rx = Math.min(90, (w - 50) / 2);
+  const ry = Math.min(34, (h - labelTop - 22) / 2);
+  const pts = getPolygonVertices(cx, cy, rx, ry, sideCount, spec.shapeLabel);
+
+  doc.polygon(...pts).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+
+  if (spec.shapeType === 'perimeter' || spec.shapeType === 'missing-side') {
+    for (let i = 0; i < pts.length; i++) {
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % pts.length];
+      const mx = (p1[0] + p2[0]) / 2;
+      const my = (p1[1] + p2[1]) / 2;
+      const vx = mx - cx;
+      const vy = my - cy;
+      const dist = Math.hypot(vx, vy) || 1;
+      const lx = mx + (vx / dist) * 11;
+      const ly = my + (vy / dist) * 11 - 4;
+      const isMissing = spec.shapeType === 'missing-side' && spec.missingIndex === i;
+      const label = isMissing ? '?' : String(sides[i] ?? '');
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(isMissing ? WS_COLORS.roseText : WS_COLORS.ink)
+        .text(label, lx - 14, ly, { width: 28, align: 'center', lineBreak: false });
+    }
+  }
+}
+
+function drawProtractor(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'protractor' }>
+): void {
+  const deg = spec.angleDeg !== undefined ? Math.max(0, Math.min(360, Math.round(spec.angleDeg))) : undefined;
+  const cx = x + w / 2;
+
+  if (deg !== undefined && deg > 180) {
+    // 360-degree full-circle turn diagram
+    const r = Math.min(36, (h - 20) / 2);
+    const cy = y + h / 2;
+    doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+    for (let q = 0; q < 4; q++) {
+      const a = (q * Math.PI) / 2;
+      doc
+        .moveTo(cx, cy)
+        .lineTo(cx + r * Math.cos(a), cy - r * Math.sin(a))
+        .lineWidth(0.7)
+        .strokeColor(WS_COLORS.border)
+        .stroke();
+    }
+    doc.moveTo(cx, cy).lineTo(cx + r, cy).lineWidth(1.5).strokeColor(WS_COLORS.ink).stroke();
+    const rad = (deg * Math.PI) / 180;
+    doc
+      .moveTo(cx, cy)
+      .lineTo(cx + r * Math.cos(rad), cy - r * Math.sin(rad))
+      .lineWidth(1.5)
+      .strokeColor(WS_COLORS.indigoStroke)
+      .stroke();
+    doc.circle(cx, cy, 2.2).fill(WS_COLORS.ink);
+    return;
+  }
+
+  const cy = y + h - 7;
+  const r = Math.min(60, (w - 58) / 2, h - 29);
+
+  // Semicircle background
+  doc.save();
+  doc
+    .path(`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z`)
+    .fillAndStroke(WS_COLORS.slateBg, WS_COLORS.muted);
+  doc.restore();
+
+  // 5° / 10° / 30° ticks + 10° scale labels
+  for (let tDeg = 0; tDeg <= 180; tDeg += 5) {
+    const rad = (tDeg * Math.PI) / 180;
+    const isMajor = tDeg % 30 === 0;
+    const isTen = tDeg % 10 === 0;
+    const innerR = isMajor ? r - 9 : isTen ? r - 6 : r - 3.5;
+    doc
+      .moveTo(cx + innerR * Math.cos(rad), cy - innerR * Math.sin(rad))
+      .lineTo(cx + r * Math.cos(rad), cy - r * Math.sin(rad))
+      .lineWidth(isMajor ? 1 : isTen ? 0.65 : 0.4)
+      .strokeColor(WS_COLORS.darkBorder)
+      .stroke();
+
+    if (isTen) {
+      const lr = r + 10;
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(6.5)
+        .fillColor(WS_COLORS.muted)
+        .text(String(tDeg), cx + lr * Math.cos(rad) - 9, cy - lr * Math.sin(rad) - 3, {
+          width: 18,
+          align: 'center',
+          lineBreak: false,
+        });
+    }
+  }
+
+  // Base 0° ray
+  doc.moveTo(cx, cy).lineTo(cx + r + 3, cy).lineWidth(1.5).strokeColor(WS_COLORS.ink).stroke();
+
+  if (spec.showRay !== false && deg !== undefined) {
+    const rad = (deg * Math.PI) / 180;
+    doc
+      .moveTo(cx, cy)
+      .lineTo(cx + (r + 3) * Math.cos(rad), cy - (r + 3) * Math.sin(rad))
+      .lineWidth(1.6)
+      .strokeColor(WS_COLORS.indigoStroke)
+      .stroke();
+  }
+  doc.circle(cx, cy, 2.3).fill(WS_COLORS.ink);
+}
+
+function drawAngleDiagram(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'angle-diagram' }>
+): void {
+  const isTotalUnknown = spec.unknown === 'total' && spec.angleBDeg !== undefined;
+  const known = isTotalUnknown
+    ? Math.max(5, Math.min(175, Math.round(spec.knownDeg)))
+    : Math.max(5, Math.min(Math.max(20, Math.min(180, Math.round(spec.totalDeg))) - 5, Math.round(spec.knownDeg)));
+  const angleB = isTotalUnknown
+    ? Math.max(5, Math.min(180 - known, Math.round(spec.angleBDeg!)))
+    : undefined;
+  const total = isTotalUnknown
+    ? Math.max(known + (angleB ?? 0), Math.min(180, Math.round(spec.totalDeg)))
+    : Math.max(20, Math.min(180, Math.round(spec.totalDeg)));
+
+  const cx = x + w / 2 - 12;
+  const cy = y + h - 14;
+  const r = Math.min(68, (w - 50) / 2, h - 24);
+
+  const radKnown = (known * Math.PI) / 180;
+  const radTot = (total * Math.PI) / 180;
+  const midKnown = ((known / 2) * Math.PI) / 180;
+  const midSecond = (((known + total) / 2) * Math.PI) / 180;
+
+  if (total === 90) {
+    doc
+      .moveTo(cx, cy - 10)
+      .lineTo(cx + 10, cy - 10)
+      .lineTo(cx + 10, cy)
+      .lineWidth(1)
+      .strokeColor(WS_COLORS.ink)
+      .stroke();
+  }
+
+  doc.moveTo(cx, cy).lineTo(cx + r, cy).lineWidth(1.5).strokeColor(WS_COLORS.ink).stroke();
+  doc
+    .moveTo(cx, cy)
+    .lineTo(cx + r * Math.cos(radKnown), cy - r * Math.sin(radKnown))
+    .lineWidth(1.3)
+    .strokeColor(WS_COLORS.amberStroke)
+    .stroke();
+  doc
+    .moveTo(cx, cy)
+    .lineTo(cx + r * Math.cos(radTot), cy - r * Math.sin(radTot))
+    .lineWidth(1.5)
+    .strokeColor(WS_COLORS.indigoStroke)
+    .stroke();
+  doc.circle(cx, cy, 2.2).fill(WS_COLORS.ink);
+
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(WS_COLORS.amberText)
+    .text(`${known}\u00B0`, cx + 34 * Math.cos(midKnown) - 14, cy - 34 * Math.sin(midKnown) - 4, {
+      width: 28,
+      align: 'center',
+      lineBreak: false,
+    });
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8.5)
+    .fillColor(WS_COLORS.indigoText)
+    .text(
+      isTotalUnknown ? `${angleB}\u00B0` : '?\u00B0',
+      cx + 36 * Math.cos(midSecond) - 14,
+      cy - 36 * Math.sin(midSecond) - 4,
+      {
+        width: 28,
+        align: 'center',
+        lineBreak: false,
+      }
+    );
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(WS_COLORS.emeraldText)
+    .text(
+      isTotalUnknown ? 'Total: ?\u00B0' : `Total: ${total}\u00B0`,
+      x + w - 86,
+      y + 6,
+      { width: 80, align: 'right', lineBreak: false }
+    );
+}
+
+function drawClock(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'clock' }>
+): void {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const r = Math.min(44, (h - 10) / 2, (w - 20) / 2);
+
+  doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.white, WS_COLORS.ink);
+  for (let i = 0; i < 60; i++) {
+    const ang = ((i * 6 - 90) * Math.PI) / 180;
+    const isMajor = i % 5 === 0;
+    const rIn = isMajor ? r - 6 : r - 3;
+    doc
+      .moveTo(cx + rIn * Math.cos(ang), cy + rIn * Math.sin(ang))
+      .lineTo(cx + (r - 1) * Math.cos(ang), cy + (r - 1) * Math.sin(ang))
+      .lineWidth(isMajor ? 1.1 : 0.5)
+      .strokeColor(isMajor ? WS_COLORS.ink : WS_COLORS.soft)
+      .stroke();
+  }
+  for (let n = 1; n <= 12; n++) {
+    const ang = ((n * 30 - 90) * Math.PI) / 180;
+    const lr = r - 12.5;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(String(n), cx + lr * Math.cos(ang) - 7, cy + lr * Math.sin(ang) - 3.5, {
+        width: 14,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+
+  const hNorm = ((spec.hour % 12) + 12) % 12 || 12;
+  const mNorm = Math.max(0, Math.min(59, spec.minute));
+  const minRad = ((mNorm * 6 - 90) * Math.PI) / 180;
+  const hourRad = ((((hNorm % 12) + mNorm / 60) * 30 - 90) * Math.PI) / 180;
+
+  doc
+    .moveTo(cx, cy)
+    .lineTo(cx + r * 0.48 * Math.cos(hourRad), cy + r * 0.48 * Math.sin(hourRad))
+    .lineWidth(2.3)
+    .strokeColor(WS_COLORS.ink)
+    .stroke();
+  doc
+    .moveTo(cx, cy)
+    .lineTo(cx + r * 0.75 * Math.cos(minRad), cy + r * 0.75 * Math.sin(minRad))
+    .lineWidth(1.5)
+    .strokeColor(WS_COLORS.amberStroke)
+    .stroke();
+  doc.circle(cx, cy, 2.3).fill(WS_COLORS.ink);
+}
+
+function drawRuler(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'ruler' }>
+): void {
+  const maxInches = Math.max(1, Math.min(12, spec.maxInches ?? 5));
+  const totalQ = maxInches * 4;
+  const padX = 20;
+  const rulerW = w - padX * 2;
+  const qStep = rulerW / totalQ;
+  const rulerY = y + (spec.quarterInches !== undefined ? 22 : 12);
+  const rulerH = Math.min(30, h - 28);
+
+  if (spec.quarterInches !== undefined && spec.quarterInches > 0) {
+    const barQ = Math.min(totalQ, Math.max(0, spec.quarterInches));
+    doc
+      .roundedRect(x + padX, rulerY - 16, barQ * qStep, 12, 2)
+      .fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+  }
+
+  doc.rect(x + padX, rulerY, rulerW, rulerH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+  for (let q = 0; q <= totalQ; q++) {
+    const tx = x + padX + q * qStep;
+    const isWhole = q % 4 === 0;
+    const isHalf = q % 4 === 2;
+    const tickH = isWhole ? 13 : isHalf ? 9 : 5.5;
+    doc
+      .moveTo(tx, rulerY)
+      .lineTo(tx, rulerY + tickH)
+      .lineWidth(isWhole ? 1.2 : isHalf ? 0.9 : 0.6)
+      .strokeColor(WS_COLORS.ink)
+      .stroke();
+    if (isWhole) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.ink)
+        .text(String(q / 4), tx - 10, rulerY + 15, { width: 20, align: 'center', lineBreak: false });
+    }
+  }
+}
+
+function drawLinePlot(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'line-plot' }>
+): void {
+  const labels = spec.labels.slice(0, 24);
+  const n = labels.length;
+  const padX = 24;
+  const lineX1 = x + padX;
+  const lineX2 = x + w - padX;
+  const baseY = y + h - 18;
+  const step = n > 1 ? (lineX2 - lineX1) / (n - 1) : 0;
+
+  doc.moveTo(lineX1 - 8, baseY).lineTo(lineX2 + 8, baseY).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
+
+  for (let i = 0; i < n; i++) {
+    const tx = n === 1 ? (lineX1 + lineX2) / 2 : lineX1 + i * step;
+    doc.moveTo(tx, baseY - 3).lineTo(tx, baseY + 4).lineWidth(1).strokeColor(WS_COLORS.darkBorder).stroke();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7)
+      .fillColor(WS_COLORS.ink)
+      .text(sanitizeWorkspaceText(labels[i]), tx - 18, baseY + 6, {
+        width: 36,
+        align: 'center',
+        lineBreak: false,
+      });
+
+    const count = Math.max(0, Math.min(8, spec.counts?.[i] ?? 0));
+    const stackSpace = Math.max(7, Math.min(10, (baseY - y - 6) / Math.max(1, count)));
+    for (let k = 0; k < count; k++) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.amberText)
+        .text('X', tx - 6, baseY - 12 - k * stackSpace, { width: 12, align: 'center', lineBreak: false });
+    }
+  }
+}
+
+function drawBeaker(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'beaker' }>
+): void {
+  const cap = Math.max(1, spec.capacityMl);
+  const unit = spec.unit ?? 'mL';
+  const hasTwo = spec.secondFillMl !== undefined;
+
+  const drawSingleBeaker = (bx: number, by: number, bw: number, bh: number, fillVal: number, tag?: string) => {
+    const fill = Math.max(0, Math.min(cap, fillVal));
+    const fillH = (fill / cap) * bh;
+    if (tag) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.ink)
+        .text(tag, bx, by - 11, { width: bw, align: 'center', lineBreak: false });
+    }
+    if (fillH > 0) {
+      doc.rect(bx + 1, by + bh - fillH, bw - 2, fillH).fill(WS_COLORS.indigoBg);
+      doc
+        .moveTo(bx + 1, by + bh - fillH)
+        .lineTo(bx + bw - 1, by + bh - fillH)
+        .lineWidth(1.2)
+        .strokeColor(WS_COLORS.indigoStroke)
+        .stroke();
+    }
+    doc.roundedRect(bx, by, bw, bh, 3).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
+
+    const ticks = 10;
+    for (let i = 0; i <= ticks; i++) {
+      const frac = i / ticks;
+      const ty = by + bh - frac * bh;
+      const isMajor = i % 2 === 0;
+      doc
+        .moveTo(bx, ty)
+        .lineTo(bx + (isMajor ? 10 : 6), ty)
+        .lineWidth(isMajor ? 1 : 0.6)
+        .strokeColor(WS_COLORS.darkBorder)
+        .stroke();
+      if (isMajor && i > 0) {
+        const val = Math.round(cap * frac);
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(6.5)
+          .fillColor(WS_COLORS.muted)
+          .text(String(val), bx - 32, ty - 3, { width: 28, align: 'right', lineBreak: false });
+      }
+    }
+  };
+
+  if (hasTwo) {
+    const bw = 42;
+    const bh = Math.min(66, h - 22);
+    const by = y + 14;
+    const oxA = x + 44;
+    const oxB = x + 150;
+    drawSingleBeaker(oxA, by, bw, bh, spec.fillMl, 'A');
+    drawSingleBeaker(oxB, by, bw, bh, spec.secondFillMl!, 'B');
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(`Max: ${cap} ${unit}`, oxB + bw + 8, by + bh / 2 - 4, { width: 92, lineBreak: false });
+  } else {
+    const bw = 48;
+    const bh = Math.min(76, h - 18);
+    const bx = x + (w - bw) / 2 + 12;
+    const by = y + 6;
+    drawSingleBeaker(bx, by, bw, bh, spec.fillMl);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(`Max: ${cap} ${unit}`, bx + bw + 8, by + bh / 2 - 4, { width: 76, lineBreak: false });
+  }
+}
+
+function drawScale(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'scale' }>
+): void {
+  const maxVal = Math.max(1, spec.maxKg);
+  const unit = spec.unit ?? 'kg';
+  const hasTwo = spec.secondMassKg !== undefined;
+
+  const drawSingleDial = (cx: number, cy: number, r: number, massVal: number, tag?: string) => {
+    const mass = Math.max(0, Math.min(maxVal, massVal));
+    if (tag) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.ink)
+        .text(tag, cx - 12, cy - r - 11, { width: 24, align: 'center', lineBreak: false });
+    }
+    doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.white, WS_COLORS.ink);
+
+    const ticks = 10;
+    for (let i = 0; i <= ticks; i++) {
+      const frac = i / ticks;
+      const deg = -225 + frac * 270;
+      const rad = (deg * Math.PI) / 180;
+      const isMajor = i % 2 === 0;
+      const rIn = isMajor ? r - 7 : r - 4;
+      doc
+        .moveTo(cx + rIn * Math.cos(rad), cy + rIn * Math.sin(rad))
+        .lineTo(cx + r * Math.cos(rad), cy + r * Math.sin(rad))
+        .lineWidth(isMajor ? 1.1 : 0.6)
+        .strokeColor(WS_COLORS.darkBorder)
+        .stroke();
+      if (isMajor) {
+        const val = Number((maxVal * frac).toFixed(1));
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(6)
+          .fillColor(WS_COLORS.muted)
+          .text(String(val), cx + (r - 12.5) * Math.cos(rad) - 9, cy + (r - 12.5) * Math.sin(rad) - 3, {
+            width: 18,
+            align: 'center',
+            lineBreak: false,
+          });
+      }
+    }
+
+    const pointerDeg = -225 + (mass / maxVal) * 270;
+    const pointerRad = (pointerDeg * Math.PI) / 180;
+    doc
+      .moveTo(cx, cy)
+      .lineTo(cx + (r - 10) * Math.cos(pointerRad), cy + (r - 10) * Math.sin(pointerRad))
+      .lineWidth(1.8)
+      .strokeColor(WS_COLORS.amberStroke)
+      .stroke();
+    doc.circle(cx, cy, 2.4).fill(WS_COLORS.ink);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(unit, cx - 12, cy + r - 12, { width: 24, align: 'center', lineBreak: false });
+  };
+
+  if (hasTwo) {
+    const r = Math.min(34, (h - 20) / 2);
+    const cy = y + h / 2 + 6;
+    drawSingleDial(x + w * 0.28, cy, r, spec.massKg, 'A');
+    drawSingleDial(x + w * 0.72, cy, r, spec.secondMassKg!, 'B');
+  } else {
+    const r = Math.min(40, (h - 14) / 2);
+    drawSingleDial(x + w / 2, y + h / 2 + 2, r, spec.massKg);
+  }
+}
+
+function drawIsoBox(
+  doc: PDFKit.PDFDocument,
+  cx: number,
+  cy: number,
+  l: number,
+  w: number,
+  h: number,
+  unitPx: number,
+  fills: { top: string; left: string; right: string }
+): void {
+  const dx = unitPx;
+  const dy = unitPx * 0.52;
+  const dz = unitPx * 0.88;
+
+  // Center around bottom-back origin
+  const p = (ix: number, iy: number, iz: number): [number, number] => [
+    cx + (ix - iy) * dx,
+    cy + (ix + iy) * dy - iz * dz,
+  ];
+
+  const topPts = [p(0, 0, h), p(l, 0, h), p(l, w, h), p(0, w, h)];
+  const leftPts = [p(0, w, 0), p(l, w, 0), p(l, w, h), p(0, w, h)];
+  const rightPts = [p(l, 0, 0), p(l, w, 0), p(l, w, h), p(l, 0, h)];
+
+  doc.polygon(...topPts).fillAndStroke(fills.top, WS_COLORS.darkBorder);
+  doc.polygon(...leftPts).fillAndStroke(fills.left, WS_COLORS.darkBorder);
+  doc.polygon(...rightPts).fillAndStroke(fills.right, WS_COLORS.darkBorder);
+
+  // Unit grid lines on visible faces (capped to keep large dimensions readable)
+  const capL = Math.min(10, Math.round(l));
+  const capW = Math.min(10, Math.round(w));
+  const capH = Math.min(10, Math.round(h));
+
+  doc.lineWidth(0.45).strokeColor(WS_COLORS.soft);
+  for (let i = 1; i < capL; i++) {
+    const t = (i / capL) * l;
+    doc.moveTo(...p(t, 0, h)).lineTo(...p(t, w, h)).stroke();
+    doc.moveTo(...p(t, w, 0)).lineTo(...p(t, w, h)).stroke();
+  }
+  for (let j = 1; j < capW; j++) {
+    const t = (j / capW) * w;
+    doc.moveTo(...p(0, t, h)).lineTo(...p(l, t, h)).stroke();
+    doc.moveTo(...p(l, t, 0)).lineTo(...p(l, t, h)).stroke();
+  }
+  for (let k = 1; k < capH; k++) {
+    const t = (k / capH) * h;
+    doc.moveTo(...p(0, w, t)).lineTo(...p(l, w, t)).stroke();
+    doc.moveTo(...p(l, 0, t)).lineTo(...p(l, w, t)).stroke();
+  }
+}
+
+function getIsoBounds(
+  boxes: Array<{ ox: number; oy: number; oz: number; l: number; w: number; h: number }>
+): { minX: number; maxX: number; minY: number; maxY: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const b of boxes) {
+    for (const ix of [b.ox, b.ox + b.l]) {
+      for (const iy of [b.oy, b.oy + b.w]) {
+        for (const iz of [b.oz, b.oz + b.h]) {
+          const px = ix - iy;
+          const py = (ix + iy) * 0.52 - iz * 0.88;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY };
+}
+
+function drawVolumePrism(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'volume-prism' }>
+): void {
+  const l = Math.max(1, spec.length ?? 4);
+  const wi = Math.max(1, spec.width ?? 3);
+  const hi = Math.max(1, spec.height ?? 3);
+
+  const isComposite = spec.variant === 'composite' && spec.l2 && spec.w2 && spec.h2;
+  const l2 = spec.l2 ?? 2;
+  const w2 = spec.w2 ?? wi;
+  const h2 = spec.h2 ?? 2;
+
+  const boxes = isComposite
+    ? [
+        { ox: 0, oy: 0, oz: 0, l, w: wi, h: hi },
+        { ox: l, oy: 0, oz: 0, l: l2, w: w2, h: h2 },
+      ]
+    : [{ ox: 0, oy: 0, oz: 0, l, w: wi, h: hi }];
+
+  const bounds = getIsoBounds(boxes);
+  const spanX = Math.max(1, bounds.maxX - bounds.minX);
+  const spanY = Math.max(1, bounds.maxY - bounds.minY);
+  const availW = w - 24;
+  const availH = h - 22;
+  const unitPx = Math.max(2.5, Math.min(13, availW / spanX, availH / spanY));
+
+  const drawW = spanX * unitPx;
+  const drawH = spanY * unitPx;
+  const originX = x + (w - drawW) / 2 - bounds.minX * unitPx;
+  const originY = y + (availH - drawH) / 2 - bounds.minY * unitPx + 2;
+
+  if (isComposite) {
+    drawIsoBox(doc, originX, originY, l, wi, hi, unitPx, {
+      top: WS_COLORS.slateBg,
+      left: WS_COLORS.gridLight,
+      right: WS_COLORS.border,
+    });
+    drawIsoBox(doc, originX + l * unitPx, originY + l * unitPx * 0.52, l2, w2, h2, unitPx, {
+      top: WS_COLORS.amberBg,
+      left: '#FDE68A',
+      right: '#FCD34D',
+    });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(`A: ${l}x${wi}x${hi}   B: ${l2}x${w2}x${h2}`, x + 4, y + h - 12, {
+        width: w - 8,
+        align: 'center',
+        lineBreak: false,
+      });
+  } else {
+    drawIsoBox(doc, originX, originY, l, wi, hi, unitPx, {
+      top: WS_COLORS.slateBg,
+      left: WS_COLORS.gridLight,
+      right: WS_COLORS.border,
+    });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(`Dimensions: ${l} x ${wi} x ${hi}`, x + 4, y + h - 12, {
+        width: w - 8,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+}
+
+function drawConversionTable(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'conversion-table' }>
+): void {
+  const rows = spec.rows.slice(0, 6);
+  const totalRows = 1 + rows.length;
+  const rowH = Math.min(16, (h - 4) / totalRows);
+  const tableW = Math.min(w - 16, 220);
+  const colW = tableW / 2;
+  const ox = x + (w - tableW) / 2;
+
+  doc.rect(ox, y, colW, rowH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+  doc.rect(ox + colW, y, colW, rowH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+  doc.font('Helvetica-Bold').fontSize(8).fillColor(WS_COLORS.ink);
+  doc.text(sanitizeWorkspaceText(spec.fromUnit), ox + 4, y + 4, { width: colW - 8, align: 'center', lineBreak: false });
+  doc.text(sanitizeWorkspaceText(spec.toUnit), ox + colW + 4, y + 4, { width: colW - 8, align: 'center', lineBreak: false });
+
+  rows.forEach((row, idx) => {
+    const ry = y + (idx + 1) * rowH;
+    doc.rect(ox, ry, colW, rowH).fillAndStroke(WS_COLORS.white, WS_COLORS.border);
+    doc.rect(ox + colW, ry, colW, rowH).fillAndStroke(WS_COLORS.white, WS_COLORS.border);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(WS_COLORS.ink);
+    doc.text(sanitizeWorkspaceText(row.from || '____'), ox + 4, ry + 4, {
+      width: colW - 8,
+      align: 'center',
+      lineBreak: false,
+    });
+    doc.text(sanitizeWorkspaceText(row.to || '____'), ox + colW + 4, ry + 4, {
+      width: colW - 8,
+      align: 'center',
+      lineBreak: false,
+    });
+  });
+}
+
+function drawMultiplesStrip(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'multiples-strip' }>
+): void {
+  const nums = spec.numbers.slice(0, 4);
+  const len = Math.max(2, Math.min(12, spec.length ?? 6));
+  const rowGap = 4;
+  const rowH = Math.min(20, (h - (nums.length - 1) * rowGap) / nums.length);
+  const labelW = 76;
+  const trackX = x + labelW + 6;
+  const boxGap = 4;
+  const boxW = Math.min(44, (w - labelW - 16 - (len - 1) * boxGap) / len);
+
+  nums.forEach((num, rIdx) => {
+    const ry = y + rIdx * (rowH + rowGap);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(WS_COLORS.ink)
+      .text(`Multiples of ${num}:`, x, ry + rowH / 2 - 4, {
+        width: labelW,
+        align: 'right',
+        lineBreak: false,
+      });
+    for (let i = 0; i < len; i++) {
+      const bx = trackX + i * (boxW + boxGap);
+      doc.roundedRect(bx, ry, boxW, rowH, 3).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+      if (i === 0) {
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8.5)
+          .fillColor(WS_COLORS.indigoText)
+          .text(String(num), bx, ry + rowH / 2 - 4, { width: boxW, align: 'center', lineBreak: false });
+      }
+    }
+  });
+}
+
+function drawScaledGraph(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'scaled-graph' }>
+): void {
+  const cats = spec.categories.slice(0, 8);
+  const maxCount = Math.max(4, ...cats.map((c) => Math.ceil(c.count)));
+  const labelW = 68;
+  const chartX = x + labelW + 6;
+  const chartW = w - labelW - 18;
+  const headerH = 14;
+  const axisH = spec.graphType === 'bar' ? 14 : 4;
+  const rowH = Math.min(18, (h - headerH - axisH) / Math.max(1, cats.length));
+  const stepW = chartW / maxCount;
+
+  // Scale key badge
+  const keyText = spec.graphType === 'picture' ? `Key: 1 circle = ${spec.scale}` : `Scale: 1 step = ${spec.scale}`;
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(7.5)
+    .fillColor(WS_COLORS.amberText)
+    .text(keyText, x, y + 1, { width: w - 4, align: 'right', lineBreak: false });
+
+  const startY = y + headerH;
+  cats.forEach((cat, idx) => {
+    const ry = startY + idx * rowH;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(sanitizeWorkspaceText(cat.label), x, ry + rowH / 2 - 4, {
+        width: labelW,
+        align: 'right',
+        lineBreak: false,
+      });
+
+    if (spec.graphType === 'picture') {
+      const full = Math.floor(cat.count);
+      const radius = Math.min(5, rowH * 0.34);
+      for (let i = 0; i < full; i++) {
+        doc
+          .circle(chartX + i * stepW + stepW / 2, ry + rowH / 2, radius)
+          .fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+      }
+      if (cat.count - full >= 0.4) {
+        const cx = chartX + full * stepW + stepW / 2;
+        const cy = ry + rowH / 2;
+        doc
+          .path(`M ${cx} ${cy - radius} A ${radius} ${radius} 0 0 0 ${cx} ${cy + radius} Z`)
+          .fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+      }
+    } else {
+      for (let g = 0; g <= maxCount; g++) {
+        const gx = chartX + g * stepW;
+        doc.moveTo(gx, ry).lineTo(gx, ry + rowH).lineWidth(0.45).strokeColor(WS_COLORS.border).stroke();
+      }
+      const barW = Math.max(0, cat.count * stepW);
+      if (barW > 0) {
+        doc
+          .roundedRect(chartX, ry + 2, barW, Math.max(6, rowH - 4), 2)
+          .fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
+      }
+    }
+  });
+
+  if (spec.graphType === 'bar') {
+    const axisY = startY + cats.length * rowH + 2;
+    for (let g = 0; g <= maxCount; g++) {
+      const gx = chartX + g * stepW;
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(6.5)
+        .fillColor(WS_COLORS.muted)
+        .text(String(g * spec.scale), gx - 10, axisY, { width: 20, align: 'center', lineBreak: false });
+    }
+  }
+}
+
+const SPLIT_LAYOUT_KINDS = new Set<PdfWorkspaceSpec['kind']>([
+  'coordinate-plane',
+  'area-model',
+  'decimals-add-sub',
+  'hundredths-grid',
+  'unit-grid',
+  'shape-diagram',
+  'protractor',
+  'angle-diagram',
+  'clock',
+  'beaker',
+  'scale',
+  'volume-prism',
+  'conversion-table',
+  'scaled-graph',
+]);
+
+export function drawWorkspaceArea(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  workspace: PdfWorkspaceSpec
+): void {
+  doc.save();
+  doc.roundedRect(x, y, width, height, 4).fillAndStroke(WS_COLORS.white, WS_COLORS.border);
+
+  // Clip strictly inside the rounded box so no drawing can ever escape
+  doc.rect(x + 2, y + 2, width - 4, height - 4).clip();
+
+  const isSplit = SPLIT_LAYOUT_KINDS.has(workspace.kind);
+  const drawX = x + 8;
+  const drawY = y + 6;
+  const drawW = isSplit ? Math.floor(width * 0.62) : width - 16;
+  const drawH = isSplit ? height - 12 : height - 24;
+
+  switch (workspace.kind) {
+    case 'box-division':
+      drawBoxDivision(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'decimals-divide':
+      drawDecimalsDivide(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'decimals-add-sub':
+      drawDecimalsAddSub(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'area-model':
+      drawAreaModel(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'coordinate-plane':
+      drawCoordinatePlane(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'number-line':
+      drawNumberLine(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'fraction-bars':
+      drawFractionBars(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'tape-diagram':
+      drawTapeDiagram(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'hundredths-grid':
+      drawHundredthsGrid(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'place-value-table':
+      drawPlaceValueTable(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'unit-grid':
+      drawUnitGrid(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'shape-diagram':
+      drawShapeDiagram(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'protractor':
+      drawProtractor(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'angle-diagram':
+      drawAngleDiagram(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'clock':
+      drawClock(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'ruler':
+      drawRuler(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'line-plot':
+      drawLinePlot(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'beaker':
+      drawBeaker(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'scale':
+      drawScale(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'volume-prism':
+      drawVolumePrism(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'conversion-table':
+      drawConversionTable(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'multiples-strip':
+      drawMultiplesStrip(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'scaled-graph':
+      drawScaledGraph(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+  }
+
+  if (isSplit) {
+    const divX = x + drawW + 14;
+    doc.save();
+    doc.dash(3, { space: 2 }).moveTo(divX, y + 6).lineTo(divX, y + height - 6).lineWidth(0.6).strokeColor(WS_COLORS.border).stroke();
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.soft)
+      .text('Show your thinking:', divX + 8, y + 8, { width: width - drawW - 28, lineBreak: false });
+    drawAnswerLine(doc, divX + 8, y + height - 16, width - drawW - 28);
+  } else {
+    drawAnswerLine(doc, x + width - 172, y + height - 15, 162);
+  }
+
+  doc.restore();
+}

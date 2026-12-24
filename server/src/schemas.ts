@@ -69,6 +69,197 @@ export const VocabItemSchema = z.object({
 
 export type VocabItem = z.infer<typeof VocabItemSchema>;
 
+export const PdfWorkspaceSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('box-division'),
+    dividend: z.number().finite().nonnegative().max(9999999),
+    divisor: z.number().finite().positive().max(99999),
+    digits: z.number().int().min(1).max(8),
+  }),
+  z.object({
+    kind: z.literal('decimals-divide'),
+    dividendStr: z.string().trim().min(1).max(24),
+    divisor: z.number().finite().positive().max(99999),
+    digits: z.number().int().min(1).max(8),
+    decimalAfterBoxIndex: z.number().int().min(0).max(7).optional(),
+    shiftHint: z.string().trim().max(120).optional(),
+  }),
+  z.object({
+    kind: z.literal('decimals-add-sub'),
+    op: z.enum(['add', 'sub']),
+    aStr: z.string().trim().min(1).max(24),
+    bStr: z.string().trim().min(1).max(24),
+    columns: z.array(z.string().trim().min(1).max(10)).min(1).max(12),
+  }),
+  z.object({
+    kind: z.literal('area-model'),
+    factorA: z.number().finite().positive().max(100000),
+    factorB: z.number().finite().positive().max(100000),
+  }),
+  z.object({
+    kind: z.literal('coordinate-plane'),
+    maxAxis: z.number().int().min(4).max(20).optional(),
+    connectPolygon: z.boolean().optional(),
+    points: z
+      .array(
+        z.object({
+          x: z.number().finite().min(0).max(20),
+          y: z.number().finite().min(0).max(20),
+          label: z.string().trim().max(12).optional(),
+        })
+      )
+      .max(16)
+      .optional(),
+  }),
+  z.object({
+    kind: z.literal('number-line'),
+    min: z.number().finite().min(-1000).max(1000000),
+    max: z.number().finite().min(-1000).max(1000000),
+    stepDenom: z.number().int().min(1).max(24),
+    tickLabels: z.array(z.string().trim().max(16)).max(32).optional(),
+    highlightTicks: z.array(z.number().finite()).max(16).optional(),
+  }),
+  z.object({
+    kind: z.literal('fraction-bars'),
+    bars: z
+      .array(
+        z.object({
+          total: z.number().int().min(1).max(24),
+          shaded: z.number().int().min(0).max(24),
+          label: z.string().trim().max(24).optional(),
+        })
+      )
+      .min(1)
+      .max(6),
+    showBlankStrip: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('tape-diagram'),
+    parts: z.number().int().min(1).max(16),
+    partLabel: z.string().trim().max(24).optional(),
+    totalLabel: z.string().trim().max(24).optional(),
+    multiplier: z.number().finite().positive().max(100).optional(),
+  }),
+  z.object({
+    kind: z.literal('hundredths-grid'),
+    shadedA: z.number().int().min(0).max(100).optional(),
+    shadedB: z.number().int().min(0).max(100).optional(),
+  }),
+  z.object({
+    kind: z.literal('place-value-table'),
+    columns: z.array(z.string().trim().min(1).max(10)).min(1).max(12),
+    seedRows: z.array(z.array(z.string().trim().max(10)).max(12)).max(6).optional(),
+  }),
+  z.object({
+    kind: z.literal('unit-grid'),
+    cols: z.number().int().min(1).max(20),
+    rows: z.number().int().min(1).max(20),
+    rectW: z.number().finite().positive().max(20).optional(),
+    rectH: z.number().finite().positive().max(20).optional(),
+    cutoutW: z.number().finite().nonnegative().max(20).optional(),
+    cutoutH: z.number().finite().nonnegative().max(20).optional(),
+  }),
+  z.object({
+    kind: z.literal('shape-diagram'),
+    shapeType: z.enum(['polygon', 'symmetry', 'perimeter', 'missing-side']),
+    sides: z.array(z.number().finite().positive().max(10000)).max(12).optional(),
+    missingIndex: z.number().int().min(0).max(11).optional(),
+    knownPerimeter: z.number().finite().positive().max(100000).optional(),
+    shapeLabel: z.string().trim().max(48).optional(),
+    gridCols: z.number().int().min(1).max(20).optional(),
+    gridRows: z.number().int().min(1).max(20).optional(),
+  }),
+  z.object({
+    kind: z.literal('protractor'),
+    angleDeg: z.number().finite().min(0).max(360).optional(),
+    showRay: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('angle-diagram'),
+    totalDeg: z.number().finite().positive().max(360),
+    knownDeg: z.number().finite().nonnegative().max(360),
+    angleBDeg: z.number().finite().nonnegative().max(360).optional(),
+    unknown: z.enum(['part', 'total']).optional(),
+  }),
+  z.object({
+    kind: z.literal('clock'),
+    hour: z.number().int().min(1).max(12),
+    minute: z.number().int().min(0).max(59),
+  }),
+  z.object({
+    kind: z.literal('ruler'),
+    maxInches: z.number().int().min(1).max(12).optional(),
+    quarterInches: z.number().int().min(0).max(48).optional(),
+  }),
+  z.object({
+    kind: z.literal('line-plot'),
+    labels: z.array(z.string().trim().min(1).max(16)).min(1).max(24),
+    counts: z.array(z.number().int().min(0).max(15)).max(24).optional(),
+  }),
+  z.object({
+    kind: z.literal('beaker'),
+    capacityMl: z.number().finite().positive().max(100000),
+    fillMl: z.number().finite().nonnegative().max(100000),
+    secondFillMl: z.number().finite().nonnegative().max(100000).optional(),
+    unit: z.enum(['mL', 'L']).optional(),
+    hideLabel: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('scale'),
+    maxKg: z.number().finite().positive().max(100000),
+    massKg: z.number().finite().nonnegative().max(100000),
+    secondMassKg: z.number().finite().nonnegative().max(100000).optional(),
+    unit: z.enum(['g', 'kg']).optional(),
+    hideLabel: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('volume-prism'),
+    variant: z.enum(['single', 'composite']).optional(),
+    length: z.number().finite().positive().max(100).optional(),
+    width: z.number().finite().positive().max(100).optional(),
+    height: z.number().finite().positive().max(100).optional(),
+    l2: z.number().finite().positive().max(100).optional(),
+    w2: z.number().finite().positive().max(100).optional(),
+    h2: z.number().finite().positive().max(100).optional(),
+  }),
+  z.object({
+    kind: z.literal('conversion-table'),
+    fromUnit: z.string().trim().min(1).max(24),
+    toUnit: z.string().trim().min(1).max(24),
+    factor: z.number().finite().positive().max(100000),
+    rows: z
+      .array(
+        z.object({
+          from: z.string().trim().max(24),
+          to: z.string().trim().max(24),
+        })
+      )
+      .min(1)
+      .max(8),
+  }),
+  z.object({
+    kind: z.literal('multiples-strip'),
+    numbers: z.array(z.number().finite().positive().max(1000)).min(1).max(4),
+    length: z.number().int().min(2).max(12).optional(),
+  }),
+  z.object({
+    kind: z.literal('scaled-graph'),
+    graphType: z.enum(['picture', 'bar']),
+    scale: z.number().finite().positive().max(1000),
+    categories: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1).max(24),
+          count: z.number().finite().min(0).max(20),
+        })
+      )
+      .min(1)
+      .max(8),
+  }),
+]);
+
+export type PdfWorkspaceSpec = z.infer<typeof PdfWorkspaceSchema>;
+
 export const PdfProblemSchema = z.object({
   id: z.union([z.number().int(), z.string().trim().min(1).max(40)]),
   unitLabel: z.string().trim().min(1).max(60),
@@ -79,12 +270,13 @@ export const PdfProblemSchema = z.object({
   hint: z.string().trim().max(400).optional(),
   clueReason: z.string().trim().max(400).optional(),
   workStyle: z.enum(['box', 'grid', 'lines']).default('box'),
+  workspace: PdfWorkspaceSchema.optional(),
 });
 
 export const PdfWorksheetRequestSchema = z.object({
   title: z.string().trim().min(1).max(120),
   subtitle: z.string().trim().min(1).max(160),
-  directions: z.string().trim().min(1).max(300),
+  directions: z.string().trim().min(1).max(400),
   grade: z.union([z.literal(3), z.literal(4), z.literal(5)]),
   themeLabel: z.string().trim().max(40).optional(),
   readingLevelLabel: z.string().trim().max(40).optional(),

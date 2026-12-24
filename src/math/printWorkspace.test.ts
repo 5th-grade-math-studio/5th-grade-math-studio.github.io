@@ -1,0 +1,684 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { WorksheetVisual } from '../components/worksheet/types.ts';
+import { ProblemVisual, WorksheetPrintLayout } from '../components/worksheet/WorksheetPrintLayout.tsx';
+import { buildBoxDivisionWorksheet } from '../units/box-division/worksheet.ts';
+import { buildCoordinatePlaneWorksheet } from '../units/coordinate-plane/worksheet.ts';
+import { buildDecimalsAddSubWorksheet } from '../units/decimals-add-sub/worksheet.ts';
+import { buildDecimalsDivideWorksheet } from '../units/decimals-divide/worksheet.ts';
+import { buildDecimalsMultiplyWorksheet } from '../units/decimals-multiply/worksheet.ts';
+import { buildDecimalsPlaceValueWorksheet } from '../units/decimals-place-value/worksheet.ts';
+import { buildFractionsDivisionWorksheet } from '../units/fractions-division/worksheet.ts';
+import { buildFractionsOpsWorksheet } from '../units/fractions-ops/worksheet.ts';
+import { buildFractionsUnlikeWorksheet } from '../units/fractions-unlike/worksheet.ts';
+import { buildG3AddSub1000Worksheet } from '../units/g3-add-sub-1000/worksheet.ts';
+import { buildG3AreaMultiplicationWorksheet } from '../units/g3-area-multiplication/worksheet.ts';
+import { buildG3EqualGroupsWorksheet } from '../units/g3-equal-groups/worksheet.ts';
+import { buildG3FractionsNumberLineWorksheet } from '../units/g3-fractions-number-line/worksheet.ts';
+import { buildG3MeasurementTimeWorksheet } from '../units/g3-measurement-time/worksheet.ts';
+import { buildG3MultiplicationDivisionWorksheet } from '../units/g3-multiplication-division/worksheet.ts';
+import { buildG3ScaledGraphsWorksheet } from '../units/g3-scaled-graphs/worksheet.ts';
+import { buildG3ShapesPerimeterWorksheet } from '../units/g3-shapes-perimeter/worksheet.ts';
+import { buildG4AnglesShapesWorksheet } from '../units/g4-angles-shapes/worksheet.ts';
+import { buildG4ComparisonMeasurementWorksheet } from '../units/g4-comparison-measurement/worksheet.ts';
+import { buildG4FactorsMultiplesWorksheet } from '../units/g4-factors-multiples/worksheet.ts';
+import { buildG4FractionEquivalenceWorksheet } from '../units/g4-fraction-equivalence/worksheet.ts';
+import { buildG4FractionOperationsWorksheet } from '../units/g4-fraction-operations/worksheet.ts';
+import { buildG4MultiDigitOpsWorksheet } from '../units/g4-multi-digit-ops/worksheet.ts';
+import { buildG4PlaceValueDecimalsWorksheet } from '../units/g4-place-value-decimals/worksheet.ts';
+import { buildPowersOfTenWorksheet } from '../units/powers-of-ten/worksheet.ts';
+import { buildVolumeWorksheet } from '../units/volume/worksheet.ts';
+import { buildWholeMultiplyWorksheet } from '../units/whole-multiply/worksheet.ts';
+import type { PdfWorkspaceSpec } from '../services/cloudApi.ts';
+import { EXIT_TICKET_TOPICS, generateExitTicket, type ExitTicketTopic } from './exitTicket.ts';
+import {
+  deriveTopicPdfWorkspace,
+  deriveTopicPrintVisual,
+  worksheetVisualToPdfWorkspace,
+} from './printWorkspace.ts';
+import { generateReviewPacket } from './reviewPacket.ts';
+
+function assertPdfWorkspaceBounds(ws: PdfWorkspaceSpec): void {
+  switch (ws.kind) {
+    case 'box-division':
+      expect(ws.dividend).toBeGreaterThanOrEqual(0);
+      expect(ws.dividend).toBeLessThanOrEqual(9999999);
+      expect(ws.divisor).toBeGreaterThan(0);
+      expect(ws.divisor).toBeLessThanOrEqual(99999);
+      expect(ws.digits).toBeGreaterThanOrEqual(1);
+      expect(ws.digits).toBeLessThanOrEqual(8);
+      break;
+    case 'decimals-divide':
+      expect(ws.dividendStr.length).toBeGreaterThan(0);
+      expect(ws.dividendStr.length).toBeLessThanOrEqual(24);
+      expect(ws.divisor).toBeGreaterThan(0);
+      expect(ws.digits).toBeGreaterThanOrEqual(1);
+      expect(ws.digits).toBeLessThanOrEqual(8);
+      break;
+    case 'decimals-add-sub':
+      expect(ws.columns.length).toBeGreaterThanOrEqual(1);
+      expect(ws.columns.length).toBeLessThanOrEqual(12);
+      break;
+    case 'area-model':
+      expect(ws.factorA).toBeGreaterThan(0);
+      expect(ws.factorA).toBeLessThanOrEqual(100000);
+      expect(ws.factorB).toBeGreaterThan(0);
+      expect(ws.factorB).toBeLessThanOrEqual(100000);
+      break;
+    case 'coordinate-plane':
+      if (ws.maxAxis !== undefined) {
+        expect(ws.maxAxis).toBeGreaterThanOrEqual(4);
+        expect(ws.maxAxis).toBeLessThanOrEqual(20);
+      }
+      if (ws.points) {
+        expect(ws.points.length).toBeLessThanOrEqual(16);
+        for (const pt of ws.points) {
+          expect(pt.x).toBeGreaterThanOrEqual(0);
+          expect(pt.x).toBeLessThanOrEqual(20);
+          expect(pt.y).toBeGreaterThanOrEqual(0);
+          expect(pt.y).toBeLessThanOrEqual(20);
+        }
+      }
+      break;
+    case 'number-line':
+      expect(ws.stepDenom).toBeGreaterThanOrEqual(1);
+      expect(ws.stepDenom).toBeLessThanOrEqual(24);
+      if (ws.tickLabels) expect(ws.tickLabels.length).toBeLessThanOrEqual(32);
+      if (ws.highlightTicks) expect(ws.highlightTicks.length).toBeLessThanOrEqual(16);
+      break;
+    case 'fraction-bars':
+      expect(ws.bars.length).toBeGreaterThanOrEqual(1);
+      expect(ws.bars.length).toBeLessThanOrEqual(6);
+      for (const b of ws.bars) {
+        expect(b.total).toBeGreaterThanOrEqual(1);
+        expect(b.total).toBeLessThanOrEqual(24);
+        expect(b.shaded).toBeGreaterThanOrEqual(0);
+        expect(b.shaded).toBeLessThanOrEqual(24);
+      }
+      break;
+    case 'tape-diagram':
+      expect(ws.parts).toBeGreaterThanOrEqual(1);
+      expect(ws.parts).toBeLessThanOrEqual(16);
+      break;
+    case 'hundredths-grid':
+      if (ws.shadedA !== undefined) {
+        expect(ws.shadedA).toBeGreaterThanOrEqual(0);
+        expect(ws.shadedA).toBeLessThanOrEqual(100);
+      }
+      if (ws.shadedB !== undefined) {
+        expect(ws.shadedB).toBeGreaterThanOrEqual(0);
+        expect(ws.shadedB).toBeLessThanOrEqual(100);
+      }
+      break;
+    case 'place-value-table':
+      expect(ws.columns.length).toBeGreaterThanOrEqual(1);
+      expect(ws.columns.length).toBeLessThanOrEqual(12);
+      break;
+    case 'unit-grid':
+      expect(ws.cols).toBeGreaterThanOrEqual(1);
+      expect(ws.cols).toBeLessThanOrEqual(20);
+      expect(ws.rows).toBeGreaterThanOrEqual(1);
+      expect(ws.rows).toBeLessThanOrEqual(20);
+      break;
+    case 'shape-diagram':
+      if (ws.sides) expect(ws.sides.length).toBeLessThanOrEqual(12);
+      if (ws.gridCols !== undefined) expect(ws.gridCols).toBeLessThanOrEqual(20);
+      if (ws.gridRows !== undefined) expect(ws.gridRows).toBeLessThanOrEqual(20);
+      break;
+    case 'protractor':
+      if (ws.angleDeg !== undefined) {
+        expect(ws.angleDeg).toBeGreaterThanOrEqual(0);
+        expect(ws.angleDeg).toBeLessThanOrEqual(360);
+      }
+      break;
+    case 'angle-diagram':
+      expect(ws.totalDeg).toBeGreaterThan(0);
+      expect(ws.totalDeg).toBeLessThanOrEqual(360);
+      expect(ws.knownDeg).toBeGreaterThanOrEqual(0);
+      expect(ws.knownDeg).toBeLessThanOrEqual(360);
+      break;
+    case 'clock':
+      expect(ws.hour).toBeGreaterThanOrEqual(1);
+      expect(ws.hour).toBeLessThanOrEqual(12);
+      expect(ws.minute).toBeGreaterThanOrEqual(0);
+      expect(ws.minute).toBeLessThanOrEqual(59);
+      break;
+    case 'ruler':
+      if (ws.maxInches !== undefined) {
+        expect(ws.maxInches).toBeGreaterThanOrEqual(1);
+        expect(ws.maxInches).toBeLessThanOrEqual(12);
+      }
+      break;
+    case 'line-plot':
+      expect(ws.labels.length).toBeGreaterThanOrEqual(1);
+      expect(ws.labels.length).toBeLessThanOrEqual(24);
+      break;
+    case 'beaker':
+      expect(ws.capacityMl).toBeGreaterThan(0);
+      expect(ws.capacityMl).toBeLessThanOrEqual(100000);
+      expect(ws.fillMl).toBeGreaterThanOrEqual(0);
+      expect(ws.fillMl).toBeLessThanOrEqual(100000);
+      break;
+    case 'scale':
+      expect(ws.maxKg).toBeGreaterThan(0);
+      expect(ws.maxKg).toBeLessThanOrEqual(100000);
+      expect(ws.massKg).toBeGreaterThanOrEqual(0);
+      expect(ws.massKg).toBeLessThanOrEqual(100000);
+      break;
+    case 'volume-prism':
+      if (ws.length !== undefined) expect(ws.length).toBeGreaterThan(0);
+      if (ws.width !== undefined) expect(ws.width).toBeGreaterThan(0);
+      if (ws.height !== undefined) expect(ws.height).toBeGreaterThan(0);
+      break;
+    case 'conversion-table':
+      expect(ws.rows.length).toBeGreaterThanOrEqual(1);
+      expect(ws.rows.length).toBeLessThanOrEqual(8);
+      break;
+    case 'multiples-strip':
+      expect(ws.numbers.length).toBeGreaterThanOrEqual(1);
+      expect(ws.numbers.length).toBeLessThanOrEqual(4);
+      break;
+    case 'scaled-graph':
+      expect(ws.categories.length).toBeGreaterThanOrEqual(1);
+      expect(ws.categories.length).toBeLessThanOrEqual(8);
+      break;
+  }
+}
+
+describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 WorksheetVisual kinds', () => {
+  it('deterministically derives non-spoiling print visuals and PdfWorkspaceSpec across all 24 ExitTicketTopics', () => {
+    const seeds = [202605, 1, 42, 777];
+
+    for (const meta of EXIT_TICKET_TOPICS) {
+      for (const seed of seeds) {
+        const questions = generateExitTicket(meta.id, 6, seed);
+        for (const q of questions) {
+          const visual1 = deriveTopicPrintVisual(meta.id, q.prompt, q.standard);
+          const visual2 = deriveTopicPrintVisual(meta.id, q.prompt, q.standard);
+          expect(visual1).toEqual(visual2);
+
+          const ws1 = deriveTopicPdfWorkspace(meta.id, q.prompt, q.standard);
+          const ws2 = deriveTopicPdfWorkspace(meta.id, q.prompt, q.standard);
+          expect(ws1).toEqual(ws2);
+
+          if (/Which quadrilateral/i.test(q.prompt)) {
+            expect(visual1, `3.G.A.1 MCQ should not render a polygon: ${q.prompt}`).toBeUndefined();
+            expect(ws1, `3.G.A.1 MCQ should not emit a polygon workspace: ${q.prompt}`).toBeUndefined();
+            continue;
+          }
+
+          expect(visual1, `${meta.id} (${q.standard}) missing visual for: ${q.prompt}`).toBeDefined();
+          expect(ws1, `${meta.id} (${q.standard}) missing PdfWorkspaceSpec for: ${q.prompt}`).toBeDefined();
+          assertPdfWorkspaceBounds(ws1!);
+
+          const html = renderToStaticMarkup(createElement(ProblemVisual, { visual: visual1! }));
+          expect(html).not.toMatch(/\sstyle\s*=/i);
+          if (!q.prompt.includes(q.expectedDisplay)) {
+            expect(html, `${meta.id} leaked >${q.expectedDisplay}< for "${q.prompt}"`).not.toContain(
+              `>${q.expectedDisplay}<`
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it('covers ReviewPacket problems across Grades 3, 4, and 5 with zero answer leaks', () => {
+    const configs: Array<{ grade: 3 | 4 | 5; units: ('unit-1' | 'unit-2' | 'unit-3' | 'unit-4' | 'unit-5' | 'unit-6' | 'unit-7')[] }> = [
+      { grade: 3, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
+      { grade: 4, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
+      { grade: 5, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
+    ];
+
+    for (const cfg of configs) {
+      const packet = generateReviewPacket({
+        grade: cfg.grade,
+        units: cfg.units,
+        count: 8,
+        seed: 9001,
+      });
+      for (const p of packet.problems) {
+        const topic = (cfg.grade === 5 ? p.unitId : `g${cfg.grade}-${p.unitId}`) as ExitTicketTopic;
+        const visual = deriveTopicPrintVisual(topic, p.prompt, p.standard);
+        const ws = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
+        if (!/Which quadrilateral/i.test(p.prompt)) {
+          expect(visual).toBeDefined();
+          expect(ws).toBeDefined();
+          assertPdfWorkspaceBounds(ws!);
+          const html = renderToStaticMarkup(createElement(ProblemVisual, { visual: visual! }));
+          if (!p.prompt.includes(p.expectedDisplay)) {
+            expect(html).not.toContain(`>${p.expectedDisplay}<`);
+          }
+        }
+      }
+    }
+  });
+
+  it('enforces critical anti-spoiler invariants (§4.1 & §4.2)', () => {
+    // 1. coordinate-plane variant === 'plot' MUST strip points
+    const plotVisual: WorksheetVisual = {
+      kind: 'coordinate-plane',
+      variant: 'plot',
+      points: [{ x: 6, y: 2, label: 'Q' }],
+    };
+    expect(worksheetVisualToPdfWorkspace(plotVisual)).toEqual({
+      kind: 'coordinate-plane',
+      maxAxis: 10,
+      connectPolygon: false,
+      points: [],
+    });
+
+    // read & missing-vertex keep points (and connectPolygon for missing-vertex)
+    const mvVisual: WorksheetVisual = {
+      kind: 'coordinate-plane',
+      variant: 'missing-vertex',
+      points: [
+        { x: 2, y: 2, label: 'A' },
+        { x: 7, y: 2, label: 'B' },
+        { x: 7, y: 6, label: 'C' },
+      ],
+      connectPolygon: true,
+    };
+    expect(worksheetVisualToPdfWorkspace(mvVisual)).toEqual({
+      kind: 'coordinate-plane',
+      maxAxis: 10,
+      connectPolygon: true,
+      points: [
+        { x: 2, y: 2, label: 'A' },
+        { x: 7, y: 2, label: 'B' },
+        { x: 7, y: 6, label: 'C' },
+      ],
+    });
+
+    // 2. g3-unit-7 MCQ never leaks single polygon
+    expect(
+      deriveTopicPrintVisual(
+        'g3-unit-7',
+        'Which quadrilateral ALWAYS has 4 equal sides AND 4 right angles?',
+        '3.G.A.1'
+      )
+    ).toBeUndefined();
+    expect(
+      deriveTopicPdfWorkspace(
+        'g3-unit-7',
+        'Which quadrilateral ALWAYS has 4 equal sides AND 4 right angles?',
+        '3.G.A.1'
+      )
+    ).toBeUndefined();
+
+    // 3. g3-unit-5 number line always sets hidePointLabel: true and never prints expectedDisplay
+    const g3u5Vis = deriveTopicPrintVisual(
+      'g3-unit-5',
+      'A number line from 0 to 2 is split into 4 equal parts per whole. Starting at 0, you make 5 jumps of 1/4. What fraction do you land on?',
+      '3.NF.A.2'
+    );
+    expect(g3u5Vis).toEqual({
+      kind: 'g3-fractions-number-line',
+      variant: 'number-line',
+      numA: 5,
+      denA: 4,
+      maxWhole: 2,
+      hidePointLabel: true,
+    });
+    const g3u5Ws = deriveTopicPdfWorkspace(
+      'g3-unit-5',
+      'A number line from 0 to 2 is split into 4 equal parts per whole. Starting at 0, you make 5 jumps of 1/4. What fraction do you land on?',
+      '3.NF.A.2'
+    );
+    expect(g3u5Ws).toEqual({
+      kind: 'number-line',
+      min: 0,
+      max: 2,
+      stepDenom: 4,
+      highlightTicks: [5 / 4],
+    });
+
+    // 4. unit-7 (5.G.A.1) plots ONLY starting coordinate, never target; 5.OA.B.3 > 10 scales maxAxis or strips points
+    const u7Move = deriveTopicPrintVisual(
+      'unit-7',
+      'Start at (2, 3) on a coordinate grid. Move 4 units right along the x-axis and 5 units up along the y-axis. What ordered pair (x, y) do you land on?',
+      '5.G.A.1'
+    );
+    expect(u7Move).toEqual({
+      kind: 'coordinate-plane',
+      variant: 'read',
+      points: [{ x: 2, y: 3, label: 'Start' }],
+    });
+
+    const u7Origin = deriveTopicPrintVisual(
+      'unit-7',
+      'Starting from the origin (0, 0), a point is 6 units right along the x-axis and 3 units up along the y-axis. Write its ordered pair (x, y).',
+      '5.G.A.1'
+    );
+    expect(u7Origin).toEqual({
+      kind: 'coordinate-plane',
+      variant: 'read',
+      points: [{ x: 0, y: 0, label: 'Start' }],
+    });
+
+    const patternOver10Prompt =
+      'Find the next ordered pair in the pattern (x: Start 1, +2; y: Start 2, +4): (1, 2), (3, 6), (5, 10), (7, 14), ___';
+    const patternPrint = deriveTopicPrintVisual('unit-7', patternOver10Prompt, '5.OA.B.3');
+    expect(patternPrint).toEqual({
+      kind: 'coordinate-plane',
+      variant: 'plot',
+      points: [],
+    });
+    const patternPdf = deriveTopicPdfWorkspace('unit-7', patternOver10Prompt, '5.OA.B.3');
+    expect(patternPdf).toEqual({
+      kind: 'coordinate-plane',
+      maxAxis: 16,
+      connectPolygon: false,
+      points: [
+        { x: 1, y: 2 },
+        { x: 3, y: 6 },
+        { x: 5, y: 10 },
+        { x: 7, y: 14 },
+      ],
+    });
+
+    // 5. g4-unit-7 360° circle turns emit circle-turn (not 180° protractor)
+    const circleTurnPrompt = 'An angle turns through 3/4 of a full circle (360°). How many degrees is that?';
+    const circleVis = deriveTopicPrintVisual('g4-unit-7', circleTurnPrompt, '4.MD.C.5');
+    expect(circleVis).toEqual({
+      kind: 'g4-angles-shapes',
+      variant: 'circle-turn',
+      angleA: 360,
+      turnNum: 3,
+      turnDen: 4,
+    });
+    const circleWs = deriveTopicPdfWorkspace('g4-unit-7', circleTurnPrompt, '4.MD.C.5');
+    expect(circleWs).toEqual({
+      kind: 'protractor',
+      angleDeg: 360,
+      showRay: false,
+    });
+  });
+
+  it('maps all 27 WorksheetVisual builders to valid PdfWorkspaceSpec objects', () => {
+    const builders = [
+      buildBoxDivisionWorksheet,
+      buildWholeMultiplyWorksheet,
+      buildVolumeWorksheet,
+      buildFractionsDivisionWorksheet,
+      buildFractionsOpsWorksheet,
+      buildFractionsUnlikeWorksheet,
+      buildDecimalsPlaceValueWorksheet,
+      buildDecimalsAddSubWorksheet,
+      buildPowersOfTenWorksheet,
+      buildDecimalsMultiplyWorksheet,
+      buildDecimalsDivideWorksheet,
+      buildCoordinatePlaneWorksheet,
+      buildG3EqualGroupsWorksheet,
+      buildG3ScaledGraphsWorksheet,
+      buildG3AreaMultiplicationWorksheet,
+      buildG3AddSub1000Worksheet,
+      buildG3MultiplicationDivisionWorksheet,
+      buildG3FractionsNumberLineWorksheet,
+      buildG3MeasurementTimeWorksheet,
+      buildG3ShapesPerimeterWorksheet,
+      buildG4FactorsMultiplesWorksheet,
+      buildG4FractionEquivalenceWorksheet,
+      buildG4FractionOperationsWorksheet,
+      buildG4PlaceValueDecimalsWorksheet,
+      buildG4ComparisonMeasurementWorksheet,
+      buildG4MultiDigitOpsWorksheet,
+      buildG4AnglesShapesWorksheet,
+    ];
+
+    const seenKinds = new Set<string>();
+    for (const build of builders) {
+      const spec = build();
+      for (const p of spec.problems) {
+        seenKinds.add(p.visual.kind);
+        const ws = worksheetVisualToPdfWorkspace(p.visual);
+        expect(ws, `Missing PdfWorkspaceSpec for ${p.visual.kind}`).toBeDefined();
+        assertPdfWorkspaceBounds(ws!);
+
+        if (p.visual.kind === 'coordinate-plane' && p.visual.variant === 'plot') {
+          expect(ws?.kind).toBe('coordinate-plane');
+          if (ws?.kind === 'coordinate-plane') {
+            expect(ws.points).toEqual([]);
+          }
+        }
+      }
+    }
+    expect(seenKinds.size).toBe(27);
+  });
+
+  it('renders Studio Print Visual Upgrades (R1-P1-1..5 & R1-P2-1) without inline styles', () => {
+    // R1-P1-1: PrintCoordinatePlane h-36 w-36, x/y labels, 0..10 ticks
+    const coordHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'coordinate-plane', variant: 'plot', points: [{ x: 4, y: 7, label: 'P' }] },
+      })
+    );
+    expect(coordHtml).toContain('h-36 w-36');
+    expect(coordHtml).toContain('>x<');
+    expect(coordHtml).toContain('>y<');
+    expect(coordHtml).toContain('>9<');
+    expect(coordHtml).toContain('<polygon');
+
+    // R1-P1-2: PrintG4AnglesShapes protractor h-28 + 10° labels
+    const protHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'g4-angles-shapes', variant: 'protractor', angleA: 135 },
+      })
+    );
+    expect(protHtml).toContain('h-28');
+    expect(protHtml).toContain('>10<');
+    expect(protHtml).toContain('>170<');
+
+    // R1-P1-3: PrintG4FactorsMultiples SVG grid lines
+    const factorHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'g4-factors-multiples', variant: 'factors', number: 24 },
+      })
+    );
+    expect(factorHtml).toContain('Factor pairs (rows × cols):');
+    expect(factorHtml).toContain('Factor pairs sketch grid');
+    expect(factorHtml).toContain('<line');
+
+    // R1-P1-4: 11-tick benchmark number lines on decimals-place-value round & g4-place-value-decimals round-whole
+    const decRoundHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: {
+          kind: 'decimals-place-value',
+          variant: 'round',
+          a: '4.67',
+          lower: '4.6',
+          mid: '4.65',
+          upper: '4.7',
+        },
+      })
+    );
+    expect((decRoundHtml.match(/<line\b/g) ?? []).length).toBe(12); // 1 axis + 11 ticks
+
+    const g4RoundHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: {
+          kind: 'g4-place-value-decimals',
+          variant: 'round-whole',
+          value: '47,682',
+          roundTo: 1000,
+          lower: '47,000',
+          mid: '47,500',
+          upper: '48,000',
+        },
+      })
+    );
+    expect((g4RoundHtml.match(/<line\b/g) ?? []).length).toBe(12);
+
+    // R1-P1-5: Tape diagram totalVal bracket when baseVal is undefined
+    const tapeHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'g4-comparison-measurement', variant: 'tape-diagram', times: 4, totalVal: 36 },
+      })
+    );
+    expect(tapeHtml).toContain('Total = 36');
+    const g4CmpSheet = buildG4ComparisonMeasurementWorksheet();
+    const g4CmpMarkup = renderToStaticMarkup(createElement(WorksheetPrintLayout, { spec: g4CmpSheet }));
+    expect(g4CmpMarkup).toContain('Total = ');
+
+    // R1-P2-1: PrintFractionsUnlike common-denominator dashed strip
+    const unlikeHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'fractions-unlike', op: 'add', w1: 0, n1: 1, d1: 2, w2: 0, n2: 1, d2: 3 },
+      })
+    );
+    expect(unlikeHtml).toContain('Common-denominator model (LCD =');
+    expect(unlikeHtml).toContain('stroke-dasharray="3 2"');
+
+    // Zero inline styles across all rendered visuals
+    for (const html of [coordHtml, protHtml, factorHtml, decRoundHtml, g4RoundHtml, tapeHtml, unlikeHtml, g4CmpMarkup]) {
+      expect(html).not.toMatch(/\sstyle\s*=/i);
+    }
+  });
+
+  it('handles Cloud PDF / regression fixes: missing-total angle-diagram, dual beaker/scale + L/g units, symmetry polygon sides, and decimals-divide box digits', () => {
+    // 1. angle-diagram missing-total vs known-total
+    const missingTotalVis: WorksheetVisual = {
+      kind: 'g4-angles-shapes',
+      variant: 'angle-sum',
+      angleA: 35,
+      angleB: 55,
+    };
+    expect(worksheetVisualToPdfWorkspace(missingTotalVis)).toEqual({
+      kind: 'angle-diagram',
+      totalDeg: 90,
+      knownDeg: 35,
+      angleBDeg: 55,
+      unknown: 'total',
+    });
+
+    const knownTotalVis: WorksheetVisual = {
+      kind: 'g4-angles-shapes',
+      variant: 'angle-sum',
+      angleA: 40,
+      totalAngle: 180,
+    };
+    expect(worksheetVisualToPdfWorkspace(knownTotalVis)).toEqual({
+      kind: 'angle-diagram',
+      totalDeg: 180,
+      knownDeg: 40,
+      unknown: 'part',
+    });
+
+    expect(
+      deriveTopicPdfWorkspace(
+        'g4-unit-7',
+        'Two adjacent angles measure 30° and 45°. Find the missing total angle.',
+        '4.MD.C.7'
+      )
+    ).toEqual({
+      kind: 'angle-diagram',
+      totalDeg: 75,
+      knownDeg: 30,
+      angleBDeg: 45,
+      unknown: 'total',
+    });
+
+    // 2. dual beaker & scale with L and g units
+    const dualBeakerVis: WorksheetVisual = {
+      kind: 'g3-measurement-time',
+      variant: 'beaker',
+      measureValue: 3,
+      secondValue: 7,
+      measureMax: 10,
+      unit: 'L',
+    };
+    expect(worksheetVisualToPdfWorkspace(dualBeakerVis)).toEqual({
+      kind: 'beaker',
+      capacityMl: 10,
+      fillMl: 3,
+      secondFillMl: 7,
+      unit: 'L',
+      hideLabel: true,
+    });
+
+    const dualScaleVis: WorksheetVisual = {
+      kind: 'g3-measurement-time',
+      variant: 'scale',
+      measureValue: 250,
+      secondValue: 650,
+      measureMax: 1000,
+      unit: 'g',
+    };
+    expect(worksheetVisualToPdfWorkspace(dualScaleVis)).toEqual({
+      kind: 'scale',
+      maxKg: 1000,
+      massKg: 250,
+      secondMassKg: 650,
+      unit: 'g',
+      hideLabel: true,
+    });
+
+    expect(
+      deriveTopicPdfWorkspace('g3-unit-6', 'Read the beaker filled to 4 L.', '3.MD.A.2')
+    ).toEqual({
+      kind: 'beaker',
+      capacityMl: 10,
+      fillMl: 4,
+      unit: 'L',
+      hideLabel: true,
+    });
+    expect(
+      deriveTopicPdfWorkspace('g3-unit-6', 'Read the scale showing 350 g.', '3.MD.A.2')
+    ).toEqual({
+      kind: 'scale',
+      maxKg: 1000,
+      massKg: 350,
+      unit: 'g',
+      hideLabel: true,
+    });
+
+    // 3. shape-symmetry true polygon sides (3 for triangles, 6 for hexagons)
+    const triSymVis: WorksheetVisual = {
+      kind: 'g4-angles-shapes',
+      variant: 'shape-symmetry',
+      angleA: 0,
+      shapeId: 'equilateral-triangle',
+    };
+    expect(worksheetVisualToPdfWorkspace(triSymVis)).toEqual({
+      kind: 'shape-diagram',
+      shapeType: 'symmetry',
+      sides: [1, 1, 1],
+      shapeLabel: 'Equilateral Triangle',
+    });
+
+    const hexSymWs = deriveTopicPdfWorkspace(
+      'g4-unit-7',
+      'How many lines of symmetry does a Regular Hexagon have?',
+      '4.G.A.3'
+    );
+    expect(hexSymWs).toEqual({
+      kind: 'shape-diagram',
+      shapeType: 'symmetry',
+      sides: [1, 1, 1, 1, 1, 1],
+      shapeLabel: 'Regular Hexagon',
+    });
+
+    // 4. decimals-divide preserves shifted/annexed box digits
+    const decDivVis: WorksheetVisual = {
+      kind: 'decimals-divide',
+      dividend: '0.35',
+      divisor: '25',
+      boxes: [
+        { label: 'T', digit: '3', decimalAfter: false },
+        { label: 'O', digit: '5', decimalAfter: true },
+        { label: 't', digit: '0', decimalAfter: false },
+      ],
+      shiftHint: 'Multiply both by 100: 35 ÷ 25',
+    };
+    const decDivWs = worksheetVisualToPdfWorkspace(decDivVis);
+    expect(decDivWs).toEqual({
+      kind: 'decimals-divide',
+      dividendStr: '35.0',
+      divisor: 25,
+      digits: 3,
+      decimalAfterBoxIndex: 1,
+      shiftHint: 'Multiply both by 100: 35 ÷ 25',
+    });
+  });
+});

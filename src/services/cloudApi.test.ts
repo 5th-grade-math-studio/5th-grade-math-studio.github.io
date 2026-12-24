@@ -13,6 +13,7 @@ import {
   resolveApiBaseUrl,
   savePdfBlob,
   type PdfWorksheetRequest,
+  type PdfWorkspaceSpec,
   type StoryLanguage,
   type StoryRemixRequest,
   type WorksheetStoriesRequest,
@@ -470,6 +471,94 @@ describe('cloudApi', () => {
 
     const second = await downloadWorksheetPdf(SAMPLE_PDF_REQ);
     expect(second.filename).toBe('grade-5-word-problems-space.pdf');
+  });
+
+  it('serializes all 23 PdfWorkspaceSpec kinds cleanly on downloadWorksheetPdf', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.elementarymath.org');
+    const workspaces: PdfWorkspaceSpec[] = [
+      { kind: 'box-division', dividend: 768, divisor: 24, digits: 3 },
+      { kind: 'decimals-divide', dividendStr: '6.48', divisor: 12, digits: 3, decimalAfterBoxIndex: 0, shiftHint: 'Multiply by 10' },
+      { kind: 'decimals-add-sub', op: 'add', aStr: '4.25', bStr: '1.8', columns: ['O', '.', 't', 'h'] },
+      { kind: 'area-model', factorA: 34, factorB: 26 },
+      { kind: 'coordinate-plane', maxAxis: 10, connectPolygon: true, points: [{ x: 2, y: 3, label: 'A' }, { x: 6, y: 3, label: 'B' }] },
+      { kind: 'number-line', min: 0, max: 2, stepDenom: 4, highlightTicks: [1] },
+      { kind: 'fraction-bars', bars: [{ total: 4, shaded: 3, label: '3/4' }], showBlankStrip: true },
+      { kind: 'tape-diagram', parts: 4, partLabel: '6', totalLabel: '24', multiplier: 4 },
+      { kind: 'hundredths-grid', shadedA: 40, shadedB: 38 },
+      { kind: 'place-value-table', columns: ['Th', 'H', 'T', 'O'], seedRows: [['4', '5', '0', '2']] },
+      { kind: 'unit-grid', cols: 9, rows: 6, cutoutW: 3, cutoutH: 1 },
+      { kind: 'shape-diagram', shapeType: 'missing-side', sides: [5, 4, 5, 4], missingIndex: 1, knownPerimeter: 18, shapeLabel: 'Rectangle' },
+      { kind: 'protractor', angleDeg: 65, showRay: true },
+      { kind: 'angle-diagram', totalDeg: 90, knownDeg: 35 },
+      { kind: 'clock', hour: 3, minute: 25 },
+      { kind: 'ruler', maxInches: 5, quarterInches: 9 },
+      { kind: 'line-plot', labels: ['1', '1 1/4', '1 1/2'], counts: [2, 1, 3] },
+      { kind: 'beaker', capacityMl: 1000, fillMl: 650, hideLabel: true },
+      { kind: 'scale', maxKg: 10, massKg: 4.5, hideLabel: true },
+      { kind: 'volume-prism', variant: 'composite', length: 4, width: 3, height: 2, l2: 2, w2: 3, h2: 4 },
+      { kind: 'conversion-table', fromUnit: 'm', toUnit: 'cm', factor: 100, rows: [{ from: '1', to: '100' }, { from: '3', to: '' }] },
+      { kind: 'multiples-strip', numbers: [4, 6], length: 6 },
+      { kind: 'scaled-graph', graphType: 'picture', scale: 5, categories: [{ label: 'Soccer', count: 4 }] },
+    ];
+    expect(workspaces).toHaveLength(23);
+    expect(new Set(workspaces.map((w) => w.kind)).size).toBe(23);
+
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(new Blob(['%PDF-1.4 mock'], { type: 'application/pdf' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        })
+      )
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    for (let i = 0; i < workspaces.length; i += 8) {
+      const slice = workspaces.slice(i, i + 8);
+      await downloadWorksheetPdf({
+        ...SAMPLE_PDF_REQ,
+        directions: 'd'.repeat(400),
+        problems: slice.map((ws, idx) => ({
+          ...SAMPLE_PDF_REQ.problems[0],
+          id: idx + 1,
+          workspace: ws,
+        })),
+      });
+    }
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const firstBody = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)) as PdfWorksheetRequest;
+    expect(firstBody.directions).toHaveLength(400);
+    expect(firstBody.problems[4].workspace).toEqual(workspaces[4]);
+    expect('workspace' in SAMPLE_PDF_REQ.problems[0]).toBe(false);
+  });
+
+  it('supports extended angle-diagram, dual beaker/L, and dual scale/g fields on PdfWorkspaceSpec', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.elementarymath.org');
+    const extended: PdfWorkspaceSpec[] = [
+      { kind: 'angle-diagram', totalDeg: 115, knownDeg: 45, angleBDeg: 70, unknown: 'total' },
+      { kind: 'beaker', capacityMl: 10, fillMl: 4, secondFillMl: 7, unit: 'L', hideLabel: true },
+      { kind: 'scale', maxKg: 1000, massKg: 350, secondMassKg: 600, unit: 'g', hideLabel: true },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Blob(['%PDF-1.4 mock'], { type: 'application/pdf' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await downloadWorksheetPdf({
+      ...SAMPLE_PDF_REQ,
+      problems: extended.map((ws, idx) => ({
+        ...SAMPLE_PDF_REQ.problems[0],
+        id: idx + 1,
+        workspace: ws,
+      })),
+    });
+
+    const sent = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)) as PdfWorksheetRequest;
+    expect(sent.problems.map((p) => p.workspace)).toEqual(extended);
   });
 
   it('savePdfBlob triggers browser download safely and revokes object URL', () => {

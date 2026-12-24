@@ -12,9 +12,14 @@ import {
   Shuffle,
 } from 'lucide-react';
 import { QrShareModal } from '../components/QrShareModal.tsx';
+import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import { buildHash } from '../hooks/useHashRoute.ts';
-import { randomSeed } from '../math/exitTicket.ts';
+import { randomSeed, type ExitTicketTopic } from '../math/exitTicket.ts';
+import {
+  deriveTopicPdfWorkspace,
+  deriveTopicPrintVisual,
+} from '../math/printWorkspace.ts';
 import {
   generateReviewPacket,
   getReviewPacketUnitsForGrade,
@@ -134,29 +139,46 @@ export function ReviewPacketPrintSheet({ packet }: { packet: ReviewPacketSpec })
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2.5">
-          {packet.problems.map((p) => (
-            <div key={p.id} className="print-card rounded-xl border-2 border-slate-400 p-2.5">
-              <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold text-slate-600">
-                <span>
-                  #{p.number} · Unit {p.unitNumber}
-                </span>
-                <span className="font-mono">{p.standard}</span>
-              </div>
-              <p className="mt-1 text-xs font-bold leading-snug text-slate-900">{p.prompt}</p>
-              {p.choices && (
-                <div className="mt-1.5 flex flex-wrap gap-2 text-[10px] font-bold">
-                  {p.choices.map((c) => (
-                    <span key={c} className="rounded border border-slate-400 px-1.5 py-0.5">
-                      ☐ {c}
-                    </span>
-                  ))}
+          {packet.problems.map((p) => {
+            const topic = (
+              packet.grade === 5 ? p.unitId : `g${packet.grade}-${p.unitId}`
+            ) as ExitTicketTopic;
+            const visual = deriveTopicPrintVisual(topic, p.prompt, p.standard);
+            return (
+              <div key={p.id} className="print-card rounded-xl border-2 border-slate-400 p-2.5">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold text-slate-600">
+                  <span>
+                    #{p.number} · Unit {p.unitNumber}
+                  </span>
+                  <span className="font-mono">{p.standard}</span>
                 </div>
-              )}
-              <div className="mt-2 flex min-h-[46px] items-end justify-end rounded-lg border border-dashed border-slate-300 p-1.5 text-[10px] font-bold text-slate-600">
-                Answer: ________
+                <p className="mt-1 text-xs font-bold leading-snug text-slate-900">{p.prompt}</p>
+                {p.choices && (
+                  <div className="mt-1.5 flex flex-wrap gap-2 text-[10px] font-bold">
+                    {p.choices.map((c) => (
+                      <span key={c} className="rounded border border-slate-400 px-1.5 py-0.5">
+                        ☐ {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {visual ? (
+                  <div className="mt-1.5 space-y-1">
+                    <div className="compact-print-visual">
+                      <ProblemVisual visual={visual} />
+                    </div>
+                    <div className="text-right text-[10px] font-bold text-slate-600">
+                      Answer: ________
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex min-h-[46px] items-end justify-end rounded-lg border border-dashed border-slate-300 p-1.5 text-[10px] font-bold text-slate-600">
+                    Answer: ________
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -386,16 +408,23 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
       directions: packet.directions.slice(0, 400),
       grade: packet.grade,
       includeAnswerKey: true,
-      problems: packet.problems.slice(0, 8).map((p) => ({
-        id: p.id,
-        unitLabel: p.unitLabel.slice(0, 60),
-        standard: p.standard.slice(0, 40),
-        prompt: p.prompt.slice(0, 600),
-        choices: p.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
-        expectedDisplay: p.expectedDisplay.slice(0, 80),
-        hint: p.hint.slice(0, 400),
-        workStyle: p.workStyle,
-      })),
+      problems: packet.problems.slice(0, 8).map((p) => {
+        const topic = (
+          packet.grade === 5 ? p.unitId : `g${packet.grade}-${p.unitId}`
+        ) as ExitTicketTopic;
+        const workspace = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
+        return {
+          id: p.id,
+          unitLabel: p.unitLabel.slice(0, 60),
+          standard: p.standard.slice(0, 40),
+          prompt: p.prompt.slice(0, 600),
+          choices: p.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
+          expectedDisplay: p.expectedDisplay.slice(0, 80),
+          hint: p.hint.slice(0, 400),
+          workStyle: p.workStyle,
+          ...(workspace ? { workspace } : {}),
+        };
+      }),
     };
 
     try {

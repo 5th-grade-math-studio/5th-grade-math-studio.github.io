@@ -155,6 +155,8 @@ export type WorksheetVisual =
       variant: 'tape-diagram' | 'conversion-table';
       baseVal?: number;
       times?: number;
+      totalVal?: number;
+      unknownTimes?: boolean;
       unitFrom?: string;
       unitTo?: string;
       conversionFactor?: number;
@@ -171,12 +173,14 @@ export type WorksheetVisual =
     }
   | {
       kind: 'g4-angles-shapes';
-      variant: 'protractor' | 'angle-sum' | 'shape-symmetry';
+      variant: 'protractor' | 'angle-sum' | 'shape-symmetry' | 'circle-turn';
       angleA: number;
       angleB?: number;
       totalAngle?: number;
       shapeId?: string;
       shapeLabel?: string;
+      turnNum?: number;
+      turnDen?: number;
     }
   | {
       kind: 'g3-area-multiplication';

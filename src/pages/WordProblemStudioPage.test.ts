@@ -1,10 +1,15 @@
-import { createElement } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHighlightedSegments } from '../components/StoryContextCard.tsx';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
 import { EXIT_TICKET_TOPICS, generateExitTicket } from '../math/exitTicket.ts';
-import { extractRequiredNumbers, WordProblemStudioPage } from './WordProblemStudioPage.tsx';
+import type { PdfWorksheetRequest } from '../services/cloudApi.ts';
+import {
+  extractRequiredNumbers,
+  WordProblemPrintSheet,
+  WordProblemStudioPage,
+} from './WordProblemStudioPage.tsx';
 
 describe('WordProblemStudioPage extractRequiredNumbers', () => {
   it('does not extract placeholder 0 from decimal format hint 0.xx', () => {
@@ -55,7 +60,8 @@ describe('WordProblemStudioPage & StoryContextCard bilingual EN/ES UI', () => {
     expect(enHtml).toContain('Word Problem &amp; PDF Studio');
     expect(enHtml).toContain('Teacher Answer Key');
     expect(enHtml).toContain('Highlight Math Clues');
-    expect(enHtml).not.toMatch(/\b(?:Gemini|LLM)\b|Powered by AI/i);
+    expect(enHtml).toContain('compact-print-visual');
+    expect(enHtml).not.toMatch(/\b(?:Gemini|LLM|Amplify)\b|Powered by AI/i);
     expect(enHtml).not.toMatch(/\sstyle\s*=/i);
 
     const esHtml = renderToStaticMarkup(
@@ -70,6 +76,151 @@ describe('WordProblemStudioPage & StoryContextCard bilingual EN/ES UI', () => {
     );
     expect(esHtml).toContain('Spanish (Español)');
     expect(esHtml).toContain('aria-pressed="true"');
+  });
+
+  it('derives WordProblemPrintSheet and Cloud PDF workspace from canonical English prompt under lang=es remix without exposing expectedDisplay', async () => {
+    const unit7Questions = generateExitTicket('unit-7', 3, 202605);
+    const spanishRemixedProblems = unit7Questions.map((q, idx) => ({
+      question: q,
+      activePrompt: `Problema espacial ${idx + 1}: texto completamente traducido al español sin coordenadas en inglés.`,
+      cluePhrases: ['1', '2'],
+      clueReason: 'Usa la cuadrícula.',
+      isRemixed: true,
+    }));
+
+    const printHtml = renderToStaticMarkup(
+      createElement(WordProblemPrintSheet, {
+        topic: 'unit-7',
+        title: 'Grade 5 Word Problems',
+        subtitle: 'Unit 7 · Set #202605',
+        problems: spanishRemixedProblems,
+        vocab: [],
+        showKey: false,
+      })
+    );
+
+    expect(printHtml).toContain('compact-print-visual');
+    expect(printHtml).toContain('Work space / Answer:');
+    expect(printHtml).toContain('Problema espacial 1');
+    expect(printHtml).not.toMatch(/\sstyle\s*=/i);
+    expect(printHtml).not.toMatch(/\b(?:AI|Gemini|LLM|Amplify)\b|Powered by AI/i);
+    for (const q of unit7Questions) {
+      expect(printHtml).not.toContain(`>${q.expectedDisplay}<`);
+    }
+
+    // Also verify handleDownloadPdf derives workspace from canonical English prompt under lang=es remix
+    vi.resetModules();
+    const downloadWorksheetPdf = vi.fn().mockResolvedValue({
+      blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+      filename: 'word-problems.pdf',
+    });
+    const savePdfBlob = vi.fn();
+
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({
+        playSound: vi.fn(),
+        setActiveSpeechText: vi.fn(),
+        speakNow: vi.fn(),
+      }),
+    }));
+
+    vi.doMock('../services/cloudApi.ts', async () => {
+      const actual = await vi.importActual<typeof import('../services/cloudApi.ts')>(
+        '../services/cloudApi.ts'
+      );
+      return {
+        ...actual,
+        isCloudServiceEnabled: () => true,
+        downloadWorksheetPdf,
+        savePdfBlob,
+      };
+    });
+
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      let stateCall = 0;
+      return {
+        ...actual,
+        useState: (initial: unknown) => {
+          stateCall += 1;
+          if (stateCall === 2) {
+            return [
+              {
+                [unit7Questions[0].id]: {
+                  id: unit7Questions[0].id,
+                  scenario: 'Un astronauta traza un punto en el plano cartesiano español.',
+                  cluePhrases: ['2', '3'],
+                  clueReason: 'Muévete a la derecha y arriba.',
+                  usedFallback: false,
+                },
+              },
+              vi.fn(),
+            ];
+          }
+          if (stateCall === 3) {
+            return [{ theme: 'space', readingLevel: 'standard', language: 'es' }, vi.fn()];
+          }
+          return [initial, vi.fn()];
+        },
+        useRef: <T,>(initialValue: T) => ({ current: initialValue }),
+        useEffect: vi.fn(),
+        useMemo: <T,>(factory: () => T) => factory(),
+        useCallback: <T,>(fn: T) => fn,
+      };
+    });
+
+    const { WordProblemStudioPage: CloudWordProblemStudioPage } = await import(
+      './WordProblemStudioPage.tsx'
+    );
+    const tree = CloudWordProblemStudioPage({
+      params: { grade: '5', u: 'unit-7', n: '3', s: '202605', lang: 'es' },
+      updateParams: vi.fn(),
+    });
+
+    // R3-P2-1: Teacher preview renders non-spoiling visual aid even when remixed in Spanish
+    const previewHtml = renderToStaticMarkup(tree);
+    expect(previewHtml).toContain('compact-print-visual');
+    expect(previewHtml).not.toMatch(/\sstyle\s*=/i);
+    for (const q of unit7Questions) {
+      expect(previewHtml).not.toContain(`>${q.expectedDisplay}<`);
+    }
+
+    const findButtons = (
+      node: ReactNode,
+      out: ReactElement<{ onClick?: () => Promise<void>; children?: ReactNode }>[] = []
+    ) => {
+      if (Array.isArray(node)) {
+        for (const child of node) findButtons(child, out);
+        return out;
+      }
+      if (!isValidElement(node)) return out;
+      if (node.type === 'button') {
+        out.push(node as ReactElement<{ onClick?: () => Promise<void>; children?: ReactNode }>);
+      }
+      const props = node.props as { children?: ReactNode };
+      if (props?.children !== undefined) findButtons(props.children, out);
+      return out;
+    };
+    const getText = (n: ReactNode): string => {
+      if (typeof n === 'string' || typeof n === 'number') return String(n);
+      if (Array.isArray(n)) return n.map(getText).join('');
+      if (!isValidElement(n)) return '';
+      const p = n.props as { children?: ReactNode };
+      return p?.children !== undefined ? getText(p.children) : '';
+    };
+
+    const pdfBtn = findButtons(tree).find((b) => getText(b).includes('Download PDF'));
+    expect(pdfBtn).toBeDefined();
+    await pdfBtn!.props.onClick!();
+
+    expect(downloadWorksheetPdf).toHaveBeenCalledTimes(1);
+    const sentPayload = downloadWorksheetPdf.mock.calls[0][0] as PdfWorksheetRequest;
+    expect(sentPayload.language).toBe('es');
+    expect(sentPayload.problems[0].prompt).toBe(
+      'Un astronauta traza un punto en el plano cartesiano español.'
+    );
+    expect(sentPayload.problems[0].workspace).toBeDefined();
+    expect(sentPayload.problems[0].workspace?.kind).toBe('coordinate-plane');
   });
 
   it('forwards lang="es" with Spanish Problema wrapper to setActiveSpeechText and SpeakButton only for Spanish remixed stories', async () => {

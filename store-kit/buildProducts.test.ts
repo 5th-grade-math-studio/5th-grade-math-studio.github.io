@@ -17,6 +17,7 @@ import {
   type CoverVariant,
   type PinterestPinVariant,
 } from './buildProducts.ts';
+import { renderSpiralWorkspaceHtml } from './templates/spiralWorkspaces.ts';
 
 const FORBIDDEN_AI_REGEX = /\b(?:ai|gemini|llm|chatgpt|openai)\b|powered by ai/i;
 const ALLOWED_URL_PREFIXES = ['http://www.w3.org/2000/svg', 'https://elementarymath.org'];
@@ -306,5 +307,68 @@ describe('store-kit printable product pipeline', () => {
       const route = rawUrl.replace('https://elementarymath.org/#', '');
       expect(validRoutes.has(route), `Invalid route in full bundle: ${route}`).toBe(true);
     }
+  });
+
+  it('replaces all generic work-box placeholders with structured, non-spoiling workspaces across SKU 0 and SKU 1', () => {
+    for (const [label, html] of [
+      ['sampler', samplerHtml],
+      ['full-bundle', fullHtml],
+      ['preview', previewHtml],
+    ] as const) {
+      const stripped = html.replace(/<style>[\s\S]*?<\/style>/g, '');
+      expect(stripped, `Generic work-box found in ${label}`).not.toContain('class="work-box"');
+      expect(stripped, `Fallback workspace found in ${label}`).not.toContain('ws-fallback');
+    }
+
+    // SKU 0 Sampler: Prism volume + Box Division
+    expect(samplerHtml).toContain('vol-workspace');
+    expect(samplerHtml).toContain('box-div-frame');
+    expect(samplerHtml).toContain('Base (l × w)');
+    expect(samplerHtml).toContain('class="box-div-div-num">13<');
+    expect(samplerHtml).toContain('class="box-div-div-num">25<');
+
+    // SKU 1 Full Bundle + Preview: G3/G4/G5 specific workspaces
+    expect(fullHtml).toContain('3/4');
+    expect(fullHtml).toContain('Draw jumps of 1/4 starting at 0');
+    expect(fullHtml).toContain('FACTOR PAIRS (28)');
+    expect(fullHtml).toContain('0.4 = ___ / 100');
+    expect(fullHtml).toContain('0.38 = ___ / 100');
+    expect(fullHtml).toContain('Shade 6/10 + 8/100');
+    expect(fullHtml).toContain('skip-strip');
+    expect(fullHtml).toContain('data-boxes="4"');
+    expect(fullHtml).toContain('area-model-tbl');
+    expect(fullHtml).toContain('86');
+    expect(previewHtml).toContain('area-model-tbl');
+    expect(previewHtml).toContain('vol-workspace');
+    expect(previewHtml).toContain('box-div-frame');
+
+    // Non-spoiling check on direct spiral workspace output
+    const wsDiv = renderSpiralWorkspaceHtml('sampler', 1, 'Divide: 546 ÷ 13 = ?');
+    expect(wsDiv).toContain('box-div-frame');
+    expect(wsDiv).not.toContain('42');
+
+    const wsArea = renderSpiralWorkspaceHtml('g5', 4, 'Multiply: 86 × 18 = ?');
+    expect(wsArea).toContain('area-model-tbl');
+    expect(wsArea).not.toContain('1,548');
+    expect(wsArea).not.toContain('1548');
+
+    const wsL = renderSpiralWorkspaceHtml(
+      'g3',
+      3,
+      'An L-shaped patio starts as a 9 × 6 rectangle with a 3 × 1 corner cut out. What is the total area in square units?'
+    );
+    expect(wsL).toContain('OUTER − CUTOUT');
+    expect(wsL).not.toContain('51');
+
+    // Anti-spoiler check for "? × 5 = 20" (g3 Problem #6 on Page 22): must NOT draw 4 boxes labeled "5"
+    const wsUnknown = renderSpiralWorkspaceHtml('g3', 5, 'Find the missing number: ? × 5 = 20');
+    expect(wsUnknown).toContain('? groups');
+    expect(wsUnknown.match(/>5<\/text>/g)?.length ?? 0).toBe(2);
+    const g3Problem6Slice = fullHtml.slice(
+      fullHtml.indexOf('Find the missing number: ? × 5 = 20'),
+      fullHtml.indexOf('Find the missing number: ? × 5 = 20') + 2000
+    );
+    expect(g3Problem6Slice).toContain('? groups');
+    expect(g3Problem6Slice.match(/>5<\/text>/g)?.length ?? 0).toBe(2);
   });
 });

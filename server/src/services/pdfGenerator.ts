@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { PdfWorksheetRequest } from '../schemas.js';
+import { drawWorkspaceArea, getWorkspaceHeight } from './pdfWorkspaces.js';
 
 const PAGE_WIDTH = 612; // US Letter width in pt
 const PAGE_HEIGHT = 792; // US Letter height in pt
@@ -240,7 +241,11 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
       const choicesHeight = choicesText
         ? doc.heightOfString(choicesText, { width: CONTENT_WIDTH - 22 }) + 6
         : 0;
-      const workHeight = spec.problems.length <= 4 ? 76 : 56;
+      const workHeight = problem.workspace
+        ? getWorkspaceHeight(problem.workspace)
+        : spec.problems.length <= 4
+          ? 76
+          : 56;
       const cardHeight = 20 + promptHeight + choicesHeight + 8 + workHeight + 10;
 
       if (y + cardHeight > availableMaxY) {
@@ -290,7 +295,11 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
         cy = doc.y + 6;
       }
 
-      drawWorkArea(doc, MARGIN + 10, cy + 2, CONTENT_WIDTH - 20, workHeight, problem.workStyle);
+      if (problem.workspace) {
+        drawWorkspaceArea(doc, MARGIN + 10, cy + 2, CONTENT_WIDTH - 20, workHeight, problem.workspace);
+      } else {
+        drawWorkArea(doc, MARGIN + 10, cy + 2, CONTENT_WIDTH - 20, workHeight, problem.workStyle);
+      }
       y += cardHeight + 9;
     });
 

@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
 import { parseHash } from '../hooks/useHashRoute.ts';
-import { generateExitTicket } from '../math/exitTicket.ts';
+import { generateExitTicket, type ExitTicketTopic } from '../math/exitTicket.ts';
+import type { PdfWorksheetRequest } from '../services/cloudApi.ts';
 import {
   buildStudentExitTicketUrl,
   ExitTicketPage,
@@ -272,6 +273,123 @@ describe('ExitTicketPage student link isolation', () => {
     for (const q of questions) {
       expect(withoutKeyHtml).toContain(q.prompt);
       expect(withoutKeyHtml).not.toContain(q.expectedDisplay);
+    }
+  });
+
+  it('renders structured compact print visuals across topics in ExitTicketPrintSheet without leaking expectedDisplay or inline styles', () => {
+    const topicsToCheck: ExitTicketTopic[] = ['unit-7', 'unit-4', 'unit-1', 'g3-unit-5', 'g4-unit-7'];
+    for (const topic of topicsToCheck) {
+      const questions = generateExitTicket(topic, 5, 202605);
+      const html = renderToStaticMarkup(
+        createElement(ExitTicketPrintSheet, {
+          topic,
+          topicLabel: topic,
+          questions,
+          includeAnswerKey: false,
+        })
+      );
+      expect(html, `${topic} should render compact-print-visual`).toContain('compact-print-visual');
+      expect(html, `${topic} must have zero style= attributes`).not.toMatch(/\sstyle\s*=/i);
+      const cards = html.split('<div class="print-card rounded-xl border-2 border-slate-400 p-3">').slice(1);
+      expect(cards).toHaveLength(questions.length);
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+        const cardHtml = cards[i];
+        if (!q.prompt.includes(q.expectedDisplay)) {
+          expect(cardHtml, `${topic} #${i + 1} leaked >${q.expectedDisplay}<`).not.toContain(
+            `>${q.expectedDisplay}<`
+          );
+        }
+      }
+    }
+  });
+
+  it('populates PdfProblem.workspace via deriveTopicPdfWorkspace in handleDownloadPdf', async () => {
+    vi.resetModules();
+    const downloadWorksheetPdf = vi.fn().mockResolvedValue({
+      blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+      filename: 'exit-ticket.pdf',
+    });
+    const savePdfBlob = vi.fn();
+
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: <T,>(initialState: T | (() => T)) => [
+          typeof initialState === 'function' ? (initialState as () => T)() : initialState,
+          vi.fn(),
+        ],
+        useRef: <T,>(initialValue: T) => ({ current: initialValue }),
+        useEffect: vi.fn(),
+        useMemo: <T,>(factory: () => T) => factory(),
+        useCallback: <T,>(fn: T) => fn,
+      };
+    });
+
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({
+        playSound: vi.fn(),
+        registerKeypadHandler: vi.fn(),
+        setActiveSpeechText: vi.fn(),
+        speakNow: vi.fn(),
+        clearScratchPad: vi.fn(),
+        setScratchPadPolicy: vi.fn(),
+      }),
+    }));
+
+    vi.doMock('../services/cloudApi.ts', async () => {
+      const actual = await vi.importActual<typeof import('../services/cloudApi.ts')>(
+        '../services/cloudApi.ts'
+      );
+      return {
+        ...actual,
+        isCloudServiceEnabled: () => true,
+        downloadWorksheetPdf,
+        savePdfBlob,
+      };
+    });
+
+    const { ExitTicketPage: CloudExitTicketPage } = await import('./ExitTicketPage.tsx');
+    const tree = CloudExitTicketPage({
+      params: { grade: '5', u: 'unit-7', n: '3', s: '202605' },
+      updateParams: vi.fn(),
+    });
+
+    const findButtons = (
+      node: ReactNode,
+      out: ReactElement<{ onClick?: () => Promise<void>; children?: ReactNode }>[] = []
+    ) => {
+      if (Array.isArray(node)) {
+        for (const child of node) findButtons(child, out);
+        return out;
+      }
+      if (!isValidElement(node)) return out;
+      if (node.type === 'button') {
+        out.push(node as ReactElement<{ onClick?: () => Promise<void>; children?: ReactNode }>);
+      }
+      const props = node.props as { children?: ReactNode };
+      if (props?.children !== undefined) findButtons(props.children, out);
+      return out;
+    };
+    const getText = (n: ReactNode): string => {
+      if (typeof n === 'string' || typeof n === 'number') return String(n);
+      if (Array.isArray(n)) return n.map(getText).join('');
+      if (!isValidElement(n)) return '';
+      const p = n.props as { children?: ReactNode };
+      return p?.children !== undefined ? getText(p.children) : '';
+    };
+
+    const pdfBtn = findButtons(tree).find((b) => getText(b).includes('Download PDF'));
+    expect(pdfBtn).toBeDefined();
+    await pdfBtn!.props.onClick!();
+
+    expect(downloadWorksheetPdf).toHaveBeenCalledTimes(1);
+    const sentPayload = downloadWorksheetPdf.mock.calls[0][0] as PdfWorksheetRequest;
+    expect(sentPayload.problems).toHaveLength(3);
+    for (const prob of sentPayload.problems) {
+      expect(prob.workspace).toBeDefined();
+      expect(prob.workspace?.kind).toBe('coordinate-plane');
     }
   });
 

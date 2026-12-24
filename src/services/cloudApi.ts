@@ -72,6 +72,117 @@ export interface WorksheetStoriesResult {
   usedFallbackCount: number;
 }
 
+export type PdfWorkspaceSpec =
+  | { kind: 'box-division'; dividend: number; divisor: number; digits: number }
+  | {
+      kind: 'decimals-divide';
+      dividendStr: string;
+      divisor: number;
+      digits: number;
+      decimalAfterBoxIndex?: number;
+      shiftHint?: string;
+    }
+  | { kind: 'decimals-add-sub'; op: 'add' | 'sub'; aStr: string; bStr: string; columns: string[] }
+  | { kind: 'area-model'; factorA: number; factorB: number }
+  | {
+      kind: 'coordinate-plane';
+      maxAxis?: number;
+      connectPolygon?: boolean;
+      points?: Array<{ x: number; y: number; label?: string }>;
+    }
+  | {
+      kind: 'number-line';
+      min: number;
+      max: number;
+      stepDenom: number;
+      tickLabels?: string[];
+      highlightTicks?: number[];
+    }
+  | {
+      kind: 'fraction-bars';
+      bars: Array<{ total: number; shaded: number; label?: string }>;
+      showBlankStrip?: boolean;
+    }
+  | {
+      kind: 'tape-diagram';
+      parts: number;
+      partLabel?: string;
+      totalLabel?: string;
+      multiplier?: number;
+    }
+  | { kind: 'hundredths-grid'; shadedA?: number; shadedB?: number }
+  | { kind: 'place-value-table'; columns: string[]; seedRows?: string[][] }
+  | {
+      kind: 'unit-grid';
+      cols: number;
+      rows: number;
+      rectW?: number;
+      rectH?: number;
+      cutoutW?: number;
+      cutoutH?: number;
+    }
+  | {
+      kind: 'shape-diagram';
+      shapeType: 'polygon' | 'symmetry' | 'perimeter' | 'missing-side';
+      sides?: number[];
+      missingIndex?: number;
+      knownPerimeter?: number;
+      shapeLabel?: string;
+      gridCols?: number;
+      gridRows?: number;
+    }
+  | { kind: 'protractor'; angleDeg?: number; showRay?: boolean }
+  | {
+      kind: 'angle-diagram';
+      totalDeg: number;
+      knownDeg: number;
+      angleBDeg?: number;
+      unknown?: 'part' | 'total';
+    }
+  | { kind: 'clock'; hour: number; minute: number }
+  | { kind: 'ruler'; maxInches?: number; quarterInches?: number }
+  | { kind: 'line-plot'; labels: string[]; counts?: number[] }
+  | {
+      kind: 'beaker';
+      capacityMl: number;
+      fillMl: number;
+      secondFillMl?: number;
+      unit?: 'mL' | 'L';
+      hideLabel?: boolean;
+    }
+  | {
+      kind: 'scale';
+      maxKg: number;
+      massKg: number;
+      secondMassKg?: number;
+      unit?: 'g' | 'kg';
+      hideLabel?: boolean;
+    }
+  | {
+      kind: 'volume-prism';
+      variant?: 'single' | 'composite';
+      length?: number;
+      width?: number;
+      height?: number;
+      l2?: number;
+      w2?: number;
+      h2?: number;
+    }
+  | {
+      kind: 'conversion-table';
+      fromUnit: string;
+      toUnit: string;
+      factor: number;
+      rows: Array<{ from: string; to: string }>;
+    }
+  | { kind: 'multiples-strip'; numbers: number[]; length?: number }
+  | {
+      kind: 'scaled-graph';
+      graphType: 'picture' | 'bar';
+      scale: number;
+      categories: Array<{ label: string; count: number }>;
+    };
+
 export interface PdfProblem {
   id: number | string;
   unitLabel: string;
@@ -82,6 +193,7 @@ export interface PdfProblem {
   hint?: string;
   clueReason?: string;
   workStyle?: 'box' | 'grid' | 'lines';
+  workspace?: PdfWorkspaceSpec;
 }
 
 export interface PdfWorksheetRequest {

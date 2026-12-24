@@ -419,6 +419,56 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
+/* Compact print visuals for multi-card Review Packets, Exit Tickets, and Word Problem sheets */
+.compact-print-visual {
+  margin-top: 0.25rem;
+}
+
+.compact-print-visual svg {
+  max-height: 4.5rem;
+  max-width: 100%;
+}
+
+.compact-print-visual svg:not(.w-full) {
+  width: auto;
+}
+
+.compact-print-visual table td,
+.compact-print-visual table th {
+  height: 1.15rem;
+  padding-top: 0.0625rem;
+  padding-bottom: 0.0625rem;
+  font-size: 0.5625rem;
+}
+
+.compact-print-visual .h-16 {
+  height: 2.75rem;
+}
+
+.compact-print-visual .h-12 {
+  height: 2.25rem;
+}
+
+.compact-print-visual .h-10 {
+  height: 2rem;
+}
+
+.compact-print-visual .h-9 {
+  height: 1.75rem;
+}
+
+.compact-print-visual .pt-9 {
+  padding-top: 1.5rem;
+}
+
+.compact-print-visual .pt-6 {
+  padding-top: 1.125rem;
+}
+
+.compact-print-visual .mt-1\.5 {
+  margin-top: 0.25rem;
+}
+
 @media screen {
   .print-only {
     display: none !important;

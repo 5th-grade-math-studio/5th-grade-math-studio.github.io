@@ -312,18 +312,32 @@ function PrintDecimalsPlaceValue({
   if (visual.variant === 'round') {
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 44" className="h-11 w-full" role="img" aria-label="Rounding number line">
-          <line x1="16" y1="20" x2="224" y2="20" stroke="#334155" strokeWidth="1.5" />
-          <line x1="20" y1="13" x2="20" y2="27" stroke="#334155" strokeWidth="1.5" />
-          <line x1="120" y1="14" x2="120" y2="26" stroke="#64748b" strokeWidth="1.2" strokeDasharray="2 2" />
-          <line x1="220" y1="13" x2="220" y2="27" stroke="#334155" strokeWidth="1.5" />
-          <text x="20" y="38" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0f172a">
+        <svg viewBox="0 0 240 48" className="h-12 w-full" role="img" aria-label="Rounding number line">
+          <line x1="16" y1="22" x2="224" y2="22" stroke="#334155" strokeWidth="1.5" />
+          {Array.from({ length: 11 }, (_, i) => {
+            const x = 20 + i * 20;
+            const isEnd = i === 0 || i === 10;
+            const isMid = i === 5;
+            return (
+              <line
+                key={i}
+                x1={x}
+                y1={isEnd ? 13 : isMid ? 14 : 18}
+                x2={x}
+                y2={isEnd ? 31 : isMid ? 30 : 26}
+                stroke={isMid ? '#4f46e5' : '#334155'}
+                strokeWidth={isEnd ? '1.5' : isMid ? '1.3' : '0.8'}
+                strokeDasharray={isMid ? '2 2' : undefined}
+              />
+            );
+          })}
+          <text x="20" y="42" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
             {visual.lower ?? '___'}
           </text>
-          <text x="120" y="38" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#475569">
+          <text x="120" y="42" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#3730a3">
             {visual.mid ?? '___'}
           </text>
-          <text x="220" y="38" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0f172a">
+          <text x="220" y="42" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
             {visual.upper ?? '___'}
           </text>
         </svg>
@@ -706,12 +720,46 @@ function PrintFractionsUnlike({ visual }: { visual: Extract<WorksheetVisual, { k
   const labelB = visual.w2 > 0 ? `${visual.w2} ${visual.n2}/${visual.d2}` : `${visual.n2}/${visual.d2}`;
   const opSym = visual.op === 'add' ? '+' : '−';
 
+  const hasWholes = visual.w1 > 0 || visual.w2 > 0;
+  const fracBarX = hasWholes ? 70 : 46;
+
   return (
     <div className="mt-1.5 space-y-1.5">
       <svg viewBox="0 0 242 42" className="w-full print-swatch" role="img" aria-label="Unlike denominator fraction bars">
         {renderBar(visual.w1, visual.d1, visual.n1, '#e2e8f0', labelA, 3)}
         {renderBar(visual.w2, visual.d2, visual.n2, '#fef3c7', labelB, 23)}
       </svg>
+      <div className="space-y-1 rounded border border-dashed border-slate-300 bg-slate-50/70 px-2 py-1 print-swatch">
+        <div className="text-[9px] font-bold text-slate-600">
+          Common-denominator model (LCD = <span className="inline-block w-7 border-b border-slate-500" />):
+        </div>
+        <svg viewBox="0 0 242 18" className="h-4 w-full" role="img" aria-label="Blank common-denominator strip">
+          {hasWholes ? (
+            <rect
+              x="46"
+              y="2"
+              width="20"
+              height="14"
+              rx="2"
+              fill="#ffffff"
+              stroke="#64748b"
+              strokeWidth="1"
+              strokeDasharray="3 2"
+            />
+          ) : null}
+          <rect
+            x={fracBarX}
+            y="2"
+            width={barW}
+            height="14"
+            rx="1.5"
+            fill="#ffffff"
+            stroke="#64748b"
+            strokeWidth="1"
+            strokeDasharray="3 2"
+          />
+        </svg>
+      </div>
       <div className="tabular-nums flex items-center justify-between text-[11px] font-bold text-slate-800">
         <span>
           <span className="inline-block w-9 border-b border-slate-700" /> {opSym}{' '}
@@ -811,10 +859,10 @@ function PrintVolume({ visual }: { visual: Extract<WorksheetVisual, { kind: 'vol
 }
 
 function PrintCoordinatePlane({ visual }: { visual: Extract<WorksheetVisual, { kind: 'coordinate-plane' }> }) {
-  const padL = 20;
-  const padB = 18;
-  const padT = 8;
-  const padR = 8;
+  const padL = 22;
+  const padB = 22;
+  const padT = 16;
+  const padR = 20;
   const size = 120;
   const step = size / 10;
   const vbW = padL + size + padR;
@@ -827,7 +875,7 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<WorksheetVisual, { k
 
   return (
     <div className="mt-1 flex items-center gap-3">
-      <svg viewBox={`0 0 ${vbW} ${vbH}`} className="h-28 w-28 shrink-0 print-swatch" role="img" aria-label="First quadrant coordinate grid">
+      <svg viewBox={`0 0 ${vbW} ${vbH}`} className="h-36 w-36 shrink-0 print-swatch" role="img" aria-label="First quadrant coordinate grid">
         {Array.from({ length: 11 }, (_, i) => {
           const x = toSvgX(i);
           const y = toSvgY(i);
@@ -837,33 +885,48 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<WorksheetVisual, { k
                 x1={x}
                 y1={padT}
                 x2={x}
-                y2={padT + size}
+                y2={padT + size + (i > 0 ? 2.5 : 0)}
                 stroke={i === 0 ? '#0f172a' : '#cbd5e1'}
-                strokeWidth={i === 0 ? '1.3' : '0.6'}
+                strokeWidth={i === 0 ? '1.4' : '0.6'}
               />
               <line
-                x1={padL}
+                x1={padL - (i > 0 ? 2.5 : 0)}
                 y1={y}
                 x2={padL + size}
                 y2={y}
                 stroke={i === 0 ? '#0f172a' : '#cbd5e1'}
-                strokeWidth={i === 0 ? '1.3' : '0.6'}
+                strokeWidth={i === 0 ? '1.4' : '0.6'}
               />
-              {i % 2 === 0 && (
-                <>
-                  <text x={x} y={padT + size + 10} textAnchor="middle" fontSize="7" fontWeight="700" fill="#475569">
-                    {i}
-                  </text>
-                  {i > 0 && (
-                    <text x={padL - 4} y={y + 2.5} textAnchor="end" fontSize="7" fontWeight="700" fill="#475569">
-                      {i}
-                    </text>
-                  )}
-                </>
+              <text x={x} y={padT + size + 10.5} textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#334155">
+                {i}
+              </text>
+              {i > 0 && (
+                <text x={padL - 4.5} y={y + 2.3} textAnchor="end" fontSize="6.5" fontWeight="700" fill="#334155">
+                  {i}
+                </text>
               )}
             </g>
           );
         })}
+
+        {/* Bold axes extensions with arrowheads & x/y labels */}
+        <line x1={padL} y1={padT + size} x2={padL + size + 7} y2={padT + size} stroke="#0f172a" strokeWidth="1.4" />
+        <polygon
+          points={`${padL + size + 10},${padT + size} ${padL + size + 4.5},${padT + size - 2.5} ${padL + size + 4.5},${padT + size + 2.5}`}
+          fill="#0f172a"
+        />
+        <text x={padL + size + 12} y={padT + size + 2.5} textAnchor="start" fontSize="8" fontWeight="900" fill="#0f172a">
+          x
+        </text>
+
+        <line x1={padL} y1={padT + size} x2={padL} y2={padT - 7} stroke="#0f172a" strokeWidth="1.4" />
+        <polygon
+          points={`${padL},${padT - 10} ${padL - 2.5},${padT - 4.5} ${padL + 2.5},${padT - 4.5}`}
+          fill="#0f172a"
+        />
+        <text x={padL + 6} y={padT - 5} textAnchor="start" fontSize="8" fontWeight="900" fill="#0f172a">
+          y
+        </text>
 
         {showPoints && visual.connectPolygon && visual.points.length >= 2 && (
           <polyline
@@ -1084,7 +1147,35 @@ function PrintG4FactorsMultiples({ visual }: { visual: Extract<WorksheetVisual, 
         </div>
         <div className="flex-1 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-1.5 text-[10px] font-bold text-slate-600 print-swatch">
           <div>Factor pairs (rows × cols):</div>
-          <div className="mt-2 h-5 border-b border-slate-400" />
+          <svg
+            viewBox="0 0 180 40"
+            className="mt-1 h-10 w-full rounded border border-slate-300 bg-white print-swatch"
+            role="img"
+            aria-label="Factor pairs sketch grid"
+          >
+            {Array.from({ length: 17 }, (_, c) => (
+              <line
+                key={`vc-${c}`}
+                x1={(c + 1) * 10}
+                y1="0"
+                x2={(c + 1) * 10}
+                y2="40"
+                stroke="#cbd5e1"
+                strokeWidth="0.6"
+              />
+            ))}
+            {Array.from({ length: 3 }, (_, r) => (
+              <line
+                key={`hr-${r}`}
+                x1="0"
+                y1={(r + 1) * 10}
+                x2="180"
+                y2={(r + 1) * 10}
+                stroke="#cbd5e1"
+                strokeWidth="0.6"
+              />
+            ))}
+          </svg>
         </div>
       </div>
       {visual.variant === 'prime' ? (
@@ -1359,18 +1450,32 @@ function PrintG4PlaceValueDecimals({
   if (visual.variant === 'round-whole') {
     return (
       <div className="mt-1.5 space-y-1">
-        <svg viewBox="0 0 240 44" className="h-11 w-full" role="img" aria-label="Whole number rounding benchmark line">
-          <line x1="16" y1="20" x2="224" y2="20" stroke="#334155" strokeWidth="1.5" />
-          <line x1="22" y1="13" x2="22" y2="27" stroke="#334155" strokeWidth="1.5" />
-          <line x1="120" y1="14" x2="120" y2="26" stroke="#64748b" strokeWidth="1.2" strokeDasharray="2 2" />
-          <line x1="218" y1="13" x2="218" y2="27" stroke="#334155" strokeWidth="1.5" />
-          <text x="22" y="38" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0f172a">
+        <svg viewBox="0 0 240 48" className="h-12 w-full" role="img" aria-label="Whole number rounding benchmark line">
+          <line x1="16" y1="22" x2="224" y2="22" stroke="#334155" strokeWidth="1.5" />
+          {Array.from({ length: 11 }, (_, i) => {
+            const x = 24 + i * 19.2;
+            const isEnd = i === 0 || i === 10;
+            const isMid = i === 5;
+            return (
+              <line
+                key={i}
+                x1={x}
+                y1={isEnd ? 13 : isMid ? 14 : 18}
+                x2={x}
+                y2={isEnd ? 31 : isMid ? 30 : 26}
+                stroke={isMid ? '#4f46e5' : '#334155'}
+                strokeWidth={isEnd ? '1.5' : isMid ? '1.3' : '0.8'}
+                strokeDasharray={isMid ? '2 2' : undefined}
+              />
+            );
+          })}
+          <text x="24" y="42" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">
             {visual.lower ?? '___'}
           </text>
-          <text x="120" y="38" textAnchor="middle" fontSize="8" fontWeight="600" fill="#475569">
+          <text x="120" y="42" textAnchor="middle" fontSize="8" fontWeight="700" fill="#3730a3">
             {visual.mid ?? '___'}
           </text>
-          <text x="218" y="38" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0f172a">
+          <text x="216" y="42" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">
             {visual.upper ?? '___'}
           </text>
         </svg>
@@ -1537,9 +1642,56 @@ function PrintG4ComparisonMeasurement({
   const maxTrackW = 190;
   const segW = Math.min(34, Math.floor(maxTrackW / copies));
 
+  if (visual.unknownTimes && visual.totalVal !== undefined) {
+    return (
+      <div className="mt-1.5 space-y-1">
+        <svg viewBox="0 0 236 58" className="w-full print-swatch" role="img" aria-label="Multiplicative comparison tape diagram">
+          <text x="31" y="14" textAnchor="end" fontSize="8.5" fontWeight="700" fill="#334155">
+            Base
+          </text>
+          <rect x={startX} y="3" width="34" height="15" rx="2" fill="#eef2f6" stroke="#334155" strokeWidth="1.1" />
+          <text x={startX + 17} y="13.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f172a">
+            {baseLabel}
+          </text>
+
+          <text x="31" y="36" textAnchor="end" fontSize="8.5" fontWeight="700" fill="#3730a3">
+            ?×
+          </text>
+          <rect
+            x={startX}
+            y="25"
+            width="156"
+            height="15"
+            rx="2"
+            fill="#e0e7ff"
+            stroke="#4f46e5"
+            strokeWidth="1"
+            strokeDasharray="3 2"
+          />
+          <text x={startX + 78} y="35.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#312e81">
+            ? equal groups of {baseLabel}
+          </text>
+          <line x1={startX} y1="43" x2={startX} y2="46" stroke="#3730a3" strokeWidth="1" />
+          <line x1={startX} y1="46" x2={startX + 156} y2="46" stroke="#3730a3" strokeWidth="1" />
+          <line x1={startX + 156} y1="43" x2={startX + 156} y2="46" stroke="#3730a3" strokeWidth="1" />
+          <text x={startX + 78} y="56" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#3730a3">
+            Total = {visual.totalVal}
+          </text>
+        </svg>
+        <div className="text-right text-[10px] font-bold text-slate-700">
+          Equation: _______________ &nbsp; Answer: <span className="inline-block w-12 border-b border-slate-700" />
+        </div>
+      </div>
+    );
+  }
+
+  const showTotalBracket = visual.baseVal === undefined && visual.totalVal !== undefined;
+  const totalTrackW = copies * segW;
+  const svgH = showTotalBracket ? 58 : 46;
+
   return (
     <div className="mt-1.5 space-y-1">
-      <svg viewBox="0 0 236 46" className="w-full print-swatch" role="img" aria-label="Multiplicative comparison tape diagram">
+      <svg viewBox={`0 0 236 ${svgH}`} className="w-full print-swatch" role="img" aria-label="Multiplicative comparison tape diagram">
         <text x="31" y="14" textAnchor="end" fontSize="8.5" fontWeight="700" fill="#334155">
           Base
         </text>
@@ -1564,6 +1716,24 @@ function PrintG4ComparisonMeasurement({
             </g>
           );
         })}
+
+        {showTotalBracket && (
+          <g>
+            <line x1={startX} y1="43" x2={startX} y2="46" stroke="#3730a3" strokeWidth="1" />
+            <line x1={startX} y1="46" x2={startX + totalTrackW} y2="46" stroke="#3730a3" strokeWidth="1" />
+            <line x1={startX + totalTrackW} y1="43" x2={startX + totalTrackW} y2="46" stroke="#3730a3" strokeWidth="1" />
+            <text
+              x={startX + totalTrackW / 2}
+              y="56"
+              textAnchor="middle"
+              fontSize="8.5"
+              fontWeight="800"
+              fill="#3730a3"
+            >
+              Total = {visual.totalVal}
+            </text>
+          </g>
+        )}
       </svg>
       <div className="text-right text-[10px] font-bold text-slate-700">
         Equation: _______________ &nbsp; Answer: <span className="inline-block w-12 border-b border-slate-700" />
@@ -1680,23 +1850,75 @@ function PrintG4AnglesShapes({
 }: {
   visual: Extract<WorksheetVisual, { kind: 'g4-angles-shapes' }>;
 }) {
+  if (visual.variant === 'circle-turn') {
+    const den = Math.max(2, Math.min(12, Math.round(visual.turnDen ?? 4)));
+    const num = Math.max(1, Math.min(den - 1, Math.round(visual.turnNum ?? 1)));
+    const cx = 50;
+    const cy = 46;
+    const r = 36;
+    const turnRad = (2 * Math.PI * num) / den;
+    const endX = cx + r * Math.cos(turnRad);
+    const endY = cy - r * Math.sin(turnRad);
+    const largeArc = num / den > 0.5 ? 1 : 0;
+
+    return (
+      <div className="mt-1.5 flex items-center gap-3">
+        <svg viewBox="0 0 100 92" className="h-22 w-24 shrink-0 print-swatch" role="img" aria-label={`Circle turn showing ${num}/${den} of 360 degrees`}>
+          <circle cx={cx} cy={cy} r={r} fill="#ffffff" stroke="#1e293b" strokeWidth="1.4" />
+          <path
+            d={`M ${cx} ${cy} L ${cx + r} ${cy} A ${r} ${r} 0 ${largeArc} 0 ${endX} ${endY} Z`}
+            fill="#e0e7ff"
+            stroke="#4f46e5"
+            strokeWidth="1.2"
+          />
+          {Array.from({ length: den }, (_, idx) => {
+            const a = (2 * Math.PI * idx) / den;
+            return (
+              <line
+                key={idx}
+                x1={cx}
+                y1={cy}
+                x2={cx + r * Math.cos(a)}
+                y2={cy - r * Math.sin(a)}
+                stroke="#475569"
+                strokeWidth="0.8"
+              />
+            );
+          })}
+          <line x1={cx} y1={cy} x2={cx + r} y2={cy} stroke="#0f172a" strokeWidth="1.6" />
+          <line x1={cx} y1={cy} x2={endX} y2={endY} stroke="#4f46e5" strokeWidth="1.6" />
+          <circle cx={cx} cy={cy} r="2.2" fill="#0f172a" />
+        </svg>
+        <div className="tabular-nums flex-1 space-y-1 text-[10px] font-bold text-slate-700">
+          <div className="text-slate-900">Full circle = 360°</div>
+          <div>
+            Turn = {num}/{den} of 360°
+          </div>
+          <div>
+            Angle = <span className="inline-block w-12 border-b border-slate-700" />°
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (visual.variant === 'protractor') {
     const deg = Math.max(0, Math.min(180, Math.round(visual.angleA)));
     const rad = (deg * Math.PI) / 180;
-    const cx = 110;
-    const cy = 84;
-    const r = 64;
-    const rayLen = r + 5;
+    const cx = 125;
+    const cy = 102;
+    const r = 80;
+    const rayLen = r + 2;
     const tx = cx + rayLen * Math.cos(rad);
     const ty = cy - rayLen * Math.sin(rad);
-    const arcR = 20;
+    const arcR = 24;
     const ax = cx + arcR * Math.cos(rad);
     const ay = cy - arcR * Math.sin(rad);
-    const majorAngles = [0, 30, 60, 90, 120, 150, 180];
+    const scaleAngles = Array.from({ length: 19 }, (_, idx) => idx * 10);
 
     return (
       <div className="mt-1 space-y-1">
-        <svg viewBox="0 0 220 96" className="h-24 w-full print-swatch" role="img" aria-label={`Protractor showing ${deg} degree angle`}>
+        <svg viewBox="0 0 250 116" className="h-28 w-full print-swatch" role="img" aria-label={`Protractor showing ${deg} degree angle`}>
           <path
             d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z`}
             fill="#f8fafc"
@@ -1708,7 +1930,7 @@ function PrintG4AnglesShapes({
             const tRad = (tickDeg * Math.PI) / 180;
             const isMajor = tickDeg % 30 === 0;
             const isTen = tickDeg % 10 === 0;
-            const inner = isMajor ? r - 9 : isTen ? r - 5 : r - 3;
+            const inner = isMajor ? r - 9 : isTen ? r - 6 : r - 3.5;
             return (
               <line
                 key={tickDeg}
@@ -1716,23 +1938,24 @@ function PrintG4AnglesShapes({
                 y1={cy - inner * Math.sin(tRad)}
                 x2={cx + r * Math.cos(tRad)}
                 y2={cy - r * Math.sin(tRad)}
-                stroke="#475569"
-                strokeWidth={isMajor ? '1' : isTen ? '0.6' : '0.45'}
+                stroke={isMajor ? '#1e293b' : '#475569'}
+                strokeWidth={isMajor ? '1.1' : isTen ? '0.75' : '0.45'}
               />
             );
           })}
-          {majorAngles.map((mDeg) => {
+          {scaleAngles.map((mDeg) => {
             const mRad = (mDeg * Math.PI) / 180;
-            const lr = r + 8;
+            const lr = r + 10.5;
+            const isThirty = mDeg % 30 === 0;
             return (
               <text
                 key={mDeg}
                 x={cx + lr * Math.cos(mRad)}
-                y={cy - lr * Math.sin(mRad) + 2.5}
+                y={cy - lr * Math.sin(mRad) + 2.2}
                 textAnchor="middle"
-                fontSize="6.5"
-                fontWeight="700"
-                fill="#334155"
+                fontSize={isThirty ? '6.6' : '5.6'}
+                fontWeight={isThirty ? '800' : '700'}
+                fill={isThirty ? '#0f172a' : '#475569'}
               >
                 {mDeg}
               </text>
@@ -1756,7 +1979,7 @@ function PrintG4AnglesShapes({
           )}
           {deg === 90 && (
             <polyline
-              points={`${cx},${cy - 9} ${cx + 9},${cy - 9} ${cx + 9},${cy}`}
+              points={`${cx},${cy - 10} ${cx + 10},${cy - 10} ${cx + 10},${cy}`}
               fill="none"
               stroke="#312e81"
               strokeWidth="1"
@@ -1764,7 +1987,7 @@ function PrintG4AnglesShapes({
           )}
           <line x1={cx} y1={cy} x2={cx + rayLen} y2={cy} stroke="#0f172a" strokeWidth="1.8" />
           <line x1={cx} y1={cy} x2={tx} y2={ty} stroke="#4f46e5" strokeWidth="1.8" />
-          <circle cx={cx} cy={cy} r="2.3" fill="#0f172a" />
+          <circle cx={cx} cy={cy} r="2.4" fill="#0f172a" />
         </svg>
         <div className="text-right text-[10px] font-bold text-slate-700">
           Measure: _____° &nbsp; Type: _____________
@@ -3173,7 +3396,7 @@ function PrintG3ShapesPerimeter({
   );
 }
 
-function ProblemVisual({ visual }: { visual: WorksheetVisual }) {
+export function ProblemVisual({ visual }: { visual: WorksheetVisual }) {
   switch (visual.kind) {
     case 'box-division':
       return <PrintBoxDivision visual={visual} />;

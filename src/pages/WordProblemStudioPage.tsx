@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { renderHighlightedScenario } from '../components/StoryContextCard.tsx';
+import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import {
   EXIT_TICKET_TOPICS,
@@ -28,6 +29,10 @@ import {
   type ExitTicketQuestion,
   type ExitTicketTopic,
 } from '../math/exitTicket.ts';
+import {
+  deriveTopicPdfWorkspace,
+  deriveTopicPrintVisual,
+} from '../math/printWorkspace.ts';
 import {
   CloudApiError,
   downloadWorksheetPdf,
@@ -100,13 +105,22 @@ interface ResolvedStudioProblem {
   isRemixed: boolean;
 }
 
-function WordProblemPrintSheet({
+function inferTopicForQuestion(topic: ExitTicketTopic | undefined, standard: string): ExitTicketTopic {
+  if (topic) return topic;
+  if (standard.startsWith('3.')) return 'g3-mixed';
+  if (standard.startsWith('4.')) return 'g4-mixed';
+  return 'mixed';
+}
+
+export function WordProblemPrintSheet({
+  topic,
   title,
   subtitle,
   problems,
   vocab,
   showKey,
 }: {
+  topic?: ExitTicketTopic;
   title: string;
   subtitle: string;
   problems: ResolvedStudioProblem[];
@@ -142,29 +156,48 @@ function WordProblemPrintSheet({
         )}
 
         <div className="mt-4 space-y-3">
-          {problems.map((item, idx) => (
-            <div key={item.question.id} className="print-card rounded-xl border-2 border-slate-400 p-3">
-              <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
-                <span>
-                  #{idx + 1} · {item.question.unitLabel}
-                </span>
-                <span className="font-mono">{item.question.standard}</span>
-              </div>
-              <p className="mt-1 text-sm font-bold text-slate-900">{item.activePrompt}</p>
-              {item.question.choices && (
-                <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold">
-                  {item.question.choices.map((c) => (
-                    <span key={c} className="rounded border border-slate-400 px-2 py-0.5">
-                      ☐ {c}
-                    </span>
-                  ))}
+          {problems.map((item, idx) => {
+            const effectiveTopic = inferTopicForQuestion(topic, item.question.standard);
+            const visual = deriveTopicPrintVisual(
+              effectiveTopic,
+              item.question.prompt,
+              item.question.standard
+            );
+            return (
+              <div key={item.question.id} className="print-card rounded-xl border-2 border-slate-400 p-3">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
+                  <span>
+                    #{idx + 1} · {item.question.unitLabel}
+                  </span>
+                  <span className="font-mono">{item.question.standard}</span>
                 </div>
-              )}
-              <div className="mt-3 flex min-h-[70px] items-end justify-end rounded-lg border border-dashed border-slate-300 p-2 text-xs font-bold text-slate-600">
-                Answer: ______________________
+                <p className="mt-1 text-sm font-bold text-slate-900">{item.activePrompt}</p>
+                {item.question.choices && (
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold">
+                    {item.question.choices.map((c) => (
+                      <span key={c} className="rounded border border-slate-400 px-2 py-0.5">
+                        ☐ {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {visual ? (
+                  <div className="mt-2 space-y-1.5">
+                    <div className="compact-print-visual">
+                      <ProblemVisual visual={visual} />
+                    </div>
+                    <div className="text-right text-xs font-bold text-slate-600">
+                      Work space / Answer: ______________________
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex min-h-[70px] items-end justify-end rounded-lg border border-dashed border-slate-300 p-2 text-xs font-bold text-slate-600">
+                    Work space / Answer: ______________________
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -503,17 +536,25 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       language: hasRemixed ? (remixedMeta?.language ?? 'en') : 'en',
       includeAnswerKey: showKey,
       vocab: vocab.slice(0, 6),
-      problems: resolvedProblems.slice(0, 8).map((item) => ({
-        id: item.question.id,
-        unitLabel: item.question.unitLabel.slice(0, 60),
-        standard: item.question.standard.slice(0, 40),
-        prompt: item.activePrompt.slice(0, 600),
-        choices: item.question.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
-        expectedDisplay: item.question.expectedDisplay.slice(0, 80),
-        hint: item.question.hint.slice(0, 400),
-        clueReason: item.isRemixed ? item.clueReason.slice(0, 400) : undefined,
-        workStyle: 'box',
-      })),
+      problems: resolvedProblems.slice(0, 8).map((item) => {
+        const workspace = deriveTopicPdfWorkspace(
+          topic,
+          item.question.prompt,
+          item.question.standard
+        );
+        return {
+          id: item.question.id,
+          unitLabel: item.question.unitLabel.slice(0, 60),
+          standard: item.question.standard.slice(0, 40),
+          prompt: item.activePrompt.slice(0, 600),
+          choices: item.question.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
+          expectedDisplay: item.question.expectedDisplay.slice(0, 80),
+          hint: item.question.hint.slice(0, 400),
+          clueReason: item.isRemixed ? item.clueReason.slice(0, 400) : undefined,
+          workStyle: 'box',
+          ...(workspace ? { workspace } : {}),
+        };
+      }),
     };
 
     try {
@@ -891,73 +932,89 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
         {/* Problem Cards */}
         <div className="space-y-3">
-          {resolvedProblems.map((item, idx) => (
-            <article
-              key={item.question.id}
-              className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 shadow-2xs"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink-soft)]">
-                  <span className="role-slate tabular-nums rounded-md border px-2 py-0.5">
-                    #{idx + 1}
-                  </span>
-                  <span>{item.question.unitLabel}</span>
-                  <span className="role-indigo rounded-md border px-1.5 py-0.5 font-mono text-[10px]">
-                    {item.question.standard}
-                  </span>
-                  {item.isRemixed && (
-                    <span className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-900">
-                      {activeRemixedThemeLabel} · {activeRemixedLevelLabel}
-                      {remixedMeta?.language === 'es' ? ' · Spanish (Español)' : ''}
+          {resolvedProblems.map((item, idx) => {
+            const previewVisual = deriveTopicPrintVisual(
+              topic,
+              item.question.prompt,
+              item.question.standard
+            );
+            return (
+              <article
+                key={item.question.id}
+                className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 shadow-2xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink-soft)]">
+                    <span className="role-slate tabular-nums rounded-md border px-2 py-0.5">
+                      #{idx + 1}
                     </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <SpeakButton
-                    text={item.activePrompt}
-                    lang={item.isRemixed ? (remixedMeta?.language ?? 'en') : 'en'}
-                  />
-                  {showKey && (
-                    <span className="role-emerald tabular-nums rounded-xl border px-3 py-1 text-xs font-black sm:text-sm">
-                      Answer: {item.question.expectedDisplay}
+                    <span>{item.question.unitLabel}</span>
+                    <span className="role-indigo rounded-md border px-1.5 py-0.5 font-mono text-[10px]">
+                      {item.question.standard}
                     </span>
-                  )}
-                </div>
-              </div>
+                    {item.isRemixed && (
+                      <span className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-900">
+                        {activeRemixedThemeLabel} · {activeRemixedLevelLabel}
+                        {remixedMeta?.language === 'es' ? ' · Spanish (Español)' : ''}
+                      </span>
+                    )}
+                  </div>
 
-              <p className="mt-2.5 text-sm font-bold leading-relaxed text-[var(--ink)] sm:text-base">
-                {highlightClues
-                  ? renderHighlightedScenario(item.activePrompt, item.cluePhrases)
-                  : item.activePrompt}
-              </p>
-
-              {item.question.choices && (
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {item.question.choices.map((choice) => (
-                    <span
-                      key={choice}
-                      className="rounded-lg border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink-muted)]"
-                    >
-                      {choice}
-                    </span>
-                  ))}
+                  <div className="flex items-center gap-2">
+                    <SpeakButton
+                      text={item.activePrompt}
+                      lang={item.isRemixed ? (remixedMeta?.language ?? 'en') : 'en'}
+                    />
+                    {showKey && (
+                      <span className="role-emerald tabular-nums rounded-xl border px-3 py-1 text-xs font-black sm:text-sm">
+                        Answer: {item.question.expectedDisplay}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              )}
 
-              {(highlightClues || showKey) && (
-                <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-semibold text-emerald-950">
-                  <strong>{item.isRemixed ? 'Math Clue:' : 'Strategy:'}</strong> {item.clueReason}
-                </div>
-              )}
-            </article>
-          ))}
+                <p className="mt-2.5 text-sm font-bold leading-relaxed text-[var(--ink)] sm:text-base">
+                  {highlightClues
+                    ? renderHighlightedScenario(item.activePrompt, item.cluePhrases)
+                    : item.activePrompt}
+                </p>
+
+                {previewVisual && (
+                  <div className="mt-2.5 rounded-xl border border-[var(--border-warm)] bg-white p-2.5">
+                    <div className="compact-print-visual">
+                      <ProblemVisual visual={previewVisual} />
+                    </div>
+                  </div>
+                )}
+
+                {item.question.choices && (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {item.question.choices.map((choice) => (
+                      <span
+                        key={choice}
+                        className="rounded-lg border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink-muted)]"
+                      >
+                        {choice}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {(highlightClues || showKey) && (
+                  <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-semibold text-emerald-950">
+                    <strong>{item.isRemixed ? 'Math Clue:' : 'Strategy:'}</strong> {item.clueReason}
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       </section>
 
       {printing && typeof document !== 'undefined'
         ? createPortal(
             <WordProblemPrintSheet
+              topic={topic}
               title={`Grade ${grade} Word Problems — ${topicMeta.shortLabel}`}
               subtitle={`${topicMeta.label} (${topicMeta.standards}) · Set #${seed}`}
               problems={resolvedProblems}

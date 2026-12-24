@@ -71,6 +71,7 @@ export function buildG4ComparisonMeasurementWorksheet(): WorksheetSpec {
               variant: 'tape-diagram',
               // Omit baseVal when base is unknown so the tape diagram renders '?'
               times: choice.times,
+              totalVal: total,
             }
           : {
               kind: 'g4-comparison-measurement',

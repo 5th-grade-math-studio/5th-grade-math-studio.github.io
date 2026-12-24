@@ -5,6 +5,7 @@ import { ClassroomProvider } from '../context/ClassroomContext.tsx';
 import { getRouteMeta, REVIEW_PACKET_PATH } from '../data/curriculum.ts';
 import { parseHash } from '../hooks/useHashRoute.ts';
 import { generateReviewPacket } from '../math/reviewPacket.ts';
+import type { PdfWorksheetRequest } from '../services/cloudApi.ts';
 import { GradeHubPage } from './GradeHubPage.tsx';
 import {
   buildReviewPacketUrl,
@@ -189,19 +190,41 @@ describe('ReviewPacketPage', () => {
     // Page 1: Student Front
     expect(studentFrontHtml).toContain('id="print-worksheet-root"');
     expect(studentFrontHtml).toContain('grid-cols-2 gap-2.5');
+    expect(studentFrontHtml).toContain('compact-print-visual');
     expect(studentFrontHtml).toContain('Name:');
     expect(studentFrontHtml).toContain('Date:');
     expect(studentFrontHtml).toContain('Answer: ________');
     expect(studentFrontHtml).not.toContain('Teacher Answer Key');
     expect(studentFrontHtml).not.toContain('Strategy:');
+    const cards = studentFrontHtml
+      .split('<div class="print-card rounded-xl border-2 border-slate-400 p-2.5">')
+      .slice(1);
+    expect(cards).toHaveLength(8);
 
-    for (const p of packet.problems) {
-      expect(studentFrontHtml).toContain(`#${p.number}`);
-      expect(studentFrontHtml).toContain(p.prompt);
+    for (let i = 0; i < packet.problems.length; i++) {
+      const p = packet.problems[i];
+      const cardHtml = cards[i];
+      expect(cardHtml).toContain(`#${p.number}`);
+      expect(cardHtml).toContain(p.prompt);
       if (!p.prompt.includes(p.expectedDisplay)) {
-        expect(studentFrontHtml).not.toContain(`>${p.expectedDisplay}<`);
+        expect(cardHtml).not.toContain(`>${p.expectedDisplay}<`);
       }
-      expect(studentFrontHtml).not.toContain(p.hint);
+      expect(cardHtml).not.toContain(p.hint);
+    }
+
+    // Verify Grades 3 and 4 print sheets also render compact visuals cleanly at n=8
+    for (const g of [3, 4] as const) {
+      const gPacket = generateReviewPacket({
+        grade: g,
+        units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'],
+        count: 8,
+        seed: 9001,
+      });
+      const gHtml = renderToStaticMarkup(createElement(ReviewPacketPrintSheet, { packet: gPacket }));
+      const [gFront] = gHtml.split('class="print-page-break"');
+      expect(gFront).toContain('compact-print-visual');
+      expect(gFront).toContain('grid-cols-2 gap-2.5');
+      expect(gHtml).not.toMatch(/\sstyle\s*=/i);
     }
 
     // Page 2: Teacher Answer Key Back (compact 2-column grid)
@@ -391,6 +414,12 @@ describe('ReviewPacketPage', () => {
 
     await pdfBtn!.props.onClick!();
     expect(downloadWorksheetPdf).toHaveBeenCalledTimes(1);
+    const sentPayload = downloadWorksheetPdf.mock.calls[0][0] as PdfWorksheetRequest;
+    expect(sentPayload.problems.length).toBeGreaterThanOrEqual(4);
+    for (const prob of sentPayload.problems) {
+      expect(prob.workStyle).toBe('box');
+      expect(prob.workspace).toBeDefined();
+    }
     expect(setPdfNotice).toHaveBeenCalledWith(
       'PDF download is unavailable right now — use Print Packet instead.'
     );

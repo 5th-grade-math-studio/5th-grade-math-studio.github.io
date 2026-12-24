@@ -131,9 +131,116 @@ describe('PrintWorksheetButton PDF payload mapping across all 27 studios', () =>
         expect(prob.hint!.trim().length).toBeGreaterThan(0);
         expect(prob.hint!.length).toBeLessThanOrEqual(400);
         expect(['box', 'grid', 'lines']).toContain(prob.workStyle);
+        expect(prob.workspace).toBeDefined();
       }
     }
   );
+
+  it('attaches workspace on visual problems without redundant reading clues and falls back to formatWorksheetPromptForPdf when workspace is undefined', () => {
+    const req = buildWorksheetPdfRequest({
+      title: 'Test Visual Sheet',
+      subtitle: 'Unit 7 · 5.G.A.1',
+      directions: 'Solve each problem.',
+      columns: 2,
+      problems: [
+        {
+          id: 1,
+          prompt: 'Write the ordered pair for point P.',
+          answer: '(4, 7)',
+          stepsSummary: 'Move 4 right, 7 up.',
+          visual: {
+            kind: 'coordinate-plane',
+            variant: 'read',
+            points: [{ x: 4, y: 7, label: 'P' }],
+          },
+        },
+        {
+          id: 2,
+          prompt: 'Plot point Q at (6, 2).',
+          answer: '(6, 2)',
+          stepsSummary: 'Move 6 right, 2 up.',
+          visual: {
+            kind: 'coordinate-plane',
+            variant: 'plot',
+            points: [{ x: 6, y: 2, label: 'Q' }],
+          },
+        },
+        {
+          id: 3,
+          prompt: 'What time is shown on the analog clock?',
+          answer: '3:42',
+          stepsSummary: 'Read hour and minute hands.',
+          visual: {
+            kind: 'g3-measurement-time',
+            variant: 'clock',
+            hour: 3,
+            minute: 42,
+          },
+        },
+        {
+          id: 4,
+          prompt: 'Measure the angle shown on the protractor.',
+          answer: '125°',
+          stepsSummary: 'Read 125 degrees.',
+          visual: {
+            kind: 'g4-angles-shapes',
+            variant: 'protractor',
+            angleA: 125,
+          },
+        },
+      ],
+    });
+
+    expect(req.problems[0].workspace).toEqual({
+      kind: 'coordinate-plane',
+      maxAxis: 10,
+      connectPolygon: false,
+      points: [{ x: 4, y: 7, label: 'P' }],
+    });
+    expect(req.problems[0].prompt).toBe('Write the ordered pair for point P.');
+    expect(req.problems[0].prompt).not.toContain('along the x-axis');
+
+    expect(req.problems[1].workspace).toEqual({
+      kind: 'coordinate-plane',
+      maxAxis: 10,
+      connectPolygon: false,
+      points: [],
+    });
+
+    expect(req.problems[2].workspace).toEqual({
+      kind: 'clock',
+      hour: 3,
+      minute: 42,
+    });
+    expect(req.problems[2].prompt).toBe('What time is shown on the analog clock?');
+    expect(req.problems[2].prompt).not.toContain('Clock hands:');
+
+    expect(req.problems[3].workspace).toEqual({
+      kind: 'protractor',
+      angleDeg: 125,
+      showRay: true,
+    });
+    expect(req.problems[3].prompt).toBe('Measure the angle shown on the protractor.');
+    expect(req.problems[3].prompt).not.toContain('Protractor:');
+
+    // Fallback when workspace is undefined -> formatWorksheetPromptForPdf is used
+    const fallbackProblem: WorksheetProblem = {
+      id: 1,
+      prompt: 'Solve the word problem.',
+      answer: '24',
+      stepsSummary: 'Show your steps.',
+      visual: { kind: 'synthetic-unmapped' } as unknown as WorksheetProblem['visual'],
+    };
+    const fallbackReq = buildWorksheetPdfRequest({
+      title: 'Fallback Check',
+      subtitle: 'Unit 1',
+      directions: 'Solve.',
+      columns: 2,
+      problems: [fallbackProblem],
+    });
+    expect(fallbackReq.problems[0].workspace).toBeUndefined();
+    expect(fallbackReq.problems[0].prompt).toBe(formatWorksheetPromptForPdf(fallbackProblem));
+  });
 
   it('enriches diagram-dependent prompts with non-spoiling textual givens and selects appropriate workStyle', () => {
     const diagramCases: Array<{

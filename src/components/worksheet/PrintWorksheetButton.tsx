@@ -3,6 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { Download, Printer } from 'lucide-react';
 import { useClassroom } from '../../context/ClassroomContext.tsx';
 import { formatQuarterInches } from '../../math/g3MeasurementTime.ts';
+import { worksheetVisualToPdfWorkspace } from '../../math/printWorkspace.ts';
 import {
   CloudApiError,
   downloadWorksheetPdf,
@@ -279,15 +280,19 @@ export function buildWorksheetPdfRequest(spec: WorksheetSpec): PdfWorksheetReque
     directions: spec.directions.slice(0, 400),
     grade,
     includeAnswerKey: true,
-    problems: spec.problems.slice(0, 8).map((p) => ({
-      id: p.id,
-      unitLabel,
-      standard,
-      prompt: formatWorksheetPromptForPdf(p),
-      expectedDisplay: p.answer.slice(0, 80),
-      hint: p.stepsSummary.slice(0, 400),
-      workStyle: selectWorkStyle(p.visual),
-    })),
+    problems: spec.problems.slice(0, 8).map((p) => {
+      const workspace = worksheetVisualToPdfWorkspace(p.visual);
+      return {
+        id: p.id,
+        unitLabel,
+        standard,
+        prompt: workspace ? p.prompt.trim().slice(0, 600) : formatWorksheetPromptForPdf(p),
+        expectedDisplay: p.answer.slice(0, 80),
+        hint: p.stepsSummary.slice(0, 400),
+        workStyle: selectWorkStyle(p.visual),
+        ...(workspace ? { workspace } : {}),
+      };
+    }),
   };
 }
 

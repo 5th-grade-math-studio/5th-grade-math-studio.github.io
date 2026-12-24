@@ -643,4 +643,97 @@ describe('API routes', () => {
     expect(call.userPrompt).toContain('Output Language: Spanish (es-US');
     expect(call.userPrompt).toContain('3-5 helpful math vocabulary words with kid-friendly Spanish definitions');
   });
+
+  it('validates 400-char directions and PdfWorkspaceSchema on /api/v1/pdf/worksheet', async () => {
+    const app = createApp({ storyClient: null });
+
+    const okRes = await request(app)
+      .post('/api/v1/pdf/worksheet')
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (c: Buffer) => chunks.push(c));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      })
+      .send({
+        title: 'Coordinate Plane and Box Division Sheet',
+        subtitle: 'Grade 5 Practice',
+        directions: 'D'.repeat(400),
+        grade: 5,
+        includeAnswerKey: true,
+        problems: [
+          {
+            id: 1,
+            unitLabel: 'Unit 7',
+            standard: '5.G.A.1',
+            prompt: 'Plot point A at (2, 3) and point B at (6, 3).',
+            expectedDisplay: '(2, 3), (6, 3)',
+            workStyle: 'grid',
+            workspace: {
+              kind: 'coordinate-plane',
+              maxAxis: 10,
+              connectPolygon: true,
+              points: [{ x: 2, y: 3, label: 'A' }],
+            },
+          },
+          {
+            id: 2,
+            unitLabel: 'Unit 4',
+            standard: '5.NBT.B.6',
+            prompt: 'Divide 768 by 24.',
+            expectedDisplay: '32',
+            workStyle: 'box',
+            workspace: {
+              kind: 'box-division',
+              dividend: 768,
+              divisor: 24,
+              digits: 3,
+            },
+          },
+        ],
+      });
+
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers['content-type']).toContain('application/pdf');
+    expect((okRes.body as Buffer).subarray(0, 6).toString('latin1')).toBe('%PDF-1');
+
+    const tooLongDir = await request(app)
+      .post('/api/v1/pdf/worksheet')
+      .send({
+        title: 'Too Long Directions',
+        subtitle: 'Grade 5',
+        directions: 'D'.repeat(401),
+        grade: 5,
+        problems: [
+          {
+            id: 1,
+            unitLabel: 'Unit 1',
+            standard: '5.MD.C.5',
+            prompt: 'Find volume.',
+            expectedDisplay: '24',
+          },
+        ],
+      });
+    expect(tooLongDir.status).toBe(400);
+
+    const badWorkspace = await request(app)
+      .post('/api/v1/pdf/worksheet')
+      .send({
+        title: 'Invalid Workspace',
+        subtitle: 'Grade 5',
+        directions: 'Solve.',
+        grade: 5,
+        problems: [
+          {
+            id: 1,
+            unitLabel: 'Unit 1',
+            standard: '5.MD.C.5',
+            prompt: 'Find volume.',
+            expectedDisplay: '24',
+            workspace: { kind: 'unknown-kind' },
+          },
+        ],
+      });
+    expect(badWorkspace.status).toBe(400);
+  });
 });
