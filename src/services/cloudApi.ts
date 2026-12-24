@@ -199,6 +199,7 @@ export interface PdfProblem {
 export interface PdfWorksheetRequest {
   title: string;
   subtitle: string;
+  answerKeySubtitle?: string;
   directions: string;
   grade: 3 | 4 | 5;
   themeLabel?: string;

@@ -1,12 +1,12 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { PdfWorkspaceSchema, type PdfWorkspaceSpec } from '../schemas.js';
+import { PdfWorksheetRequestSchema, PdfWorkspaceSchema, type PdfWorkspaceSpec } from '../schemas.js';
 import { generateWorksheetPdf } from './pdfGenerator.js';
 
-function extractPdfContentText(buffer: Buffer): string {
+function extractPdfPagesText(buffer: Buffer): string[] {
   const raw = buffer.toString('latin1');
   const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  const parts: string[] = [];
+  const pages: string[] = [];
   let match: RegExpExecArray | null;
   while ((match = streamRegex.exec(raw)) !== null) {
     const compressed = Buffer.from(match[1], 'latin1');
@@ -16,16 +16,24 @@ function extractPdfContentText(buffer: Buffer): string {
     } catch {
       decodedStream = match[1];
     }
+    const pageParts: string[] = [];
     const tjMatches = decodedStream.matchAll(/\[([\s\S]*?)\]\s*TJ/g);
     for (const tj of tjMatches) {
       let line = '';
       for (const hexMatch of tj[1].matchAll(/<([0-9a-fA-F]+)>/g)) {
         line += Buffer.from(hexMatch[1], 'hex').toString('latin1');
       }
-      if (line) parts.push(line);
+      if (line) pageParts.push(line);
+    }
+    if (pageParts.length > 0) {
+      pages.push(pageParts.join('\n'));
     }
   }
-  return parts.join('\n');
+  return pages;
+}
+
+function extractPdfContentText(buffer: Buffer): string {
+  return extractPdfPagesText(buffer).join('\n');
 }
 
 describe('generateWorksheetPdf', () => {
@@ -415,5 +423,137 @@ describe('generateWorksheetPdf', () => {
     const divIdx = lines.indexOf('5');
     expect(divIdx).toBeGreaterThanOrEqual(0);
     expect([lines[divIdx + 1], lines[divIdx + 3], lines[divIdx + 5]]).toEqual(['3', '5', '0']);
+  });
+
+  it('renders answerKeySubtitle on Page 2 only while keeping Page 1 subtitle clean', async () => {
+    const buffer = await generateWorksheetPdf({
+      title: 'Word Problem Practice',
+      subtitle: 'Grade 5 · Box Division · 5.NBT.B.6',
+      answerKeySubtitle:
+        'Elementary Math · Grade 5 · Box Division · Set #42 · Verified Answers & Strategy Notes',
+      directions: 'Show your work cleanly in each box.',
+      grade: 5,
+      includeAnswerKey: true,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Box Division',
+          standard: '5.NBT.B.6',
+          prompt: 'A school packs 768 books into 24 boxes. How many books per box?',
+          expectedDisplay: '32',
+          hint: 'Divide 768 by 24.',
+          workStyle: 'box',
+        },
+      ],
+    });
+
+    const pages = extractPdfPagesText(buffer);
+    expect(pages).toHaveLength(2);
+    // Page 1 has clean subtitle and omits answerKeySubtitle / Set #42
+    expect(pages[0]).toContain('Grade 5  |  Box Division  |  5.NBT.B.6');
+    expect(pages[0]).not.toContain('Set #42');
+    expect(pages[0]).not.toContain('Verified Answers & Strategy Notes');
+
+    // Page 2 renders sanitized answerKeySubtitle with Set #42
+    expect(pages[1]).toContain('Teacher Answer Key - Word Problem Practice');
+    expect(pages[1]).toContain('Set #42');
+    expect(pages[1]).toContain('Verified Answers & Strategy Notes');
+    expect(pages[1]).not.toContain('Grade 5  |  Box Division  |  5.NBT.B.6  |  5.NBT.B.6');
+  });
+
+  it('falls back to the default Page 2 subtitle when answerKeySubtitle is omitted or blank', async () => {
+    const omittedBuffer = await generateWorksheetPdf({
+      title: 'Fallback Subtitle Test',
+      subtitle: 'Grade 4 · Area Model · 4.NBT.B.5',
+      directions: 'Solve each problem.',
+      grade: 4,
+      includeAnswerKey: true,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Area Model',
+          standard: '4.NBT.B.5',
+          prompt: 'Multiply 24 by 16.',
+          expectedDisplay: '384',
+          workStyle: 'box',
+        },
+      ],
+    });
+
+    const omittedPages = extractPdfPagesText(omittedBuffer);
+    expect(omittedPages).toHaveLength(2);
+    expect(omittedPages[0]).not.toContain('Verified Answers & Strategy Notes');
+    expect(omittedPages[1]).toContain(
+      'Elementary Math  |  Grade 4  |  Verified Answers & Strategy Notes'
+    );
+
+    const blankBuffer = await generateWorksheetPdf({
+      title: 'Blank Subtitle Test',
+      subtitle: 'Grade 3 · Equal Groups · 3.OA.A.1',
+      answerKeySubtitle: '   ',
+      directions: 'Solve each problem.',
+      grade: 3,
+      includeAnswerKey: true,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Equal Groups',
+          standard: '3.OA.A.1',
+          prompt: 'Multiply 4 by 6.',
+          expectedDisplay: '24',
+          workStyle: 'box',
+        },
+      ],
+    });
+
+    const blankPages = extractPdfPagesText(blankBuffer);
+    expect(blankPages).toHaveLength(2);
+    expect(blankPages[1]).toContain(
+      'Elementary Math  |  Grade 3  |  Verified Answers & Strategy Notes'
+    );
+  });
+
+  it('validates answerKeySubtitle in PdfWorksheetRequestSchema and wraps 160-char Page 2 subtitles cleanly', async () => {
+    const maxLenSubtitle = `Elementary Math · Grade 5 · Set #999 · ${'Strategy '.repeat(14)}`.slice(0, 160);
+    expect(maxLenSubtitle.length).toBe(160);
+
+    const basePayload = {
+      title: 'Long Key Subtitle Sheet',
+      subtitle: 'Grade 5 · Fractions',
+      directions: 'Solve each problem.',
+      grade: 5 as const,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Fractions',
+          standard: '5.NF.A.1',
+          prompt: 'Add 1/2 + 1/4.',
+          expectedDisplay: '3/4',
+          workStyle: 'box' as const,
+        },
+      ],
+    };
+
+    const parsed = PdfWorksheetRequestSchema.parse({
+      ...basePayload,
+      answerKeySubtitle: `  ${maxLenSubtitle}  `,
+    });
+    expect(parsed.answerKeySubtitle).toBe(maxLenSubtitle);
+
+    expect(() =>
+      PdfWorksheetRequestSchema.parse({ ...basePayload, answerKeySubtitle: '   ' })
+    ).toThrow();
+    expect(() =>
+      PdfWorksheetRequestSchema.parse({ ...basePayload, answerKeySubtitle: 'a'.repeat(161) })
+    ).toThrow();
+
+    const buffer = await generateWorksheetPdf({
+      ...basePayload,
+      includeAnswerKey: true,
+      answerKeySubtitle: maxLenSubtitle,
+    });
+    const pages = extractPdfPagesText(buffer);
+    expect(pages).toHaveLength(2);
+    expect(pages[1]).toContain('Set #999');
   });
 });

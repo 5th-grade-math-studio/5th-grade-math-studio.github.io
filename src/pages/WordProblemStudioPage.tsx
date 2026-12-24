@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import {
   BookOpen,
+  Check,
   Download,
   Eye,
   EyeOff,
   Highlighter,
+  Link2,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -16,6 +18,7 @@ import { SpeakButton } from '../components/SpeakButton.tsx';
 import { renderHighlightedScenario } from '../components/StoryContextCard.tsx';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
+import { buildHash } from '../hooks/useHashRoute.ts';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
@@ -84,6 +87,32 @@ function parseLanguage(raw?: string): StoryLanguage {
   return raw === 'es' ? 'es' : 'en';
 }
 
+export function buildStudentWordProblemUrl(
+  baseHref: string,
+  opts: {
+    grade: ExitTicketGrade;
+    topic: ExitTicketTopic;
+    count: StudioProblemCount;
+    seed: number;
+    theme: StoryTheme;
+    level: ReadingLevel;
+    lang: StoryLanguage;
+  }
+): string {
+  const base = baseHref.split('#')[0];
+  const hash = buildHash('/word-problems', {
+    grade: String(opts.grade),
+    u: opts.topic,
+    n: String(opts.count),
+    s: String(opts.seed),
+    theme: opts.theme,
+    level: opts.level,
+    lang: opts.lang === 'es' ? 'es' : undefined,
+    student: '1',
+  });
+  return `${base}${hash}`;
+}
+
 export function extractRequiredNumbers(text: string): string[] {
   const matches = text.match(/\d+\/\d+|\d+(?:,\d{3})*(?:\.(?:\d+|[a-zA-Z]+))?/g) ?? [];
   const seen = new Set<string>();
@@ -116,6 +145,7 @@ export function WordProblemPrintSheet({
   topic,
   title,
   subtitle,
+  keySubtitle,
   problems,
   vocab,
   showKey,
@@ -123,6 +153,7 @@ export function WordProblemPrintSheet({
   topic?: ExitTicketTopic;
   title: string;
   subtitle: string;
+  keySubtitle?: string;
   problems: ResolvedStudioProblem[];
   vocab: VocabItem[];
   showKey: boolean;
@@ -206,7 +237,7 @@ export function WordProblemPrintSheet({
         <div className="print-page-break">
           <div className="border-b-2 border-slate-900 pb-2.5">
             <h1 className="text-xl font-black">Teacher Answer Key — {title}</h1>
-            <p className="text-xs font-semibold text-slate-600">{subtitle}</p>
+            <p className="text-xs font-semibold text-slate-600">{keySubtitle ?? subtitle}</p>
           </div>
 
           <div className="mt-4 space-y-2.5">
@@ -243,7 +274,6 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   const theme: StoryTheme = parseTheme(params.theme);
   const readingLevel: ReadingLevel = parseReadingLevel(params.level);
   const language: StoryLanguage = parseLanguage(params.lang);
-  const showKey = params.key === '1';
 
   const cloudEnabled = isCloudServiceEnabled();
 
@@ -261,9 +291,18 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [showScreenKey, setShowScreenKey] = useState(false);
+  const [includePdfKey, setIncludePdfKey] = useState(true);
+  const [copiedStudentLink, setCopiedStudentLink] = useState(false);
+  const [studentLinkLocked, setStudentLinkLocked] = useState(params.student === '1');
+
+  const isStudentView = studentLinkLocked || params.student === '1';
+  const effectiveShowScreenKey = !isStudentView && showScreenKey;
+  const effectiveIncludePdfKey = !isStudentView && includePdfKey;
 
   const remixAbortRef = useRef<AbortController | null>(null);
   const pdfAbortRef = useRef<AbortController | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   const gradeTopics = useMemo(() => getExitTicketTopicsForGrade(grade), [grade]);
   const questions = useMemo(() => generateExitTicket(topic, count, seed), [topic, count, seed]);
@@ -308,6 +347,10 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       remixAbortRef.current = null;
       pdfAbortRef.current?.abort();
       pdfAbortRef.current = null;
+      if (copyTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
       setActiveSpeechText(null);
       stopSpeaking();
     };
@@ -355,6 +398,14 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     );
   }, [grade, topicMeta.label, themeLabel, resolvedProblems, hasRemixed, remixedMeta, setActiveSpeechText]);
 
+  useEffect(() => {
+    if (params.student === '1') {
+      setStudentLinkLocked(true);
+      setShowScreenKey(false);
+      setPrinting(false);
+    }
+  }, [params.student]);
+
   const syncParams = useCallback(
     (patch: {
       grade?: ExitTicketGrade;
@@ -364,8 +415,8 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       theme?: StoryTheme;
       level?: ReadingLevel;
       lang?: StoryLanguage;
-      key?: boolean;
     }) => {
+      if (isStudentView) return;
       const nextGrade = patch.grade ?? grade;
       const nextTopic = patch.topic ?? topic;
       const nextCount = patch.count ?? count;
@@ -373,7 +424,6 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       const nextTheme = patch.theme ?? theme;
       const nextLevel = patch.level ?? readingLevel;
       const nextLang = patch.lang ?? language;
-      const nextKey = patch.key ?? showKey;
 
       updateParams({
         grade: String(nextGrade),
@@ -383,25 +433,27 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         theme: nextTheme,
         level: nextLevel,
         lang: nextLang === 'es' ? 'es' : undefined,
-        key: nextKey ? '1' : undefined,
+        key: undefined,
       });
     },
-    [grade, topic, count, seed, theme, readingLevel, language, showKey, updateParams]
+    [isStudentView, grade, topic, count, seed, theme, readingLevel, language, updateParams]
   );
 
   const handleSelectGrade = (nextGrade: ExitTicketGrade) => {
+    if (isStudentView) return;
     playSound('click');
     const nextTopic = getDefaultTopicForGrade(nextGrade);
     syncParams({ grade: nextGrade, topic: nextTopic });
   };
 
   const handleShuffle = () => {
+    if (isStudentView) return;
     playSound('click');
     syncParams({ seed: randomSeed() });
   };
 
   const handleGenerateStories = async () => {
-    if (!cloudEnabled || remixLoading) return;
+    if (isStudentView || !cloudEnabled || remixLoading) return;
 
     playSound('click');
     const eligibleItems: WorksheetStoryItem[] = [];
@@ -505,6 +557,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   };
 
   const handleResetStories = () => {
+    if (isStudentView) return;
     playSound('click');
     remixAbortRef.current?.abort();
     remixAbortRef.current = null;
@@ -515,8 +568,47 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     setRemixNotice(null);
   };
 
+  const handleCopyStudentLink = async () => {
+    if (isStudentView) return;
+    playSound('click');
+    const baseHref = typeof window !== 'undefined' ? window.location.href : '/';
+    const url = buildStudentWordProblemUrl(baseHref, {
+      grade,
+      topic,
+      count,
+      seed,
+      theme,
+      level: readingLevel,
+      lang: language,
+    });
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else if (typeof document !== 'undefined') {
+        const el = document.createElement('input');
+        el.value = url;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedStudentLink(true);
+      if (typeof window !== 'undefined') {
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          setCopiedStudentLink(false);
+          copyTimerRef.current = null;
+        }, 1800);
+      }
+    } catch {
+      setCopiedStudentLink(false);
+    }
+  };
+
   const handleDownloadPdf = async () => {
-    if (!cloudEnabled || pdfLoading) return;
+    if (isStudentView || !cloudEnabled || pdfLoading) return;
 
     playSound('click');
     pdfAbortRef.current?.abort();
@@ -528,13 +620,14 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
     const payload: PdfWorksheetRequest = {
       title: `Grade ${grade} Word Problems — ${topicMeta.shortLabel}`.slice(0, 120),
-      subtitle: `${topicMeta.label} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
+      subtitle: `Grade ${grade} · ${topicMeta.label} · ${topicMeta.standards}`.slice(0, 160),
+      answerKeySubtitle: `Grade ${grade} · ${topicMeta.label} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
       directions: 'Read each problem carefully, highlight key numbers, and show your steps in the workspace.',
       grade,
       themeLabel: hasRemixed ? activeRemixedThemeLabel.slice(0, 40) : 'Built-In Classroom',
       readingLevelLabel: hasRemixed ? activeRemixedLevelLabel.slice(0, 40) : 'Standard',
       language: hasRemixed ? (remixedMeta?.language ?? 'en') : 'en',
-      includeAnswerKey: showKey,
+      includeAnswerKey: effectiveIncludePdfKey,
       vocab: vocab.slice(0, 6),
       problems: resolvedProblems.slice(0, 8).map((item) => {
         const workspace = deriveTopicPdfWorkspace(
@@ -576,6 +669,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   };
 
   const handlePrint = () => {
+    if (isStudentView) return;
     playSound('click');
     flushSync(() => setPrinting(true));
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
@@ -590,43 +684,126 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         {/* Header & Print / PDF Actions */}
         <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-start @min-[640px]:justify-between">
           <div>
-            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-900">
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              Themed Grades 3–5 Word Problems &amp; Printable PDFs
-            </div>
+            {isStudentView ? (
+              <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-950">
+                <BookOpen className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+                <span>
+                  Student View · Grade {grade} · {topicMeta.shortLabel} · {themeLabel} Theme
+                </span>
+              </div>
+            ) : (
+              <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-900">
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                Themed Grades 3–5 Word Problems &amp; Printable PDFs
+              </div>
+            )}
             <h1 className="text-xl font-black text-[var(--ink)] sm:text-2xl">
-              Word Problem &amp; PDF Studio
+              {isStudentView ? `Grade ${grade} Word Problems — ${topicMeta.shortLabel}` : 'Word Problem & PDF Studio'}
             </h1>
             <p className="mt-1 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
-              Generate exact Grades 3–5 math problem sets, customize classroom story themes and reading levels, and
-              print or download clean worksheets with optional Teacher Answer Keys.
+              {isStudentView
+                ? 'Read each problem carefully, listen with Read Aloud, highlight math clues, and use the Scratch Pad to show your thinking.'
+                : 'Generate exact Grades 3–5 math problem sets, customize classroom story themes and reading levels, and print or download clean worksheets with optional Teacher Answer Keys.'}
             </p>
           </div>
 
-          <div className="no-print flex flex-wrap items-center gap-2">
-            {cloudEnabled && (
+          {isStudentView ? (
+            <div className="no-print flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={pdfLoading}
-                onClick={() => void handleDownloadPdf()}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                aria-pressed={highlightClues}
+                onClick={() => {
+                  playSound('click');
+                  setHighlightClues((v) => !v);
+                }}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition ${
+                  highlightClues
+                    ? 'border-amber-400 bg-amber-100 text-amber-950'
+                    : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
+                }`}
               >
-                <Download className={`h-4 w-4 ${pdfLoading ? 'animate-pulse' : ''}`} aria-hidden="true" />
-                <span>{pdfLoading ? 'Creating PDF...' : 'Download PDF'}</span>
+                <Highlighter className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                <span>Highlight Math Clues</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70"
-            >
-              <Printer className="h-4 w-4 text-teal-700" aria-hidden="true" />
-              <span>Print</span>
-            </button>
-          </div>
+            </div>
+          ) : (
+            <div className="no-print flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="PDF and print answer key option"
+                className="inline-flex flex-wrap gap-0.5 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-extrabold"
+              >
+                <button
+                  type="button"
+                  aria-pressed={includePdfKey}
+                  onClick={() => {
+                    playSound('click');
+                    setIncludePdfKey(true);
+                  }}
+                  className={`min-h-[44px] rounded-lg px-3 py-1 transition ${
+                    includePdfKey
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-[var(--ink-muted)] hover:bg-white'
+                  }`}
+                >
+                  Include Teacher Answer Key (Page 2)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!includePdfKey}
+                  onClick={() => {
+                    playSound('click');
+                    setIncludePdfKey(false);
+                  }}
+                  className={`min-h-[44px] rounded-lg px-3 py-1 transition ${
+                    !includePdfKey
+                      ? 'bg-slate-800 text-white shadow-xs'
+                      : 'text-[var(--ink-muted)] hover:bg-white'
+                  }`}
+                >
+                  Student Copy Only (No Key)
+                </button>
+              </div>
+              {cloudEnabled && (
+                <button
+                  type="button"
+                  disabled={pdfLoading}
+                  onClick={() => void handleDownloadPdf()}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Download className={`h-4 w-4 ${pdfLoading ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                  <span>{pdfLoading ? 'Creating PDF...' : 'Download PDF'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/50 hover:bg-teal-50/70"
+              >
+                <Printer className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                <span>Print</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyStudentLink()}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                  copiedStudentLink
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'border-[1.5px] border-teal-700 bg-teal-50 text-teal-950 hover:bg-teal-100'
+                }`}
+              >
+                {copiedStudentLink ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Link2 className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{copiedStudentLink ? 'Student Link Copied!' : 'Copy Student Link'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {pdfNotice && (
+        {!isStudentView && pdfNotice && (
           <div
             role="status"
             className="no-print rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950"
@@ -636,6 +813,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         )}
 
         {/* Configuration Panel */}
+        {!isStudentView && (
         <div className="no-print space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 sm:p-4">
           {/* Grade Selector */}
           <div>
@@ -879,29 +1057,30 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
               <button
                 type="button"
-                aria-pressed={showKey}
+                aria-pressed={showScreenKey}
                 onClick={() => {
                   playSound('click');
-                  syncParams({ key: !showKey });
+                  setShowScreenKey((v) => !v);
                 }}
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition ${
-                  showKey
+                  showScreenKey
                     ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-50'
                 }`}
               >
-                {showKey ? (
+                {showScreenKey ? (
                   <EyeOff className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 ) : (
                   <Eye className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
                 )}
-                <span>Teacher Answer Key</span>
+                <span>{showScreenKey ? 'Hide Answer Key' : 'Show Answer Key'}</span>
               </button>
             </div>
           </div>
         </div>
+        )}
 
-        {remixNotice && (
+        {!isStudentView && remixNotice && (
           <div
             role="status"
             className="no-print rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950"
@@ -965,7 +1144,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                       text={item.activePrompt}
                       lang={item.isRemixed ? (remixedMeta?.language ?? 'en') : 'en'}
                     />
-                    {showKey && (
+                    {effectiveShowScreenKey && (
                       <span className="role-emerald tabular-nums rounded-xl border px-3 py-1 text-xs font-black sm:text-sm">
                         Answer: {item.question.expectedDisplay}
                       </span>
@@ -1000,7 +1179,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   </div>
                 )}
 
-                {(highlightClues || showKey) && (
+                {(highlightClues || effectiveShowScreenKey) && (
                   <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-semibold text-emerald-950">
                     <strong>{item.isRemixed ? 'Math Clue:' : 'Strategy:'}</strong> {item.clueReason}
                   </div>
@@ -1011,15 +1190,16 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         </div>
       </section>
 
-      {printing && typeof document !== 'undefined'
+      {!isStudentView && printing && typeof document !== 'undefined'
         ? createPortal(
             <WordProblemPrintSheet
               topic={topic}
               title={`Grade ${grade} Word Problems — ${topicMeta.shortLabel}`}
-              subtitle={`${topicMeta.label} (${topicMeta.standards}) · Set #${seed}`}
+              subtitle={`Grade ${grade} · ${topicMeta.label} (${topicMeta.standards})`}
+              keySubtitle={`Grade ${grade} · ${topicMeta.label} (${topicMeta.standards}) · Set #${seed}`}
               problems={resolvedProblems}
               vocab={vocab}
-              showKey={showKey}
+              showKey={effectiveIncludePdfKey}
             />,
             document.body
           )

@@ -14,10 +14,15 @@ const EXPECTED_GRADE_LINKS: ReadonlyArray<{ grade: GradeId; label: string; href:
 ];
 
 type ElementWithProps = ReactElement<{
+  id?: string;
   href?: string;
   draggable?: boolean;
   className?: string;
   type?: string;
+  hidden?: boolean;
+  'aria-label'?: string;
+  'aria-expanded'?: boolean;
+  'aria-controls'?: string;
   onClick?: (event: unknown) => void;
   children?: ReactNode;
 }>;
@@ -60,10 +65,8 @@ function getTextContent(node: ReactNode): string {
   return props && props.children !== undefined ? getTextContent(props.children) : '';
 }
 
-const EXPECTED_HERO_ACTIONS: ReadonlyArray<{ label: string; route?: string }> = [
+const EXPECTED_HERO_ACTIONS: ReadonlyArray<{ label: string }> = [
   { label: 'For Teachers & School IT' },
-  { label: 'Exit Ticket Builder', route: '/exit-ticket' },
-  { label: 'Word Problem & PDF Studio', route: '/word-problems' },
 ];
 
 const EXPECTED_ROLE_CHIPS: ReadonlyArray<{ label: string; roleClass: string }> = [
@@ -108,12 +111,15 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     }
   });
 
-  it('renders zero inline style= attributes for strict CSP compliance', () => {
+  it('renders zero inline style= attributes and zero prohibited copy/colors for strict CSP and WCAG compliance', () => {
     const html = renderToStaticMarkup(
       createElement(ClassroomProvider, null, createElement(LaunchPage, { onNavigate: vi.fn() }))
     );
 
     expect(html).not.toMatch(/\sstyle\s*=/i);
+    expect(html).not.toMatch(/\bbg-amber-600\b/);
+    expect(html).not.toMatch(/\b(?:bg|border|text|ring|accent)-orange-/);
+    expect(html).not.toMatch(/\b(?:AI|Gemini|LLM|Amplify)\b|Powered by AI/i);
   });
 
   it('triggers onBookmarkGrade, click sound, and navigation on unmodified primary click while preserving drag and modified clicks', async () => {
@@ -192,7 +198,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     }
   });
 
-  it('renders the privacy badge, Elementary Math heading, intro copy, 3 action buttons, and 5 math role chips with balanced centered layout', () => {
+  it('renders a clean Hero without Exit Ticket Builder or Word Problem & PDF Studio buttons, keeping For Teachers & School IT and role chips', () => {
     const html = renderToStaticMarkup(
       createElement(ClassroomProvider, null, createElement(LaunchPage, { onNavigate: vi.fn() }))
     );
@@ -214,6 +220,10 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
       expect(heroHtml).toMatch(new RegExp(`<button\\b[^>]*>[\\s\\S]*?${escapedLabel}[\\s\\S]*?<\\/button>`));
     }
 
+    expect(heroHtml).not.toContain('Exit Ticket Builder');
+    expect(heroHtml).not.toContain('Word Problem &amp; PDF Studio');
+    expect(heroHtml).not.toContain('Word Problem & PDF Studio');
+
     for (const { label, roleClass } of EXPECTED_ROLE_CHIPS) {
       const chipRegex = new RegExp(
         `<span\\b[^>]*class="[^"]*\\b${roleClass}\\b[^"]*"[^>]*>\\s*${label.replace('/', '\\/')}\\s*<\\/span>`
@@ -232,16 +242,19 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     const playSound = vi.fn();
     const onNavigate = vi.fn();
     const setApprovalOpen = vi.fn();
+    const setTeacherToolsOpen = vi.fn();
 
+    let stateCall = 0;
     vi.resetModules();
     vi.doMock('react', async () => {
       const actual = await vi.importActual<typeof import('react')>('react');
       return {
         ...actual,
-        useState: <T,>(initialState: T | (() => T)) => [
-          typeof initialState === 'function' ? (initialState as () => T)() : initialState,
-          setApprovalOpen,
-        ],
+        useState: <T,>(initialState: T | (() => T)) => {
+          const idx = stateCall++;
+          const val = typeof initialState === 'function' ? (initialState as () => T)() : initialState;
+          return [val, idx === 0 ? setApprovalOpen : setTeacherToolsOpen];
+        },
       };
     });
     vi.doMock('../context/ClassroomContext.tsx', () => ({
@@ -263,7 +276,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
 
     const heroButtons = collectElements(heroSection, 'button');
     expect(heroButtons).toHaveLength(EXPECTED_HERO_ACTIONS.length);
-    for (const { label, route } of EXPECTED_HERO_ACTIONS) {
+    for (const { label } of EXPECTED_HERO_ACTIONS) {
       const btn = heroButtons.find((el) => getTextContent(el).includes(label));
       expect(btn, `Expected hero action button "${label}"`).toBeDefined();
       expect(btn!.props.className).toContain('min-h-[44px]');
@@ -275,24 +288,11 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
       btn!.props.onClick!({});
 
       expect(playSound).toHaveBeenCalledWith('click');
-      if (route) {
-        expect(onNavigate).toHaveBeenCalledWith(route);
-      } else {
-        expect(setApprovalOpen).toHaveBeenCalledWith(true);
-      }
+      expect(setApprovalOpen).toHaveBeenCalledWith(true);
     }
   });
 
-  it('renders the Multi-Unit Spiral Review Packet Builder section below the hero and routes to /review-packet', async () => {
-    const html = renderToStaticMarkup(
-      createElement(ClassroomProvider, null, createElement(LaunchPage, { onNavigate: vi.fn() }))
-    );
-    expect(html).toContain('aria-label="Multi-Unit Spiral Review Packet Builder"');
-    expect(html).toContain('Open Review Packet Builder');
-    expect(html).toContain('Grade 3 Review Packet');
-    expect(html).toContain('Grade 4 Review Packet');
-    expect(html).toContain('Grade 5 Review Packet');
-
+  it('elevates Grade 3/4/5 Studio Hubs directly below the Hero under "For Students" and keeps Search, Glossary, and Warm-Up intact', async () => {
     const playSound = vi.fn();
     const onNavigate = vi.fn();
 
@@ -314,27 +314,174 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     const { LaunchPage: IsolatedLaunchPage } = await import('./LaunchPage.tsx');
     const tree = IsolatedLaunchPage({ onNavigate });
     const sections = collectElements(tree, 'section');
-    const reviewSection = sections.find(
-      (s) => (s.props as { 'aria-label'?: string })['aria-label'] === 'Multi-Unit Spiral Review Packet Builder'
-    );
-    expect(reviewSection).toBeDefined();
-    expect(sections.indexOf(reviewSection!)).toBeGreaterThan(0);
 
-    const buttons = collectElements(reviewSection!, 'button');
-    const openBtn = buttons.find((b) => getTextContent(b).includes('Open Review Packet Builder'));
-    expect(openBtn).toBeDefined();
-    expect(openBtn!.props.className).toContain('min-h-[44px]');
-    openBtn!.props.onClick!({});
+    const sectionLabels = sections.map((s) => s.props['aria-label'] ?? 'hero');
+    expect(sectionLabels).toEqual([
+      'hero',
+      'Choose a grade level',
+      'Search standards and skills',
+      'Bilingual Math Vocabulary Glossary',
+      'Bell-to-Bell Lesson Cycle and Daily Warm-Up',
+      'Teacher Prep & Print Tools',
+    ]);
+
+    const gradeHubsSection = sections[1];
+    expect(getTextContent(gradeHubsSection)).toContain('For Students');
+
+    const gradeButtons = collectElements(gradeHubsSection, 'button');
+    expect(gradeButtons).toHaveLength(3);
+    for (const grade of GRADE_LIST) {
+      const btn = gradeButtons.find((b) => getTextContent(b).includes(`Open ${grade.label}`));
+      expect(btn, `Expected card button for ${grade.label}`).toBeDefined();
+      expect(getTextContent(btn!)).toContain(`${grade.label} Math`);
+      playSound.mockClear();
+      onNavigate.mockClear();
+      btn!.props.onClick!({});
+      expect(playSound).toHaveBeenCalledWith('click');
+      expect(onNavigate).toHaveBeenCalledWith(grade.hubPath);
+    }
+  });
+
+  it('collapses "Teacher Prep & Print Tools" by default and expands on toggle to expose Word Problem & PDF Studio, Review Packet Builder, and Exit Ticket Builder', async () => {
+    // 1. Default collapsed SSR render
+    const collapsedHtml = renderToStaticMarkup(
+      createElement(ClassroomProvider, null, createElement(LaunchPage, { onNavigate: vi.fn() }))
+    );
+
+    const teacherSectionMatch = collapsedHtml.match(
+      /<section\b[^>]*aria-label="Teacher Prep &amp; Print Tools"[^>]*>[\s\S]*?<\/section>/
+    );
+    expect(teacherSectionMatch, 'Expected Teacher Prep & Print Tools <section>').not.toBeNull();
+    const teacherSectionHtml = teacherSectionMatch![0];
+
+    expect(teacherSectionHtml).toContain('For Teachers');
+    expect(teacherSectionHtml).toContain('Teacher Prep &amp; Print Tools');
+    expect(teacherSectionHtml).toContain('aria-expanded="false"');
+    expect(teacherSectionHtml).toContain('aria-controls="teacher-prep-tools-panel"');
+    expect(teacherSectionHtml).toMatch(/<div\b[^>]*id="teacher-prep-tools-panel"[^>]*\bhidden(?:="")?[^>]*>/);
+    expect(teacherSectionHtml).toContain('class="hidden"');
+
+    // 2. Verify toggle button action in collapsed state
+    const playSound = vi.fn();
+    const onNavigate = vi.fn();
+    const setApprovalOpen = vi.fn();
+    const setTeacherToolsOpen = vi.fn();
+
+    let stateCall = 0;
+    vi.resetModules();
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: <T,>(initialState: T | (() => T)) => {
+          const idx = stateCall++;
+          const val = typeof initialState === 'function' ? (initialState as () => T)() : initialState;
+          return [val, idx === 0 ? setApprovalOpen : setTeacherToolsOpen];
+        },
+      };
+    });
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({ playSound }),
+    }));
+
+    const { LaunchPage: CollapsedLaunchPage } = await import('./LaunchPage.tsx');
+    const collapsedTree = CollapsedLaunchPage({ onNavigate });
+    const collapsedSection = collectElements(collapsedTree, 'section').find(
+      (s) => s.props['aria-label'] === 'Teacher Prep & Print Tools'
+    );
+    expect(collapsedSection).toBeDefined();
+
+    const toggleBtn = collectElements(collapsedSection!, 'button').find(
+      (b) => b.props['aria-controls'] === 'teacher-prep-tools-panel'
+    );
+    expect(toggleBtn).toBeDefined();
+    expect(toggleBtn!.props['aria-expanded']).toBe(false);
+    expect(toggleBtn!.props.className).toContain('min-h-[44px]');
+
+    toggleBtn!.props.onClick!({});
+    expect(playSound).toHaveBeenCalledWith('click');
+    expect(setTeacherToolsOpen).toHaveBeenCalledTimes(1);
+    const updater = setTeacherToolsOpen.mock.calls[0][0] as (prev: boolean) => boolean;
+    expect(updater(false)).toBe(true);
+    expect(updater(true)).toBe(false);
+
+    // 3. Expanded state (approvalOpen = false at index 0, teacherToolsOpen = true at index 1)
+    stateCall = 0;
+    vi.resetModules();
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useState: <T,>(initialState: T | (() => T)) => {
+          const idx = stateCall++;
+          const val =
+            idx === 1
+              ? (true as unknown as T)
+              : typeof initialState === 'function'
+                ? (initialState as () => T)()
+                : initialState;
+          return [val, idx === 0 ? setApprovalOpen : setTeacherToolsOpen];
+        },
+      };
+    });
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({ playSound }),
+    }));
+
+    const { LaunchPage: ExpandedLaunchPage } = await import('./LaunchPage.tsx');
+    const expandedTree = ExpandedLaunchPage({ onNavigate });
+    const expandedSection = collectElements(expandedTree, 'section').find(
+      (s) => s.props['aria-label'] === 'Teacher Prep & Print Tools'
+    );
+    expect(expandedSection).toBeDefined();
+
+    const expandedHtml = renderToStaticMarkup(expandedSection!);
+    expect(expandedHtml).toContain('aria-expanded="true"');
+    expect(expandedHtml).not.toMatch(/<div\b[^>]*id="teacher-prep-tools-panel"[^>]*\bhidden(?:="")?/);
+    expect(expandedHtml).not.toMatch(/\sstyle\s*=/i);
+
+    const expandedToggle = collectElements(expandedSection!, 'button').find(
+      (b) => b.props['aria-controls'] === 'teacher-prep-tools-panel'
+    );
+    expect(expandedToggle!.props['aria-expanded']).toBe(true);
+
+    const panelDiv = collectElements(expandedSection!, 'div').find(
+      (d) => d.props.id === 'teacher-prep-tools-panel'
+    );
+    expect(panelDiv).toBeDefined();
+    expect(panelDiv!.props.hidden).toBe(false);
+    expect(panelDiv!.props.className).not.toBe('hidden');
+
+    const panelButtons = collectElements(panelDiv!, 'button');
+    for (const btn of panelButtons) {
+      expect(btn.props.className).toContain('min-h-[44px]');
+    }
+
+    const wordProblemBtn = panelButtons.find((b) => getTextContent(b).includes('Word Problem & PDF Studio'));
+    expect(wordProblemBtn).toBeDefined();
+    onNavigate.mockClear();
+    wordProblemBtn!.props.onClick!({});
+    expect(onNavigate).toHaveBeenCalledWith('/word-problems');
+
+    const openReviewBtn = panelButtons.find((b) => getTextContent(b).includes('Open Review Packet Builder'));
+    expect(openReviewBtn).toBeDefined();
+    onNavigate.mockClear();
+    openReviewBtn!.props.onClick!({});
     expect(onNavigate).toHaveBeenCalledWith('/review-packet');
 
     for (const g of [3, 4, 5]) {
-      onNavigate.mockClear();
-      const gradeBtn = buttons.find((b) => getTextContent(b).includes(`Grade ${g} Review Packet`));
+      const gradeBtn = panelButtons.find((b) => getTextContent(b).includes(`Grade ${g} Review Packet`));
       expect(gradeBtn).toBeDefined();
-      expect(gradeBtn!.props.className).toContain('min-h-[44px]');
+      onNavigate.mockClear();
       gradeBtn!.props.onClick!({});
       expect(onNavigate).toHaveBeenCalledWith('/review-packet', { grade: String(g) });
     }
+
+    const exitTicketBtn = panelButtons.find((b) => getTextContent(b).includes('Exit Ticket Builder'));
+    expect(exitTicketBtn).toBeDefined();
+    onNavigate.mockClear();
+    exitTicketBtn!.props.onClick!({});
+    expect(onNavigate).toHaveBeenCalledWith('/exit-ticket');
   });
 });
 

@@ -276,6 +276,7 @@ export const PdfProblemSchema = z.object({
 export const PdfWorksheetRequestSchema = z.object({
   title: z.string().trim().min(1).max(120),
   subtitle: z.string().trim().min(1).max(160),
+  answerKeySubtitle: z.string().trim().min(1).max(160).optional(),
   directions: z.string().trim().min(1).max(400),
   grade: z.union([z.literal(3), z.literal(4), z.literal(5)]),
   themeLabel: z.string().trim().max(40).optional(),

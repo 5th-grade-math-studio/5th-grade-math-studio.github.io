@@ -322,11 +322,15 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
           width: CONTENT_WIDTH,
         });
       y = doc.y + 2;
+      const customKeySubtitle = spec.answerKeySubtitle?.trim();
+      const keySubtitleText = customKeySubtitle
+        ? sanitizePdfText(customKeySubtitle)
+        : `Elementary Math  |  Grade ${spec.grade}  |  Verified Answers & Strategy Notes`;
       doc
         .font('Helvetica')
         .fontSize(8.5)
         .fillColor(COLORS.muted)
-        .text(`Elementary Math  |  Grade ${spec.grade}  |  Verified Answers & Strategy Notes`, MARGIN, y);
+        .text(keySubtitleText, MARGIN, y, { width: CONTENT_WIDTH });
       y = doc.y + 12;
 
       spec.problems.forEach((problem, idx) => {
