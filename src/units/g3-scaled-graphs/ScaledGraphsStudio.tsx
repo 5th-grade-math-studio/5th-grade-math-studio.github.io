@@ -947,7 +947,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   }, [mode, demoDataset, demoQuestion.targetIds, guidedItem, sprintItem, exploreDataset]);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-3 pb-10 pt-3 sm:px-5 sm:pt-4">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100/90 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-900">
@@ -1109,7 +1109,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
           </div>
 
           {/* Category Builders */}
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-2.5 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-4">
             {exploreDataset.categories.map((cat) => {
               const catVal = getCategoryValue(cat, exploreDataset.scale);
               return (
@@ -1387,7 +1387,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
           </div>
 
           {/* 3-Step Scaffold Form */}
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 @min-[768px]:grid-cols-3">
             {/* Step 1: Scale Key */}
             <div
               className={`rounded-2xl border-2 p-3 transition ${

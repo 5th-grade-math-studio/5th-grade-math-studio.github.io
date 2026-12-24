@@ -170,7 +170,7 @@ function StudioLoadingCard() {
 
 function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
-  const { keypadOpen, scratchPadOpen, scratchPadPolicy, scratchPadState } = useClassroom();
+  const { classDisplay, keypadOpen, scratchPadOpen, scratchPadPolicy, scratchPadState } = useClassroom();
   const [bookmarkToastGrade, setBookmarkToastGrade] = useState<GradeId | null>(null);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [glossaryInitialGrade, setGlossaryInitialGrade] = useState<GradeId | 'all'>('all');
@@ -231,25 +231,40 @@ function MathStudioShell() {
       ? resolveEffectiveDockMode(scratchPadState.dockMode, isMdUp, scratchPadPolicy)
       : null;
 
+  const keypadBottomClearance = keypadOpen
+    ? classDisplay
+      ? 'pb-[344px] sm:pb-[420px]'
+      : 'pb-[296px] sm:pb-[360px]'
+    : 'pb-10 sm:pb-14';
+
+  const scratchShellClass =
+    effectiveScratchDock === 'right'
+      ? 'app-shell-scratch-right'
+      : effectiveScratchDock === 'left'
+        ? 'app-shell-scratch-left'
+        : effectiveScratchDock === 'bottom'
+          ? 'app-shell-scratch-bottom'
+          : effectiveScratchDock === 'float'
+            ? 'app-shell-scratch-float'
+            : '';
+
   const shellPaddingClass =
     effectiveScratchDock === 'bottom'
       ? keypadOpen
         ? 'app-shell-dock-bottom-keypad'
         : 'app-shell-dock-bottom'
       : effectiveScratchDock === 'right'
-        ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} ${
+        ? `${keypadBottomClearance} ${
             scratchPadPolicy === 'focus' ? 'app-shell-dock-focus-right' : 'app-shell-dock-right'
           }`
         : effectiveScratchDock === 'left'
-          ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} ${
+          ? `${keypadBottomClearance} ${
               scratchPadPolicy === 'focus' ? 'app-shell-dock-focus-left' : 'app-shell-dock-left'
             }`
-          : keypadOpen
-            ? 'pb-[280px] sm:pb-14'
-            : 'pb-10 sm:pb-14';
+          : keypadBottomClearance;
 
   return (
-    <div id="app-shell" className="relative isolate min-h-screen">
+    <div id="app-shell" className={`relative isolate min-h-screen${scratchShellClass ? ` ${scratchShellClass}` : ''}`}>
       <AppHeader
         title={meta.title}
         subtitle={meta.subtitle}
@@ -265,6 +280,7 @@ function MathStudioShell() {
 
       <div className="relative z-10">
         <div className={shellPaddingClass}>
+        <div id="app-shell-workspace" className="@container min-w-0">
         <StudioErrorBoundary resetKey={boundaryResetKey} onGoHome={() => navigateAndReset('/')}>
           <Suspense fallback={<StudioLoadingCard />}>
         {path === '/grade-3' ? (
@@ -344,6 +360,7 @@ function MathStudioShell() {
         )}
           </Suspense>
         </StudioErrorBoundary>
+        </div>
         </div>
       </div>
 

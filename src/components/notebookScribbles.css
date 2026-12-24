@@ -53,7 +53,7 @@
   transform: none;
 }
 
-/* Side-margins layout (>= 1400px): anchored relative to centered max-w-6xl content */
+/* Side-margins layout (>= 1400px): anchored relative to centered widened content */
 @media (min-width: 1400px) {
   .notebook-scribbles-layer {
     display: block;
@@ -73,6 +73,7 @@
 
   .notebook-scribbles-toggle {
     position: fixed;
+    left: auto;
     right: 0.75rem;
     bottom: 0.75rem;
     z-index: 20;
@@ -80,42 +81,84 @@
   }
 
   .notebook-scribbles-toggle.notebook-scribbles-toggle-keypad {
+    left: auto;
+    right: 0.75rem;
     bottom: 356px;
+  }
+
+  #app-shell.app-shell-scratch-right .notebook-scribbles-toggle {
+    left: 0.75rem;
+    right: auto;
+  }
+
+  #app-shell.app-shell-scratch-right .notebook-scribbles-toggle.notebook-scribbles-toggle-keypad {
+    left: 0.75rem;
+    right: auto;
+    bottom: 0.75rem;
+  }
+
+  #app-shell.app-shell-scratch-right .scribble-slot-tr,
+  #app-shell.app-shell-scratch-right .scribble-slot-mr,
+  #app-shell.app-shell-scratch-right .scribble-slot-br {
+    display: none;
+  }
+
+  #app-shell.app-shell-scratch-left .scribble-slot-tl,
+  #app-shell.app-shell-scratch-left .scribble-slot-ml,
+  #app-shell.app-shell-scratch-left .scribble-slot-bl {
+    display: none;
+  }
+
+  #app-shell.app-shell-scratch-bottom .notebook-scribbles-toggle {
+    bottom: calc(min(360px, 40dvh) + 1.25rem);
+    left: auto;
+    right: 1rem;
+  }
+
+  #app-shell.app-shell-scratch-bottom .notebook-scribbles-toggle.notebook-scribbles-toggle-keypad {
+    bottom: max(356px, calc(min(360px, 40dvh) + 1.25rem));
+    left: auto;
+    right: 1rem;
+  }
+
+  #app-shell.app-shell-scratch-bottom .scribble-slot-bl,
+  #app-shell.app-shell-scratch-bottom .scribble-slot-br {
+    display: none;
   }
 
   .scribble-slot-tl {
     top: 5.75rem;
-    right: calc(50% + 35.5rem);
+    right: calc(50% + 39rem);
     transform: rotate(-3deg);
   }
 
   .scribble-slot-tr {
     top: 6.25rem;
-    left: calc(50% + 35.5rem);
+    left: calc(50% + 39rem);
     transform: rotate(2.5deg);
   }
 
   .scribble-slot-ml {
     top: 42%;
-    right: calc(50% + 35.5rem);
+    right: calc(50% + 39rem);
     transform: rotate(2deg);
   }
 
   .scribble-slot-mr {
     top: 45%;
-    left: calc(50% + 35.5rem);
+    left: calc(50% + 39rem);
     transform: rotate(-2.5deg);
   }
 
   .scribble-slot-bl {
     bottom: 5rem;
-    right: calc(50% + 35.5rem);
+    right: calc(50% + 39rem);
     transform: rotate(-2deg);
   }
 
   .scribble-slot-br {
     bottom: 5.5rem;
-    left: calc(50% + 35.5rem);
+    left: calc(50% + 39rem);
     transform: rotate(3deg);
   }
 }
@@ -134,13 +177,13 @@
   .scribble-slot-tl,
   .scribble-slot-ml,
   .scribble-slot-bl {
-    right: calc(50% + 35.75rem);
+    right: calc(50% + 39.25rem);
   }
 
   .scribble-slot-tr,
   .scribble-slot-mr,
   .scribble-slot-br {
-    left: calc(50% + 35.75rem);
+    left: calc(50% + 39.25rem);
   }
 }
 
@@ -158,17 +201,23 @@
   .scribble-slot-tl,
   .scribble-slot-ml,
   .scribble-slot-bl {
-    right: calc(50% + 36.75rem);
+    right: calc(50% + 42.5rem);
   }
 
   .scribble-slot-tr,
   .scribble-slot-mr,
   .scribble-slot-br {
-    left: calc(50% + 36.75rem);
+    left: calc(50% + 42.5rem);
   }
 
   .notebook-scribbles-toggle {
+    left: auto;
     right: 1rem;
+  }
+
+  #app-shell.app-shell-scratch-right .notebook-scribbles-toggle {
+    left: 1rem;
+    right: auto;
   }
 }
 
@@ -181,6 +230,24 @@
 
   .scribble-slot-tr {
     top: 4.75rem;
+  }
+
+  #app-shell.app-shell-scratch-right .notebook-scribbles-toggle.notebook-scribbles-toggle-keypad {
+    left: 0.75rem;
+    right: auto;
+    bottom: 0.75rem;
+  }
+
+  #app-shell.app-shell-scratch-left .notebook-scribbles-toggle.notebook-scribbles-toggle-keypad {
+    left: auto;
+    right: 0.75rem;
+    bottom: 356px;
+  }
+
+  #app-shell.app-shell-scratch-bottom .notebook-scribbles-toggle.notebook-scribbles-toggle-keypad {
+    left: auto;
+    right: 1rem;
+    bottom: max(356px, calc(min(360px, 40dvh) + 1.25rem));
   }
 }
 

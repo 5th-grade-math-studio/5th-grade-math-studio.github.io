@@ -34,7 +34,7 @@ export function OnScreenKeypad() {
   return (
     <aside
       aria-label="On-screen number keypad"
-      className="fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t-2 border-[var(--border-warm)] bg-[#fffdf9]/98 px-3 pt-2.5 pb-3 shadow-2xl backdrop-blur-sm sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[236px] sm:rounded-2xl sm:border-2 sm:p-3 sm:shadow-xl"
+      className="no-print fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t-2 border-[var(--border-warm)] bg-[#fffdf9]/98 px-3 pt-2.5 pb-3 shadow-2xl backdrop-blur-sm sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[236px] sm:rounded-2xl sm:border-2 sm:p-3 sm:shadow-xl"
     >
       <div className="mb-2 flex items-center justify-between px-1 sm:px-0">
         <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-muted)]">

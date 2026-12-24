@@ -323,6 +323,27 @@ describe('NotebookScribblesLayer SSR markup & responsive contracts', () => {
     const dashedBlockMatch = scribblesCss.match(/\.scribble-stroke-dashed\s*\{([^}]*)\}/);
     expect(dashedBlockMatch).not.toBeNull();
     expect(dashedBlockMatch?.[1]).not.toContain('stroke-dasharray');
+
+    const scratchToggleRules = Array.from(
+      scribblesCss.matchAll(/#app-shell\.app-shell-scratch-[^{]*\.notebook-scribbles-toggle[^{]*\{([^}]*)\}/g)
+    );
+    expect(scratchToggleRules.length).toBeGreaterThanOrEqual(5);
+    for (const [, body] of scratchToggleRules) {
+      expect(body).not.toMatch(/\bdisplay\s*:/);
+      if (/\bright\s*:(?!\s*auto\b)/.test(body)) {
+        expect(body).toMatch(/\bleft\s*:\s*auto;/);
+      }
+      if (/\bleft\s*:(?!\s*auto\b)/.test(body)) {
+        expect(body).toMatch(/\bright\s*:\s*auto;/);
+      }
+    }
+
+    expect(scribblesCss).toMatch(
+      /#app-shell\.app-shell-scratch-bottom\s+\.notebook-scribbles-toggle\.notebook-scribbles-toggle-keypad\s*\{[^}]*\bleft\s*:\s*auto;[^}]*\bright\s*:\s*1rem;|#app-shell\.app-shell-scratch-bottom\s+\.notebook-scribbles-toggle\.notebook-scribbles-toggle-keypad\s*\{[^}]*\bright\s*:\s*1rem;[^}]*\bleft\s*:\s*auto;/
+    );
+    expect(scribblesCss).toMatch(
+      /@media\s*\(min-width:\s*1400px\)\s*and\s*\(max-height:\s*600px\)[\s\S]*?#app-shell\.app-shell-scratch-bottom\s+\.notebook-scribbles-toggle\.notebook-scribbles-toggle-keypad\s*\{[^}]*\bleft\s*:\s*auto;[^}]*\bright\s*:\s*1rem;/
+    );
   });
 
   it('wires App.tsx with AppHeader before NotebookScribblesLayer, preserves navigation crash recovery, and removes old 640px animation cutoff', () => {

@@ -32,6 +32,7 @@ import {
   parseExitTicketTopic,
   randomSeed,
   type ExitTicketGrade,
+  type ExitTicketInputKind,
   type ExitTicketQuestion,
   type ExitTicketTopic,
 } from '../math/exitTicket.ts';
@@ -186,6 +187,31 @@ export function getExitTicketUiFlags({
     includePrintAnswerKey: !studentMode && !studentLinkLocked,
     allowPrintPortal: !studentMode && !studentLinkLocked,
   };
+}
+
+export function supportsExitTicketKeypad(inputKind?: ExitTicketInputKind): boolean {
+  return (
+    inputKind === 'number' ||
+    inputKind === 'decimal' ||
+    inputKind === 'fraction' ||
+    inputKind === 'pair' ||
+    inputKind === 'time'
+  );
+}
+
+export function getExitTicketQuickInsertSpec(
+  inputKind?: ExitTicketInputKind
+): { char: '/' | ',' | ':'; ariaLabel: string } | null {
+  if (inputKind === 'fraction') {
+    return { char: '/', ariaLabel: 'Insert fraction slash /' };
+  }
+  if (inputKind === 'pair') {
+    return { char: ',', ariaLabel: 'Insert comma ,' };
+  }
+  if (inputKind === 'time') {
+    return { char: ':', ariaLabel: 'Insert colon :' };
+  }
+  return null;
 }
 
 export function ExitTicketPrintSheet({
@@ -608,13 +634,9 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     [activeQ, activeSolved, solvedSet.size, questions.length, currentIdx, playSound]
   );
 
-  // Wire On-Screen Keypad in Student mode for numeric/decimal/fraction/pair inputs (exclude choice and time)
+  // Wire On-Screen Keypad in Student mode for numeric/decimal/fraction/pair/time inputs (exclude choice)
   useEffect(() => {
-    const supportsKeypad =
-      activeQ?.inputKind === 'number' ||
-      activeQ?.inputKind === 'decimal' ||
-      activeQ?.inputKind === 'fraction' ||
-      activeQ?.inputKind === 'pair';
+    const supportsKeypad = supportsExitTicketKeypad(activeQ?.inputKind);
     if (studentMode && activeQ && !activeSolved && supportsKeypad) {
       registerKeypadHandler((key: KeypadKey) => {
         if (key === 'ENTER') submitAnswer(input);
@@ -644,7 +666,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   }, [setActiveSpeechText]);
 
   return (
-    <main className="mx-auto max-w-5xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6 xl:max-w-[78rem] 2xl:max-w-[84rem]">
       {/* Mode Banner */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
         {uiFlags.showModeToggle ? (
@@ -798,8 +820,8 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-teal-50'
                     }`}
                   >
-                    <span className="sm:hidden">{item.shortLabel}</span>
-                    <span className="hidden sm:inline">{item.label}</span>
+                    <span className="@min-[640px]:hidden">{item.shortLabel}</span>
+                    <span className="hidden @min-[640px]:inline">{item.label}</span>
                   </button>
                 ))}
               </div>
@@ -904,11 +926,11 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
           </div>
 
           {/* Primary Actions */}
-          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
+          <div className="grid grid-cols-1 gap-2.5 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:items-center">
             <button
               type="button"
               onClick={() => void handleCopyStudentLink()}
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-extrabold transition sm:w-auto ${
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-extrabold transition @min-[640px]:w-auto ${
                 copiedLink
                   ? 'bg-emerald-700 text-white'
                   : 'border-2 border-teal-700 bg-teal-50 text-teal-950 hover:bg-teal-100'
@@ -924,7 +946,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 playSound('click');
                 setQrOpen(true);
               }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-indigo-600 bg-indigo-50 px-4 text-sm font-extrabold text-indigo-950 transition hover:bg-indigo-100 sm:w-auto"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-indigo-600 bg-indigo-50 px-4 text-sm font-extrabold text-indigo-950 transition hover:bg-indigo-100 @min-[640px]:w-auto"
             >
               <QrCode className="h-4 w-4" />
               Show QR Code
@@ -940,7 +962,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 resetRunner();
                 syncUrl(topic, count, seed, true);
               }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-teal-700 px-4 text-sm font-extrabold text-white shadow-xs hover:bg-teal-800 sm:w-auto"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-teal-700 px-4 text-sm font-extrabold text-white shadow-xs hover:bg-teal-800 @min-[640px]:w-auto"
             >
               <Play className="h-4 w-4" />
               Start Student Check
@@ -952,7 +974,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
             {questions.map((q, idx) => (
               <div
                 key={q.id}
-                className="flex flex-col gap-2 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3.5 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink-soft)]">
@@ -1050,8 +1072,8 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                       <div
                         className={`grid grid-cols-1 gap-2 ${
                           activeQ.choices.length === 4
-                            ? 'sm:max-w-xl sm:grid-cols-2 md:grid-cols-4'
-                            : 'sm:max-w-md sm:grid-cols-3'
+                            ? '@min-[640px]:max-w-xl @min-[640px]:grid-cols-2 @min-[768px]:grid-cols-4'
+                            : '@min-[640px]:max-w-md @min-[640px]:grid-cols-3'
                         }`}
                       >
                         {activeQ.choices.map((choice) => (
@@ -1092,34 +1114,25 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                         aria-label={`Answer for problem ${currentIdx + 1}`}
                         className="tabular-nums h-12 w-40 rounded-xl border-2 border-teal-600 bg-white px-3 text-center text-lg font-black text-[var(--ink)] disabled:bg-emerald-50"
                       />
-                      {!activeSolved && activeQ.inputKind === 'fraction' && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => {
-                            playSound('click');
-                            setInput((v) => (v.length < 12 ? `${v}/` : v));
-                          }}
-                          aria-label="Insert fraction slash /"
-                          className="tabular-nums flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-[var(--border-warm)] bg-white px-3 text-lg font-black text-[var(--ink)] shadow-2xs transition hover:border-teal-600/50 hover:bg-teal-50"
-                        >
-                          /
-                        </button>
-                      )}
-                      {!activeSolved && activeQ.inputKind === 'pair' && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => {
-                            playSound('click');
-                            setInput((v) => (v.length < 12 ? `${v},` : v));
-                          }}
-                          aria-label="Insert comma ,"
-                          className="tabular-nums flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-[var(--border-warm)] bg-white px-3 text-lg font-black text-[var(--ink)] shadow-2xs transition hover:border-teal-600/50 hover:bg-teal-50"
-                        >
-                          ,
-                        </button>
-                      )}
+                      {(() => {
+                        const quickInsert = !activeSolved
+                          ? getExitTicketQuickInsertSpec(activeQ.inputKind)
+                          : null;
+                        return quickInsert ? (
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              playSound('click');
+                              setInput((v) => (v.length < 12 ? `${v}${quickInsert.char}` : v));
+                            }}
+                            aria-label={quickInsert.ariaLabel}
+                            className="tabular-nums flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-[var(--border-warm)] bg-white px-3 text-lg font-black text-[var(--ink)] shadow-2xs transition hover:border-teal-600/50 hover:bg-teal-50"
+                          >
+                            {quickInsert.char}
+                          </button>
+                        ) : null;
+                      })()}
                       {!activeSolved && (
                         <button
                           type="button"

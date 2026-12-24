@@ -12,7 +12,17 @@ import {
 } from '../utils/scratchPad.ts';
 import { AppHeader } from './AppHeader.tsx';
 import appHeaderSource from './AppHeader.tsx?raw';
+import onScreenKeypadSource from './OnScreenKeypad.tsx?raw';
 import { ScratchPadOverlay } from './ScratchPadOverlay.tsx';
+import scratchPadOverlaySource from './ScratchPadOverlay.tsx?raw';
+
+async function readIndexCss(): Promise<string> {
+  const fsModuleId: string = 'node:fs';
+  const fs = (await import(/* @vite-ignore */ fsModuleId)) as {
+    readFileSync: (path: URL, encoding: 'utf8') => string;
+  };
+  return fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+}
 
 const mockClassroomOverride = vi.hoisted(() => ({
   current: null as null | {
@@ -63,6 +73,7 @@ vi.mock('../context/ClassroomContext.tsx', async (importOriginal) => {
         setScratchInk: () => {},
         setScratchDockMode: () => {},
         setScratchFloatOffset: () => {},
+        setScratchFloatSize: () => {},
         ...mockClassroomOverride.current,
       };
     },
@@ -174,7 +185,10 @@ describe('ScratchPadOverlay SSR & Classroom integration', () => {
       scratchPadOpen: true,
       scratchPadState: { ...base, dockMode: 'float' },
     };
-    expect(renderToStaticMarkup(createElement(ScratchPadOverlay))).toContain('scratch-dock-float');
+    const floatHtml = renderToStaticMarkup(createElement(ScratchPadOverlay));
+    expect(floatHtml).toContain('scratch-dock-float');
+    expect(floatHtml).toContain('aria-label="Resize floating scratch pad"');
+    expect(floatHtml).not.toMatch(/\sstyle\s*=/i);
   });
 
   it('exposes Scratch Pad toggle in AppHeader with aria-pressed and mobile tray indicator across all routes', () => {
@@ -281,5 +295,48 @@ describe('ScratchPadOverlay SSR & Classroom integration', () => {
     expect(headerHtml).not.toContain('Scratch Pad');
     expect(headerHtml).not.toContain('bg-teal-600 ring-2 ring-white');
     expect(headerHtml).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('maintains wide-screen CSSOM cleanup, container-query workspace shell, keypad print-safety, and responsive split-pane rules', async () => {
+    const indexCssSource = await readIndexCss();
+    // Non-float modes omit resize handle
+    mockClassroomOverride.current = {
+      scratchPadOpen: true,
+      scratchPadState: { ...createInitialScratchPadState(), dockMode: 'right' },
+    };
+    expect(renderToStaticMarkup(createElement(ScratchPadOverlay))).not.toContain(
+      'aria-label="Resize floating scratch pad"'
+    );
+
+    // CSSOM cleanup clears width/height when leaving float and keeps passive resize visual-only
+    expect(scratchPadOverlaySource).toContain("panel.style.width = ''");
+    expect(scratchPadOverlaySource).toContain("panel.style.height = ''");
+    expect(scratchPadOverlaySource).toContain("panel.style.transform = ''");
+    expect(scratchPadOverlaySource).toContain('clampFloatSize(');
+    // Drag start clamps stale stored floatOffset to the current viewport bounds (B1 regression)
+    expect(scratchPadOverlaySource).toMatch(/const baseOffset = clampFloatOffset\([\s\S]*scratchPadState\.floatOffset/);
+
+    // Shell workspace container & dock modifier classes + keypad clearance
+    expect(appSource).toContain('id="app-shell-workspace"');
+    expect(appSource).toContain('className="@container min-w-0"');
+    expect(appSource).toContain('app-shell-scratch-right');
+    expect(appSource).toContain('app-shell-scratch-left');
+    expect(appSource).toContain('app-shell-scratch-bottom');
+    expect(appSource).toContain('app-shell-scratch-float');
+    expect(appSource).toContain('pb-[296px] sm:pb-[360px]');
+    expect(appSource).toContain('pb-[344px] sm:pb-[420px]');
+
+    // OnScreenKeypad hides in print
+    expect(onScreenKeypadSource).toContain('no-print');
+
+    // Wide-screen CSS variables, paired split-pane alignment, and bottom-keypad transform reset
+    expect(indexCssSource).toContain('--scratch-dock-w');
+    expect(indexCssSource).toContain('--scratch-dock-focus-w');
+    expect(indexCssSource).toContain('--split-edge-offset');
+    expect(indexCssSource).toContain('.app-shell-dock-right #app-shell-workspace > main');
+    expect(indexCssSource).toContain('.app-shell-dock-left #app-shell-workspace > main');
+    expect(indexCssSource).toContain('.app-shell-dock-focus-right #app-shell-workspace > main');
+    expect(indexCssSource).toContain('.app-shell-dock-focus-left #app-shell-workspace > main');
+    expect(indexCssSource).toContain('transform: none;');
   });
 });

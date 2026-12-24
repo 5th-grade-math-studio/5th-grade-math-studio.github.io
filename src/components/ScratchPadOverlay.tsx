@@ -24,6 +24,7 @@ import { useClassroom } from '../context/ClassroomContext.tsx';
 import {
   SCRATCH_ERASER_WIDTH,
   clampFloatOffset,
+  clampFloatSize,
   computeInitialFloatOffset,
   drawScratchCurveStep,
   drawScratchDot,
@@ -36,6 +37,7 @@ import {
   type ScratchInkId,
   type ScratchOffset,
   type ScratchPoint,
+  type ScratchSize,
   type ScratchTool,
 } from '../utils/scratchPad.ts';
 
@@ -60,6 +62,18 @@ interface ActiveDragState {
   viewportW: number;
   viewportH: number;
   latestOffset: ScratchOffset;
+}
+
+interface ActiveResizeState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originW: number;
+  originH: number;
+  panelOffset: ScratchOffset;
+  viewportW: number;
+  viewportH: number;
+  latestSize: ScratchSize;
 }
 
 function readHeaderBottom(): number {
@@ -106,6 +120,7 @@ export function ScratchPadOverlay() {
     setScratchInk,
     setScratchDockMode,
     setScratchFloatOffset,
+    setScratchFloatSize,
   } = useClassroom();
 
   const asideRef = useRef<HTMLElement | null>(null);
@@ -113,10 +128,13 @@ export function ScratchPadOverlay() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeDrawRef = useRef<ActiveDrawState | null>(null);
   const activeDragRef = useRef<ActiveDragState | null>(null);
+  const activeResizeRef = useRef<ActiveResizeState | null>(null);
   const strokesRef = useRef(scratchPadState.strokes);
   strokesRef.current = scratchPadState.strokes;
   const floatOffsetRef = useRef(scratchPadState.floatOffset);
   floatOffsetRef.current = scratchPadState.floatOffset;
+  const floatSizeRef = useRef(scratchPadState.floatSize ?? null);
+  floatSizeRef.current = scratchPadState.floatSize ?? null;
 
   const [isMdUp, setIsMdUp] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
@@ -182,25 +200,46 @@ export function ScratchPadOverlay() {
     replayCanvas();
   }, [scratchPadOpen, scratchPadState.strokes, replayCanvas]);
 
-  // Position and clamp floating overlay using CSSOM transform only (zero inline style attributes)
+  // Position, size, and clamp floating overlay using CSSOM properties only (zero inline style attributes)
   useLayoutEffect(() => {
     const panel = asideRef.current;
     if (!panel) return;
 
     if (!scratchPadOpen || effectiveDockMode !== 'float') {
       panel.style.transform = '';
+      panel.style.width = '';
+      panel.style.height = '';
       return;
     }
 
     const syncFloatPosition = () => {
       const el = asideRef.current;
       if (!el) return;
-      const rect = el.getBoundingClientRect();
       const viewportW = window.innerWidth;
       const viewportH = window.innerHeight;
-      const panelWidth = rect.width > 0 ? rect.width : Math.min(440, viewportW - 24);
-      const panelHeight = rect.height > 0 ? rect.height : Math.min(420, Math.round(viewportH * 0.62));
       const headerBottom = readHeaderBottom();
+      const storedSize = floatSizeRef.current;
+
+      let panelWidth: number;
+      let panelHeight: number;
+      if (storedSize) {
+        const visualSize = clampFloatSize(
+          storedSize,
+          { x: 12, y: Math.max(12, Math.round(headerBottom) + 12) },
+          { width: viewportW, height: viewportH }
+        );
+        el.style.width = `${visualSize.width}px`;
+        el.style.height = `${visualSize.height}px`;
+        panelWidth = visualSize.width;
+        panelHeight = visualSize.height;
+      } else {
+        el.style.width = '';
+        el.style.height = '';
+        const rect = el.getBoundingClientRect();
+        panelWidth = rect.width > 0 ? rect.width : Math.min(440, viewportW - 24);
+        panelHeight = rect.height > 0 ? rect.height : Math.min(420, Math.round(viewportH * 0.62));
+      }
+
       const currentOffset = floatOffsetRef.current;
 
       if (currentOffset === null) {
@@ -209,6 +248,7 @@ export function ScratchPadOverlay() {
         floatOffsetRef.current = initial;
         setScratchFloatOffset(initial);
       } else {
+        // Passive window-resize clamping stays visual-only so narrow -> wide restores user offset
         const clamped = clampFloatOffset(currentOffset, {
           panelWidth,
           panelHeight,
@@ -217,10 +257,6 @@ export function ScratchPadOverlay() {
           viewportH,
         });
         el.style.transform = `translate3d(${clamped.x}px, ${clamped.y}px, 0)`;
-        if (clamped.x !== currentOffset.x || clamped.y !== currentOffset.y) {
-          floatOffsetRef.current = clamped;
-          setScratchFloatOffset(clamped);
-        }
       }
     };
 
@@ -241,6 +277,7 @@ export function ScratchPadOverlay() {
     effectiveDockMode,
     classDisplay,
     scratchPadState.floatOffset,
+    scratchPadState.floatSize,
     setScratchFloatOffset,
   ]);
 
@@ -280,6 +317,7 @@ export function ScratchPadOverlay() {
     if (!scratchPadOpen) {
       activeDrawRef.current = null;
       activeDragRef.current = null;
+      activeResizeRef.current = null;
     }
   }, [scratchPadOpen]);
 
@@ -400,9 +438,17 @@ export function ScratchPadOverlay() {
     const headerBottom = readHeaderBottom();
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
-    const baseOffset =
+    const baseOffset = clampFloatOffset(
       scratchPadState.floatOffset ??
-      computeInitialFloatOffset(rect.width, rect.height, headerBottom, viewportW, viewportH);
+        computeInitialFloatOffset(rect.width, rect.height, headerBottom, viewportW, viewportH),
+      {
+        panelWidth: rect.width,
+        panelHeight: rect.height,
+        headerBottom,
+        viewportW,
+        viewportH,
+      }
+    );
 
     activeDragRef.current = {
       pointerId: e.pointerId,
@@ -448,6 +494,71 @@ export function ScratchPadOverlay() {
     if (!drag || drag.pointerId !== e.pointerId) return;
     activeDragRef.current = null;
     setScratchFloatOffset(drag.latestOffset);
+  };
+
+  const handleResizePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (effectiveDockMode !== 'float') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const panel = asideRef.current;
+    if (!panel) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointer capture support
+    }
+
+    const rect = panel.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const originW = Math.round(rect.width);
+    const originH = Math.round(rect.height);
+    const panelOffset = {
+      x: Math.round(rect.left),
+      y: Math.round(rect.top),
+    };
+
+    activeResizeRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originW,
+      originH,
+      panelOffset,
+      viewportW,
+      viewportH,
+      latestSize: { width: originW, height: originH },
+    };
+  };
+
+  const handleResizePointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const resize = activeResizeRef.current;
+    if (!resize || resize.pointerId !== e.pointerId) return;
+    const panel = asideRef.current;
+    if (!panel) return;
+
+    e.preventDefault();
+    const nextSize = clampFloatSize(
+      {
+        width: resize.originW + (e.clientX - resize.startX),
+        height: resize.originH + (e.clientY - resize.startY),
+      },
+      resize.panelOffset,
+      { width: resize.viewportW, height: resize.viewportH }
+    );
+    resize.latestSize = nextSize;
+    panel.style.width = `${nextSize.width}px`;
+    panel.style.height = `${nextSize.height}px`;
+  };
+
+  const finishResize = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const resize = activeResizeRef.current;
+    if (!resize || resize.pointerId !== e.pointerId) return;
+    activeResizeRef.current = null;
+    setScratchFloatSize(resize.latestSize);
   };
 
   if (!scratchPadOpen || scratchPadPolicy === 'off') return null;
@@ -712,6 +823,29 @@ export function ScratchPadOverlay() {
           className="absolute inset-0 block h-full w-full cursor-crosshair touch-none select-none"
         />
       </div>
+
+      {effectiveDockMode === 'float' && (
+        <button
+          type="button"
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={finishResize}
+          onPointerCancel={finishResize}
+          onLostPointerCapture={finishResize}
+          aria-label="Resize floating scratch pad"
+          title="Drag to resize"
+          className="absolute right-0 bottom-0 z-10 flex h-7 w-7 cursor-nwse-resize touch-none items-end justify-end rounded-br-3xl p-1.5 text-[var(--ink-soft)] transition select-none hover:text-[var(--ink)]"
+        >
+          <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" aria-hidden="true">
+            <path
+              d="M3 11L11 3M7.5 11L11 7.5"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      )}
     </aside>
   );
 }

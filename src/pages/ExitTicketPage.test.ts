@@ -9,9 +9,11 @@ import {
   buildStudentExitTicketUrl,
   ExitTicketPage,
   ExitTicketPrintSheet,
+  getExitTicketQuickInsertSpec,
   getExitTicketUiFlags,
   parseExitTicketRouteState,
   resolveExitTicketRouteSync,
+  supportsExitTicketKeypad,
 } from './ExitTicketPage.tsx';
 
 const FIXED_TOPIC = 'unit-4' as const;
@@ -599,5 +601,61 @@ describe('ExitTicketPage student link isolation', () => {
       shouldSync: false,
       nextSyncKey: internalPreviewSyncKey,
     });
+  });
+
+  it('supports keypad input and quick-insert helper buttons for time, fraction, and pair questions', () => {
+    expect(supportsExitTicketKeypad('number')).toBe(true);
+    expect(supportsExitTicketKeypad('decimal')).toBe(true);
+    expect(supportsExitTicketKeypad('fraction')).toBe(true);
+    expect(supportsExitTicketKeypad('pair')).toBe(true);
+    expect(supportsExitTicketKeypad('time')).toBe(true);
+    expect(supportsExitTicketKeypad('choice')).toBe(false);
+    expect(supportsExitTicketKeypad(undefined)).toBe(false);
+
+    expect(getExitTicketQuickInsertSpec('fraction')).toEqual({
+      char: '/',
+      ariaLabel: 'Insert fraction slash /',
+    });
+    expect(getExitTicketQuickInsertSpec('pair')).toEqual({
+      char: ',',
+      ariaLabel: 'Insert comma ,',
+    });
+    expect(getExitTicketQuickInsertSpec('time')).toEqual({
+      char: ':',
+      ariaLabel: 'Insert colon :',
+    });
+    expect(getExitTicketQuickInsertSpec('number')).toBeNull();
+    expect(getExitTicketQuickInsertSpec('decimal')).toBeNull();
+    expect(getExitTicketQuickInsertSpec('choice')).toBeNull();
+    expect(getExitTicketQuickInsertSpec(undefined)).toBeNull();
+
+    // Find a deterministic seed where the first Grade 3 Unit 6 question has inputKind === 'time'
+    let timeSeed = 100001;
+    while (generateExitTicket('g3-unit-6', 3, timeSeed)[0].inputKind !== 'time' && timeSeed < 100200) {
+      timeSeed += 1;
+    }
+    const qs = generateExitTicket('g3-unit-6', 3, timeSeed);
+    expect(qs[0].inputKind).toBe('time');
+
+    const html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ExitTicketPage, {
+          params: {
+            grade: '3',
+            u: 'g3-unit-6',
+            n: '3',
+            s: String(timeSeed),
+            go: '1',
+          },
+          updateParams: vi.fn(),
+        })
+      )
+    );
+
+    expect(html).toContain('aria-label="Insert colon :"');
+    expect(html).toContain('>:');
+    expect(html).not.toMatch(/\sstyle\s*=/i);
   });
 });

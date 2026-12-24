@@ -306,44 +306,44 @@ input[type="range"]::-moz-range-thumb {
 
 .scratch-dock-right {
   top: calc(var(--app-header-bottom, 4.5rem) + 0.5rem);
-  right: 0.75rem;
+  right: var(--split-edge-offset, 0.75rem);
   bottom: 0.75rem;
-  width: min(390px, 38vw);
+  width: var(--scratch-dock-w, min(296px, 36vw));
 }
 
 .scratch-dock-right-keypad {
   top: calc(var(--app-header-bottom, 4.5rem) + 0.5rem);
-  right: 0.75rem;
+  right: var(--split-edge-offset, 0.75rem);
   bottom: calc(104px + 15.5rem);
-  width: min(390px, 38vw);
+  width: var(--scratch-dock-w, min(296px, 36vw));
 }
 
 .scratch-dock-left {
   top: calc(var(--app-header-bottom, 4.5rem) + 0.5rem);
-  left: 0.75rem;
+  left: var(--split-edge-offset, 0.75rem);
   bottom: 0.75rem;
-  width: min(390px, 38vw);
+  width: var(--scratch-dock-w, min(296px, 36vw));
 }
 
 .scratch-dock-focus-right {
   top: calc(var(--app-header-bottom, 4.5rem) + 0.5rem);
-  right: 0.75rem;
+  right: var(--split-edge-offset, 0.75rem);
   bottom: 0.75rem;
-  width: min(340px, 34vw);
+  width: var(--scratch-dock-focus-w, min(296px, 36vw));
 }
 
 .scratch-dock-focus-right-keypad {
   top: calc(var(--app-header-bottom, 4.5rem) + 0.5rem);
-  right: 0.75rem;
+  right: var(--split-edge-offset, 0.75rem);
   bottom: calc(104px + 15.5rem);
-  width: min(340px, 34vw);
+  width: var(--scratch-dock-focus-w, min(296px, 36vw));
 }
 
 .scratch-dock-focus-left {
   top: calc(var(--app-header-bottom, 4.5rem) + 0.5rem);
-  left: 0.75rem;
+  left: var(--split-edge-offset, 0.75rem);
   bottom: 0.75rem;
-  width: min(340px, 34vw);
+  width: var(--scratch-dock-focus-w, min(296px, 36vw));
 }
 
 .scratch-dock-bottom {
@@ -388,20 +388,86 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (min-width: 768px) {
+  :root {
+    --scratch-dock-w: min(296px, 36vw);
+    --scratch-dock-focus-w: min(296px, 36vw);
+  }
+
   .app-shell-dock-right {
-    padding-right: min(406px, calc(38vw + 1rem));
+    padding-left: var(--split-edge-offset, 0px);
+    padding-right: calc(var(--scratch-dock-w) + var(--split-edge-offset, 0.75rem) + 0.75rem);
   }
 
   .app-shell-dock-left {
-    padding-left: min(406px, calc(38vw + 1rem));
+    padding-right: var(--split-edge-offset, 0px);
+    padding-left: calc(var(--scratch-dock-w) + var(--split-edge-offset, 0.75rem) + 0.75rem);
   }
 
   .app-shell-dock-focus-right {
-    padding-right: min(356px, calc(34vw + 1rem));
+    padding-left: var(--split-edge-offset, 0px);
+    padding-right: calc(var(--scratch-dock-focus-w) + var(--split-edge-offset, 0.75rem) + 0.75rem);
   }
 
   .app-shell-dock-focus-left {
-    padding-left: min(356px, calc(34vw + 1rem));
+    padding-right: var(--split-edge-offset, 0px);
+    padding-left: calc(var(--scratch-dock-focus-w) + var(--split-edge-offset, 0.75rem) + 0.75rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --scratch-dock-w: min(370px, 36vw);
+    --scratch-dock-focus-w: min(340px, 33vw);
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --scratch-dock-w: clamp(390px, 30vw, 450px);
+    --scratch-dock-focus-w: clamp(340px, 28vw, 400px);
+    --split-edge-offset: max(0.75rem, calc((100vw - 1820px) / 2));
+  }
+
+  .app-shell-dock-right #app-shell-workspace > main,
+  .app-shell-dock-focus-right #app-shell-workspace > main {
+    max-width: min(80rem, 100%);
+    margin-left: auto;
+    margin-right: 0;
+  }
+
+  .app-shell-dock-left #app-shell-workspace > main,
+  .app-shell-dock-focus-left #app-shell-workspace > main {
+    max-width: min(80rem, 100%);
+    margin-left: 0;
+    margin-right: auto;
+  }
+
+  .scratch-dock-bottom {
+    left: 50%;
+    right: auto;
+    width: min(80rem, calc(100vw - 2rem));
+    transform: translateX(-50%);
+    height: min(360px, 40dvh);
+  }
+
+  .scratch-dock-bottom-keypad {
+    left: 0.75rem;
+    right: calc(236px + 2rem);
+    width: auto;
+    transform: none;
+    height: min(360px, 40dvh);
+  }
+
+  .scratch-dock-float {
+    width: min(520px, calc(100vw - 2rem));
+    height: min(480px, 66dvh);
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --scratch-dock-w: clamp(430px, 31vw, 580px);
+    --scratch-dock-focus-w: clamp(370px, 28vw, 490px);
   }
 }
 
@@ -415,7 +481,17 @@ input[type="range"]::-moz-range-thumb {
 
 @media (min-width: 640px) {
   .app-shell-dock-bottom-keypad {
-    padding-bottom: 36dvh;
+    padding-bottom: calc(min(320px, 38dvh) + 2.5rem);
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-shell-dock-bottom {
+    padding-bottom: calc(min(360px, 40dvh) + 2.5rem);
+  }
+
+  .app-shell-dock-bottom-keypad {
+    padding-bottom: calc(min(360px, 40dvh) + 2.5rem);
   }
 }
 

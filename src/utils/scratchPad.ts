@@ -22,6 +22,11 @@ export interface ScratchOffset {
   y: number;
 }
 
+export interface ScratchSize {
+  width: number;
+  height: number;
+}
+
 export interface ScratchPadState {
   strokes: ScratchStroke[];
   redoStack: ScratchStroke[];
@@ -29,6 +34,7 @@ export interface ScratchPadState {
   inkId: ScratchInkId;
   dockMode: ScratchDockMode | null;
   floatOffset: ScratchOffset | null;
+  floatSize?: ScratchSize | null;
   nextStrokeId: number;
 }
 
@@ -120,6 +126,7 @@ export type ScratchPadAction =
   | { type: 'setInk'; inkId: ScratchInkId }
   | { type: 'setDockMode'; dockMode: ScratchDockMode }
   | { type: 'setFloatOffset'; floatOffset: ScratchOffset | null }
+  | { type: 'setFloatSize'; floatSize: ScratchSize | null }
   | { type: 'applyPolicy'; policy: ScratchPadPolicy };
 
 function areValidPoints(points: readonly ScratchPoint[]): boolean {
@@ -211,6 +218,26 @@ export function scratchPadReducer(state: ScratchPadState, action: ScratchPadActi
         floatOffset: next,
       };
     }
+    case 'setFloatSize': {
+      if (action.floatSize === null) {
+        if (state.floatSize == null) return state;
+        return {
+          ...state,
+          floatSize: null,
+        };
+      }
+      const { width, height } = action.floatSize;
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+        return state;
+      }
+      return {
+        ...state,
+        floatSize: {
+          width: Math.round(width),
+          height: Math.round(height),
+        },
+      };
+    }
     case 'applyPolicy': {
       if (action.policy === 'off') {
         if (state.strokes.length === 0 && state.redoStack.length === 0) return state;
@@ -256,6 +283,34 @@ export interface FloatBounds {
 }
 
 const PAD_MARGIN = 12;
+export const SCRATCH_FLOAT_MIN_WIDTH = 320;
+export const SCRATCH_FLOAT_MIN_HEIGHT = 280;
+
+export function clampFloatSize(
+  size: ScratchSize,
+  offset: ScratchOffset | null,
+  viewport: { width: number; height: number }
+): ScratchSize {
+  const safeW = Number.isFinite(viewport.width) && viewport.width > 0 ? viewport.width : 1280;
+  const safeH = Number.isFinite(viewport.height) && viewport.height > 0 ? viewport.height : 800;
+  const safeX =
+    offset && Number.isFinite(offset.x) ? Math.max(PAD_MARGIN, offset.x) : PAD_MARGIN;
+  const safeY =
+    offset && Number.isFinite(offset.y) ? Math.max(PAD_MARGIN, offset.y) : PAD_MARGIN;
+
+  const minW = Math.min(SCRATCH_FLOAT_MIN_WIDTH, Math.max(160, Math.floor(safeW - PAD_MARGIN * 2)));
+  const minH = Math.min(SCRATCH_FLOAT_MIN_HEIGHT, Math.max(160, Math.floor(safeH - PAD_MARGIN * 2)));
+  const maxW = Math.max(minW, Math.floor(safeW - safeX - PAD_MARGIN));
+  const maxH = Math.max(minH, Math.floor(safeH - safeY - PAD_MARGIN));
+
+  const rawW = Number.isFinite(size.width) ? size.width : minW;
+  const rawH = Number.isFinite(size.height) ? size.height : minH;
+
+  return {
+    width: Math.round(Math.min(maxW, Math.max(minW, rawW))),
+    height: Math.round(Math.min(maxH, Math.max(minH, rawH))),
+  };
+}
 
 export function clampFloatOffset(offset: ScratchOffset, bounds: FloatBounds): ScratchOffset {
   const safeHeaderBottom = Number.isFinite(bounds.headerBottom) && bounds.headerBottom >= 0 ? bounds.headerBottom : 0;

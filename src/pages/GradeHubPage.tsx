@@ -56,16 +56,16 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
   const statusBadgeText = `Zero Student Data Saved · All ${curriculum.units.length} Units Active (${activeStudioCount} Studios)`;
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-7">
+    <main className="mx-auto max-w-6xl px-3 py-4 @min-[640px]:px-5 @min-[640px]:py-7 xl:max-w-[78rem] 2xl:max-w-[84rem]">
       {/* Top Bar: Back + Grade Switcher */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 @min-[640px]:mb-4">
         <button
           type="button"
           onClick={() => {
             playSound('click');
             onNavigate('/');
           }}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-2xs transition hover:border-teal-600/40 hover:bg-teal-50/70 sm:min-h-[38px] sm:py-1.5"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-2xs transition hover:border-teal-600/40 hover:bg-teal-50/70 @min-[640px]:min-h-[38px] @min-[640px]:py-1.5"
         >
           <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           <span>All Grades</span>
@@ -87,7 +87,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                   playSound('click');
                   onNavigate(g.hubPath);
                 }}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-xs font-extrabold transition sm:min-h-[34px] ${
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:min-h-[34px] ${
                   isActive
                     ? g.pillActiveCls
                     : 'border-transparent bg-transparent text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
@@ -101,24 +101,24 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
       </div>
 
       {/* Grade Hero Banner */}
-      <section className={`studio-card mb-4 rounded-3xl p-4 sm:mb-5 sm:p-6 ${curriculum.accentBorder}`}>
-        <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
+      <section className={`studio-card mb-4 rounded-3xl p-4 @min-[640px]:mb-5 @min-[640px]:p-6 ${curriculum.accentBorder}`}>
+        <div className="flex flex-col gap-3 @min-[640px]:gap-4 @min-[768px]:flex-row @min-[768px]:items-center @min-[768px]:justify-between">
           <div className="min-w-0 max-w-2xl flex-1">
-            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 sm:mb-2">
+            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 @min-[640px]:mb-2">
               <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider sm:px-3 sm:py-1 sm:text-xs ${curriculum.badgeCls}`}
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider @min-[640px]:px-3 @min-[640px]:py-1 @min-[640px]:text-xs ${curriculum.badgeCls}`}
               >
                 {curriculum.label}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:px-3 sm:py-1 sm:text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 @min-[640px]:px-3 @min-[640px]:py-1 @min-[640px]:text-xs">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 <span className="tabular-nums">{statusBadgeText}</span>
               </span>
             </div>
-            <h1 className="text-xl font-black tracking-tight text-[var(--ink)] sm:text-4xl">
+            <h1 className="text-xl font-black tracking-tight text-[var(--ink)] @min-[640px]:text-4xl">
               {curriculum.label} Math
             </h1>
-            <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2 sm:text-base">
+            <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] @min-[640px]:mt-2 @min-[640px]:text-base">
               {curriculum.heroSummary}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -128,7 +128,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                   playSound('click');
                   setApprovalOpen(true);
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100 sm:min-h-[40px] sm:py-1.5"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
                 For Teachers &amp; School IT
@@ -139,7 +139,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                   playSound('click');
                   onNavigate('/warm-up', { grade: String(grade) });
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-extrabold text-teal-950 shadow-2xs transition hover:bg-teal-100 sm:min-h-[40px] sm:py-1.5"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-extrabold text-teal-950 shadow-2xs transition hover:bg-teal-100 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
                 <Presentation className="h-4 w-4 shrink-0 text-teal-700" />
                 5-Min Daily Warm-Up
@@ -151,7 +151,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                   playSound('click');
                   onNavigate('/exit-ticket', { grade: String(grade) });
                 }}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold shadow-xs transition sm:min-h-[40px] sm:py-1.5 ${curriculum.buttonCls}`}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold shadow-xs transition @min-[640px]:min-h-[40px] @min-[640px]:py-1.5 ${curriculum.buttonCls}`}
               >
                 <ClipboardCheck className="h-4 w-4 shrink-0" />
                 Exit Ticket Builder
@@ -163,7 +163,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                   playSound('click');
                   onNavigate('/review-packet', { grade: String(grade) });
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 sm:min-h-[40px] sm:py-1.5"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
                 <Layers className="h-4 w-4 shrink-0 text-indigo-700" aria-hidden="true" />
                 Spiral Review Packet
@@ -175,7 +175,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                   playSound('click');
                   onNavigate('/word-problems', { grade: String(grade) });
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 sm:min-h-[40px] sm:py-1.5"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
                 <BookOpen className="h-4 w-4 shrink-0 text-indigo-700" />
                 Word Problem &amp; PDF Studio
@@ -187,7 +187,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                   playSound('click');
                   onOpenGlossary?.();
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-2xs transition hover:border-teal-600/40 hover:bg-teal-50/70 sm:min-h-[40px] sm:py-1.5"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-2xs transition hover:border-teal-600/40 hover:bg-teal-50/70 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
                 <BookOpenText className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
                 Math Glossary (EN ↔ ES)
@@ -195,7 +195,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-wrap gap-1.5 sm:gap-2 md:max-w-[19rem] md:justify-end">
+          <div className="flex min-w-0 flex-wrap gap-1.5 @min-[640px]:gap-2 @min-[768px]:max-w-[19rem] @min-[768px]:justify-end">
             {[
               { label: 'Whole', cls: 'role-slate' },
               { label: 'Tenths / Divisor', cls: 'role-amber' },
@@ -205,7 +205,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
             ].map((chip) => (
               <span
                 key={chip.label}
-                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold sm:text-[11px] ${chip.cls}`}
+                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold @min-[640px]:text-[11px] ${chip.cls}`}
               >
                 {chip.label}
               </span>
@@ -226,7 +226,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
             key={u.id}
             type="button"
             onClick={() => scrollToUnit(u.id)}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/40 hover:bg-teal-50 sm:min-h-[40px]"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600/40 hover:bg-teal-50 @min-[640px]:min-h-[40px]"
           >
             <span aria-hidden="true">{u.emoji}</span>
             <span className="tabular-nums">Unit {u.unitNumber}</span>
@@ -245,26 +245,26 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                 >
                   Unit {unit.unitNumber}
                 </span>
-                <h2 className="text-base font-black text-[var(--ink)] sm:text-lg">
+                <h2 className="text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
                   <span className="mr-1.5" aria-hidden="true">
                     {unit.emoji}
                   </span>
                   {unit.title}
                 </h2>
               </div>
-              <p className="mt-0.5 text-xs font-medium text-[var(--ink-soft)] sm:text-sm">{unit.summary}</p>
+              <p className="mt-0.5 text-xs font-medium text-[var(--ink-soft)] @min-[640px]:text-sm">{unit.summary}</p>
             </div>
 
-            <div className={`grid gap-3.5 ${unit.studios.length === 1 ? '' : 'md:grid-cols-2'}`}>
+            <div className={`grid gap-3.5 ${unit.studios.length === 1 ? '' : '@min-[768px]:grid-cols-2'}`}>
               {unit.studios.map((studio) => {
                 const Icon = studio.icon;
                 const isSingle = unit.studios.length === 1;
                 return (
                   <div
                     key={studio.path}
-                    className={`studio-card rounded-3xl p-4 transition hover:border-teal-600/40 sm:p-5 ${
+                    className={`studio-card rounded-3xl p-4 transition hover:border-teal-600/40 @min-[640px]:p-5 ${
                       isSingle
-                        ? 'flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'
+                        ? 'flex flex-col gap-4 @min-[1024px]:flex-row @min-[1024px]:items-center @min-[1024px]:justify-between'
                         : 'flex flex-col justify-between gap-4'
                     }`}
                   >
@@ -276,21 +276,21 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-black leading-snug text-[var(--ink)] sm:text-lg">
+                          <h3 className="text-base font-black leading-snug text-[var(--ink)] @min-[640px]:text-lg">
                             {studio.title}
                           </h3>
                           <span className="role-slate inline-block whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold">
                             {studio.standardTag}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+                        <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] @min-[640px]:text-sm">
                           {studio.desc}
                         </p>
                       </div>
                     </div>
 
                     <div
-                      className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${isSingle ? 'lg:flex lg:shrink-0 lg:items-center' : ''}`}
+                      className={`grid grid-cols-2 gap-2 @min-[640px]:grid-cols-4 ${isSingle ? '@min-[1024px]:flex @min-[1024px]:shrink-0 @min-[1024px]:items-center' : ''}`}
                     >
                       {MODE_BUTTONS.map((m) => {
                         const ModeIcon = m.icon;
@@ -300,7 +300,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                             key={m.id}
                             type="button"
                             onClick={() => launch(studio.path, m.id)}
-                            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:min-h-[38px] sm:gap-1 sm:py-1.5 ${
+                            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition @min-[640px]:min-h-[38px] @min-[640px]:gap-1 @min-[640px]:py-1.5 ${
                               isPrimary
                                 ? `${studio.primaryBtn} text-white shadow-xs`
                                 : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink)] hover:bg-slate-200/70'
@@ -322,7 +322,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
       </div>
 
       {/* Privacy Footer */}
-      <footer className="mt-8 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-white/75 px-4 py-3 text-center text-xs font-medium text-[var(--ink-soft)] sm:flex-row sm:text-left">
+      <footer className="mt-8 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-white/75 px-4 py-3 text-center text-xs font-medium text-[var(--ink-soft)] @min-[640px]:flex-row @min-[640px]:text-left">
         <span>
           <strong className="text-[var(--ink-muted)]">Safe for School:</strong> No accounts, no cookies, no
           analytics, no localStorage, and no external trackers. Sprint scores live only in this tab and reset
@@ -334,7 +334,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
             playSound('click');
             setApprovalOpen(true);
           }}
-          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100 sm:min-h-[38px]"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100 @min-[640px]:min-h-[38px]"
         >
           For Teachers &amp; School IT
         </button>

@@ -454,10 +454,10 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
         : null);
 
   return (
-    <main className="mx-auto max-w-5xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6 xl:max-w-[78rem] 2xl:max-w-[84rem]">
       <section className="studio-card space-y-4 rounded-3xl p-4 sm:p-6">
         {/* Header & Print / PDF Actions */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-start @min-[640px]:justify-between">
           <div>
             <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900">
               <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -561,7 +561,7 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3">
               {gradeUnits.map((unit) => {
                 const isSelected = selectedUnits.includes(unit.id);
                 const lockedAtMin = isSelected && selectedUnits.length <= 2;
@@ -661,11 +661,11 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
         </div>
 
         {/* Share Actions */}
-        <div className="no-print grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
+        <div className="no-print grid grid-cols-1 gap-2.5 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:items-center">
           <button
             type="button"
             onClick={() => void handleCopyLink()}
-            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-extrabold transition sm:w-auto ${
+            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-extrabold transition @min-[640px]:w-auto ${
               copiedLink
                 ? 'bg-emerald-700 text-white'
                 : 'border-2 border-teal-700 bg-teal-50 text-teal-950 hover:bg-teal-100'
@@ -685,7 +685,7 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
               playSound('click');
               setQrOpen(true);
             }}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-indigo-600 bg-indigo-50 px-4 text-sm font-extrabold text-indigo-950 transition hover:bg-indigo-100 sm:w-auto"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-indigo-600 bg-indigo-50 px-4 text-sm font-extrabold text-indigo-950 transition hover:bg-indigo-100 @min-[640px]:w-auto"
           >
             <QrCode className="h-4 w-4" aria-hidden="true" />
             <span>Show QR Code</span>
@@ -697,11 +697,15 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
         </div>
 
         {/* Preview Cards */}
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div
+          className={`grid gap-2.5 @min-[640px]:grid-cols-2 ${
+            packet.problems.length === 6 ? '@min-[1280px]:grid-cols-3' : ''
+          }`}
+        >
           {packet.problems.map((p) => (
             <div
               key={p.id}
-              className="flex flex-col justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3.5"
+              className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3.5"
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-extrabold text-[var(--ink-soft)]">

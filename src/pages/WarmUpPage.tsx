@@ -365,13 +365,13 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
   const exitTopic = getExitTicketTopicForWarmUp(grade, unitNumber);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-4 px-2.5 py-3 sm:space-y-5 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl space-y-4 px-2.5 py-3 @min-[640px]:space-y-5 @min-[640px]:px-5 @min-[640px]:py-6 xl:max-w-[78rem] 2xl:max-w-[84rem]">
       {/* Top Projector Control Bar: Grade, Unit, Routine + Silent Visual Timer */}
       <section
         aria-label="Daily Warm-Up selector and silent timer"
-        className="studio-card rounded-3xl p-4 sm:p-5"
+        className="studio-card rounded-3xl p-4 @min-[640px]:p-5"
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-4 @min-[1024px]:flex-row @min-[1024px]:items-start @min-[1024px]:justify-between">
           {/* Left: Grade & Routine Controls */}
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -409,7 +409,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleSelectGrade(g)}
-                      className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                         isActive
                           ? activeCls
                           : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
@@ -444,7 +444,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                     >
                       <span aria-hidden="true">{u.emoji}</span>
                       <span className="tabular-nums">Unit {u.unitNumber}</span>
-                      <span className="hidden md:inline">· {u.title}</span>
+                      <span className="hidden @min-[768px]:inline">· {u.title}</span>
                     </button>
                   );
                 })}
@@ -459,7 +459,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
               <div
                 role="tablist"
                 aria-label="Number Talk routine"
-                className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap"
+                className="grid grid-cols-2 gap-1.5 @min-[640px]:flex @min-[640px]:flex-wrap"
               >
                 {WARM_UP_ROUTINES.map((r) => {
                   const isSelected = r.id === routine;
@@ -471,14 +471,14 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                       aria-selected={isSelected}
                       aria-pressed={isSelected}
                       onClick={() => handleSelectRoutine(r.id)}
-                      className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-extrabold transition sm:text-sm ${
+                      className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-extrabold transition @min-[640px]:text-sm ${
                         isSelected
                           ? 'border-slate-800 bg-slate-800 text-white shadow-xs'
                           : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
                       }`}
                     >
-                      <span className="sm:hidden">{r.shortLabel}</span>
-                      <span className="hidden sm:inline">{r.label}</span>
+                      <span className="@min-[640px]:hidden">{r.shortLabel}</span>
+                      <span className="hidden @min-[640px]:inline">{r.label}</span>
                     </button>
                   );
                 })}
@@ -489,7 +489,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
           {/* Right: Silent Visual Countdown Timer */}
           <aside
             aria-label="Silent visual timer"
-            className="w-full shrink-0 rounded-2xl border-2 border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 lg:w-80"
+            className="w-full shrink-0 rounded-2xl border-2 border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 @min-[1024px]:w-80"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-[var(--ink)]">
@@ -504,7 +504,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
             <div className="mt-2.5 flex items-baseline justify-between gap-3">
               <span
                 aria-live="off"
-                className={`text-4xl font-black tracking-tight tabular-nums sm:text-5xl ${
+                className={`text-4xl font-black tracking-tight tabular-nums @min-[640px]:text-5xl ${
                   timerDone ? 'text-rose-700' : 'text-[var(--ink)]'
                 }`}
               >
@@ -591,7 +591,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
       {/* Main Projector Stimulus Card */}
       <section
         aria-label="Warm-Up prompt board"
-        className="studio-card space-y-5 rounded-3xl p-4 sm:p-7"
+        className="studio-card space-y-5 rounded-3xl p-4 @min-[640px]:p-7"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)]/80 pb-4">
           <div className="min-w-0 flex-1">
@@ -611,10 +611,10 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                 </span>
               )}
             </div>
-            <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink)] sm:text-3xl">
+            <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink)] @min-[640px]:text-3xl">
               {activePrompt.headline}
             </h1>
-            <p className="mt-1 text-xs font-semibold text-[var(--ink-soft)] sm:text-sm">
+            <p className="mt-1 text-xs font-semibold text-[var(--ink-soft)] @min-[640px]:text-sm">
               {activeUnit.emoji} {activePrompt.unitTitle} — {activeRoutineMeta.description}
             </p>
           </div>
@@ -653,7 +653,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
         </div>
 
         {/* Big Projector Question */}
-        <p className="text-lg font-extrabold leading-relaxed text-[var(--ink)] sm:text-2xl">
+        <p className="text-lg font-extrabold leading-relaxed text-[var(--ink)] @min-[640px]:text-2xl">
           {activePrompt.stimulus}
         </p>
 
@@ -670,7 +670,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
             <Lightbulb className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Class Discussion Prompts</span>
           </div>
-          <ul className="mt-2 space-y-1.5 text-sm font-bold text-[var(--ink)] sm:text-base">
+          <ul className="mt-2 space-y-1.5 text-sm font-bold text-[var(--ink)] @min-[640px]:text-base">
             {activePrompt.talkQuestions.map((q, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-black text-white tabular-nums">
@@ -683,14 +683,14 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
         </div>
 
         {/* Hide / Reveal Answer Curtain */}
-        <div className="rounded-2xl border-2 border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] p-4 sm:p-5">
+        <div className="rounded-2xl border-2 border-dashed border-[var(--border-warm)] bg-[var(--surface-strip)] p-4 @min-[640px]:p-5">
           {!revealed ? (
-            <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
+            <div className="flex flex-col items-center justify-between gap-3 text-center @min-[640px]:flex-row @min-[640px]:text-left">
               <div>
-                <div className="text-sm font-black text-[var(--ink)] sm:text-base">
+                <div className="text-sm font-black text-[var(--ink)] @min-[640px]:text-base">
                   Answer Hidden — Think &amp; Discuss First
                 </div>
-                <p className="mt-0.5 text-xs font-semibold text-[var(--ink-muted)] sm:text-sm">
+                <p className="mt-0.5 text-xs font-semibold text-[var(--ink-muted)] @min-[640px]:text-sm">
                   Give students quiet think time and pair-share before lifting the curtain.
                 </p>
               </div>
@@ -732,7 +732,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                 <div className="text-xs font-black uppercase tracking-wide text-emerald-900">
                   Answer
                 </div>
-                <div className="mt-1 text-xl font-black text-emerald-950 tabular-nums sm:text-2xl">
+                <div className="mt-1 text-xl font-black text-emerald-950 tabular-nums @min-[640px]:text-2xl">
                   {activePrompt.revealAnswer}
                 </div>
               </div>
@@ -741,7 +741,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                 <div className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
                   Student Strategies to Share
                 </div>
-                <ul className="mt-2 space-y-1.5 text-sm font-bold text-[var(--ink)] sm:text-base">
+                <ul className="mt-2 space-y-1.5 text-sm font-bold text-[var(--ink)] @min-[640px]:text-base">
                   {activePrompt.revealStrategies.map((strategy, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-teal-600" aria-hidden="true" />
@@ -758,14 +758,14 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
       {/* Bell-to-Bell Lesson Cycle Bar */}
       <section
         aria-label="Bell-to-Bell Lesson Cycle"
-        className="studio-card rounded-3xl p-4 sm:p-5"
+        className="studio-card rounded-3xl p-4 @min-[640px]:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-black text-[var(--ink)] sm:text-lg">
+            <h2 className="text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
               Bell-to-Bell Lesson Cycle — Grade {grade} · Unit {unitNumber}
             </h2>
-            <p className="text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
+            <p className="text-xs font-medium text-[var(--ink-muted)] @min-[640px]:text-sm">
               Move seamlessly from your 5-minute Warm-Up into visual modeling, Guided/Sprint practice, and Exit Ticket.
             </p>
           </div>
@@ -774,9 +774,9 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
           </span>
         </div>
 
-        <div className="mt-4 grid gap-3 lg:grid-cols-12">
+        <div className="mt-4 grid gap-3 @min-[1024px]:grid-cols-12">
           {/* Step 1: Daily Warm-Up (Active) */}
-          <div className="rounded-2xl border-2 border-teal-600 bg-teal-50/70 p-3.5 lg:col-span-3">
+          <div className="rounded-2xl border-2 border-teal-600 bg-teal-50/70 p-3.5 @min-[1024px]:col-span-3">
             <div className="text-[11px] font-black uppercase tracking-wider text-teal-900">
               1. Daily Warm-Up (Active)
             </div>
@@ -786,7 +786,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
           </div>
 
           {/* Steps 2 & 3: Every Visual Studio in activeUnit.studios */}
-          <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 lg:col-span-6">
+          <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 @min-[1024px]:col-span-6">
             <div className="text-[11px] font-black uppercase tracking-wider text-[var(--ink-soft)]">
               2. Visual Studio → 3. Guided / Sprint
             </div>
@@ -794,10 +794,10 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
               {activeUnit.studios.map((studio) => (
                 <div
                   key={studio.path}
-                  className="flex flex-col gap-2 rounded-xl border border-[var(--border-warm)] bg-white p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 rounded-xl border border-[var(--border-warm)] bg-white p-2.5 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-black text-[var(--ink)] sm:text-sm">
+                    <div className="truncate text-xs font-black text-[var(--ink)] @min-[640px]:text-sm">
                       {studio.title}
                     </div>
                     <div className="font-mono text-[10px] font-bold text-[var(--ink-soft)]">
@@ -845,7 +845,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
           </div>
 
           {/* Step 4: Exit Ticket */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 lg:col-span-3">
+          <div className="flex flex-col justify-between rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 @min-[1024px]:col-span-3">
             <div>
               <div className="text-[11px] font-black uppercase tracking-wider text-[var(--ink-soft)]">
                 4. Exit Ticket

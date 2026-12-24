@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   SCRATCH_ERASER_WIDTH,
+  SCRATCH_FLOAT_MIN_HEIGHT,
+  SCRATCH_FLOAT_MIN_WIDTH,
   SCRATCH_FOCUS_INKS,
   SCRATCH_FOCUS_PEN_WIDTH,
   SCRATCH_INKS,
   SCRATCH_PEN_WIDTH,
   clampFloatOffset,
+  clampFloatSize,
   computeInitialFloatOffset,
   createInitialScratchPadState,
   drawScratchCurveStep,
@@ -490,5 +493,88 @@ describe('scratchPad pure engine', () => {
     expect(disabled.strokes).toEqual([]);
     expect(disabled.redoStack).toEqual([]);
     expect(scratchPadReducer(disabled, { type: 'applyPolicy', policy: 'off' })).toBe(disabled);
+  });
+
+  it('clamps floating scratch pad dimensions against floatOffset and viewport bounds', () => {
+    // Enforces minimum 320x280 floor
+    expect(clampFloatSize({ width: 120, height: 90 }, { x: 40, y: 90 }, { width: 1440, height: 900 })).toEqual({
+      width: SCRATCH_FLOAT_MIN_WIDTH,
+      height: SCRATCH_FLOAT_MIN_HEIGHT,
+    });
+
+    // Bounds maxWidth/maxHeight against viewport - offset - 12
+    expect(
+      clampFloatSize({ width: 900, height: 850 }, { x: 800, y: 200 }, { width: 1440, height: 900 })
+    ).toEqual({
+      width: 1440 - 800 - 12,
+      height: 900 - 200 - 12,
+    });
+
+    // Null offset defaults to 12px margin and preserves valid intermediate size
+    expect(clampFloatSize({ width: 520.4, height: 460.6 }, null, { width: 1920, height: 1080 })).toEqual({
+      width: 520,
+      height: 461,
+    });
+
+    // Non-finite inputs fall back safely
+    expect(
+      clampFloatSize(
+        { width: Number.NaN, height: Number.POSITIVE_INFINITY },
+        { x: Number.NaN, y: -20 },
+        { width: 0, height: -5 }
+      )
+    ).toEqual({
+      width: SCRATCH_FLOAT_MIN_WIDTH,
+      height: SCRATCH_FLOAT_MIN_HEIGHT,
+    });
+  });
+
+  it('updates and resets floatSize via setFloatSize while preserving size across clear and dock switches', () => {
+    let state = createInitialScratchPadState();
+    expect(scratchPadReducer(state, { type: 'setFloatSize', floatSize: null })).toBe(state);
+    expect(
+      scratchPadReducer(state, { type: 'setFloatSize', floatSize: { width: 0, height: 300 } })
+    ).toBe(state);
+    expect(
+      scratchPadReducer(state, { type: 'setFloatSize', floatSize: { width: 400, height: Number.NaN } })
+    ).toBe(state);
+
+    state = scratchPadReducer(state, { type: 'setFloatSize', floatSize: { width: 540.4, height: 480.7 } });
+    expect(state.floatSize).toEqual({ width: 540, height: 481 });
+
+    // Preserved across clear and dock switches
+    state = scratchPadReducer(state, {
+      type: 'commitStroke',
+      tool: 'pen',
+      inkId: 'slate',
+      points: [{ x: 10, y: 10 }],
+    });
+    state = scratchPadReducer(state, { type: 'setDockMode', dockMode: 'right' });
+    state = scratchPadReducer(state, { type: 'clear' });
+    expect(state.floatSize).toEqual({ width: 540, height: 481 });
+
+    state = scratchPadReducer(state, { type: 'setFloatSize', floatSize: null });
+    expect(state.floatSize).toBeNull();
+    expect(scratchPadReducer(state, { type: 'setFloatSize', floatSize: null })).toBe(state);
+  });
+
+  it('clamps stale wide-viewport floatOffset at drag start after a passive viewport shrink', () => {
+    const staleWideOffset = computeInitialFloatOffset(520, 480, 76, 1920, 1080);
+    expect(staleWideOffset.x).toBe(1920 - 520 - 16);
+
+    // After passive shrink to 1024x768, visual/drag start must clamp to 1024 - 440 - 12 = 572
+    const shrunkBounds = {
+      panelWidth: 440,
+      panelHeight: 420,
+      headerBottom: 76,
+      viewportW: 1024,
+      viewportH: 768,
+    };
+    const dragOrigin = clampFloatOffset(staleWideOffset, shrunkBounds);
+    expect(dragOrigin).toEqual({ x: 572, y: 88 });
+
+    // Dragging left by 40px immediately moves left to 532 instead of staying stuck at 572
+    const afterDragLeft = clampFloatOffset({ x: dragOrigin.x - 40, y: dragOrigin.y }, shrunkBounds);
+    expect(afterDragLeft).toEqual({ x: 532, y: 88 });
   });
 });

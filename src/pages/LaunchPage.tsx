@@ -38,24 +38,24 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-7">
+    <main className="mx-auto max-w-6xl px-3 py-4 @min-[640px]:px-5 @min-[640px]:py-7 xl:max-w-[78rem] 2xl:max-w-[84rem]">
       {/* Hero Banner */}
-      <section className="studio-card mb-5 rounded-3xl p-4 sm:mb-6 sm:p-7">
+      <section className="studio-card mb-5 rounded-3xl p-4 @min-[640px]:mb-6 @min-[640px]:p-7">
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
-          <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 sm:px-3 sm:py-1 sm:text-xs">
+          <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 @min-[640px]:px-3 @min-[640px]:py-1 @min-[640px]:text-xs">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             Zero Student Data Saved · Grades 3–5
           </div>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink)] sm:mt-2.5 sm:text-4xl">
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink)] @min-[640px]:mt-2.5 @min-[640px]:text-4xl">
             Elementary Math
           </h1>
-          <p className="mt-2 max-w-2xl text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:mt-2.5 sm:text-base">
+          <p className="mt-2 max-w-2xl text-xs font-medium leading-relaxed text-[var(--ink-muted)] @min-[640px]:mt-2.5 @min-[640px]:text-base">
             Pick your grade below to launch interactive visual math studios with <strong>Sandbox</strong>,{' '}
             <strong>Demo</strong>, <strong>Guided</strong>, and <strong>Sprint</strong> modes.
           </p>
 
-          <div className="mt-4 flex w-full flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
-            <span className="text-[11px] font-bold text-[var(--ink-soft)] sm:text-xs">
+          <div className="mt-4 flex w-full flex-col items-center gap-2 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:justify-center">
+            <span className="text-[11px] font-bold text-[var(--ink-soft)] @min-[640px]:text-xs">
               Quick teacher bookmarks (drag to bar or click):
             </span>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -66,7 +66,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                   draggable={true}
                   title={`Drag ${grade.label} Math to your bookmarks bar, or click to open & bookmark`}
                   onClick={(e) => handleGradeLinkClick(e, grade.grade, grade.hubPath)}
-                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 sm:min-h-[40px] sm:py-1.5 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
                 >
                   <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{grade.label}</span>
@@ -75,14 +75,14 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
             </div>
           </div>
 
-          <div className="mt-4 grid w-full max-w-3xl grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2.5">
+          <div className="mt-4 grid w-full max-w-3xl grid-cols-1 gap-2 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:items-center @min-[640px]:justify-center @min-[640px]:gap-2.5">
             <button
               type="button"
               onClick={() => {
                 playSound('click');
                 setApprovalOpen(true);
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100 sm:min-h-[40px] sm:w-auto sm:py-1.5"
+              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-2xs transition hover:bg-emerald-100 @min-[640px]:min-h-[40px] @min-[640px]:w-auto @min-[640px]:py-1.5"
             >
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
               For Teachers &amp; School IT
@@ -93,7 +93,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 playSound('click');
                 onNavigate('/exit-ticket');
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:w-auto sm:py-1.5"
+              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 @min-[640px]:min-h-[40px] @min-[640px]:w-auto @min-[640px]:py-1.5"
             >
               <ClipboardCheck className="h-4 w-4 shrink-0" />
               Exit Ticket Builder
@@ -105,7 +105,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 playSound('click');
                 onNavigate('/word-problems');
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 sm:min-h-[40px] sm:w-auto sm:py-1.5"
+              className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 @min-[640px]:min-h-[40px] @min-[640px]:w-auto @min-[640px]:py-1.5"
             >
               <BookOpen className="h-4 w-4 shrink-0 text-indigo-700" />
               Word Problem &amp; PDF Studio
@@ -114,7 +114,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 border-t border-[var(--border-warm)]/80 pt-3.5 sm:mt-5 sm:gap-2 sm:pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 border-t border-[var(--border-warm)]/80 pt-3.5 @min-[640px]:mt-5 @min-[640px]:gap-2 @min-[640px]:pt-4">
           {[
             { label: 'Whole', cls: 'role-slate' },
             { label: 'Tenths / Divisor', cls: 'role-amber' },
@@ -124,7 +124,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
           ].map((chip) => (
             <span
               key={chip.label}
-              className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold sm:text-[11px] ${chip.cls}`}
+              className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold @min-[640px]:text-[11px] ${chip.cls}`}
             >
               {chip.label}
             </span>
@@ -135,9 +135,9 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
       {/* Bell-to-Bell Lesson Cycle & Daily Warm-Up */}
       <section
         aria-label="Bell-to-Bell Lesson Cycle and Daily Warm-Up"
-        className="studio-card mb-5 rounded-3xl p-4 sm:mb-6 sm:p-5"
+        className="studio-card mb-5 rounded-3xl p-4 @min-[640px]:mb-6 @min-[640px]:p-5"
       >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 @min-[1024px]:flex-row @min-[1024px]:items-center @min-[1024px]:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-900">
@@ -148,10 +148,10 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 Warm-Up → Visual Studio → Guided / Sprint → Exit Ticket
               </span>
             </div>
-            <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] sm:text-xl">
+            <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] @min-[640px]:text-xl">
               Start Class with a 5-Minute Daily Warm-Up
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
+            <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)] @min-[640px]:text-sm">
               Project Mental Math, Find the Error, Notice &amp; Wonder, and Which One Doesn&apos;t Belong with a Hide/Reveal curtain and silent visual timer.
             </p>
           </div>
@@ -163,7 +163,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 playSound('click');
                 onNavigate('/warm-up');
               }}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:py-1.5"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
             >
               <Presentation className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Open 5-Min Warm-Up</span>
@@ -177,7 +177,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                   playSound('click');
                   onNavigate('/warm-up', { grade: String(g.grade) });
                 }}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition sm:min-h-[40px] sm:py-1.5 ${g.buttonCls}`}
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition @min-[640px]:min-h-[40px] @min-[640px]:py-1.5 ${g.buttonCls}`}
               >
                 {g.label} Warm-Up
               </button>
@@ -187,16 +187,16 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
       </section>
 
       {/* Instant Standards & Skill Search */}
-      <section aria-label="Search standards and skills" className="mb-5 sm:mb-6">
+      <section aria-label="Search standards and skills" className="mb-5 @min-[640px]:mb-6">
         <CurriculumSearchBar onNavigate={onNavigate} />
       </section>
 
       {/* Multi-Unit Spiral Review Packet Builder */}
       <section
         aria-label="Multi-Unit Spiral Review Packet Builder"
-        className="studio-card mb-5 rounded-3xl p-4 sm:mb-6 sm:p-5"
+        className="studio-card mb-5 rounded-3xl p-4 @min-[640px]:mb-6 @min-[640px]:p-5"
       >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 @min-[1024px]:flex-row @min-[1024px]:items-center @min-[1024px]:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-900">
@@ -207,10 +207,10 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 Balanced Spiral Practice · Grades 3–5
               </span>
             </div>
-            <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] sm:text-xl">
+            <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] @min-[640px]:text-xl">
               Multi-Unit Spiral Review Packet Builder
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
+            <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)] @min-[640px]:text-sm">
               Combine 2 to 4 units into one printable student front sheet with a matching Teacher Answer Key back and instant QR sharing.
             </p>
           </div>
@@ -222,7 +222,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 playSound('click');
                 onNavigate('/review-packet');
               }}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:py-1.5"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
             >
               <Layers className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Open Review Packet Builder</span>
@@ -236,7 +236,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                   playSound('click');
                   onNavigate('/review-packet', { grade: String(g.grade) });
                 }}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition sm:min-h-[40px] sm:py-1.5 ${g.buttonCls}`}
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition @min-[640px]:min-h-[40px] @min-[640px]:py-1.5 ${g.buttonCls}`}
               >
                 {g.label} Review Packet
               </button>
@@ -248,9 +248,9 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
       {/* Bilingual Math Vocabulary Glossary */}
       <section
         aria-label="Bilingual Math Vocabulary Glossary"
-        className="studio-card mb-5 rounded-3xl p-4 sm:mb-6 sm:p-5"
+        className="studio-card mb-5 rounded-3xl p-4 @min-[640px]:mb-6 @min-[640px]:p-5"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-900">
@@ -261,10 +261,10 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 All 21 Units · Local Read Aloud
               </span>
             </div>
-            <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] sm:text-xl">
+            <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] @min-[640px]:text-xl">
               Math Vocabulary Glossary (EN ↔ ES)
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
+            <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)] @min-[640px]:text-sm">
               Search kid-friendly English and Spanish math terms, hear definitions read aloud locally, and open matching visual studios.
             </p>
           </div>
@@ -275,7 +275,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
               playSound('click');
               onOpenGlossary?.();
             }}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 sm:min-h-[40px] sm:py-1.5"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-teal-800 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
           >
             <BookOpenText className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Open Math Glossary</span>
@@ -285,7 +285,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
       </section>
 
       {/* Grade Selector Cards */}
-      <section aria-label="Choose a grade level" className="grid gap-4 md:grid-cols-3">
+      <section aria-label="Choose a grade level" className="grid gap-4 @min-[768px]:grid-cols-3">
         {GRADE_LIST.map((grade) => {
           const activeStudios = grade.units.flatMap((u) => u.studios);
           const previewStudios = activeStudios.slice(0, 3);
@@ -296,7 +296,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
               key={grade.grade}
               type="button"
               onClick={() => openGrade(grade.hubPath)}
-              className={`studio-card group flex h-full w-full flex-col justify-between rounded-3xl p-5 text-left transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:p-6 ${grade.ringCls}`}
+              className={`studio-card group flex h-full w-full flex-col justify-between rounded-3xl p-5 text-left transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 @min-[640px]:p-6 ${grade.ringCls}`}
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -313,10 +313,10 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                   </span>
                 </div>
 
-                <h2 className="mt-4 text-xl font-black tracking-tight text-[var(--ink)] sm:text-2xl">
+                <h2 className="mt-4 text-xl font-black tracking-tight text-[var(--ink)] @min-[640px]:text-2xl">
                   {grade.label} Math
                 </h2>
-                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] @min-[640px]:text-sm">
                   {grade.tagline}
                 </p>
 
@@ -355,7 +355,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
       </section>
 
       {/* Privacy Footer */}
-      <footer className="mt-8 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-white/75 px-4 py-3 text-center text-xs font-medium text-[var(--ink-soft)] sm:flex-row sm:text-left">
+      <footer className="mt-8 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-white/75 px-4 py-3 text-center text-xs font-medium text-[var(--ink-soft)] @min-[640px]:flex-row @min-[640px]:text-left">
         <span>
           <strong className="text-[var(--ink-muted)]">Safe for School:</strong> No accounts, no cookies, no
           analytics, no localStorage, and no external trackers. Sprint scores live only in this tab and reset
@@ -367,7 +367,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
             playSound('click');
             setApprovalOpen(true);
           }}
-          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100 sm:min-h-[38px]"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100 @min-[640px]:min-h-[38px]"
         >
           For Teachers &amp; School IT
         </button>

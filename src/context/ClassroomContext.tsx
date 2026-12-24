@@ -13,6 +13,7 @@ import {
   type ScratchPadPolicy,
   type ScratchPadState,
   type ScratchPoint,
+  type ScratchSize,
   type ScratchTool,
 } from '../utils/scratchPad.ts';
 
@@ -121,6 +122,7 @@ interface ClassroomContextValue {
   setScratchInk: (inkId: ScratchInkId) => void;
   setScratchDockMode: (mode: ScratchDockMode) => void;
   setScratchFloatOffset: (offset: ScratchOffset | null) => void;
+  setScratchFloatSize: (size: ScratchSize | null) => void;
 }
 
 const ClassroomContext = createContext<ClassroomContextValue | null>(null);
@@ -304,6 +306,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     dispatchScratchPad({ type: 'setFloatOffset', floatOffset });
   }, []);
 
+  const setScratchFloatSize = useCallback((floatSize: ScratchSize | null) => {
+    dispatchScratchPad({ type: 'setFloatSize', floatSize });
+  }, []);
+
   const registerKeypadHandler = useCallback((handler: KeypadHandler | null) => {
     keypadHandlerRef.current = handler;
   }, []);
@@ -355,6 +361,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         setScratchInk,
         setScratchDockMode,
         setScratchFloatOffset,
+        setScratchFloatSize,
       }}
     >
       {children}

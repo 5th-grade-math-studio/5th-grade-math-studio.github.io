@@ -117,7 +117,7 @@ export function AppHeader({
 
   return (
     <header ref={headerRef} className="sticky top-0 z-30 border-b border-[var(--border-warm)] bg-[#fffdf9]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5 xl:max-w-[78rem] 2xl:max-w-[84rem]">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           {showBack && onBack && (
             <button
@@ -144,7 +144,7 @@ export function AppHeader({
             className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left"
           >
             <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm sm:h-10 sm:w-10"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm xl:h-10 xl:w-10"
               aria-hidden="true"
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
@@ -213,7 +213,7 @@ export function AppHeader({
         {/* Desktop / Chromebook toolbar (md+) */}
         <nav
           aria-label="Classroom controls"
-          className="no-print hidden min-w-0 items-center gap-1.5 md:flex md:max-w-[62%] md:flex-wrap md:justify-end lg:max-w-[66%] lg:gap-1.5 xl:max-w-none"
+          className="no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap xl:gap-1.5"
         >
           <button
             type="button"
@@ -223,14 +223,16 @@ export function AppHeader({
             }}
             aria-pressed={classDisplay}
             aria-label={classDisplay ? 'Class Display Mode On — click to turn off' : 'Class Display Mode Off — click to enlarge for projector'}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
               classDisplay
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
             }`}
           >
             <Monitor className="h-3.5 w-3.5 shrink-0" />
-            <span>Class Display</span>
+            <span>
+              Class<span className="hidden xl:inline"> Display</span>
+            </span>
           </button>
 
           <button
@@ -238,7 +240,7 @@ export function AppHeader({
             onClick={toggleSound}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Muted — click to enable'}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
               soundEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-soft)] hover:border-slate-300 hover:bg-slate-50'
@@ -249,7 +251,13 @@ export function AppHeader({
             ) : (
               <VolumeX className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span>{soundEnabled ? 'Sound On' : 'Muted'}</span>
+            {soundEnabled ? (
+              <span>
+                Sound<span className="hidden xl:inline"> On</span>
+              </span>
+            ) : (
+              <span>Muted</span>
+            )}
           </button>
 
           <button
@@ -264,14 +272,16 @@ export function AppHeader({
                 ? 'Read Aloud On — click to turn off'
                 : 'Read Aloud Off — click to read prompts and feedback aloud'
             }
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
               readAloudEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
             }`}
           >
             <AudioLines className="h-3.5 w-3.5 shrink-0" />
-            <span>Read Aloud</span>
+            <span>
+              Read<span className="hidden xl:inline"> Aloud</span>
+            </span>
           </button>
 
           <button
@@ -282,7 +292,7 @@ export function AppHeader({
             }}
             aria-pressed={keypadOpen}
             aria-label="Toggle on-screen keypad"
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
               keypadOpen
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400 hover:bg-indigo-50/70'
@@ -307,7 +317,7 @@ export function AppHeader({
                     ? 'Scratch Pad Open — click to hide'
                     : 'Scratch Pad Closed — click to open'
               }
-              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
                 scratchPadOpen
                   ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
                   : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
@@ -329,7 +339,7 @@ export function AppHeader({
                 onOpenGlossary();
               }}
               aria-label="Open bilingual math vocabulary glossary"
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-2 py-1.5 text-[11px] font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900 lg:px-2.5 lg:text-xs xl:px-3"
+              className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-warm)] bg-white px-2 py-1 text-[11px] font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900 xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs"
             >
               <BookOpenText className="h-3.5 w-3.5 shrink-0" />
               <span>Glossary</span>
@@ -340,7 +350,7 @@ export function AppHeader({
             type="button"
             onClick={() => void handleCopyLink()}
             aria-label="Copy stateless link to this lesson"
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs ${
               copied
                 ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -354,7 +364,9 @@ export function AppHeader({
             ) : (
               <>
                 <Link2 className="h-3.5 w-3.5 shrink-0" />
-                <span>Copy Link</span>
+                <span>
+                  Copy<span className="hidden xl:inline"> Link</span>
+                </span>
               </>
             )}
           </button>
@@ -366,10 +378,12 @@ export function AppHeader({
               setQrOpen(true);
             }}
             aria-label="Show QR code for this lesson"
-            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-2 py-1.5 text-[11px] font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900 lg:px-2.5 lg:text-xs xl:px-3"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-warm)] bg-white px-2 py-1 text-[11px] font-bold text-[var(--ink-muted)] transition hover:border-teal-600/40 hover:bg-teal-50/70 hover:text-teal-900 xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs"
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" />
-            <span>QR Code</span>
+            <span>
+              QR<span className="hidden xl:inline"> Code</span>
+            </span>
           </button>
         </nav>
       </div>

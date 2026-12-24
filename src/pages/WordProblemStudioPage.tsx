@@ -585,10 +585,10 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   };
 
   return (
-    <main className="mx-auto max-w-5xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6 xl:max-w-[78rem] 2xl:max-w-[84rem]">
       <section className="studio-card space-y-4 rounded-3xl p-4 sm:p-6">
         {/* Header & Print / PDF Actions */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-start @min-[640px]:justify-between">
           <div>
             <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-900">
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -693,8 +693,8 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-teal-50'
                   }`}
                 >
-                  <span className="sm:hidden">{item.shortLabel}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
+                  <span className="@min-[640px]:hidden">{item.shortLabel}</span>
+                  <span className="hidden @min-[640px]:inline">{item.label}</span>
                 </button>
               ))}
             </div>
@@ -742,7 +742,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
           </div>
 
           {/* Theme + Reading Level */}
-          <div className="grid gap-3 border-t border-[var(--border-warm)] pt-3 md:grid-cols-2">
+          <div className="grid gap-3 border-t border-[var(--border-warm)] pt-3 @min-[768px]:grid-cols-2">
             <div>
               <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                 Theme
@@ -795,7 +795,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
               </div>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="@min-[768px]:col-span-2">
               <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                 Story Language
               </div>
@@ -931,7 +931,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         )}
 
         {/* Problem Cards */}
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 @min-[1280px]:grid-cols-2">
           {resolvedProblems.map((item, idx) => {
             const previewVisual = deriveTopicPrintVisual(
               topic,
@@ -941,7 +941,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
             return (
               <article
                 key={item.question.id}
-                className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 shadow-2xs"
+                className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 shadow-2xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink-soft)]">
