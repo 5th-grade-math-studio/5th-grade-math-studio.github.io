@@ -11,6 +11,7 @@ import {
   buildPreviewHtml,
   buildSchoolFlyerHtml,
   buildSchoolGiftEmail,
+  buildSku4CoverHtml,
   buildStoreListingFiles,
   buildTptAvatarHtml,
   buildTptBannerHtml,
@@ -56,6 +57,7 @@ describe('store-kit printable product pipeline', () => {
     'decimals-volume',
     'sku2-box-division-pack',
     'sku3-g3-fractions-line',
+    'sku4-g4-multiply-fractions',
   ];
   const pinHtmls = pinVariants.map((variant) => ({ variant, html: buildPinterestPinHtml(variant) }));
   const pinterestQueue = buildPinterestSundayQueue();
@@ -118,6 +120,7 @@ describe('store-kit printable product pipeline', () => {
       { name: 'preview', content: previewHtml },
       { name: 'tpt-banner', content: buildTptBannerHtml() },
       { name: 'tpt-avatar', content: buildTptAvatarHtml() },
+      { name: 'cover-sku4', content: buildSku4CoverHtml() },
       ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
       ...pinHtmls.map((p) => ({ name: `pin-${p.variant}`, content: p.html })),
     ];
@@ -163,21 +166,31 @@ describe('store-kit printable product pipeline', () => {
     expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/ljadkb');
     expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/lguitk');
     expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/ucyraa');
+    expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/kondit');
     expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/mazlw');
     expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/lguitk');
     expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/ucyraa');
+    expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/kondit');
     expect(listings['tpt_free_sampler.md']).toContain('18950095');
     expect(listings['tpt_free_sampler.md']).toContain('18952567');
     expect(listings['tpt_free_sampler.md']).toContain('18950738');
+    expect(listings['tpt_free_sampler.md']).toContain('18953410');
     expect(listings['tpt_paid_bundle.md']).toContain('18950071');
     expect(listings['tpt_paid_bundle.md']).toContain('18952567');
     expect(listings['tpt_paid_bundle.md']).toContain('18950738');
+    expect(listings['tpt_paid_bundle.md']).toContain('18953410');
+
+    const sku4Cover = buildSku4CoverHtml();
+    expect(sku4Cover).toContain('3 × 2/5 = 6/5 = 1 1/5');
+    expect(sku4Cover).not.toContain('EQUIVALENT FRACTION BARS');
+    expect(sku4Cover).not.toContain('1/2 = 2/4 = 4/8');
 
     const expectedPins = [
       'pin_01_box_division_1000x1500.png',
       'pin_02_five_roles_1000x1500.png',
       'pin_07_sku2_box_division_pack_1000x1500.png',
       'pin_08_sku3_g3_fractions_line_1000x1500.png',
+      'pin_09_sku4_g4_multiply_fractions_1000x1500.png',
       'pin_03_area_model_1000x1500.png',
       'pin_04_bilingual_glossary_1000x1500.png',
       'pin_05_unlike_fractions_1000x1500.png',
@@ -195,6 +208,7 @@ describe('store-kit printable product pipeline', () => {
     expect(pinState.pins.filter((p) => p.status === 'queued').map((p) => p.id)).toEqual([
       'pin_07',
       'pin_08',
+      'pin_09',
       'pin_03',
       'pin_04',
       'pin_05',
@@ -247,6 +261,7 @@ describe('store-kit printable product pipeline', () => {
       { name: 'preview', content: previewHtml },
       { name: 'tpt-banner', content: buildTptBannerHtml() },
       { name: 'tpt-avatar', content: buildTptAvatarHtml() },
+      { name: 'cover-sku4', content: buildSku4CoverHtml() },
       ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
       ...pinHtmls.map((p) => ({ name: `pin-${p.variant}`, content: p.html })),
       ...Object.entries(listings).map(([name, content]) => ({ name, content })),

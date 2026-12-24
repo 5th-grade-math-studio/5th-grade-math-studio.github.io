@@ -933,7 +933,8 @@ export type PinterestPinVariant =
   | 'unlike-fractions'
   | 'decimals-volume'
   | 'sku2-box-division-pack'
-  | 'sku3-g3-fractions-line';
+  | 'sku3-g3-fractions-line'
+  | 'sku4-g4-multiply-fractions';
 
 export interface PinterestPinQueueEntry {
   id: string;
@@ -1561,6 +1562,51 @@ export function buildPinterestPinHtml(variant: PinterestPinVariant): string {
         <div class="pin-stat"><strong>$3.50</strong><span>Grab Now</span></div>
       </div>
     </div>`;
+  } else if (variant === 'sku4-g4-multiply-fractions') {
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag" style="background:#4f46e5;color:#ffffff;">$3.50 TASK CARDS</div>
+        </div>
+        <h1 class="pin-title">4th Grade <span>Multiply Fractions</span> × Whole Numbers</h1>
+        <p class="pin-subtitle">16 print-and-go <strong>task cards + recording sheet &amp; key</strong> using repeated fraction groups!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-4">Grade 4</span>
+          <span class="gp gp-es">CCSS 4.NF.B.4</span>
+          <span class="gp gp-es">Math Centers</span>
+        </div>
+      </div>
+
+      <div class="pin-card">
+        <div style="font-size:20px;font-weight:900;color:#4f46e5;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">Repeated Groups Model · 3 × 2/5 = 6/5 = 1 1/5</div>
+        ${buildSku4MultiplyFractionsSvg()}
+        <div class="pin-steps">
+          <div class="pin-step"><span class="pin-step-num" style="background:#4f46e5;">1</span><div><strong>Repeated addition bars:</strong> See <strong>3 × 2/5</strong> as <strong>2/5 + 2/5 + 2/5</strong> equal jumps.</div></div>
+          <div class="pin-step"><span class="pin-step-num" style="background:#4f46e5;">2</span><div><strong>Unit-fraction links:</strong> Count <strong>6 copies of 1/5</strong> to build <strong>6/5</strong> and regroup to <strong>1 1/5</strong>.</div></div>
+          <div class="pin-step"><span class="pin-step-num" style="background:#4f46e5;">3</span><div><strong>16 Cards + Answer Key:</strong> Ready for math centers, Scoot, small groups &amp; test prep!</div></div>
+        </div>
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <span style="font-size:17px;font-weight:900;color:#4f46e5;text-transform:uppercase;letter-spacing:0.06em;">Pairs With Free Live Studio</span>
+          <strong style="font-size:27px;color:#0f172a;line-height:1.15;">Model whole × fraction bars live — zero logins!</strong>
+          <span style="font-size:19px;color:#475569;font-weight:700;">elementarymath.org · 100% Print-Ready PDF</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/g4/unit-3/fraction-operations?mode=demo'), 126)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>16</strong><span>Task Cards</span></div>
+        <div class="pin-stat"><strong>4.NF.B.4</strong><span>CCSS Aligned</span></div>
+        <div class="pin-stat"><strong>Key</strong><span>Included</span></div>
+        <div class="pin-stat"><strong>$3.50</strong><span>Grab Now</span></div>
+      </div>
+    </div>`;
   } else {
     const sampleTerms = MATH_GLOSSARY_ENTRIES.slice(0, 5);
     const accentClasses = ['', 'v-amber', 'v-emerald', 'v-rose', 'v-indigo'];
@@ -1615,6 +1661,248 @@ export function buildPinterestPinHtml(variant: PinterestPinVariant): string {
   <style>${PIN_BASE_CSS}</style>
 </head>
 <body>${body}</body>
+</html>`;
+}
+
+function buildSku4MultiplyFractionsSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 226">
+      <rect x="0" y="0" width="680" height="226" rx="14" fill="#FAF7F2" stroke="#DFD7CB" stroke-width="2"/>
+      <text x="340" y="29" text-anchor="middle" font-size="13.5" font-weight="900" fill="#4F46E5">REPEATED FRACTION GROUPS · 3 × 2/5 = 6/5 = 1 1/5</text>
+      <!-- Group 1 -->
+      <rect x="36" y="48" width="128" height="46" rx="8" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2.5"/>
+      <line x1="100" y1="48" x2="100" y2="94" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="68" y="76" text-anchor="middle" font-size="15" font-weight="900" fill="#92400E">1/5</text>
+      <text x="132" y="76" text-anchor="middle" font-size="15" font-weight="900" fill="#92400E">1/5</text>
+      <text x="100" y="112" text-anchor="middle" font-size="12.5" font-weight="900" fill="#92400E">Group 1 · 2/5</text>
+      <text x="179" y="78" text-anchor="middle" font-size="24" font-weight="900" fill="#0F172A">+</text>
+      <!-- Group 2 -->
+      <rect x="194" y="48" width="128" height="46" rx="8" fill="#E0E7FF" stroke="#6366F1" stroke-width="2.5"/>
+      <line x1="258" y1="48" x2="258" y2="94" stroke="#6366F1" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="226" y="76" text-anchor="middle" font-size="15" font-weight="900" fill="#3730A3">1/5</text>
+      <text x="290" y="76" text-anchor="middle" font-size="15" font-weight="900" fill="#3730A3">1/5</text>
+      <text x="258" y="112" text-anchor="middle" font-size="12.5" font-weight="900" fill="#3730A3">Group 2 · 2/5</text>
+      <text x="337" y="78" text-anchor="middle" font-size="24" font-weight="900" fill="#0F172A">+</text>
+      <!-- Group 3 -->
+      <rect x="352" y="48" width="128" height="46" rx="8" fill="#D1FAE5" stroke="#10B981" stroke-width="2.5"/>
+      <line x1="416" y1="48" x2="416" y2="94" stroke="#10B981" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="384" y="76" text-anchor="middle" font-size="15" font-weight="900" fill="#065F46">1/5</text>
+      <text x="448" y="76" text-anchor="middle" font-size="15" font-weight="900" fill="#065F46">1/5</text>
+      <text x="416" y="112" text-anchor="middle" font-size="12.5" font-weight="900" fill="#065F46">Group 3 · 2/5</text>
+      <!-- Equals card -->
+      <text x="498" y="78" text-anchor="middle" font-size="24" font-weight="900" fill="#0F172A">=</text>
+      <rect x="518" y="42" width="128" height="68" rx="12" fill="#D1FAE5" stroke="#10B981" stroke-width="2.5"/>
+      <text x="582" y="73" text-anchor="middle" font-size="24" font-weight="900" fill="#065F46">6/5</text>
+      <text x="582" y="98" text-anchor="middle" font-size="16" font-weight="900" fill="#3730A3">= 1 1/5</text>
+      <!-- Regrouped 2-whole bar below -->
+      <text x="36" y="144" font-size="12" font-weight="900" fill="#475569">REGROUPED INTO WHOLES (6 copies of 1/5):</text>
+      <rect x="36" y="152" width="290" height="36" rx="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
+      <rect x="36" y="152" width="116" height="36" rx="5" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5"/>
+      <rect x="152" y="152" width="116" height="36" rx="0" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.5"/>
+      <rect x="268" y="152" width="58" height="36" rx="0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <line x1="94" y1="152" x2="94" y2="188" stroke="#92400E" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <line x1="210" y1="152" x2="210" y2="188" stroke="#3730A3" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <text x="181" y="209" text-anchor="middle" font-size="12" font-weight="900" fill="#0F172A">1 whole (5/5)</text>
+      <!-- Second whole bar (only 1/5 filled) -->
+      <rect x="356" y="152" width="290" height="36" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+      <rect x="356" y="152" width="58" height="36" rx="5" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <line x1="414" y1="152" x2="414" y2="188" stroke="#CBD5E1" stroke-width="1.5"/>
+      <line x1="472" y1="152" x2="472" y2="188" stroke="#CBD5E1" stroke-width="1.5"/>
+      <line x1="530" y1="152" x2="530" y2="188" stroke="#CBD5E1" stroke-width="1.5"/>
+      <line x1="588" y1="152" x2="588" y2="188" stroke="#CBD5E1" stroke-width="1.5"/>
+      <text x="385" y="175" text-anchor="middle" font-size="13" font-weight="900" fill="#065F46">1/5</text>
+      <text x="501" y="209" text-anchor="middle" font-size="12" font-weight="800" fill="#065F46">+ 1/5 more = 1 1/5</text>
+    </svg>`;
+}
+
+export function buildSku4CoverHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elementary Math SKU 4 Cover - Multiply Fractions by Whole Numbers</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      width: 1000px;
+      height: 1000px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      background-color: #faf7f2;
+      background-image: radial-gradient(#dfd7cb 2px, transparent 2px);
+      background-size: 24px 24px;
+      color: #0f172a;
+    }
+    .outer {
+      width: 1000px;
+      height: 1000px;
+      padding: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      border: 3px solid #dfd7cb;
+      border-radius: 30px;
+      overflow: hidden;
+      padding: 44px 48px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 22px 44px rgba(15, 23, 42, 0.12);
+    }
+    .top-bar-stripe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 14px;
+      background: linear-gradient(90deg, #0f766e 0%, #4f46e5 100%);
+    }
+    .pills {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pill-g4 {
+      background: #eef2ff;
+      color: #3730a3;
+      border: 2.5px solid #6366f1;
+      border-radius: 999px;
+      padding: 8px 22px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+    }
+    .pill-meta {
+      background: #ccfbf1;
+      color: #0f766e;
+      border: 2px solid #99f6e4;
+      border-radius: 999px;
+      padding: 8px 22px;
+      font-size: 19px;
+      font-weight: 900;
+    }
+    h1 {
+      margin: 18px 0 6px;
+      font-size: 62px;
+      font-weight: 900;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      text-align: center;
+      color: #0f172a;
+    }
+    h1 span { color: #0f766e; }
+    .sub {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+      color: #334155;
+      text-align: center;
+    }
+    .diagram-wrap {
+      margin: 14px 0;
+    }
+    .diagram-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .features {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .feat {
+      background: #faf7f2;
+      border: 2px solid #dfd7cb;
+      border-radius: 16px;
+      padding: 13px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 21px;
+      font-weight: 800;
+      color: #1e293b;
+    }
+    .check {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: #0f766e;
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .check-indigo { background: #4f46e5; }
+    .footer {
+      border-top: 2px solid #e5ded2;
+      padding-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 21px;
+      font-weight: 900;
+      color: #0f766e;
+    }
+    .logo-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: #0f766e;
+    }
+    .logo-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #0f766e;
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="outer">
+    <div class="card">
+      <div class="top-bar-stripe"></div>
+      <div>
+        <div class="pills">
+          <span class="pill-g4">GRADE 4 · CCSS 4.NF.B.4</span>
+          <span class="pill-meta">16 Items · Printable PDF</span>
+        </div>
+        <h1>Multiply Fractions by <span>Whole Numbers</span></h1>
+        <p class="sub">16 Printable Task Cards · Classroom-Ready PDF</p>
+      </div>
+      <div class="diagram-wrap">
+        ${buildSku4MultiplyFractionsSvg()}
+      </div>
+      <div class="features">
+        <div class="feat"><span class="check">✓</span>16 Ready-to-Print Items</div>
+        <div class="feat"><span class="check check-indigo">✓</span>Student Recording Sheet</div>
+        <div class="feat"><span class="check">✓</span>Complete Answer Key</div>
+        <div class="feat"><span class="check check-indigo">✓</span>B&amp;W Print-Friendly</div>
+      </div>
+      <div class="footer">
+        <span class="logo-mark"><span class="logo-box">E</span>Elementary Math Studio</span>
+        <span style="color:#475569;font-size:19px;">elementarymath.org</span>
+      </div>
+    </div>
+  </div>
+</body>
 </html>`;
 }
 
@@ -1687,9 +1975,25 @@ export function buildInitialPinterestState(): PinterestAutomationState {
         pinUrl: null,
       },
       {
+        id: 'pin_09',
+        filename: 'pin_09_sku4_g4_multiply_fractions_1000x1500.png',
+        week: 4,
+        store: 'tpt',
+        title: '4th Grade Multiply Fractions by Whole Numbers Task Cards (4.NF.B.4)',
+        description:
+          'Help Grade 4 students see multiplying fractions by whole numbers as repeated equal groups (3 × 2/5 = 6/5 = 1 1/5)! Includes 16 print-and-go Task Cards, a Student Recording Sheet, full Answer Key, and a matching free zero-login live visual studio at elementarymath.org. #4thGradeMath #MultiplyingFractions #TaskCards #MathCenters #CCSS4NFB4 #ElementaryMath',
+        altText:
+          'Vertical Warm Classroom Notebook promotional pin for 16 Grade 4 Multiply Fractions by Whole Numbers task cards showing repeated 2/5 groups summing to 6/5 equals 1 and 1/5 with regrouped whole bars and a QR code.',
+        destinationUrl:
+          'https://www.teacherspayteachers.com/Product/4th-Grade-Multiply-Fractions-by-Whole-Numbers-Task-Cards-16-Cards-4NFB4-18953410',
+        status: 'queued',
+        publishedAt: null,
+        pinUrl: null,
+      },
+      {
         id: 'pin_03',
         filename: 'pin_03_area_model_1000x1500.png',
-        week: 4,
+        week: 5,
         store: 'tpt',
         title: 'Area Model to Standard Algorithm Anchor Chart + Bilingual Bundle',
         description:
@@ -1705,7 +2009,7 @@ export function buildInitialPinterestState(): PinterestAutomationState {
       {
         id: 'pin_04',
         filename: 'pin_04_bilingual_glossary_1000x1500.png',
-        week: 5,
+        week: 6,
         store: 'gumroad',
         title: '70-Term Bilingual Math Glossary (EN/ES) with QR Demos | Grades 3–5',
         description:
@@ -1720,7 +2024,7 @@ export function buildInitialPinterestState(): PinterestAutomationState {
       {
         id: 'pin_05',
         filename: 'pin_05_unlike_fractions_1000x1500.png',
-        week: 6,
+        week: 7,
         store: 'tpt',
         title: 'Equivalent & Unlike Fractions Strip Model Chart (EN/ES) | Free Sampler',
         description:
@@ -1736,7 +2040,7 @@ export function buildInitialPinterestState(): PinterestAutomationState {
       {
         id: 'pin_06',
         filename: 'pin_06_decimals_volume_1000x1500.png',
-        week: 7,
+        week: 8,
         store: 'gumroad',
         title: 'Decimal Place Value (×10 / ÷10) & Volume Anchor Chart | Grades 3–5',
         description:
@@ -1768,7 +2072,7 @@ export function buildPinterestSundayQueue(): string {
     })
     .join('\n\n');
 
-  return `# Elementary Math Studio — 8-Pin Sunday Night Pinterest Queue
+  return `# Elementary Math Studio — 9-Pin Sunday Night Pinterest Queue
 
 Post 1 vertical **1000×1500 px (2:3)** Pin every Sunday evening (7:00 PM America/New_York) when Grades 3–5 teachers plan their week. Keep every Pin pointing to **the board \`${state.boardName}\`**.
 
@@ -1776,7 +2080,7 @@ Post 1 vertical **1000×1500 px (2:3)** Pin every Sunday evening (7:00 PM Americ
 
 ${sections}
 
-## Week 8+ — Evergreen Rotation Rule
+## Week 9+ — Evergreen Rotation Rule
 Once all queued Pins are published, the automation rotates back to the Pin with the oldest \`publishedAt\` date that is at least **${state.evergreenRotationDays} days old**, refreshing the SEO title and description variation while keeping the exact live destination URL (or picks up any newly added SKU #2/#3 Pins first).
 `;
 }
@@ -1808,6 +2112,7 @@ Every QR code opens directly on **elementarymath.org** — 100% free, ad-free, n
 
 More Bilingual Math Packs from Elementary Math Studio:
 - 5th Grade Box Division & Fractional Remainders (EN/ES, \$5): https://elementarymathstudio.gumroad.com/l/lguitk
+- 4th Grade Multiply Fractions by Whole Numbers Task Cards — 16 Cards (\$3.50): https://elementarymathstudio.gumroad.com/l/kondit
 - 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://elementarymathstudio.gumroad.com/l/ucyraa
 - Complete 28-Page Grades 3–5 Bilingual Companion Bundle (\$19): https://elementarymathstudio.gumroad.com/l/ljadkb
 
@@ -1854,6 +2159,7 @@ All linked studios at **elementarymath.org** are 100% free, ad-free, cookie-free
 More Bilingual Math Packs from Elementary Math Studio:
 - FREE 4-Page Bilingual Math Sampler (\$0): https://elementarymathstudio.gumroad.com/l/mazlw
 - 5th Grade Box Division & Fractional Remainders (EN/ES, \$5): https://elementarymathstudio.gumroad.com/l/lguitk
+- 4th Grade Multiply Fractions by Whole Numbers Task Cards — 16 Cards (\$3.50): https://elementarymathstudio.gumroad.com/l/kondit
 - 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://elementarymathstudio.gumroad.com/l/ucyraa
 
 Questions? Email hello@elementarymath.org (school/district inquiries: schools@elementarymath.org).
@@ -1893,6 +2199,7 @@ Every linked interactive visual is **100% free, ad-free, login-free, and zero-da
 
 More Bilingual Math Packs from Elementary Math Studio:
 - 5th Grade Box Division & Fractional Remainders (EN/ES, \$5.00): https://www.teacherspayteachers.com/Product/5th-Grade-Box-Division-Fractional-Remainders-Bilingual-ENES-5NBTB6-18952567
+- 4th Grade Multiply Fractions by Whole Numbers Task Cards — 16 Cards (\$3.50): https://www.teacherspayteachers.com/Product/4th-Grade-Multiply-Fractions-by-Whole-Numbers-Task-Cards-16-Cards-4NFB4-18953410
 - 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://www.teacherspayteachers.com/Product/3rd-Grade-Fractions-on-a-Number-Line-Task-Cards-16-Cards-Key-3NFA2-18950738
 - Complete 28-Page Grades 3-5 Bilingual Companion Bundle (\$19.00): https://www.teacherspayteachers.com/Product/Grades-3-5-Bilingual-Math-Anchor-Charts-ENES-Glossary-QR-Companion-18950095
 
@@ -1933,6 +2240,7 @@ Save hours of prep while giving English learners, classroom students, and famili
 More Bilingual Math Packs from Elementary Math Studio:
 - FREE 4-Page Bilingual Math Sampler (\$0.00): https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071
 - 5th Grade Box Division & Fractional Remainders (EN/ES, \$5.00): https://www.teacherspayteachers.com/Product/5th-Grade-Box-Division-Fractional-Remainders-Bilingual-ENES-5NBTB6-18952567
+- 4th Grade Multiply Fractions by Whole Numbers Task Cards — 16 Cards (\$3.50): https://www.teacherspayteachers.com/Product/4th-Grade-Multiply-Fractions-by-Whole-Numbers-Task-Cards-16-Cards-4NFB4-18953410
 - 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://www.teacherspayteachers.com/Product/3rd-Grade-Fractions-on-a-Number-Line-Task-Cards-16-Cards-Key-3NFA2-18950738
 
 ### Important Notes
@@ -2547,6 +2855,8 @@ export function runBuild(): void {
     { name: 'pin_06_decimals_volume_1000x1500.png', html: buildPinterestPinHtml('decimals-volume'), width: 1000, height: 1500 },
     { name: 'pin_07_sku2_box_division_pack_1000x1500.png', html: buildPinterestPinHtml('sku2-box-division-pack'), width: 1000, height: 1500 },
     { name: 'pin_08_sku3_g3_fractions_line_1000x1500.png', html: buildPinterestPinHtml('sku3-g3-fractions-line'), width: 1000, height: 1500 },
+    { name: 'pin_09_sku4_g4_multiply_fractions_1000x1500.png', html: buildPinterestPinHtml('sku4-g4-multiply-fractions'), width: 1000, height: 1500 },
+    { name: 'cover_sku4_g4_multiply_fractions_1000x1000.png', html: buildSku4CoverHtml(), width: 1000, height: 1000 },
   ];
 
   for (const job of imageJobs) {
