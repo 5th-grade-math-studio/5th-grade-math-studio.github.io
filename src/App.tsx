@@ -8,9 +8,13 @@ import { getRouteMeta, type GradeId } from './data/curriculum.ts';
 import { useHashRoute } from './hooks/useHashRoute.ts';
 import { LaunchPage } from './pages/LaunchPage.tsx';
 import { retryableLazy } from './utils/retryableLazy.ts';
+import { resolveEffectiveDockMode } from './utils/scratchPad.ts';
 
 const OnScreenKeypad = retryableLazy(() =>
   import('./components/OnScreenKeypad.tsx').then((m) => ({ default: m.OnScreenKeypad }))
+);
+const ScratchPadOverlay = retryableLazy(() =>
+  import('./components/ScratchPadOverlay.tsx').then((m) => ({ default: m.ScratchPadOverlay }))
 );
 
 const GradeHubPage = retryableLazy(() =>
@@ -157,9 +161,19 @@ function StudioLoadingCard() {
 
 function MathStudioShell() {
   const { path, params, navigate, updateParams, getShareUrl } = useHashRoute();
-  const { keypadOpen } = useClassroom();
+  const { keypadOpen, scratchPadOpen, scratchPadState } = useClassroom();
   const [bookmarkToastGrade, setBookmarkToastGrade] = useState<GradeId | null>(null);
   const [boundaryResetSeq, setBoundaryResetSeq] = useState(0);
+  const [isMdUp, setIsMdUp] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsMdUp(window.innerWidth >= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const navigateAndReset = (nextPath: string, nextParams?: Record<string, string>) => {
     setBoundaryResetSeq((seq) => seq + 1);
@@ -196,8 +210,25 @@ function MathStudioShell() {
     backLabel = `Back to Grade ${params.grade} Hub`;
   }
 
+  const effectiveScratchDock = scratchPadOpen
+    ? resolveEffectiveDockMode(scratchPadState.dockMode, isMdUp)
+    : null;
+
+  const shellPaddingClass =
+    effectiveScratchDock === 'bottom'
+      ? keypadOpen
+        ? 'app-shell-dock-bottom-keypad'
+        : 'app-shell-dock-bottom'
+      : effectiveScratchDock === 'right'
+        ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} app-shell-dock-right`
+        : effectiveScratchDock === 'left'
+          ? `${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'} app-shell-dock-left`
+          : keypadOpen
+            ? 'pb-[280px] sm:pb-14'
+            : 'pb-10 sm:pb-14';
+
   return (
-    <div id="app-shell" className={`relative isolate min-h-screen ${keypadOpen ? 'pb-[280px] sm:pb-14' : 'pb-10 sm:pb-14'}`}>
+    <div id="app-shell" className="relative isolate min-h-screen">
       <AppHeader
         title={meta.title}
         subtitle={meta.subtitle}
@@ -211,6 +242,7 @@ function MathStudioShell() {
       <NotebookScribblesLayer grade={meta.grade} />
 
       <div className="relative z-10">
+        <div className={shellPaddingClass}>
         <StudioErrorBoundary resetKey={boundaryResetKey} onGoHome={() => navigateAndReset('/')}>
           <Suspense fallback={<StudioLoadingCard />}>
         {path === '/grade-3' ? (
@@ -282,6 +314,7 @@ function MathStudioShell() {
         )}
           </Suspense>
         </StudioErrorBoundary>
+        </div>
       </div>
 
       {bookmarkToastGrade !== null && path === `/grade-${bookmarkToastGrade}` && (
@@ -296,6 +329,14 @@ function MathStudioShell() {
         <StudioErrorBoundary resetKey={boundaryResetKey} silent>
           <Suspense fallback={null}>
             <OnScreenKeypad />
+          </Suspense>
+        </StudioErrorBoundary>
+      )}
+
+      {scratchPadOpen && (
+        <StudioErrorBoundary resetKey={boundaryResetKey} silent>
+          <Suspense fallback={null}>
+            <ScratchPadOverlay />
           </Suspense>
         </StudioErrorBoundary>
       )}

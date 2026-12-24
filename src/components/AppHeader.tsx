@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   AudioLines,
@@ -6,6 +6,7 @@ import {
   Keyboard,
   Link2,
   Monitor,
+  PenLine,
   ShieldCheck,
   SlidersHorizontal,
   Volume2,
@@ -42,11 +43,36 @@ export function AppHeader({
     toggleReadAloud,
     keypadOpen,
     toggleKeypad,
+    scratchPadOpen,
+    toggleScratchPad,
     playSound,
   } = useClassroom();
+  const headerRef = useRef<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
-  const hasActiveMobileTool = classDisplay || readAloudEnabled || keypadOpen;
+  const hasActiveMobileTool = classDisplay || readAloudEnabled || keypadOpen || scratchPadOpen;
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const updateHeaderBottom = () => {
+      const headerEl = headerRef.current;
+      if (!headerEl) return;
+      const rect = headerEl.getBoundingClientRect();
+      document.documentElement.style.setProperty('--app-header-bottom', `${Math.ceil(rect.bottom)}px`);
+    };
+    updateHeaderBottom();
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && headerRef.current) {
+      observer = new ResizeObserver(updateHeaderBottom);
+      observer.observe(headerRef.current);
+    }
+    window.addEventListener('resize', updateHeaderBottom);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateHeaderBottom);
+    };
+  }, [classDisplay, mobileToolsOpen, showBack]);
 
   useEffect(() => {
     if (!mobileToolsOpen) return;
@@ -78,7 +104,7 @@ export function AppHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border-warm)] bg-[#fffdf9]/95 backdrop-blur-sm">
+    <header ref={headerRef} className="sticky top-0 z-30 border-b border-[var(--border-warm)] bg-[#fffdf9]/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           {showBack && onBack && (
@@ -173,7 +199,10 @@ export function AppHeader({
         </div>
 
         {/* Desktop / Chromebook toolbar (md+) */}
-        <nav aria-label="Classroom controls" className="no-print hidden shrink-0 items-center gap-1.5 md:flex lg:gap-2">
+        <nav
+          aria-label="Classroom controls"
+          className="no-print hidden min-w-0 items-center gap-1.5 md:flex md:max-w-[62%] md:flex-wrap md:justify-end lg:max-w-[66%] lg:gap-1.5 xl:max-w-none"
+        >
           <button
             type="button"
             onClick={() => {
@@ -182,7 +211,7 @@ export function AppHeader({
             }}
             aria-pressed={classDisplay}
             aria-label={classDisplay ? 'Class Display Mode On — click to turn off' : 'Class Display Mode Off — click to enlarge for projector'}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition lg:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
               classDisplay
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -197,7 +226,7 @@ export function AppHeader({
             onClick={toggleSound}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Muted — click to enable'}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition lg:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
               soundEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-soft)] hover:border-slate-300 hover:bg-slate-50'
@@ -223,7 +252,7 @@ export function AppHeader({
                 ? 'Read Aloud On — click to turn off'
                 : 'Read Aloud Off — click to read prompts and feedback aloud'
             }
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition lg:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
               readAloudEnabled
                 ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -241,7 +270,7 @@ export function AppHeader({
             }}
             aria-pressed={keypadOpen}
             aria-label="Toggle on-screen keypad"
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition lg:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
               keypadOpen
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400 hover:bg-indigo-50/70'
@@ -253,9 +282,31 @@ export function AppHeader({
 
           <button
             type="button"
+            onClick={() => {
+              playSound('click');
+              toggleScratchPad();
+            }}
+            aria-pressed={scratchPadOpen}
+            aria-label={
+              scratchPadOpen
+                ? 'Scratch Pad Open — click to hide'
+                : 'Scratch Pad Closed — click to open'
+            }
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
+              scratchPadOpen
+                ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
+                : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
+            }`}
+          >
+            <PenLine className="h-3.5 w-3.5 shrink-0" />
+            <span>Scratch Pad</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => void handleCopyLink()}
             aria-label="Copy stateless link to this lesson"
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition lg:px-3 ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition lg:px-2.5 lg:text-xs xl:px-3 ${
               copied
                 ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
                 : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-teal-600/40 hover:bg-teal-50/70'
@@ -346,6 +397,29 @@ export function AppHeader({
           >
             <Keyboard className="h-4 w-4 shrink-0" />
             <span>Keypad</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSound('click');
+              toggleScratchPad();
+              setMobileToolsOpen(false);
+            }}
+            aria-pressed={scratchPadOpen}
+            aria-label={
+              scratchPadOpen
+                ? 'Scratch Pad Open — click to hide'
+                : 'Scratch Pad Closed — click to open'
+            }
+            className={`col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+              scratchPadOpen
+                ? 'border-amber-700 bg-amber-700 text-white shadow-sm'
+                : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-amber-700/40 hover:bg-amber-50/70'
+            }`}
+          >
+            <PenLine className="h-4 w-4 shrink-0" />
+            <span>Scratch Pad</span>
           </button>
         </nav>
       )}

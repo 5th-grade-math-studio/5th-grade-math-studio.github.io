@@ -1,6 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { playSynthesizedSound, type SoundKind } from '../utils/sound.ts';
 import { speakText, stopSpeaking } from '../utils/speech.ts';
+import {
+  createInitialScratchPadState,
+  scratchPadReducer,
+  type ScratchDockMode,
+  type ScratchInkId,
+  type ScratchOffset,
+  type ScratchPadState,
+  type ScratchPoint,
+  type ScratchTool,
+} from '../utils/scratchPad.ts';
 
 export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | 'BACKSPACE' | 'CLEAR' | 'ENTER';
 
@@ -93,6 +103,18 @@ interface ClassroomContextValue {
   closeKeypad: () => void;
   registerKeypadHandler: (handler: KeypadHandler | null) => void;
   dispatchKeypadKey: (key: KeypadKey) => void;
+  scratchPadOpen: boolean;
+  toggleScratchPad: () => void;
+  closeScratchPad: () => void;
+  scratchPadState: ScratchPadState;
+  commitScratchStroke: (tool: ScratchTool, inkId: ScratchInkId, points: ScratchPoint[]) => void;
+  undoScratchStroke: () => void;
+  redoScratchStroke: () => void;
+  clearScratchPad: () => void;
+  setScratchTool: (tool: ScratchTool) => void;
+  setScratchInk: (inkId: ScratchInkId) => void;
+  setScratchDockMode: (mode: ScratchDockMode) => void;
+  setScratchFloatOffset: (offset: ScratchOffset | null) => void;
 }
 
 const ClassroomContext = createContext<ClassroomContextValue | null>(null);
@@ -104,6 +126,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const [readAloudEnabled, setReadAloudEnabled] = useState(false);
   const [scribblesEnabled, setScribblesEnabled] = useState(true);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const [scratchPadOpen, setScratchPadOpen] = useState(false);
+  const [scratchPadState, dispatchScratchPad] = useReducer(
+    scratchPadReducer,
+    undefined,
+    createInitialScratchPadState
+  );
   const keypadHandlerRef = useRef<KeypadHandler | null>(null);
   const readAloudEnabledRef = useRef(false);
   const activeSpeechTextRef = useRef<string | null>(null);
@@ -112,7 +140,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     readAloudEnabledRef.current = readAloudEnabled;
   }, [readAloudEnabled]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (classDisplay) {
       root.classList.add('class-display');
@@ -182,6 +210,49 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     setKeypadOpen(false);
   }, []);
 
+  const toggleScratchPad = useCallback(() => {
+    setScratchPadOpen((prev) => !prev);
+  }, []);
+
+  const closeScratchPad = useCallback(() => {
+    setScratchPadOpen(false);
+  }, []);
+
+  const commitScratchStroke = useCallback(
+    (tool: ScratchTool, inkId: ScratchInkId, points: ScratchPoint[]) => {
+      dispatchScratchPad({ type: 'commitStroke', tool, inkId, points });
+    },
+    []
+  );
+
+  const undoScratchStroke = useCallback(() => {
+    dispatchScratchPad({ type: 'undo' });
+  }, []);
+
+  const redoScratchStroke = useCallback(() => {
+    dispatchScratchPad({ type: 'redo' });
+  }, []);
+
+  const clearScratchPad = useCallback(() => {
+    dispatchScratchPad({ type: 'clear' });
+  }, []);
+
+  const setScratchTool = useCallback((tool: ScratchTool) => {
+    dispatchScratchPad({ type: 'setTool', tool });
+  }, []);
+
+  const setScratchInk = useCallback((inkId: ScratchInkId) => {
+    dispatchScratchPad({ type: 'setInk', inkId });
+  }, []);
+
+  const setScratchDockMode = useCallback((dockMode: ScratchDockMode) => {
+    dispatchScratchPad({ type: 'setDockMode', dockMode });
+  }, []);
+
+  const setScratchFloatOffset = useCallback((floatOffset: ScratchOffset | null) => {
+    dispatchScratchPad({ type: 'setFloatOffset', floatOffset });
+  }, []);
+
   const registerKeypadHandler = useCallback((handler: KeypadHandler | null) => {
     keypadHandlerRef.current = handler;
   }, []);
@@ -219,6 +290,18 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         closeKeypad,
         registerKeypadHandler,
         dispatchKeypadKey,
+        scratchPadOpen,
+        toggleScratchPad,
+        closeScratchPad,
+        scratchPadState,
+        commitScratchStroke,
+        undoScratchStroke,
+        redoScratchStroke,
+        clearScratchPad,
+        setScratchTool,
+        setScratchInk,
+        setScratchDockMode,
+        setScratchFloatOffset,
       }}
     >
       {children}
