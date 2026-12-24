@@ -929,7 +929,9 @@ export type PinterestPinVariant =
   | 'area-model'
   | 'bilingual-glossary'
   | 'unlike-fractions'
-  | 'decimals-volume';
+  | 'decimals-volume'
+  | 'sku2-box-division-pack'
+  | 'sku3-g3-fractions-line';
 
 export interface PinterestPinQueueEntry {
   id: string;
@@ -1420,6 +1422,143 @@ export function buildPinterestPinHtml(variant: PinterestPinVariant): string {
         <div class="pin-stat"><strong>3</strong><span>Spiral Reviews</span></div>
       </div>
     </div>`;
+  } else if (variant === 'sku2-box-division-pack') {
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag" style="background:#b45309;color:#ffffff;">$5 SKILL PACK</div>
+        </div>
+        <h1 class="pin-title">5th Grade <span>Box Division</span> &amp; Remainders</h1>
+        <p class="pin-subtitle">Print-and-go <strong>8-page Bilingual EN/ES</strong> packet with worked answer keys &amp; live QR demo!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-5">Grade 5</span>
+          <span class="gp gp-es">5.NBT.B.6 · 5.NF.B.3</span>
+          <span class="gp gp-es">EN + ES</span>
+        </div>
+      </div>
+
+      <div class="pin-card">
+        <div style="font-size:20px;font-weight:900;color:#0f766e;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">Inside the 8-Page Bilingual Pack · 145 ÷ 4 = 36 1/4</div>
+        ${STRATEGY_ANCHOR_CHARTS[2].svgDiagram}
+        <div class="pin-steps">
+          <div class="pin-step"><span class="pin-step-num">1</span><div><strong>Bilingual EN/ES Anchor Chart:</strong> Step-by-step box carries &amp; <strong>r &lt; d</strong> remainder check.</div></div>
+          <div class="pin-step"><span class="pin-step-num">2</span><div><strong>6 Ready-to-Print Pages:</strong> Scaffolded practice problems + error-analysis checks.</div></div>
+          <div class="pin-step"><span class="pin-step-num">3</span><div><strong>2 Worked Answer Key Pages:</strong> Complete step-by-step keys for fast grading &amp; feedback.</div></div>
+        </div>
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <span style="font-size:17px;font-weight:900;color:#b45309;text-transform:uppercase;letter-spacing:0.06em;">Pairs With Free Live Studio</span>
+          <strong style="font-size:27px;color:#0f172a;line-height:1.15;">Project Box Division live — zero student logins!</strong>
+          <span style="font-size:19px;color:#475569;font-weight:700;">elementarymath.org · 100% Print-Ready PDF</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/division?mode=demo'), 126)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>8</strong><span>Print Pages</span></div>
+        <div class="pin-stat"><strong>EN/ES</strong><span>Bilingual Pack</span></div>
+        <div class="pin-stat"><strong>2</strong><span>Worked Keys</span></div>
+        <div class="pin-stat"><strong>$5</strong><span>Skill Pack</span></div>
+      </div>
+    </div>`;
+  } else if (variant === 'sku3-g3-fractions-line') {
+    const numberLineSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 220">
+      <rect x="0" y="0" width="680" height="220" rx="14" fill="#FAF7F2" stroke="#DFD7CB" stroke-width="2"/>
+      <text x="340" y="30" text-anchor="middle" font-size="14" font-weight="900" fill="#B45309">FRACTIONS ON A NUMBER LINE (0 TO 2) · FOURTHS</text>
+      <!-- Highlighted jump arcs from 0 to 5/4 -->
+      <path d="M 60 112 Q 95 66 130 112" fill="none" stroke="#F59E0B" stroke-width="3.5"/>
+      <path d="M 130 112 Q 165 66 200 112" fill="none" stroke="#F59E0B" stroke-width="3.5"/>
+      <path d="M 200 112 Q 235 66 270 112" fill="none" stroke="#F59E0B" stroke-width="3.5"/>
+      <path d="M 270 112 Q 305 66 340 112" fill="none" stroke="#F59E0B" stroke-width="3.5"/>
+      <path d="M 340 112 Q 375 66 410 112" fill="none" stroke="#10B981" stroke-width="4"/>
+      <text x="200" y="72" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E">+1/4 · +1/4 · +1/4 · +1/4 = 1 whole</text>
+      <text x="375" y="72" text-anchor="middle" font-size="12" font-weight="900" fill="#065F46">+1/4</text>
+      <!-- Main axis line -->
+      <line x1="42" y1="114" x2="638" y2="114" stroke="#0F172A" stroke-width="4"/>
+      <polygon points="644,114 631,106 631,122" fill="#0F172A"/>
+      <!-- Whole ticks 0, 1, 2 -->
+      <line x1="60" y1="92" x2="60" y2="136" stroke="#1E293B" stroke-width="4"/>
+      <line x1="340" y1="90" x2="340" y2="138" stroke="#6366F1" stroke-width="4"/>
+      <line x1="620" y1="90" x2="620" y2="138" stroke="#1E293B" stroke-width="4"/>
+      <!-- Fourth ticks -->
+      <line x1="130" y1="101" x2="130" y2="127" stroke="#475569" stroke-width="2.5"/>
+      <line x1="200" y1="101" x2="200" y2="127" stroke="#475569" stroke-width="2.5"/>
+      <line x1="270" y1="101" x2="270" y2="127" stroke="#475569" stroke-width="2.5"/>
+      <line x1="410" y1="100" x2="410" y2="128" stroke="#10B981" stroke-width="3.5"/>
+      <line x1="480" y1="101" x2="480" y2="127" stroke="#475569" stroke-width="2.5"/>
+      <line x1="550" y1="101" x2="550" y2="127" stroke="#475569" stroke-width="2.5"/>
+      <!-- Highlighted point 5/4 -->
+      <circle cx="410" cy="114" r="10" fill="#D1FAE5" stroke="#10B981" stroke-width="3.5"/>
+      <!-- Fraction labels -->
+      <text x="60" y="158" text-anchor="middle" font-size="14" font-weight="900" fill="#1E293B">0/4</text>
+      <text x="130" y="158" text-anchor="middle" font-size="14" font-weight="800" fill="#475569">1/4</text>
+      <text x="200" y="158" text-anchor="middle" font-size="14" font-weight="800" fill="#475569">2/4</text>
+      <text x="270" y="158" text-anchor="middle" font-size="14" font-weight="800" fill="#475569">3/4</text>
+      <text x="340" y="158" text-anchor="middle" font-size="14" font-weight="900" fill="#3730A3">4/4</text>
+      <text x="410" y="158" text-anchor="middle" font-size="15" font-weight="900" fill="#065F46">5/4</text>
+      <text x="480" y="158" text-anchor="middle" font-size="14" font-weight="800" fill="#475569">6/4</text>
+      <text x="550" y="158" text-anchor="middle" font-size="14" font-weight="800" fill="#475569">7/4</text>
+      <text x="620" y="158" text-anchor="middle" font-size="14" font-weight="900" fill="#1E293B">8/4</text>
+      <!-- Whole & mixed pills -->
+      <rect x="38" y="172" width="44" height="28" rx="8" fill="#EEF2F6" stroke="#CBD5E1" stroke-width="1.5"/>
+      <text x="60" y="191" text-anchor="middle" font-size="14" font-weight="900" fill="#1E293B">0</text>
+      <rect x="304" y="172" width="66" height="28" rx="8" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.5"/>
+      <text x="337" y="191" text-anchor="middle" font-size="13.5" font-weight="900" fill="#3730A3">1 whole</text>
+      <rect x="378" y="172" width="64" height="28" rx="8" fill="#D1FAE5" stroke="#10B981" stroke-width="2"/>
+      <text x="410" y="191" text-anchor="middle" font-size="14" font-weight="900" fill="#065F46">1 1/4</text>
+      <rect x="598" y="172" width="44" height="28" rx="8" fill="#EEF2F6" stroke="#CBD5E1" stroke-width="1.5"/>
+      <text x="620" y="191" text-anchor="middle" font-size="14" font-weight="900" fill="#1E293B">2</text>
+    </svg>`;
+    body = `<div class="pin-canvas">
+      <div class="pin-top-stripe"></div>
+      <div>
+        <div class="pin-top-bar">
+          <div class="pin-brand">Elementary Math Studio</div>
+          <div class="pin-tag" style="background:#b45309;color:#ffffff;">$3.50 TASK CARDS</div>
+        </div>
+        <h1 class="pin-title">3rd Grade <span>Fractions on a Number Line</span></h1>
+        <p class="pin-subtitle">16 print-and-go <strong>task cards + answer key</strong> covering unit jumps from 0 to 2!</p>
+        <div class="pin-grade-row">
+          <span class="gp gp-3">Grade 3</span>
+          <span class="gp gp-es">CCSS 3.NF.A.2</span>
+          <span class="gp gp-es">Math Centers</span>
+        </div>
+      </div>
+
+      <div class="pin-card">
+        <div style="font-size:20px;font-weight:900;color:#b45309;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">Visual Number Line Example · 5/4 = 1 1/4</div>
+        ${numberLineSvg}
+        <div class="pin-steps">
+          <div class="pin-step"><span class="pin-step-num" style="background:#b45309;">1</span><div><strong>16 Hands-On Task Cards:</strong> Plot unit &amp; non-unit fractions across 0–1 and 0–2 lines.</div></div>
+          <div class="pin-step"><span class="pin-step-num" style="background:#b45309;">2</span><div><strong>Perfect for Math Centers:</strong> Scoot games, small groups, early finishers &amp; test prep.</div></div>
+          <div class="pin-step"><span class="pin-step-num" style="background:#b45309;">3</span><div><strong>Full Answer Key Included:</strong> Fast self-checking or quick teacher grading!</div></div>
+        </div>
+      </div>
+
+      <div class="pin-qr-row">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <span style="font-size:17px;font-weight:900;color:#b45309;text-transform:uppercase;letter-spacing:0.06em;">Pairs With Free Live Studio</span>
+          <strong style="font-size:27px;color:#0f172a;line-height:1.15;">Jump fractions on a 0–3 number line — zero logins!</strong>
+          <span style="font-size:19px;color:#475569;font-weight:700;">elementarymath.org · 100% Print-Ready PDF</span>
+        </div>
+        <div class="pin-qr-box">
+          ${renderQrSvg(toFullUrl('/g3/unit-5/fractions-number-line?mode=demo'), 126)}
+        </div>
+      </div>
+
+      <div class="pin-footer-bar">
+        <div class="pin-stat"><strong>16</strong><span>Task Cards</span></div>
+        <div class="pin-stat"><strong>0–2</strong><span>Number Lines</span></div>
+        <div class="pin-stat"><strong>Key</strong><span>Included</span></div>
+        <div class="pin-stat"><strong>$3.50</strong><span>Grab Now</span></div>
+      </div>
+    </div>`;
   } else {
     const sampleTerms = MATH_GLOSSARY_ENTRIES.slice(0, 5);
     const accentClasses = ['', 'v-amber', 'v-emerald', 'v-rose', 'v-indigo'];
@@ -1515,9 +1654,40 @@ export function buildInitialPinterestState(): PinterestAutomationState {
         pinUrl: 'https://www.pinterest.com/pin/317222367527773728/',
       },
       {
+        id: 'pin_07',
+        filename: 'pin_07_sku2_box_division_pack_1000x1500.png',
+        week: 2,
+        store: 'tpt',
+        title: '5th Grade Box Division & Fractional Remainders Bilingual Pack ($5)',
+        description:
+          'Ready-to-print 8-page Bilingual EN/ES packet teaching Box Division with clean carries and fractional remainders (q r/d)! Includes a bilingual anchor chart, 6 scaffolded practice and error-analysis pages, 2 complete worked Answer Key pages, and QR support linking to a free zero-login live smartboard demo. CCSS 5.NBT.B.6, 5.NF.B.3. #5thGradeMath #BoxDivision #LongDivision #BilingualMath #ELLMath #MathWorksheets',
+        altText:
+          'Vertical Warm Classroom Notebook promotional pin for an 8-page $5 bilingual 5th grade Box Division packet showing 145 divided by 4 equals 36 and 1/4, step highlights, worked answer keys, and a QR code.',
+        destinationUrl:
+          'https://www.teacherspayteachers.com/Product/5th-Grade-Box-Division-Fractional-Remainders-Bilingual-ENES-5NBTB6-18952567',
+        status: 'queued',
+        publishedAt: null,
+        pinUrl: null,
+      },
+      {
+        id: 'pin_08',
+        filename: 'pin_08_sku3_g3_fractions_line_1000x1500.png',
+        week: 3,
+        store: 'gumroad',
+        title: '3rd Grade Fractions on a Number Line Task Cards | 16 Cards + Key',
+        description:
+          'Make fractions from 0 to 2 click for Grade 3 students with 16 print-and-go Task Cards plus a full Answer Key! Ideal for math centers, Scoot, small-group intervention, and CCSS 3.NF.A.2 test prep — paired with a free zero-login interactive number-line demo at elementarymath.org. #3rdGradeMath #FractionsOnANumberLine #MathCenters #TaskCards #ElementaryMath #Grade3Fractions',
+        altText:
+          'Vertical Warm Classroom Notebook promotional pin for 16 Grade 3 Fractions on a Number Line task cards with answer key showing a 0 to 2 fourths number line highlighting 5/4 equals 1 and 1/4 and a QR code.',
+        destinationUrl: 'https://elementarymathstudio.gumroad.com/l/ucyraa',
+        status: 'queued',
+        publishedAt: null,
+        pinUrl: null,
+      },
+      {
         id: 'pin_03',
         filename: 'pin_03_area_model_1000x1500.png',
-        week: 2,
+        week: 4,
         store: 'tpt',
         title: 'Area Model to Standard Algorithm Anchor Chart + Bilingual Bundle',
         description:
@@ -1533,7 +1703,7 @@ export function buildInitialPinterestState(): PinterestAutomationState {
       {
         id: 'pin_04',
         filename: 'pin_04_bilingual_glossary_1000x1500.png',
-        week: 3,
+        week: 5,
         store: 'gumroad',
         title: '70-Term Bilingual Math Glossary (EN/ES) with QR Demos | Grades 3–5',
         description:
@@ -1548,7 +1718,7 @@ export function buildInitialPinterestState(): PinterestAutomationState {
       {
         id: 'pin_05',
         filename: 'pin_05_unlike_fractions_1000x1500.png',
-        week: 4,
+        week: 6,
         store: 'tpt',
         title: 'Equivalent & Unlike Fractions Strip Model Chart (EN/ES) | Free Sampler',
         description:
@@ -1564,7 +1734,7 @@ export function buildInitialPinterestState(): PinterestAutomationState {
       {
         id: 'pin_06',
         filename: 'pin_06_decimals_volume_1000x1500.png',
-        week: 5,
+        week: 7,
         store: 'gumroad',
         title: 'Decimal Place Value (×10 / ÷10) & Volume Anchor Chart | Grades 3–5',
         description:
@@ -1596,7 +1766,7 @@ export function buildPinterestSundayQueue(): string {
     })
     .join('\n\n');
 
-  return `# Elementary Math Studio — 6-Pin Sunday Night Pinterest Queue
+  return `# Elementary Math Studio — 8-Pin Sunday Night Pinterest Queue
 
 Post 1 vertical **1000×1500 px (2:3)** Pin every Sunday evening (7:00 PM America/New_York) when Grades 3–5 teachers plan their week. Keep every Pin pointing to **the board \`${state.boardName}\`**.
 
@@ -1604,7 +1774,7 @@ Post 1 vertical **1000×1500 px (2:3)** Pin every Sunday evening (7:00 PM Americ
 
 ${sections}
 
-## Week 6+ — Evergreen Rotation Rule
+## Week 8+ — Evergreen Rotation Rule
 Once all queued Pins are published, the automation rotates back to the Pin with the oldest \`publishedAt\` date that is at least **${state.evergreenRotationDays} days old**, refreshing the SEO title and description variation while keeping the exact live destination URL (or picks up any newly added SKU #2/#3 Pins first).
 `;
 }
@@ -1634,8 +1804,10 @@ Give your Grades 3, 4, and 5 students (and families!) an instant visual boost wi
 ### Safe & Privacy-First Classroom Companion
 Every QR code opens directly on **elementarymath.org** — 100% free, ad-free, no student logins, no cookies, and no tracking.
 
-Love the sampler? Grab the **Complete 28-Page Grades 3–5 Bilingual Companion Bundle** (all 5 anchor charts, 70-term EN/ES glossary, 21-unit QR roadmaps, 3 spiral review packets + keys, and bilingual family take-home letter):
-https://elementarymathstudio.gumroad.com/l/ljadkb
+More Bilingual Math Packs from Elementary Math Studio:
+- 5th Grade Box Division & Fractional Remainders (EN/ES, \$5): https://elementarymathstudio.gumroad.com/l/lguitk
+- 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://elementarymathstudio.gumroad.com/l/ucyraa
+- Complete 28-Page Grades 3–5 Bilingual Companion Bundle (\$19): https://elementarymathstudio.gumroad.com/l/ljadkb
 
 Questions? Email hello@elementarymath.org (school/district inquiries: schools@elementarymath.org).
 
@@ -1677,8 +1849,10 @@ Connect your whiteboard, multilingual learners, and families at home with this *
 ### Zero-Data Student Guarantee
 All linked studios at **elementarymath.org** are 100% free, ad-free, cookie-free, and require **zero student accounts or logins**. Works on Chromebooks, iPads, phones, and smartboards.
 
-Want to test a 4-page sample first? Download the **FREE Bilingual Math Sampler** here:
-https://elementarymathstudio.gumroad.com/l/mazlw
+More Bilingual Math Packs from Elementary Math Studio:
+- FREE 4-Page Bilingual Math Sampler (\$0): https://elementarymathstudio.gumroad.com/l/mazlw
+- 5th Grade Box Division & Fractional Remainders (EN/ES, \$5): https://elementarymathstudio.gumroad.com/l/lguitk
+- 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://elementarymathstudio.gumroad.com/l/ucyraa
 
 Questions? Email hello@elementarymath.org (school/district inquiries: schools@elementarymath.org).
 
@@ -1715,8 +1889,10 @@ Inside this freebie:
 
 Every linked interactive visual is **100% free, ad-free, login-free, and zero-data** for students.
 
-Love the sampler? Get the complete 28-page bundle here:
-https://www.teacherspayteachers.com/Product/Grades-3-5-Bilingual-Math-Anchor-Charts-ENES-Glossary-QR-Companion-18950095
+More Bilingual Math Packs from Elementary Math Studio:
+- 5th Grade Box Division & Fractional Remainders (EN/ES, \$5.00): https://www.teacherspayteachers.com/Product/5th-Grade-Box-Division-Fractional-Remainders-Bilingual-ENES-5NBTB6-18952567
+- 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://www.teacherspayteachers.com/Product/3rd-Grade-Fractions-on-a-Number-Line-Task-Cards-16-Cards-Key-3NFA2-18950738
+- Complete 28-Page Grades 3-5 Bilingual Companion Bundle (\$19.00): https://www.teacherspayteachers.com/Product/Grades-3-5-Bilingual-Math-Anchor-Charts-ENES-Glossary-QR-Companion-18950095
 
 Independent educator-created resource; aligned to Common Core State Standards and compatible with major Grades 3–5 math curricula. Not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.
 
@@ -1752,8 +1928,10 @@ Save hours of prep while giving English learners, classroom students, and famili
 - **3 Multi-Unit Spiral Review Packets + Full Teacher Answer Keys** (Grades 3, 4 & 5 — 6 problems each with graph work boxes, CCSS tags, and coaching hints)
 - **Photocopy-Ready Bilingual Family Take-Home Letter (English & Español)**
 
-Want to try a free 4-page preview first? Download the **FREE Bilingual Math Sampler** here:
-https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071
+More Bilingual Math Packs from Elementary Math Studio:
+- FREE 4-Page Bilingual Math Sampler (\$0.00): https://www.teacherspayteachers.com/Product/FREE-Grades-3-5-Bilingual-Math-Anchor-Chart-Roles-Poster-Spiral-Sampler-18950071
+- 5th Grade Box Division & Fractional Remainders (EN/ES, \$5.00): https://www.teacherspayteachers.com/Product/5th-Grade-Box-Division-Fractional-Remainders-Bilingual-ENES-5NBTB6-18952567
+- 3rd Grade Fractions on a Number Line Task Cards — 16 Cards + Key (\$3.50): https://www.teacherspayteachers.com/Product/3rd-Grade-Fractions-on-a-Number-Line-Task-Cards-16-Cards-Key-3NFA2-18950738
 
 ### Important Notes
 - **Privacy-First:** Every QR code opens a 100% free, ad-free, login-free web studio with zero student data collection.
@@ -2365,6 +2543,8 @@ export function runBuild(): void {
     { name: 'pin_04_bilingual_glossary_1000x1500.png', html: buildPinterestPinHtml('bilingual-glossary'), width: 1000, height: 1500 },
     { name: 'pin_05_unlike_fractions_1000x1500.png', html: buildPinterestPinHtml('unlike-fractions'), width: 1000, height: 1500 },
     { name: 'pin_06_decimals_volume_1000x1500.png', html: buildPinterestPinHtml('decimals-volume'), width: 1000, height: 1500 },
+    { name: 'pin_07_sku2_box_division_pack_1000x1500.png', html: buildPinterestPinHtml('sku2-box-division-pack'), width: 1000, height: 1500 },
+    { name: 'pin_08_sku3_g3_fractions_line_1000x1500.png', html: buildPinterestPinHtml('sku3-g3-fractions-line'), width: 1000, height: 1500 },
   ];
 
   for (const job of imageJobs) {

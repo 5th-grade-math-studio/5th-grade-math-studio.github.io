@@ -53,6 +53,8 @@ describe('store-kit printable product pipeline', () => {
     'bilingual-glossary',
     'unlike-fractions',
     'decimals-volume',
+    'sku2-box-division-pack',
+    'sku3-g3-fractions-line',
   ];
   const pinHtmls = pinVariants.map((variant) => ({ variant, html: buildPinterestPinHtml(variant) }));
   const pinterestQueue = buildPinterestSundayQueue();
@@ -158,13 +160,23 @@ describe('store-kit printable product pipeline', () => {
     }
 
     expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/ljadkb');
+    expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/lguitk');
+    expect(listings['gumroad_free_sampler.md']).toContain('https://elementarymathstudio.gumroad.com/l/ucyraa');
     expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/mazlw');
+    expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/lguitk');
+    expect(listings['gumroad_paid_bundle.md']).toContain('https://elementarymathstudio.gumroad.com/l/ucyraa');
     expect(listings['tpt_free_sampler.md']).toContain('18950095');
+    expect(listings['tpt_free_sampler.md']).toContain('18952567');
+    expect(listings['tpt_free_sampler.md']).toContain('18950738');
     expect(listings['tpt_paid_bundle.md']).toContain('18950071');
+    expect(listings['tpt_paid_bundle.md']).toContain('18952567');
+    expect(listings['tpt_paid_bundle.md']).toContain('18950738');
 
     const expectedPins = [
       'pin_01_box_division_1000x1500.png',
       'pin_02_five_roles_1000x1500.png',
+      'pin_07_sku2_box_division_pack_1000x1500.png',
+      'pin_08_sku3_g3_fractions_line_1000x1500.png',
       'pin_03_area_model_1000x1500.png',
       'pin_04_bilingual_glossary_1000x1500.png',
       'pin_05_unlike_fractions_1000x1500.png',
@@ -180,6 +192,8 @@ describe('store-kit printable product pipeline', () => {
       'pin_02',
     ]);
     expect(pinState.pins.filter((p) => p.status === 'queued').map((p) => p.id)).toEqual([
+      'pin_07',
+      'pin_08',
       'pin_03',
       'pin_04',
       'pin_05',
