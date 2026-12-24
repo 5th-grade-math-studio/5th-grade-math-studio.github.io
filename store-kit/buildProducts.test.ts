@@ -126,6 +126,29 @@ describe('store-kit printable product pipeline', () => {
     }
   });
 
+  it('omits third-party publisher trademarks, FTC reference prices, and includes the official CCSS copyright notice', () => {
+    const ccssNotice =
+      '© Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.';
+    expect(fullHtml).toContain(ccssNotice);
+    expect(samplerHtml).toContain(ccssNotice);
+    expect(previewHtml).toContain(ccssNotice);
+
+    const allDocuments: { name: string; content: string }[] = [
+      { name: 'full-bundle', content: fullHtml },
+      { name: 'free-sampler', content: samplerHtml },
+      { name: 'preview', content: previewHtml },
+      ...coverHtmls.map((c) => ({ name: `cover-${c.variant}`, content: c.html })),
+      ...Object.entries(listings).map(([name, content]) => ({ name, content })),
+    ];
+
+    for (const doc of allDocuments) {
+      expect(doc.content, `Trademark mention in ${doc.name}`).not.toMatch(/\bamplify\b/i);
+      expect(doc.content, `Reference price wording in ${doc.name}`).not.toMatch(
+        /regular price \$25|launch special|launch price/i
+      );
+    }
+  });
+
   it('uses only valid curriculum/app routes in every rendered elementarymath.org QR link', () => {
     const validRoutes = new Set<string>(['/', '/grade-3', '/grade-4', '/grade-5', '/warm-up', '/exit-ticket', '/review-packet']);
     for (const gradeDef of GRADE_LIST) {

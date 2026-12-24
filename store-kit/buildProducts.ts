@@ -554,7 +554,7 @@ function renderCoverPageInner(isFreeSampler: boolean): string {
         <span class="pill pill-g4" style="font-size:8.5pt;padding:4px 12px;">Grade 4</span>
         <span class="pill pill-g5" style="font-size:8.5pt;padding:4px 12px;">Grade 5</span>
         <span class="pill pill-teal-soft" style="font-size:8.5pt;padding:4px 12px;">English + Español</span>
-        <span class="pill pill-slate-soft" style="font-size:8.5pt;padding:4px 12px;">CCSS &amp; Amplify Aligned</span>
+        <span class="pill pill-slate-soft" style="font-size:8.5pt;padding:4px 12px;">CCSS Aligned · 21 Units</span>
       </div>
       <div class="cover-feature-grid">
         <div class="cover-feature-card"><strong>5 Color-Coded Math Roles Poster</strong><span>Consistent Slate, Amber, Emerald, Rose, and Indigo roles in English &amp; Spanish.</span></div>
@@ -599,7 +599,7 @@ function renderTocAndTermsInner(): string {
         <tr><td><strong>Table of Contents, Teacher Quick-Start &amp; Terms of Use</strong></td><td class="toc-pg">Page 2</td></tr>
         <tr><td><strong>5 Color-Coded Math Roles Master Poster (English &amp; Español)</strong></td><td class="toc-pg">Page 3</td></tr>
         <tr><td><strong>5 Full-Page Bilingual Strategy Anchor Charts</strong> (Equal Groups, Area Model &amp; Standard Algorithm, Box Division w/ Fractional Remainders, Unlike Fractions, Decimals &amp; Volume)</td><td class="toc-pg">Pages 4–8</td></tr>
-        <tr><td><strong>Grades 3, 4 &amp; 5 Unit Roadmaps &amp; 27-Studio Live QR Directories</strong> (All 21 Amplify-aligned units)</td><td class="toc-pg">Pages 9–11</td></tr>
+        <tr><td><strong>Grades 3, 4 &amp; 5 Unit Roadmaps &amp; 27-Studio Live QR Directories</strong> (All 21 Grades 3–5 CCSS math units)</td><td class="toc-pg">Pages 9–11</td></tr>
         <tr><td><strong>Complete 70-Term Bilingual English ↔ Spanish Math Glossary</strong> (Grade badges, examples &amp; QR links)</td><td class="toc-pg">Pages 12–21</td></tr>
         <tr><td><strong>3 Multi-Unit Spiral Review Packets + Full Teacher Answer Keys</strong> (Grade 3, Grade 4 &amp; Grade 5)</td><td class="toc-pg">Pages 22–27</td></tr>
         <tr><td><strong>Photocopy-Ready Bilingual Family Take-Home Letter</strong> (English &amp; Español)</td><td class="toc-pg">Page 28</td></tr>
@@ -631,8 +631,11 @@ function renderTocAndTermsInner(): string {
       <p style="font-size:8pt;color:#334155;margin:0 0 4px;line-height:1.36;">
         © ${new Date().getFullYear()} <strong>${BRAND_NAME} (elementarymath.org)</strong>. Your purchase grants a <strong>single-classroom, non-transferable license</strong> for one teacher to print, photocopy, project, or share digitally inside a password-protected classroom portal (such as Google Classroom or Canvas) for your own students and their families.
       </p>
-      <p style="font-size:8pt;color:#334155;margin:0;line-height:1.36;">
-        Please do <strong>not</strong> redistribute, resell, upload to public file-sharing sites, or share across multiple teachers without purchasing additional licenses. <em>Independent teacher-created companion; aligned to Common Core State Standards (CCSS) and not affiliated with or endorsed by Amplify Education.</em>
+      <p style="font-size:8pt;color:#334155;margin:0 0 4px;line-height:1.36;">
+        Please do <strong>not</strong> redistribute, resell, upload to public file-sharing sites, or share across multiple teachers without purchasing additional licenses. <em>Independent educator-created companion; aligned to Common Core State Standards and not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.</em>
+      </p>
+      <p style="font-size:7.6pt;color:#475569;margin:0;line-height:1.34;">
+        <strong>Common Core State Standards:</strong> © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.
       </p>
     </div>
   </div>`;
@@ -711,11 +714,12 @@ export function buildFreeSamplerHtml(): string {
           </div>
           <div style="background:#14b8a6;color:#0f172a;border-radius:10px;padding:8px 12px;text-align:center;flex-shrink:0;">
             <strong style="font-size:14pt;display:block;line-height:1;">\$19</strong>
-            <span style="font-size:6.8pt;font-weight:800;">Launch Price</span>
+            <span style="font-size:6.8pt;font-weight:800;">28-Page Bundle</span>
           </div>
         </div>
-        <p style="font-size:7pt;color:#64748b;margin:0;text-align:center;">
-          Free single-classroom sample by ${BRAND_NAME} (elementarymath.org). Share freely with parents and students!
+        <p style="font-size:6.8pt;color:#64748b;margin:0;text-align:center;line-height:1.35;">
+          Free single-classroom sample by ${BRAND_NAME} (elementarymath.org). Share freely with parents and students!<br/>
+          Common Core State Standards: © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.
         </p>
       </div>`,
       4,
@@ -945,13 +949,16 @@ Give your Grades 3, 4, and 5 students (and families!) an instant visual boost wi
 Every QR code opens directly on **elementarymath.org** — 100% free, ad-free, no student logins, no cookies, and no tracking.
 
 Love the sampler? Grab the **Complete 28-Page Grades 3–5 Bilingual Companion Bundle** (all 5 anchor charts, 70-term EN/ES glossary, 21-unit QR roadmaps, 3 spiral review packets + keys, and bilingual family take-home letter)!
+
+*Independent educator-created resource; aligned to Common Core State Standards and not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.*
+*Common Core State Standards: © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.*
 `,
 
     'gumroad_paid_bundle.md': `# Gumroad Paid Listing — SKU 1
 
 **Title:** Grades 3–5 Bilingual Math Family Guide, 5-Color Anchor Charts & QR Companion Bundle (28 Pages)
 
-**Price:** \$19 Introductory Launch Price (regular price \$25 after first 10 reviews)
+**Price:** \$19
 
 **Files to Attach:**
 - Main PDF: \`02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf\` (28 pages)
@@ -963,9 +970,7 @@ Love the sampler? Grab the **Complete 28-Page Grades 3–5 Bilingual Companion B
 
 **Description (Copy & Paste):**
 
-Connect your whiteboard, multilingual learners, and families at home with this **28-page print-ready Grades 3–5 Bilingual Math Companion Bundle** — aligned to Common Core State Standards (CCSS) and Amplify-aligned units, with scannable QR codes linking straight to **27 free, zero-data interactive math studios** at elementarymath.org!
-
-> **Launch Special:** Introductory price of **\$19** (regular price **\$25** after our first 10 teacher reviews).
+Connect your whiteboard, multilingual learners, and families at home with this **28-page print-ready Grades 3–5 Bilingual Math Companion Bundle** — aligned to Common Core State Standards (CCSS) and compatible with major Grades 3–5 math curricula, with scannable QR codes linking straight to **27 free, zero-data interactive math studios** at elementarymath.org!
 
 ### What’s Inside (28 US Letter Print-Ready Pages)
 - **Master 5 Color-Coded Math Roles Poster (EN / ES):** Consistent Slate, Amber, Emerald, Rose, and Indigo math roles for walls and student folders.
@@ -983,8 +988,10 @@ Connect your whiteboard, multilingual learners, and families at home with this *
 ### Zero-Data Student Guarantee
 All linked studios at **elementarymath.org** are 100% free, ad-free, cookie-free, and require **zero student accounts or logins**. Works on Chromebooks, iPads, phones, and smartboards.
 
-### License
-Single-classroom, non-transferable license for one teacher (print, project, or share in a password-protected classroom portal). Independent teacher-created companion; not affiliated with or endorsed by Amplify Education.
+### License & Attribution
+Single-classroom, non-transferable license for one teacher (print, project, or share in a password-protected classroom portal). Independent educator-created companion; not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.
+
+Common Core State Standards: © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.
 `,
 
     'tpt_free_sampler.md': `# TpT Basic Seller — REQUIRED FIRST FREE UPLOAD (SKU 0)
@@ -1014,14 +1021,16 @@ Inside this freebie:
 
 Every linked interactive visual is **100% free, ad-free, login-free, and zero-data** for students.
 
-Independent teacher-created resource; aligned to CCSS and not affiliated with or endorsed by Amplify Education.
+Independent educator-created resource; aligned to Common Core State Standards and compatible with major Grades 3–5 math curricula. Not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.
+
+Common Core State Standards: © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.
 `,
 
     'tpt_paid_bundle.md': `# TpT Basic Seller — Paid Flagship Upload (SKU 1)
 
 **Title:** Grades 3-5 Bilingual Math Family Guide, Anchor Charts, 70-Term EN/ES Glossary & QR Spiral Review Bundle
 
-**Price:** \$19.00 (Launch Price — regular \$25.00)
+**Price:** \$19.00
 
 **Grades:** 3rd, 4th, 5th  
 **Subjects:** Math, Basic Operations, Fractions, Decimals, Bilingual / ESL / ELL  
@@ -1036,7 +1045,7 @@ Independent teacher-created resource; aligned to CCSS and not affiliated with or
 
 **Description (Copy & Paste):**
 
-Save hours of prep while giving English learners, classroom students, and families crystal-clear visual math support! This **28-page US Letter PDF bundle** covers all **21 Amplify-aligned units across Grades 3, 4, and 5** and pairs printable anchor charts and vocabulary cards with **scannable QR codes** to 27 free, zero-data interactive studios on elementarymath.org.
+Save hours of prep while giving English learners, classroom students, and families crystal-clear visual math support! This **28-page US Letter PDF bundle** covers **21 Common Core-aligned math units across Grades 3, 4, and 5** (compatible with major Grades 3–5 math curricula) and pairs printable anchor charts and vocabulary cards with **scannable QR codes** to 27 free, zero-data interactive studios on elementarymath.org.
 
 ### Included in This 28-Page Bundle
 - **Master 5 Color-Coded Math Roles Poster (EN / ES)**
@@ -1048,7 +1057,8 @@ Save hours of prep while giving English learners, classroom students, and famili
 
 ### Important Notes
 - **Privacy-First:** Every QR code opens a 100% free, ad-free, login-free web studio with zero student data collection.
-- **License:** Single-classroom license for one teacher. Independent teacher-created companion; not affiliated with or endorsed by Amplify Education.
+- **License:** Single-classroom license for one teacher. Independent educator-created companion; not affiliated with, sponsored by, or endorsed by any curriculum publisher, NGA Center, or CCSSO.
+- **CCSS Attribution:** © Copyright 2010. National Governors Association Center for Best Practices and Council of Chief State School Officers. All rights reserved.
 `,
   };
 }
@@ -1135,7 +1145,7 @@ function buildUploadChecklist(): string {
        - File: store-kit/out/01_ElementaryMath_Free_Sampler_Grades_3-5.pdf
        - Cover: store-kit/out/covers/cover_free_sampler_1000x1000.png
        - Copy: store-kit/out/listings/gumroad_free_sampler.md
-   [ ] Upload SKU 1 ($19 launch / $25 regular):
+   [ ] Upload SKU 1 ($19):
        - File: store-kit/out/02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf
        - Preview Images: covers/cover_bundle_1000x1000.png, thumb_01_anchor_charts_1000x1000.png, thumb_02_glossary_qr_1000x1000.png
        - Copy: store-kit/out/listings/gumroad_paid_bundle.md
@@ -1147,7 +1157,7 @@ function buildUploadChecklist(): string {
        - File: store-kit/out/01_ElementaryMath_Free_Sampler_Grades_3-5.pdf
        - Cover: store-kit/out/covers/cover_free_sampler_1000x1000.png
        - Copy: store-kit/out/listings/tpt_free_sampler.md
-   [ ] Upload #2 (Paid $19 launch):
+   [ ] Upload #2 (Paid $19):
        - File: store-kit/out/02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf
        - Preview Slot: store-kit/out/03_ElementaryMath_Bundle_Preview_Watermarked.pdf
        - Cover + Thumbs: covers/cover_bundle_1000x1000.png, thumb_01_anchor_charts_1000x1000.png, thumb_02_glossary_qr_1000x1000.png
