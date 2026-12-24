@@ -433,6 +433,28 @@ describe('warmUpGenerator offline batch engine', () => {
     }
   });
 
+  it('chains pickNextWarmUpSeed from G3 U2 notice-wonder seed 553741 with zero consecutive overlaps', () => {
+    let seed = 553741;
+    let prevBatch = generateWarmUpBatch(3, 2, 'notice-wonder', seed);
+    for (let step = 0; step < 10; step += 1) {
+      const nextSeed = pickNextWarmUpSeed(3, 2, 'notice-wonder', seed, prevBatch);
+      expect(nextSeed).toBeGreaterThanOrEqual(100_000);
+      expect(nextSeed).toBeLessThanOrEqual(999_999);
+      expect(nextSeed).not.toBe(seed);
+
+      const nextBatch = generateWarmUpBatch(3, 2, 'notice-wonder', nextSeed);
+      const prevStimuli = new Set(prevBatch.map((p) => p.stimulus.trim()));
+      for (const p of nextBatch) {
+        expect(
+          prevStimuli.has(p.stimulus.trim()),
+          `Overlap on step ${step + 1} (${seed} -> ${nextSeed})`
+        ).toBe(false);
+      }
+      seed = nextSeed;
+      prevBatch = nextBatch;
+    }
+  });
+
   it('uses zero network calls, zero client storage, zero inline styles, and zero AI copy in generator source', () => {
     expect(warmUpGeneratorSource).not.toMatch(/\bfetch\s*\(/);
     expect(warmUpGeneratorSource).not.toMatch(

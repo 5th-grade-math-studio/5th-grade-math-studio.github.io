@@ -664,9 +664,13 @@ const G3_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
     (rng) => {
       const sets = [
         { area: 12, pairs: [['1', '12'], ['2', '6'], ['3', '?']] },
+        { area: 16, pairs: [['1', '16'], ['2', '8'], ['4', '?']] },
         { area: 18, pairs: [['1', '18'], ['2', '9'], ['3', '?']] },
+        { area: 20, pairs: [['1', '20'], ['2', '10'], ['4', '?']] },
         { area: 24, pairs: [['1', '24'], ['2', '12'], ['3', '8'], ['4', '?']] },
+        { area: 30, pairs: [['1', '30'], ['2', '15'], ['3', '10'], ['5', '?']] },
         { area: 36, pairs: [['1', '36'], ['2', '18'], ['3', '12'], ['4', '?']] },
+        { area: 48, pairs: [['1', '48'], ['2', '24'], ['3', '16'], ['4', '12'], ['6', '?']] },
       ] as const;
       const s = pick(rng, sets);
       const lastW = Number.parseInt(s.pairs[s.pairs.length - 1][0], 10);
@@ -1748,7 +1752,7 @@ const G3_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   ],
   'notice-wonder': [
     (rng) => {
-      const base = randInt(rng, 1, 2);
+      const base = randInt(rng, 1, 6);
       const q1 = base * 4 + 1; // e.g. 5/4 -> 1 1/4
       const q2 = base * 4 + 2; // 1 2/4
       const q3 = base * 4 + 3; // 1 3/4
@@ -4035,7 +4039,7 @@ const G5_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   ],
   wodb: [
     (rng) => {
-      const k = pick(rng, [3, 4, 5] as const);
+      const k = pick(rng, [3, 4, 5, 6, 7, 8] as const);
       const vol = 4 * k * k;
       const offVol = 4 * k * (k + 1);
       return {
@@ -5469,7 +5473,7 @@ const G5_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       };
     },
     (rng) => {
-      const m = pick(rng, [2, 3, 4] as const);
+      const m = pick(rng, [2, 3, 4, 5, 6] as const);
       const evenMult = m === 2 ? 3 : 2;
       return {
         headline: `Four Coordinate Patterns (×${m} and +${m})`,
@@ -5832,12 +5836,19 @@ export function pickNextWarmUpSeed(
 
   let bestSeed = 0;
   let bestOverlap = Number.POSITIVE_INFINITY;
+  const triedSeeds = new Set<number>([currentSeed]);
+  let lastSeed = randomWarmUpSeed();
 
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    let candidateSeed = randomWarmUpSeed();
-    if (candidateSeed === currentSeed) {
+  for (let attempt = 0; attempt < 48; attempt += 1) {
+    let candidateSeed =
+      attempt < 24
+        ? randomWarmUpSeed()
+        : 100_000 + ((lastSeed - 100_000 + 7919) % 900_000);
+    while (triedSeeds.has(candidateSeed)) {
       candidateSeed = candidateSeed >= 999_999 ? 100_000 : candidateSeed + 1;
     }
+    triedSeeds.add(candidateSeed);
+    lastSeed = candidateSeed;
 
     if (!currentPrompts || currentPrompts.length === 0) {
       return candidateSeed;
