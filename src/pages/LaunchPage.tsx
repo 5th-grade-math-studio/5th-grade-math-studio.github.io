@@ -135,7 +135,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
 
       {/* For Students — Grade Selector Cards */}
       <section aria-label="Choose a grade level" className="mb-5 @min-[640px]:mb-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-900">
               <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -145,7 +145,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
               Choose Your Grade Studio Hub
             </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
             <div
               role="tablist"
               aria-label="Filter grades by band"
