@@ -9,6 +9,9 @@ import { ClassroomProvider } from './context/ClassroomContext.tsx';
 import { GRADE_LIST, getCurriculumTotals } from './data/curriculum.ts';
 import { STUDIO_ROUTES, getStudioRoute } from './data/studioRoutes.ts';
 import { EXIT_TICKET_TOPICS, generateExitTicket, type ExitTicketTopic } from './math/exitTicket.ts';
+import { NumbersTo99Studio } from './units/g1-numbers-to-99/NumbersTo99Studio.tsx';
+import { EqualGroupsStudio } from './units/g3-equal-groups/EqualGroupsStudio.tsx';
+import { ScaledGraphsStudio } from './units/g3-scaled-graphs/ScaledGraphsStudio.tsx';
 import { buildWholeMultiplyWorksheet } from './units/whole-multiply/worksheet.ts';
 import appSource from './App.tsx?raw';
 import curriculum from './data/curriculum.ts?raw';
@@ -17,6 +20,9 @@ import gradeHubPage from './pages/GradeHubPage.tsx?raw';
 import schoolApprovalModal from './components/SchoolApprovalModal.tsx?raw';
 import renderG5VisualSource from './components/worksheet/renderG5Visual.tsx?raw';
 import exitTicketPage from './pages/ExitTicketPage.tsx?raw';
+import numbersTo99Studio from './units/g1-numbers-to-99/NumbersTo99Studio.tsx?raw';
+import geometryTimeStudio from './units/g1-geometry-time/GeometryTimeStudio.tsx?raw';
+import equalGroupsStudio from './units/g3-equal-groups/EqualGroupsStudio.tsx?raw';
 import scaledGraphsStudio from './units/g3-scaled-graphs/ScaledGraphsStudio.tsx?raw';
 import fractionNumberLineSvg from './units/g3-fractions-number-line/components/FractionNumberLineSvg.tsx?raw';
 import boxAreaBoard from './units/box-division/BoxAreaBoard.tsx?raw';
@@ -335,5 +341,210 @@ describe('visual parity and cross-mode regression guards', () => {
     expect(detTables[1]).not.toContain('8892');
     expect(detKey).toContain('Answer: 884');
     expect(detKey).toContain('Answer: 8,892');
+  });
+
+  it('enforces branch-exact narration parity in NumbersTo99, EqualGroups, ScaledGraphs, and WholeMultiply studios', () => {
+    // 1. NumbersTo99Studio: Explore & Demo chart-120 59 -> 60 vs 60 -> 61 and guidedHintText
+    const explore59Html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(NumbersTo99Studio, {
+          params: { mode: 'explore', tab: 'chart-120', c: '59' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(explore59Html).toContain('Start at 59 and move 1 square to the right to land on 60.');
+
+    const explore60Html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(NumbersTo99Studio, {
+          params: { mode: 'explore', tab: 'chart-120', c: '60' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(explore60Html).toContain(
+      'Start at 60 at the end of the row and wrap down to the start of the next row to land on 61.'
+    );
+
+    const demo59Html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(NumbersTo99Studio, {
+          params: { mode: 'demo', tab: 'chart-120', c: '59' },
+          updateParams: () => {},
+        })
+      )
+    );
+    const demo60Html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(NumbersTo99Studio, {
+          params: { mode: 'demo', tab: 'chart-120', c: '60' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(demo59Html).toContain('Find 59 on the 120-chart');
+    expect(demo60Html).toContain('Find 60 on the 120-chart');
+
+    const hintStart = numbersTo99Studio.indexOf('const guidedHintText = useMemo');
+    const hintEnd = numbersTo99Studio.indexOf('const storySpec = useMemo', hintStart);
+    expect(hintStart).toBeGreaterThan(-1);
+    expect(hintEnd).toBeGreaterThan(hintStart);
+    const hintBlock = numbersTo99Studio.slice(hintStart, hintEnd);
+    expect(hintBlock).toContain('guidedChartRes.crossedTen');
+    expect(hintBlock).not.toContain('right (or to the next row)');
+    expect(hintBlock).not.toContain('left (or to the previous row)');
+    expect(hintBlock).not.toContain('+10 jumps 1 row straight down and −10 jumps 1 row straight up');
+
+    // 2. EqualGroupsStudio: view='groups' vs view='array' Guided and Demo parity
+    const egGuidedGroupsHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(EqualGroupsStudio, {
+          params: { mode: 'guided', view: 'groups', g: '3', s: '4' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(egGuidedGroupsHtml).toContain('Step 1: How many equal bags do you see?');
+    expect(egGuidedGroupsHtml).not.toContain('horizontal rows');
+
+    const egGuidedArrayHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(EqualGroupsStudio, {
+          params: { mode: 'guided', view: 'array', g: '3', s: '4' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(egGuidedArrayHtml).toContain('Step 1: How many horizontal rows do you see?');
+    expect(egGuidedArrayHtml).not.toContain('equal bags');
+
+    const egDemoGroupsHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(EqualGroupsStudio, {
+          params: { mode: 'demo', view: 'groups', g: '3', s: '4' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(egDemoGroupsHtml).toContain('Count the equal groups');
+    expect(egDemoGroupsHtml).toContain('We see 3 equal bags.');
+    expect(egDemoGroupsHtml).not.toContain('(or rows)');
+
+    const egDemoArrayHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(EqualGroupsStudio, {
+          params: { mode: 'demo', view: 'array', g: '3', s: '4' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(egDemoArrayHtml).toContain('Count the rows');
+    expect(egDemoArrayHtml).toContain('We see 3 equal rows.');
+    expect(egDemoArrayHtml).not.toContain('(or rows)');
+    expect(equalGroupsStudio).not.toContain('(or rows)');
+
+    const egSpeechStart = equalGroupsStudio.indexOf('const activeSpeechText = useMemo');
+    const egSpeechEnd = equalGroupsStudio.indexOf('setActiveSpeechText(activeSpeechText)', egSpeechStart);
+    expect(egSpeechStart).toBeGreaterThan(-1);
+    expect(egSpeechEnd).toBeGreaterThan(egSpeechStart);
+    const egSpeechBlock = equalGroupsStudio.slice(egSpeechStart, egSpeechEnd);
+    expect(egSpeechBlock).toContain("if (mode === 'explore')");
+    expect(egSpeechBlock).toContain("if (view === 'array')");
+    expect(egSpeechBlock).toContain('rows of ${baseProblem.size} tiles');
+
+    // 2b. GeometryTimeStudio: guidedShareKind === 'shares' non-spoiling guidedHint
+    const gtHintStart = geometryTimeStudio.indexOf('const guidedHint =');
+    const gtHintEnd = geometryTimeStudio.indexOf('const sprint2DSpec =', gtHintStart);
+    expect(gtHintStart).toBeGreaterThan(-1);
+    expect(gtHintEnd).toBeGreaterThan(gtHintStart);
+    const gtHintBlock = geometryTimeStudio.slice(gtHintStart, gtHintEnd);
+    expect(gtHintBlock).toContain("guidedShareKind === 'shares'");
+    expect(gtHintBlock).toContain('Count how many equal shares make the whole shape to name them.');
+    expect(geometryTimeStudio).not.toContain('2 equal shares are called halves');
+
+    // 3. ScaledGraphsStudio: bar vs picture Explore Graph Total banner, SpeakButton, demoGraphType & aria-labels
+    const sgBarHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ScaledGraphsStudio, {
+          params: { mode: 'explore', view: 'bar' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(sgBarHtml).toContain('Graph Total:');
+    expect(sgBarHtml).toContain('grid steps');
+    expect(sgBarHtml).not.toContain('symbols ×');
+    expect(sgBarHtml).toContain('Remove one grid step from');
+    expect(sgBarHtml).toContain('Add one grid step to');
+    expect(sgBarHtml).not.toContain('Remove one symbol from');
+
+    const sgPicHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ScaledGraphsStudio, {
+          params: { mode: 'explore', view: 'picture' },
+          updateParams: () => {},
+        })
+      )
+    );
+    expect(sgPicHtml).toContain('Graph Total:');
+    expect(sgPicHtml).toContain('symbols');
+    expect(sgPicHtml).not.toContain('grid steps');
+    expect(sgPicHtml).toContain('Remove one symbol from');
+    expect(sgPicHtml).toContain('Add one symbol to');
+    expect(sgPicHtml).not.toContain('Remove one grid step from');
+
+    const sgDemoQStart = scaledGraphsStudio.indexOf('const demoQuestion = useMemo');
+    const sgDemoQEnd = scaledGraphsStudio.indexOf('const demoSteps = useMemo', sgDemoQStart);
+    expect(sgDemoQStart).toBeGreaterThan(-1);
+    expect(sgDemoQEnd).toBeGreaterThan(sgDemoQStart);
+    const sgDemoQBlock = scaledGraphsStudio.slice(sgDemoQStart, sgDemoQEnd);
+    const buildQuestionMatches = sgDemoQBlock.match(/buildGraphQuestion\(/g) ?? [];
+    expect(buildQuestionMatches).toHaveLength(2);
+    expect(sgDemoQBlock).toContain('demoGraphType');
+
+    expect(scaledGraphsStudio).toContain("aria-label={`${cat.label} ${draftGraphType === 'bar' ? 'grid step' : 'symbol'} count`}");
+
+    const sgBannerStart = scaledGraphsStudio.indexOf('{/* Total Banner */}');
+    const sgBannerEnd = scaledGraphsStudio.indexOf('{/* DEMO MODE */}', sgBannerStart);
+    expect(sgBannerStart).toBeGreaterThan(-1);
+    expect(sgBannerEnd).toBeGreaterThan(sgBannerStart);
+    const sgBannerBlock = scaledGraphsStudio.slice(sgBannerStart, sgBannerEnd);
+    expect(sgBannerBlock).toContain('<SpeakButton');
+    expect(sgBannerBlock).toContain("graphType === 'picture'");
+    expect(sgBannerBlock).toContain("'grid step'");
+    expect(sgBannerBlock).toContain("'grid steps'");
+    expect(scaledGraphsStudio).not.toContain('count the highlighted symbols or grid steps');
+
+    // 4. WholeMultiplyStudio: view='area' Explore summary guard
+    const wmSummaryStart = wholeMultiplyStudio.indexOf('const exploreSummary =');
+    const wmSummaryEnd = wholeMultiplyStudio.indexOf('const exploreOnesRowRevealed =', wmSummaryStart);
+    expect(wmSummaryStart).toBeGreaterThan(-1);
+    expect(wmSummaryEnd).toBeGreaterThan(wmSummaryStart);
+    const wmSummaryBlock = wholeMultiplyStudio.slice(wmSummaryStart, wmSummaryEnd);
+    expect(wmSummaryBlock).toContain("view === 'area'");
+    expect(wmSummaryBlock).toContain(
+      'Area model for ${a} × ${b}. Click any box to reveal or hide its partial product.'
+    );
   });
 });

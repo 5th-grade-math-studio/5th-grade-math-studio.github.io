@@ -62,8 +62,15 @@ describe('fractionsOps engine', () => {
     const area = solveAreaFractionMultiply({ num: 2, den: 3 }, { num: 3, den: 4 });
     expect(getAreaFractionFeedback(area, { num: 5, den: 7 })).toContain('do NOT add');
     const areaFb = getAreaFractionFeedback(area, { num: 1, den: 5 });
+    expect(areaFb).toContain(', then simplify.');
+    expect(areaFb).not.toContain('simplify if needed');
     expect(areaFb).not.toContain('= 6');
     expect(areaFb).not.toContain('= 12');
+
+    const alreadySimpleArea = solveAreaFractionMultiply({ num: 1, den: 2 }, { num: 3, den: 5 });
+    const simpleAreaFb = getAreaFractionFeedback(alreadySimpleArea, { num: 1, den: 5 });
+    expect(simpleAreaFb).toBe('Multiply the numerators (1 × 3) and the denominators (2 × 5) straight across.');
+    expect(simpleAreaFb).not.toContain('simplify');
 
     const u1 = solveUnitFractionDivision('whole-by-unit', 3, 4);
     const u1Opp = getUnitDivFeedback(u1, { num: 1, den: 12 });

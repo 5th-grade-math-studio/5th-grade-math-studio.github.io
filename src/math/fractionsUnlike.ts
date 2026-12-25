@@ -361,16 +361,43 @@ export function solveUnlikeFractions(op: UnlikeOp, a: MixedOperand, b: MixedOper
     });
   }
 
+  const addWholeClause =
+    a.whole + b.whole > 0
+      ? ` and ${a.whole} + ${b.whole} whole${a.whole + b.whole === 1 ? '' : 's'}`
+      : '';
+  const addTail =
+    needsCarry && wasReduced
+      ? ' Then regroup into wholes and simplify.'
+      : needsCarry
+        ? ' Then regroup into wholes.'
+        : wasReduced
+          ? ' Then simplify the fraction.'
+          : ' The result is already in simplest form.';
+  const subWholeClause =
+    aAfterBorrowWhole > 0 || b.whole > 0
+      ? ` and ${aAfterBorrowWhole} − ${b.whole} whole${aAfterBorrowWhole - b.whole === 1 ? '' : 's'}`
+      : '';
+  const subTail = wasReduced
+    ? ' Then simplify the fraction.'
+    : ' The result is already in simplest form.';
+
   const combineTip =
     op === 'add'
-      ? `Add ${aEquivNum}/${lcd} + ${bEquivNum}/${lcd}${a.whole + b.whole > 0 ? ` and ${a.whole} + ${b.whole} whole${a.whole + b.whole === 1 ? '' : 's'}` : ''}. Regroup or simplify if needed.`
-      : `Subtract ${bEquivNum}/${lcd} from ${aAfterBorrowNum}/${lcd}${
-          aAfterBorrowWhole > 0 || b.whole > 0 ? ` and ${aAfterBorrowWhole} − ${b.whole} whole${aAfterBorrowWhole - b.whole === 1 ? '' : 's'}` : ''
-        }. Simplify if needed.`;
+      ? `Add ${aEquivNum}/${lcd} + ${bEquivNum}/${lcd}${addWholeClause}.${addTail}`
+      : `Subtract ${bEquivNum}/${lcd} from ${aAfterBorrowNum}/${lcd}${subWholeClause}.${subTail}`;
+
+  const combineLabel =
+    op === 'add'
+      ? needsCarry || wasReduced
+        ? 'Add & Simplify'
+        : 'Add Fractions'
+      : wasReduced
+        ? 'Subtract & Simplify'
+        : 'Subtract Fractions';
 
   steps.push({
     phase: 'combine',
-    label: op === 'add' ? 'Add & Simplify' : 'Subtract & Simplify',
+    label: combineLabel,
     promptTitle: op === 'add' ? 'Add the equivalent fractions' : 'Subtract the equivalent fractions',
     promptTip: combineTip,
     narration: combineNarration,

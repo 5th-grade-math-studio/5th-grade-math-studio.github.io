@@ -49,6 +49,12 @@ describe('g1GeometryTime math engine', () => {
       expect(steps[1].revealMinutes).toBe(true);
       expect(steps[2].revealDigital).toBe(true);
       expect(steps[2].narration).toContain(formatG1Time(preset.hour, preset.minute));
+      expect(steps[2].promptTip).toBe(
+        'Write the hour first, then a colon, then the two minute digits from Step 2.'
+      );
+      expect(steps[2].promptTip).not.toContain('00 or 30');
+      expect(steps[2].promptTip).not.toContain('00');
+      expect(steps[2].promptTip).not.toContain('30');
     }
 
     expect(() => buildG1TimeSteps(3, 15 as 0)).toThrow();
@@ -101,6 +107,11 @@ describe('g1GeometryTime math engine', () => {
       const steps = buildG1SharesSteps(preset.shape, preset.parts, preset.shadedParts);
       expect(steps).toHaveLength(3);
       expect(steps[2].revealFraction).toBe(true);
+      expect(steps[1].promptTip).toBe(
+        'Count how many equal shares make the whole shape to name them.'
+      );
+      expect(steps[1].promptTip.toLowerCase()).not.toContain('halves');
+      expect(steps[1].promptTip.toLowerCase()).not.toContain('fourths');
     }
   });
 

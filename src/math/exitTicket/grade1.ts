@@ -113,9 +113,13 @@ export function buildG1Unit1(rng: () => number, idx: number): ExitTicketQuestion
     rng,
     ['how-many-more', 'how-many-fewer', 'total-two', 'total-all'] as const satisfies readonly G1DataQuestionKind[]
   );
-  const gq = buildG1DataQuestion(ds, gKind, idxA, idxB);
+  const gq = buildG1DataQuestion(ds, gKind, idxA, idxB, ds.graphType);
   const countsText = ds.categories.map((c) => `${c.label}: ${c.count}`).join(', ');
   const chartLabel = ds.graphType === 'picture' ? '1:1 picture chart' : '1:1 bar chart';
+  const unitHintPrefix =
+    ds.graphType === 'picture'
+      ? 'Each picture symbol stands for 1.'
+      : 'Each bar square stands for 1.';
 
   return {
     id: `g1u1-${idx}`,
@@ -124,8 +128,8 @@ export function buildG1Unit1(rng: () => number, idx: number): ExitTicketQuestion
     prompt: `${chartLabel} — ${ds.title} (${countsText}). ${gq.prompt}`,
     hint:
       gKind === 'total-two' || gKind === 'total-all'
-        ? 'Each mark or square stands for 1. Add the category counts together.'
-        : 'Each mark or square stands for 1. Subtract to compare the two category counts.',
+        ? `${unitHintPrefix} Add the category counts together.`
+        : `${unitHintPrefix} Subtract to compare the two category counts.`,
     inputKind: 'number',
     placeholder: ds.itemPlural,
     expectedDisplay: String(gq.answer),
@@ -427,15 +431,25 @@ export function buildG1Unit4(rng: () => number, idx: number): ExitTicketQuestion
     const neighbor = getChart120Neighbor(from, move);
     const expected = neighbor.to ?? from;
     const isByTen = move === '+10' || move === '-10';
+    const chartHint =
+      move === '+10'
+        ? 'Moving down 1 row adds 1 to the tens digit while keeping the ones digit the same.'
+        : move === '-10'
+          ? 'Moving up 1 row subtracts 1 from the tens digit while keeping the ones digit the same.'
+          : move === '+1'
+            ? neighbor.crossedTen
+              ? 'At the end of the row, moving forward 1 wraps down to the start of the next row.'
+              : 'Count 1 square to the right along the same row.'
+            : neighbor.crossedTen
+              ? 'At the start of the row, moving backward 1 wraps up to the end of the previous row.'
+              : 'Count 1 square to the left along the same row.';
 
     return {
       id: `g1u4-${idx}`,
       unitLabel: 'Grade 1 · Unit 4 · 120-Chart Patterns',
       standard: '1.NBT.A.1',
       prompt: `On the 120-chart, start at ${from} and move ${move}. What number do you land on?`,
-      hint: isByTen
-        ? 'Moving up or down 1 row changes the tens digit while keeping the ones digit the same.'
-        : 'Count 1 step forward (+1) or backward (−1) along the chart.',
+      hint: chartHint,
       inputKind: 'number',
       placeholder: 'Landing number',
       expectedDisplay: String(expected),
@@ -455,7 +469,10 @@ export function buildG1Unit4(rng: () => number, idx: number): ExitTicketQuestion
         if (isByTen && (n === from + 1 || n === from - 1)) {
           return {
             ok: false,
-            feedback: 'Moving up or down 1 row changes the tens place, not just the ones digit!',
+            feedback:
+              move === '+10'
+                ? 'Moving down 1 row changes the tens place, not just the ones digit!'
+                : 'Moving up 1 row changes the tens place, not just the ones digit!',
           };
         }
         if (Math.abs(n - expected) === 1) {
@@ -467,7 +484,7 @@ export function buildG1Unit4(rng: () => number, idx: number): ExitTicketQuestion
         return {
           ok: false,
           feedback: isByTen
-            ? `Keep the ones digit the same and change the tens by 1 from ${from}.`
+            ? `Keep the ones digit the same and ${move === '+10' ? 'add 1 to' : 'subtract 1 from'} the tens place of ${from}.`
             : `Count 1 step ${delta > 0 ? 'forward' : 'backward'} from ${from}.`,
         };
       },

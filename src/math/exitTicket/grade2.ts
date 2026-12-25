@@ -135,6 +135,10 @@ export function buildG2Unit1(rng: () => number, idx: number): ExitTicketQuestion
   const gq = buildGraphQuestion(ds, gKind, idxA, idxB);
   const countsText = ds.categories.map((c) => `${c.label}: ${c.count}`).join(', ');
   const graphLabel = ds.graphType === 'picture' ? '1:1 picture graph' : '1:1 bar graph';
+  const unitHintPrefix =
+    ds.graphType === 'picture'
+      ? 'Each picture symbol stands for 1.'
+      : 'Each bar square stands for 1.';
 
   return {
     id: `g2u1-${idx}`,
@@ -143,8 +147,8 @@ export function buildG2Unit1(rng: () => number, idx: number): ExitTicketQuestion
     prompt: `${graphLabel} — ${ds.title} (${countsText}). ${gq.prompt}`,
     hint:
       gKind === 'total-two'
-        ? 'Each picture or bar square stands for 1. Add the two category counts together.'
-        : 'Each picture or bar square stands for 1. Find the difference between the two category counts.',
+        ? `${unitHintPrefix} Add the two category counts together.`
+        : `${unitHintPrefix} Find the difference between the two category counts.`,
     inputKind: 'number',
     placeholder: ds.itemWord,
     expectedDisplay: String(gq.answer),

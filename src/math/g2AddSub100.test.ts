@@ -53,6 +53,17 @@ describe('g2AddSub100 math engine', () => {
     expect(make100.finalHundreds).toBe(1);
     expect(make100.finalTens).toBe(0);
     expect(make100.finalOnes).toBe(0);
+    expect(make100.steps[2].promptTip).toBe(
+      '10 tens bundle into 1 hundred — write the 3-digit sum.'
+    );
+    expect(make100.steps[2].promptTip).not.toContain('100');
+
+    const twoDigitSum = solveAddSub100('add', 47, 25);
+    expect(twoDigitSum.answer).toBe(72);
+    expect(twoDigitSum.steps[2].promptTip).toBe(
+      'Put the final tens and ones together to read the 2-digit sum.'
+    );
+    expect(twoDigitSum.steps[2].promptTip).not.toContain('100');
 
     const subRegroup = solveAddSub100('sub', 52, 27);
     expect(subRegroup.answer).toBe(25);

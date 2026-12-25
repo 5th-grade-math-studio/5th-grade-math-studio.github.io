@@ -175,15 +175,62 @@ export function flipProblem(p: EqualGroupsProblem): EqualGroupsProblem {
   return buildEqualGroupsProblem(p.size, p.groups, theme);
 }
 
-export function buildEqualGroupsDemoSteps(p: EqualGroupsProblem): DemoStep[] {
+export type EqualGroupsView = 'groups' | 'array' | 'both';
+
+export function buildEqualGroupsDemoSteps(
+  p: EqualGroupsProblem,
+  view: EqualGroupsView = 'both'
+): DemoStep[] {
   const skipText = p.skipCounts.join(', ');
   const meta = EQUAL_GROUPS_THEMES[resolveThemeByItemLabel(p.itemLabel)];
+
+  const step1Title =
+    view === 'array'
+      ? 'Count the rows'
+      : view === 'groups'
+        ? 'Count the equal groups'
+        : 'Count the equal groups and rows';
+
+  const step1Narration =
+    view === 'array'
+      ? `Start by counting the horizontal rows. We see ${p.groups} equal rows.`
+      : view === 'groups'
+        ? `Start by counting the equal groups. We see ${p.groups} equal ${p.containerLabel}.`
+        : `Start by counting the equal groups and rows. We see ${p.groups} equal ${p.containerLabel} and ${p.groups} rows.`;
+
+  const step2Title =
+    view === 'array'
+      ? 'Count tiles in each row'
+      : view === 'groups'
+        ? 'Count inside each group'
+        : 'Count inside each group and row';
+
+  const step2Narration =
+    view === 'array'
+      ? `Count the tiles across the first row: there are ${p.size} tiles (${p.size} columns). Every row holds the exact same amount (${p.size}).`
+      : view === 'groups'
+        ? `Look inside the first ${meta.containerSingular}: there are ${p.size} ${p.itemLabel}. Every ${meta.containerSingular} holds the exact same amount (${p.size}).`
+        : `Look inside the first ${meta.containerSingular} and across the first row: there are ${p.size} ${p.itemLabel}. Every group and row holds the exact same amount (${p.size}).`;
+
+  const step3Narration =
+    view === 'array'
+      ? `Skip-count by ${p.size} for all ${p.groups} rows: ${skipText}. The total is ${p.product} tiles!`
+      : view === 'groups'
+        ? `Skip-count by ${p.size} for all ${p.groups} ${p.containerLabel}: ${skipText}. The total is ${p.product} ${p.itemLabel}!`
+        : `Skip-count by ${p.size} for all ${p.groups} groups and rows: ${skipText}. The total is ${p.product} ${p.itemLabel}!`;
+
+  const step4Narration =
+    view === 'groups'
+      ? `Flip the groups and size! ${p.groups} ${p.containerLabel} of ${p.size} equals ${p.size} ${p.containerLabel} of ${p.groups}. Both give ${p.product}.`
+      : view === 'array'
+        ? `Flip the rows and columns! ${p.groups} rows of ${p.size} equals ${p.size} rows of ${p.groups}. Both give ${p.product}.`
+        : `Flip the groups, rows, and columns! ${p.groups} rows of ${p.size} equals ${p.size} rows of ${p.groups}. Both give ${p.product}.`;
 
   return [
     {
       stepNumber: 1,
-      title: 'Count the equal groups',
-      narration: `Start by counting the groups (or rows). We see ${p.groups} equal ${p.containerLabel}.`,
+      title: step1Title,
+      narration: step1Narration,
       highlightedGroups: 0,
       showArrayFlip: false,
       showProduct: false,
@@ -191,8 +238,8 @@ export function buildEqualGroupsDemoSteps(p: EqualGroupsProblem): DemoStep[] {
     },
     {
       stepNumber: 2,
-      title: 'Count inside each group',
-      narration: `Look inside the first ${meta.containerSingular}: there are ${p.size} ${p.itemLabel}. Every group holds the exact same amount (${p.size}).`,
+      title: step2Title,
+      narration: step2Narration,
       highlightedGroups: 1,
       showArrayFlip: false,
       showProduct: false,
@@ -201,7 +248,7 @@ export function buildEqualGroupsDemoSteps(p: EqualGroupsProblem): DemoStep[] {
     {
       stepNumber: 3,
       title: 'Skip-count to the total',
-      narration: `Skip-count by ${p.size} for all ${p.groups} groups: ${skipText}. The total is ${p.product} ${p.itemLabel}!`,
+      narration: step3Narration,
       highlightedGroups: p.groups,
       showArrayFlip: false,
       showProduct: true,
@@ -210,7 +257,7 @@ export function buildEqualGroupsDemoSteps(p: EqualGroupsProblem): DemoStep[] {
     {
       stepNumber: 4,
       title: 'Commutative check (flip!)',
-      narration: `Flip the rows and columns! ${p.groups} rows of ${p.size} equals ${p.size} rows of ${p.groups}. Both give ${p.product}.`,
+      narration: step4Narration,
       highlightedGroups: p.groups,
       showArrayFlip: true,
       showProduct: true,

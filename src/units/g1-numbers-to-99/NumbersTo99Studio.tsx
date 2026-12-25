@@ -653,9 +653,20 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
 
   const guidedHintText = useMemo(() => {
     if (tab === 'chart-120') {
-      return guidedChartCfg.move === '+10' || guidedChartCfg.move === '-10'
-        ? 'On the 120-chart, +10 jumps 1 row straight down and −10 jumps 1 row straight up. The ones digit stays the same!'
-        : `Count 1 step ${guidedChartCfg.move === '+1' ? 'right (or to the next row)' : 'left (or to the previous row)'}.`;
+      if (guidedChartCfg.move === '+10') {
+        return 'On the 120-chart, +10 jumps 1 row straight down. The ones digit stays the same!';
+      }
+      if (guidedChartCfg.move === '-10') {
+        return 'On the 120-chart, −10 jumps 1 row straight up. The ones digit stays the same!';
+      }
+      if (guidedChartCfg.move === '+1') {
+        return guidedChartRes.crossedTen
+          ? 'At the end of the row, +1 wraps down to the start of the next row.'
+          : 'Move 1 square to the right along the same row.';
+      }
+      return guidedChartRes.crossedTen
+        ? 'At the start of the row, −1 wraps up to the end of the previous row.'
+        : 'Move 1 square to the left along the same row.';
     }
     if (unit4Sub === 'compare') {
       return 'Look at the tens rods first! Only check the ones cubes if both numbers have the same tens.';
@@ -663,7 +674,7 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
     if (guidedPvStep === 1) return 'Count the tall amber tens rods in the Tens column.';
     if (guidedPvStep === 2) return 'Count the single green cubes in the Ones column (0 if empty).';
     return 'Write the tens digit first, then the ones digit.';
-  }, [tab, unit4Sub, guidedChartCfg.move, guidedPvStep]);
+  }, [tab, unit4Sub, guidedChartCfg.move, guidedChartRes.crossedTen, guidedPvStep]);
 
   const storySpec = useMemo(() => {
     if (tab === 'chart-120') {

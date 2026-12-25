@@ -141,8 +141,15 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
   }, [datasetIdx, editableCounts]);
 
   const activeDataQuestion = useMemo(
-    () => buildG1DataQuestion(activeDataset, dataKind, catAIdx, catBIdx),
-    [activeDataset, dataKind, catAIdx, catBIdx]
+    () =>
+      buildG1DataQuestion(
+        activeDataset,
+        dataKind,
+        catAIdx,
+        catBIdx,
+        chartView === 'tally' ? 'tally' : activeDataset.graphType
+      ),
+    [activeDataset, dataKind, catAIdx, catBIdx, chartView]
   );
 
   const currentTabFromParams = parseTab(params.tab);
@@ -1287,7 +1294,11 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                   {guidedShowStep && (
                     <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3 text-xs font-bold text-amber-950">
                       {activeDataQuestion.steps[1]?.promptTip ??
-                        'Count each tally mark or square carefully starting from 0.'}
+                        (chartView === 'tally'
+                          ? 'Count each tally mark carefully starting from 0.'
+                          : activeDataset.graphType === 'picture'
+                            ? 'Count each picture symbol carefully starting from 0.'
+                            : 'Count each bar square carefully starting from 0.')}
                     </div>
                   )}
 

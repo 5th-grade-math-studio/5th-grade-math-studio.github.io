@@ -83,6 +83,57 @@ describe('fractionsUnlike exact engine', () => {
     expect(s3.lcd).toBe(6);
     expect(s3.simplified).toEqual({ num: 1, den: 3 });
     expect(s3.formattedAnswer).toBe('1/3');
+
+    // Exact combineTip & label across all (needsCarry, wasReduced) combinations without hedging
+    const addCarryAndReduce = solveUnlikeFractions(
+      'add',
+      { whole: 0, num: 3, den: 4 },
+      { whole: 0, num: 7, den: 12 }
+    );
+    const addCarryNoReduce = s2; // 2/3 + 3/4 = 17/12 = 1 5/12
+    const addNoCarryReduce = solveUnlikeFractions(
+      'add',
+      { whole: 0, num: 1, den: 6 },
+      { whole: 0, num: 1, den: 2 }
+    );
+    const addNoCarryNoReduce = s1; // 1/2 + 1/3 = 5/6
+    const subReduce = s3; // 5/6 - 1/2 = 2/6 = 1/3
+    const subNoReduce = solveUnlikeFractions(
+      'sub',
+      { whole: 0, num: 3, den: 4 },
+      { whole: 0, num: 1, den: 3 }
+    );
+
+    const c1 = addCarryAndReduce.steps[addCarryAndReduce.steps.length - 1];
+    expect(c1.label).toBe('Add & Simplify');
+    expect(c1.promptTip).toContain('Then regroup into wholes and simplify.');
+
+    const c2 = addCarryNoReduce.steps[addCarryNoReduce.steps.length - 1];
+    expect(c2.label).toBe('Add & Simplify');
+    expect(c2.promptTip).toContain('Then regroup into wholes.');
+    expect(c2.promptTip).not.toContain('simplify');
+
+    const c3 = addNoCarryReduce.steps[addNoCarryReduce.steps.length - 1];
+    expect(c3.label).toBe('Add & Simplify');
+    expect(c3.promptTip).toContain('Then simplify the fraction.');
+    expect(c3.promptTip).not.toContain('regroup');
+
+    const c4 = addNoCarryNoReduce.steps[addNoCarryNoReduce.steps.length - 1];
+    expect(c4.label).toBe('Add Fractions');
+    expect(c4.promptTip).toContain('The result is already in simplest form.');
+
+    const c5 = subReduce.steps[subReduce.steps.length - 1];
+    expect(c5.label).toBe('Subtract & Simplify');
+    expect(c5.promptTip).toContain('Then simplify the fraction.');
+
+    const c6 = subNoReduce.steps[subNoReduce.steps.length - 1];
+    expect(c6.label).toBe('Subtract Fractions');
+    expect(c6.promptTip).toContain('The result is already in simplest form.');
+
+    for (const combineStep of [c1, c2, c3, c4, c5, c6]) {
+      expect(combineStep.promptTip).not.toContain('Regroup or simplify if needed');
+      expect(combineStep.promptTip).not.toContain('Simplify if needed');
+    }
   });
 
   it('handles mixed-number carry and borrow regrouping', () => {

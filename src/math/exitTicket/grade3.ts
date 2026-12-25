@@ -77,7 +77,7 @@ export function buildG3Unit1(rng: () => number, idx: number): ExitTicketQuestion
     };
   }
 
-  const item = generateScaledGraphSprintItem(rng);
+  const item = generateScaledGraphSprintItem(rng, undefined, 'picture');
   const scaleLine = item.dataset.categories
     .map((c) => `${c.label}: ${c.iconCount} ${c.iconCount === 1 ? 'symbol' : 'symbols'}`)
     .join(', ');
@@ -94,7 +94,7 @@ export function buildG3Unit1(rng: () => number, idx: number): ExitTicketQuestion
     checkAnswer: (raw) => {
       const n = parseStrictWhole(raw);
       if (n === null) return { ok: false, feedback: 'Enter a whole number to check your answer.' };
-      const fb = getScaledGraphFeedback(String(n), item.question, item.dataset.scale);
+      const fb = getScaledGraphFeedback(String(n), item.question, item.dataset.scale, 'picture');
       if (fb.ok) return { ok: true, feedback: fb.message };
       if (fb.kind === 'unscaled-count') {
         return {

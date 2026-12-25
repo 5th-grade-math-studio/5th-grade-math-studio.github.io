@@ -149,7 +149,10 @@ export function solveAddSub100(op: AddSub100Op, a: number, b: number): AddSub100
         title: 'Find the total sum',
         narration: `${formatTensOnesWord(Math.floor(answer / 10), 'ten')} and ${formatTensOnesWord(finalOnes, 'one')} make ${answer}: ${a} + ${b} = ${answer}.`,
         promptTitle: `Step 3: What is ${a} + ${b} in all?`,
-        promptTip: 'Put the final tens and ones together to read the 2-digit sum (or 100).',
+        promptTip:
+          answer === 100
+            ? '10 tens bundle into 1 hundred — write the 3-digit sum.'
+            : 'Put the final tens and ones together to read the 2-digit sum.',
         expectedInput: answer,
         displayTens: Math.floor(answer / 10),
         displayOnes: finalOnes,

@@ -352,13 +352,14 @@ export function getPowerOfTenFeedback(_expectedVal: number, exp: number, userVal
 }
 
 export function getPowerShiftFeedback(sol: PowerShiftResult, userRaw: string): string {
+  const placeLabel = `${sol.exponent} ${sol.exponent === 1 ? 'place' : 'places'}`;
   const wrongDir = shiftByPowerOfTen(sol.input, sol.op === 'mul' ? 'div' : 'mul', sol.exponent);
   if (exactNumericStringsEqual(userRaw, wrongDir.result)) {
     return sol.op === 'mul'
-      ? `Wrong direction! Multiplying by ${sol.powerSymbol} makes the number BIGGER — shift digits LEFT ${sol.exponent} place(s).`
-      : `Wrong direction! Dividing by ${sol.powerSymbol} makes the number SMALLER — shift digits RIGHT ${sol.exponent} place(s).`;
+      ? `Wrong direction! Multiplying by ${sol.powerSymbol} makes the number BIGGER — shift digits LEFT ${placeLabel}.`
+      : `Wrong direction! Dividing by ${sol.powerSymbol} makes the number SMALLER — shift digits RIGHT ${placeLabel}.`;
   }
-  return `Shift every digit ${sol.exponent} place(s) ${sol.op === 'mul' ? 'LEFT' : 'RIGHT'} across the decimal point.`;
+  return `Shift every digit ${placeLabel} ${sol.op === 'mul' ? 'LEFT' : 'RIGHT'} across the decimal point.`;
 }
 
 export function exactNumericStringsEqual(a: string, b: string): boolean {
@@ -386,10 +387,10 @@ export function getMetricFeedback(preset: MetricConversionPreset, userRaw: strin
   for (const e of offByOne) {
     const attempt = shiftByPowerOfTen(preset.value, preset.op, e);
     if (exactNumericStringsEqual(userRaw, attempt.result)) {
-      return `Close — you shifted ${e} place(s), but ${preset.fromUnit} to ${preset.toUnit} uses 10${SUPERSCRIPTS[preset.exponent]} (${preset.exponent} places).`;
+      return `Close — you shifted ${e} ${e === 1 ? 'place' : 'places'}, but ${preset.fromUnit} to ${preset.toUnit} uses 10${SUPERSCRIPTS[preset.exponent]} (${preset.exponent} ${preset.exponent === 1 ? 'place' : 'places'}).`;
     }
   }
-  return `Use ${preset.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[preset.exponent]} and shift every digit ${preset.exponent} place(s) ${preset.op === 'mul' ? 'LEFT' : 'RIGHT'}.`;
+  return `Use ${preset.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[preset.exponent]} and shift every digit ${preset.exponent} ${preset.exponent === 1 ? 'place' : 'places'} ${preset.op === 'mul' ? 'LEFT' : 'RIGHT'}.`;
 }
 
 export interface PowerShiftStep {

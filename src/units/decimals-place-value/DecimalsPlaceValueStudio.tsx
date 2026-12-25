@@ -550,13 +550,15 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
     if (tab === 'place-value') {
       if (!gInput.trim()) return;
+      const shiftPlaces = Math.abs(gShiftQ.shift);
+      const shiftPlaceLabel = `${shiftPlaces} ${shiftPlaces === 1 ? 'place' : 'places'}`;
       if (decimalsEqual(gInput, gShiftQ.answer)) {
         playSound('complete');
         setGSolved(true);
         setGFeedback({
           kind: 'success',
           text: `Awesome! ${gShiftQ.number} ${gShiftQ.factorLabel} = ${gShiftQ.answer}. Digits shifted ${
-            gShiftQ.shift > 0 ? `${gShiftQ.shift} place(s) LEFT` : `${Math.abs(gShiftQ.shift)} place(s) RIGHT`
+            gShiftQ.shift > 0 ? `${shiftPlaceLabel} LEFT` : `${shiftPlaceLabel} RIGHT`
           }!`,
         });
       } else {
@@ -564,7 +566,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
         const dir = gShiftQ.shift > 0 ? 'LEFT (number gets bigger)' : 'RIGHT (number gets smaller)';
         setGFeedback({
           kind: 'error',
-          text: `Not quite! For ${gShiftQ.factorLabel}, shift every digit ${Math.abs(gShiftQ.shift)} place(s) ${dir}.`,
+          text: `Not quite! For ${gShiftQ.factorLabel}, shift every digit ${shiftPlaceLabel} ${dir}.`,
         });
       }
       return;
@@ -712,11 +714,12 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
     if (sprintRevealed || !sprintInput.trim()) return;
     if (sprintQ.kind === 'shift') {
       const ok = decimalsEqual(sprintInput, sprintQ.data.answer);
+      const shiftPlaces = Math.abs(sprintQ.data.shift);
       recordSprintOutcome(
         ok,
         ok
           ? `Correct! ${sprintQ.data.number} ${sprintQ.data.factorLabel} = ${sprintQ.data.answer}.`
-          : `Try shifting digits ${sprintQ.data.shift > 0 ? 'LEFT' : 'RIGHT'} by ${Math.abs(sprintQ.data.shift)} place(s).`
+          : `Try shifting digits ${sprintQ.data.shift > 0 ? 'LEFT' : 'RIGHT'} by ${shiftPlaces} ${shiftPlaces === 1 ? 'place' : 'places'}.`
       );
     } else if (sprintQ.kind === 'digit') {
       const ok = sprintInput.trim() === sprintQ.data.answer;

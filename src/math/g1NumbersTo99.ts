@@ -373,18 +373,46 @@ export function getChart120Neighbor(n: number, move: Chart120Move): Chart120Neig
     };
   }
 
-  const isVertical = move === '+10' || move === '-10';
   const crossedTen = Math.floor((n - 1) / 10) !== Math.floor((to - 1) / 10);
-  const directionText =
-    move === '+1'
-      ? '1 step forward (to the right, or down to the start of the next row)'
-      : move === '-1'
-        ? '1 step backward (to the left, or up to the end of the previous row)'
-        : move === '+10'
-          ? '1 row down (+10, keeping the ones digit the same)'
-          : '1 row up (−10, keeping the ones digit the same)';
 
-  const explanation = `Start at ${n} and move ${directionText} to land on ${to}.`;
+  const explanation =
+    move === '+1'
+      ? crossedTen
+        ? `Start at ${n} at the end of the row and wrap down to the start of the next row to land on ${to}.`
+        : `Start at ${n} and move 1 square to the right to land on ${to}.`
+      : move === '-1'
+        ? crossedTen
+          ? `Start at ${n} at the start of the row and wrap up to the end of the previous row to land on ${to}.`
+          : `Start at ${n} and move 1 square to the left to land on ${to}.`
+        : move === '+10'
+          ? `Start at ${n} and move 1 row down (+10, keeping the ones digit the same) to land on ${to}.`
+          : `Start at ${n} and move 1 row up (−10, keeping the ones digit the same) to land on ${to}.`;
+
+  const step1Tip =
+    move === '+10'
+      ? 'Moving +10 jumps 1 row straight down while the ones digit stays the same.'
+      : move === '-10'
+        ? 'Moving −10 jumps 1 row straight up while the ones digit stays the same.'
+        : move === '+1'
+          ? crossedTen
+            ? 'At the end of a row, +1 wraps down to the start of the next row.'
+            : 'Moving +1 steps 1 square to the right along the same row.'
+          : crossedTen
+            ? 'At the start of a row, −1 wraps up to the end of the previous row.'
+            : 'Moving −1 steps 1 square to the left along the same row.';
+
+  const step2Tip =
+    move === '+10'
+      ? `Keep the ones digit (${n % 10}) and jump 1 row down (+1 ten).`
+      : move === '-10'
+        ? `Keep the ones digit (${n % 10}) and jump 1 row up (−1 ten).`
+        : move === '+1'
+          ? crossedTen
+            ? 'Wrap down from the end of the row to the first square of the next row.'
+            : 'Count 1 square to the right along the row.'
+          : crossedTen
+            ? 'Wrap up from the start of the row to the last square of the previous row.'
+            : 'Count 1 square to the left along the row.';
 
   const steps: Chart120Step[] = [
     {
@@ -392,9 +420,7 @@ export function getChart120Neighbor(n: number, move: Chart120Move): Chart120Neig
       title: `Find ${n} on the 120-chart`,
       narration: `Locate ${n} on the chart before moving ${move}.`,
       promptTitle: `Step 1: Start at ${n}`,
-      promptTip: isVertical
-        ? 'Moving by 10 changes the row (tens) while the ones digit stays the same.'
-        : 'Moving by 1 steps left or right along the count sequence.',
+      promptTip: step1Tip,
       revealTarget: false,
     },
     {
@@ -402,9 +428,7 @@ export function getChart120Neighbor(n: number, move: Chart120Move): Chart120Neig
       title: `Move ${move} to ${to}`,
       narration: explanation,
       promptTitle: `Step 2: What number is ${move} from ${n}?`,
-      promptTip: isVertical
-        ? `Keep the ones digit (${n % 10}) and change the tens by 1.`
-        : 'Count 1 step along the 120-chart.',
+      promptTip: step2Tip,
       revealTarget: true,
     },
   ];

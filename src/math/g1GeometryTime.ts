@@ -426,7 +426,7 @@ export function buildG1TimeSteps(hour: number, minute: 0 | 30): G1TimeStep[] {
       title: `Write ${formatted}`,
       narration: `Put the hour and minutes together with a colon: ${formatted}.`,
       promptTitle: 'Step 3: Write the digital time (H:MM)',
-      promptTip: 'Write the hour first, then a colon, then 00 or 30.',
+      promptTip: 'Write the hour first, then a colon, then the two minute digits from Step 2.',
       revealHour: true,
       revealMinutes: true,
       revealDigital: true,
@@ -469,7 +469,7 @@ export function buildG1SharesSteps(
           ? '2 equal shares are called halves. Each share is 1 half.'
           : '4 equal shares are called fourths (or quarters). Each fourth is smaller than a half because the whole is cut into more pieces.',
       promptTitle: `Step 2: What are ${parts} equal shares called?`,
-      promptTip: '2 equal shares make halves; 4 equal shares make fourths or quarters.',
+      promptTip: 'Count how many equal shares make the whole shape to name them.',
       revealFraction: false,
     },
     {

@@ -560,7 +560,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
         ? 'The long minute hand points to 12 (:00). Read the number the short hour hand points to.'
         : 'The long minute hand points to 6 (:30). The short hour hand is halfway between two numbers — pick the hour it just passed!'
       : guidedShareKind === 'shares'
-        ? '2 equal shares are called halves; 4 equal shares are called fourths (or quarters).'
+        ? 'Count how many equal shares make the whole shape to name them.'
         : 'Count only the flat straight edges (turning or recoloring a shape never changes its straight sides).';
 
   const sprint2DSpec =

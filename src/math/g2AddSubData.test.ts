@@ -119,6 +119,33 @@ describe('g2AddSubData math engine', () => {
     expect(mostQ.answer).toBe(9);
     const fewestQ = buildGraphQuestion(ds, 'fewest');
     expect(fewestQ.answer).toBe(3);
+
+    // Picture vs Bar specialized feedback across operation kinds
+    const barDs = GRAPH_DATASETS[1]; // class-pets (bar)
+    const picMore = buildGraphQuestion(ds, 'how-many-more', 0, 1); // 7 - 4 = 3
+    const barMore = buildGraphQuestion(barDs, 'how-many-more', 0, 1); // 8 - 6 = 2
+
+    expect(getUnscaledGraphFeedback('3', picMore).message).toContain('picture circle');
+    expect(getUnscaledGraphFeedback('2', barMore).message).toContain('bar square');
+    expect(getUnscaledGraphFeedback('7', picMore).message).toContain('rows');
+    expect(getUnscaledGraphFeedback('8', barMore).message).toContain('bars');
+    expect(getUnscaledGraphFeedback('2', picMore).message).toContain('picture circle');
+    expect(getUnscaledGraphFeedback('1', barMore).message).toContain('bar step');
+
+    for (const kind of ['most', 'fewest', 'how-many-more', 'how-many-fewer', 'total-two'] as const) {
+      const pq = buildGraphQuestion(ds, kind, 0, 1);
+      const bq = buildGraphQuestion(barDs, kind, 0, 1);
+      const pWrong = getUnscaledGraphFeedback('99', pq).message;
+      const bWrong = getUnscaledGraphFeedback('99', bq).message;
+      expect(pWrong).toContain('picture circle');
+      expect(bWrong).toContain('bar square');
+      for (const msg of [pWrong, bWrong]) {
+        expect(msg).not.toContain('symbol or bar square');
+        expect(msg).not.toContain('bar step or picture circle');
+        expect(msg).not.toContain('square or circle');
+        expect(msg).not.toContain('check the operation');
+      }
+    }
   });
 
   it('formats singular/plural counter copy cleanly', () => {

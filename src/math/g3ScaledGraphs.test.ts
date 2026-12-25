@@ -151,17 +151,129 @@ describe('g3ScaledGraphs engine', () => {
     };
     const readOne = buildGraphQuestion(oneItemDataset, 'read', 0);
     const picSteps = buildGraphDemoSteps(oneItemDataset, readOne, 'picture');
+    expect(picSteps[1].title).toBe('Count Picture Symbols');
     expect(picSteps[1].formulaText).toBe('Dogs = 1 symbol');
     expect(picSteps[1].narration).toContain('1 symbol');
 
     const barSteps = buildGraphDemoSteps(oneItemDataset, readOne, 'bar');
+    expect(barSteps[1].title).toBe('Read Bar Gridlines');
     expect(barSteps[0].formulaText).toContain('1 grid step');
     expect(barSteps[1].formulaText).toBe('Dogs = 1 step');
     expect(barSteps[1].narration).toContain('1 step');
     expect(barSteps[2].narration).toContain('Each step represents');
 
     const cmpBarSteps = buildGraphDemoSteps(pets, cmpPets, 'bar');
+    expect(cmpBarSteps[1].title).toBe('Read Bar Gridlines');
     expect(cmpBarSteps[1].formulaText).toBe('7 − 2 = 5 more steps');
+
+    // graphType-aware feedback without hedged copy
+    const readPets = buildGraphQuestion(pets, 'read', 0); // Dogs = 7 symbols / 14
+    const picUnscaledOne = getScaledGraphFeedback('1', readOne, 2, 'picture');
+    expect(picUnscaledOne.kind).toBe('unscaled-count');
+    expect(picUnscaledOne.message).toContain('1 is the count of symbol,');
+    expect(picUnscaledOne.message).toContain('Each symbol is worth');
+
+    const barUnscaledOne = getScaledGraphFeedback('1', readOne, 2, 'bar');
+    expect(barUnscaledOne.kind).toBe('unscaled-count');
+    expect(barUnscaledOne.message).toContain('1 is the count of grid step,');
+    expect(barUnscaledOne.message).toContain('Each grid step is worth');
+
+    const picUnscaled = getScaledGraphFeedback('7', readPets, 2, 'picture');
+    expect(picUnscaled.kind).toBe('unscaled-count');
+    expect(picUnscaled.message).toContain('symbols');
+    expect(picUnscaled.message).toContain('Each symbol is worth');
+    expect(picUnscaled.message).not.toContain('symbols or grid steps');
+    expect(picUnscaled.message).not.toContain('symbol or gridline');
+
+    const barUnscaled = getScaledGraphFeedback('7', readPets, 2, 'bar');
+    expect(barUnscaled.kind).toBe('unscaled-count');
+    expect(barUnscaled.message).toContain('grid steps');
+    expect(barUnscaled.message).toContain('Each grid step is worth');
+    expect(barUnscaled.message).not.toContain('symbols or grid steps');
+    expect(barUnscaled.message).not.toContain('symbol or gridline');
+
+    const picWrongRead = getScaledGraphFeedback('99', readPets, 2, 'picture');
+    expect(picWrongRead.message).toContain('Count the symbols');
+    expect(picWrongRead.message).not.toContain('symbols or grid steps');
+    expect(picWrongRead.message).not.toContain('use add or subtract only');
+
+    const barWrongRead = getScaledGraphFeedback('99', readPets, 2, 'bar');
+    expect(barWrongRead.message).toContain('Count the grid steps');
+    expect(barWrongRead.message).not.toContain('symbols or grid steps');
+    expect(barWrongRead.message).not.toContain('use add or subtract only');
+  });
+
+  it('emits bar vs picture unit nouns across buildGraphQuestion, Step 4 demo narration, feedback, and sprint generation', () => {
+    const pets = cloneDataset(SCALED_GRAPH_DATASETS[1], 2); // Dogs 7, Cats 5, Fish 4, Birds 2
+    const oneStepDataset = {
+      ...pets,
+      categories: [
+        { id: 'dogs', label: 'Dogs', iconCount: 1, role: 'amber' as const },
+        { id: 'cats', label: 'Cats', iconCount: 2, role: 'emerald' as const },
+      ],
+    };
+
+    const barReadOne = buildGraphQuestion(oneStepDataset, 'read', 0, undefined, 'bar');
+    expect(barReadOne.explanation).toContain('1 grid step × 2 = 2');
+    expect(barReadOne.explanation).not.toMatch(/\bsymbols?\b/);
+
+    const barRead = buildGraphQuestion(pets, 'read', 0, undefined, 'bar');
+    expect(barRead.explanation).toContain('7 grid steps × 2 = 14');
+    expect(barRead.explanation).not.toMatch(/\bsymbols?\b/);
+
+    const barFullTotal = buildGraphQuestion(pets, 'total', 0, undefined, 'bar');
+    expect(barFullTotal.explanation).toContain('18 grid steps');
+    expect(barFullTotal.explanation).not.toMatch(/\bsymbols?\b/);
+
+    const picRead = buildGraphQuestion(pets, 'read', 0, undefined, 'picture');
+    expect(picRead.explanation).toContain('7 symbols × 2 = 14');
+    expect(picRead.explanation).not.toContain('grid step');
+
+    const picFullTotal = buildGraphQuestion(pets, 'total', 0, undefined, 'picture');
+    expect(picFullTotal.explanation).toContain('18 symbols');
+    expect(picFullTotal.explanation).not.toContain('grid step');
+
+    const barReadSteps = buildGraphDemoSteps(pets, barRead, 'bar');
+    expect(barReadSteps[3].narration).toBe(barRead.explanation);
+    expect(barReadSteps[3].narration).toContain('7 grid steps');
+    expect(barReadSteps[3].narration).not.toMatch(/\bsymbols?\b/);
+
+    const barTotalSteps = buildGraphDemoSteps(pets, barFullTotal, 'bar');
+    expect(barTotalSteps[3].narration).toBe(barFullTotal.explanation);
+    expect(barTotalSteps[3].narration).toContain('18 grid steps');
+    expect(barTotalSteps[3].narration).not.toMatch(/\bsymbols?\b/);
+
+    const barReadCorrect = getScaledGraphFeedback(String(barRead.answer), barRead, 2, 'bar');
+    expect(barReadCorrect).toMatchObject({ ok: true, kind: 'correct' });
+    expect(barReadCorrect.message).toContain('Spot on!');
+    expect(barReadCorrect.message).toContain('7 grid steps');
+    expect(barReadCorrect.message).not.toMatch(/\bsymbols?\b/);
+
+    const barTotalCorrect = getScaledGraphFeedback(String(barFullTotal.answer), barFullTotal, 2, 'bar');
+    expect(barTotalCorrect).toMatchObject({ ok: true, kind: 'correct' });
+    expect(barTotalCorrect.message).toContain('Spot on!');
+    expect(barTotalCorrect.message).toContain('18 grid steps');
+    expect(barTotalCorrect.message).not.toMatch(/\bsymbols?\b/);
+
+    // Verify sprint item generation matches question.explanation unit noun to graphType
+    for (const filter of ['bar', 'picture', undefined] as const) {
+      const rng = makeSeededRng(filter === 'bar' ? 101 : filter === 'picture' ? 202 : 303);
+      for (let i = 0; i < 40; i++) {
+        const item = generateScaledGraphSprintItem(rng, undefined, filter);
+        if (filter) expect(item.graphType).toBe(filter);
+        if (item.graphType === 'bar') {
+          expect(item.question.explanation).not.toMatch(/\bsymbols?\b/);
+          if (item.question.kind === 'read' || (item.question.kind === 'total' && item.question.targetIds.length > 2)) {
+            expect(item.question.explanation).toMatch(/\bgrid steps?\b/);
+          }
+        } else {
+          expect(item.question.explanation).not.toMatch(/\bgrid steps?\b/);
+          if (item.question.kind === 'read' || (item.question.kind === 'total' && item.question.targetIds.length > 2)) {
+            expect(item.question.explanation).toMatch(/\bsymbols?\b/);
+          }
+        }
+      }
+    }
   });
 
   it('validateCustomGraphDemo accepts valid inputs and rejects decimals, non-digits, out-of-range counts, invalid options, and identical compare categories', () => {

@@ -77,7 +77,9 @@ describe('powersOfTen engine', () => {
     const mCm = METRIC_PRESETS[0]; // 3.4 m -> 340 cm (mul 10^2)
     expect(getMetricFeedback(mCm, '0.034')).toContain('Wrong direction');
     expect(getMetricFeedback(mCm, '0.034')).toContain('shift digits LEFT');
-    expect(getMetricFeedback(mCm, '34')).toContain('1 place(s)');
+    expect(getMetricFeedback(mCm, '34')).toContain('1 place');
+    expect(getMetricFeedback(mCm, '34')).not.toContain('1 places');
+    expect(getMetricFeedback(mCm, '34')).not.toContain('place(s)');
     expect(getMetricFeedback(mCm, '999')).toContain('shift every digit');
     expect(getMetricFeedback(mCm, '999')).not.toContain('shift the decimal');
     const p = generateRandomPowerShift();
@@ -168,6 +170,20 @@ describe('powersOfTen engine', () => {
     expect(mSteps[1].expectedValue).toBe('120000');
     expect(getMetricStepFeedback(mSteps[0], custom, 'div-5')).toContain('LARGER');
     expect(getMetricStepFeedback(mSteps[0], custom, 'mul-3')).toContain('Right operation');
-    expect(getMetricStepFeedback(mSteps[1], custom, '12000')).toContain('4 place(s)');
+    expect(getMetricStepFeedback(mSteps[1], custom, '12000')).toContain('4 places');
+    expect(getMetricStepFeedback(mSteps[1], custom, '12000')).not.toContain('place(s)');
+
+    const sol1 = shiftByPowerOfTen('1.8', 'mul', 1);
+    expect(getPowerShiftFeedback(sol1, '99')).toContain('1 place');
+    expect(getPowerShiftFeedback(sol1, '99')).not.toContain('1 places');
+    expect(getPowerShiftFeedback(sol1, '99')).not.toContain('place(s)');
+
+    const sol2 = shiftByPowerOfTen('4.75', 'mul', 2);
+    expect(getPowerShiftFeedback(sol2, '99')).toContain('2 places');
+    expect(getPowerShiftFeedback(sol2, '99')).not.toContain('place(s)');
+
+    expect(buildPowerShiftSteps(sol1)[2].promptTitle).toContain('1 place ');
+    expect(buildPowerShiftSteps(sol2)[2].promptTitle).toContain('2 places ');
+    expect(buildMetricSteps(custom)[1].promptTip).toContain('5 places ');
   });
 });

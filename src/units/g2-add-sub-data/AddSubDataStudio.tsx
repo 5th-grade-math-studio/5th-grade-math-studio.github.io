@@ -169,7 +169,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
               ? `Combine ${q.catA.count} and ${q.catB.count} together.`
               : `Find the difference between ${q.catA.count} and ${q.catB.count}.`
           }`
-        : `Compare all 4 bars or rows side by side to find the ${q.kind === 'most' ? 'tallest/longest' : 'shortest'} category.`,
+        : `Compare all 4 ${activeDataset.graphType === 'picture' ? 'rows' : 'bars'} side by side to find the ${q.kind === 'most' ? 'longest' : 'shortest'} category.`,
       revealAnswer: false,
     };
     const step3 = {

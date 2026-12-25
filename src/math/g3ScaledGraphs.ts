@@ -132,7 +132,8 @@ export function buildGraphQuestion(
   dataset: ScaledGraphDataset,
   kind: GraphQuestionKind,
   catAIdx: number,
-  catBIdx?: number
+  catBIdx?: number,
+  graphType: GraphType = 'picture'
 ): GraphQuestion {
   const cats = dataset.categories;
   const count = cats.length;
@@ -142,7 +143,14 @@ export function buildGraphQuestion(
 
   if (kind === 'read') {
     const val = getCategoryValue(catA, scale);
-    const symWord = catA.iconCount === 1 ? 'symbol' : 'symbols';
+    const unitWord =
+      graphType === 'bar'
+        ? catA.iconCount === 1
+          ? 'grid step'
+          : 'grid steps'
+        : catA.iconCount === 1
+          ? 'symbol'
+          : 'symbols';
     return {
       kind: 'read',
       prompt:
@@ -152,7 +160,7 @@ export function buildGraphQuestion(
       targetIds: [catA.id],
       answer: val,
       iconCountAnswer: catA.iconCount,
-      explanation: `${catA.label} has ${catA.iconCount} ${symWord} × ${scale} = ${val} ${dataset.unitWord}.`,
+      explanation: `${catA.label} has ${catA.iconCount} ${unitWord} × ${scale} = ${val} ${dataset.unitWord}.`,
     };
   }
 
@@ -217,13 +225,21 @@ export function buildGraphQuestion(
 
   const iconSum = getCategoryIconSum(dataset);
   const answer = iconSum * scale;
+  const totalUnitWord =
+    graphType === 'bar'
+      ? iconSum === 1
+        ? 'grid step'
+        : 'grid steps'
+      : iconSum === 1
+        ? 'symbol'
+        : 'symbols';
   return {
     kind: 'total',
     prompt: `How many ${dataset.unitWord} are there in all across the graph?`,
     targetIds: cats.map((c) => c.id),
     answer,
     iconCountAnswer: iconSum,
-    explanation: `Add all categories: ${cats.map((c) => c.iconCount).join(' + ')} = ${iconSum} symbols, then ${iconSum} × ${scale} = ${answer} ${dataset.unitWord}.`,
+    explanation: `Add all categories: ${cats.map((c) => c.iconCount).join(' + ')} = ${iconSum} ${totalUnitWord}, then ${iconSum} × ${scale} = ${answer} ${dataset.unitWord}.`,
   };
 }
 
@@ -236,7 +252,8 @@ export interface ScaledGraphFeedback {
 export function getScaledGraphFeedback(
   userAnswer: string,
   q: GraphQuestion,
-  scale: GraphScale
+  scale: GraphScale,
+  graphType?: GraphType
 ): ScaledGraphFeedback {
   const trimmed = userAnswer.trim();
   if (!trimmed || !/^-?\d+$/.test(trimmed)) {
@@ -258,10 +275,26 @@ export function getScaledGraphFeedback(
   }
 
   if (parsed === q.iconCountAnswer) {
+    const countLabel =
+      graphType === 'picture'
+        ? parsed === 1
+          ? 'symbol'
+          : 'symbols'
+        : graphType === 'bar'
+          ? parsed === 1
+            ? 'grid step'
+            : 'grid steps'
+          : 'symbols or grid steps';
+    const unitEachLabel =
+      graphType === 'picture'
+        ? 'symbol'
+        : graphType === 'bar'
+          ? 'grid step'
+          : 'symbol or gridline';
     return {
       ok: false,
       kind: 'unscaled-count',
-      message: `Watch the scale key! ${parsed} is the count of symbols or grid steps, not the scaled total. Each symbol or gridline is worth ${scale}, so multiply ${parsed} × ${scale}.`,
+      message: `Watch the scale key! ${parsed} is the count of ${countLabel}, not the scaled total. Each ${unitEachLabel} is worth ${scale}, so multiply ${parsed} × ${scale}.`,
     };
   }
 
@@ -283,12 +316,18 @@ export function getScaledGraphFeedback(
     };
   }
 
+  const readUnitLabel =
+    graphType === 'picture'
+      ? 'symbols'
+      : graphType === 'bar'
+        ? 'grid steps'
+        : 'symbols or grid steps';
   const guidance =
     q.kind === 'compare'
       ? `Find each highlighted category's value using ×${scale}, then subtract (don't add) the smaller scaled category count from the larger one.`
       : q.kind === 'total'
         ? `Find each highlighted category's value using ×${scale}, then add (don't subtract) the scaled category counts together.`
-        : `Count the symbols or grid steps for the highlighted category and multiply by ×${scale} (use add or subtract only when combining or comparing categories).`;
+        : `Count the ${readUnitLabel} for the highlighted category and multiply by ×${scale}.`;
 
   return {
     ok: false,
@@ -375,7 +414,7 @@ export function buildGraphDemoSteps(
     },
     {
       stepNumber: 2,
-      title: 'Count Symbols or Read Gridlines',
+      title: graphType === 'bar' ? 'Read Bar Gridlines' : 'Count Picture Symbols',
       narration: countNarration,
       focusKey: false,
       focusIds: q.targetIds,
@@ -468,7 +507,8 @@ export interface ScaledGraphSprintItem {
 
 export function generateScaledGraphSprintItem(
   rng: () => number = Math.random,
-  prevKey?: string
+  prevKey?: string,
+  graphTypeFilter?: GraphType
 ): ScaledGraphSprintItem {
   const buildOne = (bump: number): ScaledGraphSprintItem => {
     const templateIdx =
@@ -476,7 +516,8 @@ export function generateScaledGraphSprintItem(
     const datasetTemplate = SCALED_GRAPH_DATASETS[templateIdx];
     const scaleIdx = (Math.floor(rng() * GRAPH_SCALES.length) + bump) % GRAPH_SCALES.length;
     const scale = GRAPH_SCALES[scaleIdx];
-    const graphType: GraphViewMode = rng() < 0.5 ? 'picture' : 'bar';
+    const rolledGraphType: GraphViewMode = rng() < 0.5 ? 'picture' : 'bar';
+    const graphType: GraphViewMode = graphTypeFilter ?? rolledGraphType;
     const kinds: readonly GraphQuestionKind[] = ['read', 'compare', 'total'];
     const kind = kinds[(Math.floor(rng() * kinds.length) + bump) % kinds.length];
 
@@ -501,7 +542,7 @@ export function generateScaledGraphSprintItem(
 
     let question: GraphQuestion;
     if (kind === 'read') {
-      question = buildGraphQuestion(dataset, 'read', catAIdx);
+      question = buildGraphQuestion(dataset, 'read', catAIdx, undefined, graphType);
     } else if (kind === 'compare') {
       let catBIdx = Math.floor(rng() * count) % count;
       if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
@@ -510,16 +551,16 @@ export function generateScaledGraphSprintItem(
         const diffIdx = categories.findIndex((c) => c.iconCount !== categories[catAIdx].iconCount);
         if (diffIdx >= 0) catBIdx = diffIdx;
       }
-      question = buildGraphQuestion(dataset, 'compare', catAIdx, catBIdx);
+      question = buildGraphQuestion(dataset, 'compare', catAIdx, catBIdx, graphType);
     } else {
       // total: mix 2-category totals and full-graph totals
       const useTwoCats = rng() < 0.7;
       if (useTwoCats) {
         let catBIdx = Math.floor(rng() * count) % count;
         if (catBIdx === catAIdx) catBIdx = (catAIdx + 1) % count;
-        question = buildGraphQuestion(dataset, 'total', catAIdx, catBIdx);
+        question = buildGraphQuestion(dataset, 'total', catAIdx, catBIdx, graphType);
       } else {
-        question = buildGraphQuestion(dataset, 'total', catAIdx);
+        question = buildGraphQuestion(dataset, 'total', catAIdx, undefined, graphType);
       }
     }
 

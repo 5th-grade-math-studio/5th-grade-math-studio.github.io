@@ -320,12 +320,13 @@ export function buildUnit6(rng: () => number, idx: number): ExitTicketQuestion {
     const sol = shiftByPowerOfTen(input, op, exp);
     const sym = op === 'mul' ? '×' : '÷';
     const info = getPowerOfTenInfo(exp);
+    const expPlaceLabel = `${exp} ${exp === 1 ? 'place' : 'places'}`;
     return {
       id: `u6-${idx}`,
       unitLabel: 'Unit 6 · Powers of 10',
       standard: '5.NBT.A.2',
       prompt: `Solve: ${input} ${sym} ${info.symbol} = ?`,
-      hint: `Shift every digit ${exp} place(s) ${op === 'mul' ? 'LEFT' : 'RIGHT'}.`,
+      hint: `Shift every digit ${expPlaceLabel} ${op === 'mul' ? 'LEFT' : 'RIGHT'}.`,
       inputKind: 'decimal',
       placeholder: 'answer',
       expectedDisplay: sol.result,
@@ -333,11 +334,12 @@ export function buildUnit6(rng: () => number, idx: number): ExitTicketQuestion {
         if (exactNumericStringsEqual(raw, sol.result)) {
           return { ok: true, feedback: `Spot on! ${sol.narration}` };
         }
-        return { ok: false, feedback: `Remember ${info.symbol} = ${info.valueStr}. Shift ${exp} place(s) ${op === 'mul' ? 'LEFT' : 'RIGHT'}.` };
+        return { ok: false, feedback: `Remember ${info.symbol} = ${info.valueStr}. Shift ${expPlaceLabel} ${op === 'mul' ? 'LEFT' : 'RIGHT'}.` };
       },
     };
   }
   const m = pick(rng, METRIC_PRESETS);
+  const metricPlaceLabel = `${m.exponent} ${m.exponent === 1 ? 'place' : 'places'}`;
   return {
     id: `u6-${idx}`,
     unitLabel: 'Unit 6 · Metric Conversions',
@@ -349,7 +351,7 @@ export function buildUnit6(rng: () => number, idx: number): ExitTicketQuestion {
     expectedDisplay: m.result,
     checkAnswer: (raw) => {
       if (exactNumericStringsEqual(raw, m.result)) return { ok: true, feedback: m.explanation };
-      return { ok: false, feedback: `Shift every digit ${m.exponent} place(s) ${m.op === 'mul' ? 'LEFT (bigger number)' : 'RIGHT (smaller number)'}.` };
+      return { ok: false, feedback: `Shift every digit ${metricPlaceLabel} ${m.op === 'mul' ? 'LEFT (bigger number)' : 'RIGHT (smaller number)'}.` };
     },
   };
 }

@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WorksheetSpec, WorksheetVisual } from '../components/worksheet/types.ts';
 import { GRADE_LIST } from '../data/curriculum.ts';
 import { STUDIO_ROUTES, getStudioRoute } from '../data/studioRoutes.ts';
 import appSource from '../App.tsx?raw';
+import { GRAPH_DATASETS } from '../math/g2AddSubData.ts';
 import { shiftByPowerOfTen } from '../math/powersOfTen.ts';
 import { buildBoxDivisionWorksheet } from './box-division/worksheet.ts';
 import { buildCoordinatePlaneWorksheet } from './coordinate-plane/worksheet.ts';
@@ -295,5 +296,101 @@ describe('worksheet builders black-box acceptance', () => {
         }
       }
     }
+  });
+
+  it('buildG3ScaledGraphsWorksheet aligns stepsSummary unit terminology with bar vs picture graphType', () => {
+    let sawBarRead = false;
+    let sawBarTotal = false;
+    let sawPicture = false;
+
+    for (let run = 0; run < 20; run += 1) {
+      const sheet = buildG3ScaledGraphsWorksheet();
+      for (const p of sheet.problems) {
+        expect(p.visual.kind).toBe('g3-scaled-graphs');
+        if (p.visual.kind !== 'g3-scaled-graphs') continue;
+
+        if (p.visual.graphType === 'bar') {
+          expect(p.stepsSummary).toMatch(/grid\s?steps?|gridline/i);
+          expect(p.stepsSummary).not.toMatch(/\bsymbols?\b/i);
+          if (/are shown for|did .+ read\?/i.test(p.prompt)) {
+            sawBarRead = true;
+            expect(p.stepsSummary).toMatch(/\bgrid\s?steps?\b/i);
+          }
+          if (/in all across the graph/i.test(p.prompt)) {
+            sawBarTotal = true;
+            expect(p.stepsSummary).toMatch(/\bgrid\s?steps?\b/i);
+          }
+        } else {
+          sawPicture = true;
+          expect(p.stepsSummary).toMatch(/\bsymbols?\b/i);
+          expect(p.stepsSummary).not.toMatch(/grid\s?steps?|gridline/i);
+        }
+      }
+    }
+
+    expect(sawBarRead).toBe(true);
+    expect(sawBarTotal).toBe(true);
+    expect(sawPicture).toBe(true);
+  });
+
+  it('buildG1NumbersTo99Worksheet uses number-line jump wording for open-number-line problems without 120-chart wrap/square wording', () => {
+    for (let run = 0; run < 15; run += 1) {
+      const sheet = buildG1NumbersTo99Worksheet();
+      const lineProblems = sheet.problems.filter((p) => p.visual.kind === 'open-number-line');
+      expect(lineProblems.length).toBeGreaterThan(0);
+
+      for (const p of lineProblems) {
+        expect(p.stepsSummary).toMatch(/jump .+ on the number line to land on \d+/i);
+        expect(p.stepsSummary).not.toMatch(/square to the|wrap down|wrap up/i);
+      }
+    }
+  });
+
+  it('buildG2AddSubDataWorksheet matches bar vs picture prompt copy to dataset graphType', () => {
+    const seenGraphTypes = new Set<'picture' | 'bar'>();
+    const seenDatasetIds = new Set<string>();
+
+    const checkSheet = (sheet: WorksheetSpec) => {
+      const dataProblems = sheet.problems.filter((p) =>
+        GRAPH_DATASETS.some((ds) => p.prompt.startsWith(`${ds.title} (`))
+      );
+      expect(dataProblems.length).toBe(1);
+
+      const dataProblem = dataProblems[0];
+      const ds = GRAPH_DATASETS.find((d) => dataProblem.prompt.startsWith(`${d.title} (`));
+      expect(ds).toBeDefined();
+      if (!ds) return;
+
+      seenGraphTypes.add(ds.graphType);
+      seenDatasetIds.add(ds.id);
+
+      if (ds.graphType === 'bar') {
+        expect(dataProblem.prompt).toContain('1 bar square = 1');
+        expect(dataProblem.prompt).not.toContain('1 symbol = 1');
+      } else {
+        expect(dataProblem.prompt).toContain('1 symbol = 1');
+        expect(dataProblem.prompt).not.toContain('1 bar square = 1');
+      }
+    };
+
+    for (let seed = 1; seed <= 24; seed += 1) {
+      let state = (seed * 1103515245 + 12345) >>> 0;
+      const randomSpy = vi.spyOn(Math, 'random').mockImplementation(() => {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        return state / 4294967296;
+      });
+      try {
+        checkSheet(buildG2AddSubDataWorksheet());
+      } finally {
+        randomSpy.mockRestore();
+      }
+    }
+
+    for (let run = 0; run < 10; run += 1) {
+      checkSheet(buildG2AddSubDataWorksheet());
+    }
+
+    expect(seenGraphTypes).toEqual(new Set(['picture', 'bar']));
+    expect(seenDatasetIds.size).toBe(GRAPH_DATASETS.length);
   });
 });

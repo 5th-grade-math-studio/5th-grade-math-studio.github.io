@@ -89,6 +89,115 @@ describe('g1NumbersTo99 math engine', () => {
     expect(getChart120Neighbor(0, '+1').valid).toBe(false);
   });
 
+  it('produces distinct same-row vs row-wrap 120-chart narration and non-hedged promptTips (R1)', () => {
+    const plusOneSameRow = [
+      { n: 59, to: 60 },
+      { n: 1, to: 2 },
+      { n: 119, to: 120 },
+    ];
+    for (const { n, to } of plusOneSameRow) {
+      const res = getChart120Neighbor(n, '+1');
+      expect(res.valid).toBe(true);
+      expect(res.to).toBe(to);
+      expect(res.crossedTen).toBe(false);
+      expect(res.explanation).toBe(`Start at ${n} and move 1 square to the right to land on ${to}.`);
+      expect(res.steps[1].narration).toBe(res.explanation);
+      for (const step of res.steps) {
+        expect(step.promptTip.toLowerCase()).toContain('right');
+        expect(step.promptTip).not.toMatch(/\bor\b/i);
+      }
+    }
+
+    const plusOneWrap = [
+      { n: 60, to: 61 },
+      { n: 10, to: 11 },
+      { n: 100, to: 101 },
+    ];
+    for (const { n, to } of plusOneWrap) {
+      const res = getChart120Neighbor(n, '+1');
+      expect(res.valid).toBe(true);
+      expect(res.to).toBe(to);
+      expect(res.crossedTen).toBe(true);
+      expect(res.explanation).toBe(
+        `Start at ${n} at the end of the row and wrap down to the start of the next row to land on ${to}.`
+      );
+      expect(res.steps[1].narration).toBe(res.explanation);
+      for (const step of res.steps) {
+        expect(step.promptTip.toLowerCase()).toMatch(/wraps? down/);
+        expect(step.promptTip).not.toMatch(/\bor\b/i);
+      }
+    }
+
+    const minusOneSameRow = [
+      { n: 60, to: 59 },
+      { n: 10, to: 9 },
+      { n: 120, to: 119 },
+    ];
+    for (const { n, to } of minusOneSameRow) {
+      const res = getChart120Neighbor(n, '-1');
+      expect(res.valid).toBe(true);
+      expect(res.to).toBe(to);
+      expect(res.crossedTen).toBe(false);
+      expect(res.explanation).toBe(`Start at ${n} and move 1 square to the left to land on ${to}.`);
+      expect(res.steps[1].narration).toBe(res.explanation);
+      for (const step of res.steps) {
+        expect(step.promptTip.toLowerCase()).toContain('left');
+        expect(step.promptTip).not.toMatch(/\bor\b/i);
+      }
+    }
+
+    const minusOneWrap = [
+      { n: 61, to: 60 },
+      { n: 11, to: 10 },
+      { n: 101, to: 100 },
+    ];
+    for (const { n, to } of minusOneWrap) {
+      const res = getChart120Neighbor(n, '-1');
+      expect(res.valid).toBe(true);
+      expect(res.to).toBe(to);
+      expect(res.crossedTen).toBe(true);
+      expect(res.explanation).toBe(
+        `Start at ${n} at the start of the row and wrap up to the end of the previous row to land on ${to}.`
+      );
+      expect(res.steps[1].narration).toBe(res.explanation);
+      for (const step of res.steps) {
+        expect(step.promptTip.toLowerCase()).toMatch(/wraps? up/);
+        expect(step.promptTip).not.toMatch(/\bor\b/i);
+      }
+    }
+
+    const downRow = getChart120Neighbor(59, '+10');
+    const upRow = getChart120Neighbor(59, '-10');
+    expect(downRow.crossedTen).toBe(true);
+    expect(upRow.crossedTen).toBe(true);
+    expect(downRow.explanation).toContain('move 1 row down');
+    expect(upRow.explanation).toContain('move 1 row up');
+    expect(downRow.steps[1].narration).toBe(downRow.explanation);
+    expect(upRow.steps[1].narration).toBe(upRow.explanation);
+    expect(downRow.steps[0].promptTip).not.toBe(upRow.steps[0].promptTip);
+    expect(downRow.steps[1].promptTip).not.toBe(upRow.steps[1].promptTip);
+    expect(downRow.steps[0].promptTip).toContain('down');
+    expect(upRow.steps[0].promptTip).toContain('up');
+
+    const moves = ['+1', '-1', '+10', '-10'] as const;
+    for (let n = 1; n <= 120; n++) {
+      for (const move of moves) {
+        const res = getChart120Neighbor(n, move);
+        if (!res.valid || res.to === null) continue;
+        const expectedCrossed = Math.floor((n - 1) / 10) !== Math.floor((res.to - 1) / 10);
+        expect(res.crossedTen).toBe(expectedCrossed);
+        expect(res.steps[1].narration).toBe(res.explanation);
+        const allText = [
+          res.explanation,
+          ...res.steps.map((s) => `${s.narration} ${s.promptTip}`),
+        ].join(' ');
+        expect(allText).not.toContain('left or right');
+        expect(allText).not.toContain('(to the right, or');
+        expect(allText).not.toContain('(to the left, or');
+      }
+    }
+  });
+
   it('compares two-digit numbers and builds matching demo steps across presets', () => {
     expect(NUMBERS_TO_99_PRESETS.length).toBeGreaterThanOrEqual(6);
     expect(COMPARE_99_PRESETS.length).toBeGreaterThanOrEqual(4);

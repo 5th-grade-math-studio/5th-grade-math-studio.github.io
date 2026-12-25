@@ -339,7 +339,9 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
     mode === 'explore'
       ? view === 'standard'
         ? `Standard algorithm for ${a} × ${b}. Use Reveal All or Hide All to show or hide partial products, or switch to Side-by-Side or Area Model to explore each box.`
-        : `Area model and standard algorithm for ${a} × ${b}. Click any box to reveal or hide its partial product.`
+        : view === 'area'
+          ? `Area model for ${a} × ${b}. Click any box to reveal or hide its partial product.`
+          : `Area model and standard algorithm for ${a} × ${b}. Click any box to reveal or hide its partial product.`
       : null;
 
   const exploreOnesRowRevealed = useMemo(() => {

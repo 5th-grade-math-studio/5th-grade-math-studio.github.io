@@ -75,6 +75,42 @@ describe('g3EqualGroups math engine', () => {
     expect(steps[3].showArrayFlip).toBe(true);
     expect(steps[3].showProduct).toBe(true);
     expect(steps[3].equationDisplay).toBe('4 × 6 = 6 × 4 = 24');
+
+    const groupsSteps = buildEqualGroupsDemoSteps(p, 'groups');
+    expect(groupsSteps[0].title).toBe('Count the equal groups');
+    expect(groupsSteps[0].narration).toContain('4 equal boxes');
+    expect(groupsSteps[1].title).toBe('Count inside each group');
+    expect(groupsSteps[1].narration).toContain('first box');
+    expect(groupsSteps[2].narration).toContain('4 boxes');
+    expect(groupsSteps[3].narration).toContain('4 boxes of 6');
+    for (const st of groupsSteps) {
+      expect(st.narration).not.toMatch(/\brows?\b/i);
+      expect(st.narration).not.toContain('(or rows)');
+      expect(st.title).not.toMatch(/\bor\b/i);
+    }
+
+    const arraySteps = buildEqualGroupsDemoSteps(p, 'array');
+    expect(arraySteps[0].title).toBe('Count the rows');
+    expect(arraySteps[0].narration).toContain('4 equal rows');
+    expect(arraySteps[1].title).toBe('Count tiles in each row');
+    expect(arraySteps[1].narration).toContain('first row');
+    expect(arraySteps[2].narration).toContain('4 rows');
+    expect(arraySteps[3].narration).toContain('4 rows of 6');
+    for (const st of arraySteps) {
+      expect(st.narration).not.toContain('boxes');
+      expect(st.narration).not.toContain('box');
+      expect(st.narration).not.toContain('(or rows)');
+      expect(st.title).not.toMatch(/\bor\b/i);
+    }
+
+    const bothSteps = buildEqualGroupsDemoSteps(p, 'both');
+    expect(bothSteps[0].title).toBe('Count the equal groups and rows');
+    expect(bothSteps[0].narration).toContain('4 equal boxes and 4 rows');
+    expect(bothSteps[1].title).toBe('Count inside each group and row');
+    for (const st of bothSteps) {
+      expect(st.narration).not.toContain('(or rows)');
+      expect(st.narration).not.toContain('or horizontal rows');
+    }
   });
 
   it('diagnoses exact, addition-trap, off-by-one-group, invalid, and wrong answers', () => {

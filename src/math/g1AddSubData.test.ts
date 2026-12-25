@@ -129,6 +129,67 @@ describe('g1AddSubData math engine', () => {
     expect(getG1DataFeedback('9', fewestQ).kind).toBe('wrong');
   });
 
+  it('specializes data question steps and feedback by chartView without hedging', () => {
+    const ds = G1_DATA_DATASETS[0];
+
+    const tallyMost = buildG1DataQuestion(ds, 'most', 0, 1, 'tally');
+    expect(tallyMost.steps[0].title).toBe('Find the longest tally');
+    expect(tallyMost.steps[0].promptTip).toBe('Each tally mark counts as 1.');
+    expect(tallyMost.steps[1].title).toBe('Count the tally marks');
+    expect(tallyMost.steps[1].promptTip).toBe(
+      'Count by 5s for tally bundles, then count the extra single marks.'
+    );
+
+    const pictureMost = buildG1DataQuestion(ds, 'most', 0, 1, 'picture');
+    expect(pictureMost.steps[0].title).toBe('Find the longest row');
+    expect(pictureMost.steps[0].promptTip).toBe('Each picture symbol counts as 1.');
+    expect(pictureMost.steps[1].title).toBe('Count the picture symbols');
+    expect(pictureMost.steps[1].promptTip).toBe(
+      'Count each picture symbol from left to right along the row.'
+    );
+
+    const barMost = buildG1DataQuestion(ds, 'most', 0, 1, 'bar');
+    expect(barMost.steps[0].title).toBe('Find the longest bar');
+    expect(barMost.steps[0].promptTip).toBe('Each bar square counts as 1.');
+    expect(barMost.steps[1].title).toBe('Count the bar squares');
+    expect(barMost.steps[1].promptTip).toBe(
+      'Count each bar square from left to right to the end of the bar.'
+    );
+
+    for (const view of ['tally', 'picture', 'bar'] as const) {
+      for (const kind of [
+        'most',
+        'fewest',
+        'total-two',
+        'total-all',
+        'how-many-more',
+        'how-many-fewer',
+      ] as const) {
+        const q = buildG1DataQuestion(ds, kind, 0, 1, view);
+        const okFb = getG1DataFeedback(String(q.answer), q);
+        const offGuess =
+          kind === 'how-many-more' || kind === 'how-many-fewer' ? q.answer - 1 : q.answer + 1;
+        const offFb = getG1DataFeedback(String(offGuess), q);
+        const wrongFb = getG1DataFeedback('99', q);
+        const expectedUnit =
+          view === 'tally' ? 'tally mark' : view === 'picture' ? 'picture symbol' : 'bar square';
+        expect(okFb.message).toContain(expectedUnit);
+        expect(offFb.kind).toBe('off-by-one');
+        expect(offFb.message).toContain(expectedUnit);
+        for (const text of [
+          ...q.steps.flatMap((s) => [s.title, s.narration, s.promptTitle, s.promptTip]),
+          okFb.message,
+          offFb.message,
+          wrongFb.message,
+        ]) {
+          expect(text).not.toContain('tally mark or square');
+          expect(text).not.toContain('tallest bar or longest tally');
+          expect(text).not.toContain('add or compare');
+        }
+      }
+    }
+  });
+
   it('formats singular and plural words accurately', () => {
     expect(formatG1ItemWord(1, 'counter')).toBe('1 counter');
     expect(formatG1ItemWord(0, 'counter')).toBe('0 counters');

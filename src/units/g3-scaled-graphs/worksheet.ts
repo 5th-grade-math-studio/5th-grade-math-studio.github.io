@@ -42,7 +42,13 @@ export function buildG3ScaledGraphsWorksheet(): WorksheetSpec {
     const bp = BLUEPRINTS[i];
     const template = SCALED_GRAPH_DATASETS[bp.datasetIdx % SCALED_GRAPH_DATASETS.length];
     let dataset = cloneDataset(template, bp.scale);
-    let question = buildGraphQuestion(dataset, bp.kind, 0, bp.kind === 'read' ? undefined : 1);
+    let question = buildGraphQuestion(
+      dataset,
+      bp.kind,
+      0,
+      bp.kind === 'read' ? undefined : 1,
+      bp.graphType
+    );
 
     for (let attempt = 0; attempt < 40; attempt++) {
       const nextCats = template.categories.map((cat) => ({
@@ -66,7 +72,7 @@ export function buildG3ScaledGraphsWorksheet(): WorksheetSpec {
         catBIdx = (catAIdx + randInt(1, nextCats.length - 1, rng)) % nextCats.length;
       }
 
-      question = buildGraphQuestion(dataset, bp.kind, catAIdx, catBIdx);
+      question = buildGraphQuestion(dataset, bp.kind, catAIdx, catBIdx, bp.graphType);
       const signature = `${bp.graphType}|${bp.scale}|${bp.kind}|${dataset.id}|${question.answer}|${nextCats.map((c) => c.iconCount).join(',')}`;
       if (!usedSignatures.has(signature)) {
         usedSignatures.add(signature);

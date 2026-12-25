@@ -172,8 +172,11 @@ export interface G1DataStep {
   revealAnswer: boolean;
 }
 
+export type G1ChartView = 'tally' | 'picture' | 'bar';
+
 export interface G1DataQuestion {
   datasetId: string;
+  chartView: G1ChartView;
   kind: G1DataQuestionKind;
   prompt: string;
   answer: number;
@@ -417,7 +420,8 @@ export function buildG1DataQuestion(
   dataset: G1DataDataset,
   kind: G1DataQuestionKind,
   idxA = 0,
-  idxB = 1
+  idxB = 1,
+  chartView: G1ChartView = 'tally'
 ): G1DataQuestion {
   const cats = dataset.categories;
   const safeA = cats[((idxA % cats.length) + cats.length) % cats.length];
@@ -425,11 +429,24 @@ export function buildG1DataQuestion(
   if (safeB.label === safeA.label) {
     safeB = cats[(idxA + 1) % cats.length];
   }
+  const unitSingular =
+    chartView === 'tally'
+      ? 'tally mark'
+      : chartView === 'picture'
+        ? 'picture symbol'
+        : 'bar square';
+  const unitPlural =
+    chartView === 'tally'
+      ? 'tally marks'
+      : chartView === 'picture'
+        ? 'picture symbols'
+        : 'bar squares';
 
   if (kind === 'most') {
     const best = cats.reduce((m, c) => (c.count > m.count ? c : m), cats[0]);
     return {
       datasetId: dataset.id,
+      chartView,
       kind,
       prompt: `On "${dataset.title}", how many ${dataset.itemPlural} does the most popular category (${best.label}) have?`,
       answer: best.count,
@@ -439,18 +456,33 @@ export function buildG1DataQuestion(
       steps: [
         {
           stepNumber: 1,
-          title: 'Find the tallest bar or longest tally',
+          title:
+            chartView === 'tally'
+              ? 'Find the longest tally'
+              : chartView === 'picture'
+                ? 'Find the longest row'
+                : 'Find the longest bar',
           narration: `Look across all 3 categories on "${dataset.title}" to see ${best.label} has the most.`,
           promptTitle: `Step 1: Find ${best.label} on the chart`,
-          promptTip: 'Each tally mark or square counts as 1.',
+          promptTip: `Each ${unitSingular} counts as 1.`,
           revealAnswer: false,
         },
         {
           stepNumber: 2,
-          title: 'Count the marks',
+          title:
+            chartView === 'tally'
+              ? 'Count the tally marks'
+              : chartView === 'picture'
+                ? 'Count the picture symbols'
+                : 'Count the bar squares',
           narration: `${best.label} has ${formatG1ItemWord(best.count, dataset.itemSingular, dataset.itemPlural)}.`,
           promptTitle: `Step 2: How many ${dataset.itemPlural} does ${best.label} have?`,
-          promptTip: 'Count by 5s for tally bundles, then count the extra single marks.',
+          promptTip:
+            chartView === 'tally'
+              ? 'Count by 5s for tally bundles, then count the extra single marks.'
+              : chartView === 'picture'
+                ? 'Count each picture symbol from left to right along the row.'
+                : 'Count each bar square from left to right to the end of the bar.',
           revealAnswer: true,
         },
       ],
@@ -461,6 +493,7 @@ export function buildG1DataQuestion(
     const lowest = cats.reduce((m, c) => (c.count < m.count ? c : m), cats[0]);
     return {
       datasetId: dataset.id,
+      chartView,
       kind,
       prompt: `On "${dataset.title}", how many ${dataset.itemPlural} does the category with the fewest (${lowest.label}) have?`,
       answer: lowest.count,
@@ -470,18 +503,28 @@ export function buildG1DataQuestion(
       steps: [
         {
           stepNumber: 1,
-          title: 'Find the shortest bar or smallest tally',
+          title:
+            chartView === 'tally'
+              ? 'Find the shortest tally'
+              : chartView === 'picture'
+                ? 'Find the shortest row'
+                : 'Find the shortest bar',
           narration: `Compare all 3 categories on "${dataset.title}" to spot ${lowest.label} with the fewest.`,
           promptTitle: `Step 1: Find ${lowest.label} on the chart`,
-          promptTip: 'Each tally mark or square counts as 1.',
+          promptTip: `Each ${unitSingular} counts as 1.`,
           revealAnswer: false,
         },
         {
           stepNumber: 2,
-          title: 'Count the marks',
+          title:
+            chartView === 'tally'
+              ? 'Count the tally marks'
+              : chartView === 'picture'
+                ? 'Count the picture symbols'
+                : 'Count the bar squares',
           narration: `${lowest.label} has ${formatG1ItemWord(lowest.count, dataset.itemSingular, dataset.itemPlural)}.`,
           promptTitle: `Step 2: How many ${dataset.itemPlural} does ${lowest.label} have?`,
-          promptTip: 'Count each mark carefully from left to right.',
+          promptTip: `Count each ${unitSingular} carefully from left to right.`,
           revealAnswer: true,
         },
       ],
@@ -492,6 +535,7 @@ export function buildG1DataQuestion(
     const total = safeA.count + safeB.count;
     return {
       datasetId: dataset.id,
+      chartView,
       kind,
       prompt: `On "${dataset.title}", how many ${dataset.itemPlural} are in ${safeA.label} and ${safeB.label} together?`,
       answer: total,
@@ -524,6 +568,7 @@ export function buildG1DataQuestion(
     const total = cats[0].count + cats[1].count + cats[2].count;
     return {
       datasetId: dataset.id,
+      chartView,
       kind,
       prompt: `On "${dataset.title}", how many ${dataset.itemPlural} are there in all 3 categories combined?`,
       answer: total,
@@ -559,6 +604,7 @@ export function buildG1DataQuestion(
   if (kind === 'how-many-more') {
     return {
       datasetId: dataset.id,
+      chartView,
       kind,
       prompt: `On "${dataset.title}", how many more ${dataset.itemPlural} does ${higher.label} have than ${lower.label}?`,
       answer: diff,
@@ -589,6 +635,7 @@ export function buildG1DataQuestion(
 
   return {
     datasetId: dataset.id,
+    chartView,
     kind,
     prompt: `On "${dataset.title}", how many fewer ${dataset.itemPlural} does ${lower.label} have than ${higher.label}?`,
     answer: diff,
@@ -602,7 +649,7 @@ export function buildG1DataQuestion(
         title: 'Compare the two categories',
         narration: `${lower.label} has ${lower.count} and ${higher.label} has ${higher.count}.`,
         promptTitle: `Step 1: Match ${lower.label} and ${higher.label}`,
-        promptTip: 'Find how many spaces or tallies are missing to reach the larger category.',
+        promptTip: `Find how many ${unitPlural} are missing to reach the larger category.`,
         revealAnswer: false,
       },
       {
@@ -622,12 +669,26 @@ export function getG1DataFeedback(raw: string, q: G1DataQuestion): DiagnosticFee
   if (!trimmed || !/^\d+$/.test(trimmed)) {
     return { ok: false, kind: 'invalid', message: 'Enter a whole number.' };
   }
+  const view: G1ChartView = q.chartView ?? 'tally';
+  const unitSingular =
+    view === 'tally'
+      ? 'tally mark'
+      : view === 'picture'
+        ? 'picture symbol'
+        : 'bar square';
+  const unitPlural =
+    view === 'tally'
+      ? 'tally marks'
+      : view === 'picture'
+        ? 'picture symbols'
+        : 'bar squares';
+
   const guess = Number.parseInt(trimmed, 10);
   if (guess === q.answer) {
     return {
       ok: true,
       kind: 'correct',
-      message: 'Nice reading! Each mark or square on the chart equals 1.',
+      message: `Nice reading! Each ${unitSingular} on the chart equals 1.`,
     };
   }
 
@@ -690,14 +751,25 @@ export function getG1DataFeedback(raw: string, q: G1DataQuestion): DiagnosticFee
     return {
       ok: false,
       kind: 'off-by-one',
-      message: 'Off by 1! Recount each tally mark or bar square carefully.',
+      message: `Off by 1! Recount each ${unitSingular} carefully.`,
     };
   }
+
+  const kindAdvice =
+    q.kind === 'total-two'
+      ? `Count the ${unitPlural} for ${q.catA.label} and ${q.catB?.label ?? 'the second category'}, then add them together.`
+      : q.kind === 'total-all'
+        ? `Count the ${unitPlural} in all 3 categories, then add all three counts together.`
+        : q.kind === 'how-many-more' || q.kind === 'how-many-fewer'
+          ? `Count the ${unitPlural} for both categories on the chart, then subtract to find the difference.`
+          : q.kind === 'most'
+            ? `Find the category with the most ${unitPlural} on the chart and count each ${unitSingular}.`
+            : `Find the category with the fewest ${unitPlural} on the chart and count each ${unitSingular}.`;
 
   return {
     ok: false,
     kind: 'wrong',
-    message: 'Count each category on the chart carefully and check whether you need to add or compare.',
+    message: kindAdvice,
   };
 }
 

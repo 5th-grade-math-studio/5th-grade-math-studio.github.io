@@ -587,10 +587,17 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             demoDataset,
             customDemo.kind,
             customDemo.catAIdx,
-            customDemo.catBIdx
+            customDemo.catBIdx,
+            demoGraphType
           )
-        : buildGraphQuestion(demoDataset, activeDemo.kind, activeDemo.catAIdx, activeDemo.catBIdx),
-    [demoDataset, customDemo, activeDemo]
+        : buildGraphQuestion(
+            demoDataset,
+            activeDemo.kind,
+            activeDemo.catAIdx,
+            activeDemo.catBIdx,
+            demoGraphType
+          ),
+    [demoDataset, customDemo, activeDemo, demoGraphType]
   );
   const demoSteps = useMemo(
     () => buildGraphDemoSteps(demoDataset, demoQuestion, demoGraphType),
@@ -779,8 +786,8 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
           guidedItem.question.kind === 'compare'
             ? 'subtract the smaller count from the larger count'
             : guidedItem.question.kind === 'total'
-              ? 'add the highlighted symbol/step counts together'
-              : 'count the highlighted symbols or grid steps';
+              ? `add the highlighted ${guidedItem.graphType === 'picture' ? 'symbol' : 'grid step'} counts together`
+              : `count the highlighted ${guidedItem.graphType === 'picture' ? 'symbols' : 'grid steps'}`;
         setGuidedFeedback({
           ok: false,
           message: `Check the highlighted categories and ${verb} (before multiplying by ${guidedItem.dataset.scale}).`,
@@ -793,7 +800,8 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     const fb = getScaledGraphFeedback(
       guidedAnswerInput,
       guidedItem.question,
-      guidedItem.dataset.scale
+      guidedItem.dataset.scale,
+      guidedItem.graphType
     );
     if (fb.ok) {
       playSound('complete');
@@ -825,7 +833,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
       setGuidedCountInput(String(guidedItem.question.iconCountAnswer));
       setGuidedFeedback({
         ok: true,
-        message: `Symbol/step count filled in: ${guidedItem.question.iconCountAnswer}. Now multiply by ${guidedItem.dataset.scale}!`,
+        message: `${guidedItem.graphType === 'picture' ? 'Symbol' : 'Grid step'} count filled in: ${guidedItem.question.iconCountAnswer}. Now multiply by ${guidedItem.dataset.scale}!`,
       });
     } else {
       setGuidedAnswerInput(String(guidedItem.question.answer));
@@ -848,7 +856,12 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
   const checkSprintAnswer = useCallback(() => {
     if (sprintSolved) return;
-    const fb = getScaledGraphFeedback(sprintInput, sprintItem.question, sprintItem.dataset.scale);
+    const fb = getScaledGraphFeedback(
+      sprintInput,
+      sprintItem.question,
+      sprintItem.dataset.scale,
+      sprintItem.graphType
+    );
     if (fb.ok) {
       playSound('correct');
       setSprintSolved(true);
@@ -1158,13 +1171,21 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     </span>
                   </div>
                   <div className="mt-1 tabular-nums text-[11px] font-bold opacity-85">
-                    {cat.iconCount} {cat.iconCount === 1 ? 'symbol' : 'symbols'} × {exploreDataset.scale} = {catVal}
+                    {cat.iconCount}{' '}
+                    {graphType === 'picture'
+                      ? cat.iconCount === 1
+                        ? 'symbol'
+                        : 'symbols'
+                      : cat.iconCount === 1
+                        ? 'grid step'
+                        : 'grid steps'}{' '}
+                    × {exploreDataset.scale} = {catVal}
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <button
                       type="button"
                       disabled={cat.iconCount <= 1}
-                      aria-label={`Remove one symbol from ${cat.label}`}
+                      aria-label={`Remove one ${graphType === 'bar' ? 'grid step' : 'symbol'} from ${cat.label}`}
                       onClick={() => adjustExploreCategory(cat.id, -1)}
                       className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-current/25 bg-white/90 text-[var(--ink)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -1174,7 +1195,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     <button
                       type="button"
                       disabled={cat.iconCount >= 8}
-                      aria-label={`Add one symbol to ${cat.label}`}
+                      aria-label={`Add one ${graphType === 'bar' ? 'grid step' : 'symbol'} to ${cat.label}`}
                       onClick={() => adjustExploreCategory(cat.id, 1)}
                       className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-current/25 bg-white/90 text-[var(--ink)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -1191,11 +1212,27 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             <div className="text-xs font-bold text-emerald-900 @min-[640px]:text-sm">
               Graph Total:{' '}
               <span className="tabular-nums font-black">
-                {exploreIconSum} {exploreIconSum === 1 ? 'symbol' : 'symbols'} × {exploreDataset.scale} = {exploreTotal} {exploreDataset.unitWord}
+                {exploreIconSum}{' '}
+                {graphType === 'picture'
+                  ? exploreIconSum === 1
+                    ? 'symbol'
+                    : 'symbols'
+                  : exploreIconSum === 1
+                    ? 'grid step'
+                    : 'grid steps'}{' '}
+                × {exploreDataset.scale} = {exploreTotal} {exploreDataset.unitWord}
               </span>
             </div>
             <SpeakButton
-              text={`${exploreDataset.title}. Each ${graphType === 'picture' ? 'dot' : 'grid step'} equals ${exploreDataset.scale} ${exploreDataset.unitWord}. Altogether there ${exploreIconSum === 1 ? 'is' : 'are'} ${exploreIconSum} ${exploreIconSum === 1 ? 'symbol' : 'symbols'} times ${exploreDataset.scale}, which equals ${exploreTotal} ${exploreDataset.unitWord}.`}
+              text={`${exploreDataset.title}. Each ${graphType === 'picture' ? 'dot' : 'grid step'} equals ${exploreDataset.scale} ${exploreDataset.unitWord}. Altogether there ${exploreIconSum === 1 ? 'is' : 'are'} ${exploreIconSum} ${
+                graphType === 'picture'
+                  ? exploreIconSum === 1
+                    ? 'symbol'
+                    : 'symbols'
+                  : exploreIconSum === 1
+                    ? 'grid step'
+                    : 'grid steps'
+              } times ${exploreDataset.scale}, which equals ${exploreTotal} ${exploreDataset.unitWord}.`}
             />
           </div>
         </section>
@@ -1348,7 +1385,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     type="text"
                     inputMode="numeric"
                     value={draftCounts[idx]}
-                    aria-label={`${cat.label} symbol count`}
+                    aria-label={`${cat.label} ${draftGraphType === 'bar' ? 'grid step' : 'symbol'} count`}
                     onChange={(e) => {
                       const val = e.target.value;
                       setDraftCounts((prev) => {
@@ -1663,10 +1700,10 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               </label>
               <p className="mt-1 text-[11px] font-semibold text-[var(--ink-muted)]">
                 {guidedItem.question.kind === 'compare'
-                  ? 'Difference in dots/steps (before multiplying):'
+                  ? `Difference in ${guidedItem.graphType === 'picture' ? 'dots' : 'grid steps'} (before multiplying):`
                   : guidedItem.question.kind === 'total'
-                    ? 'Total dots/steps added together:'
-                    : 'Count the dots/steps for that category:'}
+                    ? `Total ${guidedItem.graphType === 'picture' ? 'dots' : 'grid steps'} added together:`
+                    : `Count the ${guidedItem.graphType === 'picture' ? 'dots' : 'grid steps'} for that category:`}
               </p>
               <input
                 id="guided-count-input"

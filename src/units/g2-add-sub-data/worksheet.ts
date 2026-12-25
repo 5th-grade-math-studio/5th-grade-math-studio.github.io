@@ -107,7 +107,7 @@ export function buildG2AddSubDataWorksheet(): WorksheetSpec {
         };
   problems.push({
     id: problems.length + 1,
-    prompt: `${ds.title} (1 symbol = 1): ${gq.catA.label} has ${gq.catA.count} and ${gq.catB?.label ?? ''} has ${gq.catB?.count ?? 0}. ${
+    prompt: `${ds.title} (${ds.graphType === 'picture' ? '1 symbol = 1' : '1 bar square = 1'}): ${gq.catA.label} has ${gq.catA.count} and ${gq.catB?.label ?? ''} has ${gq.catB?.count ?? 0}. ${
       gKind === 'total-two'
         ? `How many ${ds.itemWord} in all?`
         : `How many more does ${gq.catA.label} have?`

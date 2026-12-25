@@ -344,6 +344,86 @@ describe('exitTicket engine', () => {
       const fb = q.checkAnswer('999999').feedback;
       expect(fb).not.toContain('Shift the decimal');
       expect(fb).not.toMatch(/\bthen sub\./i);
+      expect(q.hint).not.toContain('place(s)');
+      expect(fb).not.toContain('place(s)');
+    }
+    const u6PluralSamples = Array.from({ length: 20 }, (_, i) => generateExitTicket('unit-6', 5, 1000 + i)).flat();
+    expect(u6PluralSamples.some((q) => q.hint.includes('1 place ') || q.checkAnswer('999999').feedback.includes('1 place '))).toBe(true);
+    expect(u6PluralSamples.some((q) => q.hint.includes('2 places') || q.checkAnswer('999999').feedback.includes('2 places'))).toBe(true);
+    expect(u6PluralSamples.some((q) => q.hint.includes('3 places') || q.checkAnswer('999999').feedback.includes('3 places'))).toBe(true);
+    for (const q of u6PluralSamples) {
+      expect(q.hint).not.toContain('1 places');
+      expect(q.checkAnswer('999999').feedback).not.toContain('1 places');
+    }
+
+    // Grade 1 & 2 graphType-matched hints (picture vs bar)
+    const g1u1Samples = Array.from({ length: 24 }, (_, i) => generateExitTicket('g1-unit-1', 5, 3000 + i)).flat();
+    const g1Pic = g1u1Samples.filter((q) => q.prompt.startsWith('1:1 picture chart'));
+    const g1Bar = g1u1Samples.filter((q) => q.prompt.startsWith('1:1 bar chart'));
+    expect(g1Pic.length).toBeGreaterThan(0);
+    expect(g1Bar.length).toBeGreaterThan(0);
+    for (const q of g1Pic) {
+      expect(q.hint).toContain('Each picture symbol stands for 1.');
+      expect(q.hint).not.toContain('Each mark or square');
+    }
+    for (const q of g1Bar) {
+      expect(q.hint).toContain('Each bar square stands for 1.');
+      expect(q.hint).not.toContain('Each mark or square');
+    }
+
+    const g2u1Samples = Array.from({ length: 24 }, (_, i) => generateExitTicket('g2-unit-1', 5, 4000 + i)).flat();
+    const g2Pic = g2u1Samples.filter((q) => q.prompt.startsWith('1:1 picture graph'));
+    const g2Bar = g2u1Samples.filter((q) => q.prompt.startsWith('1:1 bar graph'));
+    expect(g2Pic.length).toBeGreaterThan(0);
+    expect(g2Bar.length).toBeGreaterThan(0);
+    for (const q of g2Pic) {
+      expect(q.hint).toContain('Each picture symbol stands for 1.');
+      expect(q.hint).not.toContain('Each picture or bar square');
+    }
+    for (const q of g2Bar) {
+      expect(q.hint).toContain('Each bar square stands for 1.');
+      expect(q.hint).not.toContain('Each picture or bar square');
+    }
+
+    // Grade 3 Unit 1 Picture graph feedback uses symbol(s) and never grid step(s)
+    const g3u1PictureQs = Array.from({ length: 40 }, (_, i) => generateExitTicket('g3-unit-1', 5, 6000 + i))
+      .flat()
+      .filter((q) => q.prompt.startsWith('Picture graph —'));
+    expect(g3u1PictureQs.length).toBeGreaterThan(10);
+    for (const q of g3u1PictureQs) {
+      const okFb = q.checkAnswer(q.expectedDisplay);
+      expect(okFb.ok).toBe(true);
+      expect(okFb.feedback).not.toMatch(/\bgrid steps?\b/);
+    }
+    expect(g3u1PictureQs.some((q) => /\bsymbols?\b/.test(q.checkAnswer(q.expectedDisplay).feedback))).toBe(true);
+
+    // Grade 1 Unit 4 120-chart specialized hint & feedback by move + crossedTen
+    const g1u4ChartQs = Array.from({ length: 60 }, (_, i) => generateExitTicket('g1-unit-4', 5, 5000 + i))
+      .flat()
+      .filter((q) => q.prompt.includes('On the 120-chart'));
+    expect(g1u4ChartQs.length).toBeGreaterThan(10);
+    for (const q of g1u4ChartQs) {
+      expect(q.hint).not.toContain('Moving up or down 1 row');
+      expect(q.hint).not.toContain('forward (+1) or backward (−1)');
+      const match = q.prompt.match(/start at (\d+) and move (\+1|-1|\+10|-10)\./);
+      expect(match).not.toBeNull();
+      if (match) {
+        const from = Number(match[1]);
+        const move = match[2];
+        const expected = Number(q.expectedDisplay);
+        const crossed = Math.floor((from - 1) / 10) !== Math.floor((expected - 1) / 10);
+        if (move === '+10') {
+          expect(q.hint).toContain('Moving down 1 row');
+          expect(q.checkAnswer(String(from + 1)).feedback).toContain('Moving down 1 row');
+        } else if (move === '-10') {
+          expect(q.hint).toContain('Moving up 1 row');
+          expect(q.checkAnswer(String(from - 1)).feedback).toContain('Moving up 1 row');
+        } else if (move === '+1') {
+          expect(q.hint).toContain(crossed ? 'wraps down' : 'to the right along the same row');
+        } else {
+          expect(q.hint).toContain(crossed ? 'wraps up' : 'to the left along the same row');
+        }
+      }
     }
     const u2 = generateExitTicket('unit-2', 5, 202605);
     for (const q of u2) {

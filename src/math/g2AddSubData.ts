@@ -652,9 +652,13 @@ export function getUnscaledGraphFeedback(guessRaw: string, question: GraphQuesti
   if (!trimmed || !/^\d+$/.test(trimmed)) {
     return { ok: false, kind: 'invalid', message: 'Enter a whole number.' };
   }
+  const isPicture = question.dataset.graphType === 'picture';
+  const unitSingular = isPicture ? 'picture circle' : 'bar square';
+  const unitPlural = isPicture ? 'picture circles' : 'bar squares';
+
   const guess = Number.parseInt(trimmed, 10);
   if (guess === question.answer) {
-    return { ok: true, kind: 'correct', message: `Spot on! Every symbol or bar square counts as 1.` };
+    return { ok: true, kind: 'correct', message: `Spot on! Every ${unitSingular} counts as 1.` };
   }
 
   if ((question.kind === 'how-many-more' || question.kind === 'how-many-fewer') && question.catB) {
@@ -670,7 +674,7 @@ export function getUnscaledGraphFeedback(guessRaw: string, question: GraphQuesti
       return {
         ok: false,
         kind: 'wrong-category',
-        message: 'That is the count for just one category. Compare both bars to find how far apart they are!',
+        message: `That is the count for just one category. Compare both ${isPicture ? 'rows' : 'bars'} to find how far apart they are!`,
       };
     }
   }
@@ -701,14 +705,23 @@ export function getUnscaledGraphFeedback(guessRaw: string, question: GraphQuesti
     return {
       ok: false,
       kind: 'off-by-one',
-      message: 'Off by 1! Recount each bar step or picture circle carefully from 0.',
+      message: `Off by 1! Recount each ${isPicture ? 'picture circle' : 'bar step'} carefully from 0.`,
     };
   }
+
+  const wrongMessage =
+    question.kind === 'total-two'
+      ? `Count each ${unitSingular} for ${question.catA.label} and ${question.catB?.label ?? 'the second category'} from 0, then add them together.`
+      : question.kind === 'how-many-more' || question.kind === 'how-many-fewer'
+        ? `Count each ${unitSingular} for both categories on the 1:1 graph, then subtract to find the difference.`
+        : question.kind === 'most'
+          ? `Find the category with the most ${unitPlural} on the 1:1 graph and count from 0.`
+          : `Find the category with the fewest ${unitPlural} on the 1:1 graph and count from 0.`;
 
   return {
     ok: false,
     kind: 'wrong',
-    message: 'Count each square or circle on the 1:1 graph carefully and check the operation.',
+    message: wrongMessage,
   };
 }
 

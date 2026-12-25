@@ -83,7 +83,7 @@ export function buildG1NumbersTo99Worksheet(): WorksheetSpec {
         id: problems.length + 1,
         prompt,
         answer: String(res.to),
-        stepsSummary: res.explanation,
+        stepsSummary: `Start at ${from} and jump ${cfg.move} on the number line to land on ${res.to}.`,
         visual,
       });
       break;

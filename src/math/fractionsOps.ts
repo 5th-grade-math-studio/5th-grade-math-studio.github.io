@@ -194,7 +194,9 @@ export function getAreaFractionFeedback(sol: AreaFracSolution, user: Fraction | 
   if (user.num === sol.a.num + sol.b.num && user.den === sol.a.den + sol.b.den) {
     return 'Careful — multiply straight across (top × top, bottom × bottom), do NOT add!';
   }
-  return `Multiply the numerators (${sol.a.num} × ${sol.b.num}) and the denominators (${sol.a.den} × ${sol.b.den}) straight across, then simplify if needed.`;
+  const needsSimplify =
+    sol.rawProduct.num !== sol.simplified.num || sol.rawProduct.den !== sol.simplified.den;
+  return `Multiply the numerators (${sol.a.num} × ${sol.b.num}) and the denominators (${sol.a.den} × ${sol.b.den}) straight across${needsSimplify ? ', then simplify' : ''}.`;
 }
 
 export function getUnitDivFeedback(sol: UnitFractionDivSolution, user: Fraction | null): string {

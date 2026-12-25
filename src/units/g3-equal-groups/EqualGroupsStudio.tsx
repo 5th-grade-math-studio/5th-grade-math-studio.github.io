@@ -462,7 +462,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const baseProblem = useMemo(() => buildEqualGroupsProblem(groups, size, theme), [groups, size, theme]);
-  const demoSteps = useMemo(() => buildEqualGroupsDemoSteps(baseProblem), [baseProblem]);
+  const demoSteps = useMemo(() => buildEqualGroupsDemoSteps(baseProblem, view), [baseProblem, view]);
 
   const activeModeFromParams = params.mode ?? 'explore';
   const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
@@ -628,7 +628,12 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
         playSound('correct');
         setGuidedFeedback({
           kind: 'ok',
-          text: `Yes! There are ${baseProblem.groups} equal ${baseProblem.containerLabel} (rows).`,
+          text:
+            view === 'array'
+              ? `Yes! There are ${baseProblem.groups} equal rows.`
+              : view === 'groups'
+                ? `Yes! There are ${baseProblem.groups} equal ${baseProblem.containerLabel}.`
+                : `Yes! There are ${baseProblem.groups} equal ${baseProblem.containerLabel} and rows.`,
         });
         setGuidedStep(2);
         setGuidedInput('');
@@ -639,8 +644,16 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
           kind: 'err',
           text:
             val === baseProblem.size
-              ? `That's how many are INSIDE each group (${baseProblem.size}). Count the ${baseProblem.containerLabel} instead!`
-              : `Count each ${EQUAL_GROUPS_THEMES[theme].containerSingular} one by one. How many equal groups do you see?`,
+              ? view === 'array'
+                ? `That's how many tiles are in EACH row (${baseProblem.size}). Count the rows instead!`
+                : view === 'groups'
+                  ? `That's how many are INSIDE each ${EQUAL_GROUPS_THEMES[theme].containerSingular} (${baseProblem.size}). Count the ${baseProblem.containerLabel} instead!`
+                  : `That's how many are INSIDE each group and row (${baseProblem.size}). Count the ${baseProblem.containerLabel} and rows instead!`
+              : view === 'array'
+                ? 'Count each horizontal row from top to bottom. How many rows do you see?'
+                : view === 'groups'
+                  ? `Count each ${EQUAL_GROUPS_THEMES[theme].containerSingular} one by one. How many equal ${baseProblem.containerLabel} do you see?`
+                  : `Count each ${EQUAL_GROUPS_THEMES[theme].containerSingular} and row one by one. How many equal groups do you see?`,
         });
       }
       return;
@@ -651,7 +664,12 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
         playSound('correct');
         setGuidedFeedback({
           kind: 'ok',
-          text: `Great! Every group has ${baseProblem.size} ${baseProblem.itemLabel}. Now skip-count to find the total!`,
+          text:
+            view === 'array'
+              ? `Great! Every row has ${baseProblem.size} tiles. Now skip-count to find the total!`
+              : view === 'groups'
+                ? `Great! Every ${EQUAL_GROUPS_THEMES[theme].containerSingular} has ${baseProblem.size} ${baseProblem.itemLabel}. Now skip-count to find the total!`
+                : `Great! Every group and row has ${baseProblem.size} ${baseProblem.itemLabel}. Now skip-count to find the total!`,
         });
         setGuidedStep(3);
         setGuidedInput('');
@@ -662,8 +680,16 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
           kind: 'err',
           text:
             val === baseProblem.groups
-              ? `That's the number of groups (${baseProblem.groups}). Look inside just ONE group and count the ${baseProblem.itemLabel}!`
-              : `Tap or count the ${baseProblem.itemLabel} inside the highlighted first ${EQUAL_GROUPS_THEMES[theme].containerSingular}.`,
+              ? view === 'array'
+                ? `That's the number of rows (${baseProblem.groups}). Count the tiles across just ONE row!`
+                : view === 'groups'
+                  ? `That's the number of ${baseProblem.containerLabel} (${baseProblem.groups}). Look inside just ONE ${EQUAL_GROUPS_THEMES[theme].containerSingular} and count the ${baseProblem.itemLabel}!`
+                  : `That's the number of groups (${baseProblem.groups}). Look inside just ONE ${EQUAL_GROUPS_THEMES[theme].containerSingular} and count the ${baseProblem.itemLabel}!`
+              : view === 'array'
+                ? 'Count the tiles across the highlighted first row.'
+                : view === 'groups'
+                  ? `Tap or count the ${baseProblem.itemLabel} inside the highlighted first ${EQUAL_GROUPS_THEMES[theme].containerSingular}.`
+                  : `Tap or count the ${baseProblem.itemLabel} inside the highlighted first ${EQUAL_GROUPS_THEMES[theme].containerSingular} and across the first row.`,
         });
       }
       return;
@@ -760,21 +786,54 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
   // Speech text management
   const activeSpeechText = useMemo(() => {
     if (mode === 'explore') {
-      return `${baseProblem.groups} equal ${baseProblem.containerLabel} of ${baseProblem.size} ${baseProblem.itemLabel}. ${baseProblem.repeatedAddition} equals ${baseProblem.product}.`;
+      if (view === 'array') {
+        return `${baseProblem.groups} rows of ${baseProblem.size} tiles. ${baseProblem.repeatedAddition} equals ${baseProblem.product}.`;
+      }
+      if (view === 'groups') {
+        return `${baseProblem.groups} equal ${baseProblem.containerLabel} of ${baseProblem.size} ${baseProblem.itemLabel}. ${baseProblem.repeatedAddition} equals ${baseProblem.product}.`;
+      }
+      return `${baseProblem.groups} equal ${baseProblem.containerLabel} of ${baseProblem.size} ${baseProblem.itemLabel}, shown as ${baseProblem.groups} rows of ${baseProblem.size} tiles. ${baseProblem.repeatedAddition} equals ${baseProblem.product}.`;
     }
     if (mode === 'demo') {
       return `Step ${currentDemoStep.stepNumber}: ${currentDemoStep.title}. ${currentDemoStep.narration}`;
     }
+    if (mode === 'guided' && !guidedDone) {
+      if (guidedFeedback?.text) return guidedFeedback.text;
+      if (guidedStep === 1) {
+        return view === 'array'
+          ? 'Step 1: How many horizontal rows do you see?'
+          : view === 'groups'
+            ? `Step 1: How many equal ${baseProblem.containerLabel} do you see?`
+            : `Step 1: How many equal ${baseProblem.containerLabel} and rows do you see?`;
+      }
+      if (guidedStep === 2) {
+        return view === 'array'
+          ? 'Step 2: How many tiles are in each row?'
+          : view === 'groups'
+            ? `Step 2: How many ${baseProblem.itemLabel} are in each ${EQUAL_GROUPS_THEMES[theme].containerSingular}?`
+            : `Step 2: How many ${baseProblem.itemLabel} are in each ${EQUAL_GROUPS_THEMES[theme].containerSingular} and row?`;
+      }
+      return `Step 3: Skip-count by ${baseProblem.size} to find the total product of ${baseProblem.groups} times ${baseProblem.size}.`;
+    }
     if (mode === 'guided') {
       if (guidedFeedback?.text) return guidedFeedback.text;
-      if (guidedStep === 1) return `Step 1: How many equal ${baseProblem.containerLabel} or rows do you see?`;
-      if (guidedStep === 2) return `Step 2: How many ${baseProblem.itemLabel} are in each group?`;
-      return `Step 3: Skip-count by ${baseProblem.size} to find the total product of ${baseProblem.groups} times ${baseProblem.size}.`;
+      return `Completed! ${baseProblem.groups} × ${baseProblem.size} = ${baseProblem.product}`;
     }
     if (sprintFeedback?.text) return sprintFeedback.text;
     if (sprintProblem.questionKind === 'story') return sprintProblem.storyPrompt;
     return `Find ${sprintProblem.groups} times ${sprintProblem.size}.`;
-  }, [mode, baseProblem, currentDemoStep, guidedFeedback, guidedStep, sprintFeedback, sprintProblem]);
+  }, [
+    mode,
+    view,
+    theme,
+    baseProblem,
+    currentDemoStep,
+    guidedDone,
+    guidedFeedback,
+    guidedStep,
+    sprintFeedback,
+    sprintProblem,
+  ]);
 
   useEffect(() => {
     setActiveSpeechText(activeSpeechText);
@@ -1232,9 +1291,17 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
               {guidedDone
                 ? `Completed! ${baseProblem.groups} × ${baseProblem.size} = ${baseProblem.product}`
                 : guidedStep === 1
-                  ? `Step 1: How many equal ${baseProblem.containerLabel} (or rows) do you see?`
+                  ? view === 'array'
+                    ? 'Step 1: How many horizontal rows do you see?'
+                    : view === 'groups'
+                      ? `Step 1: How many equal ${baseProblem.containerLabel} do you see?`
+                      : `Step 1: How many equal ${baseProblem.containerLabel} and rows do you see?`
                   : guidedStep === 2
-                    ? `Step 2: How many ${baseProblem.itemLabel} are in each ${EQUAL_GROUPS_THEMES[theme].containerSingular}?`
+                    ? view === 'array'
+                      ? 'Step 2: How many tiles are in each row?'
+                      : view === 'groups'
+                        ? `Step 2: How many ${baseProblem.itemLabel} are in each ${EQUAL_GROUPS_THEMES[theme].containerSingular}?`
+                        : `Step 2: How many ${baseProblem.itemLabel} are in each ${EQUAL_GROUPS_THEMES[theme].containerSingular} and row?`
                     : `Step 3: Skip-count by ${baseProblem.size} to find the total! (${baseProblem.groups} × ${baseProblem.size})`}
             </div>
 
@@ -1278,9 +1345,17 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
             {guidedShowHint && !guidedDone && (
               <div className="mt-2 rounded-xl border border-indigo-200 bg-indigo-50/90 px-3 py-2 text-xs font-bold text-indigo-950">
                 {guidedStep === 1
-                  ? `Step tip: Count the separate ${baseProblem.containerLabel} or horizontal rows in the picture.`
+                  ? view === 'array'
+                    ? 'Step tip: Count the horizontal rows from top to bottom in the array.'
+                    : view === 'groups'
+                      ? `Step tip: Count the separate ${baseProblem.containerLabel} in the picture.`
+                      : `Step tip: Count the separate ${baseProblem.containerLabel} and horizontal rows in the picture.`
                   : guidedStep === 2
-                    ? `Step tip: Count the dots inside just the first highlighted ${EQUAL_GROUPS_THEMES[theme].containerSingular}.`
+                    ? view === 'array'
+                      ? 'Step tip: Count the tiles across just the first highlighted row.'
+                      : view === 'groups'
+                        ? `Step tip: Count the dots inside just the first highlighted ${EQUAL_GROUPS_THEMES[theme].containerSingular}.`
+                        : `Step tip: Count the dots in the first highlighted ${EQUAL_GROUPS_THEMES[theme].containerSingular} and tiles across the first row.`
                     : `Step tip: Skip-count by ${baseProblem.size}: ${baseProblem.skipCounts.slice(0, -1).join(', ')}, ?`}
               </div>
             )}
