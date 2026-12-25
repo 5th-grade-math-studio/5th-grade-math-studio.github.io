@@ -1068,7 +1068,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchTargetN(n);
                     }}
-                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       targetN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1086,7 +1086,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchPrimeN(n);
                     }}
-                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       primeN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1342,7 +1342,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchTargetN(n);
                     }}
-                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       targetN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
@@ -1636,7 +1636,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       playSound('click');
                       switchPrimeN(n);
                     }}
-                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                       primeN === n
                         ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'

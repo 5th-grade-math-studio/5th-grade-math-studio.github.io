@@ -180,7 +180,7 @@ const G3_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           rows,
           cols,
           splitCol,
-          caption: `${rows} rows split into ${splitCol} columns + ${rightCols} columns`,
+          caption: `${pluralize(rows, 'row')} split into ${pluralize(splitCol, 'column')} + ${pluralize(rightCols, 'column')}`,
         },
         talkQuestions: [
           'What multiplication expression matches the amber part, and what matches the teal part?',
@@ -436,8 +436,8 @@ const G3_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           caption: `${rows} rows × (${splitCol} + ${rightCols}) columns`,
         },
         talkQuestions: [
-          `Why is splitting at ${splitCol} columns helpful for multiplying ${rows} × ${cols}?`,
-          `Could you also think of ${rows} × ${cols} as (${rows} × 10) minus ${10 - cols} columns?`,
+          `Why is splitting at ${pluralize(splitCol, 'column')} helpful for multiplying ${rows} × ${cols}?`,
+          `Could you also think of ${rows} × ${cols} as (${rows} × 10) minus ${pluralize(10 - cols, 'column')}?`,
         ],
         revealAnswer: `Both ways equal ${area} square units: ${rows * splitCol} + ${rows * rightCols} = ${area}, and ${rows * 10} − ${rows * (10 - cols)} = ${area}.`,
         revealStrategies: [

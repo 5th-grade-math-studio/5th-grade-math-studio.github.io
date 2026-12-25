@@ -115,7 +115,7 @@ export function LengthLinePlotSvg({
                   disabled={cnt <= 0}
                   onClick={() => onRemoveValue(v)}
                   aria-label={`Remove X at ${v} ${unit}`}
-                  className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white text-xs font-black text-slate-800 disabled:opacity-40"
+                  className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white text-xs font-black text-slate-800 disabled:opacity-40"
                 >
                   −
                 </button>
@@ -124,7 +124,7 @@ export function LengthLinePlotSvg({
                   disabled={cnt >= 6}
                   onClick={() => onAddValue(v)}
                   aria-label={`Add X at ${v} ${unit}`}
-                  className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border border-emerald-500 bg-emerald-50 text-xs font-black text-emerald-950 disabled:opacity-40"
+                  className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border border-emerald-500 bg-emerald-50 text-xs font-black text-emerald-950 disabled:opacity-40"
                 >
                   +
                 </button>

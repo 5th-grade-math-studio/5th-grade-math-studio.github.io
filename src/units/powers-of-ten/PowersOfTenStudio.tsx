@@ -423,7 +423,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                 </div>
                 <div className="flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
                   {[1, 2, 3, 4].map((e) => (
-                    <button key={e} type="button" onClick={() => { setExp(e); setDemoStep(0); resetFeedback(); }} className={`min-h-[44px] rounded-lg px-2.5 ${exp === e ? 'bg-slate-800 text-white' : ''}`}>{getPowerOfTenInfo(e).symbol}</button>
+                    <button key={e} type="button" onClick={() => { setExp(e); setDemoStep(0); resetFeedback(); }} className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2.5 ${exp === e ? 'bg-slate-800 text-white' : ''}`}>{getPowerOfTenInfo(e).symbol}</button>
                   ))}
                 </div>
               </div>

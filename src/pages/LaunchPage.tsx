@@ -20,7 +20,6 @@ import {
   formatGradeParam,
   getCurriculumTotals,
   getGradeAccent,
-  type GradeCurriculum,
   type GradeId,
 } from '../data/curriculum.ts';
 import { retryableLazy } from '../utils/retryableLazy.ts';
@@ -35,16 +34,19 @@ interface LaunchPageProps {
   onOpenGlossary?: () => void;
 }
 
-function getStatusSummary(grade: GradeCurriculum): string {
-  const studioCount = grade.units.reduce((sum, u) => sum + u.studios.length, 0);
-  return `All ${grade.units.length} Units Active · ${studioCount} Studios`;
-}
+type GradeBand = 'all' | 'k2' | '35';
 
 export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: LaunchPageProps) {
   const { playSound } = useClassroom();
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [teacherToolsOpen, setTeacherToolsOpen] = useState(false);
+  const [gradeBand, setGradeBand] = useState<GradeBand>('all');
   const totals = getCurriculumTotals(GRADE_LIST);
+  const visibleGrades = GRADE_LIST.filter((grade) => {
+    if (gradeBand === 'k2') return grade.grade <= 2;
+    if (gradeBand === '35') return grade.grade >= 3;
+    return true;
+  });
 
   const openGrade = (path: string) => {
     playSound('click');
@@ -87,11 +89,12 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                   href={`#${grade.hubPath}`}
                   draggable={true}
                   title={`Drag ${grade.label} Math to your bookmarks bar, or click to open & bookmark`}
+                  aria-label={`${grade.label} Math — drag to bookmarks bar or click to open`}
                   onClick={(e) => handleGradeLinkClick(e, grade.grade, grade.hubPath)}
-                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border px-3 py-2 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
                 >
                   <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{grade.label}</span>
+                  <span>{grade.shortLabel}</span>
                 </a>
               ))}
             </div>
@@ -114,11 +117,11 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 border-t border-[var(--border-warm)]/80 pt-3.5 @min-[640px]:mt-5 @min-[640px]:gap-2 @min-[640px]:pt-4">
           {[
-            { label: 'Whole', cls: 'role-slate' },
-            { label: 'Tenths / Divisor', cls: 'role-amber' },
-            { label: 'Hundredths / Answer', cls: 'role-emerald' },
-            { label: 'Subtracted / Shrink', cls: 'role-rose' },
-            { label: 'Carry / Pattern', cls: 'role-indigo' },
+            { label: 'Whole / Total', cls: 'role-slate' },
+            { label: 'Part / Divisor', cls: 'role-amber' },
+            { label: 'Answer / Match', cls: 'role-emerald' },
+            { label: 'Take Away / Product', cls: 'role-rose' },
+            { label: 'Regroup / Pattern', cls: 'role-indigo' },
           ].map((chip) => (
             <span
               key={chip.label}
@@ -142,15 +145,51 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
               Choose Your Grade Studio Hub
             </h2>
           </div>
-          <span className="text-xs font-bold text-[var(--ink-soft)]">
-            {totals.unitCount} Units · {totals.studioCount} Interactive Visual Studios
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="tablist"
+              aria-label="Filter grades by band"
+              className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All (K–5)' },
+                  { id: 'k2', label: 'Primary (K–2)' },
+                  { id: '35', label: 'Upper (3–5)' },
+                ] as const
+              ).map((band) => {
+                const isSelected = gradeBand === band.id;
+                return (
+                  <button
+                    key={band.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      playSound('click');
+                      setGradeBand(band.id);
+                    }}
+                    className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 py-1.5 text-xs font-extrabold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
+                      isSelected
+                        ? 'bg-slate-800 text-white shadow-xs'
+                        : 'bg-white text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'
+                    }`}
+                  >
+                    {band.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-xs font-bold text-[var(--ink-soft)]">
+              {totals.unitCount} Units · {totals.studioCount} Interactive Visual Studios
+            </span>
+          </div>
         </div>
 
         <div className="grid gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3">
-          {GRADE_LIST.map((grade) => {
+          {visibleGrades.map((grade) => {
             const activeStudios = grade.units.flatMap((u) => u.studios);
-            const previewStudios = activeStudios.slice(0, 3);
+            const previewStudios = activeStudios.slice(0, 2);
             const extraCount = activeStudios.length - previewStudios.length;
             const accent = getGradeAccent(grade.grade);
 
@@ -163,11 +202,16 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <span
-                      className={`inline-flex items-center rounded-xl px-3 py-1 text-xs font-black uppercase tracking-wider shadow-xs ${grade.badgeCls}`}
-                    >
-                      {grade.label}
-                    </span>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-xl px-3 py-1 text-xs font-black uppercase tracking-wider shadow-xs ${grade.badgeCls}`}
+                      >
+                        {grade.label}
+                      </span>
+                      <span className="text-[11px] font-extrabold text-[var(--ink-soft)] tabular-nums">
+                        {grade.units.length} Units · {activeStudios.length} Studios
+                      </span>
+                    </div>
                     <span
                       className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 text-2xl font-black tabular-nums shadow-2xs ${grade.accentBorder} ${grade.accentBg} ${grade.accentText}`}
                       aria-hidden="true"
@@ -182,12 +226,6 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                   <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-muted)] @min-[640px]:text-sm">
                     {grade.tagline}
                   </p>
-
-                  <div
-                    className={`mt-3 inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-[11px] font-extrabold leading-snug ${grade.accentBorder} ${grade.accentBg} ${grade.accentText}`}
-                  >
-                    {getStatusSummary(grade)}
-                  </div>
 
                   <div className="mt-3.5 flex flex-wrap gap-1.5">
                     {previewStudios.map((studio) => (
@@ -323,18 +361,20 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 <span>Open Review Packet Builder</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </button>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5 @min-[480px]:grid-cols-6">
                 {GRADE_LIST.map((g) => (
                   <button
                     key={g.grade}
                     type="button"
+                    aria-label={`Open ${g.label} Review Packet`}
+                    title={`${g.label} Review Packet`}
                     onClick={() => {
                       playSound('click');
                       onNavigate('/review-packet', { grade: formatGradeParam(g.grade) });
                     }}
-                    className={`inline-flex min-h-[44px] flex-1 min-w-[9.5rem] items-center justify-center rounded-xl px-2 py-2 text-[11px] font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
+                    className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-2 py-2 text-xs font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
                   >
-                    {g.label} Review Packet
+                    {g.shortLabel}
                   </button>
                 ))}
               </div>
@@ -455,13 +495,15 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
               <button
                 key={g.grade}
                 type="button"
+                aria-label={`Open ${g.label} Daily Warm-Up`}
+                title={`${g.label} Daily Warm-Up`}
                 onClick={() => {
                   playSound('click');
                   onNavigate('/warm-up', { grade: formatGradeParam(g.grade) });
                 }}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
               >
-                {g.label} Warm-Up
+                {g.shortLabel}
               </button>
             ))}
           </div>

@@ -275,7 +275,7 @@ const G2_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ],
         revealAnswer: `${diff} difference`,
         revealStrategies: [
-          `${aT - 1} tens and ${aO + 10} ones minus ${bT} tens and ${bO} ones = ${diff}.`,
+          `${pluralize(aT - 1, 'ten')} and ${pluralize(aO + 10, 'one')} minus ${pluralize(bT, 'ten')} and ${pluralize(bO, 'one')} = ${diff}.`,
           `Count up from ${b} to ${a} to reach ${diff}.`,
         ],
       };
@@ -300,8 +300,8 @@ const G2_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           studentName: student,
           claim: `${a} + ${b} = ${wrong}`,
           steps: [
-            `${aT} tens + ${bT} tens = ${aT + bT} tens`,
-            `${aO} ones + ${bO} ones = ${aO + bO} ones`,
+            `${pluralize(aT, 'ten')} + ${pluralize(bT, 'ten')} = ${pluralize(aT + bT, 'ten')}`,
+            `${pluralize(aO, 'one')} + ${pluralize(bO, 'one')} = ${pluralize(aO + bO, 'one')}`,
             `Kept ${wrong} without bundling 10 ones`,
           ],
         },
@@ -311,7 +311,7 @@ const G2_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ],
         revealAnswer: `${sum} (forgot to carry 1 ten from ${aO + bO} ones)`,
         revealStrategies: [
-          `${aO + bO} ones bundles into 1 ten and ${(aO + bO) % 10} ones.`,
+          `${aO + bO} ones bundles into 1 ten and ${pluralize((aO + bO) % 10, 'one')}.`,
           `${aT + bT} tens + 1 ten = ${aT + bT + 1} tens -> ${sum}.`,
         ],
       };
@@ -334,8 +334,8 @@ const G2_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           studentName: student,
           claim: `${a} − ${b} = ${wrong}`,
           steps: [
-            `${aT} tens − ${bT} tens = ${aT - bT} tens`,
-            `Flipped ones: ${bO} − ${aO} = ${bO - aO} ones`,
+            `${pluralize(aT, 'ten')} − ${pluralize(bT, 'ten')} = ${pluralize(aT - bT, 'ten')}`,
+            `Flipped ones: ${bO} − ${aO} = ${pluralize(bO - aO, 'one')}`,
             `Wrote ${wrong}`,
           ],
         },
@@ -343,9 +343,9 @@ const G2_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           `Why can't we swap ${aO} − ${bO} into ${bO} − ${aO}?`,
           `What happens when you unbundle 1 ten from ${a} into 10 ones?`,
         ],
-        revealAnswer: `${diff} (unbundle ${a} into ${aT - 1} tens + ${aO + 10} ones)`,
+        revealAnswer: `${diff} (unbundle ${a} into ${pluralize(aT - 1, 'ten')} + ${pluralize(aO + 10, 'one')})`,
         revealStrategies: [
-          `Unbundle 1 ten: ${aO + 10} − ${bO} = ${aO + 10 - bO} ones, and ${aT - 1} − ${bT} = ${aT - 1 - bT} tens.`,
+          `Unbundle 1 ten: ${aO + 10} − ${bO} = ${pluralize(aO + 10 - bO, 'one')}, and ${aT - 1} − ${bT} = ${pluralize(aT - 1 - bT, 'ten')}.`,
           `Correct difference: ${diff}.`,
         ],
       };
@@ -900,7 +900,7 @@ const G2_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const total = h * 100 + extraT * 10 + o;
       return {
         headline: `Bundle 10 Tens: ${h}H + ${extraT}T + ${o}O`,
-        stimulus: `You have ${h} hundreds, ${extraT} tens, and ${o} ones. What 3-digit number do they make?`,
+        stimulus: `You have ${pluralize(h, 'hundred')}, ${pluralize(extraT, 'ten')}, and ${pluralize(o, 'one')}. What 3-digit number do they make?`,
         visual: {
           kind: 'equation-card',
           expression: `${h * 100} + ${extraT * 10} + ${o} = ?`,
@@ -912,8 +912,8 @@ const G2_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ],
         revealAnswer: `${total} standard form`,
         revealStrategies: [
-          `${extraT} tens = 1 hundred + ${extraT - 10} tens.`,
-          `Combine hundreds: ${h} + 1 = ${h + 1} hundreds, ${extraT - 10} tens, ${o} ones = ${total}.`,
+          `${extraT} tens = 1 hundred + ${pluralize(extraT - 10, 'ten')}.`,
+          `Combine hundreds: ${h} + 1 = ${pluralize(h + 1, 'hundred')}, ${pluralize(extraT - 10, 'ten')}, ${pluralize(o, 'one')} = ${total}.`,
         ],
       };
     },
@@ -958,12 +958,12 @@ const G2_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const wrong = h * 10 + o;
       return {
         headline: `Zero Placeholder Check: ${h}H, 0T, ${o}O`,
-        stimulus: `${student} represented ${h} hundreds, 0 tens, and ${o} ones as ${wrong}. Fix the mistake!`,
+        stimulus: `${student} represented ${pluralize(h, 'hundred')}, 0 tens, and ${pluralize(o, 'one')} as ${wrong}. Fix the mistake!`,
         visual: {
           kind: 'student-work',
           studentName: student,
-          claim: `${h} hundreds, 0 tens, ${o} ones = ${wrong}`,
-          steps: [`${h} hundreds`, 'Skip 0 tens', `Write ${h} next to ${o} -> ${wrong}`],
+          claim: `${pluralize(h, 'hundred')}, 0 tens, ${pluralize(o, 'one')} = ${wrong}`,
+          steps: [`${pluralize(h, 'hundred')}`, 'Skip 0 tens', `Write ${h} next to ${o} -> ${wrong}`],
         },
         talkQuestions: [
           `In ${wrong}, what place value does the ${h} sit in?`,

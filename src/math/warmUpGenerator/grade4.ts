@@ -884,11 +884,11 @@ const G4_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const wrongNum = hTh * 100 + h * 10 + o;
       return {
         headline: `Zero Placeholder Check: ${formatCommaInt(fullNum)}`,
-        stimulus: `${student} wrote "${hTh} hundred thousands + ${h} hundreds + ${o} ones" as ${formatCommaInt(wrongNum)}. Spot the missing placeholders!`,
+        stimulus: `${student} wrote "${pluralize(hTh, 'hundred thousand')} + ${pluralize(h, 'hundred')} + ${pluralize(o, 'one')}" as ${formatCommaInt(wrongNum)}. Spot the missing placeholders!`,
         visual: {
           kind: 'student-work',
           studentName: student,
-          claim: `${hTh} hundred thousands + ${h} hundreds + ${o} ones = ${formatCommaInt(wrongNum)}`,
+          claim: `${pluralize(hTh, 'hundred thousand')} + ${pluralize(h, 'hundred')} + ${pluralize(o, 'one')} = ${formatCommaInt(wrongNum)}`,
           steps: [`Digit ${hTh} for hundred-thousands`, `Digit ${h} for hundreds`, `Digit ${o} for ones`],
         },
         talkQuestions: [

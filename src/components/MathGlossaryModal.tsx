@@ -266,14 +266,17 @@ export function MathGlossaryModal({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    aria-label={g.label}
+                    title={g.label}
                     onClick={() => handleSelectGrade(g.grade)}
-                    className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-xs font-extrabold transition sm:min-h-[38px] ${
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
                       isActive
                         ? getGradeAccent(g.grade).pillActiveCls
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100'
                     }`}
                   >
-                    {g.label}
+                    <span className="sm:hidden">{g.shortLabel}</span>
+                    <span className="hidden sm:inline">{g.label}</span>
                   </button>
                 );
               })}

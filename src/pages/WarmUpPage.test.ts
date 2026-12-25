@@ -190,6 +190,18 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
       }
       expect(decodedHtml).toContain('Open Exit Ticket');
 
+      // Responsive 6-grade picker tabs (K..G5 shortLabel + full label + aria-label/title)
+      expect(html).toContain('aria-label="Warm-Up grade level"');
+      expect(html).toContain('@min-[640px]:hidden');
+      expect(html).toContain('hidden @min-[640px]:inline');
+      for (const g of [0, 1, 2, 3, 4, 5] as const) {
+        const gLabel = formatGradeLabel(g);
+        const gShort = g === 0 ? 'K' : `G${g}`;
+        expect(html).toContain(`aria-label="${gLabel}"`);
+        expect(html).toContain(`title="${gLabel}"`);
+        expect(html).toContain(`>${gShort}<`);
+      }
+
       // Strict CSP, AI-free, WCAG accessible amber
       expect(html).not.toMatch(/\sstyle\s*=/i);
       expect(html).not.toMatch(FORBIDDEN_AI_WORDS);

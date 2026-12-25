@@ -40,9 +40,9 @@ export function BaseTenBlocksSvg({
 
   const computedAria =
     ariaLabel ??
-    `Base-ten blocks: ${safeH} hundreds, ${safeT} tens, ${safeO} ones${
-      hideTotal ? '' : `, total ${total}`
-    }`;
+    `Base-ten blocks: ${safeH} ${safeH === 1 ? 'hundred' : 'hundreds'}, ${safeT} ${
+      safeT === 1 ? 'ten' : 'tens'
+    }, ${safeO} ${safeO === 1 ? 'one' : 'ones'}${hideTotal ? '' : `, total ${total}`}`;
 
   return (
     <div

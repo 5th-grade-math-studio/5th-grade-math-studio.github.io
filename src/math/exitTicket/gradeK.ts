@@ -186,6 +186,10 @@ const GK_COMPARE_ITEMS: ReadonlyArray<[string, string]> = [
   ['ducks', 'boats'],
 ];
 
+function formatGkCompareCount(n: number, pluralLabel: string): string {
+  return `${n} ${n === 1 ? pluralLabel.slice(0, -1) : pluralLabel}`;
+}
+
 export function buildGkUnit2(rng: () => number, idx: number): ExitTicketQuestion {
   const mode = idx % 3;
   const [itemA, itemB] = pick(rng, GK_COMPARE_ITEMS);
@@ -196,12 +200,14 @@ export function buildGkUnit2(rng: () => number, idx: number): ExitTicketQuestion
     if (rng() < 0.2) b = a;
     const sol = solveCompareNumbers(a, b, itemA, itemB);
     const expected = sol.relation === 'more' ? 'More' : sol.relation === 'fewer' ? 'Fewer' : 'Same';
+    const labelA = formatGkCompareCount(a, itemA);
+    const labelB = formatGkCompareCount(b, itemB);
 
     return {
       id: `gku2-${idx}`,
       unitLabel: 'Kindergarten · Unit 2 · Compare Groups',
       standard: 'K.CC.C.6',
-      prompt: `Group A has ${a} ${itemA} and Group B has ${b} ${itemB}. Does Group A have MORE, FEWER, or the SAME as Group B?`,
+      prompt: `Group A has ${labelA} and Group B has ${labelB}. Does Group A have MORE, FEWER, or the SAME as Group B?`,
       hint: 'Match one item from Group A to one item from Group B and check which group has extras left over (More, Fewer, or Same).',
       inputKind: 'choice',
       choices: ['More', 'Fewer', 'Same'],
@@ -211,7 +217,7 @@ export function buildGkUnit2(rng: () => number, idx: number): ExitTicketQuestion
         if (!fb.ok) {
           return {
             ok: false,
-            feedback: `Check the order: compare Group A (${a} ${itemA}) to Group B (${b} ${itemB}) and pick More, Fewer, or Same.`,
+            feedback: `Check the order: compare Group A (${labelA}) to Group B (${labelB}) and pick More, Fewer, or Same.`,
           };
         }
         return { ok: true, feedback: fb.message };
@@ -259,14 +265,16 @@ export function buildGkUnit2(rng: () => number, idx: number): ExitTicketQuestion
   const askGreater = rng() < 0.5;
   const expectedVal = askGreater ? sol.greaterValue : sol.lesserValue;
   const expected = String(expectedVal);
+  const labelA = formatGkCompareCount(a, itemA);
+  const labelB = formatGkCompareCount(b, itemB);
 
   return {
     id: `gku2-${idx}`,
     unitLabel: 'Kindergarten · Unit 2 · Greater or Fewer Number',
     standard: 'K.CC.C.7',
     prompt: askGreater
-      ? `Which number is MORE (greater) between ${a} ${itemA} and ${b} ${itemB}?`
-      : `Which number is FEWER (less) between ${a} ${itemA} and ${b} ${itemB}?`,
+      ? `Which number is MORE (greater) between ${labelA} and ${labelB}?`
+      : `Which number is FEWER (less) between ${labelA} and ${labelB}?`,
     hint: askGreater
       ? 'Pick the number that is farther to the right on the 0–10 number line.'
       : 'Pick the number that is closer to 0 on the 0–10 number line.',
@@ -477,12 +485,13 @@ export function buildGkUnit5(rng: () => number, idx: number): ExitTicketQuestion
     const partA = randInt(rng, 1, 9);
     const sol = solveGkMake10('make-10', 10, partA);
     const obj = pick(rng, ['red counters', 'amber cubes', 'stars', 'dots'] as const);
+    const objLabel = partA === 1 ? obj.slice(0, -1) : obj;
 
     return {
       id: `gku5-${idx}`,
       unitLabel: 'Kindergarten · Unit 5 · Friends of 10',
       standard: 'K.OA.A.4',
-      prompt: `A 10-frame has ${partA} ${obj}. How many more fill the 10-frame to make 10? (${partA} + ? = 10)`,
+      prompt: `A 10-frame has ${partA} ${objLabel}. How many more fill the 10-frame to make 10? (${partA} + ? = 10)`,
       hint: `Count the empty squares on the 10-frame after ${partA}.`,
       inputKind: 'number',
       placeholder: '1 to 9',
@@ -758,12 +767,15 @@ export function buildGkUnit7(rng: () => number, idx: number): ExitTicketQuestion
     const choices = [preset.labelA, preset.labelB];
     if (rng() < 0.5) [choices[0], choices[1]] = [choices[1], choices[0]];
 
+    const unitWord = (v: number) =>
+      v === 1 && preset.unitLabel.endsWith('s') ? preset.unitLabel.slice(0, -1) : preset.unitLabel;
+
     return {
       id: `gku7-${idx}`,
       unitLabel: 'Kindergarten · Unit 7 · Compare Size & Weight',
       standard: 'K.MD.A.2',
-      prompt: `Compare ${preset.labelA} (${preset.valA} ${preset.unitLabel}) and ${preset.labelB} (${preset.valB} ${preset.unitLabel}). Which one is ${preset.questionWord}?`,
-      hint: `Compare ${preset.valA} ${preset.unitLabel} and ${preset.valB} ${preset.unitLabel} directly to see which is ${preset.questionWord}.`,
+      prompt: `Compare ${preset.labelA} (${preset.valA} ${unitWord(preset.valA)}) and ${preset.labelB} (${preset.valB} ${unitWord(preset.valB)}). Which one is ${preset.questionWord}?`,
+      hint: `Compare ${preset.valA} ${unitWord(preset.valA)} and ${preset.valB} ${unitWord(preset.valB)} directly to see which is ${preset.questionWord}.`,
       inputKind: 'choice',
       choices,
       expectedDisplay: winner,

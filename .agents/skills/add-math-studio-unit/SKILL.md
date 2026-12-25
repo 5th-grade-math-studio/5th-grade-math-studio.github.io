@@ -84,8 +84,9 @@ Create `src/units/<slug>/<Unit>Studio.tsx` using the shared `useStudioShell` hoo
 1. Register the studio in `src/data/curriculum.ts` (use `GradeId` `0 | 1 | 2 | 3 | 4 | 5`
    where `0` = Kindergarten internally, `TARGET_UNITS_PER_GRADE = 7`, `GRADE_ACCENTS`,
    `primaryMode: 'explore'`, exact `standardTag`, `standardsFull`, `skillsSummary`;
-   `LaunchPage.tsx`, `GradeHubPage.tsx`, `CurriculumSearchBar.tsx`, and
-   `SchoolApprovalModal.tsx` read dynamically from `GRADE_LIST` and `getCurriculumTotals`).
+   `42` Units / `48` Studios live across Grades K–5, and `LaunchPage.tsx`,
+   `GradeHubPage.tsx`, `CurriculumSearchBar.tsx`, and `SchoolApprovalModal.tsx`
+   read dynamically from `GRADE_LIST` and `getCurriculumTotals`).
 2. Add the lazy `retryableLazy(...)` import and `StudioRouteEntry` in
    `src/data/studioRoutes.ts` (`STUDIO_ROUTE_LIST` / `STUDIO_ROUTES`) instead of
    adding switch cases in `src/App.tsx`. `App.tsx` dispatches dynamically via
@@ -95,11 +96,11 @@ Create `src/units/<slug>/<Unit>Studio.tsx` using the shared `useStudioShell` hoo
    - Create `src/units/<slug>/worksheet.ts` (6–8 deduplicated, varied problems).
    - Add or reuse a `WorksheetVisual` union member in `src/components/worksheet/types.ts` (K–2 already includes `ten-frame`, `number-bond`, `base-ten-chart`, `open-number-line`, `coin-tray`, `clock-face`, `ruler-measure`).
    - Implement or update the zero-inline-style print renderer in `src/components/worksheet/renderK2Visual.tsx`, `renderG3Visual.tsx`, `renderG4Visual.tsx`, or `renderG5Visual.tsx` (dispatched by `src/components/worksheet/WorksheetPrintLayout.tsx`).
-   - Wire topic-to-PDF mapping in `src/math/printWorkspace/` (`k2.ts`, `grade3.ts`, `grade4.ts`, `grade5.ts`, `shared.ts`, `index.ts`), `PdfWorkspaceSpec` in `src/services/cloudApi.ts`, Zod schemas in `server/src/schemas.ts`, and PDFKit drawing in `server/src/services/pdfWorkspaces.ts`.
+   - Wire topic-to-PDF mapping in `src/math/printWorkspace/` (`shared.ts`, `k2.ts`, `gradeK.ts`, `grade1.ts`, `grade2.ts`, `grade3.ts`, `grade4.ts`, `grade5.ts`, `index.ts`), `PdfWorkspaceSpec` in `src/services/cloudApi.ts`, Zod schemas in `server/src/schemas.ts`, and PDFKit drawing in `server/src/services/pdfWorkspaces.ts`.
    - Supply a topic-matched non-spoiling structured workspace rather than a blank box, and assert in unit tests that unrevealed answers are never leaked by group/tick counts.
    - Register the builder in `src/units/worksheetAcceptance.test.ts` (which validates every live `GRADE_LIST` studio against `STUDIO_ROUTES` and `WORKSHEET_BUILDERS`).
-4. Update expected studio/unit counts or parity assertions in `src/visualParity.test.ts` (and `src/data/curriculum.test.ts`).
-5. Update Exit Ticket coverage in the decomposed `src/math/exitTicket/` modules (`types.ts`, `helpers.ts`, `grade3.ts`, `grade4.ts`, `grade5.ts`, `index.ts` — and add grade builders when activating K–2) plus `src/math/exitTicket.test.ts` (self-contained prompts, non-spoiling hints).
+4. Update expected studio/unit counts or parity assertions in `src/visualParity.test.ts` and `src/data/curriculum.test.ts` (baseline: `42` Units / `48` Studios across Grades K–5).
+5. Update Exit Ticket coverage in the decomposed `src/math/exitTicket/` modules (`types.ts`, `helpers.ts`, `gradeK.ts`, `grade1.ts`, `grade2.ts`, `grade3.ts`, `grade4.ts`, `grade5.ts`, `index.ts`) plus `src/math/exitTicket.test.ts` (self-contained prompts, non-spoiling hints).
 
 ## Step 5: Verify, Browser Walkthrough & Stage Safely
 1. Run client & server typechecks:

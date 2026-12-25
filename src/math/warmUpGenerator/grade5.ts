@@ -760,7 +760,7 @@ const G5_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           ],
         },
         talkQuestions: [
-          `Does the ${tensDigitB} in ${b} mean ${tensDigitB} ones or ${tensDigitB * 10}?`,
+          `Does the ${tensDigitB} in ${b} mean ${tensDigitB === 1 ? '1 one' : `${tensDigitB} ones`} or ${tensDigitB * 10}?`,
           `Estimate ${a} × ${b} first — why is ${formatCommaInt(wrong)} way too small?`,
         ],
         revealAnswer: `${formatCommaInt(a * b)} (${student} forgot the tens-row 0 placeholder for ${tensDigitB * 10} × ${a} = ${formatCommaInt(a * tensDigitB * 10)}).`,

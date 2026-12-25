@@ -266,7 +266,7 @@ describe('K-5 curriculum foundation & helpers', () => {
     });
     expect(getRouteMeta('/')).toEqual({
       title: 'Elementary Math',
-      subtitle: 'Interactive Visual Math Lab · Grades K–5',
+      subtitle: 'Visual Math Lab · Grades K–5',
       showBack: false,
       backPath: '/',
     });

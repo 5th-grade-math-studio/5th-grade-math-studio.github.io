@@ -656,8 +656,8 @@ const G1_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         stimulus: `You build a number with ${pluralize(tens, 'ten rod', 'tens rods')} and ${pluralize(ones, 'one cube', 'ones cubes')}. What two-digit number is that?`,
         visual: {
           kind: 'equation-card',
-          expression: `${tens} tens + ${ones} ones = ?`,
-          note: `${tens} tens = ${tens * 10}`,
+          expression: `${pluralize(tens, 'ten')} + ${pluralize(ones, 'one')} = ?`,
+          note: `${pluralize(tens, 'ten')} = ${tens * 10}`,
         },
         talkQuestions: [
           `What is the value of ${tens} tens rods?`,
@@ -717,16 +717,16 @@ const G1_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         visual: {
           kind: 'student-work',
           studentName: student,
-          claim: `${tens} tens and ${ones} ones = ${swapped}`,
-          steps: [`${tens} tens`, `${ones} ones`, `Wrote ${ones} then ${tens} -> ${swapped}`],
+          claim: `${pluralize(tens, 'ten')} and ${pluralize(ones, 'one')} = ${swapped}`,
+          steps: [`${pluralize(tens, 'ten')}`, `${pluralize(ones, 'one')}`, `Wrote ${ones} then ${tens} -> ${swapped}`],
         },
         talkQuestions: [
           `Which digit belongs on the left (tens place)?`,
-          `Why does ${swapped} mean ${ones} tens instead of ${tens} tens?`,
+          `Why does ${swapped} mean ${pluralize(ones, 'ten')} instead of ${pluralize(tens, 'ten')}?`,
         ],
         revealAnswer: `${correct} (${tens} in tens place, ${ones} in ones place)`,
         revealStrategies: [
-          `${tens} tens = ${tens * 10}, plus ${ones} ones = ${correct}.`,
+          `${pluralize(tens, 'ten')} = ${tens * 10}, plus ${pluralize(ones, 'one')} = ${correct}.`,
           `Tens always belong on the left and ones on the right.`,
         ],
       };
@@ -876,15 +876,15 @@ const G1_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         visual: {
           kind: 'equation-card',
           expression: `${a} + ${b} = ?`,
-          note: `Combine ${aT} tens and ${addT} tens!`,
+          note: `Combine ${pluralize(aT, 'ten')} and ${pluralize(addT, 'ten')}!`,
         },
         talkQuestions: [
-          `How many tens do you get when you combine ${aT} tens and ${addT} tens?`,
+          `How many tens do you get when you combine ${pluralize(aT, 'ten')} and ${pluralize(addT, 'ten')}?`,
           `Does the ones digit (${aO}) change?`,
         ],
         revealAnswer: `${sum} total`,
         revealStrategies: [
-          `${aT + addT} tens and ${aO} ones = ${sum}.`,
+          `${pluralize(aT + addT, 'ten')} and ${pluralize(aO, 'one')} = ${sum}.`,
           `Skip-count by 10s from ${a} to reach ${sum}.`,
         ],
       };
@@ -901,7 +901,7 @@ const G1_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         visual: {
           kind: 'equation-card',
           expression: `${a} − ${b} = ?`,
-          note: `Think: ${aT} tens minus ${bT} tens!`,
+          note: `Think: ${pluralize(aT, 'ten')} minus ${pluralize(bT, 'ten')}!`,
         },
         talkQuestions: [
           `How does ${aT} − ${bT} help you find ${a} − ${b}?`,
@@ -909,7 +909,7 @@ const G1_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ],
         revealAnswer: `${diff} remaining`,
         revealStrategies: [
-          `${aT} tens − ${bT} tens = ${aT - bT} tens = ${diff}.`,
+          `${pluralize(aT, 'ten')} − ${pluralize(bT, 'ten')} = ${pluralize(aT - bT, 'ten')} = ${diff}.`,
           `Check by adding: ${diff} + ${b} = ${a}.`,
         ],
       };
@@ -932,7 +932,7 @@ const G1_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           kind: 'student-work',
           studentName: student,
           claim: `${a} + ${b} = ${wrong}`,
-          steps: [`Start at ${a}`, `Add ${bT} to ${aO} ones`, `Write ${wrong}`],
+          steps: [`Start at ${a}`, `Add ${bT} to ${pluralize(aO, 'one')}`, `Write ${wrong}`],
         },
         talkQuestions: [
           `In ${b}, does ${bT} represent ${bT} ones or ${bT} tens?`,
@@ -960,13 +960,13 @@ const G1_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           kind: 'student-work',
           studentName: student,
           claim: `${a} + ${b} = ${wrong}`,
-          steps: [`Keep ${aT} tens`, `Add ${aO} + ${b} = ${aO + b}`, `Keep only ${(aO + b) % 10} ones -> ${wrong}`],
+          steps: [`Keep ${pluralize(aT, 'ten')}`, `Add ${aO} + ${b} = ${aO + b}`, `Keep only ${pluralize((aO + b) % 10, 'one')} -> ${wrong}`],
         },
         talkQuestions: [
           `How many ones do ${aO} + ${b} make altogether?`,
           `Why must the sum of ${a} + ${b} be bigger than ${a}?`,
         ],
-        revealAnswer: `${correct} (${aO + b} bundles into 1 new ten + ${(aO + b) % 10} ones)`,
+        revealAnswer: `${correct} (${aO + b} bundles into 1 new ten + ${pluralize((aO + b) % 10, 'one')})`,
         revealStrategies: [
           `${aT * 10} + ${aO + b} = ${correct}.`,
           `Bridge to the next ten: ${a} + ${10 - aO} = ${(aT + 1) * 10}, then add ${b - (10 - aO)} = ${correct}.`,

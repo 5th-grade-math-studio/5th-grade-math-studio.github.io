@@ -737,7 +737,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
                                 setRotationDeg(deg);
                               }}
                               aria-pressed={rotationDeg === deg}
-                              className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 text-xs font-extrabold ${
+                              className={`inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-extrabold ${
                                 rotationDeg === deg
                                   ? 'border-indigo-600 bg-indigo-600 text-white'
                                   : 'border-[var(--border-warm)] bg-slate-50 text-slate-800'
@@ -755,7 +755,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
                                 setColorTheme(c.id);
                               }}
                               aria-pressed={colorTheme === c.id}
-                              className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 text-xs font-extrabold ${
+                              className={`inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-extrabold ${
                                 colorTheme === c.id
                                   ? 'border-sky-700 bg-sky-700 text-white'
                                   : 'border-[var(--border-warm)] bg-slate-50 text-slate-800'

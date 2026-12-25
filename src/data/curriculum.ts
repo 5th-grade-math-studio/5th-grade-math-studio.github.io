@@ -1467,7 +1467,7 @@ export function getRouteMeta(path: string): RouteMeta {
 
   return {
     title: 'Elementary Math',
-    subtitle: `Interactive Visual Math Lab · ${getCurriculumTotals().gradeRangeLabel}`,
+    subtitle: `Visual Math Lab · ${getCurriculumTotals().gradeRangeLabel}`,
     showBack: false,
     backPath: '/',
   };

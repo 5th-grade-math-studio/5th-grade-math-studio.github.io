@@ -415,6 +415,7 @@ function collectButtons(
   out: ReactElement<{
     onClick?: () => unknown;
     disabled?: boolean;
+    'aria-label'?: string;
     'aria-pressed'?: boolean;
     children?: ReactNode;
   }>[] = []
@@ -429,6 +430,7 @@ function collectButtons(
       node as ReactElement<{
         onClick?: () => unknown;
         disabled?: boolean;
+        'aria-label'?: string;
         'aria-pressed'?: boolean;
         children?: ReactNode;
       }>
@@ -602,7 +604,9 @@ describe('WordProblemStudioPage R1–R3: Answer Key Decoupling, Page 2 Set #, & 
 
     // Changing a param clears key: undefined in syncParams
     buttons = collectButtons(tree);
-    buttons.find((b) => extractNodeText(b) === 'Grade 4')!.props.onClick!();
+    buttons
+      .find((b) => b.props['aria-label'] === 'Grade 4' || extractNodeText(b).includes('Grade 4'))!
+      .props.onClick!();
     expect(updateParams).toHaveBeenCalledWith(expect.objectContaining({ grade: '4', key: undefined }));
 
     // 3. Switch PDF/print toggle to Student Copy Only (No Key) -> PDF & Print omit Page 2 even while on-screen key is ON

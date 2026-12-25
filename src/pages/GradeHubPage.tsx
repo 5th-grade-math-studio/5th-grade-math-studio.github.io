@@ -90,19 +90,22 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
               <button
                 key={g.grade}
                 type="button"
+                aria-label={g.label}
+                title={g.label}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   if (isActive) return;
                   playSound('click');
                   onNavigate(g.hubPath);
                 }}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:min-h-[34px] ${
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
                   isActive
                     ? g.pillActiveCls
                     : 'border-transparent bg-transparent text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
                 }`}
               >
-                {g.label}
+                <span className="@min-[640px]:hidden">{g.shortLabel}</span>
+                <span className="hidden @min-[640px]:inline">{g.label}</span>
               </button>
             );
           })}
@@ -206,11 +209,11 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
 
           <div className="flex min-w-0 flex-wrap gap-1.5 @min-[640px]:gap-2 @min-[768px]:max-w-[19rem] @min-[768px]:justify-end">
             {[
-              { label: 'Whole', cls: 'role-slate' },
-              { label: 'Tenths / Divisor', cls: 'role-amber' },
-              { label: 'Hundredths / Answer', cls: 'role-emerald' },
-              { label: 'Subtracted / Shrink', cls: 'role-rose' },
-              { label: 'Carry / Pattern', cls: 'role-indigo' },
+              { label: 'Whole / Total', cls: 'role-slate' },
+              { label: 'Part / Divisor', cls: 'role-amber' },
+              { label: 'Answer / Match', cls: 'role-emerald' },
+              { label: 'Take Away / Product', cls: 'role-rose' },
+              { label: 'Regroup / Pattern', cls: 'role-indigo' },
             ].map((chip) => (
               <span
                 key={chip.label}

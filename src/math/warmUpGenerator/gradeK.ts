@@ -163,7 +163,7 @@ const GK_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         revealAnswer: `${n} counters (${empty} empty boxes)`,
         revealStrategies: [
           `5 on top + ${bottom} on bottom = ${n} counters.`,
-          `Since ${n} + ${empty} = 10, ${empty} boxes remain open.`,
+          `Since ${n} + ${empty} = 10, ${pluralize(empty, 'box', 'boxes')} ${empty === 1 ? 'remains' : 'remain'} open.`,
         ],
       };
     },
@@ -245,7 +245,7 @@ const GK_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ],
         revealAnswer: `${a} ${itemA} has more (${pluralize(diff, 'extra')})`,
         revealStrategies: [
-          `After ${b} pairs match, ${diff} ${itemA} remain left over.`,
+          `After ${b} pairs match, ${diff} ${diff === 1 ? itemA.slice(0, -1) : itemA} ${diff === 1 ? 'remains' : 'remain'} left over.`,
           `So ${a} > ${b}.`,
         ],
       };
@@ -648,9 +648,11 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const b = randInt(rng, 1, 10 - a);
       const total = a + b;
       const item = pick(rng, ['ducks', 'apples', 'blocks', 'stickers'] as const);
+      const singularItem = item.slice(0, -1);
+      const countItem = (n: number) => `${n} ${n === 1 ? singularItem : item}`;
       return {
         headline: `Put Together Story: ${a} + ${b}`,
-        stimulus: `There are ${a} ${item} on the mat, and ${b} more join them. How many ${item} are there in all?`,
+        stimulus: `There are ${countItem(a)} on the mat, and ${b} more ${b === 1 ? 'joins' : 'join'} them. How many ${item} are there in all?`,
         visual: {
           kind: 'equation-card',
           expression: `${a} + ${b} = ?`,
@@ -658,11 +660,11 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         },
         talkQuestions: [
           `What does putting ${a} and ${b} together do to the total?`,
-          `Count on ${b} steps past ${a} — what do you land on?`,
+          `Count on ${pluralize(b, 'step')} past ${a} — what do you land on?`,
         ],
-        revealAnswer: `${total} ${item} (${a} + ${b} = ${total})`,
+        revealAnswer: `${countItem(total)} (${a} + ${b} = ${total})`,
         revealStrategies: [
-          `Count all ${a} and ${b} together: ${total} ${item}.`,
+          `Count all ${a} and ${b} together: ${countItem(total)}.`,
           `Start at ${a} and count forward ${b} to ${total}.`,
         ],
       };
@@ -672,9 +674,11 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const take = randInt(rng, 1, start - 1);
       const left = start - take;
       const item = pick(rng, ['birds', 'apples', 'stickers', 'ducks'] as const);
+      const singularItem = item.slice(0, -1);
+      const countItem = (n: number) => `${n} ${n === 1 ? singularItem : item}`;
       return {
         headline: `Take Away Story: ${start} − ${take}`,
-        stimulus: `There are ${start} ${item}, and ${take} go away. How many ${item} are left?`,
+        stimulus: `There are ${countItem(start)}, and ${take} ${take === 1 ? 'goes' : 'go'} away. How many ${item} are left?`,
         visual: {
           kind: 'equation-card',
           expression: `${start} − ${take} = ?`,
@@ -682,11 +686,11 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         },
         talkQuestions: [
           'Why do we subtract when objects go away?',
-          `Count back ${take} steps from ${start} — what stays?`,
+          `Count back ${pluralize(take, 'step')} from ${start} — what stays?`,
         ],
-        revealAnswer: `${left} ${item} (${start} − ${take} = ${left})`,
+        revealAnswer: `${countItem(left)} (${start} − ${take} = ${left})`,
         revealStrategies: [
-          `Start with ${start} and remove ${take}, leaving ${left} ${item}.`,
+          `Start with ${start} and remove ${take}, leaving ${countItem(left)}.`,
           `Check with addition: ${left} + ${take} = ${start}.`,
         ],
       };
@@ -700,20 +704,22 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const wrong = a + b;
       const left = a - b;
       const item = pick(rng, ['apples', 'birds', 'stickers'] as const);
+      const singularItem = item.slice(0, -1);
+      const countItem = (n: number) => `${n} ${n === 1 ? singularItem : item}`;
       return {
         headline: `Wrong Sign Check: ${a} − ${b}`,
-        stimulus: `${student} heard "${a} ${item} are here, and ${b} go away" and wrote ${a} + ${b} = ${wrong}. Spot the story error!`,
+        stimulus: `${student} heard "${countItem(a)} are here, and ${b} ${b === 1 ? 'goes' : 'go'} away" and wrote ${a} + ${b} = ${wrong}. Spot the story error!`,
         visual: {
           kind: 'student-work',
           studentName: student,
-          claim: `${wrong} ${item} are left.`,
+          claim: `${countItem(wrong)} are left.`,
           steps: [`See ${a} and ${b}`, `Add ${a} + ${b} = ${wrong}`],
         },
         talkQuestions: [
-          `If ${b} ${item} went away, can more than ${a} stay?`,
+          `If ${countItem(b)} went away, can more than ${a} stay?`,
           'Which operation matches taking away?',
         ],
-        revealAnswer: `${left} ${item} left (${a} − ${b} = ${left})`,
+        revealAnswer: `${countItem(left)} left (${a} − ${b} = ${left})`,
         revealStrategies: [
           `Taking away uses subtraction: ${a} − ${b} = ${left}.`,
           `${wrong} added instead of taking away.`,
@@ -757,8 +763,8 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           kind: 'data-table',
           headers: ['Story Action', 'Equation', 'Total?'],
           rows: [
-            [`${b} join ${a}`, `${a} + ${b}`, '?'],
-            [`${b} leave ${a}`, `${a} − ${b}`, '?'],
+            [`${b} ${b === 1 ? 'joins' : 'join'} ${a}`, `${a} + ${b}`, '?'],
+            [`${b} ${b === 1 ? 'leaves' : 'leave'} ${a}`, `${a} − ${b}`, '?'],
           ],
         },
         talkQuestions: [
@@ -824,11 +830,12 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const addA = randInt(rng, 1, 4);
       const addB = randInt(rng, 2, 4);
       const subW = randInt(rng, 6, 9);
+      const joinPhrase = `${addA} ${addA === 1 ? 'joins' : 'join'} ${addB}`;
       return {
         headline: `Four Story Prompts (${addA} + ${addB}, ${subW} − 2)`,
-        stimulus: `Look at these four story mats (${addA} join ${addB}, 2 fly away from ${subW}, 4 + 5, 5 + 5). Pick one that doesn’t belong.`,
+        stimulus: `Look at these four story mats (${joinPhrase}, 2 fly away from ${subW}, 4 + 5, 5 + 5). Pick one that doesn’t belong.`,
         wodbItems: [
-          { label: 'A', display: `${addA} join ${addB}`, sublabel: 'Put together', whyUnique: `Only story totaling ${addA + addB}.` },
+          { label: 'A', display: joinPhrase, sublabel: 'Put together', whyUnique: `Only story totaling ${addA + addB}.` },
           { label: 'B', display: `2 fly away from ${subW}`, sublabel: 'Take away', whyUnique: `Only take-away story (${subW - 2} left).` },
           { label: 'C', display: '4 + 5 apples', sublabel: 'Put together', whyUnique: 'Only story totaling 9.' },
           { label: 'D', display: '5 + 5 ducks', sublabel: 'Equal parts', whyUnique: 'Only story making 10 from equal parts.' },
@@ -864,7 +871,7 @@ const GK_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           `How many empty squares stay open after ${partA}?`,
           'How do Friends of 10 always fill the whole frame?',
         ],
-        revealAnswer: `${partB} counters (${partA} + ${partB} = 10)`,
+        revealAnswer: `${pluralize(partB, 'counter')} (${partA} + ${partB} = 10)`,
         revealStrategies: [
           `Count the open spots on the 10-frame from ${partA} to 10: ${partB}.`,
           `${partA} and ${partB} are Friends of 10.`,
@@ -889,7 +896,7 @@ const GK_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
             `Start with ${whole} and take away ${partA} — how many remain?`,
             `What addition fact checks ${whole} − ${partA}?`,
           ],
-          revealAnswer: `${partB} counters (${whole} − ${partA} = ${partB})`,
+          revealAnswer: `${pluralize(partB, 'counter')} (${whole} − ${partA} = ${partB})`,
           revealStrategies: [
             `Take ${partA} away from ${whole} on a 5-frame to leave ${partB}.`,
             `${partA} + ${partB} = ${whole}.`,
@@ -908,7 +915,7 @@ const GK_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           `See ${partA} and ${partB} on a 5-frame without recounting from 1!`,
           `Does ${partB} + ${partA} give the same total?`,
         ],
-        revealAnswer: `${whole} counters (${partA} + ${partB} = ${whole})`,
+        revealAnswer: `${pluralize(whole, 'counter')} (${partA} + ${partB} = ${whole})`,
         revealStrategies: [
           `Put ${partA} and ${partB} together on a 5-frame to make ${whole}.`,
           `${partA} + ${partB} = ${whole}.`,

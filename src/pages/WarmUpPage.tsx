@@ -19,7 +19,7 @@ import {
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { WarmUpVisualBoard } from '../components/warmUp/WarmUpVisualBoard.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST, formatGradeLabel, formatGradeParam, getGradeCurriculum } from '../data/curriculum.ts';
+import { GRADE_ACCENTS, GRADE_LIST, formatGradeLabel, formatGradeParam, getGradeCurriculum } from '../data/curriculum.ts';
 import {
   WARM_UP_DURATIONS,
   WARM_UP_ROUTINES,
@@ -411,14 +411,17 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                       type="button"
                       role="tab"
                       aria-selected={isActive}
+                      aria-label={item.label}
+                      title={item.label}
                       onClick={() => handleSelectGrade(item.grade)}
-                      className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
+                      className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                         isActive
-                          ? `${item.badgeCls} shadow-xs`
+                          ? `${GRADE_ACCENTS[item.grade].badgeCls} shadow-xs`
                           : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
                       }`}
                     >
-                      {item.label}
+                      <span className="@min-[640px]:hidden">{item.shortLabel}</span>
+                      <span className="hidden @min-[640px]:inline">{item.label}</span>
                     </button>
                   );
                 })}

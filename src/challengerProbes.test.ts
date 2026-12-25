@@ -28,13 +28,21 @@ import { solveSubtractWithin1000, validateSubtractWithin1000 } from './math/g3Ad
 import { GRADE_LIST, parseGradeId } from './data/curriculum.ts';
 import { MATH_GLOSSARY_ENTRIES, filterGlossaryEntries } from './data/mathGlossary.ts';
 import {
+  EXIT_TICKET_TOPICS,
+  generateExitTicket,
   getDefaultTopicForGrade,
   parseExitTicketGrade,
   parseExitTicketTopic,
-} from './math/exitTicket/helpers.ts';
+} from './math/exitTicket.ts';
 import { deriveGKTopicPrintVisual } from './math/printWorkspace/gradeK.ts';
 import { generateReviewPacket, parseReviewPacketGrade } from './math/reviewPacket.ts';
-import { getExitTicketTopicForWarmUp, parseWarmUpGrade } from './math/warmUp.ts';
+import {
+  WARM_UP_ROUTINES,
+  getExitTicketTopicForWarmUp,
+  parseWarmUpGrade,
+  type WarmUpUnitNumber,
+} from './math/warmUp.ts';
+import { generateWarmUpBatch } from './math/warmUpGenerator.ts';
 import { ExitTicketPage } from './pages/ExitTicketPage.tsx';
 import { GradeHubPage } from './pages/GradeHubPage.tsx';
 import { ReviewPacketPage } from './pages/ReviewPacketPage.tsx';
@@ -615,6 +623,73 @@ describe('Gate 2 Empirical Challenger Probes', () => {
         jumps: [1],
         hideEnd: true,
       });
+    });
+  });
+
+  describe('Probe 12: K–5 Warm-Up & Exit Ticket pluralization and verb-agreement regression', () => {
+    const SINGULAR_PLURAL_DEFECT_RE =
+      /(?<![\d:])1\s+(?:tens|ones|hundreds|cubes|dots|blocks|apples|stickers|counters|steps|boxes|rows|columns|stars|moons|pears|beads|jumps|rods|coins|inches|minutes|hours|groups|units|layers|parts)\b/i;
+    const SINGULAR_VERB_DEFECT_RE = /(?<!\d)1\s+(?:more\s+)?(?:go\s+away|join|remain)\b/i;
+
+    it('generates zero "1 <plural>" or "1 go away / join / remain" defects across all 168 warmUpGenerator combos (seeds 1..30)', () => {
+      const violations: string[] = [];
+      const units: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
+
+      for (const grade of GRADE_LIST.map((g) => g.grade)) {
+        for (const unitNumber of units) {
+          for (const routine of WARM_UP_ROUTINES.map((r) => r.id)) {
+            for (let seed = 1; seed <= 30; seed++) {
+              const prompts = generateWarmUpBatch(grade, unitNumber, routine, seed);
+              for (const p of prompts) {
+                const fields = [
+                  p.headline,
+                  p.stimulus,
+                  p.revealAnswer,
+                  ...p.talkQuestions,
+                  ...p.revealStrategies,
+                  ...(p.wodbItems
+                    ? p.wodbItems.flatMap((w) => [w.display, w.sublabel ?? '', w.whyUnique])
+                    : []),
+                ];
+                for (const text of fields) {
+                  const m1 = text.match(SINGULAR_PLURAL_DEFECT_RE);
+                  const m2 = text.match(SINGULAR_VERB_DEFECT_RE);
+                  if (m1 || m2) {
+                    violations.push(
+                      `g=${grade} u=${unitNumber} r=${routine} seed=${seed} (${(m1 ?? m2)![0]}): ${text}`
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      expect(violations).toEqual([]);
+    });
+
+    it('generates zero "1 <plural>" or "1 go away / join / remain" defects across all 48 Exit Ticket topics (seeds 1..30)', () => {
+      const violations: string[] = [];
+
+      for (const topic of EXIT_TICKET_TOPICS) {
+        for (let seed = 1; seed <= 30; seed++) {
+          const questions = generateExitTicket(topic.id, 5, seed);
+          for (const q of questions) {
+            for (const text of [q.prompt, q.hint, q.expectedDisplay]) {
+              const m1 = text.match(SINGULAR_PLURAL_DEFECT_RE);
+              const m2 = text.match(SINGULAR_VERB_DEFECT_RE);
+              if (m1 || m2) {
+                violations.push(
+                  `topic=${topic.id} seed=${seed} (${(m1 ?? m2)![0]}): ${text}`
+                );
+              }
+            }
+          }
+        }
+      }
+
+      expect(violations).toEqual([]);
     });
   });
 });

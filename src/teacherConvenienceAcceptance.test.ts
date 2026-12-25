@@ -591,6 +591,9 @@ describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
 
     expect(studentHubsSection).toContain('For Students');
     expect(studentHubsSection).toContain('Choose Your Grade Studio Hub');
+    expect(studentHubsSection).toContain('All (K–5)');
+    expect(studentHubsSection).toContain('Primary (K–2)');
+    expect(studentHubsSection).toContain('Upper (3–5)');
     for (const grade of GRADE_LIST) {
       expect(studentHubsSection).toContain(`${grade.label} Math`);
     }

@@ -21,7 +21,7 @@ import { QrShareModal } from '../components/QrShareModal.tsx';
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom, type KeypadKey } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST, formatGradeLabel, formatGradeParam } from '../data/curriculum.ts';
+import { GRADE_ACCENTS, GRADE_LIST, formatGradeLabel, formatGradeParam } from '../data/curriculum.ts';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
@@ -789,14 +789,17 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                     type="button"
                     role="tab"
                     aria-selected={grade === item.grade}
+                    aria-label={item.label}
+                    title={item.label}
                     onClick={() => handleSelectGrade(item.grade)}
-                    className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-3 py-1 text-xs font-extrabold transition ${
                       grade === item.grade
-                        ? `${item.badgeCls} shadow-xs`
+                        ? `${GRADE_ACCENTS[item.grade].badgeCls} shadow-xs`
                         : 'text-[var(--ink-muted)] hover:bg-slate-100'
                     }`}
                   >
-                    {item.label}
+                    <span className="@min-[640px]:hidden">{item.shortLabel}</span>
+                    <span className="hidden @min-[640px]:inline">{item.label}</span>
                   </button>
                 ))}
               </div>

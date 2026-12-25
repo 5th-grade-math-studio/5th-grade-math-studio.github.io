@@ -43,7 +43,7 @@ export function AnalogClockSvg({
         </span>
       )}
       <svg
-        viewBox="-8 -8 236 236"
+        viewBox="-18 -18 256 256"
         className="h-48 w-48 shrink-0 sm:h-52 sm:w-52"
         role={interactive && onSelectMinuteTick ? 'group' : 'img'}
         aria-label={hideDigitalBadge ? 'Analog clock' : `Analog clock showing ${formatTime(h, m)}`}
@@ -115,6 +115,13 @@ export function AnalogClockSvg({
                     }}
                     className="cursor-pointer"
                   >
+                    <circle
+                      cx={cx + labelR * Math.cos(ang)}
+                      cy={cy + labelR * Math.sin(ang)}
+                      r="24"
+                      fill="#000000"
+                      fillOpacity={0}
+                    />
                     <circle
                       cx={cx + labelR * Math.cos(ang)}
                       cy={cy + labelR * Math.sin(ang)}
