@@ -1,6 +1,14 @@
 import type { ExitTicketGrade, ExitTicketTopic, ExitTicketTopicMeta } from './types.ts';
 
 export const EXIT_TICKET_TOPICS: ExitTicketTopicMeta[] = [
+  { id: 'gk-mixed', grade: 0, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All Kindergarten CCSS' },
+  { id: 'gk-unit-1', grade: 0, label: 'Unit 1 · Counting & Subitizing 1–10', shortLabel: 'Unit 1', standards: 'K.CC.A.1–3, K.CC.B.4–5' },
+  { id: 'gk-unit-2', grade: 0, label: 'Unit 2 · Comparing Groups & Numbers 1–10', shortLabel: 'Unit 2', standards: 'K.CC.C.6–7' },
+  { id: 'gk-unit-3', grade: 0, label: 'Unit 3 · Flat Shapes All Around Us', shortLabel: 'Unit 3', standards: 'K.G.A.1–3, K.G.B.4–6' },
+  { id: 'gk-unit-4', grade: 0, label: 'Unit 4 · Understanding Addition & Subtraction', shortLabel: 'Unit 4', standards: 'K.OA.A.1–2' },
+  { id: 'gk-unit-5', grade: 0, label: 'Unit 5 · Composing & Making 10', shortLabel: 'Unit 5', standards: 'K.OA.A.3–5' },
+  { id: 'gk-unit-6', grade: 0, label: 'Unit 6 · Teen Numbers (11–19) & Counting to 20', shortLabel: 'Unit 6', standards: 'K.NBT.A.1, K.CC.A.1–3' },
+  { id: 'gk-unit-7', grade: 0, label: 'Unit 7 · Solid Shapes & Comparing Size', shortLabel: 'Unit 7', standards: 'K.G.A.2–3, K.G.B.4, K.MD.A.1–2, K.MD.B.3' },
   { id: 'g1-mixed', grade: 1, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 1st-Grade CCSS' },
   { id: 'g1-unit-1', grade: 1, label: 'Unit 1 · Add, Subtract & Organize Data', shortLabel: 'Unit 1', standards: '1.OA.C.5–6, 1.MD.C.4' },
   { id: 'g1-unit-2', grade: 1, label: 'Unit 2 · Addition & Subtraction Stories', shortLabel: 'Unit 2', standards: '1.OA.A.1–2, 1.OA.B.4, 1.OA.D.7–8' },
@@ -48,6 +56,7 @@ export function getExitTicketTopicsForGrade(grade: ExitTicketGrade): ExitTicketT
 }
 
 export function getDefaultTopicForGrade(grade: ExitTicketGrade): ExitTicketTopic {
+  if (grade === 0) return 'gk-mixed';
   if (grade === 1) return 'g1-mixed';
   if (grade === 2) return 'g2-mixed';
   if (grade === 3) return 'g3-mixed';
@@ -56,11 +65,13 @@ export function getDefaultTopicForGrade(grade: ExitTicketGrade): ExitTicketTopic
 }
 
 export function parseExitTicketGrade(raw?: string, fallbackTopic?: string): ExitTicketGrade {
+  if (raw === '0' || raw?.toLowerCase() === 'k') return 0;
   if (raw === '1') return 1;
   if (raw === '2') return 2;
   if (raw === '3') return 3;
   if (raw === '4') return 4;
   if (raw === '5') return 5;
+  if (fallbackTopic?.startsWith('gk-')) return 0;
   if (fallbackTopic?.startsWith('g1-')) return 1;
   if (fallbackTopic?.startsWith('g2-')) return 2;
   if (fallbackTopic?.startsWith('g3-')) return 3;
@@ -101,11 +112,11 @@ export function parseStrictWhole(raw: string): number | null {
 export function parseExitTicketTopic(raw?: string, grade?: ExitTicketGrade): ExitTicketTopic {
   if (raw) {
     const match = EXIT_TICKET_TOPICS.find((t) => t.id === raw);
-    if (match && (!grade || match.grade === grade)) {
+    if (match && (grade === undefined || match.grade === grade)) {
       return match.id;
     }
   }
-  return grade ? getDefaultTopicForGrade(grade) : 'mixed';
+  return grade !== undefined ? getDefaultTopicForGrade(grade) : 'mixed';
 }
 
 export function parseExitTicketCount(raw?: string): 3 | 4 | 5 {

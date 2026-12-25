@@ -18,7 +18,7 @@ import {
   type WarmUpUnitNumber,
 } from './warmUp.ts';
 
-const GRADES: readonly WarmUpGrade[] = [1, 2, 3, 4, 5];
+const GRADES: readonly WarmUpGrade[] = [0, 1, 2, 3, 4, 5];
 const UNITS: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
 const ROUTINES: readonly WarmUpRoutine[] = ['mental-math', 'find-error', 'notice-wonder', 'wodb'];
 const TEST_SEEDS = [101_203, 246_810, 314_159, 424_242, 555_123, 678_901, 777_333, 888_444, 912_345, 999_001] as const;
@@ -26,7 +26,8 @@ const FORBIDDEN_AI_WORDS = /\b(?:AI|Gemini|LLM)\b|Powered by AI/i;
 const BAD_TOKENS = /\bNaN\b|\bundefined\b/;
 
 function extractDomainPrefixes(text: string, grade: WarmUpGrade): string[] {
-  const matches = text.match(new RegExp(`\\b${grade}\\.[A-Z]{1,3}\\b`, 'g')) ?? [];
+  const gradePrefix = grade === 0 ? 'K' : String(grade);
+  const matches = text.match(new RegExp(`\\b${gradePrefix}\\.[A-Z]{1,3}\\b`, 'g')) ?? [];
   return Array.from(new Set(matches));
 }
 
@@ -252,7 +253,7 @@ describe('warmUpGenerator offline batch engine', () => {
     }
   });
 
-  it('fuzzes all 140 (grade × unit × routine) combinations across 10 seeds for determinism, distinctness, visual bounds, anti-spoiler, and standards alignment', () => {
+  it('fuzzes all 168 (grade × unit × routine) combinations across 10 seeds for determinism, distinctness, visual bounds, anti-spoiler, and standards alignment', () => {
     let comboCount = 0;
     let promptCount = 0;
 
@@ -369,8 +370,8 @@ describe('warmUpGenerator offline batch engine', () => {
       }
     }
 
-    expect(comboCount).toBe(140);
-    expect(promptCount).toBe(140 * TEST_SEEDS.length * WARM_UP_BATCH_SIZE);
+    expect(comboCount).toBe(168);
+    expect(promptCount).toBe(168 * TEST_SEEDS.length * WARM_UP_BATCH_SIZE);
   });
 
   it('supports count clamping and excludeStimuli / excludeHeadlines deduplication', () => {
@@ -397,7 +398,7 @@ describe('warmUpGenerator offline batch engine', () => {
     }
   });
 
-  it('picks non-overlapping next seeds via pickNextWarmUpSeed across all 140 combinations', () => {
+  it('picks non-overlapping next seeds via pickNextWarmUpSeed across all 168 combinations', () => {
     for (const grade of GRADES) {
       for (const unitNumber of UNITS) {
         for (const routine of ROUTINES) {

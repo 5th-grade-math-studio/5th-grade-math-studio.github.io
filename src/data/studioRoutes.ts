@@ -13,6 +13,43 @@ export interface StudioRouteEntry {
   component: ComponentType<StudioRouteProps>;
 }
 
+// Kindergarten · All 7 Units
+const GKCounting10Studio = retryableLazy(() =>
+  import('../units/gk-counting-10/Counting10Studio.tsx').then((m) => ({
+    default: m.Counting10Studio,
+  }))
+);
+const GKCompareNumbersStudio = retryableLazy(() =>
+  import('../units/gk-compare-numbers/CompareNumbersStudio.tsx').then((m) => ({
+    default: m.CompareNumbersStudio,
+  }))
+);
+const GKFlatShapesStudio = retryableLazy(() =>
+  import('../units/gk-flat-shapes/FlatShapesStudio.tsx').then((m) => ({
+    default: m.FlatShapesStudio,
+  }))
+);
+const GKAddSubStoriesStudio = retryableLazy(() =>
+  import('../units/gk-add-sub-stories/AddSubStoriesStudio.tsx').then((m) => ({
+    default: m.AddSubStoriesStudio,
+  }))
+);
+const GKMake10Studio = retryableLazy(() =>
+  import('../units/gk-make-10/Make10Studio.tsx').then((m) => ({
+    default: m.Make10Studio,
+  }))
+);
+const GKTeenNumbersStudio = retryableLazy(() =>
+  import('../units/gk-teen-numbers/TeenNumbersStudio.tsx').then((m) => ({
+    default: m.TeenNumbersStudio,
+  }))
+);
+const GKSolidShapesMeasureStudio = retryableLazy(() =>
+  import('../units/gk-solid-shapes-measure/SolidShapesMeasureStudio.tsx').then((m) => ({
+    default: m.SolidShapesMeasureStudio,
+  }))
+);
+
 // Grade 1 · All 7 Units
 const G1AddSubDataStudio = retryableLazy(() =>
   import('../units/g1-add-sub-data/AddSubDataStudio.tsx').then((m) => ({
@@ -227,6 +264,15 @@ const CoordinatePlaneStudio = retryableLazy(() =>
 );
 
 export const STUDIO_ROUTE_LIST: readonly StudioRouteEntry[] = [
+  // Kindergarten (7 studios)
+  { path: '/gk/unit-1/counting-10', grade: 0, component: GKCounting10Studio },
+  { path: '/gk/unit-2/compare-numbers', grade: 0, component: GKCompareNumbersStudio },
+  { path: '/gk/unit-3/flat-shapes', grade: 0, component: GKFlatShapesStudio },
+  { path: '/gk/unit-4/add-sub-stories', grade: 0, component: GKAddSubStoriesStudio },
+  { path: '/gk/unit-5/make-10', grade: 0, component: GKMake10Studio },
+  { path: '/gk/unit-6/teen-numbers', grade: 0, component: GKTeenNumbersStudio },
+  { path: '/gk/unit-7/solid-shapes-measure', grade: 0, component: GKSolidShapesMeasureStudio },
+
   // Grade 1 (7 studios)
   { path: '/g1/unit-1/add-sub-data', grade: 1, component: G1AddSubDataStudio },
   { path: '/g1/unit-2/story-problems', grade: 1, component: G1StoryProblemsStudio },

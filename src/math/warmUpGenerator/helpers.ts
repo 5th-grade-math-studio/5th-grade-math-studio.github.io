@@ -20,6 +20,13 @@ export interface UnitMeta {
 }
 
 export const UNIT_META_BY_KEY: Record<`${WarmUpGrade}-${WarmUpUnitNumber}`, UnitMeta> = {
+  '0-1': { standard: 'K.CC.A.1–3, K.CC.B.4–5', unitTitle: 'Counting & Subitizing 1–10' },
+  '0-2': { standard: 'K.CC.C.6–7', unitTitle: 'Comparing Groups & Numbers 1–10' },
+  '0-3': { standard: 'K.G.A.1–3, K.G.B.4–6', unitTitle: 'Flat Shapes All Around Us' },
+  '0-4': { standard: 'K.OA.A.1–2', unitTitle: 'Understanding Addition & Subtraction' },
+  '0-5': { standard: 'K.OA.A.3–5', unitTitle: 'Composing & Making 10' },
+  '0-6': { standard: 'K.NBT.A.1, K.CC.A.1–3', unitTitle: 'Teen Numbers (11–19) & Counting to 20' },
+  '0-7': { standard: 'K.G.A.2–3, K.G.B.4, K.MD.A.1–2, K.MD.B.3', unitTitle: 'Solid Shapes & Comparing Size' },
   '1-1': { standard: '1.OA.C.5, 1.OA.C.6, 1.MD.C.4', unitTitle: 'Add, Subtract & Organize Data' },
   '1-2': { standard: '1.OA.A.1–2, 1.OA.B.4, 1.OA.D.7–8', unitTitle: 'Addition & Subtraction Stories' },
   '1-3': { standard: '1.OA.B.3, 1.OA.C.6', unitTitle: 'Add & Subtract Within 20' },

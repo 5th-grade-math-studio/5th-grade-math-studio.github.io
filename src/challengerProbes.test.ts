@@ -25,8 +25,21 @@ import {
   type G4MultiplySolution,
 } from './math/g4MultiDigitOps.ts';
 import { solveSubtractWithin1000, validateSubtractWithin1000 } from './math/g3AddSub1000.ts';
-import { GRADE_LIST } from './data/curriculum.ts';
+import { GRADE_LIST, parseGradeId } from './data/curriculum.ts';
 import { MATH_GLOSSARY_ENTRIES, filterGlossaryEntries } from './data/mathGlossary.ts';
+import {
+  getDefaultTopicForGrade,
+  parseExitTicketGrade,
+  parseExitTicketTopic,
+} from './math/exitTicket/helpers.ts';
+import { deriveGKTopicPrintVisual } from './math/printWorkspace/gradeK.ts';
+import { generateReviewPacket, parseReviewPacketGrade } from './math/reviewPacket.ts';
+import { getExitTicketTopicForWarmUp, parseWarmUpGrade } from './math/warmUp.ts';
+import { ExitTicketPage } from './pages/ExitTicketPage.tsx';
+import { GradeHubPage } from './pages/GradeHubPage.tsx';
+import { ReviewPacketPage } from './pages/ReviewPacketPage.tsx';
+import { WarmUpPage } from './pages/WarmUpPage.tsx';
+import { WordProblemStudioPage } from './pages/WordProblemStudioPage.tsx';
 import { formatMathForSpeech } from './utils/speech.ts';
 import deployCloudRunWorkflow from '../.github/workflows/deploy-cloud-run.yml?raw';
 
@@ -458,11 +471,11 @@ describe('Gate 2 Empirical Challenger Probes', () => {
   });
 
   describe('Probe 9: R2 Glossary studio coverage & R3 Cloud Run WIF workflow audit', () => {
-    it('covers all 41 studios across all 35 units in MATH_GLOSSARY_ENTRIES with accent-insensitive search', () => {
+    it('covers all 48 studios across all 42 units in MATH_GLOSSARY_ENTRIES with accent-insensitive search', () => {
       const allStudioPaths = new Set(
         GRADE_LIST.flatMap((g) => g.units.flatMap((u) => u.studios.map((s) => s.path)))
       );
-      expect(allStudioPaths.size).toBe(41);
+      expect(allStudioPaths.size).toBe(48);
 
       const coveredStudios = new Set(
         MATH_GLOSSARY_ENTRIES.flatMap((entry) => entry.unitRefs.map((ref) => ref.studioPath))
@@ -537,6 +550,71 @@ describe('Gate 2 Empirical Challenger Probes', () => {
       expect(shapeHtml).toContain('equal shares');
       expect(shapeHtml).toContain('Shaded: ?');
       expect(shapeHtml).not.toMatch(/halves|fourths/i);
+    });
+  });
+
+  describe('Probe 11: Kindergarten Gate 2 falsy-zero & regression checks', () => {
+    it('handles grade === 0 across parsers, SSR pages, and generated labels without Grade 0 or g0- leaks', () => {
+      for (const raw of ['0', 'k', 'K']) {
+        expect(parseGradeId(raw)).toBe(0);
+        expect(parseExitTicketGrade(raw)).toBe(0);
+        expect(parseWarmUpGrade(raw)).toBe(0);
+        expect(parseReviewPacketGrade(raw)).toBe(0);
+      }
+      expect(getDefaultTopicForGrade(0)).toBe('gk-mixed');
+      expect(parseExitTicketTopic(undefined, 0)).toBe('gk-mixed');
+      expect(parseExitTicketTopic('gk-unit-4', 0)).toBe('gk-unit-4');
+      expect(getExitTicketTopicForWarmUp(0, 1)).toBe('gk-unit-1');
+
+      const rp = generateReviewPacket({ grade: 0, units: ['unit-1', 'unit-4'], count: 4, seed: 101 });
+      expect(rp.grade).toBe(0);
+      expect(rp.title).toContain('Kindergarten');
+      expect(rp.title).not.toContain('Grade 0');
+      expect(rp.problems.every((p) => !p.id.includes('g0-'))).toBe(true);
+
+      const ssr = (el: ReturnType<typeof createElement>) =>
+        renderToStaticMarkup(createElement(ClassroomProvider, null, el));
+
+      const pagesHtml = [
+        ssr(createElement(GradeHubPage, { grade: 0, onNavigate: vi.fn() })),
+        ssr(createElement(ExitTicketPage, { params: { grade: '0' }, updateParams: vi.fn() })),
+        ssr(createElement(WarmUpPage, { params: { grade: '0' }, updateParams: vi.fn(), onNavigate: vi.fn() })),
+        ssr(createElement(WordProblemStudioPage, { params: { grade: '0' }, updateParams: vi.fn() })),
+        ssr(createElement(ReviewPacketPage, { params: { grade: '0' }, updateParams: vi.fn() })),
+      ];
+      for (const html of pagesHtml) {
+        expect(html).toContain('Kindergarten');
+        expect(html).not.toMatch(/Grade\s*0\b/i);
+        expect(html).not.toMatch(/\bg0-/i);
+      }
+    });
+
+    it('REGRESSION BUG: gk-add-sub-stories subtraction uses singular "goes away" when b === 1', () => {
+      const res = buildWordProblem({
+        kind: 'gk-add-sub-stories',
+        op: 'sub',
+        a: 3,
+        b: 1,
+        itemWord: 'apples',
+      });
+      expect(res.scenario).toContain('1 apple goes away');
+      expect(res.scenario).not.toContain('1 apple go away');
+      expect(res.cluePhrases).toContain('1 apple goes away');
+    });
+
+    it('REGRESSION BUG: deriveGKTopicPrintVisual("gk-unit-7") matches singular "1 red cube" / "1 blue cube" prompts', () => {
+      const visual = deriveGKTopicPrintVisual(
+        'gk-unit-7',
+        'Line up the crayon at 0 on the cube bar. You place 1 red cube and 1 blue cube end-to-end. How many cubes long is it?'
+      );
+      expect(visual).toEqual({
+        kind: 'open-number-line',
+        min: 0,
+        max: 10,
+        start: 1,
+        jumps: [1],
+        hideEnd: true,
+      });
     });
   });
 });

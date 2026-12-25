@@ -7,6 +7,7 @@ import type {
   WarmUpTimerState,
   WarmUpUnitNumber,
 } from './types.ts';
+import { GK_WARM_UP_PROMPTS } from './gradeK.ts';
 import { G1_WARM_UP_PROMPTS } from './grade1.ts';
 import { G2_WARM_UP_PROMPTS } from './grade2.ts';
 import { G3_WARM_UP_PROMPTS } from './grade3.ts';
@@ -55,6 +56,7 @@ export const WARM_UP_ROUTINES: readonly WarmUpRoutineMeta[] = [
 export const WARM_UP_DURATIONS: readonly WarmUpDurationMinutes[] = [1, 2, 3];
 
 export function parseWarmUpGrade(raw?: string): WarmUpGrade {
+  if (raw === '0' || raw?.toLowerCase() === 'k') return 0;
   if (raw === '1') return 1;
   if (raw === '2') return 2;
   if (raw === '3') return 3;
@@ -93,6 +95,7 @@ export function parseWarmUpDuration(raw?: string): WarmUpDurationMinutes {
 }
 
 export function getExitTicketTopicForWarmUp(grade: WarmUpGrade, unitNumber: WarmUpUnitNumber): string {
+  if (grade === 0) return `gk-unit-${unitNumber}`;
   return grade === 5 ? `unit-${unitNumber}` : `g${grade}-unit-${unitNumber}`;
 }
 
@@ -164,6 +167,7 @@ export function computeTimerBarWidth(
 }
 
 const ALL_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
+  ...GK_WARM_UP_PROMPTS,
   ...G1_WARM_UP_PROMPTS,
   ...G2_WARM_UP_PROMPTS,
   ...G3_WARM_UP_PROMPTS,

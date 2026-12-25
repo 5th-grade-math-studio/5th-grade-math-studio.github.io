@@ -7,7 +7,7 @@ import {
 } from './mathGlossary.ts';
 
 describe('mathGlossary data and filtering', () => {
-  it('covers all 35 units across Grades 1–5 with at least 3 entries per unit and valid studioPaths', () => {
+  it('covers all 42 units across Grades K–5 with at least 3 entries per unit and valid studioPaths', () => {
     const validStudiosByGradeUnit = new Map<string, Set<string>>();
     for (const grade of GRADE_LIST) {
       for (const unit of grade.units) {
@@ -18,7 +18,7 @@ describe('mathGlossary data and filtering', () => {
       }
     }
 
-    expect(validStudiosByGradeUnit.size).toBe(35);
+    expect(validStudiosByGradeUnit.size).toBe(42);
 
     const seenIds = new Set<string>();
     const countPerUnit = new Map<string, number>();
@@ -62,6 +62,10 @@ describe('mathGlossary data and filtering', () => {
 
   it('filters entries by grade, unitNumber, and accent-insensitive query across EN/ES/example', () => {
     expect(filterGlossaryEntries(MATH_GLOSSARY_ENTRIES)).toHaveLength(MATH_GLOSSARY_ENTRIES.length);
+
+    const gku1 = filterGlossaryEntries(MATH_GLOSSARY_ENTRIES, { grade: 0, unitNumber: 1 });
+    expect(gku1.length).toBeGreaterThanOrEqual(3);
+    expect(gku1.every((e) => e.unitRefs.some((r) => r.grade === 0 && r.unitNumber === 1))).toBe(true);
 
     const g4u1 = filterGlossaryEntries(MATH_GLOSSARY_ENTRIES, { grade: 4, unitNumber: 1 });
     expect(g4u1.length).toBeGreaterThanOrEqual(3);

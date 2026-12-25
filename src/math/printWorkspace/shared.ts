@@ -1,6 +1,6 @@
 import type { ExitTicketTopic } from '../exitTicket.ts';
 
-export type SingleTopic = Exclude<ExitTicketTopic, 'mixed' | 'g1-mixed' | 'g2-mixed' | 'g3-mixed' | 'g4-mixed'>;
+export type SingleTopic = Exclude<ExitTicketTopic, 'mixed' | 'gk-mixed' | 'g1-mixed' | 'g2-mixed' | 'g3-mixed' | 'g4-mixed'>;
 
 export const SUPERSCRIPT_EXPONENTS: Record<string, number> = {
   '⁰': 0,
@@ -96,6 +96,7 @@ export function parseDimLabel(dimLabel: string): {
 export function resolveSingleTopicFromStandard(topic: ExitTicketTopic, standard?: string): SingleTopic | null {
   if (
     topic !== 'mixed' &&
+    topic !== 'gk-mixed' &&
     topic !== 'g1-mixed' &&
     topic !== 'g2-mixed' &&
     topic !== 'g3-mixed' &&
@@ -105,6 +106,14 @@ export function resolveSingleTopicFromStandard(topic: ExitTicketTopic, standard?
   }
   const std = (standard ?? '').trim().toUpperCase();
   if (!std) return null;
+
+  if (std.startsWith('K.CC.A') || std.startsWith('K.CC.B')) return 'gk-unit-1';
+  if (std.startsWith('K.CC.C')) return 'gk-unit-2';
+  if (std.startsWith('K.G.A') || std.startsWith('K.G.B')) return 'gk-unit-3';
+  if (std.startsWith('K.OA.A.1') || std.startsWith('K.OA.A.2')) return 'gk-unit-4';
+  if (std.startsWith('K.OA.A.3') || std.startsWith('K.OA.A.4') || std.startsWith('K.OA.A.5')) return 'gk-unit-5';
+  if (std.startsWith('K.NBT.A')) return 'gk-unit-6';
+  if (std.startsWith('K.MD.A') || std.startsWith('K.MD.B')) return 'gk-unit-7';
 
   if (std.startsWith('1.OA.C.5') || std.startsWith('1.MD.C')) return 'g1-unit-1';
   if (std.startsWith('1.OA.A') || std.startsWith('1.OA.B.4') || std.startsWith('1.OA.D')) return 'g1-unit-2';
@@ -151,6 +160,10 @@ export function resolveSingleTopicFromStandard(topic: ExitTicketTopic, standard?
 
 export function getCandidateTopics(topic: ExitTicketTopic, standard?: string): SingleTopic[] {
   const std = (standard ?? '').trim().toUpperCase();
+  if (topic === 'gk-mixed') {
+    if (std.startsWith('K.CC.A.2')) return ['gk-unit-1', 'gk-unit-6'];
+    if (std.startsWith('K.G.A.2') || std.startsWith('K.G.B.4')) return ['gk-unit-3', 'gk-unit-7'];
+  }
   if (topic === 'g1-mixed') {
     if (std.startsWith('1.OA.C.6')) return ['g1-unit-1', 'g1-unit-3'];
   }
@@ -162,6 +175,9 @@ export function getCandidateTopics(topic: ExitTicketTopic, standard?: string): S
   const direct = resolveSingleTopicFromStandard(topic, standard);
   if (direct) return [direct];
 
+  if (topic === 'gk-mixed') {
+    return ['gk-unit-1', 'gk-unit-2', 'gk-unit-3', 'gk-unit-4', 'gk-unit-5', 'gk-unit-6', 'gk-unit-7'];
+  }
   if (topic === 'g1-mixed') {
     return ['g1-unit-1', 'g1-unit-2', 'g1-unit-3', 'g1-unit-4', 'g1-unit-5', 'g1-unit-6', 'g1-unit-7'];
   }

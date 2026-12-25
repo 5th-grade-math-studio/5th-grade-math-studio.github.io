@@ -105,7 +105,7 @@ describe('CurriculumSearchBar', () => {
       expect(html).not.toMatch(/\borange-/);
     });
 
-    it.each([1, 2, 3, 4, 5] as const)(
+    it.each([0, 1, 2, 3, 4, 5] as const)(
       'renders Grade %i tailored chips and Search all grades toggle when gradeFilter is set',
       (grade) => {
         const html = renderToStaticMarkup(
@@ -118,7 +118,7 @@ describe('CurriculumSearchBar', () => {
 
         expect(html).toContain('Search all grades');
         expect(html).toContain('aria-pressed="false"');
-        expect(html).toContain(`G${grade} only`);
+        expect(html).toContain(grade === 0 ? 'K only' : `G${grade} only`);
 
         const decodedHtml = html.replaceAll('&amp;', '&');
         for (const chip of GRADE_CHIPS[grade]) {
@@ -236,7 +236,7 @@ describe('CurriculumSearchBar', () => {
       });
 
       const html = renderToStaticMarkup(tree);
-      expect(html).toContain('Showing 1 studio across Grades 1–5.');
+      expect(html).toContain('Showing 1 studio across Grades K–5.');
       expect(html).toContain('Grade 5');
       expect(html).toContain('Unit 4');
       expect(html).toContain('font-mono');
@@ -317,7 +317,7 @@ describe('LaunchPage and GradeHubPage search integration', () => {
     expect(html).not.toMatch(/\sstyle\s*=/i);
   });
 
-  it.each([1, 2, 3, 4, 5] as const)(
+  it.each([0, 1, 2, 3, 4, 5] as const)(
     'renders <section aria-label="Search standards and skills"> in GradeHubPage (Grade %i) with zero inline styles',
     (grade) => {
       const html = renderToStaticMarkup(
@@ -330,7 +330,7 @@ describe('LaunchPage and GradeHubPage search integration', () => {
 
       expect(html).toMatch(/<section\b[^>]*aria-label="Search standards and skills"[^>]*>/);
       expect(html).toContain('Search all grades');
-      expect(html).toContain(`G${grade} only`);
+      expect(html).toContain(grade === 0 ? 'K only' : `G${grade} only`);
       expect(html).not.toMatch(/\sstyle\s*=/i);
     }
   );
@@ -451,7 +451,7 @@ describe('SchoolApprovalModal updated IT summary & Classroom Controls copy', () 
 
     const printSheetHtml = await renderModalState('privacy', true);
     expect(printSheetHtml).toContain('id="print-worksheet-root"');
-    expect(printSheetHtml).toContain('35 Units / 41 Studios');
+    expect(printSheetHtml).toContain('42 Units / 48 Studios');
     expect(printSheetHtml).toContain('api.elementarymath.org');
     expect(printSheetHtml).toContain('*.elementarymath.org');
     expect(printSheetHtml).toContain('Classroom Controls:');

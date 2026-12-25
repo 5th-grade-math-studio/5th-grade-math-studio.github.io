@@ -74,6 +74,7 @@ afterEach(() => {
 describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
   it('R1: hides on-screen answers on initial load across grades while defaulting PDF/print Teacher Answer Key (Page 2) ON with 1-click Student Copy Only toggle', async () => {
     const gradeCases: Array<{ grade: ExitTicketGrade; topic: ExitTicketTopic; seed: number }> = [
+      { grade: 0, topic: 'gk-unit-1', seed: 101 },
       { grade: 1, topic: 'g1-unit-2', seed: 101 },
       { grade: 2, topic: 'g2-unit-2', seed: 303 },
       { grade: 3, topic: 'g3-unit-1', seed: 101 },
@@ -88,7 +89,7 @@ describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
           ClassroomProvider,
           null,
           createElement(WordProblemStudioPage, {
-            params: { grade: String(grade), u: topic, n: '4', s: String(seed), key: '1' },
+            params: { grade: grade === 0 ? 'k' : String(grade), u: topic, n: '4', s: String(seed), key: '1' },
             updateParams: vi.fn(),
           })
         )

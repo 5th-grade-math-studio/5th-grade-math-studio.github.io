@@ -2,6 +2,7 @@ import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import type { PdfWorkspaceSpec } from '../../services/cloudApi.ts';
 import type { ExitTicketTopic } from '../exitTicket.ts';
 import { getCandidateTopics } from './shared.ts';
+import { deriveGKTopicPrintVisual } from './gradeK.ts';
 import { deriveG1TopicPrintVisual } from './grade1.ts';
 import { deriveG2TopicPrintVisual } from './grade2.ts';
 import { deriveG3TopicPrintVisual, g3WorksheetVisualToPdfWorkspace } from './grade3.ts';
@@ -21,6 +22,7 @@ export function deriveTopicPrintVisual(
   const candidates = getCandidateTopics(topic, standard);
   for (const cand of candidates) {
     const visual =
+      deriveGKTopicPrintVisual(cand, prompt) ??
       deriveG1TopicPrintVisual(cand, prompt) ??
       deriveG2TopicPrintVisual(cand, prompt) ??
       deriveG3TopicPrintVisual(cand, prompt) ??

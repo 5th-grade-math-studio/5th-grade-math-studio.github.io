@@ -19,7 +19,7 @@ import {
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { WarmUpVisualBoard } from '../components/warmUp/WarmUpVisualBoard.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST, getGradeCurriculum } from '../data/curriculum.ts';
+import { GRADE_LIST, formatGradeLabel, formatGradeParam, getGradeCurriculum } from '../data/curriculum.ts';
 import {
   WARM_UP_DURATIONS,
   WARM_UP_ROUTINES,
@@ -278,7 +278,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
       );
       lastAppliedBatchSeedRef.current = nextBatchSeed;
       updateParams({
-        grade: String(nextGrade),
+        grade: formatGradeParam(nextGrade),
         unit: String(nextUnit),
         routine: nextRoutine,
         v: String(nextVariation),
@@ -347,15 +347,17 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
   };
 
   const gradeActiveTabCls =
-    grade === 1
-      ? 'bg-sky-700 hover:bg-sky-800 text-white shadow-xs'
-      : grade === 2
-        ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
-        : grade === 3
-          ? 'bg-amber-700 hover:bg-amber-800 text-white shadow-xs'
-          : grade === 4
-            ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-            : 'bg-teal-700 hover:bg-teal-800 text-white shadow-xs';
+    grade === 0
+      ? 'bg-rose-700 hover:bg-rose-800 text-white shadow-xs'
+      : grade === 1
+        ? 'bg-sky-700 hover:bg-sky-800 text-white shadow-xs'
+        : grade === 2
+          ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
+          : grade === 3
+            ? 'bg-amber-700 hover:bg-amber-800 text-white shadow-xs'
+            : grade === 4
+              ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+              : 'bg-teal-700 hover:bg-teal-800 text-white shadow-xs';
 
   const activeRoutineMeta =
     WARM_UP_ROUTINES.find((r) => r.id === routine) ?? WARM_UP_ROUTINES[0];
@@ -400,7 +402,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
               >
                 {GRADE_LIST.filter(
                   (item): item is typeof item & { grade: WarmUpGrade } =>
-                    item.grade === 1 || item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
+                    item.grade === 0 || item.grade === 1 || item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
                 ).map((item) => {
                   const isActive = grade === item.grade;
                   return (
@@ -598,7 +600,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`rounded-lg px-2.5 py-0.5 text-xs font-black uppercase ${curriculum.badgeCls}`}>
-                Grade {grade} · Unit {unitNumber}
+                {formatGradeLabel(grade)} · Unit {unitNumber}
               </span>
               <span className="rounded-lg border border-[var(--border-warm)] bg-[var(--surface-strip)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--ink)]">
                 {activeRoutineMeta.label}
@@ -633,7 +635,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
             <button
               type="button"
               onClick={handleGenerateNewBatch}
-              aria-label={`Generate a new batch of Grade ${grade} Unit ${unitNumber} ${activeRoutineMeta.label} questions`}
+              aria-label={`Generate a new batch of ${formatGradeLabel(grade)} Unit ${unitNumber} ${activeRoutineMeta.label} questions`}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${gradeActiveTabCls}`}
             >
               <Shuffle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -764,7 +766,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
-              Bell-to-Bell Lesson Cycle — Grade {grade} · Unit {unitNumber}
+              Bell-to-Bell Lesson Cycle — {formatGradeLabel(grade)} · Unit {unitNumber}
             </h2>
             <p className="text-xs font-medium text-[var(--ink-muted)] @min-[640px]:text-sm">
               Move seamlessly from your 5-minute Warm-Up into visual modeling, Guided/Sprint practice, and Exit Ticket.
@@ -859,7 +861,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
               type="button"
               onClick={() => {
                 playSound('click');
-                onNavigate('/exit-ticket', { grade: String(grade), u: exitTopic });
+                onNavigate('/exit-ticket', { grade: formatGradeParam(grade), u: exitTopic });
               }}
               className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold shadow-xs transition ${gradeActiveTabCls}`}
             >

@@ -125,7 +125,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
 
   const canRemix =
     isCloudServiceEnabled() &&
-    Boolean(problem.grade && problem.operationSummary && (problem.requiredNumbers?.length ?? 0) > 0);
+    Boolean(problem.grade !== undefined && problem.operationSummary && (problem.requiredNumbers?.length ?? 0) > 0);
 
   useEffect(() => {
     abortRef.current?.abort();
@@ -150,7 +150,7 @@ export function StoryContextCard({ problem, className = '' }: StoryContextCardPr
   const activeLanguage: SpeechLanguage = remixed ? (remixedMeta?.language ?? 'en') : 'en';
 
   const handleFreshStory = async () => {
-    if (!canRemix || loading || !problem.grade || !problem.operationSummary || !problem.requiredNumbers?.length) {
+    if (!canRemix || loading || problem.grade === undefined || !problem.operationSummary || !problem.requiredNumbers?.length) {
       return;
     }
 

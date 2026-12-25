@@ -12,6 +12,13 @@ import { buildDecimalsPlaceValueWorksheet } from '../units/decimals-place-value/
 import { buildFractionsDivisionWorksheet } from '../units/fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from '../units/fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from '../units/fractions-unlike/worksheet.ts';
+import { buildGkCounting10Worksheet } from '../units/gk-counting-10/worksheet.ts';
+import { buildGkCompareNumbersWorksheet } from '../units/gk-compare-numbers/worksheet.ts';
+import { buildGkFlatShapesWorksheet } from '../units/gk-flat-shapes/worksheet.ts';
+import { buildGkAddSubStoriesWorksheet } from '../units/gk-add-sub-stories/worksheet.ts';
+import { buildGkMake10Worksheet } from '../units/gk-make-10/worksheet.ts';
+import { buildGkTeenNumbersWorksheet } from '../units/gk-teen-numbers/worksheet.ts';
+import { buildGkSolidShapesMeasureWorksheet } from '../units/gk-solid-shapes-measure/worksheet.ts';
 import { buildG1AddSubDataWorksheet } from '../units/g1-add-sub-data/worksheet.ts';
 import { buildG1StoryProblemsWorksheet } from '../units/g1-story-problems/worksheet.ts';
 import { buildG1Within20Worksheet } from '../units/g1-within-20/worksheet.ts';
@@ -266,8 +273,8 @@ function assertPdfWorkspaceBounds(ws: PdfWorkspaceSpec): void {
   }
 }
 
-describe('printWorkspace mapper across all 40 ExitTicketTopic topics & 34 WorksheetVisual kinds', () => {
-  it('deterministically derives non-spoiling print visuals and PdfWorkspaceSpec across all 40 ExitTicketTopics', () => {
+describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 WorksheetVisual kinds', () => {
+  it('deterministically derives non-spoiling print visuals and PdfWorkspaceSpec across all 48 ExitTicketTopics', () => {
     const seeds = [202605, 1, 42, 777];
 
     for (const meta of EXIT_TICKET_TOPICS) {
@@ -304,8 +311,9 @@ describe('printWorkspace mapper across all 40 ExitTicketTopic topics & 34 Worksh
     }
   });
 
-  it('covers ReviewPacket problems across Grades 1, 2, 3, 4, and 5 with zero answer leaks', () => {
-    const configs: Array<{ grade: 1 | 2 | 3 | 4 | 5; units: ('unit-1' | 'unit-2' | 'unit-3' | 'unit-4' | 'unit-5' | 'unit-6' | 'unit-7')[] }> = [
+  it('covers ReviewPacket problems across Kindergarten and Grades 1, 2, 3, 4, and 5 with zero answer leaks', () => {
+    const configs: Array<{ grade: 0 | 1 | 2 | 3 | 4 | 5; units: ('unit-1' | 'unit-2' | 'unit-3' | 'unit-4' | 'unit-5' | 'unit-6' | 'unit-7')[] }> = [
+      { grade: 0, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 1, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 2, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 3, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
@@ -321,7 +329,9 @@ describe('printWorkspace mapper across all 40 ExitTicketTopic topics & 34 Worksh
         seed: 9001,
       });
       for (const p of packet.problems) {
-        const topic = (cfg.grade === 5 ? p.unitId : `g${cfg.grade}-${p.unitId}`) as ExitTicketTopic;
+        const topic = (
+          cfg.grade === 5 ? p.unitId : cfg.grade === 0 ? `gk-${p.unitId}` : `g${cfg.grade}-${p.unitId}`
+        ) as ExitTicketTopic;
         const visual = deriveTopicPrintVisual(topic, p.prompt, p.standard);
         const ws = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
         if (!/Which quadrilateral|Which shape/i.test(p.prompt)) {
@@ -478,7 +488,7 @@ describe('printWorkspace mapper across all 40 ExitTicketTopic topics & 34 Worksh
     });
   });
 
-  it('maps all 41 WorksheetVisual builders to valid PdfWorkspaceSpec objects', () => {
+  it('maps all 48 WorksheetVisual builders to valid PdfWorkspaceSpec objects', () => {
     const builders = [
       buildBoxDivisionWorksheet,
       buildWholeMultiplyWorksheet,
@@ -492,6 +502,13 @@ describe('printWorkspace mapper across all 40 ExitTicketTopic topics & 34 Worksh
       buildDecimalsMultiplyWorksheet,
       buildDecimalsDivideWorksheet,
       buildCoordinatePlaneWorksheet,
+      buildGkCounting10Worksheet,
+      buildGkCompareNumbersWorksheet,
+      buildGkFlatShapesWorksheet,
+      buildGkAddSubStoriesWorksheet,
+      buildGkMake10Worksheet,
+      buildGkTeenNumbersWorksheet,
+      buildGkSolidShapesMeasureWorksheet,
       buildG1AddSubDataWorksheet,
       buildG1StoryProblemsWorksheet,
       buildG1Within20Worksheet,

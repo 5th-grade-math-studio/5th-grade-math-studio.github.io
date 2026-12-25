@@ -64,31 +64,31 @@ function makeMockGrade(grade: GradeId, unitCount: number, studiosPerUnit: number
 }
 
 describe('K-5 curriculum foundation & helpers', () => {
-  it('keeps GRADE_LIST ordered [1, 2, 3, 4, 5] in Phase 2 with 35 units and 41 studios', () => {
+  it('keeps GRADE_LIST ordered [0, 1, 2, 3, 4, 5] in Phase 3 with 42 units and 48 studios', () => {
     expect(TARGET_UNITS_PER_GRADE).toBe(7);
-    expect(GRADE_LIST.map((g) => g.grade)).toEqual([1, 2, 3, 4, 5]);
+    expect(GRADE_LIST.map((g) => g.grade)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(getCurriculumTotals()).toEqual({
-      gradeCount: 5,
-      unitCount: 35,
-      studioCount: 41,
-      gradeRangeLabel: 'Grades 1–5',
+      gradeCount: 6,
+      unitCount: 42,
+      studioCount: 48,
+      gradeRangeLabel: 'Grades K–5',
     });
   });
 
   it('exposes CURRICULUM_BY_GRADE and getGradeCurriculum safely for 0..5', () => {
+    expect(CURRICULUM_BY_GRADE[0].grade).toBe(0);
     expect(CURRICULUM_BY_GRADE[1].grade).toBe(1);
     expect(CURRICULUM_BY_GRADE[2].grade).toBe(2);
     expect(CURRICULUM_BY_GRADE[3].grade).toBe(3);
     expect(CURRICULUM_BY_GRADE[4].grade).toBe(4);
     expect(CURRICULUM_BY_GRADE[5].grade).toBe(5);
-    expect(CURRICULUM_BY_GRADE[0]).toBeUndefined();
 
-    expect(getGradeCurriculum(1)).toBe(GRADE_LIST[0]);
-    expect(getGradeCurriculum(2)).toBe(GRADE_LIST[1]);
-    expect(getGradeCurriculum(3)).toBe(GRADE_LIST[2]);
-    expect(getGradeCurriculum(4)).toBe(GRADE_LIST[3]);
-    expect(getGradeCurriculum(5)).toBe(GRADE_LIST[4]);
-    expect(getGradeCurriculum(0)).toBeUndefined();
+    expect(getGradeCurriculum(0)).toBe(GRADE_LIST[0]);
+    expect(getGradeCurriculum(1)).toBe(GRADE_LIST[1]);
+    expect(getGradeCurriculum(2)).toBe(GRADE_LIST[2]);
+    expect(getGradeCurriculum(3)).toBe(GRADE_LIST[3]);
+    expect(getGradeCurriculum(4)).toBe(GRADE_LIST[4]);
+    expect(getGradeCurriculum(5)).toBe(GRADE_LIST[5]);
   });
 
   it('parses Kindergarten and Grades 1–5 tokens via parseGradeId', () => {
@@ -192,6 +192,13 @@ describe('K-5 curriculum foundation & helpers', () => {
   });
 
   it('derives route metadata dynamically from GRADE_LIST and getCurriculumTotals', () => {
+    expect(getRouteMeta('/grade-k')).toEqual({
+      title: 'Kindergarten Math',
+      subtitle: 'Elementary Math · All 7 Units Active',
+      showBack: true,
+      backPath: '/',
+      grade: 0,
+    });
     expect(getRouteMeta('/grade-1')).toEqual({
       title: 'Grade 1 Math',
       subtitle: 'Elementary Math · All 7 Units Active',
@@ -235,7 +242,7 @@ describe('K-5 curriculum foundation & helpers', () => {
     });
     expect(getRouteMeta('/word-problems')).toEqual({
       title: 'Word Problem & PDF Studio',
-      subtitle: 'Themed Grades 1–5 Word Problems & Printable PDFs',
+      subtitle: 'Themed Grades K–5 Word Problems & Printable PDFs',
       showBack: true,
       backPath: '/',
     });
@@ -245,6 +252,12 @@ describe('K-5 curriculum foundation & helpers', () => {
       backPath: '/grade-5',
       grade: 5,
     });
+    expect(getRouteMeta('/gk/unit-1/counting-10')).toMatchObject({
+      title: 'Counting & Subitizing 1–10',
+      showBack: true,
+      backPath: '/grade-k',
+      grade: 0,
+    });
     expect(getRouteMeta('/g1/unit-1/add-sub-data')).toMatchObject({
       title: 'Add, Subtract & Organize Data',
       showBack: true,
@@ -253,7 +266,7 @@ describe('K-5 curriculum foundation & helpers', () => {
     });
     expect(getRouteMeta('/')).toEqual({
       title: 'Elementary Math',
-      subtitle: 'Interactive Visual Math Lab · Grades 1–5',
+      subtitle: 'Interactive Visual Math Lab · Grades K–5',
       showBack: false,
       backPath: '/',
     });
@@ -261,9 +274,24 @@ describe('K-5 curriculum foundation & helpers', () => {
 });
 
 describe('declarative STUDIO_ROUTES registry & App.tsx routing', () => {
-  it('registers all 41 live studios with unique paths and preserves all legacy Grade 5 URLs', () => {
-    expect(STUDIO_ROUTE_LIST).toHaveLength(41);
-    expect(STUDIO_ROUTES.size).toBe(41);
+  it('registers all 48 live studios with unique paths and preserves all legacy Grade 5 URLs', () => {
+    expect(STUDIO_ROUTE_LIST).toHaveLength(48);
+    expect(STUDIO_ROUTES.size).toBe(48);
+
+    const gkUrls = [
+      '/gk/unit-1/counting-10',
+      '/gk/unit-2/compare-numbers',
+      '/gk/unit-3/flat-shapes',
+      '/gk/unit-4/add-sub-stories',
+      '/gk/unit-5/make-10',
+      '/gk/unit-6/teen-numbers',
+      '/gk/unit-7/solid-shapes-measure',
+    ];
+    for (const url of gkUrls) {
+      const entry = getStudioRoute(url);
+      expect(entry, `Missing Kindergarten URL: ${url}`).toBeDefined();
+      expect(entry?.grade).toBe(0);
+    }
 
     const g1Urls = [
       '/g1/unit-1/add-sub-data',

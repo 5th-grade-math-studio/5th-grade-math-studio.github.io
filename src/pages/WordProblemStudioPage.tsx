@@ -18,7 +18,7 @@ import { SpeakButton } from '../components/SpeakButton.tsx';
 import { renderHighlightedScenario } from '../components/StoryContextCard.tsx';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST, getCurriculumTotals } from '../data/curriculum.ts';
+import { GRADE_LIST, formatGradeLabel, formatGradeParam, getCurriculumTotals } from '../data/curriculum.ts';
 import { buildHash } from '../hooks/useHashRoute.ts';
 import {
   EXIT_TICKET_TOPICS,
@@ -102,7 +102,7 @@ export function buildStudentWordProblemUrl(
 ): string {
   const base = baseHref.split('#')[0];
   const hash = buildHash('/word-problems', {
-    grade: String(opts.grade),
+    grade: formatGradeParam(opts.grade),
     u: opts.topic,
     n: String(opts.count),
     s: String(opts.seed),
@@ -137,6 +137,7 @@ interface ResolvedStudioProblem {
 
 function inferTopicForQuestion(topic: ExitTicketTopic | undefined, standard: string): ExitTicketTopic {
   if (topic) return topic;
+  if (standard.startsWith('K.')) return 'gk-mixed';
   if (standard.startsWith('1.')) return 'g1-mixed';
   if (standard.startsWith('2.')) return 'g2-mixed';
   if (standard.startsWith('3.')) return 'g3-mixed';
@@ -397,7 +398,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       .map((item, idx) => `Problem ${idx + 1}: ${item.activePrompt}`)
       .join(' ');
     setActiveSpeechText(
-      `Grade ${grade} ${topicMeta.label}, ${themeLabel} theme. ${summary}`,
+      `${formatGradeLabel(grade)} ${topicMeta.label}, ${themeLabel} theme. ${summary}`,
       'en'
     );
   }, [grade, topicMeta.label, themeLabel, resolvedProblems, hasRemixed, remixedMeta, setActiveSpeechText]);
@@ -430,7 +431,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
       const nextLang = patch.lang ?? language;
 
       updateParams({
-        grade: String(nextGrade),
+        grade: formatGradeParam(nextGrade),
         u: nextTopic,
         n: String(nextCount),
         s: String(nextSeed),
@@ -623,9 +624,9 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     setPdfNotice(null);
 
     const payload: PdfWorksheetRequest = {
-      title: `Grade ${grade} Word Problems — ${topicMeta.shortLabel}`.slice(0, 120),
-      subtitle: `Grade ${grade} · ${topicMeta.label} · ${topicMeta.standards}`.slice(0, 160),
-      answerKeySubtitle: `Grade ${grade} · ${topicMeta.label} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
+      title: `${formatGradeLabel(grade)} Word Problems — ${topicMeta.shortLabel}`.slice(0, 120),
+      subtitle: `${formatGradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards}`.slice(0, 160),
+      answerKeySubtitle: `${formatGradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
       directions: 'Read each problem carefully, highlight key numbers, and show your steps in the workspace.',
       grade,
       themeLabel: hasRemixed ? activeRemixedThemeLabel.slice(0, 40) : 'Built-In Classroom',
@@ -692,7 +693,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
               <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-950">
                 <BookOpen className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
                 <span>
-                  Student View · Grade {grade} · {topicMeta.shortLabel} · {themeLabel} Theme
+                  Student View · {formatGradeLabel(grade)} · {topicMeta.shortLabel} · {themeLabel} Theme
                 </span>
               </div>
             ) : (
@@ -702,7 +703,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
               </div>
             )}
             <h1 className="text-xl font-black text-[var(--ink)] sm:text-2xl">
-              {isStudentView ? `Grade ${grade} Word Problems — ${topicMeta.shortLabel}` : 'Word Problem & PDF Studio'}
+              {isStudentView ? `${formatGradeLabel(grade)} Word Problems — ${topicMeta.shortLabel}` : 'Word Problem & PDF Studio'}
             </h1>
             <p className="mt-1 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
               {isStudentView
@@ -831,7 +832,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
             >
               {GRADE_LIST.filter(
                 (item): item is typeof item & { grade: ExitTicketGrade } =>
-                  item.grade === 1 || item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
+                  item.grade === 0 || item.grade === 1 || item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
               ).map((item) => (
                 <button
                   key={item.grade}
@@ -1195,9 +1196,9 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         ? createPortal(
             <WordProblemPrintSheet
               topic={topic}
-              title={`Grade ${grade} Word Problems — ${topicMeta.shortLabel}`}
-              subtitle={`Grade ${grade} · ${topicMeta.label} (${topicMeta.standards})`}
-              keySubtitle={`Grade ${grade} · ${topicMeta.label} (${topicMeta.standards}) · Set #${seed}`}
+              title={`${formatGradeLabel(grade)} Word Problems — ${topicMeta.shortLabel}`}
+              subtitle={`${formatGradeLabel(grade)} · ${topicMeta.label} (${topicMeta.standards})`}
+              keySubtitle={`${formatGradeLabel(grade)} · ${topicMeta.label} (${topicMeta.standards}) · Set #${seed}`}
               problems={resolvedProblems}
               vocab={vocab}
               showKey={effectiveIncludePdfKey}

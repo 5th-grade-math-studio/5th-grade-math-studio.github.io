@@ -14,6 +14,13 @@ import { buildDecimalsPlaceValueWorksheet } from './decimals-place-value/workshe
 import { buildFractionsDivisionWorksheet } from './fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from './fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from './fractions-unlike/worksheet.ts';
+import { buildGkCounting10Worksheet } from './gk-counting-10/worksheet.ts';
+import { buildGkCompareNumbersWorksheet } from './gk-compare-numbers/worksheet.ts';
+import { buildGkFlatShapesWorksheet } from './gk-flat-shapes/worksheet.ts';
+import { buildGkAddSubStoriesWorksheet } from './gk-add-sub-stories/worksheet.ts';
+import { buildGkMake10Worksheet } from './gk-make-10/worksheet.ts';
+import { buildGkTeenNumbersWorksheet } from './gk-teen-numbers/worksheet.ts';
+import { buildGkSolidShapesMeasureWorksheet } from './gk-solid-shapes-measure/worksheet.ts';
 import { buildG1AddSubDataWorksheet } from './g1-add-sub-data/worksheet.ts';
 import { buildG1StoryProblemsWorksheet } from './g1-story-problems/worksheet.ts';
 import { buildG1Within20Worksheet } from './g1-within-20/worksheet.ts';
@@ -54,6 +61,41 @@ interface BuilderEntry {
 }
 
 const WORKSHEET_BUILDERS: Record<string, BuilderEntry> = {
+  '/gk/unit-1/counting-10': {
+    name: 'gk-counting-10',
+    expectedKind: ['ten-frame', 'open-number-line'],
+    build: buildGkCounting10Worksheet,
+  },
+  '/gk/unit-2/compare-numbers': {
+    name: 'gk-compare-numbers',
+    expectedKind: ['ten-frame', 'open-number-line'],
+    build: buildGkCompareNumbersWorksheet,
+  },
+  '/gk/unit-3/flat-shapes': {
+    name: 'gk-flat-shapes',
+    expectedKind: ['number-bond', 'ten-frame'],
+    build: buildGkFlatShapesWorksheet,
+  },
+  '/gk/unit-4/add-sub-stories': {
+    name: 'gk-add-sub-stories',
+    expectedKind: ['ten-frame', 'number-bond'],
+    build: buildGkAddSubStoriesWorksheet,
+  },
+  '/gk/unit-5/make-10': {
+    name: 'gk-make-10',
+    expectedKind: ['ten-frame', 'number-bond'],
+    build: buildGkMake10Worksheet,
+  },
+  '/gk/unit-6/teen-numbers': {
+    name: 'gk-teen-numbers',
+    expectedKind: ['ten-frame', 'base-ten-chart', 'number-bond', 'open-number-line'],
+    build: buildGkTeenNumbersWorksheet,
+  },
+  '/gk/unit-7/solid-shapes-measure': {
+    name: 'gk-solid-shapes-measure',
+    expectedKind: ['ruler-measure', 'number-bond', 'ten-frame'],
+    build: buildGkSolidShapesMeasureWorksheet,
+  },
   '/g1/unit-1/add-sub-data': {
     name: 'g1-add-sub-data',
     expectedKind: ['ten-frame', 'number-bond'],

@@ -15,6 +15,7 @@ import {
   type GenerateWarmUpBatchOptions,
   type PromptTemplateFn,
 } from './helpers.ts';
+import { GK_TEMPLATES_BY_UNIT } from './gradeK.ts';
 import { G1_TEMPLATES_BY_UNIT } from './grade1.ts';
 import { G2_TEMPLATES_BY_UNIT } from './grade2.ts';
 import { G3_TEMPLATES_BY_UNIT } from './grade3.ts';
@@ -29,6 +30,7 @@ export {
 } from './helpers.ts';
 
 const TEMPLATES_BY_KEY: Record<`${WarmUpGrade}-${WarmUpUnitNumber}`, Record<WarmUpRoutine, readonly PromptTemplateFn[]>> = {
+  ...GK_TEMPLATES_BY_UNIT,
   ...G1_TEMPLATES_BY_UNIT,
   ...G2_TEMPLATES_BY_UNIT,
   ...G3_TEMPLATES_BY_UNIT,

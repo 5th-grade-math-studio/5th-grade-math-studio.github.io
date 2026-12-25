@@ -3,7 +3,7 @@ export interface WordProblemContext {
   cluePhrases: string[];
   clueReason: string;
   category: string;
-  grade?: 1 | 2 | 3 | 4 | 5;
+  grade?: 0 | 1 | 2 | 3 | 4 | 5;
   standard?: string;
   requiredNumbers?: string[];
   operationSummary?: string;
@@ -139,7 +139,14 @@ export type WordProblemSpec =
   | { kind: 'g2-number-line-ops'; op: 'add' | 'sub'; start: number; change: number }
   | { kind: 'g2-numbers-to-1000'; sub: 'place-value' | 'skip-count' | 'compare'; a: number; b?: number; step?: 5 | 10 | 100 }
   | { kind: 'g2-geometry-time-money'; sub: 'time' | 'money' | 'shares'; label: string; valueA: number; valueB?: number }
-  | { kind: 'g2-add-sub-1000-arrays'; sub: 'add-sub-1000' | 'odd-even' | 'arrays'; op?: 'add' | 'sub'; a: number; b?: number };
+  | { kind: 'g2-add-sub-1000-arrays'; sub: 'add-sub-1000' | 'odd-even' | 'arrays'; op?: 'add' | 'sub'; a: number; b?: number }
+  | { kind: 'gk-counting-10'; sub: 'count' | 'count-forward'; count: number; start?: number; itemWord?: string }
+  | { kind: 'gk-compare-numbers'; sub: 'compare-groups' | 'compare-numerals'; a: number; b: number; itemA?: string; itemB?: string }
+  | { kind: 'gk-flat-shapes'; sub: 'identify' | 'position'; shapeName: string; sides: number; positionWord?: string }
+  | { kind: 'gk-add-sub-stories'; op: 'add' | 'sub'; a: number; b: number; itemWord?: string }
+  | { kind: 'gk-make-10'; sub: 'make-10' | 'decompose'; whole: number; partA: number }
+  | { kind: 'gk-teen-numbers'; sub: 'compose' | 'count-to-20'; ones: number; count?: number }
+  | { kind: 'gk-solid-shapes-measure'; sub: 'solid-shape' | 'compare-measure' | 'sort-count'; labelA: string; countA?: number; attribute?: string };
 
 const SUPERSCRIPTS = ['⁰', '¹', '²', '³', '⁴', '⁵'];
 const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
@@ -2285,6 +2292,229 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         scenario: `A classroom rug has ${rows} ${rowWord} with ${cols} ${tileWord} in each row. Write a repeated addition equation to find the total number of tiles.`,
         cluePhrases: [`${rows} ${rowWord}`, `${cols} ${tileWord} in each row`, 'repeated addition'],
         clueReason: `Count the equal groups by adding ${cols} a total of ${rows} times (or adding ${rows} a total of ${cols} times).`,
+      };
+    }
+
+    case 'gk-counting-10': {
+      const countStr = fmtInt(spec.count);
+      const rawItem = (spec.itemWord ?? 'stars').trim() || 'stars';
+      const itemLabel = spec.count === 1 ? singularizeUnit(rawItem) : rawItem;
+      if (spec.sub === 'count-forward') {
+        const start = spec.start ?? 3;
+        const startStr = fmtInt(start);
+        const step = Math.max(1, spec.count - start);
+        const stepStr = fmtInt(step);
+        const stepWord = step === 1 ? 'step' : 'steps';
+        return {
+          category: 'Count Forward Within 10',
+          grade: 0,
+          standard: 'K.CC.A.2',
+          operationSummary: clampSummary(`Start at ${startStr}, count forward ${stepStr}`),
+          requiredNumbers: uniqueTokens([startStr, stepStr]),
+          scenario: `Leo starts at ${startStr} on the number mat and counts forward ${stepStr} ${stepWord}. What number does Leo say last?`,
+          cluePhrases: [`starts at ${startStr}`, `counts forward ${stepStr} ${stepWord}`],
+          clueReason: `Hold ${startStr} in your head and count forward ${stepStr} ${stepWord} without recounting from 1.`,
+        };
+      }
+      return {
+        category: 'Counting & Subitizing 1–10',
+        grade: 0,
+        standard: 'K.CC.B.4',
+        operationSummary: clampSummary(`Count ${countStr} ${itemLabel} on 10-frame`),
+        requiredNumbers: uniqueTokens([countStr]),
+        scenario: `Maya lines up ${countStr} ${itemLabel} on a counting mat. Touch and count each one once to check how many ${rawItem} there are in all.`,
+        cluePhrases: [`${countStr} ${itemLabel}`, 'how many', 'in all'],
+        clueReason: `Say one number word for each object. The last number word (${countStr}) tells how many in all.`,
+      };
+    }
+
+    case 'gk-compare-numbers': {
+      const aStr = fmtInt(spec.a);
+      const bStr = fmtInt(spec.b);
+      if (spec.sub === 'compare-numerals') {
+        return {
+          category: 'Compare Numerals 1–10',
+          grade: 0,
+          standard: 'K.CC.C.7',
+          operationSummary: clampSummary(`Compare ${aStr} and ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `Card A shows the number ${aStr} and Card B shows the number ${bStr}. Which number is greater, or are they the same?`,
+          cluePhrases: [`number ${aStr}`, `number ${bStr}`, 'greater'],
+          clueReason: `Numbers farther to the right on the 0–10 counting line are greater; equal numbers name the same spot.`,
+        };
+      }
+      const rawA = (spec.itemA ?? 'bears').trim() || 'bears';
+      const rawB = (spec.itemB ?? 'frogs').trim() || 'frogs';
+      const itemA = spec.a === 1 ? singularizeUnit(rawA) : rawA;
+      const itemB = spec.b === 1 ? singularizeUnit(rawB) : rawB;
+      return {
+        category: 'Compare Groups 1–10',
+        grade: 0,
+        standard: 'K.CC.C.6',
+        operationSummary: clampSummary(`Compare ${aStr} ${itemA} and ${bStr} ${itemB}`),
+        requiredNumbers: uniqueTokens([aStr, bStr]),
+        scenario: `There ${spec.a === 1 ? 'is' : 'are'} ${aStr} ${itemA} in Basket A and ${bStr} ${itemB} in Basket B. Does Basket A have more, fewer, or the same number as Basket B?`,
+        cluePhrases: [`${aStr} ${itemA}`, `${bStr} ${itemB}`, 'more, fewer, or the same'],
+        clueReason: `Match objects one-to-one between Basket A and Basket B to see which group has extra objects left over.`,
+      };
+    }
+
+    case 'gk-flat-shapes': {
+      const shapeLower = spec.shapeName.trim().toLowerCase() || 'triangle';
+      if (spec.sub === 'position') {
+        const pos = (spec.positionWord ?? 'above').trim() || 'above';
+        return {
+          category: 'Positions & Shapes',
+          grade: 0,
+          standard: 'K.G.A.1',
+          operationSummary: clampSummary(`Describe ${shapeLower} ${pos} anchor`),
+          requiredNumbers: [],
+          scenario: `On the classroom mat, a ${shapeLower} sits ${pos} the picture box. Use position words to tell where the ${shapeLower} is located.`,
+          cluePhrases: [shapeLower, pos, 'located'],
+          clueReason: `Position words like "${pos}" tell where an object sits without changing its shape.`,
+        };
+      }
+      const sidesStr = fmtInt(spec.sides);
+      const sideWord = spec.sides === 1 ? 'straight side' : 'straight sides';
+      return {
+        category: 'Flat 2D Shapes',
+        grade: 0,
+        standard: 'K.G.A.2',
+        operationSummary: clampSummary(`Identify ${shapeLower} (${sidesStr} sides)`),
+        requiredNumbers: uniqueTokens([sidesStr]),
+        scenario: `Priya traces a flat shape with ${sidesStr} ${sideWord}. Even when turned sideways, what shape is this ${shapeLower} card?`,
+        cluePhrases: [`${sidesStr} ${sideWord}`, 'turned sideways'],
+        clueReason: `Name flat shapes by counting straight sides and corners (or curved edges), never by color, size, or tilt.`,
+      };
+    }
+
+    case 'gk-add-sub-stories': {
+      const aStr = fmtInt(spec.a);
+      const bStr = fmtInt(spec.b);
+      const rawItem = (spec.itemWord ?? 'apples').trim() || 'apples';
+      const itemA = spec.a === 1 ? singularizeUnit(rawItem) : rawItem;
+      const itemB = spec.b === 1 ? singularizeUnit(rawItem) : rawItem;
+      if (spec.op === 'add') {
+        return {
+          category: 'Addition Story Within 10',
+          grade: 0,
+          standard: 'K.OA.A.2',
+          operationSummary: clampSummary(`${aStr} + ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `There ${spec.a === 1 ? 'is' : 'are'} ${aStr} ${itemA} on the story mat. ${bStr} more ${spec.b === 1 ? singularizeUnit(rawItem) + ' joins' : rawItem + ' join'} them. How many ${rawItem} are on the mat in all?`,
+          cluePhrases: [`${aStr} ${itemA}`, `${bStr} more`, 'in all'],
+          clueReason: `Putting two groups together means add: ${aStr} + ${bStr}.`,
+        };
+      }
+      const goVerb = spec.b === 1 ? 'goes' : 'go';
+      return {
+        category: 'Subtraction Story Within 10',
+        grade: 0,
+        standard: 'K.OA.A.1',
+        operationSummary: clampSummary(`${aStr} − ${bStr}`),
+        requiredNumbers: uniqueTokens([aStr, bStr]),
+        scenario: `There ${spec.a === 1 ? 'is' : 'are'} ${aStr} ${itemA} on the story mat. ${bStr} ${itemB} ${goVerb} away. How many ${rawItem} are left on the mat?`,
+        cluePhrases: [`${aStr} ${itemA}`, `${bStr} ${itemB} ${goVerb} away`, 'are left'],
+        clueReason: `Starting with ${aStr} and taking away ${bStr} means subtract: ${aStr} − ${bStr}.`,
+      };
+    }
+
+    case 'gk-make-10': {
+      const wholeStr = fmtInt(spec.whole);
+      const partAStr = fmtInt(spec.partA);
+      if (spec.sub === 'make-10') {
+        return {
+          category: 'Friends of 10',
+          grade: 0,
+          standard: 'K.OA.A.4',
+          operationSummary: clampSummary(`${partAStr} + ? = ${wholeStr}`),
+          requiredNumbers: uniqueTokens([partAStr, wholeStr]),
+          scenario: `Sam puts ${partAStr} counters into a ${wholeStr}-frame. How many more counters fill the rest of the frame to make ${wholeStr}?`,
+          cluePhrases: [`${partAStr} counters`, `make ${wholeStr}`],
+          clueReason: `Count the empty squares on the ${wholeStr}-frame to find the partner that completes ${partAStr} + ? = ${wholeStr}.`,
+        };
+      }
+      return {
+        category: 'Shake & Spill Decompose',
+        grade: 0,
+        standard: 'K.OA.A.3',
+        operationSummary: clampSummary(`${wholeStr} = ${partAStr} + ?`),
+        requiredNumbers: uniqueTokens([wholeStr, partAStr]),
+        scenario: `Tessa spills ${wholeStr} two-color counters out of a cup. ${partAStr} land amber and the rest land rose. How many counters landed rose?`,
+        cluePhrases: [`spills ${wholeStr}`, `${partAStr} land amber`, 'the rest land rose'],
+        clueReason: `Both parts make the whole ${wholeStr}. Find the missing part so ${partAStr} + ? = ${wholeStr}.`,
+      };
+    }
+
+    case 'gk-teen-numbers': {
+      const onesStr = fmtInt(spec.ones);
+      const oneWord = spec.ones === 1 ? 'one' : 'ones';
+      if (spec.sub === 'count-to-20') {
+        const countStr = fmtInt(spec.count ?? 10 + spec.ones);
+        return {
+          category: 'Count to 20',
+          grade: 0,
+          standard: 'K.CC.A.2',
+          operationSummary: clampSummary(`Count forward to ${countStr}`),
+          requiredNumbers: uniqueTokens([countStr]),
+          scenario: `Elena is counting stepping stones on the playground path up to ${countStr}. Start at 10 and count forward to reach ${countStr}.`,
+          cluePhrases: [`up to ${countStr}`, 'Start at 10', 'count forward'],
+          clueReason: `Count forward one number at a time past 10 without repeating the starting number.`,
+        };
+      }
+      return {
+        category: 'Teen Numbers (11–19)',
+        grade: 0,
+        standard: 'K.NBT.A.1',
+        operationSummary: clampSummary(`10 + ${onesStr}`),
+        requiredNumbers: uniqueTokens(['10', onesStr]),
+        scenario: `Owen fills 1 full 10-frame (10) and puts ${onesStr} more ${oneWord} in a second 10-frame. What teen number equals 10 and ${onesStr} more?`,
+        cluePhrases: ['1 full 10-frame (10)', `${onesStr} more ${oneWord}`],
+        clueReason: `Every teen number is made of 1 full ten (10) and 1–9 extra ones: 10 + ${onesStr}.`,
+      };
+    }
+
+    case 'gk-solid-shapes-measure': {
+      const label = spec.labelA.trim() || 'Cube';
+      if (spec.sub === 'solid-shape') {
+        return {
+          category: '3D Solid Shapes',
+          grade: 0,
+          standard: 'K.G.A.2',
+          operationSummary: clampSummary(`Inspect 3D ${label}`),
+          requiredNumbers: [],
+          scenario: `Noah holds a 3D ${label.toLowerCase()} in the block corner. Check its flat faces and curved surfaces to see whether it can roll, slide, or stack.`,
+          cluePhrases: [label.toLowerCase(), 'flat faces', 'roll, slide, or stack'],
+          clueReason: `3D solid shapes have thickness: flat faces let shapes slide or stack, while curved surfaces let them roll.`,
+        };
+      }
+      if (spec.sub === 'sort-count') {
+        const cnt = spec.countA ?? 4;
+        const cntStr = fmtInt(cnt);
+        return {
+          category: 'Sort & Count Categories',
+          grade: 0,
+          standard: 'K.MD.B.3',
+          operationSummary: clampSummary(`Count ${cntStr} in ${label}`),
+          requiredNumbers: uniqueTokens([cntStr]),
+          scenario: `The class sorted blocks into groups and counted ${cntStr} items in the "${label}" category. Check each item in the group to verify the count.`,
+          cluePhrases: [`${cntStr} items`, `"${label}"`],
+          clueReason: `Sort objects by one shared attribute first, then count how many are in each category.`,
+        };
+      }
+      const attr = (spec.attribute ?? 'longer').trim() || 'longer';
+      const cntStr = spec.countA !== undefined ? fmtInt(spec.countA) : undefined;
+      return {
+        category: 'Compare Length & Size',
+        grade: 0,
+        standard: 'K.MD.A.2',
+        operationSummary: clampSummary(`Compare ${label} (${attr})`),
+        requiredNumbers: cntStr ? uniqueTokens([cntStr]) : [],
+        scenario: cntStr
+          ? `A ${label.toLowerCase()} measures ${cntStr} units when lined up at 0. Compare it side by side with another object to tell which is ${attr}.`
+          : `Line up the ${label.toLowerCase()} at the exact same starting mark (0) as a second object to compare which one is ${attr}.`,
+        cluePhrases: [label.toLowerCase(), attr],
+        clueReason: `Always start both objects at the same zero mark (or place both on a balance scale) before comparing "${attr}".`,
       };
     }
   }

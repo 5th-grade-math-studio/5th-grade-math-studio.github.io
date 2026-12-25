@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
-import { CURRICULUM_BY_GRADE, getRouteMeta } from '../data/curriculum.ts';
+import { CURRICULUM_BY_GRADE, formatGradeLabel, getRouteMeta } from '../data/curriculum.ts';
 import {
   getExitTicketTopicForWarmUp,
   getWarmUpBatchPrompt,
@@ -140,8 +140,9 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
     vi.resetModules();
   });
 
-  it('renders Grade 1, 2, 3, 4, 5, Units 1-7, and all 4 routines cleanly with silent timer controls', () => {
+  it('renders Kindergarten and Grades 1, 2, 3, 4, 5, Units 1-7, and all 4 routines cleanly with silent timer controls', () => {
     const cases: Array<{ grade: WarmUpGrade; unit: WarmUpUnitNumber; routine: WarmUpRoutine; t: string }> = [
+      { grade: 0, unit: 1, routine: 'mental-math', t: '1' },
       { grade: 1, unit: 1, routine: 'mental-math', t: '1' },
       { grade: 2, unit: 1, routine: 'mental-math', t: '1' },
       { grade: 3, unit: 1, routine: 'mental-math', t: '1' },
@@ -153,7 +154,7 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
     for (const c of cases) {
       const prompt = getWarmUpPrompt(c.grade, c.unit, c.routine, 0);
       const html = renderWarmUp({
-        grade: String(c.grade),
+        grade: c.grade === 0 ? 'k' : String(c.grade),
         unit: String(c.unit),
         routine: c.routine,
         t: c.t,
@@ -161,7 +162,7 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
 
       const decodedHtml = decodeHtml(html);
       expect(decodedHtml).toContain('5-Minute Daily Warm-Up · Projector Mode');
-      expect(decodedHtml).toContain(`Grade ${c.grade} · Unit ${c.unit}`);
+      expect(decodedHtml).toContain(`${formatGradeLabel(c.grade)} · Unit ${c.unit}`);
       expect(decodedHtml).toContain(prompt.headline);
       expect(decodedHtml).toContain(prompt.stimulus);
       expect(decodedHtml).toContain('Silent Timer');
@@ -282,7 +283,7 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
     expect(launchHtml).toContain('Bell-to-Bell Lesson Cycle');
     expect(launchHtml).toContain('Open 5-Min Warm-Up');
 
-    for (const grade of [1, 2, 3, 4, 5] as const) {
+    for (const grade of [0, 1, 2, 3, 4, 5] as const) {
       const hubHtml = renderToStaticMarkup(
         createElement(
           ClassroomProvider,
@@ -291,7 +292,9 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
         )
       );
       expect(hubHtml).toContain('5-Min Daily Warm-Up');
-      expect(getExitTicketTopicForWarmUp(grade, 1)).toBe(grade === 5 ? 'unit-1' : `g${grade}-unit-1`);
+      expect(getExitTicketTopicForWarmUp(grade, 1)).toBe(
+        grade === 5 ? 'unit-1' : grade === 0 ? 'gk-unit-1' : `g${grade}-unit-1`
+      );
     }
   });
 
@@ -397,14 +400,14 @@ describe('WarmUpPage offline question batch UI, reveal gating, and route-sync in
     vi.resetModules();
   });
 
-  it('renders New Question Batch on curated mode and renders Fresh Batch + Curated Set across all 140 (grade × unit × routine) combinations with b=<seed>', () => {
+  it('renders New Question Batch on curated mode and renders Fresh Batch + Curated Set across all 168 (grade × unit × routine) combinations with b=<seed>', () => {
     const curatedHtml = decodeHtml(renderWarmUp({ grade: '5', unit: '1', routine: 'mental-math' }));
     expect(curatedHtml).toContain('New Question Batch');
     expect(curatedHtml).not.toContain('Fresh Batch');
     expect(curatedHtml).not.toContain('Curated Set');
 
     const seed = 314159;
-    const grades: readonly WarmUpGrade[] = [1, 2, 3, 4, 5];
+    const grades: readonly WarmUpGrade[] = [0, 1, 2, 3, 4, 5];
     const units: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
     const routines: readonly WarmUpRoutine[] = ['mental-math', 'find-error', 'notice-wonder', 'wodb'];
     let renderedCount = 0;
@@ -415,7 +418,7 @@ describe('WarmUpPage offline question batch UI, reveal gating, and route-sync in
           renderedCount += 1;
           const prompt = getWarmUpBatchPrompt(grade, unit, routine, 0, seed);
           const html = renderWarmUp({
-            grade: String(grade),
+            grade: grade === 0 ? 'k' : String(grade),
             unit: String(unit),
             routine,
             v: '0',
@@ -426,7 +429,7 @@ describe('WarmUpPage offline question batch UI, reveal gating, and route-sync in
           expect(decoded).toContain('Fresh Batch');
           expect(decoded).toContain('New Question Batch');
           expect(decoded).toContain('Curated Set');
-          expect(decoded).toContain(`Grade ${grade} · Unit ${unit}`);
+          expect(decoded).toContain(`${formatGradeLabel(grade)} · Unit ${unit}`);
           expect(decoded).toContain(prompt.headline);
           expect(decoded).toContain(prompt.stimulus);
 
@@ -453,6 +456,9 @@ describe('WarmUpPage offline question batch UI, reveal gating, and route-sync in
           expect(html).not.toMatch(FORBIDDEN_AI_WORDS);
           expect(html).not.toMatch(/\bbg-amber-600\b/);
           expect(html).not.toMatch(/\b(?:bg|border|text|ring|accent)-orange-/);
+          if (grade === 0) {
+            expect(html).toContain('bg-rose-700');
+          }
           if (grade === 1) {
             expect(html).toContain('bg-sky-700');
           }
@@ -466,7 +472,7 @@ describe('WarmUpPage offline question batch UI, reveal gating, and route-sync in
       }
     }
 
-    expect(renderedCount).toBe(140);
+    expect(renderedCount).toBe(168);
   });
 
   it('gates generated batch revealAnswer, strategies, WODB whyUnique, and Read Aloud speech behind revealed === true', async () => {

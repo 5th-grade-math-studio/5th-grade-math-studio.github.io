@@ -21,7 +21,7 @@ import { QrShareModal } from '../components/QrShareModal.tsx';
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom, type KeypadKey } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST } from '../data/curriculum.ts';
+import { GRADE_LIST, formatGradeLabel, formatGradeParam } from '../data/curriculum.ts';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
@@ -111,7 +111,7 @@ export function buildStudentExitTicketUrl(
 ): string {
   const base = baseHref.split('#')[0];
   const padSuffix = padSetting === 'off' ? '&pad=off' : '';
-  return `${base}#/exit-ticket?grade=${grade}&u=${encodeURIComponent(topic)}&n=${count}&s=${seed}&go=1${padSuffix}`;
+  return `${base}#/exit-ticket?grade=${formatGradeParam(grade)}&u=${encodeURIComponent(topic)}&n=${count}&s=${seed}&go=1${padSuffix}`;
 }
 
 function buildExitTicketSyncKey(
@@ -247,15 +247,17 @@ export function ExitTicketPrintSheet({
           {questions.map((q, idx) => {
             const inferredTopic: ExitTicketTopic =
               topic ??
-              (q.standard.startsWith('1.')
-                ? 'g1-mixed'
-                : q.standard.startsWith('2.')
-                  ? 'g2-mixed'
-                  : q.standard.startsWith('3.')
-                    ? 'g3-mixed'
-                    : q.standard.startsWith('4.')
-                      ? 'g4-mixed'
-                      : 'mixed');
+              (q.standard.startsWith('K.')
+                ? 'gk-mixed'
+                : q.standard.startsWith('1.')
+                  ? 'g1-mixed'
+                  : q.standard.startsWith('2.')
+                    ? 'g2-mixed'
+                    : q.standard.startsWith('3.')
+                      ? 'g3-mixed'
+                      : q.standard.startsWith('4.')
+                        ? 'g4-mixed'
+                        : 'mixed');
             const visual = deriveTopicPrintVisual(inferredTopic, q.prompt, q.standard);
             return (
               <div key={q.id} className="print-card rounded-xl border-2 border-slate-400 p-3">
@@ -387,8 +389,8 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     seed,
     padSetting
   );
-  const qrTitle = `Grade ${grade} Exit Ticket`;
-  const qrSubtitle = `Grade ${grade} Exit Ticket · ${topicMeta.shortLabel} · Set #${seed} · ${
+  const qrTitle = `${formatGradeLabel(grade)} Exit Ticket`;
+  const qrSubtitle = `${formatGradeLabel(grade)} Exit Ticket · ${topicMeta.shortLabel} · Set #${seed} · ${
     padSetting === 'off' ? 'Scratch Pad Off' : 'Focus Mode'
   }`;
 
@@ -482,7 +484,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
         effectivePad
       );
       updateParams({
-        grade: String(nextGrade),
+        grade: formatGradeParam(nextGrade),
         u: nextTopic,
         n: String(nextCount),
         s: String(nextSeed),
@@ -562,7 +564,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
 
     const payload: PdfWorksheetRequest = {
       title: `Exit Ticket — ${topicMeta.label}`.slice(0, 120),
-      subtitle: `Grade ${grade} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
+      subtitle: `${formatGradeLabel(grade)} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
       directions: 'Show your thinking cleanly in each box. Zero accounts or logins needed.',
       grade,
       includeAnswerKey: true,
@@ -713,7 +715,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
           <div className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border-[1.5px] border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-extrabold text-emerald-950 shadow-xs sm:text-sm">
             <ClipboardCheck className="h-4 w-4 shrink-0 text-teal-700" />
             <span>
-              Exit Ticket · Grade {grade} · {topicMeta.shortLabel} · Set #{seed}
+              Exit Ticket · {formatGradeLabel(grade)} · {topicMeta.shortLabel} · Set #{seed}
             </span>
           </div>
         )}
@@ -780,7 +782,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
               <div role="tablist" aria-label="Exit ticket grade" className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
                 {GRADE_LIST.filter(
                   (item): item is typeof item & { grade: ExitTicketGrade } =>
-                    item.grade === 1 || item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
+                    item.grade === 0 || item.grade === 1 || item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
                 ).map((item) => (
                   <button
                     key={item.grade}

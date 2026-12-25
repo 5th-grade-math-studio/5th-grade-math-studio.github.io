@@ -1,6 +1,14 @@
-export type ExitTicketGrade = 1 | 2 | 3 | 4 | 5;
+export type ExitTicketGrade = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type ExitTicketTopic =
+  | 'gk-mixed'
+  | 'gk-unit-1'
+  | 'gk-unit-2'
+  | 'gk-unit-3'
+  | 'gk-unit-4'
+  | 'gk-unit-5'
+  | 'gk-unit-6'
+  | 'gk-unit-7'
   | 'g1-mixed'
   | 'g1-unit-1'
   | 'g1-unit-2'
@@ -50,7 +58,7 @@ export interface ExitTicketTopicMeta {
   standards: string;
 }
 
-export type SingleExitTicketTopic = Exclude<ExitTicketTopic, 'mixed' | 'g1-mixed' | 'g2-mixed' | 'g3-mixed' | 'g4-mixed'>;
+export type SingleExitTicketTopic = Exclude<ExitTicketTopic, 'mixed' | 'gk-mixed' | 'g1-mixed' | 'g2-mixed' | 'g3-mixed' | 'g4-mixed'>;
 
 export type ExitTicketInputKind = 'number' | 'decimal' | 'fraction' | 'pair' | 'time' | 'choice';
 

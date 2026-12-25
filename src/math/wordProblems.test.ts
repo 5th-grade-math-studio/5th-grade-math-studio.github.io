@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWordProblem, type WordProblemSpec } from './wordProblems.ts';
 
-const STANDARD_REGEX = /^[12345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[12345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
+const STANDARD_REGEX = /^(?:K|[12345])\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*(?:K|[12345])\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
 const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
 
 describe('wordProblems generator', () => {
@@ -156,6 +156,23 @@ describe('wordProblems generator', () => {
     { kind: 'g2-add-sub-1000-arrays', sub: 'add-sub-1000', op: 'sub', a: 420, b: 165 },
     { kind: 'g2-add-sub-1000-arrays', sub: 'odd-even', a: 13 },
     { kind: 'g2-add-sub-1000-arrays', sub: 'arrays', a: 3, b: 4 },
+    // Kindergarten studios
+    { kind: 'gk-counting-10', sub: 'count', count: 7, itemWord: 'apples' },
+    { kind: 'gk-counting-10', sub: 'count-forward', count: 7, start: 4 },
+    { kind: 'gk-compare-numbers', sub: 'compare-groups', a: 6, b: 4, itemA: 'bears', itemB: 'frogs' },
+    { kind: 'gk-compare-numbers', sub: 'compare-numerals', a: 8, b: 5 },
+    { kind: 'gk-flat-shapes', sub: 'identify', shapeName: 'Triangle', sides: 3 },
+    { kind: 'gk-flat-shapes', sub: 'position', shapeName: 'Triangle', sides: 3, positionWord: 'above' },
+    { kind: 'gk-add-sub-stories', op: 'add', a: 4, b: 3 },
+    { kind: 'gk-add-sub-stories', op: 'sub', a: 8, b: 3 },
+    { kind: 'gk-make-10', sub: 'make-10', whole: 10, partA: 6 },
+    { kind: 'gk-make-10', sub: 'decompose', whole: 8, partA: 5 },
+    { kind: 'gk-teen-numbers', sub: 'compose', ones: 4 },
+    { kind: 'gk-teen-numbers', sub: 'count-to-20', ones: 7, count: 17 },
+    { kind: 'gk-solid-shapes-measure', sub: 'solid-shape', labelA: 'Cube' },
+    { kind: 'gk-solid-shapes-measure', sub: 'compare-measure', labelA: 'pencil', attribute: 'longer' },
+    { kind: 'gk-solid-shapes-measure', sub: 'compare-measure', labelA: 'pencil', countA: 6, attribute: 'longer' },
+    { kind: 'gk-solid-shapes-measure', sub: 'sort-count', labelA: 'Triangles', countA: 5 },
   ];
 
   it('produces valid scenarios with verbatim clue phrases for every studio kind', () => {
@@ -174,15 +191,17 @@ describe('wordProblems generator', () => {
   it('populates grade, standard, operationSummary, and verbatim requiredNumbers across all variants', () => {
     for (const spec of cases) {
       const result = buildWordProblem(spec);
-      const expectedGrade = spec.kind.startsWith('g1-')
-        ? 1
-        : spec.kind.startsWith('g2-')
-          ? 2
-          : spec.kind.startsWith('g3-')
-            ? 3
-            : spec.kind.startsWith('g4-')
-              ? 4
-              : 5;
+      const expectedGrade = spec.kind.startsWith('gk-')
+        ? 0
+        : spec.kind.startsWith('g1-')
+          ? 1
+          : spec.kind.startsWith('g2-')
+            ? 2
+            : spec.kind.startsWith('g3-')
+              ? 3
+              : spec.kind.startsWith('g4-')
+                ? 4
+                : 5;
       expect(result.grade).toBe(expectedGrade);
       expect(result.standard).toBeDefined();
       expect(result.standard).toMatch(STANDARD_REGEX);
@@ -201,7 +220,10 @@ describe('wordProblems generator', () => {
       if (
         (spec.kind === 'coordinate-plane' && spec.sub === 'shapes') ||
         (spec.kind === 'g3-shapes-perimeter' && spec.sub === 'classify') ||
-        (spec.kind === 'g4-angles-shapes' && spec.sub === 'shapes-symmetry')
+        (spec.kind === 'g4-angles-shapes' && spec.sub === 'shapes-symmetry') ||
+        (spec.kind === 'gk-flat-shapes' && spec.sub === 'position') ||
+        (spec.kind === 'gk-solid-shapes-measure' &&
+          (spec.sub === 'solid-shape' || (spec.sub === 'compare-measure' && spec.countA === undefined)))
       ) {
         expect(nums).toEqual([]);
       } else {
@@ -465,6 +487,41 @@ describe('wordProblems generator', () => {
       expect(res.scenario).not.toMatch(
         /\b1 (counters|votes|birds|frogs|turtles|ducks|beads|cubes|books|unit cubes|parts|sides|corners)\b/
       );
+      expect(res.scenario).not.toMatch(/\b(AI|Gemini|LLM|Amplify)\b/i);
+      for (const phrase of res.cluePhrases) {
+        expect(res.scenario).toContain(phrase);
+      }
+    }
+  });
+
+  it('supports all Kindergarten specs with grade=0, exact pluralization, and non-spoiling prompts', () => {
+    const gkMake10 = buildWordProblem({ kind: 'gk-make-10', sub: 'make-10', whole: 10, partA: 6 });
+    expect(gkMake10.grade).toBe(0);
+    expect(gkMake10.standard).toBe('K.OA.A.4');
+    expect(gkMake10.scenario).not.toMatch(/\b4\b/);
+    expect(gkMake10.requiredNumbers).toEqual(['6', '10']);
+
+    const gkTeen = buildWordProblem({ kind: 'gk-teen-numbers', sub: 'compose', ones: 4 });
+    expect(gkTeen.grade).toBe(0);
+    expect(gkTeen.standard).toBe('K.NBT.A.1');
+    expect(gkTeen.scenario).not.toMatch(/\b14\b/);
+    expect(gkTeen.requiredNumbers).toEqual(['10', '4']);
+
+    const gkSingularSpecs: WordProblemSpec[] = [
+      { kind: 'gk-counting-10', sub: 'count', count: 1, itemWord: 'apples' },
+      { kind: 'gk-counting-10', sub: 'count-forward', count: 5, start: 4 },
+      { kind: 'gk-compare-numbers', sub: 'compare-groups', a: 1, b: 3, itemA: 'bears', itemB: 'frogs' },
+      { kind: 'gk-flat-shapes', sub: 'identify', shapeName: 'Circle', sides: 0 },
+      { kind: 'gk-add-sub-stories', op: 'add', a: 1, b: 1 },
+      { kind: 'gk-add-sub-stories', op: 'sub', a: 5, b: 1 },
+      { kind: 'gk-make-10', sub: 'decompose', whole: 6, partA: 1 },
+      { kind: 'gk-teen-numbers', sub: 'compose', ones: 1 },
+      { kind: 'gk-solid-shapes-measure', sub: 'sort-count', labelA: 'Cubes', countA: 1 },
+    ];
+    for (const spec of gkSingularSpecs) {
+      const res = buildWordProblem(spec);
+      expect(res.grade).toBe(0);
+      expect(res.scenario).not.toMatch(/\b1 (apples|steps|numbers|bears|frogs|blocks|counters|stars|cubes|shapes|ones|straight sides)\b/);
       expect(res.scenario).not.toMatch(/\b(AI|Gemini|LLM|Amplify)\b/i);
       for (const phrase of res.cluePhrases) {
         expect(res.scenario).toContain(phrase);

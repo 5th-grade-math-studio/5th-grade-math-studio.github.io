@@ -658,4 +658,37 @@ describe('ExitTicketPage student link isolation', () => {
     expect(html).toContain('>:');
     expect(html).not.toMatch(/\sstyle\s*=/i);
   });
+
+  it('supports Kindergarten falsy-zero (grade: 0, k, gk-unit-1) without dropping grade to Grade 5', () => {
+    const syncRes = resolveExitTicketRouteSync(
+      { grade: 'k', u: 'gk-unit-1', n: '3', s: '4242', go: '1' },
+      'initial',
+      false
+    );
+    expect(syncRes).toEqual({
+      shouldSync: true,
+      nextSyncKey: '0|gk-unit-1|3|4242|1|focus',
+      grade: 0,
+      topic: 'gk-unit-1',
+      count: 3,
+      seed: 4242,
+      studentMode: true,
+      studentLinkLocked: true,
+      padSetting: 'focus',
+    });
+
+    const html = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ExitTicketPage, {
+          params: { grade: 'k', u: 'gk-unit-1', n: '3', s: '4242' },
+          updateParams: vi.fn(),
+        })
+      )
+    );
+    expect(html).toContain('Kindergarten');
+    expect(html).toContain('Counting &amp; Subitizing 1–10');
+    expect(html).not.toMatch(/\sstyle\s*=/i);
+  });
 });

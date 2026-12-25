@@ -8,6 +8,7 @@ import { parseHash } from '../hooks/useHashRoute.ts';
 import { LaunchPage } from './LaunchPage.tsx';
 
 const EXPECTED_GRADE_LINKS: ReadonlyArray<{ grade: GradeId; label: string; href: string; path: string }> = [
+  { grade: 0, label: 'Kindergarten', href: '#/grade-k', path: '/grade-k' },
   { grade: 1, label: 'Grade 1', href: '#/grade-1', path: '/grade-1' },
   { grade: 2, label: 'Grade 2', href: '#/grade-2', path: '/grade-2' },
   { grade: 3, label: 'Grade 3', href: '#/grade-3', path: '/grade-3' },
@@ -338,7 +339,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     expect(getTextContent(gradeHubsSection)).toContain('For Students');
 
     const gradeButtons = collectElements(gradeHubsSection, 'button');
-    expect(gradeButtons).toHaveLength(5);
+    expect(gradeButtons).toHaveLength(6);
     for (const grade of GRADE_LIST) {
       const btn = gradeButtons.find((b) => getTextContent(b).includes(`Open ${grade.label}`));
       expect(btn, `Expected card button for ${grade.label}`).toBeDefined();
@@ -477,6 +478,12 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     onNavigate.mockClear();
     openReviewBtn!.props.onClick!({});
     expect(onNavigate).toHaveBeenCalledWith('/review-packet');
+
+    const kinderReviewBtn = panelButtons.find((b) => getTextContent(b).includes('Kindergarten Review Packet'));
+    expect(kinderReviewBtn).toBeDefined();
+    onNavigate.mockClear();
+    kinderReviewBtn!.props.onClick!({});
+    expect(onNavigate).toHaveBeenCalledWith('/review-packet', { grade: 'k' });
 
     for (const g of [1, 2, 3, 4, 5]) {
       const gradeBtn = panelButtons.find((b) => getTextContent(b).includes(`Grade ${g} Review Packet`));

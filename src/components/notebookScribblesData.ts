@@ -25,6 +25,162 @@ export const LEFT_SCRIBBLE_SLOTS: readonly ScribbleSlotId[] = ['tl', 'ml', 'bl']
 export const RIGHT_SCRIBBLE_SLOTS: readonly ScribbleSlotId[] = ['tr', 'mr', 'br'] as const;
 
 export const NOTEBOOK_SCRIBBLES: readonly ScribbleDef[] = [
+  // Kindergarten (12 doodles: 9 sketches + 3 handwriting)
+  {
+    id: 'gk-five-frame-dots',
+    grade: 0,
+    kind: 'sketch',
+    label: 'Five-frame with four counters',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M15 40 L125 40 L125 68 L15 68 Z', ink: 'graphite', delay: 'd1' },
+      { d: 'M37 40 L37 68 M59 40 L59 68 M81 40 L81 68 M103 40 L103 68', ink: 'graphite', delay: 'd2' },
+      { d: 'M26 54 C22 48, 31 48, 27 54 C31 60, 22 60, 26 54 M48 54 C44 48, 53 48, 49 54 C53 60, 44 60, 48 54', ink: 'rose', delay: 'd3' },
+      { d: 'M70 54 C66 48, 75 48, 71 54 C75 60, 66 60, 70 54 M92 54 C88 48, 97 48, 93 54 C97 60, 88 60, 92 54', ink: 'amber', delay: 'd4' },
+    ],
+  },
+  {
+    id: 'gk-ten-frame-seven',
+    grade: 0,
+    kind: 'sketch',
+    label: 'Ten-frame showing five and two more',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M16 32 L124 32 L124 78 L16 78 Z', ink: 'graphite', delay: 'd1' },
+      { d: 'M16 55 L124 55 M38 32 L38 78 M59 32 L59 78 M81 32 L81 78 M102 32 L102 78', ink: 'graphite', delay: 'd2' },
+      { d: 'M27 44 C23 39, 32 39, 28 44 C32 49, 23 49, 27 44 M48 44 C44 39, 53 39, 49 44 C53 49, 44 49, 48 44 M70 44 C66 39, 75 39, 71 44 C75 49, 66 49, 70 44 M91 44 C87 39, 96 39, 92 44 C96 49, 87 49, 91 44 M113 44 C109 39, 118 39, 114 44 C118 49, 109 49, 113 44', ink: 'rose', delay: 'd3' },
+      { d: 'M27 66 C23 61, 32 61, 28 66 C32 71, 23 71, 27 66 M48 66 C44 61, 53 61, 49 66 C53 71, 44 71, 48 66', ink: 'emerald', delay: 'd4' },
+    ],
+  },
+  {
+    id: 'gk-matching-pairs',
+    grade: 0,
+    kind: 'sketch',
+    label: 'One-to-one matching lines comparing groups',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M28 24 C38 24, 38 40, 28 40 C18 40, 18 24, 28 24 M56 24 C66 24, 66 40, 56 40 C46 40, 46 24, 56 24 M84 24 C94 24, 94 40, 84 40 C74 40, 74 24, 84 24 M112 24 C122 24, 122 40, 112 40 C102 40, 102 24, 112 24', ink: 'amber', delay: 'd1' },
+      { d: 'M28 70 L36 86 L20 86 Z M56 70 L64 86 L48 86 Z M84 70 L92 86 L76 86 Z', ink: 'indigo', delay: 'd2' },
+      { d: 'M28 42 L28 68 M56 42 L56 68 M84 42 L84 68', ink: 'teal', delay: 'd3', dashed: true },
+    ],
+  },
+  {
+    id: 'gk-flat-shapes-trio',
+    grade: 0,
+    kind: 'sketch',
+    label: 'Circle, tilted square, and hexagon',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M30 34 C42 34, 42 58, 30 58 C18 58, 18 34, 30 34', ink: 'rose', delay: 'd1' },
+      { d: 'M70 24 L88 42 L70 60 L52 42 Z', ink: 'teal', delay: 'd2' },
+      { d: 'M106 30 L122 30 L130 44 L122 58 L106 58 L98 44 Z', ink: 'indigo', delay: 'd3' },
+      { d: 'M26 78 L64 78 M76 78 L114 78', ink: 'graphite', delay: 'd4', dashed: true },
+    ],
+  },
+  {
+    id: 'gk-number-bond-10',
+    grade: 0,
+    kind: 'sketch',
+    label: 'Friends of 10 number bond',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M70 16 C86 16, 86 42, 70 42 C54 42, 54 16, 70 16', ink: 'graphite', delay: 'd1' },
+      { d: 'M60 40 L40 66 M80 40 L100 66', ink: 'graphite', delay: 'd2' },
+      { d: 'M36 66 C52 66, 52 92, 36 92 C20 92, 20 66, 36 66', ink: 'rose', delay: 'd3' },
+      { d: 'M104 66 C120 66, 120 92, 104 92 C88 92, 88 66, 104 66', ink: 'emerald', delay: 'd4' },
+      { d: 'M64 23 L64 35 M74 23 C80 23, 80 35, 74 35 C68 35, 68 23, 74 23', ink: 'graphite', delay: 'd5' },
+    ],
+  },
+  {
+    id: 'gk-double-ten-14',
+    grade: 0,
+    kind: 'sketch',
+    label: 'Double ten-frame for teen number 14',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M18 18 L122 18 L122 48 L18 48 Z M18 33 L122 33', ink: 'graphite', delay: 'd1' },
+      { d: 'M18 60 L122 60 L122 90 L18 90 Z M18 75 L122 75', ink: 'graphite', delay: 'd2' },
+      { d: 'M39 18 L39 48 M60 18 L60 48 M81 18 L81 48 M102 18 L102 48', ink: 'amber', delay: 'd3' },
+      { d: 'M28 67 C24 63, 33 63, 29 67 C33 71, 24 71, 28 67 M49 67 C45 63, 54 63, 50 67 C54 71, 45 71, 49 67 M70 67 C66 63, 75 63, 71 67 C75 71, 66 71, 70 67 M91 67 C87 63, 96 63, 92 67 C96 71, 87 71, 91 67', ink: 'rose', delay: 'd4' },
+    ],
+  },
+  {
+    id: 'gk-solids-cone-cube',
+    grade: 0,
+    kind: 'sketch',
+    label: '3D cone, sphere, and cube sketch',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M22 76 L38 26 L54 76 M22 76 C28 84, 48 84, 54 76', ink: 'rose', delay: 'd1' },
+      { d: 'M78 38 C94 38, 94 74, 78 74 C62 74, 62 38, 78 38 M64 56 C70 64, 86 64, 92 56 M64 56 C70 48, 86 48, 92 56', ink: 'teal', delay: 'd2', dashed: true },
+      { d: 'M100 44 L122 44 L122 66 L100 66 Z M108 36 L130 36 L130 58 L122 66 M100 44 L108 36 M122 44 L130 36', ink: 'indigo', delay: 'd3' },
+    ],
+  },
+  {
+    id: 'gk-balance-heavier',
+    grade: 0,
+    kind: 'sketch',
+    label: 'Tilted balance scale comparing weight',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M46 92 L94 92 M70 92 L70 40', ink: 'graphite', delay: 'd1' },
+      { d: 'M24 30 L116 54', ink: 'amber', delay: 'd2' },
+      { d: 'M28 31 L18 56 L38 56 Z', ink: 'teal', delay: 'd3' },
+      { d: 'M112 53 L100 80 L124 80 Z', ink: 'rose', delay: 'd4' },
+    ],
+  },
+  {
+    id: 'gk-aligned-bars',
+    grade: 0,
+    kind: 'sketch',
+    label: 'Two objects lined up at zero mark',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M24 18 L24 52 M24 58 L24 92', ink: 'indigo', delay: 'd1', dashed: true },
+      { d: 'M24 30 L114 30 L122 37 L114 44 L24 44 Z', ink: 'emerald', delay: 'd2' },
+      { d: 'M24 60 L76 60 L76 74 L24 74 Z', ink: 'amber', delay: 'd3' },
+      { d: 'M42 60 L42 74 M60 60 L60 74', ink: 'graphite', delay: 'd4' },
+    ],
+  },
+  {
+    id: 'gk-note-count-123',
+    grade: 0,
+    kind: 'handwriting',
+    label: 'Handwritten numerals 1, 2, 3',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M28 34 L28 76 M22 40 L28 34 M20 76 L36 76', ink: 'rose', delay: 'd1' },
+      { d: 'M56 42 C56 30, 80 30, 80 42 C80 54, 56 64, 56 76 L82 76', ink: 'teal', delay: 'd2' },
+      { d: 'M98 36 C114 32, 120 46, 104 52 C122 56, 120 76, 98 74', ink: 'indigo', delay: 'd3' },
+    ],
+  },
+  {
+    id: 'gk-note-make-10',
+    grade: 0,
+    kind: 'handwriting',
+    label: 'Handwritten 5 and 5 friends of ten note',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M32 34 L18 34 L18 50 C30 48, 34 62, 18 66', ink: 'amber', delay: 'd1' },
+      { d: 'M42 50 L58 50 M50 42 L50 58', ink: 'graphite', delay: 'd2' },
+      { d: 'M80 34 L66 34 L66 50 C78 48, 82 62, 66 66', ink: 'rose', delay: 'd3' },
+      { d: 'M90 46 L104 46 M90 54 L104 54 M114 34 L114 66 M124 34 C132 34, 132 66, 124 66 C116 66, 116 34, 124 34', ink: 'emerald', delay: 'd4' },
+    ],
+  },
+  {
+    id: 'gk-note-teen-10-4',
+    grade: 0,
+    kind: 'handwriting',
+    label: 'Handwritten 10 and 4 more makes 14',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M20 32 L20 68 M34 32 C44 32, 44 68, 34 68 C24 68, 24 32, 34 32', ink: 'amber', delay: 'd1' },
+      { d: 'M52 50 L68 50 M60 42 L60 58', ink: 'graphite', delay: 'd2' },
+      { d: 'M78 34 L78 52 L94 52 M90 34 L90 68', ink: 'rose', delay: 'd3' },
+      { d: 'M22 86 L66 86 M74 86 L118 86', ink: 'teal', delay: 'd4', dashed: true },
+    ],
+  },
+
   // Grade 1 (12 doodles: 9 sketches + 3 handwriting)
   {
     id: 'g1-ten-frame-10',

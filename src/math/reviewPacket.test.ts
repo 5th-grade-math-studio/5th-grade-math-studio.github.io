@@ -12,7 +12,7 @@ import {
   type ReviewUnitId,
 } from './reviewPacket.ts';
 
-const ALL_GRADES = [1, 2, 3, 4, 5] as const;
+const ALL_GRADES = [0, 1, 2, 3, 4, 5] as const;
 const ALL_COUNTS: readonly ReviewPacketCount[] = [4, 6, 8] as const;
 const ALL_UNITS: readonly ReviewUnitId[] = [
   'unit-1',
@@ -25,7 +25,7 @@ const ALL_UNITS: readonly ReviewUnitId[] = [
 ] as const;
 
 describe('reviewPacket engine', () => {
-  it('exposes all 35 units (7 per grade across Grades 1, 2, 3, 4, and 5) synced with CURRICULUM_BY_GRADE', () => {
+  it('exposes all 42 units (7 per grade across Kindergarten and Grades 1, 2, 3, 4, and 5) synced with CURRICULUM_BY_GRADE', () => {
     for (const grade of ALL_GRADES) {
       const metas = getReviewPacketUnitsForGrade(grade);
       const curriculumUnits = CURRICULUM_BY_GRADE[grade].units;
@@ -40,13 +40,20 @@ describe('reviewPacket engine', () => {
         expect(meta.shortLabel).toBe(`Unit ${cu.unitNumber}`);
         expect(meta.standards.length).toBeGreaterThan(0);
 
-        const expectedTopic = grade === 5 ? meta.id : `g${grade}-${meta.id}`;
+        const expectedTopic =
+          grade === 5 ? meta.id : grade === 0 ? `gk-${meta.id}` : `g${grade}-${meta.id}`;
         expect(meta.exitTicketTopic).toBe(expectedTopic);
       });
     }
   });
 
   it('safely parses grade, count, and seed route parameters with defaults', () => {
+    expect(parseReviewPacketGrade('0')).toBe(0);
+    expect(parseReviewPacketGrade('k')).toBe(0);
+    expect(parseReviewPacketGrade('K')).toBe(0);
+    expect(parseReviewPacketGrade('gk')).toBe(0);
+    expect(parseReviewPacketGrade('grade-k')).toBe(0);
+    expect(parseReviewPacketGrade('kindergarten')).toBe(0);
     expect(parseReviewPacketGrade('1')).toBe(1);
     expect(parseReviewPacketGrade('g1')).toBe(1);
     expect(parseReviewPacketGrade('grade-1')).toBe(1);
@@ -56,8 +63,6 @@ describe('reviewPacket engine', () => {
     expect(parseReviewPacketGrade('5')).toBe(5);
     expect(parseReviewPacketGrade('g3')).toBe(3);
     expect(parseReviewPacketGrade('grade-4')).toBe(4);
-    expect(parseReviewPacketGrade('k')).toBe(5);
-    expect(parseReviewPacketGrade('0')).toBe(5);
     expect(parseReviewPacketGrade('9')).toBe(5);
     expect(parseReviewPacketGrade(undefined)).toBe(5);
 
@@ -152,7 +157,7 @@ describe('reviewPacket engine', () => {
             for (let i = 0; i < packet.problems.length; i++) {
               const p = packet.problems[i];
               expect(p.number).toBe(i + 1);
-              expect(p.id).toBe(`rp-g${grade}-${p.unitId}-${i + 1}`);
+              expect(p.id).toBe(`rp-${grade === 0 ? 'gk' : `g${grade}`}-${p.unitId}-${i + 1}`);
               countsByUnit.set(p.unitId, (countsByUnit.get(p.unitId) ?? 0) + 1);
 
               if (i > 0) {
