@@ -6,7 +6,10 @@ import appSource from '../App.tsx?raw';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
 import type { GradeId } from '../data/curriculum.ts';
 import {
+  buildScribbleExcludeSet,
   NotebookScribblesLayer,
+  pushRecentScribbleId,
+  RECENT_SCRIBBLE_WINDOW,
   renderScribbleSvg,
   type ActiveScribble,
 } from './NotebookScribblesLayer.tsx';
@@ -102,9 +105,22 @@ const ORIGINAL_18_IDS = [
   'g5-box-division',
 ] as const;
 
-function extractPathPoints(d: string): Array<{ x: number; y: number }> {
+interface CubicSegment {
+  start: { x: number; y: number };
+  cp1: { x: number; y: number };
+  cp2: { x: number; y: number };
+  end: { x: number; y: number };
+}
+
+interface ParsedSubpath {
+  points: Array<{ x: number; y: number }>;
+  cubics: CubicSegment[];
+}
+
+function parsePathSubpaths(d: string): ParsedSubpath[] {
   const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+)/g) ?? [];
-  const points: Array<{ x: number; y: number }> = [];
+  const subpaths: ParsedSubpath[] = [];
+  let current: ParsedSubpath | null = null;
   let i = 0;
   let cmd = '';
   let cx = 0;
@@ -118,19 +134,26 @@ function extractPathPoints(d: string): Array<{ x: number; y: number }> {
       if (cmd === 'Z' || cmd === 'z') continue;
     }
 
-    if (cmd === 'M' || cmd === 'L') {
+    if (cmd === 'M') {
       const x = Number(tokens[i++]);
       const y = Number(tokens[i++]);
-      points.push({ x, y });
+      current = { points: [{ x, y }], cubics: [] };
+      subpaths.push(current);
       cx = x;
       cy = y;
-      if (cmd === 'M') cmd = 'L';
+      cmd = 'L';
+    } else if (cmd === 'L') {
+      const x = Number(tokens[i++]);
+      const y = Number(tokens[i++]);
+      current?.points.push({ x, y });
+      cx = x;
+      cy = y;
     } else if (cmd === 'l') {
       const dx = Number(tokens[i++]);
       const dy = Number(tokens[i++]);
       cx += dx;
       cy += dy;
-      points.push({ x: cx, y: cy });
+      current?.points.push({ x: cx, y: cy });
     } else if (cmd === 'C') {
       const x1 = Number(tokens[i++]);
       const y1 = Number(tokens[i++]);
@@ -138,7 +161,13 @@ function extractPathPoints(d: string): Array<{ x: number; y: number }> {
       const y2 = Number(tokens[i++]);
       const x = Number(tokens[i++]);
       const y = Number(tokens[i++]);
-      points.push({ x: x1, y: y1 }, { x: x2, y: y2 }, { x, y });
+      current?.points.push({ x: x1, y: y1 }, { x: x2, y: y2 }, { x, y });
+      current?.cubics.push({
+        start: { x: cx, y: cy },
+        cp1: { x: x1, y: y1 },
+        cp2: { x: x2, y: y2 },
+        end: { x, y },
+      });
       cx = x;
       cy = y;
     } else {
@@ -146,7 +175,57 @@ function extractPathPoints(d: string): Array<{ x: number; y: number }> {
     }
   }
 
-  return points;
+  return subpaths;
+}
+
+function extractPathPoints(d: string): Array<{ x: number; y: number }> {
+  return parsePathSubpaths(d).flatMap((subpath) => subpath.points);
+}
+
+const TINY_REL_L_SPECK_PATTERN = /\bl\s*[-+]?(?:0(?:\.\d+)?|1(?:\.0+)?)\s+[-+]?(?:0(?:\.\d+)?|1(?:\.0+)?)\b/;
+
+function assertNoTinySpecksOrBowties(defId: string, d: string): void {
+  expect(d, `${defId} has tiny relative l speck`).not.toMatch(TINY_REL_L_SPECK_PATTERN);
+
+  const subpaths = parsePathSubpaths(d);
+  expect(subpaths.length, `${defId} must contain at least one subpath`).toBeGreaterThan(0);
+
+  for (const subpath of subpaths) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const pt of subpath.points) {
+      if (pt.x < minX) minX = pt.x;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.y < minY) minY = pt.y;
+      if (pt.y > maxY) maxY = pt.y;
+    }
+    const span = Math.max(maxX - minX, maxY - minY);
+    expect(span, `${defId} has sub-2.5px speck subpath in "${d}"`).toBeGreaterThanOrEqual(2.5);
+
+    for (let idx = 0; idx + 1 < subpath.cubics.length; idx++) {
+      const c1 = subpath.cubics[idx];
+      const c2 = subpath.cubics[idx + 1];
+      const endDist = Math.hypot(c2.end.x - c1.start.x, c2.end.y - c1.start.y);
+      if (endDist < 3) {
+        const midDist = Math.hypot(c1.end.x - c1.start.x, c1.end.y - c1.start.y);
+        expect(midDist, `${defId} has pinched bowtie loop (midDist=${midDist}) in "${d}"`).toBeGreaterThanOrEqual(3);
+
+        const vx = c1.end.x - c1.start.x;
+        const vy = c1.end.y - c1.start.y;
+        const cross = (pt: { x: number; y: number }) =>
+          vx * (pt.y - c1.start.y) - vy * (pt.x - c1.start.x);
+        const s1a = cross(c1.cp1);
+        const s1b = cross(c1.cp2);
+        const s2a = cross(c2.cp1);
+        const s2b = cross(c2.cp2);
+        const c1SameSide = (s1a > 0 && s1b > 0) || (s1a < 0 && s1b < 0);
+        const c2SameSide = (s2a > 0 && s2b > 0) || (s2a < 0 && s2b < 0);
+        expect(c1SameSide && c2SameSide && s1a * s2a < 0, `${defId} has crossing/pinched curve control points in "${d}"`).toBe(true);
+      }
+    }
+  }
 }
 
 describe('notebookScribblesData', () => {
@@ -175,8 +254,7 @@ describe('notebookScribblesData', () => {
     expect(NOTEBOOK_SCRIBBLES).toContain(fallbackPicked);
   });
 
-  it('validates viewBox, stroke count, inks, delays, coordinate bounds, dashed subpaths, and spoiler-free content', () => {
-    const originalSet = new Set<string>(ORIGINAL_18_IDS);
+  it('validates viewBox, stroke count, inks, delays, coordinate bounds, dashed subpaths, geometry, and spoiler-free content', () => {
     const spoilerEquationPattern = /\d+\s*[+\-×÷*/]\s*\d+\s*=\s*\d+|=\s*\d+/i;
 
     for (const def of NOTEBOOK_SCRIBBLES) {
@@ -205,9 +283,11 @@ describe('notebookScribblesData', () => {
           expect(pt.y).toBeLessThanOrEqual(110);
         }
 
-        if (stroke.dashed && !originalSet.has(def.id)) {
+        assertNoTinySpecksOrBowties(def.id, stroke.d);
+
+        if (stroke.dashed) {
           const moveCommands = stroke.d.match(/M/g) ?? [];
-          expect(moveCommands.length).toBeGreaterThanOrEqual(2);
+          expect(moveCommands.length, `${def.id} dashed stroke needs >= 4 M subpaths`).toBeGreaterThanOrEqual(4);
         }
       }
     }
@@ -263,13 +343,20 @@ describe('notebookScribblesData', () => {
     }
   });
 
-  it('defines 3 valid rare Easter-egg doodles disjoint from grade pools with 5% rarity constants', () => {
+  it('defines 6 valid rare Easter-egg doodles disjoint from grade pools with 5% rarity constants', () => {
     expect(RARE_SCRIBBLE_CHANCE).toBe(0.05);
     expect(RARE_MIN_INITIAL_SPAWNS).toBeGreaterThanOrEqual(1);
     expect(RARE_COOLDOWN_SPAWNS).toBeGreaterThanOrEqual(1);
 
-    const expectedIds = ['rare-cool-s', 'rare-penrose-triangle', 'rare-paper-airplane'];
-    expect(RARE_NOTEBOOK_SCRIBBLES).toHaveLength(3);
+    const expectedIds = [
+      'rare-cool-s',
+      'rare-penrose-triangle',
+      'rare-paper-airplane',
+      'rare-fortune-teller',
+      'rare-shooting-star',
+      'rare-fibonacci-spiral',
+    ];
+    expect(RARE_NOTEBOOK_SCRIBBLES).toHaveLength(6);
     expect(RARE_NOTEBOOK_SCRIBBLES.map((s) => s.id)).toEqual(expectedIds);
 
     const regularIds = new Set(NOTEBOOK_SCRIBBLES.map((s) => s.id));
@@ -303,9 +390,11 @@ describe('notebookScribblesData', () => {
           expect(pt.y).toBeLessThanOrEqual(110);
         }
 
+        assertNoTinySpecksOrBowties(def.id, stroke.d);
+
         if (stroke.dashed) {
           const moveCommands = stroke.d.match(/M/g) ?? [];
-          expect(moveCommands.length).toBeGreaterThanOrEqual(2);
+          expect(moveCommands.length, `${def.id} dashed stroke needs >= 4 M subpaths`).toBeGreaterThanOrEqual(4);
         }
       }
     }
@@ -339,18 +428,47 @@ describe('notebookScribblesData', () => {
       expect(defaultPicked.kind).not.toBe('rare');
     }
 
-    const excludedFirstTwo = new Set<string>(['rare-cool-s', 'rare-penrose-triangle']);
-    const onlyRemaining = pickNextScribble(3, excludedFirstTwo, () => 0.5, {
+    const excludedFive = new Set<string>([
+      'rare-cool-s',
+      'rare-penrose-triangle',
+      'rare-paper-airplane',
+      'rare-fortune-teller',
+      'rare-shooting-star',
+    ]);
+    const onlyRemaining = pickNextScribble(3, excludedFive, () => 0.5, {
       allowRare: true,
       rareRng: () => 0,
     });
-    expect(onlyRemaining.id).toBe('rare-paper-airplane');
+    expect(onlyRemaining.id).toBe('rare-fibonacci-spiral');
 
     const fallbackRare = pickNextScribble(3, rareIds, () => 0.999999, {
       allowRare: true,
       rareRng: () => 0,
     });
     expect(rareIds.has(fallbackRare.id)).toBe(true);
+  });
+
+  it('rejects tiny specks, pinched bowtie loops, and under-segmented dashed paths in regression helper', () => {
+    expect(() => assertNoTinySpecksOrBowties('bad-speck', 'M20 20 l0.5 0.5')).toThrow();
+    expect(() => assertNoTinySpecksOrBowties('bad-subpath', 'M20 20 L21 21')).toThrow();
+    expect(() =>
+      assertNoTinySpecksOrBowties(
+        'bad-bowtie',
+        'M30 50 C26 45, 35 45, 31 50 C35 55, 26 55, 30 50'
+      )
+    ).toThrow();
+    expect(() =>
+      assertNoTinySpecksOrBowties(
+        'bad-crossed-cp',
+        'M20 50 C20 42, 30 58, 30 50 C30 42, 20 58, 20 50'
+      )
+    ).toThrow();
+    expect(() =>
+      assertNoTinySpecksOrBowties(
+        'good-circle',
+        'M20 50 C20 43.3, 30 43.3, 30 50 C30 56.7, 20 56.7, 20 50'
+      )
+    ).not.toThrow();
   });
 });
 
@@ -443,6 +561,80 @@ describe('NotebookScribblesLayer SSR markup & responsive contracts', () => {
     expect(scribblesCss).toMatch(
       /@media\s*\(min-width:\s*1400px\)\s*and\s*\(max-height:\s*600px\)[\s\S]*?#app-shell\.app-shell-scratch-bottom\s+\.notebook-scribbles-toggle\.notebook-scribbles-toggle-keypad\s*\{[^}]*\bleft\s*:\s*auto;[^}]*\bright\s*:\s*1rem;/
     );
+
+    expect(scribblesCss).toMatch(/\.scribble-ink-graphite\s*\{[^}]*rgba\(116,\s*106,\s*92,\s*0\.29\)/);
+    for (const [inkName, rgbPrefix] of [
+      ['amber', '217,\\s*119,\\s*6'],
+      ['emerald', '16,\\s*185,\\s*129'],
+      ['indigo', '99,\\s*102,\\s*241'],
+      ['teal', '15,\\s*118,\\s*110'],
+      ['rose', '225,\\s*29,\\s*72'],
+    ] as const) {
+      const inkMatch = scribblesCss.match(
+        new RegExp(`\\.scribble-ink-${inkName}\\s*\\{[^}]*rgba\\(${rgbPrefix},\\s*(0\\.\\d+)\\)`)
+      );
+      expect(inkMatch, `missing .scribble-ink-${inkName} opacity rule`).not.toBeNull();
+      const alpha = Number(inkMatch?.[1]);
+      expect(alpha).toBeGreaterThanOrEqual(0.25);
+      expect(alpha).toBeLessThanOrEqual(0.27);
+    }
+  });
+
+  it('enforces rolling 5-doodle anti-repeat window helpers and in-memory ref usage without persistent storage', () => {
+    expect(RECENT_SCRIBBLE_WINDOW).toBe(5);
+
+    let recent: string[] = [];
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
+      recent = pushRecentScribbleId(recent, id);
+    }
+    expect(recent).toEqual(['c', 'd', 'e', 'f', 'g']);
+
+    // Re-pushing an existing ID moves it to the end without creating duplicates
+    expect(pushRecentScribbleId(['a', 'b', 'c', 'd', 'e'], 'b')).toEqual(['a', 'c', 'd', 'e', 'b']);
+    expect(pushRecentScribbleId(['a', 'b'], 'c', 0)).toEqual([]);
+
+    const excludeSet = buildScribbleExcludeSet(['id-1', 'id-2'], 'active-other', 'prev-own', 'last-rare');
+    expect(Array.from(excludeSet).sort()).toEqual([
+      'active-other',
+      'id-1',
+      'id-2',
+      'last-rare',
+      'prev-own',
+    ]);
+
+    // Simulate alternating left/right picks over 12 spawns within a grade pool (12 items)
+    let simRecent: string[] = [];
+    const active: { left: string | null; right: string | null } = { left: null, right: null };
+    const last: { left: string | null; right: string | null } = { left: null, right: null };
+    const sequence: string[] = [];
+    let rngStep = 0;
+    const deterministicRng = () => {
+      rngStep = (rngStep + 1) % 7;
+      return rngStep / 7;
+    };
+
+    for (let step = 0; step < 12; step++) {
+      const side: 'left' | 'right' = step % 2 === 0 ? 'left' : 'right';
+      const otherSide: 'left' | 'right' = side === 'left' ? 'right' : 'left';
+      const exclude = buildScribbleExcludeSet(simRecent, active[otherSide], last[side], null);
+      const picked = pickNextScribble(2, exclude, deterministicRng);
+      expect(simRecent).not.toContain(picked.id);
+      simRecent = pushRecentScribbleId(simRecent, picked.id);
+      active[side] = picked.id;
+      last[side] = picked.id;
+      sequence.push(picked.id);
+    }
+
+    for (let idx = 0; idx < sequence.length; idx++) {
+      const windowSlice = sequence.slice(Math.max(0, idx - RECENT_SCRIBBLE_WINDOW), idx);
+      expect(windowSlice).not.toContain(sequence[idx]);
+    }
+
+    expect(scribblesLayerSource).toContain('RECENT_SCRIBBLE_WINDOW = 5');
+    expect(scribblesLayerSource).toContain('recentIdsRef');
+    expect(scribblesLayerSource).toContain('pushRecentScribbleId');
+    expect(scribblesLayerSource).toContain('buildScribbleExcludeSet');
+    expect(scribblesLayerSource).not.toMatch(/\b(?:localStorage|sessionStorage|indexedDB|caches|document\.cookie)\b/);
   });
 
   it('wires App.tsx with AppHeader before NotebookScribblesLayer, preserves navigation crash recovery, and removes old 640px animation cutoff', () => {

@@ -29,6 +29,32 @@ const QUIET_PAUSE_MS = 3000;
 const INITIAL_LEFT_DELAY_MS = 900;
 const INITIAL_RIGHT_DELAY_MS = 3800;
 const SIDE_MARGIN_MIN_WIDTH_PX = 1400;
+export const RECENT_SCRIBBLE_WINDOW = 5;
+
+export function pushRecentScribbleId(
+  recentIds: readonly string[],
+  nextId: string,
+  limit: number = RECENT_SCRIBBLE_WINDOW
+): string[] {
+  if (limit <= 0) return [];
+  return [...recentIds.filter((id) => id !== nextId), nextId].slice(-limit);
+}
+
+export function buildScribbleExcludeSet(
+  recentIds: readonly string[],
+  activeOtherId: string | null,
+  prevOwnId: string | null,
+  lastRareId: string | null
+): Set<string> {
+  const exclude = new Set<string>();
+  for (const id of recentIds) {
+    if (id) exclude.add(id);
+  }
+  if (activeOtherId) exclude.add(activeOtherId);
+  if (prevOwnId) exclude.add(prevOwnId);
+  if (lastRareId) exclude.add(lastRareId);
+  return exclude;
+}
 
 function readLayoutMode(): ScribbleLayoutMode {
   if (typeof window === 'undefined') {
@@ -84,6 +110,7 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
   const nextInstanceIdRef = useRef(1);
   const activeIdsRef = useRef<{ left: string | null; right: string | null }>({ left: null, right: null });
   const lastIdsRef = useRef<{ left: string | null; right: string | null }>({ left: null, right: null });
+  const recentIdsRef = useRef<string[]>([]);
   const totalSpawnsRef = useRef(0);
   const spawnsSinceRareRef = useRef(RARE_COOLDOWN_SPAWNS);
   const lastRareIdRef = useRef<string | null>(null);
@@ -169,12 +196,12 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
       const spawnTimer = window.setTimeout(() => {
         if (cancelled) return;
 
-        const exclude = new Set<string>();
-        const prevOwn = lastIdsRef.current[side];
-        const currentOther = activeIdsRef.current[otherSide];
-        if (prevOwn) exclude.add(prevOwn);
-        if (currentOther) exclude.add(currentOther);
-        if (lastRareIdRef.current) exclude.add(lastRareIdRef.current);
+        const exclude = buildScribbleExcludeSet(
+          recentIdsRef.current,
+          activeIdsRef.current[otherSide],
+          lastIdsRef.current[side],
+          lastRareIdRef.current
+        );
 
         const spawnNumber = totalSpawnsRef.current++;
         const canSpawnRare =
@@ -185,6 +212,7 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
         const scribble = pickNextScribble(gradeRef.current, exclude, Math.random, {
           allowRare: canSpawnRare,
         });
+        recentIdsRef.current = pushRecentScribbleId(recentIdsRef.current, scribble.id);
         const isRare = scribble.kind === 'rare';
         activeRareSidesRef.current[side] = isRare;
         if (isRare) {

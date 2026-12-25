@@ -315,22 +315,22 @@
 
 /* Warm graphite pencil + faint colored-pencil accents from the 5 math role colors */
 .scribble-ink-graphite {
-  stroke: rgba(116, 106, 92, 0.24);
+  stroke: rgba(116, 106, 92, 0.29);
 }
 .scribble-ink-amber {
-  stroke: rgba(217, 119, 6, 0.22);
+  stroke: rgba(217, 119, 6, 0.26);
 }
 .scribble-ink-emerald {
-  stroke: rgba(16, 185, 129, 0.22);
+  stroke: rgba(16, 185, 129, 0.26);
 }
 .scribble-ink-indigo {
-  stroke: rgba(99, 102, 241, 0.22);
+  stroke: rgba(99, 102, 241, 0.26);
 }
 .scribble-ink-teal {
-  stroke: rgba(15, 118, 110, 0.22);
+  stroke: rgba(15, 118, 110, 0.26);
 }
 .scribble-ink-rose {
-  stroke: rgba(225, 29, 72, 0.19);
+  stroke: rgba(225, 29, 72, 0.25);
 }
 
 /* Classroom safeguards: placed last so they always win the cascade at all viewport sizes */
