@@ -12,7 +12,7 @@ import {
   type ReviewUnitId,
 } from './reviewPacket.ts';
 
-const ALL_GRADES = [2, 3, 4, 5] as const;
+const ALL_GRADES = [1, 2, 3, 4, 5] as const;
 const ALL_COUNTS: readonly ReviewPacketCount[] = [4, 6, 8] as const;
 const ALL_UNITS: readonly ReviewUnitId[] = [
   'unit-1',
@@ -25,7 +25,7 @@ const ALL_UNITS: readonly ReviewUnitId[] = [
 ] as const;
 
 describe('reviewPacket engine', () => {
-  it('exposes all 28 units (7 per grade across Grades 2, 3, 4, and 5) synced with CURRICULUM_BY_GRADE', () => {
+  it('exposes all 35 units (7 per grade across Grades 1, 2, 3, 4, and 5) synced with CURRICULUM_BY_GRADE', () => {
     for (const grade of ALL_GRADES) {
       const metas = getReviewPacketUnitsForGrade(grade);
       const curriculumUnits = CURRICULUM_BY_GRADE[grade].units;
@@ -47,6 +47,9 @@ describe('reviewPacket engine', () => {
   });
 
   it('safely parses grade, count, and seed route parameters with defaults', () => {
+    expect(parseReviewPacketGrade('1')).toBe(1);
+    expect(parseReviewPacketGrade('g1')).toBe(1);
+    expect(parseReviewPacketGrade('grade-1')).toBe(1);
     expect(parseReviewPacketGrade('2')).toBe(2);
     expect(parseReviewPacketGrade('3')).toBe(3);
     expect(parseReviewPacketGrade(' 4 ')).toBe(4);
@@ -171,7 +174,7 @@ describe('reviewPacket engine', () => {
     }
   });
 
-  it('covers all 28 units with valid Teacher Answer Key metadata, PDF bounds, and checkAnswer compatibility', () => {
+  it('covers all 35 units with valid Teacher Answer Key metadata, PDF bounds, and checkAnswer compatibility', () => {
     for (const grade of ALL_GRADES) {
       const metas = getReviewPacketUnitsForGrade(grade);
       for (const meta of metas) {

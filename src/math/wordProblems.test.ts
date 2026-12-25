@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWordProblem, type WordProblemSpec } from './wordProblems.ts';
 
-const STANDARD_REGEX = /^[2345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[2345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
+const STANDARD_REGEX = /^[12345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[12345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
 const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
 
 describe('wordProblems generator', () => {
@@ -102,6 +102,32 @@ describe('wordProblems generator', () => {
     { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 35, partB: 55, total: 90, unknown: 'partA' },
     { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 45, partB: 60, total: 105, unknown: 'total' },
     { kind: 'g4-angles-shapes', sub: 'shapes-symmetry', shapeName: 'Rectangle' },
+    // Grade 1 studios
+    { kind: 'g1-add-sub-data', sub: 'within-10', op: 'add', a: 6, b: 4 },
+    { kind: 'g1-add-sub-data', sub: 'within-10', op: 'sub', a: 9, b: 3 },
+    { kind: 'g1-add-sub-data', sub: 'data', title: 'Favorite Lunch', catA: 'Pizza', countA: 7, catB: 'Tacos', countB: 4 },
+    { kind: 'g1-add-sub-data', sub: 'data', title: 'Class Pets', catA: 'Dogs', countA: 5, catB: 'Cats', countB: 5 },
+    { kind: 'g1-story-problems', sub: 'bond', bondKind: 'put-together', a: 6, b: 5 },
+    { kind: 'g1-story-problems', sub: 'bond', bondKind: 'take-apart', a: 14, b: 6 },
+    { kind: 'g1-story-problems', sub: 'bond', bondKind: 'unknown-addend', a: 8, b: 13 },
+    { kind: 'g1-story-problems', sub: 'bond', bondKind: 'three-addends', a: 7, b: 3, c: 4 },
+    { kind: 'g1-story-problems', sub: 'balance', leftText: '5 + 3', rightText: '4 + 4' },
+    { kind: 'g1-within-20', op: 'add', a: 8, b: 5 },
+    { kind: 'g1-within-20', op: 'sub', a: 15, b: 7 },
+    { kind: 'g1-within-20', op: 'missing-addend', a: 8, b: 14 },
+    { kind: 'g1-numbers-to-99', sub: 'tens-ones', a: 46 },
+    { kind: 'g1-numbers-to-99', sub: 'chart-120', a: 89, b: 95 },
+    { kind: 'g1-numbers-to-99', sub: 'compare', a: 27, b: 72 },
+    { kind: 'g1-adding-within-100', sub: 'add-tens', a: 34, b: 20 },
+    { kind: 'g1-adding-within-100', sub: 'sub-tens', a: 80, b: 30 },
+    { kind: 'g1-adding-within-100', sub: 'make-new-ten', a: 28, b: 5 },
+    { kind: 'g1-adding-within-100', sub: 'ten-more-less', a: 56, b: 10 },
+    { kind: 'g1-adding-within-100', sub: 'ten-more-less', a: 56, b: -10 },
+    { kind: 'g1-length-measurement', sub: 'order-three', lenA: 4, lenB: 6, lenC: 9 },
+    { kind: 'g1-length-measurement', sub: 'unit-cubes', lenA: 7, itemLabel: 'crayon' },
+    { kind: 'g1-geometry-time', sub: 'shapes', label: 'Triangle', valueA: 3, valueB: 3 },
+    { kind: 'g1-geometry-time', sub: 'shares', label: 'Circle', valueA: 4, valueB: 1 },
+    { kind: 'g1-geometry-time', sub: 'time', label: 'Math Time', valueA: 7, valueB: 30 },
     // Grade 2 studios
     { kind: 'g2-add-sub-data', sub: 'within-20', op: 'add', a: 8, b: 7 },
     { kind: 'g2-add-sub-data', sub: 'within-20', op: 'sub', a: 14, b: 6 },
@@ -148,13 +174,15 @@ describe('wordProblems generator', () => {
   it('populates grade, standard, operationSummary, and verbatim requiredNumbers across all variants', () => {
     for (const spec of cases) {
       const result = buildWordProblem(spec);
-      const expectedGrade = spec.kind.startsWith('g2-')
-        ? 2
-        : spec.kind.startsWith('g3-')
-          ? 3
-          : spec.kind.startsWith('g4-')
-            ? 4
-            : 5;
+      const expectedGrade = spec.kind.startsWith('g1-')
+        ? 1
+        : spec.kind.startsWith('g2-')
+          ? 2
+          : spec.kind.startsWith('g3-')
+            ? 3
+            : spec.kind.startsWith('g4-')
+              ? 4
+              : 5;
       expect(result.grade).toBe(expectedGrade);
       expect(result.standard).toBeDefined();
       expect(result.standard).toMatch(STANDARD_REGEX);
@@ -397,5 +425,50 @@ describe('wordProblems generator', () => {
     expect(g2Array.standard).toBe('2.OA.C.4');
     expect(g2Array.scenario).not.toMatch(/\b12\b/);
     expect(g2Array.requiredNumbers).toEqual(['3', '4']);
+  });
+
+  it('supports all Grade 1 specs with exact pluralization, non-spoiling prompts, and clean classroom copy', () => {
+    const g1Missing = buildWordProblem({
+      kind: 'g1-story-problems',
+      sub: 'bond',
+      bondKind: 'unknown-addend',
+      a: 8,
+      b: 13,
+    });
+    expect(g1Missing.grade).toBe(1);
+    expect(g1Missing.standard).toBe('1.OA.A.1 / 1.OA.B.4');
+    expect(g1Missing.scenario).not.toMatch(/\b5\b/);
+    expect(g1Missing.requiredNumbers).toEqual(['8', '13']);
+
+    const g1Within20Miss = buildWordProblem({
+      kind: 'g1-within-20',
+      op: 'missing-addend',
+      a: 8,
+      b: 14,
+    });
+    expect(g1Within20Miss.grade).toBe(1);
+    expect(g1Within20Miss.scenario).not.toMatch(/\b6\b/);
+    expect(g1Within20Miss.requiredNumbers).toEqual(['8', '14']);
+
+    const g1SingularSpecs: WordProblemSpec[] = [
+      { kind: 'g1-add-sub-data', sub: 'within-10', op: 'add', a: 1, b: 1 },
+      { kind: 'g1-add-sub-data', sub: 'data', title: 'Pets', catA: 'Fish', countA: 1, catB: 'Cats', countB: 3 },
+      { kind: 'g1-story-problems', sub: 'bond', bondKind: 'take-apart', a: 10, b: 1 },
+      { kind: 'g1-story-problems', sub: 'bond', bondKind: 'three-addends', a: 1, b: 1, c: 1 },
+      { kind: 'g1-within-20', op: 'sub', a: 11, b: 1 },
+      { kind: 'g1-adding-within-100', sub: 'make-new-ten', a: 19, b: 1 },
+      { kind: 'g1-length-measurement', sub: 'unit-cubes', lenA: 1, itemLabel: 'paperclip' },
+      { kind: 'g1-geometry-time', sub: 'shares', label: 'Square', valueA: 2, valueB: 1 },
+    ];
+    for (const spec of g1SingularSpecs) {
+      const res = buildWordProblem(spec);
+      expect(res.scenario).not.toMatch(
+        /\b1 (counters|votes|birds|frogs|turtles|ducks|beads|cubes|books|unit cubes|parts|sides|corners)\b/
+      );
+      expect(res.scenario).not.toMatch(/\b(AI|Gemini|LLM|Amplify)\b/i);
+      for (const phrase of res.cluePhrases) {
+        expect(res.scenario).toContain(phrase);
+      }
+    }
   });
 });

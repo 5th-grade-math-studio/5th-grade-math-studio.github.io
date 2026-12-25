@@ -98,6 +98,7 @@ describe('MathGlossaryModal and shared glossary navigation', () => {
     expect(html).not.toContain('type="number"');
     expect(html).toContain('role="status"');
     expect(html).toContain('All Grades');
+    expect(html).toContain('Grade 1');
     expect(html).toContain('Grade 2');
     expect(html).toContain('Grade 3');
     expect(html).toContain('Grade 4');

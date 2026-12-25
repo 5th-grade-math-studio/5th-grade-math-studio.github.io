@@ -324,6 +324,23 @@ describe('K–2 reusable SVG manipulatives', () => {
       expect(shape2d).toContain('min-h-[48px]');
     }
 
+    // 2D partitioned shapes with hideFraction must not leak Halves / Fourths
+    for (const parts of [2, 4] as const) {
+      const hiddenShape = renderToStaticMarkup(
+        createElement(ShapePartitionSvg, {
+          shape: 'circle',
+          parts,
+          shadedParts: 1,
+          hideFraction: true,
+        })
+      );
+      assertCleanMarkup(hiddenShape, `ShapePartitionSvg hideFraction parts=${parts}`);
+      expect(hiddenShape).toContain('equal shares');
+      expect(hiddenShape).toContain('Shaded: ?');
+      expect(hiddenShape).toContain('border-dashed');
+      expect(hiddenShape).not.toMatch(/halves|fourths/i);
+    }
+
     // 3D shapes with face highlight & hideFraction
     for (const shape of ['cube', 'rectangular-prism', 'cylinder', 'cone', 'sphere'] as const) {
       const shape3d = renderToStaticMarkup(

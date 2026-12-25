@@ -12,6 +12,13 @@ import { buildDecimalsPlaceValueWorksheet } from '../units/decimals-place-value/
 import { buildFractionsDivisionWorksheet } from '../units/fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from '../units/fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from '../units/fractions-unlike/worksheet.ts';
+import { buildG1AddSubDataWorksheet } from '../units/g1-add-sub-data/worksheet.ts';
+import { buildG1StoryProblemsWorksheet } from '../units/g1-story-problems/worksheet.ts';
+import { buildG1Within20Worksheet } from '../units/g1-within-20/worksheet.ts';
+import { buildG1NumbersTo99Worksheet } from '../units/g1-numbers-to-99/worksheet.ts';
+import { buildG1AddingWithin100Worksheet } from '../units/g1-adding-within-100/worksheet.ts';
+import { buildG1LengthMeasurementWorksheet } from '../units/g1-length-measurement/worksheet.ts';
+import { buildG1GeometryTimeWorksheet } from '../units/g1-geometry-time/worksheet.ts';
 import { buildG2AddSubDataWorksheet } from '../units/g2-add-sub-data/worksheet.ts';
 import { buildG2AddSub100Worksheet } from '../units/g2-add-sub-100/worksheet.ts';
 import { buildG2MeasuringLengthWorksheet } from '../units/g2-measuring-length/worksheet.ts';
@@ -259,8 +266,8 @@ function assertPdfWorkspaceBounds(ws: PdfWorkspaceSpec): void {
   }
 }
 
-describe('printWorkspace mapper across all 32 ExitTicketTopic topics & 34 WorksheetVisual kinds', () => {
-  it('deterministically derives non-spoiling print visuals and PdfWorkspaceSpec across all 32 ExitTicketTopics', () => {
+describe('printWorkspace mapper across all 40 ExitTicketTopic topics & 34 WorksheetVisual kinds', () => {
+  it('deterministically derives non-spoiling print visuals and PdfWorkspaceSpec across all 40 ExitTicketTopics', () => {
     const seeds = [202605, 1, 42, 777];
 
     for (const meta of EXIT_TICKET_TOPICS) {
@@ -297,8 +304,9 @@ describe('printWorkspace mapper across all 32 ExitTicketTopic topics & 34 Worksh
     }
   });
 
-  it('covers ReviewPacket problems across Grades 2, 3, 4, and 5 with zero answer leaks', () => {
-    const configs: Array<{ grade: 2 | 3 | 4 | 5; units: ('unit-1' | 'unit-2' | 'unit-3' | 'unit-4' | 'unit-5' | 'unit-6' | 'unit-7')[] }> = [
+  it('covers ReviewPacket problems across Grades 1, 2, 3, 4, and 5 with zero answer leaks', () => {
+    const configs: Array<{ grade: 1 | 2 | 3 | 4 | 5; units: ('unit-1' | 'unit-2' | 'unit-3' | 'unit-4' | 'unit-5' | 'unit-6' | 'unit-7')[] }> = [
+      { grade: 1, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 2, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 3, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 4, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
@@ -470,7 +478,7 @@ describe('printWorkspace mapper across all 32 ExitTicketTopic topics & 34 Worksh
     });
   });
 
-  it('maps all 34 WorksheetVisual builders to valid PdfWorkspaceSpec objects', () => {
+  it('maps all 41 WorksheetVisual builders to valid PdfWorkspaceSpec objects', () => {
     const builders = [
       buildBoxDivisionWorksheet,
       buildWholeMultiplyWorksheet,
@@ -484,6 +492,13 @@ describe('printWorkspace mapper across all 32 ExitTicketTopic topics & 34 Worksh
       buildDecimalsMultiplyWorksheet,
       buildDecimalsDivideWorksheet,
       buildCoordinatePlaneWorksheet,
+      buildG1AddSubDataWorksheet,
+      buildG1StoryProblemsWorksheet,
+      buildG1Within20Worksheet,
+      buildG1NumbersTo99Worksheet,
+      buildG1AddingWithin100Worksheet,
+      buildG1LengthMeasurementWorksheet,
+      buildG1GeometryTimeWorksheet,
       buildG2AddSubDataWorksheet,
       buildG2AddSub100Worksheet,
       buildG2MeasuringLengthWorksheet,

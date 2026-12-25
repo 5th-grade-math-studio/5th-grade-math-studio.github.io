@@ -14,6 +14,13 @@ import { buildDecimalsPlaceValueWorksheet } from './decimals-place-value/workshe
 import { buildFractionsDivisionWorksheet } from './fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from './fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from './fractions-unlike/worksheet.ts';
+import { buildG1AddSubDataWorksheet } from './g1-add-sub-data/worksheet.ts';
+import { buildG1StoryProblemsWorksheet } from './g1-story-problems/worksheet.ts';
+import { buildG1Within20Worksheet } from './g1-within-20/worksheet.ts';
+import { buildG1NumbersTo99Worksheet } from './g1-numbers-to-99/worksheet.ts';
+import { buildG1AddingWithin100Worksheet } from './g1-adding-within-100/worksheet.ts';
+import { buildG1LengthMeasurementWorksheet } from './g1-length-measurement/worksheet.ts';
+import { buildG1GeometryTimeWorksheet } from './g1-geometry-time/worksheet.ts';
 import { buildG2AddSubDataWorksheet } from './g2-add-sub-data/worksheet.ts';
 import { buildG2AddSub100Worksheet } from './g2-add-sub-100/worksheet.ts';
 import { buildG2MeasuringLengthWorksheet } from './g2-measuring-length/worksheet.ts';
@@ -47,6 +54,41 @@ interface BuilderEntry {
 }
 
 const WORKSHEET_BUILDERS: Record<string, BuilderEntry> = {
+  '/g1/unit-1/add-sub-data': {
+    name: 'g1-add-sub-data',
+    expectedKind: ['ten-frame', 'number-bond'],
+    build: buildG1AddSubDataWorksheet,
+  },
+  '/g1/unit-2/story-problems': {
+    name: 'g1-story-problems',
+    expectedKind: ['ten-frame', 'number-bond'],
+    build: buildG1StoryProblemsWorksheet,
+  },
+  '/g1/unit-3/within-20': {
+    name: 'g1-within-20',
+    expectedKind: ['ten-frame', 'number-bond'],
+    build: buildG1Within20Worksheet,
+  },
+  '/g1/unit-4/numbers-to-99': {
+    name: 'g1-numbers-to-99',
+    expectedKind: ['base-ten-chart', 'open-number-line'],
+    build: buildG1NumbersTo99Worksheet,
+  },
+  '/g1/unit-5/adding-within-100': {
+    name: 'g1-adding-within-100',
+    expectedKind: ['base-ten-chart', 'open-number-line'],
+    build: buildG1AddingWithin100Worksheet,
+  },
+  '/g1/unit-6/length-measurement': {
+    name: 'g1-length-measurement',
+    expectedKind: ['ruler-measure', 'open-number-line'],
+    build: buildG1LengthMeasurementWorksheet,
+  },
+  '/g1/unit-7/geometry-time': {
+    name: 'g1-geometry-time',
+    expectedKind: ['clock-face', 'number-bond'],
+    build: buildG1GeometryTimeWorksheet,
+  },
   '/g2/unit-1/add-sub-data': {
     name: 'g2-add-sub-data',
     expectedKind: ['ten-frame', 'number-bond'],

@@ -13,6 +13,43 @@ export interface StudioRouteEntry {
   component: ComponentType<StudioRouteProps>;
 }
 
+// Grade 1 · All 7 Units
+const G1AddSubDataStudio = retryableLazy(() =>
+  import('../units/g1-add-sub-data/AddSubDataStudio.tsx').then((m) => ({
+    default: m.AddSubDataStudio,
+  }))
+);
+const G1StoryProblemsStudio = retryableLazy(() =>
+  import('../units/g1-story-problems/StoryProblemsStudio.tsx').then((m) => ({
+    default: m.StoryProblemsStudio,
+  }))
+);
+const G1Within20Studio = retryableLazy(() =>
+  import('../units/g1-within-20/Within20Studio.tsx').then((m) => ({
+    default: m.Within20Studio,
+  }))
+);
+const G1NumbersTo99Studio = retryableLazy(() =>
+  import('../units/g1-numbers-to-99/NumbersTo99Studio.tsx').then((m) => ({
+    default: m.NumbersTo99Studio,
+  }))
+);
+const G1AddingWithin100Studio = retryableLazy(() =>
+  import('../units/g1-adding-within-100/AddingWithin100Studio.tsx').then((m) => ({
+    default: m.AddingWithin100Studio,
+  }))
+);
+const G1LengthMeasurementStudio = retryableLazy(() =>
+  import('../units/g1-length-measurement/LengthMeasurementStudio.tsx').then((m) => ({
+    default: m.LengthMeasurementStudio,
+  }))
+);
+const G1GeometryTimeStudio = retryableLazy(() =>
+  import('../units/g1-geometry-time/GeometryTimeStudio.tsx').then((m) => ({
+    default: m.GeometryTimeStudio,
+  }))
+);
+
 // Grade 2 · All 7 Units
 const G2AddSubDataStudio = retryableLazy(() =>
   import('../units/g2-add-sub-data/AddSubDataStudio.tsx').then((m) => ({
@@ -190,6 +227,15 @@ const CoordinatePlaneStudio = retryableLazy(() =>
 );
 
 export const STUDIO_ROUTE_LIST: readonly StudioRouteEntry[] = [
+  // Grade 1 (7 studios)
+  { path: '/g1/unit-1/add-sub-data', grade: 1, component: G1AddSubDataStudio },
+  { path: '/g1/unit-2/story-problems', grade: 1, component: G1StoryProblemsStudio },
+  { path: '/g1/unit-3/within-20', grade: 1, component: G1Within20Studio },
+  { path: '/g1/unit-4/numbers-to-99', grade: 1, component: G1NumbersTo99Studio },
+  { path: '/g1/unit-5/adding-within-100', grade: 1, component: G1AddingWithin100Studio },
+  { path: '/g1/unit-6/length-measurement', grade: 1, component: G1LengthMeasurementStudio },
+  { path: '/g1/unit-7/geometry-time', grade: 1, component: G1GeometryTimeStudio },
+
   // Grade 2 (7 studios)
   { path: '/g2/unit-1/add-sub-data', grade: 2, component: G2AddSubDataStudio },
   { path: '/g2/unit-2/add-sub-100', grade: 2, component: G2AddSub100Studio },

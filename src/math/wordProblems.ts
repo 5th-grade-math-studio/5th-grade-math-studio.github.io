@@ -3,7 +3,7 @@ export interface WordProblemContext {
   cluePhrases: string[];
   clueReason: string;
   category: string;
-  grade?: 2 | 3 | 4 | 5;
+  grade?: 1 | 2 | 3 | 4 | 5;
   standard?: string;
   requiredNumbers?: string[];
   operationSummary?: string;
@@ -123,6 +123,15 @@ export type WordProblemSpec =
       unknown?: 'total' | 'partA' | 'partB';
     }
   | { kind: 'g4-angles-shapes'; sub: 'shapes-symmetry'; shapeName: string }
+  | { kind: 'g1-add-sub-data'; sub: 'within-10'; op: 'add' | 'sub'; a: number; b: number }
+  | { kind: 'g1-add-sub-data'; sub: 'data'; title: string; catA: string; countA: number; catB: string; countB: number }
+  | { kind: 'g1-story-problems'; sub: 'bond'; bondKind: 'put-together' | 'take-apart' | 'unknown-addend' | 'three-addends'; a: number; b: number; c?: number }
+  | { kind: 'g1-story-problems'; sub: 'balance'; leftText: string; rightText: string }
+  | { kind: 'g1-within-20'; op: 'add' | 'sub' | 'missing-addend'; a: number; b: number }
+  | { kind: 'g1-numbers-to-99'; sub: 'tens-ones' | 'chart-120' | 'compare'; a: number; b?: number }
+  | { kind: 'g1-adding-within-100'; sub: 'add-tens' | 'sub-tens' | 'make-new-ten' | 'ten-more-less'; a: number; b: number }
+  | { kind: 'g1-length-measurement'; sub: 'order-three' | 'unit-cubes'; lenA: number; lenB?: number; lenC?: number; itemLabel?: string }
+  | { kind: 'g1-geometry-time'; sub: 'shapes' | 'shares' | 'time'; label: string; valueA: number; valueB?: number }
   | { kind: 'g2-add-sub-data'; sub: 'within-20'; op: 'add' | 'sub' | 'missing-addend'; a: number; b: number }
   | { kind: 'g2-add-sub-data'; sub: 'graph'; title: string; catA: string; countA: number; catB: string; countB: number }
   | { kind: 'g2-add-sub-100'; op: 'add' | 'sub'; a: number; b: number }
@@ -1462,6 +1471,450 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         scenario: `An art student folds a paper ${shapeLower} to test which fold lines match both halves evenly. Inspect its parallel sides, perpendicular corners, and lines of symmetry.`,
         cluePhrases: [shapeLower, 'fold lines', 'lines of symmetry'],
         clueReason: `A line of symmetry folds a ${shapeLower} so both halves match edge-to-edge with no overhanging corners.`,
+      };
+    }
+
+    case 'g1-add-sub-data': {
+      if (spec.sub === 'within-10') {
+        const aStr = fmtInt(spec.a);
+        const bStr = fmtInt(spec.b);
+        const counterA = pluralize(String(spec.a), 'counter', 'counters');
+        const counterB = pluralize(String(spec.b), 'counter', 'counters');
+        if (spec.op === 'add') {
+          return {
+            category: 'Add Within 10',
+            grade: 1,
+            standard: '1.OA.C.5 / 1.OA.C.6',
+            operationSummary: clampSummary(`${aStr} + ${bStr}`),
+            requiredNumbers: uniqueTokens([aStr, bStr]),
+            scenario: `Leo places ${aStr} red ${counterA} and ${bStr} yellow ${counterB} on a 10-frame. How many counters are on the 10-frame in all?`,
+            cluePhrases: [`${aStr} red ${counterA}`, `${bStr} yellow ${counterB}`, 'in all'],
+            clueReason: `Putting two groups together on a 10-frame means add: ${aStr} + ${bStr}.`,
+          };
+        }
+        return {
+          category: 'Subtract Within 10',
+          grade: 1,
+          standard: '1.OA.C.5 / 1.OA.C.6',
+          operationSummary: clampSummary(`${aStr} − ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `Maya places ${aStr} ${counterA} on a 10-frame and takes away ${bStr} ${counterB}. How many counters remain on the 10-frame?`,
+          cluePhrases: [`${aStr} ${counterA}`, `takes away ${bStr} ${counterB}`, 'remain'],
+          clueReason: `Taking away ${bStr} from ${aStr} means subtract: ${aStr} − ${bStr}.`,
+        };
+      }
+      const cA = fmtInt(spec.countA);
+      const cB = fmtInt(spec.countB);
+      const voteA = pluralize(String(spec.countA), 'vote', 'votes');
+      const voteB = pluralize(String(spec.countB), 'vote', 'votes');
+      if (spec.countA !== spec.countB) {
+        const [moreCat, lessCat] = spec.countA > spec.countB ? [spec.catA, spec.catB] : [spec.catB, spec.catA];
+        return {
+          category: 'Organize Data',
+          grade: 1,
+          standard: '1.MD.C.4',
+          operationSummary: clampSummary(`Compare ${moreCat} and ${lessCat} on ${spec.title}`),
+          requiredNumbers: uniqueTokens([cA, cB]),
+          scenario: `On the "${spec.title}" tally chart, ${spec.catA} got ${cA} ${voteA} and ${spec.catB} got ${cB} ${voteB}. How many more votes did ${moreCat} get than ${lessCat}?`,
+          cluePhrases: [`${spec.catA} got ${cA} ${voteA}`, `${spec.catB} got ${cB} ${voteB}`, 'How many more'],
+          clueReason: `Comparing two categories ("how many more") means subtract the smaller count from the larger count.`,
+        };
+      }
+      return {
+        category: 'Organize Data',
+        grade: 1,
+        standard: '1.MD.C.4',
+        operationSummary: clampSummary(`${cA} + ${cB} on ${spec.title}`),
+        requiredNumbers: uniqueTokens([cA, cB]),
+        scenario: `On the "${spec.title}" tally chart, ${spec.catA} got ${cA} ${voteA} and ${spec.catB} got ${cB} ${voteB}. How many votes did ${spec.catA} and ${spec.catB} get altogether?`,
+        cluePhrases: [`${spec.catA} got ${cA} ${voteA}`, `${spec.catB} got ${cB} ${voteB}`, 'altogether'],
+        clueReason: `Finding the combined votes for two categories means add ${cA} + ${cB}.`,
+      };
+    }
+
+    case 'g1-story-problems': {
+      if (spec.sub === 'bond') {
+        const aStr = fmtInt(spec.a);
+        const bStr = fmtInt(spec.b);
+        if (spec.bondKind === 'put-together') {
+          const appleA = pluralize(String(spec.a), 'apple', 'apples');
+          const appleB = pluralize(String(spec.b), 'apple', 'apples');
+          return {
+            category: 'Put Together Stories',
+            grade: 1,
+            standard: '1.OA.A.1',
+            operationSummary: clampSummary(`${aStr} + ${bStr}`),
+            requiredNumbers: uniqueTokens([aStr, bStr]),
+            scenario: `A basket holds ${aStr} red ${appleA} and ${bStr} green ${appleB}. How many apples are in the basket altogether?`,
+            cluePhrases: [`${aStr} red ${appleA}`, `${bStr} green ${appleB}`, 'altogether'],
+            clueReason: `Combining two parts in a number bond finds the whole: ${aStr} + ${bStr}.`,
+          };
+        }
+        if (spec.bondKind === 'take-apart') {
+          const [wholeVal, partVal] = spec.a >= spec.b ? [spec.a, spec.b] : [spec.b, spec.a];
+          const wStr = fmtInt(wholeVal);
+          const pStr = fmtInt(partVal);
+          const birdW = pluralize(String(wholeVal), 'bird', 'birds');
+          const birdP = pluralize(String(partVal), 'bird', 'birds');
+          return {
+            category: 'Take Apart Stories',
+            grade: 1,
+            standard: '1.OA.A.1',
+            operationSummary: clampSummary(`${wStr} − ${pStr}`),
+            requiredNumbers: uniqueTokens([wStr, pStr]),
+            scenario: `${wStr} ${birdW} sit on a fence, and ${pStr} ${birdP} fly away. How many birds stay on the fence?`,
+            cluePhrases: [`${wStr} ${birdW}`, `${pStr} ${birdP} fly away`, 'stay on the fence'],
+            clueReason: `Starting with the whole (${wStr}) and taking away one part (${pStr}) leaves the other part: ${wStr} − ${pStr}.`,
+          };
+        }
+        if (spec.bondKind === 'unknown-addend') {
+          if (spec.b >= spec.a) {
+            const stickerA = pluralize(String(spec.a), 'sticker', 'stickers');
+            const stickerB = pluralize(String(spec.b), 'sticker', 'stickers');
+            return {
+              category: 'Unknown Addend Stories',
+              grade: 1,
+              standard: '1.OA.A.1 / 1.OA.B.4',
+              operationSummary: clampSummary(`${aStr} + ? = ${bStr}`),
+              requiredNumbers: uniqueTokens([aStr, bStr]),
+              scenario: `Maya has ${aStr} ${stickerA} and needs ${bStr} ${stickerB} in all to fill her chart. How many more stickers does Maya need?`,
+              cluePhrases: [`${aStr} ${stickerA}`, `${bStr} ${stickerB} in all`, 'How many more'],
+              clueReason: `You know one part (${aStr}) and the whole (${bStr}). Count on from ${aStr} or subtract ${bStr} − ${aStr}.`,
+            };
+          }
+          const stickerA = pluralize(String(spec.a), 'sticker', 'stickers');
+          const stickerB = pluralize(String(spec.b), 'sticker', 'stickers');
+          return {
+            category: 'Unknown Addend Stories',
+            grade: 1,
+            standard: '1.OA.A.1 / 1.OA.B.4',
+            operationSummary: clampSummary(`${bStr} + ? = ${aStr}`),
+            requiredNumbers: uniqueTokens([aStr, bStr]),
+            scenario: `Maya needs ${aStr} ${stickerA} in all and already has ${bStr} ${stickerB}. How many more stickers does Maya need?`,
+            cluePhrases: [`${aStr} ${stickerA} in all`, `already has ${bStr} ${stickerB}`, 'How many more'],
+            clueReason: `You know the whole (${aStr}) and one part (${bStr}). Count on from ${bStr} or subtract ${aStr} − ${bStr}.`,
+          };
+        }
+        const cVal = spec.c ?? 2;
+        const cStr = fmtInt(cVal);
+        const frogWord = pluralize(String(spec.a), 'frog', 'frogs');
+        const turtleWord = pluralize(String(spec.b), 'turtle', 'turtles');
+        const duckWord = pluralize(String(cVal), 'duck', 'ducks');
+        return {
+          category: 'Three-Addend Stories',
+          grade: 1,
+          standard: '1.OA.A.2',
+          operationSummary: clampSummary(`${aStr} + ${bStr} + ${cStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr, cStr]),
+          scenario: `At the pond, Leo counts ${aStr} ${frogWord}, ${bStr} ${turtleWord}, and ${cStr} ${duckWord}. How many animals does Leo count in all?`,
+          cluePhrases: [`${aStr} ${frogWord}`, `${bStr} ${turtleWord}`, `${cStr} ${duckWord}`, 'in all'],
+          clueReason: `Look for two numbers that make 10 first, then add the third number to find the total of all three addends.`,
+        };
+      }
+      return {
+        category: 'Equal Sign Balance',
+        grade: 1,
+        standard: '1.OA.D.7 / 1.OA.D.8',
+        operationSummary: clampSummary(`Balance ${spec.leftText} and ${spec.rightText}`),
+        requiredNumbers: uniqueTokens(extractNumberTokens(`${spec.leftText} ${spec.rightText}`)),
+        scenario: `On a balance scale, the left pan shows ${spec.leftText} and the right pan shows ${spec.rightText}. Test whether both sides have the same value.`,
+        cluePhrases: [spec.leftText, spec.rightText, 'same value'],
+        clueReason: `The equal sign (=) means both sides have the exact same value, not "put the answer next."`,
+      };
+    }
+
+    case 'g1-within-20': {
+      const aStr = fmtInt(spec.a);
+      const bStr = fmtInt(spec.b);
+      if (spec.op === 'add') {
+        const counterA = pluralize(String(spec.a), 'counter', 'counters');
+        const counterB = pluralize(String(spec.b), 'counter', 'counters');
+        return {
+          category: 'Make a 10 Within 20',
+          grade: 1,
+          standard: '1.OA.B.3 / 1.OA.C.6',
+          operationSummary: clampSummary(`${aStr} + ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `A double 10-frame has ${aStr} red ${counterA} and ${bStr} yellow ${counterB}. Use Make-a-10 to find how many counters there are in all.`,
+          cluePhrases: [`${aStr} red ${counterA}`, `${bStr} yellow ${counterB}`, 'in all'],
+          clueReason: `Fill the first 10-frame to make 10, then add the remaining counters in the second frame.`,
+        };
+      }
+      if (spec.op === 'sub') {
+        const beadA = pluralize(String(spec.a), 'bead', 'beads');
+        const beadB = pluralize(String(spec.b), 'bead', 'beads');
+        return {
+          category: 'Subtract Within 20',
+          grade: 1,
+          standard: '1.OA.B.3 / 1.OA.C.6',
+          operationSummary: clampSummary(`${aStr} − ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `A 20-bead rekenrek starts with ${aStr} ${beadA} and slides back ${bStr} ${beadB}. How many beads remain?`,
+          cluePhrases: [`${aStr} ${beadA}`, `slides back ${bStr} ${beadB}`, 'remain'],
+          clueReason: `Step back to 10 first, then subtract any leftover beads from 10.`,
+        };
+      }
+      if (spec.b >= spec.a) {
+        const beadA = pluralize(String(spec.a), 'bead', 'beads');
+        const beadB = pluralize(String(spec.b), 'bead', 'beads');
+        return {
+          category: 'Think Addition Within 20',
+          grade: 1,
+          standard: '1.OA.B.3 / 1.OA.C.6',
+          operationSummary: clampSummary(`${aStr} + ? = ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `Priya has ${aStr} blue ${beadA} and adds green beads until she reaches ${bStr} ${beadB} in all. How many green beads did Priya add?`,
+          cluePhrases: [`${aStr} blue ${beadA}`, `${bStr} ${beadB} in all`, 'green beads'],
+          clueReason: `Bridge from ${aStr} to 10 and then up to ${bStr} (or subtract ${bStr} − ${aStr}) to find the missing addend.`,
+        };
+      }
+      const beadTot = pluralize(String(spec.a), 'bead', 'beads');
+      const beadPart = pluralize(String(spec.b), 'bead', 'beads');
+      return {
+        category: 'Think Addition Within 20',
+        grade: 1,
+        standard: '1.OA.B.3 / 1.OA.C.6',
+        operationSummary: clampSummary(`${bStr} + ? = ${aStr}`),
+        requiredNumbers: uniqueTokens([aStr, bStr]),
+        scenario: `Priya has ${aStr} ${beadTot} in all. ${bStr} ${beadPart} are blue and the rest are green. How many green beads does Priya have?`,
+        cluePhrases: [`${aStr} ${beadTot} in all`, `${bStr} ${beadPart}`, 'the rest are green'],
+        clueReason: `Bridge from ${bStr} to 10 and then up to ${aStr} (or subtract ${aStr} − ${bStr}) to find the missing addend.`,
+      };
+    }
+
+    case 'g1-numbers-to-99': {
+      const aStr = fmtInt(spec.a);
+      if (spec.sub === 'tens-ones') {
+        return {
+          category: 'Tens & Ones Place Value',
+          grade: 1,
+          standard: '1.NBT.B.2',
+          operationSummary: clampSummary(`Decompose ${aStr} into tens and ones`),
+          requiredNumbers: uniqueTokens([aStr, '10']),
+          scenario: `A student builds ${aStr} using tens rods of 10 and single ones cubes. How many tens and ones make ${aStr}?`,
+          cluePhrases: [aStr, 'tens rods of 10', 'ones cubes'],
+          clueReason: `The left digit of ${aStr} tells how many groups of 10 (tens), and the right digit tells how many leftover ones.`,
+        };
+      }
+      if (spec.sub === 'chart-120') {
+        if (spec.b !== undefined) {
+          const bStr = fmtInt(spec.b);
+          return {
+            category: 'Counting to 120',
+            grade: 1,
+            standard: '1.NBT.A.1',
+            operationSummary: clampSummary(`Count from ${aStr} toward ${bStr}`),
+            requiredNumbers: uniqueTokens([aStr, bStr]),
+            scenario: `Start at ${aStr} on the 120-chart and count forward toward ${bStr}. Which numbers follow ${aStr} as you count by 1s?`,
+            cluePhrases: [`Start at ${aStr}`, `toward ${bStr}`, '120-chart'],
+            clueReason: `Each step right on the 120-chart adds 1, and each step down one row adds 10.`,
+          };
+        }
+        return {
+          category: '120-Chart Patterns',
+          grade: 1,
+          standard: '1.NBT.A.1',
+          operationSummary: clampSummary(`Find neighbors of ${aStr} on 120-chart`),
+          requiredNumbers: uniqueTokens([aStr, '1', '10']),
+          scenario: `Locate ${aStr} on the 120-chart. Which numbers sit 1 step before, 1 step after, and 10 steps below ${aStr}?`,
+          cluePhrases: [aStr, '120-chart', '10 steps below'],
+          clueReason: `Moving right or left changes the ones by 1; moving down or up one row changes the tens by 10.`,
+        };
+      }
+      const bVal = spec.b ?? spec.a;
+      const bStr = fmtInt(bVal);
+      const cubeA = pluralize(String(spec.a), 'cube', 'cubes');
+      const cubeB = pluralize(String(bVal), 'cube', 'cubes');
+      return {
+        category: 'Comparing Two-Digit Numbers',
+        grade: 1,
+        standard: '1.NBT.B.3',
+        operationSummary: clampSummary(`Compare ${aStr} and ${bStr}`),
+        requiredNumbers: uniqueTokens([aStr, bStr]),
+        scenario: `Tray A holds ${aStr} ${cubeA} and Tray B holds ${bStr} ${cubeB}. Compare ${aStr} and ${bStr} using <, =, or >.`,
+        cluePhrases: [`${aStr} ${cubeA}`, `${bStr} ${cubeB}`, 'Compare'],
+        clueReason: `Always compare the tens digits first; only compare the ones digits when both numbers have the same number of tens.`,
+      };
+    }
+
+    case 'g1-adding-within-100': {
+      const aStr = fmtInt(spec.a);
+      const bStr = fmtInt(spec.b);
+      if (spec.sub === 'add-tens') {
+        const cubeA = pluralize(String(spec.a), 'cube', 'cubes');
+        const cubeB = pluralize(String(spec.b), 'cube', 'cubes');
+        return {
+          category: 'Adding Multiples of 10',
+          grade: 1,
+          standard: '1.NBT.C.4',
+          operationSummary: clampSummary(`${aStr} + ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `A bin holds ${aStr} ${cubeA}, and a student adds ${bStr} more ${cubeB} in tens rods. How many cubes are in the bin altogether?`,
+          cluePhrases: [`${aStr} ${cubeA}`, `${bStr} more ${cubeB}`, 'altogether'],
+          clueReason: `Add the tens rods together while keeping the ones cubes unchanged.`,
+        };
+      }
+      if (spec.sub === 'sub-tens') {
+        const bookA = pluralize(String(spec.a), 'book', 'books');
+        const bookB = pluralize(String(spec.b), 'book', 'books');
+        return {
+          category: 'Subtracting Multiples of 10',
+          grade: 1,
+          standard: '1.NBT.C.6',
+          operationSummary: clampSummary(`${aStr} − ${bStr}`),
+          requiredNumbers: uniqueTokens([aStr, bStr]),
+          scenario: `A shelf starts with ${aStr} ${bookA} in bundles of 10, and ${bStr} ${bookB} are checked out. How many books remain on the shelf?`,
+          cluePhrases: [`${aStr} ${bookA}`, `${bStr} ${bookB}`, 'remain'],
+          clueReason: `Subtract tens from tens just like single digits: think of ${aStr} and ${bStr} as numbers of tens.`,
+        };
+      }
+      if (spec.sub === 'ten-more-less') {
+        const isLess = spec.b < 0;
+        const absB = Math.abs(spec.b) || 10;
+        const absBStr = fmtInt(absB);
+        if (isLess) {
+          return {
+            category: '10 Less Mentally',
+            grade: 1,
+            standard: '1.NBT.C.5',
+            operationSummary: clampSummary(`${aStr} − ${absBStr}`),
+            requiredNumbers: uniqueTokens([aStr, absBStr]),
+            scenario: `Noah starts at ${aStr} on a 120-chart and jumps up one row to find ${absBStr} less. What number is ${absBStr} less than ${aStr}?`,
+            cluePhrases: [`starts at ${aStr}`, `${absBStr} less`],
+            clueReason: `Finding 10 less decreases the tens digit by 1 while keeping the ones digit identical.`,
+          };
+        }
+        return {
+          category: '10 More Mentally',
+          grade: 1,
+          standard: '1.NBT.C.5',
+          operationSummary: clampSummary(`${aStr} + ${absBStr}`),
+          requiredNumbers: uniqueTokens([aStr, absBStr]),
+          scenario: `Maya starts at ${aStr} on a 120-chart and jumps down one row to find ${absBStr} more. What number is ${absBStr} more than ${aStr}?`,
+          cluePhrases: [`starts at ${aStr}`, `${absBStr} more`],
+          clueReason: `Finding 10 more increases the tens digit by 1 while keeping the ones digit identical.`,
+        };
+      }
+      const beadA = pluralize(String(spec.a), 'bead', 'beads');
+      const beadB = pluralize(String(spec.b), 'bead', 'beads');
+      return {
+        category: 'Making a New Ten',
+        grade: 1,
+        standard: '1.NBT.C.4',
+        operationSummary: clampSummary(`${aStr} + ${bStr}`),
+        requiredNumbers: uniqueTokens([aStr, bStr]),
+        scenario: `A tray has ${aStr} ${beadA} and receives ${bStr} more ${beadB}. Combine tens and ones — bundling 10 ones into a new ten if needed — to find the total.`,
+        cluePhrases: [`${aStr} ${beadA}`, `${bStr} more ${beadB}`, 'total'],
+        clueReason: `Add the ones and tens; whenever the ones reach 10 or more, bundle 10 ones into 1 new ten.`,
+      };
+    }
+
+    case 'g1-length-measurement': {
+      const lenAStr = fmtInt(spec.lenA);
+      const cubeA = pluralize(String(spec.lenA), 'unit cube', 'unit cubes');
+      if (spec.sub === 'order-three') {
+        const lenBVal = spec.lenB ?? spec.lenA + 2;
+        const lenCVal = spec.lenC ?? spec.lenA + 4;
+        const lenBStr = fmtInt(lenBVal);
+        const lenCStr = fmtInt(lenCVal);
+        const cubeB = pluralize(String(lenBVal), 'unit cube', 'unit cubes');
+        const cubeC = pluralize(String(lenCVal), 'unit cube', 'unit cubes');
+        return {
+          category: 'Ordering Three Lengths',
+          grade: 1,
+          standard: '1.MD.A.1',
+          operationSummary: clampSummary(`Order ${lenAStr}, ${lenBStr}, and ${lenCStr} cubes`),
+          requiredNumbers: uniqueTokens([lenAStr, lenBStr, lenCStr]),
+          scenario: `Three classroom items measure ${lenAStr} ${cubeA}, ${lenBStr} ${cubeB}, and ${lenCStr} ${cubeC} long. Order the three items from shortest to longest.`,
+          cluePhrases: [`${lenAStr} ${cubeA}`, `${lenBStr} ${cubeB}`, `${lenCStr} ${cubeC}`, 'shortest to longest'],
+          clueReason: `Align all items at the same start line and compare their lengths from fewest unit cubes to most unit cubes.`,
+        };
+      }
+      const item = (spec.itemLabel ?? 'crayon').trim() || 'crayon';
+      return {
+        category: 'Measuring with Unit Cubes',
+        grade: 1,
+        standard: '1.MD.A.2',
+        operationSummary: clampSummary(`Measure ${item} (${lenAStr} cubes)`),
+        requiredNumbers: uniqueTokens([lenAStr]),
+        scenario: `A ${item} stretches across ${lenAStr} same-size ${cubeA} laid end-to-end with zero gaps and zero overlaps. How many unit cubes long is the ${item}?`,
+        cluePhrases: [`${lenAStr} same-size ${cubeA}`, 'end-to-end', 'zero gaps'],
+        clueReason: `Count every same-size unit cube from the left end to the right end without leaving gaps or overlaps.`,
+      };
+    }
+
+    case 'g1-geometry-time': {
+      if (spec.sub === 'shapes') {
+        const shapeLower = spec.label.trim().toLowerCase() || 'triangle';
+        const aStr = fmtInt(spec.valueA);
+        const sideWord = pluralize(String(spec.valueA), 'side', 'sides');
+        if (spec.valueB !== undefined) {
+          const bStr = fmtInt(spec.valueB);
+          const cornerWord = pluralize(String(spec.valueB), 'corner', 'corners');
+          return {
+            category: 'Defining Shape Attributes',
+            grade: 1,
+            standard: '1.G.A.1 / 1.G.A.2',
+            operationSummary: clampSummary(`Inspect ${shapeLower} (${aStr} ${sideWord}, ${bStr} ${cornerWord})`),
+            requiredNumbers: uniqueTokens([aStr, bStr]),
+            scenario: `An attribute card describes a closed ${shapeLower} with ${aStr} straight ${sideWord} and ${bStr} ${cornerWord}. Check its defining attributes regardless of color or size.`,
+            cluePhrases: [shapeLower, `${aStr} straight ${sideWord}`, `${bStr} ${cornerWord}`],
+            clueReason: `Defining attributes like straight sides and corners stay the same even when color, size, or rotation changes.`,
+          };
+        }
+        return {
+          category: 'Defining Shape Attributes',
+          grade: 1,
+          standard: '1.G.A.1 / 1.G.A.2',
+          operationSummary: clampSummary(`Inspect ${shapeLower} (${aStr})`),
+          requiredNumbers: uniqueTokens([aStr]),
+          scenario: `An attribute card describes a ${shapeLower} with ${aStr} defining ${sideWord} or faces. Check its defining attributes regardless of color or size.`,
+          cluePhrases: [shapeLower, `${aStr} defining`],
+          clueReason: `Defining attributes stay unchanged when you turn a shape or change its color or size.`,
+        };
+      }
+      if (spec.sub === 'shares') {
+        const shapeWord = spec.label.trim() ? spec.label.trim().toLowerCase() : 'circle';
+        const parts = spec.valueA;
+        const shareName = parts === 2 ? 'halves' : parts === 4 ? 'fourths' : 'equal shares';
+        const partWord = pluralize(String(parts), 'equal share', 'equal shares');
+        if (spec.valueB !== undefined && spec.valueB > 0) {
+          const shadedWord = pluralize(String(spec.valueB), 'part', 'parts');
+          return {
+            category: 'Halves & Fourths',
+            grade: 1,
+            standard: '1.G.A.3',
+            operationSummary: clampSummary(`${spec.valueB} of ${parts} equal shares (${shareName})`),
+            requiredNumbers: uniqueTokens([String(parts), String(spec.valueB)]),
+            scenario: `Two friends cut a ${shapeWord} waffle into ${parts} ${partWord} (${shareName}) and shade ${spec.valueB} ${shadedWord}. Name the equal shares of the whole ${shapeWord}.`,
+            cluePhrases: [shapeWord, `${parts} ${partWord}`, shareName],
+            clueReason: `Equal shares must be the exact same size: 2 equal shares make halves and 4 equal shares make fourths (quarters).`,
+          };
+        }
+        return {
+          category: 'Halves & Fourths',
+          grade: 1,
+          standard: '1.G.A.3',
+          operationSummary: clampSummary(`Partition ${shapeWord} into ${parts} ${shareName}`),
+          requiredNumbers: uniqueTokens([String(parts)]),
+          scenario: `A student folds a ${shapeWord} paper into ${parts} ${partWord} called ${shareName}. Check that every share is the exact same size.`,
+          cluePhrases: [shapeWord, `${parts} ${partWord}`, shareName],
+          clueReason: `Cutting a ${shapeWord} into more equal shares makes smaller pieces: fourths are smaller than halves of the same whole.`,
+        };
+      }
+      const minute = Math.max(0, Math.min(59, Math.round(spec.valueB ?? 0)));
+      const timeStr = `${spec.valueA}:${String(minute).padStart(2, '0')}`;
+      const rawLabel = spec.label.trim();
+      const eventName = rawLabel && rawLabel !== timeStr ? rawLabel : 'Story Time';
+      return {
+        category: 'Hour & Half-Hour Time',
+        grade: 1,
+        standard: '1.MD.B.3',
+        operationSummary: clampSummary(`Show ${timeStr} on the clock`),
+        requiredNumbers: uniqueTokens(extractNumberTokens(timeStr)),
+        scenario: `${eventName} begins at ${timeStr}. Point the short hour hand and the long minute hand to show ${timeStr} on the analog clock.`,
+        cluePhrases: [`begins at ${timeStr}`, 'short hour hand', 'long minute hand'],
+        clueReason: `On the hour (:00), the minute hand points at 12; at half past (:30), the minute hand points at 6 and the hour hand sits halfway between hours.`,
       };
     }
 

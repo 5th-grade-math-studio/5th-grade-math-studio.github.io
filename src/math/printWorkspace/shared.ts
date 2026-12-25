@@ -1,6 +1,6 @@
 import type { ExitTicketTopic } from '../exitTicket.ts';
 
-export type SingleTopic = Exclude<ExitTicketTopic, 'mixed' | 'g2-mixed' | 'g3-mixed' | 'g4-mixed'>;
+export type SingleTopic = Exclude<ExitTicketTopic, 'mixed' | 'g1-mixed' | 'g2-mixed' | 'g3-mixed' | 'g4-mixed'>;
 
 export const SUPERSCRIPT_EXPONENTS: Record<string, number> = {
   '⁰': 0,
@@ -94,11 +94,25 @@ export function parseDimLabel(dimLabel: string): {
 }
 
 export function resolveSingleTopicFromStandard(topic: ExitTicketTopic, standard?: string): SingleTopic | null {
-  if (topic !== 'mixed' && topic !== 'g2-mixed' && topic !== 'g3-mixed' && topic !== 'g4-mixed') {
+  if (
+    topic !== 'mixed' &&
+    topic !== 'g1-mixed' &&
+    topic !== 'g2-mixed' &&
+    topic !== 'g3-mixed' &&
+    topic !== 'g4-mixed'
+  ) {
     return topic;
   }
   const std = (standard ?? '').trim().toUpperCase();
   if (!std) return null;
+
+  if (std.startsWith('1.OA.C.5') || std.startsWith('1.MD.C')) return 'g1-unit-1';
+  if (std.startsWith('1.OA.A') || std.startsWith('1.OA.B.4') || std.startsWith('1.OA.D')) return 'g1-unit-2';
+  if (std.startsWith('1.OA.B.3') || std.startsWith('1.OA.C.6')) return 'g1-unit-3';
+  if (std.startsWith('1.NBT.A') || std.startsWith('1.NBT.B')) return 'g1-unit-4';
+  if (std.startsWith('1.NBT.C')) return 'g1-unit-5';
+  if (std.startsWith('1.MD.A')) return 'g1-unit-6';
+  if (std.startsWith('1.G.A') || std.startsWith('1.MD.B')) return 'g1-unit-7';
 
   if (std.startsWith('2.OA.A') || std.startsWith('2.OA.B') || std.startsWith('2.MD.D.10')) return 'g2-unit-1';
   if (std.startsWith('2.NBT.B.5')) return 'g2-unit-2';
@@ -137,6 +151,9 @@ export function resolveSingleTopicFromStandard(topic: ExitTicketTopic, standard?
 
 export function getCandidateTopics(topic: ExitTicketTopic, standard?: string): SingleTopic[] {
   const std = (standard ?? '').trim().toUpperCase();
+  if (topic === 'g1-mixed') {
+    if (std.startsWith('1.OA.C.6')) return ['g1-unit-1', 'g1-unit-3'];
+  }
   if (topic === 'g2-mixed') {
     if (std.startsWith('2.OA.A')) return ['g2-unit-1', 'g2-unit-2'];
     if (std.startsWith('2.NBT.B.5')) return ['g2-unit-2', 'g2-unit-4'];
@@ -145,6 +162,9 @@ export function getCandidateTopics(topic: ExitTicketTopic, standard?: string): S
   const direct = resolveSingleTopicFromStandard(topic, standard);
   if (direct) return [direct];
 
+  if (topic === 'g1-mixed') {
+    return ['g1-unit-1', 'g1-unit-2', 'g1-unit-3', 'g1-unit-4', 'g1-unit-5', 'g1-unit-6', 'g1-unit-7'];
+  }
   if (topic === 'g2-mixed') {
     return ['g2-unit-1', 'g2-unit-2', 'g2-unit-3', 'g2-unit-4', 'g2-unit-5', 'g2-unit-6', 'g2-unit-7'];
   }

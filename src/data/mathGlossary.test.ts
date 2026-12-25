@@ -7,7 +7,7 @@ import {
 } from './mathGlossary.ts';
 
 describe('mathGlossary data and filtering', () => {
-  it('covers all 28 units across Grades 2–5 with at least 3 entries per unit and valid studioPaths', () => {
+  it('covers all 35 units across Grades 1–5 with at least 3 entries per unit and valid studioPaths', () => {
     const validStudiosByGradeUnit = new Map<string, Set<string>>();
     for (const grade of GRADE_LIST) {
       for (const unit of grade.units) {
@@ -18,7 +18,7 @@ describe('mathGlossary data and filtering', () => {
       }
     }
 
-    expect(validStudiosByGradeUnit.size).toBe(28);
+    expect(validStudiosByGradeUnit.size).toBe(35);
 
     const seenIds = new Set<string>();
     const countPerUnit = new Map<string, number>();

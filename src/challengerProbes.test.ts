@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { ClassroomProvider } from './context/ClassroomContext.tsx';
 import { renderHighlightedSegments } from './components/StoryContextCard.tsx';
 import {
   addFractions,
@@ -9,6 +12,10 @@ import {
   simplifyFraction,
   toMixedNumber,
 } from './math/fractions.ts';
+import { solveMissingBalanceNumber } from './math/g1StoryProblems.ts';
+import { AddingWithin100Studio } from './units/g1-adding-within-100/AddingWithin100Studio.tsx';
+import { GeometryTimeStudio } from './units/g1-geometry-time/GeometryTimeStudio.tsx';
+import { Within20Studio } from './units/g1-within-20/Within20Studio.tsx';
 import { buildWordProblem, type WordProblemSpec } from './math/wordProblems.ts';
 import {
   buildG4MultiplyAlgoSteps,
@@ -451,11 +458,11 @@ describe('Gate 2 Empirical Challenger Probes', () => {
   });
 
   describe('Probe 9: R2 Glossary studio coverage & R3 Cloud Run WIF workflow audit', () => {
-    it('covers all 34 studios across all 28 units in MATH_GLOSSARY_ENTRIES with accent-insensitive search', () => {
+    it('covers all 41 studios across all 35 units in MATH_GLOSSARY_ENTRIES with accent-insensitive search', () => {
       const allStudioPaths = new Set(
         GRADE_LIST.flatMap((g) => g.units.flatMap((u) => u.studios.map((s) => s.path)))
       );
-      expect(allStudioPaths.size).toBe(34);
+      expect(allStudioPaths.size).toBe(41);
 
       const coveredStudios = new Set(
         MATH_GLOSSARY_ENTRIES.flatMap((entry) => entry.unitRefs.map((ref) => ref.studioPath))
@@ -477,6 +484,59 @@ describe('Gate 2 Empirical Challenger Probes', () => {
         expect(target, `Unpinned action ${target}`).toMatch(/@[0-9a-f]{40}$/);
       }
       expect(deployCloudRunWorkflow).toContain('https://api.elementarymath.org');
+    });
+  });
+
+  describe('Probe 10: Grade 1 Gate 2 regression checks', () => {
+    function renderG1Studio<T extends { params: Record<string, string>; updateParams: (p: Record<string, string | undefined>) => void }>(
+      Component: (props: T) => ReturnType<typeof AddingWithin100Studio>,
+      params: Record<string, string>
+    ): string {
+      return renderToStaticMarkup(
+        createElement(
+          ClassroomProvider,
+          null,
+          createElement(Component as never, { params, updateParams: vi.fn() } as never)
+        )
+      );
+    }
+
+    it('rejects out-of-range and non-integer known-side operands in solveMissingBalanceNumber', () => {
+      expect(() =>
+        solveMissingBalanceNumber(25, '-', 15, 5, '+', 0, 'right', 'B', { singleRight: true })
+      ).toThrow();
+      expect(() =>
+        solveMissingBalanceNumber(2.5, '+', 1.5, 2, '+', 0, 'right', 'B', { singleRight: true })
+      ).toThrow();
+      expect(() =>
+        solveMissingBalanceNumber(12, '+', 25, 5, '+', 0, 'right', 'B', { singleRight: true })
+      ).toThrow();
+    });
+
+    it('hides summed Total in AddingWithin100Studio Sprint (tab=add-tens) before solving', () => {
+      const html = renderG1Studio(AddingWithin100Studio, { mode: 'sprint', tab: 'add-tens' });
+      expect(html).toContain('Total: ?');
+      expect(html).not.toMatch(/Total:\s*\d+/);
+    });
+
+    it('renders empty second-addend slots (0 rose counters) in Within20Studio Guided Step 1 (tab=make-ten)', () => {
+      const html = renderG1Studio(Within20Studio, { mode: 'guided', tab: 'make-ten' });
+      expect(html).toContain('Total: ?');
+      expect(html).toContain('stroke-dasharray="4 3"');
+      // Rose counters in TenFrameSvg use fill="#fb7185"; Guided Step 1 shows only the first addend (0 rose counters)
+      expect(html).not.toContain('fill="#fb7185"');
+    });
+
+    it('does not leak Halves / Fourths inside ShapePartitionSvg in GeometryTimeStudio Guided (tab=shapes-shares)', () => {
+      const html = renderG1Studio(GeometryTimeStudio, { mode: 'guided', tab: 'shapes-shares' });
+      const shapeBlockMatch = html.match(
+        /<div[^>]*aria-label="(?:circle|rectangle|square) partitioned into[^"]*"[\s\S]*?<\/svg><\/div>/
+      );
+      expect(shapeBlockMatch).not.toBeNull();
+      const shapeHtml = shapeBlockMatch![0];
+      expect(shapeHtml).toContain('equal shares');
+      expect(shapeHtml).toContain('Shaded: ?');
+      expect(shapeHtml).not.toMatch(/halves|fourths/i);
     });
   });
 });

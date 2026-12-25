@@ -506,9 +506,9 @@ export function ShapePartitionSvg({
 
   const computedAria =
     ariaLabel ??
-    `${shape} partitioned into ${safeParts} equal ${partName.toLowerCase()}${
-      hideFraction ? '' : `, ${safeShaded} of ${safeParts} shaded`
-    }`;
+    (hideFraction
+      ? `${shape} partitioned into ${safeParts} equal ${safeParts === 1 ? 'share' : 'shares'}`
+      : `${shape} partitioned into ${safeParts} equal ${partName.toLowerCase()}, ${safeShaded} of ${safeParts} shaded`);
 
   const rectBounds =
     shape === 'square'
@@ -523,7 +523,9 @@ export function ShapePartitionSvg({
     >
       <div className="flex w-full flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-wide text-slate-800">
-          {shape} · {partName}
+          {hideFraction
+            ? `${shape} · ${safeParts} equal ${safeParts === 1 ? 'share' : 'shares'}`
+            : `${shape} · ${partName}`}
         </span>
         {hideFraction ? (
           <span

@@ -137,9 +137,9 @@ describe('visual parity and cross-mode regression guards', () => {
     expect(block).toContain('--role-slate-border:');
   });
 
-  it('confirms all units and studios across Grades 2–5 are active, routed in App.tsx, and have zero comingSoon copy', () => {
+  it('confirms all units and studios across Grades 1–5 are active, routed in App.tsx, and have zero comingSoon copy', () => {
     expect(curriculum).not.toMatch(/comingSoon/i);
-    expect(GRADE_LIST.map((g) => g.grade)).toEqual([2, 3, 4, 5]);
+    expect(GRADE_LIST.map((g) => g.grade)).toEqual([1, 2, 3, 4, 5]);
 
     const unitCounts = GRADE_LIST.map((g) => g.units.length);
     const studioCounts = GRADE_LIST.map((g) => g.units.reduce((sum, u) => sum + u.studios.length, 0));

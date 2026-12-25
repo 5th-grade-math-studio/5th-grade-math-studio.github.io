@@ -18,7 +18,7 @@ import {
   type WarmUpUnitNumber,
 } from './warmUp.ts';
 
-const GRADES: readonly WarmUpGrade[] = [2, 3, 4, 5];
+const GRADES: readonly WarmUpGrade[] = [1, 2, 3, 4, 5];
 const UNITS: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
 const ROUTINES: readonly WarmUpRoutine[] = ['mental-math', 'find-error', 'notice-wonder', 'wodb'];
 const TEST_SEEDS = [101_203, 246_810, 314_159, 424_242, 555_123, 678_901, 777_333, 888_444, 912_345, 999_001] as const;
@@ -252,7 +252,7 @@ describe('warmUpGenerator offline batch engine', () => {
     }
   });
 
-  it('fuzzes all 112 (grade × unit × routine) combinations across 10 seeds for determinism, distinctness, visual bounds, anti-spoiler, and standards alignment', () => {
+  it('fuzzes all 140 (grade × unit × routine) combinations across 10 seeds for determinism, distinctness, visual bounds, anti-spoiler, and standards alignment', () => {
     let comboCount = 0;
     let promptCount = 0;
 
@@ -369,8 +369,8 @@ describe('warmUpGenerator offline batch engine', () => {
       }
     }
 
-    expect(comboCount).toBe(112);
-    expect(promptCount).toBe(112 * TEST_SEEDS.length * WARM_UP_BATCH_SIZE);
+    expect(comboCount).toBe(140);
+    expect(promptCount).toBe(140 * TEST_SEEDS.length * WARM_UP_BATCH_SIZE);
   });
 
   it('supports count clamping and excludeStimuli / excludeHeadlines deduplication', () => {
@@ -397,7 +397,7 @@ describe('warmUpGenerator offline batch engine', () => {
     }
   });
 
-  it('picks non-overlapping next seeds via pickNextWarmUpSeed across all 112 combinations', () => {
+  it('picks non-overlapping next seeds via pickNextWarmUpSeed across all 140 combinations', () => {
     for (const grade of GRADES) {
       for (const unitNumber of UNITS) {
         for (const routine of ROUTINES) {
@@ -453,6 +453,67 @@ describe('warmUpGenerator offline batch engine', () => {
       seed = nextSeed;
       prevBatch = nextBatch;
     }
+  });
+
+  it('enforces Grade 1 Unit 1 and Unit 4 WODB uniqueness invariants across 30 seeds', () => {
+    const evalSimpleExpr = (expr: string): number => {
+      const addMatch = /^\s*(\d+)\s*\+\s*(\d+)\s*$/.exec(expr);
+      if (addMatch) return Number(addMatch[1]) + Number(addMatch[2]);
+      const subMatch = /^\s*(\d+)\s*[−-]\s*(\d+)\s*$/.exec(expr);
+      if (subMatch) return Number(subMatch[1]) - Number(subMatch[2]);
+      const numMatch = /^\s*(\d+)\s*$/.exec(expr);
+      if (numMatch) return Number(numMatch[1]);
+      throw new Error(`Unexpected WODB expression: "${expr}"`);
+    };
+
+    let u1T0Count = 0;
+    let u1T1Count = 0;
+    let u4T0Count = 0;
+
+    for (let i = 0; i < 30; i += 1) {
+      const seed = 100_001 + i * 7919;
+
+      const u1Batch = generateWarmUpBatch(1, 1, 'wodb', seed);
+      for (const prompt of u1Batch) {
+        const items = prompt.wodbItems!;
+        expect(items).toHaveLength(4);
+        if (items[0].whyUnique.includes('Only number smaller than 5')) {
+          u1T0Count += 1;
+          for (const other of items.slice(1)) {
+            const val = Number.parseInt(other.display, 10);
+            expect(val, `U1 T0 seed=${seed} ${other.label}=${other.display}`).toBeGreaterThanOrEqual(5);
+          }
+        }
+        if (items[1].whyUnique.includes('Only odd total')) {
+          u1T1Count += 1;
+          expect(evalSimpleExpr(items[1].display) % 2).toBe(1);
+          for (const other of [items[0], items[2], items[3]]) {
+            const val = evalSimpleExpr(other.display);
+            expect(val % 2, `U1 T1 seed=${seed} ${other.label}=${other.display} (${val})`).toBe(0);
+          }
+        }
+      }
+
+      const u4Batch = generateWarmUpBatch(1, 4, 'wodb', seed);
+      for (const prompt of u4Batch) {
+        const items = prompt.wodbItems!;
+        expect(items).toHaveLength(4);
+        if (items[0].whyUnique.includes('Only teen number')) {
+          u4T0Count += 1;
+          for (const other of items.slice(1)) {
+            const val = Number.parseInt(other.display, 10);
+            expect(
+              val < 11 || val > 19,
+              `U4 T0 seed=${seed} ${other.label}=${other.display} should not be in 11..19`
+            ).toBe(true);
+          }
+        }
+      }
+    }
+
+    expect(u1T0Count).toBeGreaterThanOrEqual(15);
+    expect(u1T1Count).toBeGreaterThanOrEqual(15);
+    expect(u4T0Count).toBeGreaterThanOrEqual(15);
   });
 
   it('uses zero network calls, zero client storage, zero inline styles, and zero AI copy in generator source', () => {

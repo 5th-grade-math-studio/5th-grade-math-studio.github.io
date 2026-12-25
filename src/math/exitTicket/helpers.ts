@@ -1,6 +1,14 @@
 import type { ExitTicketGrade, ExitTicketTopic, ExitTicketTopicMeta } from './types.ts';
 
 export const EXIT_TICKET_TOPICS: ExitTicketTopicMeta[] = [
+  { id: 'g1-mixed', grade: 1, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 1st-Grade CCSS' },
+  { id: 'g1-unit-1', grade: 1, label: 'Unit 1 · Add, Subtract & Organize Data', shortLabel: 'Unit 1', standards: '1.OA.C.5–6, 1.MD.C.4' },
+  { id: 'g1-unit-2', grade: 1, label: 'Unit 2 · Addition & Subtraction Stories', shortLabel: 'Unit 2', standards: '1.OA.A.1–2, 1.OA.B.4, 1.OA.D.7–8' },
+  { id: 'g1-unit-3', grade: 1, label: 'Unit 3 · Add & Subtract Within 20', shortLabel: 'Unit 3', standards: '1.OA.B.3, 1.OA.C.6' },
+  { id: 'g1-unit-4', grade: 1, label: 'Unit 4 · Numbers to 99 & Place Value', shortLabel: 'Unit 4', standards: '1.NBT.A.1, 1.NBT.B.2–3' },
+  { id: 'g1-unit-5', grade: 1, label: 'Unit 5 · Adding Within 100', shortLabel: 'Unit 5', standards: '1.NBT.C.4–6' },
+  { id: 'g1-unit-6', grade: 1, label: 'Unit 6 · Length Measurement', shortLabel: 'Unit 6', standards: '1.MD.A.1–2' },
+  { id: 'g1-unit-7', grade: 1, label: 'Unit 7 · Shapes & Telling Time', shortLabel: 'Unit 7', standards: '1.G.A.1–3, 1.MD.B.3' },
   { id: 'g2-mixed', grade: 2, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 2nd-Grade CCSS' },
   { id: 'g2-unit-1', grade: 2, label: 'Unit 1 · Add, Subtract & Picture/Bar Graphs', shortLabel: 'Unit 1', standards: '2.OA.A–B, 2.MD.D.10' },
   { id: 'g2-unit-2', grade: 2, label: 'Unit 2 · Add & Subtract Within 100', shortLabel: 'Unit 2', standards: '2.NBT.B.5, 2.OA.A.1' },
@@ -40,6 +48,7 @@ export function getExitTicketTopicsForGrade(grade: ExitTicketGrade): ExitTicketT
 }
 
 export function getDefaultTopicForGrade(grade: ExitTicketGrade): ExitTicketTopic {
+  if (grade === 1) return 'g1-mixed';
   if (grade === 2) return 'g2-mixed';
   if (grade === 3) return 'g3-mixed';
   if (grade === 4) return 'g4-mixed';
@@ -47,10 +56,12 @@ export function getDefaultTopicForGrade(grade: ExitTicketGrade): ExitTicketTopic
 }
 
 export function parseExitTicketGrade(raw?: string, fallbackTopic?: string): ExitTicketGrade {
+  if (raw === '1') return 1;
   if (raw === '2') return 2;
   if (raw === '3') return 3;
   if (raw === '4') return 4;
   if (raw === '5') return 5;
+  if (fallbackTopic?.startsWith('g1-')) return 1;
   if (fallbackTopic?.startsWith('g2-')) return 2;
   if (fallbackTopic?.startsWith('g3-')) return 3;
   if (fallbackTopic?.startsWith('g4-')) return 4;

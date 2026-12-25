@@ -20,6 +20,13 @@ export interface UnitMeta {
 }
 
 export const UNIT_META_BY_KEY: Record<`${WarmUpGrade}-${WarmUpUnitNumber}`, UnitMeta> = {
+  '1-1': { standard: '1.OA.C.5, 1.OA.C.6, 1.MD.C.4', unitTitle: 'Add, Subtract & Organize Data' },
+  '1-2': { standard: '1.OA.A.1–2, 1.OA.B.4, 1.OA.D.7–8', unitTitle: 'Addition & Subtraction Stories' },
+  '1-3': { standard: '1.OA.B.3, 1.OA.C.6', unitTitle: 'Add & Subtract Within 20' },
+  '1-4': { standard: '1.NBT.A.1, 1.NBT.B.2–3', unitTitle: 'Numbers to 99 & Place Value' },
+  '1-5': { standard: '1.NBT.C.4–6', unitTitle: 'Adding Within 100' },
+  '1-6': { standard: '1.MD.A.1–2', unitTitle: 'Length Measurement' },
+  '1-7': { standard: '1.G.A.1–3, 1.MD.B.3', unitTitle: 'Shapes & Telling Time' },
   '2-1': { standard: '2.OA.A.1, 2.OA.B.2, 2.MD.D.10', unitTitle: 'Add, Subtract & Data' },
   '2-2': { standard: '2.NBT.B.5, 2.OA.A.1', unitTitle: 'Add & Subtract Within 100' },
   '2-3': { standard: '2.MD.A.1–4, 2.MD.B.5, 2.MD.D.9', unitTitle: 'Measuring Length' },

@@ -13,6 +13,13 @@ import { buildDecimalsPlaceValueWorksheet } from '../../units/decimals-place-val
 import { buildFractionsDivisionWorksheet } from '../../units/fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from '../../units/fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from '../../units/fractions-unlike/worksheet.ts';
+import { buildG1AddSubDataWorksheet } from '../../units/g1-add-sub-data/worksheet.ts';
+import { buildG1StoryProblemsWorksheet } from '../../units/g1-story-problems/worksheet.ts';
+import { buildG1Within20Worksheet } from '../../units/g1-within-20/worksheet.ts';
+import { buildG1NumbersTo99Worksheet } from '../../units/g1-numbers-to-99/worksheet.ts';
+import { buildG1AddingWithin100Worksheet } from '../../units/g1-adding-within-100/worksheet.ts';
+import { buildG1LengthMeasurementWorksheet } from '../../units/g1-length-measurement/worksheet.ts';
+import { buildG1GeometryTimeWorksheet } from '../../units/g1-geometry-time/worksheet.ts';
 import { buildG2AddSubDataWorksheet } from '../../units/g2-add-sub-data/worksheet.ts';
 import { buildG2AddSub100Worksheet } from '../../units/g2-add-sub-100/worksheet.ts';
 import { buildG2MeasuringLengthWorksheet } from '../../units/g2-measuring-length/worksheet.ts';
@@ -62,6 +69,13 @@ const studioSources = import.meta.glob<string>('../../units/**/*Studio.tsx', {
 });
 
 const WORKSHEET_BUILDERS: Record<string, { grade: GradeId; build: () => WorksheetSpec }> = {
+  '/g1/unit-1/add-sub-data': { grade: 1, build: buildG1AddSubDataWorksheet },
+  '/g1/unit-2/story-problems': { grade: 1, build: buildG1StoryProblemsWorksheet },
+  '/g1/unit-3/within-20': { grade: 1, build: buildG1Within20Worksheet },
+  '/g1/unit-4/numbers-to-99': { grade: 1, build: buildG1NumbersTo99Worksheet },
+  '/g1/unit-5/adding-within-100': { grade: 1, build: buildG1AddingWithin100Worksheet },
+  '/g1/unit-6/length-measurement': { grade: 1, build: buildG1LengthMeasurementWorksheet },
+  '/g1/unit-7/geometry-time': { grade: 1, build: buildG1GeometryTimeWorksheet },
   '/g2/unit-1/add-sub-data': { grade: 2, build: buildG2AddSubDataWorksheet },
   '/g2/unit-2/add-sub-100': { grade: 2, build: buildG2AddSub100Worksheet },
   '/g2/unit-3/measuring-length': { grade: 2, build: buildG2MeasuringLengthWorksheet },
@@ -109,7 +123,7 @@ const ALL_STUDIOS = GRADE_LIST.flatMap((g) =>
   )
 );
 
-describe('PrintWorksheetButton PDF payload mapping across all 34 studios', () => {
+describe('PrintWorksheetButton PDF payload mapping across all 41 studios', () => {
   it.each(ALL_STUDIOS)(
     '$path maps to a bounded, valid PdfWorksheetRequest with exact grade and punctuation-free standard',
     ({ grade, path, builder }) => {
@@ -752,9 +766,9 @@ describe('PrintWorksheetButton, ModeSwitcher, and PDF download orchestration', (
     });
   });
 
-  it('wires triggerDownloadPdf, pdfLoading, and pdfNotice to ModeSwitcher across all 34 studios', () => {
+  it('wires triggerDownloadPdf, pdfLoading, and pdfNotice to ModeSwitcher across all 41 studios', () => {
     const entries = Object.entries(studioSources);
-    expect(entries).toHaveLength(34);
+    expect(entries).toHaveLength(41);
 
     for (const [file, src] of entries) {
       expect(src, `${file} must destructure triggerDownloadPdf`).toContain('triggerDownloadPdf');

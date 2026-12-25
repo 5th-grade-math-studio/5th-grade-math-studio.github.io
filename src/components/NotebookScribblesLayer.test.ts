@@ -145,11 +145,11 @@ function extractPathPoints(d: string): Array<{ x: number; y: number }> {
 }
 
 describe('notebookScribblesData', () => {
-  it('defines 48 unique doodles (12 per grade 2, 3, 4, 5) with 9 sketches and 3 handwriting notes per grade', () => {
-    expect(NOTEBOOK_SCRIBBLES).toHaveLength(48);
+  it('defines 60 unique doodles (12 per grade 1, 2, 3, 4, 5) with 9 sketches and 3 handwriting notes per grade', () => {
+    expect(NOTEBOOK_SCRIBBLES).toHaveLength(60);
     const ids = NOTEBOOK_SCRIBBLES.map((s) => s.id);
-    expect(new Set(ids).size).toBe(48);
-    expect(getScribblePool(undefined)).toHaveLength(48);
+    expect(new Set(ids).size).toBe(60);
+    expect(getScribblePool(undefined)).toHaveLength(60);
 
     for (const origId of ORIGINAL_18_IDS) {
       const found = NOTEBOOK_SCRIBBLES.find((s) => s.id === origId);
@@ -157,7 +157,7 @@ describe('notebookScribblesData', () => {
       expect(found?.kind).toBe('sketch');
     }
 
-    const grades: GradeId[] = [2, 3, 4, 5];
+    const grades: GradeId[] = [1, 2, 3, 4, 5];
     for (const grade of grades) {
       const pool = getScribblePool(grade);
       expect(pool).toHaveLength(12);
@@ -165,7 +165,7 @@ describe('notebookScribblesData', () => {
       expect(pool.filter((s) => s.kind === 'handwriting')).toHaveLength(3);
     }
 
-    for (const futureGrade of [0, 1] as const) {
+    for (const futureGrade of [0] as const) {
       expect(getScribblePool(futureGrade)).toBe(NOTEBOOK_SCRIBBLES);
       const picked = pickNextScribble(futureGrade, new Set(), () => 0);
       expect(NOTEBOOK_SCRIBBLES).toContain(picked);
@@ -211,7 +211,7 @@ describe('notebookScribblesData', () => {
   });
 
   it('pickNextScribble respects grade scope, excludes active/previous IDs, and falls back cleanly', () => {
-    const grades: GradeId[] = [2, 3, 4, 5];
+    const grades: GradeId[] = [1, 2, 3, 4, 5];
     for (const grade of grades) {
       const pool = getScribblePool(grade);
       const excluded = new Set<string>([pool[0].id, pool[1].id, pool[pool.length - 1].id]);
@@ -227,14 +227,14 @@ describe('notebookScribblesData', () => {
     }
 
     const allPool = getScribblePool(undefined);
-    const excludeHalf = new Set<string>(allPool.slice(0, 24).map((s) => s.id));
+    const excludeHalf = new Set<string>(allPool.slice(0, 30).map((s) => s.id));
     for (const rngVal of [0, 0.5, 0.999999]) {
       const picked = pickNextScribble(undefined, excludeHalf, () => rngVal);
       expect(excludeHalf.has(picked.id)).toBe(false);
     }
 
-    const all48Excluded = new Set<string>(allPool.map((s) => s.id));
-    const fallbackAll = pickNextScribble(undefined, all48Excluded, () => 0.999999);
+    const all60Excluded = new Set<string>(allPool.map((s) => s.id));
+    const fallbackAll = pickNextScribble(undefined, all60Excluded, () => 0.999999);
     expect(allPool.map((s) => s.id)).toContain(fallbackAll.id);
   });
 
@@ -262,7 +262,7 @@ describe('notebookScribblesData', () => {
 });
 
 describe('NotebookScribblesLayer SSR markup & responsive contracts', () => {
-  it.each<GradeId | undefined>([2, 3, 4, 5, undefined])(
+  it.each<GradeId | undefined>([1, 2, 3, 4, 5, undefined])(
     'renders compact strip, side-margin layer, and Doodles toggle without inline styles (grade=%s)',
     (grade) => {
       const html = renderToStaticMarkup(

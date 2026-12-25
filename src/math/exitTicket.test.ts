@@ -14,8 +14,18 @@ import {
 const TEST_SEEDS = [202605, 111111, 345678, 777999, 901234] as const;
 
 describe('exitTicket engine', () => {
-  it('exposes all 32 topics (8 per grade across Grades 2, 3, 4, and 5)', () => {
-    expect(EXIT_TICKET_TOPICS).toHaveLength(32);
+  it('exposes all 40 topics (8 per grade across Grades 1, 2, 3, 4, and 5)', () => {
+    expect(EXIT_TICKET_TOPICS).toHaveLength(40);
+    expect(getExitTicketTopicsForGrade(1).map((t) => t.id)).toEqual([
+      'g1-mixed',
+      'g1-unit-1',
+      'g1-unit-2',
+      'g1-unit-3',
+      'g1-unit-4',
+      'g1-unit-5',
+      'g1-unit-6',
+      'g1-unit-7',
+    ]);
     expect(getExitTicketTopicsForGrade(2).map((t) => t.id)).toEqual([
       'g2-mixed',
       'g2-unit-1',
@@ -58,7 +68,7 @@ describe('exitTicket engine', () => {
     ]);
   });
 
-  it('generates identical questions deterministically for the same topic, count, and seed across all 32 topics', () => {
+  it('generates identical questions deterministically for the same topic, count, and seed across all 40 topics', () => {
     for (const meta of EXIT_TICKET_TOPICS) {
       const a = generateExitTicket(meta.id, 5, 123456);
       const b = generateExitTicket(meta.id, 5, 123456);
@@ -71,7 +81,7 @@ describe('exitTicket engine', () => {
     }
   });
 
-  it('spirals across all 7 units in g2-mixed, g3-mixed, g4-mixed, and mixed', () => {
+  it('spirals across all 7 units in g1-mixed, g2-mixed, g3-mixed, g4-mixed, and mixed', () => {
     const checkSpiral = (mixedTopic: ExitTicketTopic, expectedPrefix: string) => {
       const seenUnits = new Set<string>();
       for (const seed of TEST_SEEDS) {
@@ -87,13 +97,14 @@ describe('exitTicket engine', () => {
       }
     };
 
+    checkSpiral('g1-mixed', 'g1u');
     checkSpiral('g2-mixed', 'g2u');
     checkSpiral('g3-mixed', 'g3u');
     checkSpiral('g4-mixed', 'g4u');
     checkSpiral('mixed', 'u');
   });
 
-  it('produces valid gradable questions across all 32 topics and multiple seeds', () => {
+  it('produces valid gradable questions across all 40 topics and multiple seeds', () => {
     for (const meta of EXIT_TICKET_TOPICS) {
       for (const seed of TEST_SEEDS) {
         const qs = generateExitTicket(meta.id, 5, seed);
@@ -110,15 +121,19 @@ describe('exitTicket engine', () => {
   });
 
   it('preserves Grade 5 URLs, Milestone A URLs, and grade-switch defaults', () => {
+    expect(getDefaultTopicForGrade(1)).toBe('g1-mixed');
     expect(getDefaultTopicForGrade(2)).toBe('g2-mixed');
     expect(getDefaultTopicForGrade(3)).toBe('g3-mixed');
     expect(getDefaultTopicForGrade(4)).toBe('g4-mixed');
     expect(getDefaultTopicForGrade(5)).toBe('mixed');
 
+    expect(parseExitTicketGrade('1')).toBe(1);
     expect(parseExitTicketGrade('2')).toBe(2);
     expect(parseExitTicketGrade('3')).toBe(3);
     expect(parseExitTicketGrade('4')).toBe(4);
     expect(parseExitTicketGrade('5')).toBe(5);
+    expect(parseExitTicketGrade(undefined, 'g1-unit-1')).toBe(1);
+    expect(parseExitTicketGrade(undefined, 'g1-mixed')).toBe(1);
     expect(parseExitTicketGrade(undefined, 'g2-unit-1')).toBe(2);
     expect(parseExitTicketGrade(undefined, 'g2-mixed')).toBe(2);
     expect(parseExitTicketGrade(undefined, 'g3-unit-1')).toBe(3);
@@ -130,6 +145,8 @@ describe('exitTicket engine', () => {
 
     expect(parseExitTicketTopic('unit-4')).toBe('unit-4');
     expect(parseExitTicketTopic('mixed')).toBe('mixed');
+    expect(parseExitTicketTopic('g1-unit-1', 1)).toBe('g1-unit-1');
+    expect(parseExitTicketTopic('g1-unit-7', 1)).toBe('g1-unit-7');
     expect(parseExitTicketTopic('g2-unit-1', 2)).toBe('g2-unit-1');
     expect(parseExitTicketTopic('g2-unit-7', 2)).toBe('g2-unit-7');
     expect(parseExitTicketTopic('g3-unit-1', 3)).toBe('g3-unit-1');
@@ -138,6 +155,7 @@ describe('exitTicket engine', () => {
     expect(parseExitTicketTopic('g4-unit-7', 4)).toBe('g4-unit-7');
 
     // Cross-grade mismatch falls back to that grade's default Mixed topic
+    expect(parseExitTicketTopic('unit-4', 1)).toBe('g1-mixed');
     expect(parseExitTicketTopic('unit-4', 2)).toBe('g2-mixed');
     expect(parseExitTicketTopic('unit-4', 3)).toBe('g3-mixed');
     expect(parseExitTicketTopic('unit-4', 4)).toBe('g4-mixed');
@@ -243,9 +261,10 @@ describe('exitTicket engine', () => {
     expect(checkedDecimal).toBe(true);
   });
 
-  it('never leaks expectedDisplay in hints or wrong-answer feedback across all 32 topics', () => {
+  it('never leaks expectedDisplay in hints or wrong-answer feedback across all 40 topics', () => {
     const isSingleDigit = (val: string) => /^\d$/.test(val);
-    const isG234 = (id: ExitTicketTopic) => id.startsWith('g2-') || id.startsWith('g3-') || id.startsWith('g4-');
+    const isG1234 = (id: ExitTicketTopic) =>
+      id.startsWith('g1-') || id.startsWith('g2-') || id.startsWith('g3-') || id.startsWith('g4-');
 
     for (const meta of EXIT_TICKET_TOPICS) {
       for (const seed of TEST_SEEDS) {
@@ -268,7 +287,7 @@ describe('exitTicket engine', () => {
                 );
               }
             }
-          } else if (isG234(meta.id)) {
+          } else if (isG1234(meta.id)) {
             if (!isSingleDigit(expected)) {
               expect(q.hint, `${meta.id} hint leaked ${expected}`).not.toContain(expected);
             }
@@ -356,7 +375,14 @@ describe('exitTicket engine', () => {
     ];
 
     for (const meta of EXIT_TICKET_TOPICS) {
-      if (!meta.id.startsWith('g2-') && !meta.id.startsWith('g3-') && !meta.id.startsWith('g4-')) continue;
+      if (
+        !meta.id.startsWith('g1-') &&
+        !meta.id.startsWith('g2-') &&
+        !meta.id.startsWith('g3-') &&
+        !meta.id.startsWith('g4-')
+      ) {
+        continue;
+      }
       for (const seed of TEST_SEEDS) {
         const qs = generateExitTicket(meta.id, 5, seed);
         for (const q of qs) {
@@ -416,7 +442,7 @@ describe('exitTicket engine', () => {
     expect(checkedOneInchCount).toBe(true);
   });
 
-  it('supports count = 6 deterministically across all 32 topics while keeping parseExitTicketCount at 3 | 4 | 5', () => {
+  it('supports count = 6 deterministically across all 40 topics while keeping parseExitTicketCount at 3 | 4 | 5', () => {
     for (const meta of EXIT_TICKET_TOPICS) {
       const a = generateExitTicket(meta.id, 6, 202605);
       const b = generateExitTicket(meta.id, 6, 202605);
@@ -428,7 +454,7 @@ describe('exitTicket engine', () => {
       }
     }
 
-    for (const mixedTopic of ['g2-mixed', 'g3-mixed', 'g4-mixed', 'mixed'] as const) {
+    for (const mixedTopic of ['g1-mixed', 'g2-mixed', 'g3-mixed', 'g4-mixed', 'mixed'] as const) {
       const qs = generateExitTicket(mixedTopic, 6, 202605);
       const unitIds = new Set(qs.map((q) => q.id.split('-')[0]));
       expect(unitIds.size).toBe(6);
@@ -450,7 +476,7 @@ describe('exitTicket engine', () => {
     expect(parseExitTicketSeed('-5')).toBe(202605);
   });
 
-  it('never emits duplicate prompts in 5-question unit-7 tickets across 1,000 seeds and passes checkAnswer across all 32 topics', () => {
+  it('never emits duplicate prompts in 5-question unit-7 tickets across 1,000 seeds and passes checkAnswer across all 40 topics', () => {
     for (let seed = 100001; seed < 101001; seed++) {
       const qs = generateExitTicket('unit-7', 5, seed);
       expect(qs).toHaveLength(5);

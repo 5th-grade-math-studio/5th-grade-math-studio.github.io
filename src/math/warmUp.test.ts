@@ -28,7 +28,7 @@ import {
   type WarmUpUnitNumber,
 } from './warmUp.ts';
 
-const GRADES: readonly WarmUpGrade[] = [2, 3, 4, 5];
+const GRADES: readonly WarmUpGrade[] = [1, 2, 3, 4, 5];
 const UNITS: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
 const ROUTINES: readonly WarmUpRoutine[] = ['mental-math', 'find-error', 'notice-wonder', 'wodb'];
 const FORBIDDEN_AI_WORDS = /\b(?:AI|Gemini|LLM)\b|Powered by AI/i;
@@ -52,7 +52,7 @@ describe('warmUp curriculum bank and invariants', () => {
     }
   });
 
-  it('covers all 112 (grade × unit × routine) combinations with >= 2 distinct, non-empty, standard-aligned, non-spoiling prompts', () => {
+  it('covers all 140 (grade × unit × routine) combinations with >= 2 distinct, non-empty, standard-aligned, non-spoiling prompts', () => {
     let comboCount = 0;
     let totalPrompts = 0;
     const seenIds = new Set<string>();
@@ -181,12 +181,13 @@ describe('warmUp curriculum bank and invariants', () => {
       }
     }
 
-    expect(comboCount).toBe(112);
-    expect(totalPrompts).toBeGreaterThanOrEqual(224);
+    expect(comboCount).toBe(140);
+    expect(totalPrompts).toBeGreaterThanOrEqual(280);
   });
 
   it('parses URL hash parameters with safe defaults and maps Exit Ticket topics accurately', () => {
     expect(parseWarmUpGrade(undefined)).toBe(5);
+    expect(parseWarmUpGrade('1')).toBe(1);
     expect(parseWarmUpGrade('2')).toBe(2);
     expect(parseWarmUpGrade('3')).toBe(3);
     expect(parseWarmUpGrade('4')).toBe(4);
@@ -220,6 +221,8 @@ describe('warmUp curriculum bank and invariants', () => {
     expect(parseWarmUpDuration('3')).toBe(3);
     expect(parseWarmUpDuration('10')).toBe(2);
 
+    expect(getExitTicketTopicForWarmUp(1, 1)).toBe('g1-unit-1');
+    expect(getExitTicketTopicForWarmUp(1, 7)).toBe('g1-unit-7');
     expect(getExitTicketTopicForWarmUp(2, 1)).toBe('g2-unit-1');
     expect(getExitTicketTopicForWarmUp(3, 4)).toBe('g3-unit-4');
     expect(getExitTicketTopicForWarmUp(4, 7)).toBe('g4-unit-7');
@@ -423,8 +426,8 @@ describe('warmUp pure silent visual timer helpers', () => {
   });
 });
 
-describe('warmUp batch API re-exports and 112-combo integration', () => {
-  it('returns curated prompts for batchSeed <= 0 and deterministic generated prompts for batchSeed > 0 across all 112 combinations', () => {
+describe('warmUp batch API re-exports and 140-combo integration', () => {
+  it('returns curated prompts for batchSeed <= 0 and deterministic generated prompts for batchSeed > 0 across all 140 combinations', () => {
     expect(WARM_UP_BATCH_SIZE).toBe(2);
     expect(parseWarmUpBatchSeed(undefined)).toBe(0);
     expect(parseWarmUpBatchSeed('0')).toBe(0);
@@ -479,6 +482,6 @@ describe('warmUp batch API re-exports and 112-combo integration', () => {
       }
     }
 
-    expect(comboCount).toBe(112);
+    expect(comboCount).toBe(140);
   });
 });
