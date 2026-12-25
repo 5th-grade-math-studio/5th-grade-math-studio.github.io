@@ -565,6 +565,7 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
     const bottomDigit = dB[place];
 
     if (work[place] < bottomDigit) {
+      const preBorrowNeed = work[place];
       // Find nearest non-zero donor to the left
       const startIdx = allLeftOrder.indexOf(place);
       let donorIdx = startIdx + 1;
@@ -622,7 +623,7 @@ export function solveSubtractWithin1000(a: number, b: number): SubSolution {
             oldReceiver === 0 && idx === donorIdx
               ? `Borrow Across Zero (${donorMeta.shortLabel} → ${receiverMeta.shortLabel})`
               : `Regroup ${donorMeta.shortLabel} → ${receiverMeta.shortLabel}`,
-          narration: `${meta.label} needs more (${work[place]} < ${bottomDigit}). Regroup 1 from ${donorMeta.label} (${oldDonor} → ${work[donorPlace]}) to add 10 to ${receiverMeta.label} (${oldReceiver} → ${work[receiverPlace]}).${crossZeroNote}`,
+          narration: `${meta.label} needs more (${preBorrowNeed} < ${bottomDigit}). Regroup 1 from ${donorMeta.label} (${oldDonor} → ${work[donorPlace]}) to add 10 to ${receiverMeta.label} (${oldReceiver} → ${work[receiverPlace]}).${crossZeroNote}`,
           promptTitle: `Regroup 1 ${donorMeta.label.slice(0, -1)} into ${receiverMeta.label}: ${oldReceiver} + 10 = ?`,
           promptTip: `${donorMeta.label} drops from ${oldDonor} to ${work[donorPlace]}, and ${receiverMeta.label} gains 10!`,
         });

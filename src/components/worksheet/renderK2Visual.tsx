@@ -305,62 +305,175 @@ function PrintOpenNumberLine({
 }) {
   const minVal = visual.min;
   const maxVal = visual.max > minVal ? visual.max : minVal + 10;
-  const span = maxVal - minVal;
   const start = visual.start ?? minVal;
   const jumps = visual.jumps ?? [];
   const hideEnd = visual.hideEnd ?? true;
 
-  const leftPad = 16;
-  const lineW = 208;
-  const axisY = 34;
-  const toX = (val: number) => {
-    const clamped = Math.max(minVal, Math.min(maxVal, val));
-    return leftPad + ((clamped - minVal) / span) * lineW;
-  };
+  const leftPad = 18;
+  const lineW = 204;
+  const axisY = 40;
+  const svgW = 240;
+  const svgH = 66;
 
   let cursor = start;
+  const rawStops = [start];
   const arcs = jumps.map((delta, idx) => {
     const from = cursor;
     const to = cursor + delta;
     cursor = to;
+    rawStops.push(to);
     return { idx, from, to, delta };
   });
   const endVal = cursor;
 
+  const loStop = Math.min(...rawStops);
+  const hiStop = Math.max(...rawStops);
+  const fullSpan = Math.max(1, maxVal - minVal);
+  const minArcFullPx =
+    arcs.length > 0 ? Math.min(...arcs.map((a) => (Math.abs(a.delta) / fullSpan) * lineW)) : lineW;
+  const leftMarginFullPx = loStop === minVal ? 999 : ((loStop - minVal) / fullSpan) * lineW;
+  const rightMarginFullPx = hiStop === maxVal ? 999 : ((maxVal - hiStop) / fullSpan) * lineW;
+
+  let dispMin = minVal;
+  let dispMax = maxVal;
+  if (
+    arcs.length > 0 &&
+    (minArcFullPx < 20 || leftMarginFullPx < 26 || rightMarginFullPx < 26)
+  ) {
+    const activeSpan = Math.max(4, hiStop - loStop);
+    const pad = Math.max(3, Math.ceil(activeSpan * 0.28));
+    const stepRound = activeSpan >= 50 ? 10 : activeSpan >= 12 ? 5 : 1;
+    dispMin = Math.max(minVal, Math.floor((loStop - pad) / stepRound) * stepRound);
+    dispMax = Math.min(maxVal, Math.ceil((hiStop + pad) / stepRound) * stepRound);
+    if (dispMax - dispMin < 6) {
+      dispMin = Math.max(minVal, loStop - 3);
+      dispMax = Math.min(maxVal, hiStop + 3);
+    }
+    if (dispMax <= dispMin) {
+      dispMin = minVal;
+      dispMax = maxVal;
+    }
+  }
+
+  const dispSpan = Math.max(1, dispMax - dispMin);
+  const toX = (val: number) => {
+    const clamped = Math.max(dispMin, Math.min(dispMax, val));
+    return leftPad + ((clamped - dispMin) / dispSpan) * lineW;
+  };
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const textBox = (x: number, y: number, txt: string, fs: number, anchor: 'start' | 'middle' | 'end' = 'middle'): Box => {
+    const w = Math.max(1, txt.length) * fs * 0.62;
+    const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
+    return { left, right: left + w, top: y - fs * 0.9, bottom: y + fs * 0.25 };
+  };
+  const boxesOverlap = (a: Box, b: Box, pad = 2): boolean =>
+    a.left < b.right + pad && a.right + pad > b.left && a.top < b.bottom + pad && a.bottom + pad > b.top;
+  const inBounds = (b: Box): boolean =>
+    b.left >= 2 && b.right <= svgW - 2 && b.top >= 2 && b.bottom <= svgH - 2;
+
+  // Above-axis jump label placement (prevents overlaps on tight multi-hop jumps)
+  const placedTopBoxes: Box[] = [];
+  const arcLayouts = arcs.map((arc) => {
+    const x1 = toX(arc.from);
+    const x2 = toX(arc.to);
+    const midX = (x1 + x2) / 2;
+    const label = arc.delta >= 0 ? `+${arc.delta}` : String(arc.delta);
+    const defaultRow = Math.abs(arc.delta) >= 10 ? 0 : 1;
+    const yCandidates = [10, 20, 30];
+    const orderedRows = [
+      yCandidates[defaultRow],
+      ...yCandidates.filter((_, i) => i !== defaultRow),
+    ];
+    const xOffsets = [0, 12, -12, 24, -24, 36, -36];
+    let chosenX = midX;
+    let chosenY = orderedRows[0];
+    let placed = false;
+    for (const cy of orderedRows) {
+      for (const dx of xOffsets) {
+        const cx = Math.max(leftPad + 8, Math.min(leftPad + lineW - 8, midX + dx));
+        const box = textBox(cx, cy, label, 7);
+        if (inBounds(box) && !placedTopBoxes.some((b) => boxesOverlap(box, b))) {
+          chosenX = cx;
+          chosenY = cy;
+          placedTopBoxes.push(box);
+          placed = true;
+          break;
+        }
+      }
+      if (placed) break;
+    }
+    if (!placed) {
+      placedTopBoxes.push(textBox(chosenX, chosenY, label, 7));
+    }
+    const ctrlY = Math.max(4, chosenY - 4);
+    return { ...arc, x1, x2, midX, label, ctrlY, labelX: chosenX, labelY: chosenY };
+  });
+
+  // Below-axis number placement (start, ?, dispMin, dispMax) with zero collision
+  const placedBottomBoxes: Box[] = [];
+  const placeBottom = (x: number, txt: string, fs: number): { x: number; y: number } => {
+    const rows = [axisY + 13, axisY + 23];
+    const dxs = [0, 8, -8, 16, -16];
+    for (const ry of rows) {
+      for (const dx of dxs) {
+        const rx = Math.max(10, Math.min(svgW - 10, x + dx));
+        const box = textBox(rx, ry, txt, fs);
+        if (inBounds(box) && !placedBottomBoxes.some((b) => boxesOverlap(box, b))) {
+          placedBottomBoxes.push(box);
+          return { x: rx, y: ry };
+        }
+      }
+    }
+    placedBottomBoxes.push(textBox(x, rows[1], txt, fs));
+    return { x, y: rows[1] };
+  };
+
+  const endX = toX(endVal);
+  const startX = toX(start);
+  const showMinLabel = !(hideEnd && endVal === dispMin);
+  const showMaxLabel = !(hideEnd && endVal === dispMax);
+  const minPos = showMinLabel ? placeBottom(leftPad, String(dispMin), 7.5) : null;
+  const maxPos = showMaxLabel ? placeBottom(leftPad + lineW, String(dispMax), 7.5) : null;
+  const showStartLabel = start !== dispMin && start !== dispMax;
+  const startPos = showStartLabel ? placeBottom(startX, String(start), 8) : null;
+  const endText = hideEnd ? '?' : String(endVal);
+  const endColor = arcs.length > 0 && arcs[arcs.length - 1].delta < 0 ? '#e11d48' : '#059669';
+  const endPos = arcs.length > 0 ? placeBottom(endX, endText, 8) : null;
+
   return (
     <div className="mt-1.5 space-y-1">
-      <svg viewBox="0 0 240 54" className="h-14 w-full print-swatch" role="img" aria-label={`Open number line ${minVal} to ${maxVal}`}>
+      <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-16 w-full print-swatch" role="img" aria-label={`Open number line ${minVal} to ${maxVal}`}>
         <line x1={leftPad - 6} y1={axisY} x2={leftPad + lineW + 6} y2={axisY} stroke="#334155" strokeWidth="1.4" />
         <line x1={leftPad} y1={axisY - 4} x2={leftPad} y2={axisY + 4} stroke="#334155" strokeWidth="1.2" />
         <line x1={leftPad + lineW} y1={axisY - 4} x2={leftPad + lineW} y2={axisY + 4} stroke="#334155" strokeWidth="1.2" />
-        <text x={leftPad} y={axisY + 13} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
-          {minVal}
-        </text>
-        <text x={leftPad + lineW} y={axisY + 13} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
-          {maxVal}
-        </text>
+        {minPos && (
+          <text x={minPos.x} y={minPos.y} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+            {dispMin}
+          </text>
+        )}
+        {maxPos && (
+          <text x={maxPos.x} y={maxPos.y} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+            {dispMax}
+          </text>
+        )}
 
-        {arcs.map((arc) => {
-          const x1 = toX(arc.from);
-          const x2 = toX(arc.to);
-          const midX = (x1 + x2) / 2;
-          const ctrlY = Math.abs(arc.delta) >= 10 ? 6 : 14;
-          const isLast = arc.idx === arcs.length - 1;
+        {arcLayouts.map((arc) => {
+          const isLast = arc.idx === arcLayouts.length - 1;
           const stroke = arc.delta >= 0 ? '#059669' : '#e11d48';
-          const label = arc.delta >= 0 ? `+${arc.delta}` : String(arc.delta);
           return (
             <g key={arc.idx}>
               <path
-                d={`M ${x1} ${axisY - 2} Q ${midX} ${ctrlY} ${x2} ${axisY - 2}`}
+                d={`M ${arc.x1} ${axisY - 2} Q ${arc.midX} ${arc.ctrlY} ${arc.x2} ${axisY - 2}`}
                 fill="none"
                 stroke={stroke}
                 strokeWidth="1.3"
               />
-              <text x={midX} y={ctrlY + 5} textAnchor="middle" fontSize="7" fontWeight="800" fill={stroke}>
-                {label}
+              <text x={arc.labelX} y={arc.labelY} textAnchor="middle" fontSize="7" fontWeight="800" fill={stroke}>
+                {arc.label}
               </text>
               <circle
-                cx={x2}
+                cx={arc.x2}
                 cy={axisY}
                 r="3.2"
                 fill={isLast && hideEnd ? '#ecfdf5' : stroke}
@@ -368,18 +481,19 @@ function PrintOpenNumberLine({
                 strokeWidth="1.2"
                 strokeDasharray={isLast && hideEnd ? '2 1.5' : undefined}
               />
-              {isLast && (
-                <text x={x2} y={axisY + 14} textAnchor="middle" fontSize="8" fontWeight="900" fill={stroke}>
-                  {hideEnd ? '?' : endVal}
-                </text>
-              )}
             </g>
           );
         })}
 
-        <circle cx={toX(start)} cy={axisY} r="3.4" fill="#fef3c7" stroke="#b45309" strokeWidth="1.4" />
-        {start !== minVal && start !== maxVal && (
-          <text x={toX(start)} y={axisY + 14} textAnchor="middle" fontSize="8" fontWeight="800" fill="#92400e">
+        {endPos && (
+          <text x={endPos.x} y={endPos.y} textAnchor="middle" fontSize="8" fontWeight="900" fill={endColor}>
+            {endText}
+          </text>
+        )}
+
+        <circle cx={startX} cy={axisY} r="3.4" fill="#fef3c7" stroke="#b45309" strokeWidth="1.4" />
+        {startPos && (
+          <text x={startPos.x} y={startPos.y} textAnchor="middle" fontSize="8" fontWeight="800" fill="#92400e">
             {start}
           </text>
         )}
@@ -563,6 +677,11 @@ function PrintRulerMeasure({
   const stepW = rulerW / maxUnits;
   const barX = leftPad + startUnit * stepW;
   const barW = objUnits * stepW;
+  const barLabel = hideMeasurement ? `${label}: ?` : `${label} (${objUnits} ${visual.unit})`;
+  const estLabelW = Math.max(1, barLabel.length) * 7 * 0.6;
+  const minLabelX = Math.min(120, estLabelW / 2 + 4);
+  const maxLabelX = Math.max(120, 236 - estLabelW / 2);
+  const labelCenterX = Math.max(minLabelX, Math.min(maxLabelX, barX + barW / 2));
 
   return (
     <div className="mt-1.5 space-y-1">
@@ -580,14 +699,14 @@ function PrintRulerMeasure({
               strokeWidth="1.2"
             />
             <text
-              x={barX + barW / 2}
+              x={labelCenterX}
               y="12.5"
               textAnchor="middle"
               fontSize="7"
               fontWeight="800"
               fill="#065f46"
             >
-              {hideMeasurement ? `${label}: ?` : `${label} (${objUnits} ${visual.unit})`}
+              {barLabel}
             </text>
           </g>
         )}

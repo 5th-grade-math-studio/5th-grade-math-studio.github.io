@@ -336,11 +336,63 @@ function RenderCoordinateMiniVisual({ points }: Extract<WarmUpVisual, { kind: 'c
   const step = 20;
   const gridMax = 10;
   const gridPx = gridMax * step;
+  const vbW = 280;
+  const vbH = 245;
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const makeBox = (x: number, y: number, txt: string, fs: number, anchor: 'start' | 'middle' | 'end'): Box => {
+    const w = Math.max(1, txt.length) * fs * 0.62;
+    const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
+    return { left, right: left + w, top: y - fs * 0.9, bottom: y + fs * 0.25 };
+  };
+  const overlaps = (a: Box, b: Box, pad = 3): boolean =>
+    a.left < b.right + pad && a.right + pad > b.left && a.top < b.bottom + pad && a.bottom + pad > b.top;
+  const inBounds = (b: Box): boolean =>
+    b.left >= 2 && b.right <= vbW - 2 && b.top >= 2 && b.bottom <= vbH - 2;
+
+  const occupied: Box[] = [];
+  for (let i = 0; i <= gridMax; i += 2) {
+    occupied.push(makeBox(padL + i * step, padT + gridPx + 16, String(i), 11, 'middle'));
+    occupied.push(makeBox(padL - 8, padT + (gridMax - i) * step + 4, String(i), 11, 'end'));
+  }
+
+  const placedLabels = points.map((pt) => {
+    const cx = padL + pt.x * step;
+    const cy = padT + (gridMax - pt.y) * step;
+    const candidates: Array<{ dx: number; dy: number; anchor: 'start' | 'middle' | 'end' }> = [
+      { dx: 0, dy: pt.y >= 8 ? 18 : -10, anchor: 'middle' },
+      { dx: 8, dy: -8, anchor: 'start' },
+      { dx: -8, dy: -8, anchor: 'end' },
+      { dx: 8, dy: 16, anchor: 'start' },
+      { dx: -8, dy: 16, anchor: 'end' },
+      { dx: 0, dy: -26, anchor: 'middle' },
+      { dx: 0, dy: 34, anchor: 'middle' },
+      { dx: 8, dy: -26, anchor: 'start' },
+      { dx: -8, dy: -26, anchor: 'end' },
+      { dx: 8, dy: 34, anchor: 'start' },
+      { dx: -8, dy: 34, anchor: 'end' },
+      { dx: 0, dy: -40, anchor: 'middle' },
+      { dx: 0, dy: 48, anchor: 'middle' },
+    ];
+    for (const c of candidates) {
+      const lx = Math.min(266, Math.max(14, cx + c.dx));
+      const ly = cy + c.dy;
+      const box = makeBox(lx, ly, pt.label, 12, c.anchor);
+      if (inBounds(box) && !occupied.some((o) => overlaps(box, o))) {
+        occupied.push(box);
+        return { x: lx, y: ly, anchor: c.anchor };
+      }
+    }
+    const fx = Math.min(242, Math.max(46, cx));
+    const fy = cy + (pt.y >= 8 ? 18 : -10);
+    occupied.push(makeBox(fx, fy, pt.label, 12, 'middle'));
+    return { x: fx, y: fy, anchor: 'middle' as const };
+  });
 
   return (
     <div className="flex flex-col items-center rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
       <svg
-        viewBox="0 0 280 245"
+        viewBox={`0 0 ${vbW} ${vbH}`}
         role="img"
         aria-label={`Coordinate grid showing ${points.map((p) => p.label).join(', ')}`}
         className="h-auto w-full max-w-[18rem]"
@@ -371,14 +423,14 @@ function RenderCoordinateMiniVisual({ points }: Extract<WarmUpVisual, { kind: 'c
         {points.map((pt, idx) => {
           const cx = padL + pt.x * step;
           const cy = padT + (gridMax - pt.y) * step;
-          const labelOffsetY = pt.y >= 8 ? 18 : -10;
+          const lp = placedLabels[idx];
           return (
             <g key={`${pt.label}-${idx}`}>
               <circle cx={cx} cy={cy} r={5.5} fill="#0F766E" stroke="#FFFFFF" strokeWidth={2} />
               <text
-                x={Math.min(242, Math.max(46, cx))}
-                y={cy + labelOffsetY}
-                textAnchor="middle"
+                x={lp.x}
+                y={lp.y}
+                textAnchor={lp.anchor}
                 fontSize="12"
                 fontWeight="800"
                 fill="#0F766E"

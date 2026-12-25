@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import type {
   ReadingLevel,
+  StoryLanguage,
   StoryRemixRequest,
   StoryTheme,
   VocabItem,
@@ -127,22 +128,497 @@ function containsRequiredNumber(scenario: string, token: string): boolean {
   }
 
   for (const variant of variants) {
-    const pattern = new RegExp(`(?<![\\d.])${escapeRegex(variant)}(?!(?:\\d|\\.\\d))`);
-    if (pattern.test(scenario)) return true;
     if (variant.includes('(') || variant.includes(')')) {
       if (scenario.includes(variant)) return true;
+      const compactCoord = variant.replace(/\s+/g, '');
+      if (scenario.replace(/\s+/g, '').includes(compactCoord)) return true;
+      continue;
     }
+    const pattern = new RegExp(`(?<![\\d.,])${escapeRegex(variant)}(?!(?:\\d|\\.\\d|,\\d))`);
+    if (pattern.test(scenario)) return true;
   }
   return false;
 }
 
-export function verifyStoryPayload(
+export interface VerifyStoryOptions {
+  language?: StoryLanguage;
+  category?: string;
+  operationSummary?: string;
+  baseScenario?: string;
+  expectedDisplay?: string;
+  clueReason?: string;
+  vocab?: VocabItem[];
+}
+
+export interface VerifyRemixedStoryResult {
+  ok: boolean;
+  missingNumbers: string[];
+  extraNumbers: string[];
+  spelledNumbers: string[];
+  validClues: string[];
+  leakedAnswer?: string;
+  operationDrift?: string;
+  languageIssue?: string;
+  correctionNote?: string;
+}
+
+const NUMBER_WORD_PAIRS: ReadonlyArray<{ en: string[]; es: string[] }> = [
+  { en: ['zero'], es: ['cero'] },
+  { en: ['two'], es: ['dos'] },
+  { en: ['three'], es: ['tres'] },
+  { en: ['four'], es: ['cuatro'] },
+  { en: ['five'], es: ['cinco'] },
+  { en: ['six'], es: ['seis'] },
+  { en: ['seven'], es: ['siete'] },
+  { en: ['eight'], es: ['ocho'] },
+  { en: ['nine'], es: ['nueve'] },
+  { en: ['ten'], es: ['diez'] },
+  { en: ['eleven'], es: ['once'] },
+  { en: ['twelve'], es: ['doce'] },
+  { en: ['thirteen'], es: ['trece'] },
+  { en: ['fourteen'], es: ['catorce'] },
+  { en: ['fifteen'], es: ['quince'] },
+  { en: ['sixteen'], es: ['dieciseis', 'dieciséis'] },
+  { en: ['seventeen'], es: ['diecisiete'] },
+  { en: ['eighteen'], es: ['dieciocho'] },
+  { en: ['nineteen'], es: ['diecinueve'] },
+  { en: ['twenty'], es: ['veinte'] },
+  { en: ['thirty'], es: ['treinta'] },
+  { en: ['forty'], es: ['cuarenta'] },
+  { en: ['fifty'], es: ['cincuenta'] },
+  { en: ['sixty'], es: ['sesenta'] },
+  { en: ['seventy'], es: ['setenta'] },
+  { en: ['eighty'], es: ['ochenta'] },
+  { en: ['ninety'], es: ['noventa'] },
+  { en: ['hundred'], es: ['cien', 'ciento'] },
+  { en: ['thousand'], es: ['mil'] },
+  { en: ['half'], es: ['mitad'] },
+  { en: ['quarter'], es: ['cuarto'] },
+  { en: ['dozen'], es: ['docena'] },
+];
+
+const EXTRA_SPANISH_NUMBER_WORDS = [
+  'uno',
+  'veintiun',
+  'veintiún',
+  'veintiuno',
+  'veintidos',
+  'veintidós',
+  'veintitres',
+  'veintitrés',
+  'veinticuatro',
+  'veinticinco',
+  'veintiseis',
+  'veintiséis',
+  'veintisiete',
+  'veintiocho',
+  'veintinueve',
+  'doscientos',
+  'doscientas',
+  'trescientos',
+  'trescientas',
+  'cuatrocientos',
+  'cuatrocientas',
+  'quinientos',
+  'quinientas',
+  'seiscientos',
+  'seiscientas',
+  'setecientos',
+  'setecientas',
+  'ochocientos',
+  'ochocientas',
+  'novecientos',
+  'novecientas',
+  'tercio',
+];
+
+const SUPERSCRIPT_DIGITS: Record<string, string> = {
+  '⁰': '0',
+  '¹': '1',
+  '²': '2',
+  '³': '3',
+  '⁴': '4',
+  '⁵': '5',
+};
+
+const FIXED_IDIOM_GROUPS: ReadonlyArray<RegExp[]> = [
+  [/\b1-unit\b/gi, /\b1\s+unidad(?:es)?\b/gi],
+  [/\b10-frames?\b/gi, /\bmarcos?\s+de\s+10\b/gi],
+  [/\b5-frames?\b/gi, /\bmarcos?\s+de\s+5\b/gi],
+  [/\b120[- ]charts?\b/gi, /\btablas?\s+del\s+120\b/gi],
+  [/\b10\s*[×x]\s*10\b/gi, /\b10\s*por\s*10\b/gi],
+  [/\b2D\b/g, /\b2D\b/g],
+  [/\b3D\b/g, /\b3D\b/g],
+];
+
+const ENGLISH_MATH_LEAK_RE =
+  /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:quotient|remainder|numerator|denominator|dividend|addend|subtrahend|tenths?|hundredths?|thousandths?|perimeter|symmetry|fraction|volume|angle|product|difference|factor pair|unknown factor|scale factor|multiple|sum|area|mixed number|equivalent fraction|number line|coordinate plane|ordered pair|place value)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/i;
+
+const ENGLISH_BOILERPLATE_IN_ES_RE =
+  /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:How many|How much|How tall|How long|How far|How old|How fast|What fraction|What is(?: the)?|What are(?: the)?|Find the|Which of|Write the|Solve for|Round to|altogether|in all|each crate|in total|Multiply|Subtract|Compare|Add the|Share equally|Show your work)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/i;
+
+const SPANISH_COMMON_TOKENS_RE =
+  /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:de|la|el|en|los|las|un|una|con|por|para|cada|cu[aá]ntos|cu[aá]ntas|entre|tiene|tienen|hay|son|del|al|si|y|o|es|m[aá]s|menos|total|cajas|grupos|partes|metros|litros|horas|minutos|reparte|suma|resta|multiplica|divide|compara)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/gi;
+
+type OpKind = 'multiply' | 'divide' | 'add' | 'subtract' | 'mult-compare' | 'compare' | 'other';
+
+function classifyOperation(category?: string, operationSummary?: string): OpKind {
+  const cat = (category ?? '').toLowerCase();
+  const opSum = (operationSummary ?? '').trim();
+  const opSumLower = opSum.toLowerCase();
+  const topOp = opSum.replace(/\([^)]*\)/g, ' ');
+
+  if (
+    cat.includes('compar') ||
+    cat.includes('scaling & comparison') ||
+    /^compare\b/i.test(opSumLower) ||
+    /[<>]=?/.test(topOp)
+  ) {
+    if (opSumLower.includes('times as many') || cat.includes('multiplicative')) {
+      return 'mult-compare';
+    }
+    return 'compare';
+  }
+  if (opSumLower.includes('times as many') || cat.includes('multiplicative')) {
+    return 'mult-compare';
+  }
+  if (
+    /^composite volume\b/i.test(opSumLower) ||
+    /^volume:/i.test(opSumLower) ||
+    cat.includes('area') ||
+    cat.includes('arrays') ||
+    cat.includes('shipping') ||
+    cat.includes('packing') ||
+    cat.includes('repeated groups') ||
+    cat.includes('scaled graphs') ||
+    (topOp.includes('×') && !topOp.includes('÷') && !topOp.includes('+') && !topOp.includes('−') && !/\s-\s/.test(topOp))
+  ) {
+    return 'multiply';
+  }
+  if (
+    cat.includes('equal sharing') ||
+    cat.includes('fair share') ||
+    cat.includes('measuring pieces') ||
+    cat.includes('sharing a fraction') ||
+    topOp.includes('÷')
+  ) {
+    return 'divide';
+  }
+  if (topOp.includes('+') && !topOp.includes('−') && !/\s-\s/.test(topOp)) {
+    return 'add';
+  }
+  if (topOp.includes('−') || /\s-\s/.test(topOp)) {
+    return 'subtract';
+  }
+  return 'other';
+}
+
+function checkOperationSemantics(
+  scenario: string,
+  opts: VerifyStoryOptions
+): string | undefined {
+  if (!opts.category && !opts.operationSummary) return undefined;
+  const opKind = classifyOperation(opts.category, opts.operationSummary);
+  if (opKind === 'other') return undefined;
+
+  const base = `${opts.baseScenario ?? ''} ${opts.operationSummary ?? ''}`.toLowerCase();
+  const text = scenario.toLowerCase();
+  const nb = '(?<![a-záéíóúüñ])';
+  const na = '(?![a-záéíóúüñ])';
+
+  if (opKind === 'multiply') {
+    const baseHasSub = /\b(?:cutout|cut out|removed|left|remain|subtract|minus)\b/.test(base);
+    if (
+      !baseHasSub &&
+      new RegExp(
+        `${nb}(?:left over|flew away|took away|gave away|how many (?:are )?left|remain|remained|sobran|quedan|quedaron|regal[oó]|comi[oó])${na}`
+      ).test(text)
+    ) {
+      return 'Multiplication story shifted to subtraction removal wording.';
+    }
+    const baseHasShare = new RegExp(
+      `${nb}(?:shares?[^.?!]{0,40}equally|shared?\\s+equally|split\\s+equally|divided\\s+equally|repartir|en partes iguales)${na}`
+    ).test(base);
+    if (
+      !baseHasShare &&
+      new RegExp(
+        `${nb}(?:shares?[^.?!]{0,40}equally|shared?\\s+equally|split\\s+equally|divided\\s+equally|repart(?:ir|e|en|ieron|imos)(?:los|las)?|en partes iguales)${na}`
+      ).test(text)
+    ) {
+      return 'Multiplication story shifted to equal-sharing division wording.';
+    }
+    const baseHasEachHolds = /\beach\s+[a-z]+\s+holds\b/.test(base);
+    const hasProductCue = new RegExp(
+      `${nb}(?:in all|altogether|total|en total|altogether)${na}`
+    ).test(text);
+    if (!baseHasEachHolds && !hasProductCue && /\beach\s+[a-z]+\s+holds\b/.test(text)) {
+      return 'Multiplication story shifted to divisor-capacity ("each ... holds") wording without a total/product question.';
+    }
+  } else if (opKind === 'divide') {
+    const baseHasTotal = /\b(?:in all|altogether|combined|en total|entre todos)\b/.test(base);
+    if (!baseHasTotal && /\b(?:in all|altogether|combined|en total|entre todos)\b/.test(text)) {
+      return 'Division story shifted to addition total wording ("in all"/"altogether"/"en total").';
+    }
+    const baseHasSub = /\b(?:left over|flew away|took away|gave away)\b/.test(base);
+    if (
+      !baseHasSub &&
+      /\b(?:left over|flew away|took away|gave away|sobran|quedan|quedaron)\b/.test(text)
+    ) {
+      return 'Division story shifted to subtraction removal wording.';
+    }
+    const baseHasMult = /\b(?:rows?\s+(?:of|with)|in each row|multipl(?:y|ied)|product of|area of|filas?|producto)\b/.test(
+      base
+    );
+    if (
+      !baseHasMult &&
+      new RegExp(
+        `${nb}(?:rows?\\s+(?:of|with)[^.?!]{0,40}in each row|filas?\\s+(?:de|con)[^.?!]{0,40}en cada fila|multipl(?:y|ies|ied)|product of|area of|multiplica(?:do)?\\s+por|producto\\s+de)${na}`
+      ).test(text)
+    ) {
+      return 'Division story shifted to multiplication phrasing.';
+    }
+  } else if (opKind === 'add') {
+    const baseHasSub =
+      /\b(?:take away|took away|left|remain|missing|more than|fewer than|shorter|longer)\b/.test(base);
+    if (
+      !baseHasSub &&
+      new RegExp(
+        `${nb}(?:take away|took away|left over|flew away|how many (?:are )?left|remain|remained|fewer than|shorter than|quedan|sobran|quedaron|se fueron|quit[oó]|menos que)${na}`
+      ).test(text)
+    ) {
+      return 'Addition story shifted to subtraction wording.';
+    }
+  } else if (opKind === 'subtract') {
+    const hasAddTotal = new RegExp(
+      `${nb}(?:in all|altogether|combined|en total|sum of|total number of|total amount|suma de|cantidad total)${na}`
+    ).test(text);
+    const hasSubCue = new RegExp(
+      `${nb}(?:left|remain|remained|how many more|more[^.?]{0,24}than|cu[aá]nt[oa]s?\\s+m[aá]s|m[aá]s\\s+que|fewer|difference|longer|shorter|heavier|lighter|older|younger|change|still|missing|than|away|spent|used|ate|gave|quedan|quedaron|faltan|falta|sobran|diferencia|menos que|cambio|gast[oó]|us[oó]|dio)${na}`
+    ).test(text);
+    if (hasAddTotal && !hasSubCue) {
+      return 'Subtraction story shifted to addition total wording without a subtraction/comparison cue.';
+    }
+  } else if (opKind === 'mult-compare') {
+    if (
+      !new RegExp(
+        `${nb}(?:times as many|times more|times longer|times taller|times heavier|times|veces m[aá]s|veces|doble|triple|cu[aá]druple)${na}`
+      ).test(text)
+    ) {
+      return 'Multiplicative comparison story lost "times as many" / "veces" phrasing.';
+    }
+  } else if (opKind === 'compare') {
+    const hasCompareCue = new RegExp(
+      `[<>]=?|${nb}(?:compare|greater|less|more|fewer|longer|shorter|heavier|lighter|equal|faster|slower|closer|closest|which|compara|comparar|mayor|menor|m[aá]s|menos|igual|largo|corto|pesado|ligero|r[aá]pido|cerca|cu[aá]l)${na}`
+    ).test(text);
+    if (!hasCompareCue) {
+      return 'Comparison story lost comparison phrasing.';
+    }
+  }
+
+  return undefined;
+}
+
+function findSpelledOutStrayNumbers(
+  scenario: string,
+  opts: VerifyStoryOptions
+): string[] {
+  const reference = `${opts.baseScenario ?? ''} ${opts.operationSummary ?? ''} ${opts.category ?? ''}`;
+  const isSpanish = opts.language === 'es';
+  const found: string[] = [];
+
+  const nb = '(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])';
+  const na = '(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])';
+
+  for (const pair of NUMBER_WORD_PAIRS) {
+    const refHasPair =
+      pair.en.some((w) => new RegExp(`${nb}${escapeRegex(w)}${na}`, 'i').test(reference)) ||
+      pair.es.some((w) => new RegExp(`${nb}${escapeRegex(w)}${na}`, 'i').test(reference));
+    if (refHasPair) continue;
+
+    for (const w of pair.en) {
+      if (new RegExp(`${nb}${escapeRegex(w)}${na}`, 'i').test(scenario)) {
+        found.push(w);
+      }
+    }
+    if (isSpanish) {
+      for (const w of pair.es) {
+        if (new RegExp(`${nb}${escapeRegex(w)}${na}`, 'i').test(scenario)) {
+          found.push(w);
+        }
+      }
+    }
+  }
+
+  if (isSpanish) {
+    const scrubbedSpanish = scenario.replace(/\bcada\s+uno\b/gi, ' ');
+    for (const w of EXTRA_SPANISH_NUMBER_WORDS) {
+      const re = new RegExp(`(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])${escapeRegex(w)}(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])`, 'i');
+      if (!re.test(reference) && re.test(scrubbedSpanish)) {
+        found.push(w);
+      }
+    }
+    if (!/\bhalf\b|\bmitad\b|\bun\s+medio\b/i.test(reference) && /\bun\s+medio\b/i.test(scenario)) {
+      found.push('un medio');
+    }
+  }
+
+  return [...new Set(found)];
+}
+
+function findExtraStrayNumbers(
+  scenario: string,
+  requiredNumbers: string[],
+  opts: VerifyStoryOptions
+): { extraNumbers: string[]; notationIssue?: string } {
+  const reference = `${opts.baseScenario ?? ''} ${opts.operationSummary ?? ''} ${opts.category ?? ''}`;
+  const allowedTokens = new Set<string>();
+  const allowedIntStrings = new Set<string>();
+  const requiredExact3Dec = new Set<string>();
+
+  let scrubbed = scenario;
+
+  for (const rawReq of requiredNumbers) {
+    const norm = rawReq.trim().replace(/^\$/, '');
+    if (!norm) continue;
+    allowedTokens.add(norm);
+    const noCommas = norm.replace(/,/g, '');
+    allowedTokens.add(noCommas);
+    if (/^\d{4,}$/.test(noCommas)) {
+      allowedTokens.add(Number(noCommas).toLocaleString('en-US'));
+      allowedIntStrings.add(noCommas);
+    } else if (/^\d+$/.test(noCommas)) {
+      allowedIntStrings.add(noCommas);
+    }
+    if (/^\d+\.\d{3}$/.test(noCommas)) {
+      requiredExact3Dec.add(noCommas);
+    }
+    if (norm.includes('(') || norm.includes(')')) {
+      scrubbed = scrubbed.replace(new RegExp(escapeRegex(norm), 'g'), ' ');
+      const noSpace = norm.replace(/\s+/g, '');
+      if (noSpace !== norm) {
+        scrubbed = scrubbed.replace(new RegExp(escapeRegex(noSpace), 'g'), ' ');
+      }
+    }
+  }
+
+  // Check European comma-decimals (e.g. 3,45 or 0,5)
+  if (/(?<!\d)\d+,\d{1,2}(?!\d)/.test(scrubbed)) {
+    const match = scrubbed.match(/(?<!\d)\d+,\d{1,2}(?!\d)/);
+    return {
+      extraNumbers: match ? [match[0]] : ['comma-decimal'],
+      notationIssue: `Use US decimal point "." instead of comma-decimal "${match?.[0] ?? ''}".`,
+    };
+  }
+
+  // Check multi-group dot-thousands (e.g. 1.200.000) or conflicting single-group dot-thousands (1.200 when 1200/1,200 is required)
+  const multiDotMatch = scrubbed.match(/\b\d{1,3}(?:\.\d{3}){2,}\b/);
+  if (multiDotMatch) {
+    return {
+      extraNumbers: [multiDotMatch[0]],
+      notationIssue: `Use US comma thousands separators instead of "${multiDotMatch[0]}".`,
+    };
+  }
+  const singleDot3Matches = scrubbed.match(/\b\d{1,3}\.\d{3}\b/g) ?? [];
+  for (const tok of singleDot3Matches) {
+    if (requiredExact3Dec.has(tok) || allowedTokens.has(tok)) continue;
+    const digitsOnly = tok.replace(/\./g, '');
+    if (allowedIntStrings.has(digitsOnly)) {
+      return {
+        extraNumbers: [tok],
+        notationIssue: `Do not convert thousands commas into dots ("${tok}"). Keep US formatting.`,
+      };
+    }
+  }
+
+  // Exempt (0, 0) ONLY when (0, 0) or origin/origen is in reference
+  if (/\(\s*0\s*,\s*0\s*\)|\borig[ei]n\b/i.test(reference)) {
+    scrubbed = scrubbed.replace(/\(\s*0\s*,\s*0\s*\)/g, ' ');
+  }
+
+  // Exempt superscript-exponent powers (e.g. 10², 10³, 10⁴) when present in reference
+  const expRegex = /10([⁰¹²³⁴⁵])|10\^([0-5])\b/g;
+  let expMatch: RegExpExecArray | null;
+  while ((expMatch = expRegex.exec(reference)) !== null) {
+    const expDigit = expMatch[1] ? SUPERSCRIPT_DIGITS[expMatch[1]] : expMatch[2];
+    if (expDigit !== undefined) {
+      const supChar = Object.entries(SUPERSCRIPT_DIGITS).find(([, d]) => d === expDigit)?.[0];
+      if (supChar) {
+        scrubbed = scrubbed.replace(new RegExp(`10${supChar}`, 'g'), ' ');
+      }
+      scrubbed = scrubbed.replace(new RegExp(`10\\^${expDigit}\\b`, 'g'), ' ');
+    }
+  }
+
+  // Exempt fixed manipulative/unit idioms ("1-unit"/"1 unidad", "10-frame"/"marco de 10", etc.) when in reference
+  for (const group of FIXED_IDIOM_GROUPS) {
+    if (group.some((re) => {
+      re.lastIndex = 0;
+      return re.test(reference);
+    })) {
+      for (const re of group) {
+        re.lastIndex = 0;
+        scrubbed = scrubbed.replace(re, ' ');
+      }
+    }
+  }
+
+  const extracted = scrubbed.match(/\d+\/\d+|\d+(?:,\d{3})*(?:\.\d+)?/g) ?? [];
+  const extraNumbers: string[] = [];
+  for (const tok of extracted) {
+    if (!allowedTokens.has(tok) && !allowedTokens.has(tok.replace(/,/g, ''))) {
+      if (!extraNumbers.includes(tok)) {
+        extraNumbers.push(tok);
+      }
+    }
+  }
+
+  return { extraNumbers };
+}
+
+function checkSpanishLanguageAndTerminology(
+  scenario: string,
+  opts: VerifyStoryOptions
+): string | undefined {
+  if (opts.language !== 'es') return undefined;
+
+  const hasSpanishDiacritic = /[¿¡ñÑáéíóúüÁÉÍÓÚÜ]/.test(scenario);
+  const spanishTokenMatches = scenario.match(SPANISH_COMMON_TOKENS_RE) ?? [];
+  if (!hasSpanishDiacritic && spanishTokenMatches.length < 2) {
+    return 'Spanish output does not appear to be written in Spanish.';
+  }
+
+  if (ENGLISH_BOILERPLATE_IN_ES_RE.test(scenario)) {
+    return 'Spanish scenario contains untranslated English question/instruction phrasing.';
+  }
+  if (opts.clueReason && ENGLISH_BOILERPLATE_IN_ES_RE.test(opts.clueReason)) {
+    return 'Spanish clueReason contains untranslated English phrasing.';
+  }
+
+  if (ENGLISH_MATH_LEAK_RE.test(scenario)) {
+    return 'Spanish scenario contains English-only math terminology.';
+  }
+  if (opts.clueReason && ENGLISH_MATH_LEAK_RE.test(opts.clueReason)) {
+    return 'Spanish clueReason contains English-only math terminology.';
+  }
+  if (opts.vocab) {
+    for (const v of opts.vocab) {
+      if (ENGLISH_MATH_LEAK_RE.test(v.term) || ENGLISH_MATH_LEAK_RE.test(v.definition)) {
+        return `Spanish vocab "${v.term}" contains English-only math terminology.`;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+export function verifyRemixedStory(
   scenario: string,
   requiredNumbers: string[],
   cluePhrases: string[],
   minLen = 20,
-  maxLen = 580
-): { ok: boolean; missingNumbers: string[]; validClues: string[] } {
+  maxLen = 580,
+  opts: VerifyStoryOptions = {}
+): VerifyRemixedStoryResult {
   const cleanedScenario = scenario.trim();
   const missingNumbers = requiredNumbers.filter((n) => !containsRequiredNumber(cleanedScenario, n));
   const lowerScenario = cleanedScenario.toLowerCase();
@@ -161,10 +637,134 @@ export function verifyStoryPayload(
   }
 
   const lengthOk = cleanedScenario.length >= minLen && cleanedScenario.length <= maxLen;
+
+  const { extraNumbers, notationIssue } = findExtraStrayNumbers(
+    cleanedScenario,
+    requiredNumbers,
+    opts
+  );
+  const spelledNumbers = findSpelledOutStrayNumbers(cleanedScenario, opts);
+
+  let leakedAnswer: string | undefined;
+  if (opts.expectedDisplay) {
+    const expTrimmed = opts.expectedDisplay.trim();
+    const expCore = expTrimmed.replace(/^\$/, '').trim();
+    const allowedSet = new Set(
+      requiredNumbers.flatMap((n) => [n.trim(), n.trim().replace(/,/g, '')])
+    );
+
+    if (expCore) {
+      // 1. Check explicit equation answer leaks even when expectedDisplay is in requiredNumbers (e.g., "(4 ÷ 2 = 2)")
+      const eqLeakRe = new RegExp(
+        `(?:=|\\bequals\\b|\\bes\\s+igual\\s+a\\b)\\s*\\$?${escapeRegex(expCore).replace(/\\s+/g, '\\s+')}(?!(?:\\d|\\.\\d|,\\d|/\\d))`,
+        'i'
+      );
+      if (eqLeakRe.test(cleanedScenario)) {
+        leakedAnswer = expTrimmed;
+      }
+
+      // 2. Check full contiguous expectedDisplay (e.g., mixed number "1 1/2" even if "1" & "1/2" are in requiredNumbers)
+      if (!leakedAnswer && !allowedSet.has(expCore) && !allowedSet.has(expCore.replace(/,/g, ''))) {
+        const expTokens =
+          expCore.match(/\(\s*\d+\s*,\s*\d+\s*\)|\d+\/\d+|\d+(?:,\d{3})*(?:\.\d+)?/g) ?? [];
+        if (expTokens.length >= 2) {
+          const fullSeqRe = new RegExp(
+            `(?<![\\d.,/])${escapeRegex(expCore).replace(/\\s+/g, '\\s+')}(?!(?:\\d|\\.\\d|,\\d|/\\d))`,
+            'i'
+          );
+          if (fullSeqRe.test(cleanedScenario)) {
+            leakedAnswer = expTrimmed;
+          }
+        }
+        if (!leakedAnswer) {
+          for (const et of expTokens) {
+            if (!allowedSet.has(et) && !allowedSet.has(et.replace(/,/g, ''))) {
+              if (containsRequiredNumber(cleanedScenario, et)) {
+                leakedAnswer = expTrimmed;
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const operationDrift = checkOperationSemantics(cleanedScenario, opts);
+  const languageIssue = checkSpanishLanguageAndTerminology(cleanedScenario, opts);
+
+  const ok =
+    lengthOk &&
+    missingNumbers.length === 0 &&
+    extraNumbers.length === 0 &&
+    spelledNumbers.length === 0 &&
+    !notationIssue &&
+    !leakedAnswer &&
+    !operationDrift &&
+    !languageIssue;
+
+  let correctionNote: string | undefined;
+  if (!ok) {
+    const reasons: string[] = [];
+    if (missingNumbers.length > 0) {
+      reasons.push(
+        `Missing required numbers: ${missingNumbers.join(', ')}. Include every required number verbatim as ASCII digits/symbols.`
+      );
+    }
+    if (notationIssue) {
+      reasons.push(notationIssue);
+    }
+    if (extraNumbers.length > 0) {
+      reasons.push(
+        `Do not introduce extra numbers (${extraNumbers.join(', ')}). Only use the required numbers.`
+      );
+    }
+    if (spelledNumbers.length > 0) {
+      reasons.push(
+        `Do not spell out numbers as words (${spelledNumbers.join(', ')}). Use only the required digits.`
+      );
+    }
+    if (leakedAnswer) {
+      reasons.push(`Do not reveal the target answer (${leakedAnswer}) inside the scenario.`);
+    }
+    if (operationDrift) {
+      reasons.push(operationDrift);
+    }
+    if (languageIssue) {
+      reasons.push(`${languageIssue} Write scenario, clueReason, and vocab strictly in Spanish math terminology.`);
+    }
+    if (!lengthOk) {
+      reasons.push(`Keep the scenario between ${minLen} and ${maxLen} characters as plain text.`);
+    }
+    correctionNote = reasons.join(' ');
+  }
+
   return {
-    ok: lengthOk && missingNumbers.length === 0,
+    ok,
     missingNumbers,
+    extraNumbers,
+    spelledNumbers,
     validClues: validClues.slice(0, 6),
+    ...(leakedAnswer ? { leakedAnswer } : {}),
+    ...(operationDrift ? { operationDrift } : {}),
+    ...(languageIssue ? { languageIssue } : {}),
+    ...(correctionNote ? { correctionNote } : {}),
+  };
+}
+
+export function verifyStoryPayload(
+  scenario: string,
+  requiredNumbers: string[],
+  cluePhrases: string[],
+  minLen = 20,
+  maxLen = 580,
+  opts?: VerifyStoryOptions
+): { ok: boolean; missingNumbers: string[]; validClues: string[] } {
+  const res = verifyRemixedStory(scenario, requiredNumbers, cluePhrases, minLen, maxLen, opts);
+  return {
+    ok: res.ok,
+    missingNumbers: res.missingNumbers,
+    validClues: res.validClues,
   };
 }
 
@@ -342,7 +942,7 @@ export async function remixSingleStory(
       `Math Category: ${req.category}`,
       req.standard ? `CCSS Standard: ${req.standard}` : null,
       `Exact Math Setup: ${req.operationSummary}`,
-      `Required Numbers (MUST appear verbatim in scenario): ${req.requiredNumbers.join(', ')}`,
+      `Required Numbers (MUST appear verbatim in scenario): ${req.requiredNumbers.length > 0 ? req.requiredNumbers.join(', ') : '(keep exact math terms; do not add numbers)'}`,
       `Reference Problem: ${req.baseScenario}`,
       `Reference Strategy Clue: ${req.baseClueReason}`,
       `Theme: ${THEME_DESCRIPTIONS[req.theme]}`,
@@ -375,7 +975,14 @@ export async function remixSingleStory(
         : req.baseClueReason;
     const vocab = sanitizeVocab(raw.vocab);
 
-    const check = verifyStoryPayload(scenario, req.requiredNumbers, cluePhrases);
+    const check = verifyRemixedStory(scenario, req.requiredNumbers, cluePhrases, 20, 580, {
+      language: req.language,
+      category: req.category,
+      operationSummary: req.operationSummary,
+      baseScenario: req.baseScenario,
+      clueReason,
+      vocab,
+    });
     if (check.ok) {
       const result: RemixedStoryResult = {
         scenario,
@@ -389,9 +996,7 @@ export async function remixSingleStory(
     }
 
     correctionNote =
-      check.missingNumbers.length > 0
-        ? `Your previous draft was missing these exact numbers: ${check.missingNumbers.join(', ')}. Include every required number verbatim as ASCII digits/symbols without spelling them out or changing "." and ",".`
-        : 'Keep the scenario between 20 and 550 characters as plain text.';
+      check.correctionNote ?? 'Keep the scenario between 20 and 550 characters as plain text.';
   }
 
   return {
@@ -492,7 +1097,21 @@ export async function generateWorksheetStories(
       };
     }
 
-    const check = verifyStoryPayload(generated.scenario, orig.requiredNumbers, generated.cluePhrases, 16, 580);
+    const check = verifyRemixedStory(
+      generated.scenario,
+      orig.requiredNumbers,
+      generated.cluePhrases,
+      16,
+      580,
+      {
+        language: req.language,
+        category: orig.unitLabel,
+        operationSummary: orig.basePrompt,
+        baseScenario: orig.basePrompt,
+        expectedDisplay: orig.expectedDisplay,
+        clueReason: generated.clueReason,
+      }
+    );
     if (!check.ok) {
       usedFallbackCount++;
       return {
@@ -513,9 +1132,13 @@ export async function generateWorksheetStories(
     };
   });
 
+  const cleanVocab = sanitizeVocab(raw.vocab).filter((v) =>
+    isSpanish ? !ENGLISH_MATH_LEAK_RE.test(v.term) && !ENGLISH_MATH_LEAK_RE.test(v.definition) : true
+  );
+
   return {
     items,
-    vocab: sanitizeVocab(raw.vocab),
+    vocab: cleanVocab,
     usedFallbackCount,
   };
 }

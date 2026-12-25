@@ -1305,3 +1305,42 @@ export function generateG3Unit6SprintProblem(
   }
   return candidate;
 }
+
+export interface RulerPlotDemoStep {
+  title: string;
+  narration: string;
+  highlight: number[];
+}
+
+export function buildRulerPlotDemoSteps(
+  rulerQuarters: number,
+  datasetTitle: string,
+  plotAnalysis: LinePlotAnalysis
+): RulerPlotDemoStep[] {
+  const minStr = formatQuarterInches(plotAnalysis.minQuarters);
+  const maxStr = formatQuarterInches(plotAnalysis.maxQuarters);
+  const rangeStr = formatQuarterInches(plotAnalysis.rangeQuarters);
+  const modeStr = formatQuarterInches(plotAnalysis.mostCommon);
+  return [
+    {
+      title: '1. Read quarter-inch marks from 0',
+      narration: `Each whole inch is split into 4 equal quarter-inches (¼, ½, ¾, 1). Here, the ruler highlights ${formatQuarterInches(rulerQuarters)} inches, and the "${datasetTitle}" line plot shows ${plotAnalysis.totalCount} measurements.`,
+      highlight: [],
+    },
+    {
+      title: '2. Locate shortest & longest values',
+      narration: `Scan the leftmost and rightmost X marks: shortest is ${minStr} in and longest is ${maxStr} in.`,
+      highlight: [plotAnalysis.minQuarters, plotAnalysis.maxQuarters],
+    },
+    {
+      title: '3. Subtract to find the range',
+      narration: `Find the difference between longest and shortest: ${maxStr} − ${minStr} = ${rangeStr} inches.`,
+      highlight: [plotAnalysis.minQuarters, plotAnalysis.maxQuarters],
+    },
+    {
+      title: '4. Find the most common measurement',
+      narration: `Look for the tallest stack of X marks: ${modeStr} inches appears ${plotAnalysis.counts[plotAnalysis.mostCommon] ?? 0} times!`,
+      highlight: plotAnalysis.mostCommonQuarters,
+    },
+  ];
+}

@@ -93,7 +93,7 @@ export const STRATEGY_ANCHOR_CHARTS: readonly StrategyAnchorChart[] = [
     ],
     stepsEs: [
       'Construya el total como filas iguales (grupos) y columnas.',
-      'Cuente de salto usando primero la parte más fácil (como de 5 en 5 o de 2 en 2).',
+      'Cuente en saltos usando primero la parte más fácil (como de 5 o de 2).',
       'Trace una línea punteada para dividir una multiplicación difícil en dos fáciles.',
       'Sume ambas áreas parciales para hallar el producto total: 20 + 4 = 24.',
     ],
@@ -186,7 +186,7 @@ export const STRATEGY_ANCHOR_CHARTS: readonly StrategyAnchorChart[] = [
     stepsEs: [
       'Paso 1 (Unidades): 6 × 4 = 24. Escriba 4 abajo y lleve 2 arriba del 3.',
       'Paso 2 (Decenas): 6 × 3 = 18, más el 2 llevado = 20. Primera fila: 204.',
-      'Paso 3 (Cero de posición): Coloque un 0 en las unidades porque multiplica por 20 (no por 2).',
+      'Paso 3 (Cero de posición 0): Coloque un 0 en las unidades porque multiplica por 20 (no por 2).',
       'Paso 4 (20 × 34): 2 × 4 = 8, 2 × 3 = 6 → 680. Sume 204 + 680 = 884.',
     ],
     familyQuestionsEn: [
@@ -348,7 +348,7 @@ export const STRATEGY_ANCHOR_CHARTS: readonly StrategyAnchorChart[] = [
       'How can you tell from the bottom strip how much more is needed to make 1 whole?',
     ],
     familyQuestionsEs: [
-      '¿Por qué 2/5 NO es una respuesta razonable para 1/2 + 1/3?',
+      '¿Por qué 2/5 NO es una respuesta razonable para 1/2 + 1/3? (Pista: ¡2/5 es menor que 1/2!)',
       '¿Cómo puedes ver en la barra inferior cuánto falta para llegar a 1 entero?',
     ],
   },

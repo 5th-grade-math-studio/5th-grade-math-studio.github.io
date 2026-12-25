@@ -658,3 +658,345 @@ export function generateIdentifyDigitQuestion(prev?: string) {
     answer: String(decomp.allDigits[place]),
   };
 }
+
+export type DecimalSubTopic = 'place-value' | 'compare' | 'round';
+
+export interface DecimalDemoStep {
+  narration: string;
+  shiftVal?: string;
+  shiftDir?: 'left' | 'right' | null;
+  highlightPlace?: DecimalPlaceKey | null;
+  compareA?: string;
+  compareB?: string;
+  annexZeros?: boolean;
+  activeCol?: DecimalPlaceKey | null;
+  revealRelation?: boolean;
+  roundVal?: string;
+  roundTarget?: RoundingTarget;
+  revealBounds?: boolean;
+  revealMidpoint?: boolean;
+  revealMarker?: boolean;
+  revealAnswer?: boolean;
+}
+
+export interface DecimalDemoSlide {
+  id: string;
+  label: string;
+  tag: string;
+  topic: DecimalSubTopic;
+  steps: DecimalDemoStep[];
+}
+
+export const DECIMAL_DEMO_PRESETS: DecimalDemoSlide[] = [
+  {
+    id: 'shift-047',
+    label: '0.47 × 10',
+    tag: 'Digit Shift',
+    topic: 'place-value',
+    steps: [
+      {
+        narration: 'Start with 0.47 on the chart: 4 tenths (0.4) and 7 hundredths (0.07).',
+        shiftVal: '0.47',
+        shiftDir: null,
+        highlightPlace: null,
+      },
+      {
+        narration: 'Notice the decimal point is anchored! When we multiply by 10, every digit grows 10 times bigger.',
+        shiftVal: '0.47',
+        shiftDir: null,
+        highlightPlace: 'tenths',
+      },
+      {
+        narration: 'Shift every digit ONE place LEFT: 4 tenths becomes 4 ones, and 7 hundredths becomes 7 tenths. Result: 4.7!',
+        shiftVal: '4.7',
+        shiftDir: 'left',
+        highlightPlace: 'ones',
+      },
+    ],
+  },
+  {
+    id: 'compare-trap',
+    label: '3.4 vs 3.38',
+    tag: 'Length Trap',
+    topic: 'compare',
+    steps: [
+      {
+        narration: 'Watch out for the length trap! Many students guess 3.38 is bigger because it has more digits.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: false,
+        activeCol: null,
+        revealRelation: false,
+      },
+      {
+        narration: 'Step 1: Line up the decimal points and annex a trailing zero so 3.4 reads as 3.40.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: true,
+        activeCol: null,
+        revealRelation: false,
+      },
+      {
+        narration: 'Step 2: Compare left to right! Ones are tied (3 = 3), so move to the Tenths column.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: true,
+        activeCol: 'ones',
+        revealRelation: false,
+      },
+      {
+        narration: 'Step 3: In Tenths, 4 > 3! That decides it right away — 3.4 > 3.38.',
+        compareA: '3.4',
+        compareB: '3.38',
+        annexZeros: true,
+        activeCol: 'tenths',
+        revealRelation: true,
+      },
+    ],
+  },
+  {
+    id: 'round-4672',
+    label: 'Round 4.672',
+    tag: 'To Tenths',
+    topic: 'round',
+    steps: [
+      {
+        narration: 'We want to round 4.672 to the nearest Tenth. First find the two tenth benchmarks it sits between.',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: false,
+        revealMarker: false,
+        revealAnswer: false,
+      },
+      {
+        narration: 'Add the midpoint halfway between 4.6 and 4.7: that is 4.65.',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: false,
+        revealAnswer: false,
+      },
+      {
+        narration: 'Plot 4.672 on the line. Notice the Hundredths decider digit is 7, which is past the midpoint!',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: false,
+      },
+      {
+        narration: 'Since 7 ≥ 5, 4.672 is closer to 4.7 — round UP to 4.7!',
+        roundVal: '4.672',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: true,
+      },
+    ],
+  },
+  {
+    id: 'round-carry',
+    label: 'Round 2.96',
+    tag: 'Carry-Over 9',
+    topic: 'round',
+    steps: [
+      {
+        narration: 'Rounding a 9 can feel tricky! Between which two tenths does 2.96 lie?',
+        roundVal: '2.96',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: false,
+        revealMarker: false,
+        revealAnswer: false,
+      },
+      {
+        narration: 'One tenth above 2.9 is 3.0 (ten tenths regroup into 1 whole!). The midpoint is 2.95.',
+        roundVal: '2.96',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: false,
+      },
+      {
+        narration: 'The decider digit is 6 (≥ 5), so 2.96 rounds UP to 3.0!',
+        roundVal: '2.96',
+        roundTarget: 'tenths',
+        revealBounds: true,
+        revealMidpoint: true,
+        revealMarker: true,
+        revealAnswer: true,
+      },
+    ],
+  },
+];
+
+export function buildDecimalShiftDemoSlide(
+  rawVal: string,
+  shiftExponent: -3 | -2 | -1 | 0 | 1 | 2 | 3
+): { ok: true; slide: DecimalDemoSlide; factorLabel: string; original: string } | { ok: false; error: string } {
+  const parsed = parseDecimal(rawVal);
+  if (!parsed.valid) {
+    return { ok: false, error: parsed.error ?? 'Enter a valid decimal.' };
+  }
+  const shifted = shiftDecimalPowerOf10(parsed.canonical, shiftExponent);
+  if (!shifted.valid) {
+    return { ok: false, error: shifted.error ?? 'Result is out of chart range.' };
+  }
+  const dirWord = shiftExponent > 0 ? 'LEFT' : 'RIGHT';
+  const places = Math.abs(shiftExponent);
+  return {
+    ok: true,
+    factorLabel: shifted.factorLabel,
+    original: shifted.original,
+    slide: {
+      id: `custom-shift-${shifted.original}-${shiftExponent}`,
+      label: `${shifted.original} ${shifted.factorLabel}`,
+      tag: 'Custom',
+      topic: 'place-value',
+      steps: [
+        {
+          narration: `Start with ${shifted.original} on the place-value chart.`,
+          shiftVal: shifted.original,
+          shiftDir: null,
+          highlightPlace: null,
+        },
+        {
+          narration: `The decimal point is anchored! ${shifted.factorLabel} shifts every digit ${places} place${places === 1 ? '' : 's'} ${dirWord}.`,
+          shiftVal: shifted.original,
+          shiftDir: null,
+          highlightPlace: shiftExponent > 0 ? 'ones' : 'tenths',
+        },
+        {
+          narration: `Result: ${shifted.original} ${shifted.factorLabel} = ${shifted.result}. (${shifted.directionLabel})`,
+          shiftVal: shifted.result,
+          shiftDir: shiftExponent > 0 ? 'left' : 'right',
+          highlightPlace: null,
+        },
+      ],
+    },
+  };
+}
+
+export function buildDecimalCompareDemoSlide(
+  rawA: string,
+  rawB: string
+): { ok: true; slide: DecimalDemoSlide } | { ok: false; error: string } {
+  const pa = parseDecimal(rawA);
+  if (!pa.valid) {
+    return { ok: false, error: pa.error ?? 'Enter a valid first decimal.' };
+  }
+  const pb = parseDecimal(rawB);
+  if (!pb.valid) {
+    return { ok: false, error: pb.error ?? 'Enter a valid second decimal.' };
+  }
+  const res = compareDecimals(pa.rawNormalized, pb.rawNormalized);
+  return {
+    ok: true,
+    slide: {
+      id: `custom-compare-${res.aRaw}-${res.bRaw}`,
+      label: `${res.aRaw} vs ${res.bRaw}`,
+      tag: 'Custom',
+      topic: 'compare',
+      steps: [
+        {
+          narration: `Compare ${res.aRaw} and ${res.bRaw}. First place both decimals on the aligned grid.`,
+          compareA: res.aRaw,
+          compareB: res.bRaw,
+          annexZeros: false,
+          activeCol: null,
+          revealRelation: false,
+        },
+        {
+          narration: `Step 1: Line up the decimal points and annex trailing zeros so both numbers reach the same place value.`,
+          compareA: res.aRaw,
+          compareB: res.bRaw,
+          annexZeros: true,
+          activeCol: null,
+          revealRelation: false,
+        },
+        {
+          narration:
+            res.decidingPlace && res.decidingPlaceLabel
+              ? `Step 2: Compare left to right — look at the ${res.decidingPlaceLabel} column first!`
+              : `Step 2: Check every place from left to right — every column matches!`,
+          compareA: res.aRaw,
+          compareB: res.bRaw,
+          annexZeros: true,
+          activeCol: res.decidingPlace,
+          revealRelation: false,
+        },
+        {
+          narration: res.explanation,
+          compareA: res.aRaw,
+          compareB: res.bRaw,
+          annexZeros: true,
+          activeCol: res.decidingPlace,
+          revealRelation: true,
+        },
+      ],
+    },
+  };
+}
+
+export function buildDecimalRoundDemoSlide(
+  rawVal: string,
+  target: RoundingTarget
+): { ok: true; slide: DecimalDemoSlide } | { ok: false; error: string } {
+  const p = parseDecimal(rawVal);
+  if (!p.valid) {
+    return { ok: false, error: p.error ?? 'Enter a valid decimal to round.' };
+  }
+  const res = roundDecimal(p.rawNormalized, target);
+  return {
+    ok: true,
+    slide: {
+      id: `custom-round-${res.input}-${target}`,
+      label: `Round ${res.input}`,
+      tag: 'Custom',
+      topic: 'round',
+      steps: [
+        {
+          narration: `Round ${res.input} to the nearest ${res.targetLabel}. It sits between ${res.lowerBound} and ${res.upperBound}.`,
+          roundVal: res.input,
+          roundTarget: target,
+          revealBounds: true,
+          revealMidpoint: false,
+          revealMarker: false,
+          revealAnswer: false,
+        },
+        {
+          narration: `Add the midpoint halfway between ${res.lowerBound} and ${res.upperBound}: ${res.midpoint}.`,
+          roundVal: res.input,
+          roundTarget: target,
+          revealBounds: true,
+          revealMidpoint: true,
+          revealMarker: false,
+          revealAnswer: false,
+        },
+        {
+          narration: `Plot ${res.input} on the line. The ${res.deciderLabel} decider digit is ${res.deciderDigit}.`,
+          roundVal: res.input,
+          roundTarget: target,
+          revealBounds: true,
+          revealMidpoint: true,
+          revealMarker: true,
+          revealAnswer: false,
+        },
+        {
+          narration: res.explanation,
+          roundVal: res.input,
+          roundTarget: target,
+          revealBounds: true,
+          revealMidpoint: true,
+          revealMarker: true,
+          revealAnswer: true,
+        },
+      ],
+    },
+  };
+}

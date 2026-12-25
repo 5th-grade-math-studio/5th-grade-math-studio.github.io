@@ -236,12 +236,18 @@ function drawDecimalsDivide(
 ): void {
   let topOffset = 0;
   if (spec.shiftHint) {
+    const hintText = sanitizeWorkspaceText(spec.shiftHint);
+    let hintSize = 7.5;
+    doc.font('Helvetica').fontSize(hintSize);
+    while (hintSize > 5.8 && doc.widthOfString(hintText) > w - 8) {
+      hintSize -= 0.5;
+      doc.fontSize(hintSize);
+    }
+    const hintH = doc.heightOfString(hintText, { width: w - 8 });
     doc
-      .font('Helvetica')
-      .fontSize(7.5)
       .fillColor(WS_COLORS.muted)
-      .text(sanitizeWorkspaceText(spec.shiftHint), x + 4, y, { width: w - 8, lineBreak: false });
-    topOffset = 11;
+      .text(hintText, x + 4, y, { width: w - 8 });
+    topOffset = Math.max(11, Math.ceil(hintH) + 3);
   }
 
   const cleanRaw = spec.dividendStr.trim().replace(/,/g, '');
@@ -520,6 +526,7 @@ function drawCoordinatePlane(
   const toY = (vy: number) => oy + (maxAxis - vy) * step;
 
   const labelStep = maxAxis <= 10 ? 2 : Math.ceil(maxAxis / 5);
+  const placedBoxes: Array<{ x: number; y: number; right: number; bottom: number }> = [];
 
   for (let i = 0; i <= maxAxis; i++) {
     const gx = toX(i);
@@ -543,12 +550,14 @@ function drawCoordinatePlane(
         .fontSize(6.5)
         .fillColor(WS_COLORS.muted)
         .text(String(i), gx - 7, oy + size + 3, { width: 14, align: 'center', lineBreak: false });
+      placedBoxes.push({ x: gx - 6, y: oy + size + 2, right: gx + 6, bottom: oy + size + 10 });
       if (i > 0) {
         doc
           .font('Helvetica-Bold')
           .fontSize(6.5)
           .fillColor(WS_COLORS.muted)
           .text(String(i), ox - 16, gy - 3, { width: 13, align: 'right', lineBreak: false });
+        placedBoxes.push({ x: ox - 16, y: gy - 4, right: ox - 2, bottom: gy + 5 });
       }
     }
   }
@@ -562,6 +571,7 @@ function drawCoordinatePlane(
     .fontSize(7.5)
     .fillColor(WS_COLORS.ink)
     .text('y', ox + 6, topY - 4, { width: 10, lineBreak: false });
+  placedBoxes.push({ x: ox + 5, y: topY - 5, right: ox + 15, bottom: topY + 6 });
 
   const rightX = ox + size + 6;
   doc.moveTo(ox + size - 2, oy + size).lineTo(rightX, oy + size).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
@@ -571,6 +581,7 @@ function drawCoordinatePlane(
     .fontSize(7.5)
     .fillColor(WS_COLORS.ink)
     .text('x', rightX + 4, oy + size - 4, { width: 8, lineBreak: false });
+  placedBoxes.push({ x: rightX + 3, y: oy + size - 5, right: rightX + 12, bottom: oy + size + 5 });
 
   // Points & optional polygon
   const pts = (spec.points ?? []).filter(
@@ -588,16 +599,71 @@ function drawCoordinatePlane(
     doc.restore();
   }
 
+  const overlapsPlaced = (box: { x: number; y: number; right: number; bottom: number }) =>
+    placedBoxes.some(
+      (p) => Math.min(box.right, p.right) - Math.max(box.x, p.x) > 0.5 && Math.min(box.bottom, p.bottom) - Math.max(box.y, p.y) > 0.5
+    );
+
   for (const pt of pts) {
     const px = toX(pt.x);
     const py = toY(pt.y);
     doc.circle(px, py, 2.8).fillAndStroke(WS_COLORS.indigoStroke, WS_COLORS.ink);
     if (pt.label) {
+      const lbl = sanitizeWorkspaceText(pt.label);
+      doc.font('Helvetica-Bold').fontSize(7.5);
+      const lw = Math.max(6, doc.widthOfString(lbl));
+      const lh = 8.5;
+      const candidates: Array<[number, number]> = [
+        [px + 4, py - 9],
+        [px + 4, py + 3],
+        [px - lw - 4, py - 9],
+        [px - lw - 4, py + 3],
+        [px + 4, py - 20],
+        [px + 4, py + 14],
+        [px - lw - 4, py - 20],
+        [px - lw - 4, py + 14],
+        [px - lw / 2, py - 12],
+        [px - lw / 2, py + 5],
+        [px + 10, py - 4],
+        [px - lw - 10, py - 4],
+        [px + 4, py - 30],
+        [px - lw - 14, py - 20],
+        [px + lw + 6, py - 9],
+        [px + 4, py - 40],
+      ];
+      const overlapArea = (box: { x: number; y: number; right: number; bottom: number }) =>
+        placedBoxes.reduce((sum, p) => {
+          const ow = Math.max(0, Math.min(box.right, p.right) - Math.max(box.x, p.x));
+          const oh = Math.max(0, Math.min(box.bottom, p.bottom) - Math.max(box.y, p.y));
+          return sum + ow * oh;
+        }, 0);
+
+      let chosenX = Math.max(x + 1, Math.min(x + w - lw - 1, px + 4));
+      let chosenY = Math.max(y + 1, Math.min(y + h - lh - 1, py - 9));
+      let bestArea = Infinity;
+      for (const [cxCand, cyCand] of candidates) {
+        const clampedX = Math.max(x + 1, Math.min(x + w - lw - 1, cxCand));
+        const clampedY = Math.max(y + 1, Math.min(y + h - lh - 1, cyCand));
+        const box = { x: clampedX - 1, y: clampedY - 1, right: clampedX + lw + 1, bottom: clampedY + lh + 1 };
+        if (!overlapsPlaced(box)) {
+          chosenX = clampedX;
+          chosenY = clampedY;
+          bestArea = 0;
+          break;
+        }
+        const area = overlapArea(box);
+        if (area < bestArea) {
+          bestArea = area;
+          chosenX = clampedX;
+          chosenY = clampedY;
+        }
+      }
+      placedBoxes.push({ x: chosenX - 1, y: chosenY - 1, right: chosenX + lw + 1, bottom: chosenY + lh + 1 });
       doc
         .font('Helvetica-Bold')
         .fontSize(7.5)
         .fillColor(WS_COLORS.ink)
-        .text(sanitizeWorkspaceText(pt.label), px + 4, py - 8, { width: 24, lineBreak: false });
+        .text(lbl, chosenX, chosenY, { width: lw + 4, lineBreak: false });
     }
   }
 }
@@ -624,6 +690,18 @@ function drawNumberLine(
   const rawTotalSubticks = Math.round(span * Math.max(1, spec.stepDenom));
   const useUnitTicks = rawTotalSubticks > 0 && rawTotalSubticks <= 32;
   const tickCount = useUnitTicks ? rawTotalSubticks : 10;
+  const tickStepPx = tickCount > 0 ? lineW / tickCount : lineW;
+
+  let nlFontSize = 7.5;
+  if (spec.tickLabels && spec.tickLabels.length > 1) {
+    const nonEmpty = spec.tickLabels.map((l) => sanitizeWorkspaceText(l)).filter(Boolean);
+    doc.font('Helvetica-Bold').fontSize(nlFontSize);
+    const maxLblW = nonEmpty.reduce((m, s) => Math.max(m, doc.widthOfString(s)), 0);
+    while (nlFontSize > 5.2 && maxLblW * (nlFontSize / 7.5) > tickStepPx - 2) {
+      nlFontSize -= 0.5;
+    }
+  }
+  const tickBoxW = Math.max(20, Math.min(36, tickStepPx - 1));
 
   for (let i = 0; i <= tickCount; i++) {
     const frac = i / tickCount;
@@ -641,10 +719,10 @@ function drawNumberLine(
     if (spec.tickLabels && spec.tickLabels[i] !== undefined) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(7.5)
+        .fontSize(nlFontSize)
         .fillColor(WS_COLORS.ink)
-        .text(sanitizeWorkspaceText(spec.tickLabels[i]), tx - 16, lineY + 11, {
-          width: 32,
+        .text(sanitizeWorkspaceText(spec.tickLabels[i]), tx - tickBoxW / 2, lineY + 11, {
+          width: tickBoxW,
           align: 'center',
           lineBreak: false,
         });
@@ -1341,11 +1419,22 @@ function drawAngleDiagram(
     .stroke();
   doc.circle(cx, cy, 2.2).fill(WS_COLORS.ink);
 
+  const isNarrow = total / 2 < 22 || known < 22 || total - known < 22;
+  const rFirst = isNarrow ? Math.min(r * 0.44, 28) : 34;
+  const rSecond = isNarrow ? Math.min(r * 0.84, 58) : 36;
+  const lbl1X = Math.max(x + 2, Math.min(x + w - 30, cx + rFirst * Math.cos(midKnown) - 14));
+  const lbl1Y = Math.max(y + 2, Math.min(y + h - 12, cy - rFirst * Math.sin(midKnown) - 4));
+  let lbl2X = Math.max(x + 2, Math.min(x + w - 30, cx + rSecond * Math.cos(midSecond) - 14));
+  let lbl2Y = Math.max(y + 2, Math.min(y + h - 12, cy - rSecond * Math.sin(midSecond) - 4));
+  if (Math.abs(lbl1X - lbl2X) < 18 && Math.abs(lbl1Y - lbl2Y) < 10) {
+    lbl2Y = Math.max(y + 2, lbl1Y - 12);
+  }
+
   doc
     .font('Helvetica-Bold')
     .fontSize(8)
     .fillColor(WS_COLORS.amberText)
-    .text(`${known}\u00B0`, cx + 34 * Math.cos(midKnown) - 14, cy - 34 * Math.sin(midKnown) - 4, {
+    .text(`${known}\u00B0`, lbl1X, lbl1Y, {
       width: 28,
       align: 'center',
       lineBreak: false,
@@ -1356,8 +1445,8 @@ function drawAngleDiagram(
     .fillColor(WS_COLORS.indigoText)
     .text(
       isTotalUnknown ? `${angleB}\u00B0` : '?\u00B0',
-      cx + 36 * Math.cos(midSecond) - 14,
-      cy - 36 * Math.sin(midSecond) - 4,
+      lbl2X,
+      lbl2Y,
       {
         width: 28,
         align: 'center',
@@ -1497,25 +1586,36 @@ function drawLinePlot(
 
   doc.moveTo(lineX1 - 8, baseY).lineTo(lineX2 + 8, baseY).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
 
+  let lpFontSize = 7;
+  if (n > 1) {
+    doc.font('Helvetica-Bold').fontSize(lpFontSize);
+    const maxLblW = labels.reduce((m, s) => Math.max(m, doc.widthOfString(sanitizeWorkspaceText(s))), 0);
+    while (lpFontSize > 5.0 && maxLblW * (lpFontSize / 7) > step - 2) {
+      lpFontSize -= 0.5;
+    }
+  }
+  const lpBoxW = n > 1 ? Math.max(20, Math.min(36, step - 1)) : 36;
+
   for (let i = 0; i < n; i++) {
     const tx = n === 1 ? (lineX1 + lineX2) / 2 : lineX1 + i * step;
     doc.moveTo(tx, baseY - 3).lineTo(tx, baseY + 4).lineWidth(1).strokeColor(WS_COLORS.darkBorder).stroke();
     doc
       .font('Helvetica-Bold')
-      .fontSize(7)
+      .fontSize(lpFontSize)
       .fillColor(WS_COLORS.ink)
-      .text(sanitizeWorkspaceText(labels[i]), tx - 18, baseY + 6, {
-        width: 36,
+      .text(sanitizeWorkspaceText(labels[i]), tx - lpBoxW / 2, baseY + 6, {
+        width: lpBoxW,
         align: 'center',
         lineBreak: false,
       });
 
     const count = Math.max(0, Math.min(8, spec.counts?.[i] ?? 0));
     const stackSpace = Math.max(7, Math.min(10, (baseY - y - 6) / Math.max(1, count)));
+    const xFontSize = stackSpace < 8.5 ? 7 : 8;
     for (let k = 0; k < count; k++) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(8)
+        .fontSize(xFontSize)
         .fillColor(WS_COLORS.amberText)
         .text('X', tx - 6, baseY - 12 - k * stackSpace, { width: 12, align: 'center', lineBreak: false });
     }
@@ -1881,7 +1981,7 @@ function drawMultiplesStrip(
   const len = Math.max(2, Math.min(12, spec.length ?? 6));
   const rowGap = 4;
   const rowH = Math.min(20, (h - (nums.length - 1) * rowGap) / nums.length);
-  const labelW = 76;
+  const labelW = 84;
   const trackX = x + labelW + 6;
   const boxGap = 4;
   const boxW = Math.min(44, (w - labelW - 16 - (len - 1) * boxGap) / len);
@@ -1921,7 +2021,12 @@ function drawScaledGraph(
 ): void {
   const cats = spec.categories.slice(0, 8);
   const maxCount = Math.max(4, ...cats.map((c) => Math.ceil(c.count)));
-  const labelW = 68;
+  doc.font('Helvetica-Bold').fontSize(7.5);
+  const maxCatLabelW = cats.reduce(
+    (m, c) => Math.max(m, doc.widthOfString(sanitizeWorkspaceText(c.label))),
+    0
+  );
+  const labelW = Math.max(68, Math.min(Math.floor(w * 0.44), Math.ceil(maxCatLabelW) + 6));
   const chartX = x + labelW + 6;
   const chartW = w - labelW - 18;
   const headerH = 14;
@@ -1940,11 +2045,16 @@ function drawScaledGraph(
   const startY = y + headerH;
   cats.forEach((cat, idx) => {
     const ry = startY + idx * rowH;
+    const catLbl = sanitizeWorkspaceText(cat.label);
+    let catFontSize = Math.min(7.5, Math.max(5.5, rowH - 1.5));
+    doc.font('Helvetica-Bold').fontSize(catFontSize);
+    while (catFontSize > 5.2 && doc.widthOfString(catLbl) > labelW - 2) {
+      catFontSize -= 0.4;
+      doc.fontSize(catFontSize);
+    }
     doc
-      .font('Helvetica-Bold')
-      .fontSize(7.5)
       .fillColor(WS_COLORS.ink)
-      .text(sanitizeWorkspaceText(cat.label), x, ry + rowH / 2 - 4, {
+      .text(catLbl, x, ry + rowH / 2 - catFontSize * 0.45, {
         width: labelW,
         align: 'right',
         lineBreak: false,
@@ -1981,7 +2091,9 @@ function drawScaledGraph(
 
   if (spec.graphType === 'bar') {
     const axisY = startY + cats.length * rowH + 2;
+    const axisStep = stepW < 18 ? Math.ceil(18 / Math.max(1, stepW)) : 1;
     for (let g = 0; g <= maxCount; g++) {
+      if (g % axisStep !== 0 && g !== maxCount) continue;
       const gx = chartX + g * stepW;
       doc
         .font('Helvetica-Bold')
@@ -2302,45 +2414,179 @@ function drawOpenNumberLine(
   const lineW = lineX2 - lineX1;
   const axisY = y + h * 0.64;
 
-  const toX = (val: number) => {
+  const rawToX = (val: number) => {
     const clamped = Math.max(minVal, Math.min(maxVal, val));
     return lineX1 + ((clamped - minVal) / span) * lineW;
+  };
+
+  const placedBoxes: Array<{ x: number; y: number; right: number; bottom: number }> = [];
+  const overlapsPlaced = (box: { x: number; y: number; right: number; bottom: number }) =>
+    placedBoxes.some(
+      (p) =>
+        Math.min(box.right, p.right) - Math.max(box.x, p.x) > 0.5 &&
+        Math.min(box.bottom, p.bottom) - Math.max(box.y, p.y) > 0.5
+    );
+
+  const placeNonOverlappingLabel = (
+    text: string,
+    fontSize: number,
+    color: string,
+    candidates: Array<[number, number]>,
+    boxW = 36
+  ) => {
+    doc.font('Helvetica-Bold').fontSize(fontSize);
+    const tw = Math.max(6, doc.widthOfString(text));
+    const th = fontSize * 1.05;
+    let chosenBoxX = Math.max(x + 1, Math.min(x + w - boxW - 1, candidates[0][0]));
+    let chosenY = Math.max(y, Math.min(y + h - th - 1, candidates[0][1]));
+
+    for (const [candX, candY] of candidates) {
+      const cx = Math.max(x + 1, Math.min(x + w - boxW - 1, candX));
+      const cy = Math.max(y, Math.min(y + h - th - 1, candY));
+      const textLeft = cx + Math.max(0, (boxW - tw) / 2);
+      const rect = { x: textLeft - 1, y: cy - 1, right: textLeft + tw + 1, bottom: cy + th + 1 };
+      if (!overlapsPlaced(rect)) {
+        chosenBoxX = cx;
+        chosenY = cy;
+        break;
+      }
+    }
+
+    const finalLeft = chosenBoxX + Math.max(0, (boxW - tw) / 2);
+    placedBoxes.push({
+      x: finalLeft - 1,
+      y: chosenY - 1,
+      right: finalLeft + tw + 1,
+      bottom: chosenY + th + 1,
+    });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(fontSize)
+      .fillColor(color)
+      .text(text, chosenBoxX, chosenY, { width: boxW, align: 'center', lineBreak: false });
   };
 
   doc.moveTo(lineX1 - 6, axisY).lineTo(lineX2 + 6, axisY).lineWidth(1.3).strokeColor(WS_COLORS.darkBorder).stroke();
   doc.moveTo(lineX1, axisY - 5).lineTo(lineX1, axisY + 5).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
   doc.moveTo(lineX2, axisY - 5).lineTo(lineX2, axisY + 5).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
-  doc
-    .font('Helvetica-Bold')
-    .fontSize(7.5)
-    .fillColor(WS_COLORS.muted)
-    .text(String(minVal), lineX1 - 16, axisY + 7, { width: 32, align: 'center', lineBreak: false });
-  doc
-    .font('Helvetica-Bold')
-    .fontSize(7.5)
-    .fillColor(WS_COLORS.muted)
-    .text(String(maxVal), lineX2 - 16, axisY + 7, { width: 32, align: 'center', lineBreak: false });
+  placeNonOverlappingLabel(String(minVal), 7.5, WS_COLORS.muted, [[lineX1 - 16, axisY + 7]], 32);
+  placeNonOverlappingLabel(String(maxVal), 7.5, WS_COLORS.muted, [[lineX2 - 16, axisY + 7]], 32);
 
-  let cursor = start;
+  // Compute node X coordinates, expanding tight/compressed jumps so every arc and label remains readable
+  const nodeXs: number[] = [rawToX(start)];
+  const nodeVals: number[] = [start];
+  let tmpCur = start;
+  for (const d of jumps) {
+    tmpCur += d;
+    nodeVals.push(tmpCur);
+    nodeXs.push(rawToX(tmpCur));
+  }
+
+  const allPos = jumps.length > 0 && jumps.every((d) => d >= 0);
+  const allNeg = jumps.length > 0 && jumps.every((d) => d <= 0);
+  if (allPos || allNeg) {
+    const minStepPx = Math.min(34, (lineW * 0.72) / jumps.length);
+    const hasTightStep = jumps.some((_, i) => Math.abs(nodeXs[i + 1] - nodeXs[i]) < minStepPx);
+    if (hasTightStep) {
+      const endVal = nodeVals[nodeVals.length - 1];
+      const rawSpan = Math.abs(rawToX(endVal) - rawToX(start));
+      const desiredSpan = Math.max(
+        rawSpan,
+        Math.min(lineW * 0.76, Math.max(jumps.length * minStepPx, jumps.length * 36))
+      );
+      const safeLeft = lineX1 + (start === minVal ? 0 : 28);
+      const safeRight = lineX2 - (endVal === maxVal ? 0 : 28);
+      const availSpan = Math.max(jumps.length * 20, safeRight - safeLeft);
+      const finalSpan = Math.min(desiredSpan, availSpan);
+
+      let cursorX: number;
+      if (allPos) {
+        const idealStart = start === minVal ? lineX1 : rawToX(start);
+        cursorX = Math.max(safeLeft, Math.min(safeRight - finalSpan, idealStart));
+      } else {
+        const idealStart = start === maxVal ? lineX2 : rawToX(start);
+        cursorX = Math.min(safeRight, Math.max(safeLeft + finalSpan, idealStart));
+      }
+
+      const totalAbs = jumps.reduce((sum, d) => sum + Math.abs(d), 0);
+      const stepMin = Math.min(minStepPx, (finalSpan * 0.85) / jumps.length);
+      const extraBudget = Math.max(0, finalSpan - stepMin * jumps.length);
+
+      nodeXs[0] = cursorX;
+      for (let i = 0; i < jumps.length; i++) {
+        const delta = jumps[i];
+        const stepW = stepMin + (totalAbs > 0 ? (Math.abs(delta) / totalAbs) * extraBudget : 0);
+        cursorX += delta >= 0 ? stepW : -stepW;
+        nodeXs[i + 1] = cursorX;
+      }
+    }
+  }
+
+  // Place start and end ('?') labels below axis first so jump labels avoid them too
+  const sx = nodeXs[0];
+  if (start !== minVal && start !== maxVal) {
+    placeNonOverlappingLabel(
+      String(start),
+      7.5,
+      WS_COLORS.amberText,
+      [
+        [sx - 16, axisY + 8],
+        [sx - 16, axisY + 18],
+        [sx + 5, axisY + 8],
+        [sx - 35, axisY + 8],
+      ],
+      32
+    );
+  }
+
+  if (jumps.length > 0) {
+    const endX = nodeXs[nodeXs.length - 1];
+    const endVal = nodeVals[nodeVals.length - 1];
+    const endInk = jumps[jumps.length - 1] >= 0 ? WS_COLORS.emeraldText : WS_COLORS.roseText;
+    placeNonOverlappingLabel(
+      hideEnd ? '?' : String(endVal),
+      8,
+      endInk,
+      [
+        [endX - 16, axisY + 8],
+        [endX - 16, axisY + 18],
+        [endX + 5, axisY + 8],
+        [endX - 35, axisY + 8],
+        [endX - 16, axisY - 14],
+      ],
+      32
+    );
+  }
+
+  const tierCtrlYs = [y + 10, y + 21, y + 31];
+  const tierLabelYs = [y + 1, y + 12, y + 22];
+
   jumps.forEach((delta, idx) => {
-    const from = cursor;
-    const to = cursor + delta;
-    cursor = to;
-    const x1 = toX(from);
-    const x2 = toX(to);
+    const x1 = nodeXs[idx];
+    const x2 = nodeXs[idx + 1];
     const midX = (x1 + x2) / 2;
-    const ctrlY = Math.max(y + 2, axisY - (Math.abs(delta) >= 10 ? 34 : 24));
     const isLast = idx === jumps.length - 1;
     const stroke = delta >= 0 ? WS_COLORS.emeraldStroke : WS_COLORS.roseStroke;
     const ink = delta >= 0 ? WS_COLORS.emeraldText : WS_COLORS.roseText;
     const label = delta >= 0 ? `+${delta}` : String(delta);
 
+    const stepPx = Math.abs(x2 - x1);
+    const preferredTier = stepPx < 46 ? idx % 3 : Math.abs(delta) >= 10 ? 0 : 1;
+    const ctrlY = Math.max(y + 2, tierCtrlYs[preferredTier]);
+
     doc.moveTo(x1, axisY - 2).quadraticCurveTo(midX, ctrlY, x2, axisY - 2).lineWidth(1.2).strokeColor(stroke).stroke();
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(7.5)
-      .fillColor(ink)
-      .text(label, midX - 18, Math.max(y, ctrlY - 2), { width: 36, align: 'center', lineBreak: false });
+
+    const lblBoxW = Math.max(24, doc.font('Helvetica-Bold').fontSize(7.5).widthOfString(label) + 8);
+    const labelCandidates: Array<[number, number]> = [
+      [midX - lblBoxW / 2, tierLabelYs[preferredTier]],
+      [midX - lblBoxW / 2, tierLabelYs[(preferredTier + 1) % 3]],
+      [midX - lblBoxW / 2, tierLabelYs[(preferredTier + 2) % 3]],
+      [midX + 4, tierLabelYs[preferredTier]],
+      [midX - lblBoxW - 4, tierLabelYs[preferredTier]],
+      [midX + 10, tierLabelYs[(preferredTier + 1) % 3]],
+      [midX - lblBoxW - 10, tierLabelYs[(preferredTier + 1) % 3]],
+    ];
+    placeNonOverlappingLabel(label, 7.5, ink, labelCandidates, lblBoxW);
 
     doc.save();
     if (isLast && hideEnd) {
@@ -2349,25 +2595,9 @@ function drawOpenNumberLine(
     doc.circle(x2, axisY, 3.5).fillAndStroke(isLast && hideEnd ? WS_COLORS.emeraldBg : stroke, stroke);
     doc.undash();
     doc.restore();
-
-    if (isLast) {
-      doc
-        .font('Helvetica-Bold')
-        .fontSize(8)
-        .fillColor(ink)
-        .text(hideEnd ? '?' : String(to), x2 - 16, axisY + 8, { width: 32, align: 'center', lineBreak: false });
-    }
   });
 
-  const sx = toX(start);
   doc.circle(sx, axisY, 3.8).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
-  if (start !== minVal && start !== maxVal) {
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(7.5)
-      .fillColor(WS_COLORS.amberText)
-      .text(String(start), sx - 16, axisY + 8, { width: 32, align: 'center', lineBreak: false });
-  }
 }
 
 const PDF_COIN_META: Record<
@@ -2862,17 +3092,25 @@ function drawK2Compare(
 
   const drawCard = (cx: number, title: string, sub: string, fill: string, stroke: string, textCol: string) => {
     doc.roundedRect(cx, cardY, cardW, cardH, 5).fillAndStroke(fill, stroke);
+    let titleSize = 8.5;
+    doc.font('Helvetica-Bold').fontSize(titleSize);
+    while (titleSize > 5.8 && doc.widthOfString(title) > cardW - 12) {
+      titleSize -= 0.5;
+      doc.fontSize(titleSize);
+    }
     doc
-      .font('Helvetica-Bold')
-      .fontSize(8.5)
       .fillColor(textCol)
       .text(title, cx + 6, cardY + 12, { width: cardW - 12, align: 'center', lineBreak: false });
     if (sub) {
+      let subSize = 8;
+      doc.font('Helvetica-Bold').fontSize(subSize);
+      while (subSize > 5.8 && doc.widthOfString(sub) > cardW - 12) {
+        subSize -= 0.5;
+        doc.fontSize(subSize);
+      }
       doc
-        .font('Helvetica-Bold')
-        .fontSize(8)
         .fillColor(WS_COLORS.ink)
-        .text(sub, cx + 6, cardY + 30, { width: cardW - 12, align: 'center', lineBreak: false });
+        .text(sub, cx + 6, cardY + 32, { width: cardW - 12, align: 'center', lineBreak: false });
     }
   };
 

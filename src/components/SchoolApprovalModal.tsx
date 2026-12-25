@@ -68,34 +68,34 @@ const OPTIONAL_SERVICE_DISCLOSURE =
 function ItSummaryPrintSheet() {
   const totals = getCurriculumTotals(GRADE_LIST);
   return (
-    <div id="print-worksheet-root" className="print-only mx-auto bg-white p-3 text-slate-900">
-      <div className="border-b-2 border-slate-900 pb-1.5">
-        <h1 className="text-base font-black">Elementary Math — School IT &amp; Privacy Approval Summary</h1>
-        <p className="mt-0.5 text-[10px] font-semibold text-slate-700">
+    <div id="print-worksheet-root" className="print-only mx-auto bg-white p-1.5 text-slate-900">
+      <div className="border-b-2 border-slate-900 pb-1">
+        <h1 className="text-sm font-black leading-tight">Elementary Math — School IT &amp; Privacy Approval Summary</h1>
+        <p className="text-[9px] font-semibold leading-tight text-slate-700">
           Public URL: elementarymath.org (HTTPS / TLS 1.3) · Cost: $0/month · {totals.gradeRangeLabel} CCSS Math ·{' '}
           {totals.unitCount} Units / {totals.studioCount} Studios
         </p>
       </div>
 
-      <section className="mt-2">
-        <h2 className="text-[11px] font-black uppercase tracking-wide text-slate-900">Privacy &amp; Security Architecture</h2>
-        <div className="mt-1 grid grid-cols-3 gap-1 text-[9px]">
+      <section className="mt-1">
+        <h2 className="text-[9.5px] font-black uppercase tracking-wide text-slate-900">Privacy &amp; Security Architecture</h2>
+        <div className="mt-0.5 grid grid-cols-3 gap-1 text-[8px]">
           {PRIVACY_ITEMS.map((item) => (
-            <div key={item.title} className="rounded-md border border-slate-300 px-1.5 py-1">
-              <div className="font-extrabold text-slate-900">✓ {item.title}</div>
-              <div className="mt-0.5 text-[8px] leading-tight text-slate-700">{item.detail}</div>
+            <div key={item.title} className="rounded border border-slate-300 px-1.5 py-0.5">
+              <div className="font-extrabold leading-tight text-slate-900">✓ {item.title}</div>
+              <div className="text-[7px] leading-[1.15] text-slate-700">{item.detail}</div>
             </div>
           ))}
         </div>
-        <p className="mt-1 text-[8.5px] font-semibold text-slate-700">
+        <p className="mt-0.5 text-[7.5px] font-semibold leading-tight text-slate-700">
           FERPA &amp; COPPA Alignment: Because zero student records or personal data are collected, transmitted, or stored,
           the site operates strictly as a stateless, zero-data instructional manipulative. Automated CI security tests verify
           this policy on every build.
         </p>
-        <p className="mt-1 text-[8.5px] text-slate-700">
+        <p className="mt-0.5 text-[7.5px] leading-tight text-slate-700">
           <strong>Optional Stateless Story &amp; PDF Service:</strong> {OPTIONAL_SERVICE_DISCLOSURE}
         </p>
-        <div className="mt-1 rounded-md border border-slate-300 bg-slate-50 px-1.5 py-1 text-[8px] leading-tight text-slate-700">
+        <div className="mt-0.5 rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[7.5px] leading-tight text-slate-700">
           <strong className="text-slate-900">Classroom Controls:</strong>{' '}
           <span>
             <strong>Locked Student Exit Tickets (&amp;go=1):</strong> Student links lock into Student Check mode, hiding
@@ -112,43 +112,43 @@ function ItSummaryPrintSheet() {
         </div>
       </section>
 
-      <section className="mt-2 space-y-1.5">
-        <h2 className="text-[11px] font-black uppercase tracking-wide text-slate-900">
+      <section className="mt-1">
+        <h2 className="text-[9.5px] font-black uppercase tracking-wide text-slate-900">
           {totals.gradeRangeLabel} CCSS Curriculum Alignment ({totals.unitCount} Units · {totals.studioCount} Studios)
         </h2>
-        {GRADE_LIST.map((grade) => {
-          const rows = getGradeStandardsRows(grade);
-          return (
-            <div key={grade.grade}>
-              <h3 className="text-[9.5px] font-black text-slate-900">
-                {grade.label} (All {grade.units.length} Units Active · {rows.length} Studios)
-              </h3>
-              <table className="mt-0.5 w-full border-collapse text-[8px] leading-tight">
-                <thead>
-                  <tr className="border-b border-slate-400 text-left">
-                    <th className="py-0.5 pr-1.5 font-black">Unit</th>
-                    <th className="py-0.5 pr-1.5 font-black">Studio</th>
-                    <th className="py-0.5 pr-1.5 font-black">CCSS Standards</th>
-                    <th className="py-0.5 font-black">Key Skills</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.key} className="border-b border-slate-200">
-                      <td className="py-[1.5px] pr-1.5 font-bold whitespace-nowrap">{row.unitLabel}</td>
-                      <td className="py-[1.5px] pr-1.5 font-bold whitespace-nowrap">{row.title}</td>
-                      <td className="py-[1.5px] pr-1.5 font-mono whitespace-nowrap">{row.standards}</td>
-                      <td className="py-[1.5px] text-slate-700">{row.skills}</td>
+        <div className="mt-0.5 grid grid-cols-2 gap-x-2.5 gap-y-1">
+          {GRADE_LIST.map((grade) => {
+            const rows = getGradeStandardsRows(grade);
+            return (
+              <div key={grade.grade}>
+                <h3 className="text-[8.5px] font-black leading-tight text-slate-900">
+                  {grade.label} ({grade.units.length} Units · {rows.length} Studios)
+                </h3>
+                <table className="w-full border-collapse text-[7px] leading-[1.15]">
+                  <thead>
+                    <tr className="border-b border-slate-400 text-left">
+                      <th className="py-[1px] pr-1 font-black whitespace-nowrap">Unit</th>
+                      <th className="py-[1px] pr-1 font-black">Studio</th>
+                      <th className="py-[1px] font-black">CCSS Standards</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
-        })}
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr key={row.key} className="border-b border-slate-200">
+                        <td className="py-[0.5px] pr-1 font-bold whitespace-nowrap">{row.unitLabel}</td>
+                        <td className="py-[0.5px] pr-1 font-semibold">{row.title}</td>
+                        <td className="py-[0.5px] font-mono text-slate-700">{row.standards}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
-      <section className="mt-2 border-t border-slate-300 pt-1 text-[8.5px] text-slate-600">
+      <section className="mt-1 border-t border-slate-300 pt-0.5 text-[7.5px] leading-tight text-slate-600">
         <strong>Accessibility &amp; Accommodations:</strong> Keyboard navigation, Class Display projector mode (20px scaled
         contrast), built-in on-screen numeric keypad, local browser Read Aloud (Speech Synthesis), and 1-click printable
         practice worksheets with Page-2 Answer Keys.

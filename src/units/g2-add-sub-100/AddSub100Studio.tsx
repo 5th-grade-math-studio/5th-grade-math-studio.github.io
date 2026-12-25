@@ -27,6 +27,7 @@ import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import {
   ADD_SUB_100_PRESETS,
   STORY_100_PRESETS,
+  buildStory100DemoSteps,
   formatTensOnesWord,
   generateG2Unit2SprintProblem,
   getAddSub100Feedback,
@@ -109,31 +110,7 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
 
   const activeStory = STORY_100_PRESETS[storyIdx] ?? STORY_100_PRESETS[0];
 
-  const storyDemoSteps = useMemo(() => {
-    const isWholeUnknown = activeStory.unknownSlot === 'whole';
-    return [
-      {
-        stepNumber: 1,
-        title: 'Find the Whole and Parts',
-        narration: isWholeUnknown
-          ? `We know both parts (${activeStory.partA} and ${activeStory.partB}) and need the whole.`
-          : `The whole is ${activeStory.whole} and one known part is ${activeStory.partA ?? activeStory.partB}.`,
-        revealAnswer: false,
-      },
-      {
-        stepNumber: 2,
-        title: isWholeUnknown ? 'Combine the parts (+)' : 'Find the missing part (−)',
-        narration: `Write the matching equation: ${activeStory.equationHint}.`,
-        revealAnswer: false,
-      },
-      {
-        stepNumber: 3,
-        title: 'Verify the Number Bond',
-        narration: `The missing value is ${activeStory.answer}! Check that both parts add up to the whole.`,
-        revealAnswer: true,
-      },
-    ];
-  }, [activeStory]);
+  const storyDemoSteps = useMemo(() => buildStory100DemoSteps(activeStory), [activeStory]);
 
   const currentTabFromParams = parseTab(params.tab);
   const currentModeFromParams: StudioMode =

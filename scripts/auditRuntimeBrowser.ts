@@ -2337,43 +2337,60 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
     );
 
     // ==================== P1-8: @media print Verification ====================
-    if (isDirectRun) console.log('[audit] P1-8: @media print probes...');
-    await setViewport(1280, 800, false);
-    const printTargets = [
-      {
-        label: 'Unit Studio (/division)',
-        route: '/division',
-        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /Print Worksheet/i.test(b.innerText || ''))?.click();`,
+    if (isDirectRun) console.log('[audit] P1-8: @media print probes (all 48 studios + 4 print surfaces)...');
+    await setViewport(816, 1056, false);
+
+    interface PrintTarget {
+      label: string;
+      route: string;
+      preTrigger?: string;
+      waitForSelectorBeforePrint?: string;
+      openTrigger: string;
+      expectTexts: string[];
+      isCardlessSummary?: boolean;
+      useColdNav?: boolean;
+    }
+
+    const printTargets: PrintTarget[] = [
+      ...studioRoutes.map((route) => ({
+        label: `Unit Studio (${route})`,
+        route,
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Worksheet/i.test(b.innerText || ''))?.click();`,
         expectTexts: ['Answer Key'],
-      },
+      })),
       {
         label: 'Exit Ticket (/exit-ticket)',
         route: '/exit-ticket',
-        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /Print Exit Ticket/i.test(b.innerText || ''))?.click();`,
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Exit Ticket/i.test(b.innerText || ''))?.click();`,
         expectTexts: ['Teacher Answer Key'],
+        useColdNav: true,
       },
       {
         label: 'Review Packet (/review-packet)',
         route: '/review-packet',
-        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /Print Packet/i.test(b.innerText || ''))?.click();`,
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Packet/i.test(b.innerText || ''))?.click();`,
         expectTexts: ['Teacher Answer Key'],
+        useColdNav: true,
       },
       {
         label: 'Word Problems (/word-problems)',
         route: '/word-problems',
-        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /^Print$/i.test((b.innerText || '').trim()))?.click();`,
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /^Print$/i.test((b.innerText || '').trim()))?.click();`,
         expectTexts: ['Teacher Answer Key'],
+        useColdNav: true,
       },
       {
         label: 'SchoolApprovalModal (ItSummaryPrintSheet)',
         route: '/',
-        preTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /For Teachers & School IT/i.test(b.innerText || ''))?.click();`,
+        preTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /For Teachers & School IT/i.test(b.innerText || ''))?.click();`,
         waitForSelectorBeforePrint: '[role="dialog"][aria-labelledby="approval-modal-title"]',
         openTrigger: `
           const dlg = document.querySelector('[role="dialog"][aria-labelledby="approval-modal-title"]');
           Array.from(dlg?.querySelectorAll('button') || []).find((b) => /Print 1-Page IT Summary/i.test(b.innerText || ''))?.click();
         `,
         expectTexts: ['School IT & Privacy Approval Summary', 'CCSS Curriculum Alignment'],
+        isCardlessSummary: true,
+        useColdNav: true,
       },
     ];
 
@@ -2381,9 +2398,13 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
     const printFailures: string[] = [];
     for (const target of printTargets) {
       resetCollectors(target.route, 'print');
-      await coldNavigateUrl(`${baseUrl}/#${target.route}`);
+      if (target.useColdNav) {
+        await coldNavigateUrl(`${baseUrl}/#${target.route}`);
+      } else {
+        await navigateHash(target.route);
+      }
 
-      if ('preTrigger' in target && target.preTrigger) {
+      if (target.preTrigger) {
         await cdp.eval(target.preTrigger);
         if (target.waitForSelectorBeforePrint) {
           await waitForSelector(target.waitForSelectorBeforePrint);
@@ -2423,30 +2444,186 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
         rootVisible: boolean;
         shellHidden: boolean;
         textMatches: boolean;
-        overflow: boolean;
+        docOverflow: boolean;
+        rightOverflowIssues: string[];
+        clipIssues: string[];
+        svgTextIssues: string[];
+        verticalOverlapIssues: string[];
+        heightIssues: string[];
       }>(`
         (() => {
           const root = document.getElementById('print-worksheet-root');
           const shell = document.getElementById('app-shell');
-          if (!root || !shell) return { hasRoot: false, rootVisible: false, shellHidden: false, textMatches: false, overflow: true };
+          if (!root || !shell) {
+            return {
+              hasRoot: false,
+              rootVisible: false,
+              shellHidden: false,
+              textMatches: false,
+              docOverflow: true,
+              rightOverflowIssues: [],
+              clipIssues: [],
+              svgTextIssues: [],
+              verticalOverlapIssues: [],
+              heightIssues: [],
+            };
+          }
           const rootDisplay = window.getComputedStyle(root).display;
           const shellDisplay = window.getComputedStyle(shell).display;
           const txt = (root.innerText || '').toLowerCase();
           const expected = ${JSON.stringify(target.expectTexts)};
           const textMatches = expected.every((s) => txt.includes(s.toLowerCase()));
           const rootRect = root.getBoundingClientRect();
-          const childClip = Array.from(root.querySelectorAll('svg, table')).some(
-            (el) => el.getBoundingClientRect().right > rootRect.right + 4
-          );
+          const docOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+
+          const rightOverflowIssues = [];
+          const clipIssues = [];
+          const svgTextIssues = [];
+          const verticalOverlapIssues = [];
+          const heightIssues = [];
+
+          // 1. Visible SVG <text> containment & pairwise collision (no short-tick exemption)
+          const svgs = Array.from(root.querySelectorAll('svg'));
+          for (let sIdx = 0; sIdx < svgs.length; sIdx++) {
+            const svg = svgs[sIdx];
+            const ss = window.getComputedStyle(svg);
+            if (ss.display === 'none' || ss.visibility === 'hidden') continue;
+            const svgRect = svg.getBoundingClientRect();
+            if (svgRect.width <= 0 || svgRect.height <= 0) continue;
+            if (svgRect.right > rootRect.right + 2) {
+              rightOverflowIssues.push('svg#' + sIdx + ' right=' + Math.round(svgRect.right) + '>' + Math.round(rootRect.right));
+            }
+            const textBoxes = [];
+            for (const t of svg.querySelectorAll('text')) {
+              const ts = window.getComputedStyle(t);
+              if (ts.display === 'none' || ts.visibility === 'hidden') continue;
+              const tVal = (t.textContent || '').trim();
+              if (!tVal) continue;
+              const tr = t.getBoundingClientRect();
+              if (tr.width <= 0 || tr.height <= 0) continue;
+              if (
+                tr.left < svgRect.left - 2 ||
+                tr.right > svgRect.right + 2 ||
+                tr.top < svgRect.top - 2 ||
+                tr.bottom > svgRect.bottom + 2
+              ) {
+                svgTextIssues.push('escape "' + tVal.slice(0, 20) + '" in svg#' + sIdx);
+              }
+              textBoxes.push({ tVal, r: tr });
+            }
+            for (let i = 0; i < textBoxes.length; i++) {
+              for (let j = i + 1; j < textBoxes.length; j++) {
+                const a = textBoxes[i];
+                const b = textBoxes[j];
+                const overlapW = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+                const overlapH = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+                if (overlapW > 2 && overlapH > 2) {
+                  svgTextIssues.push('overlap "' + a.tVal.slice(0, 14) + '" & "' + b.tVal.slice(0, 14) + '" (' + Math.round(overlapW) + 'x' + Math.round(overlapH) + ')');
+                }
+              }
+            }
+          }
+
+          // 2. HTML <td>, <th>, badges, tables, and .print-card horizontal clip & right-edge overflow
+          const checkNodes = root.querySelectorAll('td, th, table, .print-card, .print-swatch, span[class*="rounded"], div[class*="rounded"]');
+          for (const el of checkNodes) {
+            const es = window.getComputedStyle(el);
+            if (es.display === 'none' || es.visibility === 'hidden') continue;
+            const er = el.getBoundingClientRect();
+            if (er.width <= 0 || er.height <= 0) continue;
+            const label = (el.tagName.toLowerCase() + ':' + (el.innerText || el.textContent || '').trim().slice(0, 24)).replace(/\\s+/g, ' ');
+            if (er.right > rootRect.right + 2) {
+              rightOverflowIssues.push(label + ' right=' + Math.round(er.right) + '>' + Math.round(rootRect.right));
+            }
+            const isTargetClip =
+              el.tagName === 'TD' ||
+              el.tagName === 'TH' ||
+              el.classList.contains('print-card') ||
+              el.classList.contains('print-swatch') ||
+              el.tagName === 'SPAN';
+            if (isTargetClip && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+              clipIssues.push(label + ' sw=' + el.scrollWidth + '>cw=' + el.clientWidth);
+            }
+          }
+
+          // 3. Sibling table rows & .print-card vertical overlap + single-page height cap
+          for (const table of root.querySelectorAll('table')) {
+            for (const sec of table.querySelectorAll('thead, tbody')) {
+              const rows = Array.from(sec.children).filter((c) => c.tagName === 'TR');
+              for (let i = 1; i < rows.length; i++) {
+                const prev = rows[i - 1].getBoundingClientRect();
+                const next = rows[i].getBoundingClientRect();
+                if (prev.height > 0 && next.height > 0 && prev.bottom > next.top + 2) {
+                  verticalOverlapIssues.push('table row overlap ' + Math.round(prev.bottom) + '>' + Math.round(next.top));
+                }
+              }
+            }
+          }
+
+          const cards = Array.from(root.querySelectorAll('.print-card'));
+          const cardsByParent = new Map();
+          for (const card of cards) {
+            const cr = card.getBoundingClientRect();
+            if (cr.height > 900) {
+              heightIssues.push('print-card height=' + Math.round(cr.height) + '>900');
+            }
+            const parent = card.parentElement;
+            if (!cardsByParent.has(parent)) cardsByParent.set(parent, []);
+            cardsByParent.get(parent).push(cr);
+          }
+          for (const list of cardsByParent.values()) {
+            for (let i = 0; i < list.length; i++) {
+              for (let j = i + 1; j < list.length; j++) {
+                const a = list[i];
+                const b = list[j];
+                const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                if (overlapX > 2 && a.bottom > b.top + 2 && b.bottom > a.top + 2) {
+                  verticalOverlapIssues.push('print-card vertical overlap');
+                }
+              }
+            }
+          }
+
+          if (${Boolean(target.isCardlessSummary)}) {
+            if (rootRect.height > 960) {
+              heightIssues.push('ItSummaryPrintSheet height=' + Math.round(rootRect.height) + '>960');
+            }
+          }
+
           return {
             hasRoot: true,
             rootVisible: rootDisplay !== 'none',
             shellHidden: shellDisplay === 'none',
             textMatches,
-            overflow: document.documentElement.scrollWidth > window.innerWidth + 2 || childClip,
+            docOverflow,
+            rightOverflowIssues: rightOverflowIssues.slice(0, 4),
+            clipIssues: clipIssues.slice(0, 4),
+            svgTextIssues: svgTextIssues.slice(0, 4),
+            verticalOverlapIssues: verticalOverlapIssues.slice(0, 4),
+            heightIssues: heightIssues.slice(0, 4),
           };
         })()
       `);
+
+      const targetOk =
+        printMetrics.hasRoot &&
+        printMetrics.rootVisible &&
+        printMetrics.shellHidden &&
+        printMetrics.textMatches &&
+        !printMetrics.docOverflow &&
+        printMetrics.rightOverflowIssues.length === 0 &&
+        printMetrics.clipIssues.length === 0 &&
+        printMetrics.svgTextIssues.length === 0 &&
+        printMetrics.verticalOverlapIssues.length === 0 &&
+        printMetrics.heightIssues.length === 0;
+
+      if (!targetOk) {
+        const failShot = await cdp.capturePng(`fail_print_${slugForRoute(target.route)}.png`);
+        screenshots.push(failShot);
+        printFailures.push(`${target.label}: ${JSON.stringify(printMetrics)}`);
+      } else {
+        printPass += 1;
+      }
 
       await cdp.send('Emulation.setEmulatedMedia', { media: '' });
       await cdp.eval(`
@@ -2462,23 +2639,17 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       `);
       await waitForDomSettle();
 
-      if (
-        printMetrics.hasRoot &&
-        printMetrics.rootVisible &&
-        printMetrics.shellHidden &&
-        printMetrics.textMatches &&
-        !printMetrics.overflow
-      ) {
-        printPass += 1;
-      } else {
-        printFailures.push(`${target.label}: ${JSON.stringify(printMetrics)}`);
+      if (target.waitForSelectorBeforePrint) {
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await waitForDomSettle();
       }
     }
     recordProbe(
       {
-        name: '@media print verification across all 5 printable surfaces',
+        name: `@media print verification across all ${printTargets.length} printable surfaces`,
         ok: printPass === printTargets.length,
-        detail: `${printPass}/${printTargets.length} print surfaces passed${printFailures.length ? `; ${printFailures.join(' | ')}` : ''}`,
+        detail: `${printPass}/${printTargets.length} print surfaces passed${printFailures.length ? `; ${printFailures.slice(0, 20).join(' | ')}` : ''}`,
       },
       '/print',
       'print'

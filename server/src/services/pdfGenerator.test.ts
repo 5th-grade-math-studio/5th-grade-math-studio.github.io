@@ -1,5 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { auditPdfPageGeometry, extractPdfPagesInfo } from '../../scripts/auditPdfWorkspaces.js';
 import { PdfWorksheetRequestSchema, PdfWorkspaceSchema, type PdfWorkspaceSpec } from '../schemas.js';
 import { generateWorksheetPdf } from './pdfGenerator.js';
 
@@ -866,5 +867,52 @@ describe('generateWorksheetPdf', () => {
         expect(text).not.toContain('5 in');
       }
     }
+  });
+
+  it('wraps long metadata badges, sizes long Answer Key badges/headers without collisions, and paginates 8-problem Spanish sheets cleanly', async () => {
+    const problems = Array.from({ length: 8 }, (_, idx) => ({
+      id: idx + 1,
+      unitLabel: `Unidad ${idx + 1} · Plano Cartesiano y Patrones Numéricos`,
+      standard: '5.G.A.2',
+      prompt: `Problema ${idx + 1}: ¿Cuántas unidades totales recorre el equipo si avanza según la regla del plano cartesiano?`,
+      choices: ['Opción A', 'Opción B', 'Opción C', 'Opción D'],
+      expectedDisplay: '(2, 3), (6, 3), (6, 7), (2, 7), (10, 12), (14, 12)',
+      clueReason:
+        'Sigue la regla paso a paso: suma 4 en el eje x y suma 5 en el eje y para cada par ordenado consecutivo sin cambiar el orden.',
+      workStyle: 'box' as const,
+      workspace: {
+        kind: 'coordinate-plane' as const,
+        maxAxis: 10,
+        points: [
+          { x: 2, y: 3, label: 'A' },
+          { x: 6, y: 3, label: 'B' },
+        ],
+      },
+    }));
+
+    const buf = await generateWorksheetPdf({
+      title: 'Práctica Integral en Español (8 Problemas)',
+      subtitle: 'Grado 5 · Repaso Completo',
+      directions: 'Resuelve cada problema mostrando todos los pasos.',
+      grade: 5,
+      themeLabel: 'Makerspace Engineering Club Theme',
+      readingLevelLabel: 'Challenge Extension Level',
+      language: 'es',
+      includeAnswerKey: true,
+      vocab: [
+        {
+          term: 'Plano cartesiano',
+          definition: 'Cuadrícula con eje horizontal x y eje vertical y para ubicar pares ordenados.',
+        },
+      ],
+      problems,
+    });
+
+    const pagesInfo = extractPdfPagesInfo(buf);
+    expect(pagesInfo.length).toBeGreaterThanOrEqual(4);
+    const geom = auditPdfPageGeometry(pagesInfo);
+    expect(geom.collisions).toEqual([]);
+    expect(geom.boundsViolations).toEqual([]);
+    expect(pagesInfo[0].text).toContain('Language: Spanish (Español)');
   });
 });

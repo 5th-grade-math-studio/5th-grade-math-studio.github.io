@@ -568,11 +568,54 @@ describe('wordProblems generator', () => {
     for (const spec of gkSingularSpecs) {
       const res = buildWordProblem(spec);
       expect(res.grade).toBe(0);
-      expect(res.scenario).not.toMatch(/\b1 (apples|steps|numbers|bears|frogs|blocks|counters|stars|cubes|shapes|ones|straight sides)\b/);
+      expect(res.scenario).not.toMatch(/\b1 (apples|steps|numbers|bears|frogs|blocks|counters|stars|cubes|shapes|ones|straight sides|items)\b/);
       expect(res.scenario).not.toMatch(/\b(AI|Gemini|LLM|Amplify)\b/i);
       for (const phrase of res.cluePhrases) {
         expect(res.scenario).toContain(phrase);
       }
     }
+  });
+
+  it('uses domain-appropriate conversion contexts and ordinal denominator words', () => {
+    const timeConv = buildWordProblem({
+      kind: 'g4-comparison-measurement',
+      sub: 'conversion',
+      major: 3,
+      fromUnit: 'hr',
+      toUnit: 'min',
+      minor: 15,
+    });
+    expect(timeConv.scenario).toContain('3 hr 15 min');
+    expect(timeConv.scenario).not.toMatch(/leaps|bench/i);
+
+    const massConv = buildWordProblem({
+      kind: 'g4-comparison-measurement',
+      sub: 'conversion',
+      major: 5,
+      fromUnit: 'kg',
+      toUnit: 'g',
+    });
+    expect(massConv.scenario).toContain('weighs 5 kg');
+    expect(massConv.scenario).not.toContain('long');
+
+    const equivHalves = buildWordProblem({
+      kind: 'g4-fraction-equivalence',
+      sub: 'equivalent',
+      num: 1,
+      den: 4,
+      targetDen: 2,
+    });
+    expect(equivHalves.scenario).toContain('halves');
+    expect(equivHalves.scenario).not.toContain('2ths');
+
+    const equivThirds = buildWordProblem({
+      kind: 'g4-fraction-equivalence',
+      sub: 'equivalent',
+      num: 2,
+      den: 6,
+      targetDen: 3,
+    });
+    expect(equivThirds.scenario).toContain('thirds');
+    expect(equivThirds.scenario).not.toContain('3ths');
   });
 });

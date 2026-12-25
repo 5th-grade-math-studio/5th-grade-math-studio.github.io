@@ -825,10 +825,10 @@ function PrintVolume({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'v
 }
 
 function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'coordinate-plane' }> }) {
-  const padL = 22;
+  const padL = 24;
   const padB = 22;
-  const padT = 16;
-  const padR = 20;
+  const padT = 20;
+  const padR = 24;
   const size = 120;
   const step = size / 10;
   const vbW = padL + size + padR;
@@ -838,6 +838,68 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
   const toSvgY = (y: number) => padT + (10 - y) * step;
 
   const showPoints = visual.variant === 'read' || visual.variant === 'missing-vertex';
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const makeBox = (x: number, y: number, txt: string, fs: number, anchor: 'start' | 'middle' | 'end'): Box => {
+    const w = Math.max(1, txt.length) * fs * 0.62;
+    const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
+    return { left, right: left + w, top: y - fs * 0.9, bottom: y + fs * 0.25 };
+  };
+  const overlaps = (a: Box, b: Box, pad = 2.5): boolean =>
+    a.left < b.right + pad && a.right + pad > b.left && a.top < b.bottom + pad && a.bottom + pad > b.top;
+  const inBounds = (b: Box): boolean =>
+    b.left >= 2 && b.right <= vbW - 2 && b.top >= 2 && b.bottom <= vbH - 2;
+
+  const occupied: Box[] = [
+    makeBox(padL + size + 12, padT + size + 2.5, 'x', 8, 'start'),
+    makeBox(padL - 7, padT - 7, 'y', 8, 'end'),
+  ];
+  for (let i = 0; i <= 10; i += 1) {
+    occupied.push(makeBox(toSvgX(i), padT + size + 10.5, String(i), 6.5, 'middle'));
+    if (i > 0) {
+      occupied.push(makeBox(padL - 4.5, toSvgY(i) + 2.3, String(i), 6.5, 'end'));
+    }
+  }
+
+  const placedLabels = showPoints
+    ? visual.points.map((pt) => {
+        if (!pt.label) return null;
+        const cx = toSvgX(pt.x);
+        const cy = toSvgY(pt.y);
+        const candidates: Array<{ dx: number; dy: number; anchor: 'start' | 'middle' | 'end' }> = [
+          { dx: 4, dy: -4, anchor: 'start' },
+          { dx: -4, dy: -4, anchor: 'end' },
+          { dx: 4, dy: 10, anchor: 'start' },
+          { dx: -4, dy: 10, anchor: 'end' },
+          { dx: 0, dy: -7, anchor: 'middle' },
+          { dx: 0, dy: 13, anchor: 'middle' },
+          { dx: 4, dy: -14, anchor: 'start' },
+          { dx: -4, dy: -14, anchor: 'end' },
+          { dx: 4, dy: 19, anchor: 'start' },
+          { dx: -4, dy: 19, anchor: 'end' },
+          { dx: 0, dy: -17, anchor: 'middle' },
+          { dx: 0, dy: 22, anchor: 'middle' },
+          { dx: -4, dy: -24, anchor: 'end' },
+          { dx: 4, dy: -24, anchor: 'start' },
+          { dx: -4, dy: 29, anchor: 'end' },
+          { dx: 4, dy: 29, anchor: 'start' },
+        ];
+        for (const c of candidates) {
+          const lx = cx + c.dx;
+          const ly = cy + c.dy;
+          const box = makeBox(lx, ly, pt.label, 8, c.anchor);
+          if (inBounds(box) && !occupied.some((o) => overlaps(box, o))) {
+            occupied.push(box);
+            return { x: lx, y: ly, anchor: c.anchor };
+          }
+        }
+        const fallbackX = pt.x >= 7 ? cx - 4 : cx + 4;
+        const fallbackAnchor: 'start' | 'middle' | 'end' = pt.x >= 7 ? 'end' : 'start';
+        const fallbackY = cy + (pt.y >= 8 ? 11 : -4);
+        occupied.push(makeBox(fallbackX, fallbackY, pt.label, 8, fallbackAnchor));
+        return { x: fallbackX, y: fallbackY, anchor: fallbackAnchor };
+      })
+    : [];
 
   return (
     <div className="mt-1 flex items-center gap-3">
@@ -890,7 +952,7 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
           points={`${padL},${padT - 10} ${padL - 2.5},${padT - 4.5} ${padL + 2.5},${padT - 4.5}`}
           fill="#0f172a"
         />
-        <text x={padL + 6} y={padT - 5} textAnchor="start" fontSize="8" fontWeight="900" fill="#0f172a">
+        <text x={padL - 7} y={padT - 7} textAnchor="end" fontSize="8" fontWeight="900" fill="#0f172a">
           y
         </text>
 
@@ -905,22 +967,26 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
         )}
 
         {showPoints &&
-          visual.points.map((pt, idx) => (
-            <g key={idx}>
-              <circle cx={toSvgX(pt.x)} cy={toSvgY(pt.y)} r="2.6" fill="#0f172a" />
-              {pt.label && (
-                <text
-                  x={toSvgX(pt.x) + 4}
-                  y={toSvgY(pt.y) - 3}
-                  fontSize="8"
-                  fontWeight="800"
-                  fill="#0f172a"
-                >
-                  {pt.label}
-                </text>
-              )}
-            </g>
-          ))}
+          visual.points.map((pt, idx) => {
+            const labelPos = placedLabels[idx];
+            return (
+              <g key={idx}>
+                <circle cx={toSvgX(pt.x)} cy={toSvgY(pt.y)} r="2.6" fill="#0f172a" />
+                {pt.label && labelPos && (
+                  <text
+                    x={labelPos.x}
+                    y={labelPos.y}
+                    textAnchor={labelPos.anchor}
+                    fontSize="8"
+                    fontWeight="800"
+                    fill="#0f172a"
+                  >
+                    {pt.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
       </svg>
       <div className="space-y-1.5 text-[10px] font-bold text-slate-700">
         {visual.variant === 'plot' ? (

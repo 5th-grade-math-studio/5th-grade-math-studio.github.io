@@ -192,9 +192,16 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
     for (const rawBadge of badges) {
       const badge = sanitizePdfText(rawBadge);
       doc.font('Helvetica-Bold').fontSize(7.5);
-      const bw = doc.widthOfString(badge) + 12;
+      const bw = Math.min(CONTENT_WIDTH, doc.widthOfString(badge) + 12);
+      if (bx > MARGIN && bx + bw > MARGIN + CONTENT_WIDTH) {
+        bx = MARGIN;
+        y += 19;
+      }
       doc.roundedRect(bx, y, bw, 15, 7).fillAndStroke(COLORS.indigoBg, COLORS.indigoBg);
-      doc.fillColor(COLORS.indigoText).text(badge, bx + 6, y + 4, { lineBreak: false });
+      doc.fillColor(COLORS.indigoText).text(badge, bx + 6, y + 4, {
+        width: bw - 12,
+        lineBreak: false,
+      });
       bx += bw + 6;
     }
     y += 22;
@@ -273,7 +280,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
           sanitizePdfText(`#${idx + 1}  |  ${problem.unitLabel}`),
           MARGIN + 10,
           y + 7,
-          { width: CONTENT_WIDTH - 110, lineBreak: false }
+          { width: CONTENT_WIDTH - 124, lineBreak: false }
         );
       doc
         .font('Helvetica-Bold')
@@ -344,14 +351,34 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
         const promptText = sanitizePdfText(problem.prompt);
         const noteText = sanitizePdfText(problem.clueReason || problem.hint || '');
         const answerText = sanitizePdfText(problem.expectedDisplay);
+        const headerText = sanitizePdfText(`#${idx + 1}  |  ${problem.unitLabel} (${problem.standard})`);
+
+        // Size emerald answer badge cleanly without overflowing or overlapping the header
+        let badgeFontSize = 8.5;
+        doc.font('Helvetica-Bold').fontSize(badgeFontSize);
+        if (doc.widthOfString(answerText) + 14 > 210) {
+          badgeFontSize = 7.2;
+          doc.font('Helvetica-Bold').fontSize(badgeFontSize);
+        }
+        const rawBadgeW = doc.widthOfString(answerText) + 14;
+        const badgeW = Math.min(220, Math.max(54, rawBadgeW));
+        const badgeInnerW = badgeW - 12;
+        const badgeTextH = doc.heightOfString(answerText, { width: badgeInnerW });
+        const badgeH = Math.max(16, Math.ceil(badgeTextH) + 6);
+        const badgeX = MARGIN + CONTENT_WIDTH - badgeW - 10;
+        const headerWidth = Math.max(140, badgeX - (MARGIN + 10) - 8);
+
+        doc.font('Helvetica-Bold').fontSize(8.5);
+        const headerHeight = doc.heightOfString(headerText, { width: headerWidth });
+        const headerRowH = Math.max(25, Math.ceil(headerHeight) + 11, badgeH + 9);
 
         doc.font('Helvetica').fontSize(8.5);
         const pHeight = doc.heightOfString(promptText, { width: CONTENT_WIDTH - 20 });
         doc.font('Helvetica').fontSize(8);
         const nHeight = noteText
-          ? doc.heightOfString(`Strategy: ${noteText}`, { width: CONTENT_WIDTH - 20 }) + 4
+          ? doc.heightOfString(`Strategy:  ${noteText}`, { width: CONTENT_WIDTH - 20 }) + 5
           : 0;
-        const cardHeight = 24 + pHeight + nHeight + 10;
+        const cardHeight = headerRowH + pHeight + nHeight + 10;
 
         if (y + cardHeight > availableMaxY) {
           drawFooter(doc, currentPage);
@@ -370,29 +397,19 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
           .font('Helvetica-Bold')
           .fontSize(8.5)
           .fillColor(COLORS.ink)
-          .text(
-            sanitizePdfText(`#${idx + 1}  |  ${problem.unitLabel} (${problem.standard})`),
-            MARGIN + 10,
-            y + 8,
-            { width: CONTENT_WIDTH - 140, lineBreak: false }
-          );
+          .text(headerText, MARGIN + 10, y + 8, { width: headerWidth });
 
         // Emerald answer badge
-        doc.font('Helvetica-Bold').fontSize(8.5);
-        const badgeW = Math.min(180, Math.max(54, doc.widthOfString(answerText) + 14));
-        const badgeX = MARGIN + CONTENT_WIDTH - badgeW - 10;
+        doc.font('Helvetica-Bold').fontSize(badgeFontSize);
         doc
-          .roundedRect(badgeX, y + 5, badgeW, 16, 4)
+          .roundedRect(badgeX, y + 5, badgeW, badgeH, 4)
           .fillAndStroke(COLORS.emeraldBg, COLORS.emeraldBorder);
-        doc
-          .fillColor(COLORS.emeraldText)
-          .text(answerText, badgeX + 6, y + 8.5, {
-            width: badgeW - 12,
-            align: 'center',
-            lineBreak: false,
-          });
+        doc.fillColor(COLORS.emeraldText).text(answerText, badgeX + 6, y + 8.5, {
+          width: badgeInnerW,
+          align: 'center',
+        });
 
-        let cy = y + 25;
+        let cy = y + headerRowH;
         doc
           .font('Helvetica')
           .fontSize(8.5)
@@ -405,7 +422,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
             .font('Helvetica-Bold')
             .fontSize(8)
             .fillColor(COLORS.ink)
-            .text('Strategy: ', MARGIN + 10, cy, { continued: true })
+            .text('Strategy: ', MARGIN + 10, cy, { width: CONTENT_WIDTH - 20, continued: true })
             .font('Helvetica')
             .fillColor(COLORS.muted)
             .text(noteText, { width: CONTENT_WIDTH - 20 });

@@ -46,13 +46,15 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
     } = props;
 
     const cell = 38;
-    const leftPad = 56;
+    const baseLeftPad = 56;
     const topPad = 46;
     const rightPad = 24;
     const bottomPad = 26;
     const gridW = cols * cell;
     const gridH = rows * cell;
-    const vbW = leftPad + gridW + rightPad;
+    const rawW = baseLeftPad + gridW + rightPad;
+    const vbW = Math.max(rawW, 240);
+    const leftPad = baseLeftPad + Math.max(0, (vbW - rawW) / 2);
     const vbH = topPad + gridH + bottomPad;
 
     const tiledCount = tiledCells ? tiledCells.size : showAllFilled ? rows * cols : highlightedRows * cols;
@@ -104,25 +106,25 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
             </text>
 
             {/* Left row bracket */}
-            <line x1={38} y1={topPad} x2={38} y2={topPad + gridH} stroke="#b45309" strokeWidth="2" />
-            <line x1={33} y1={topPad} x2={43} y2={topPad} stroke="#b45309" strokeWidth="2" />
+            <line x1={leftPad - 18} y1={topPad} x2={leftPad - 18} y2={topPad + gridH} stroke="#b45309" strokeWidth="2" />
+            <line x1={leftPad - 23} y1={topPad} x2={leftPad - 13} y2={topPad} stroke="#b45309" strokeWidth="2" />
             <line
-              x1={33}
+              x1={leftPad - 23}
               y1={topPad + gridH}
-              x2={43}
+              x2={leftPad - 13}
               y2={topPad + gridH}
               stroke="#b45309"
               strokeWidth="2"
             />
             <text
-              x={19}
+              x={leftPad - 37}
               y={topPad + gridH / 2}
               textAnchor="middle"
               dominantBaseline="middle"
               fontSize="13"
               fontWeight="800"
               fill="#92400e"
-              transform={`rotate(-90 19 ${topPad + gridH / 2})`}
+              transform={`rotate(-90 ${leftPad - 37} ${topPad + gridH / 2})`}
             >
               {rows} units
             </text>
@@ -186,7 +188,7 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
 
             {/* Bottom summary caption */}
             <text
-              x={leftPad + gridW / 2}
+              x={vbW / 2}
               y={vbH - 7}
               textAnchor="middle"
               fontSize="12"
@@ -217,14 +219,16 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
     const rightCols = cols - leftCols;
 
     const cell = 38;
-    const leftPad = 56;
+    const baseLeftPad = 56;
     const topPad = 52;
     const rightPad = 24;
     const bottomPad = 28;
     const gridW = cols * cell;
     const gridH = rows * cell;
+    const rawW = baseLeftPad + gridW + rightPad;
+    const vbW = Math.max(rawW, 240);
+    const leftPad = baseLeftPad + Math.max(0, (vbW - rawW) / 2);
     const cutX = leftPad + leftCols * cell;
-    const vbW = leftPad + gridW + rightPad;
     const vbH = topPad + gridH + bottomPad;
 
     const dimLeft = highlightPart === 'right' || highlightPart === 'none';
@@ -301,25 +305,25 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
             </text>
 
             {/* Left row bracket */}
-            <line x1={38} y1={topPad} x2={38} y2={topPad + gridH} stroke="#334155" strokeWidth="2" />
-            <line x1={33} y1={topPad} x2={43} y2={topPad} stroke="#334155" strokeWidth="2" />
+            <line x1={leftPad - 18} y1={topPad} x2={leftPad - 18} y2={topPad + gridH} stroke="#334155" strokeWidth="2" />
+            <line x1={leftPad - 23} y1={topPad} x2={leftPad - 13} y2={topPad} stroke="#334155" strokeWidth="2" />
             <line
-              x1={33}
+              x1={leftPad - 23}
               y1={topPad + gridH}
-              x2={43}
+              x2={leftPad - 13}
               y2={topPad + gridH}
               stroke="#334155"
               strokeWidth="2"
             />
             <text
-              x={19}
+              x={leftPad - 37}
               y={topPad + gridH / 2}
               textAnchor="middle"
               dominantBaseline="middle"
               fontSize="13"
               fontWeight="800"
               fill="#1e293b"
-              transform={`rotate(-90 19 ${topPad + gridH / 2})`}
+              transform={`rotate(-90 ${leftPad - 37} ${topPad + gridH / 2})`}
             >
               {rows} units
             </text>
@@ -418,7 +422,7 @@ export function AreaGridSvg(props: AreaGridSvgProps) {
             )}
 
             <text
-              x={leftPad + gridW / 2}
+              x={vbW / 2}
               y={vbH - 7}
               textAnchor="middle"
               fontSize="12"

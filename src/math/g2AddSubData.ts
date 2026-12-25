@@ -816,3 +816,41 @@ export function generateG2Unit1SprintProblem(
     answer: String(fallback.answer),
   };
 }
+
+export interface GraphDemoStep {
+  stepNumber: number;
+  title: string;
+  narration: string;
+  revealAnswer: boolean;
+}
+
+export function buildGraphDemoSteps(
+  dataset: UnscaledGraphDataset,
+  question: GraphQuestion
+): GraphDemoStep[] {
+  const step1: GraphDemoStep = {
+    stepNumber: 1,
+    title: `Read ${question.catA.label}`,
+    narration: `Count the 1:1 ${dataset.graphType === 'picture' ? 'circles' : 'bar squares'} for ${question.catA.label}: ${question.catA.count} ${dataset.itemWord}.`,
+    revealAnswer: false,
+  };
+  const step2: GraphDemoStep = {
+    stepNumber: 2,
+    title: question.catB ? `Compare with ${question.catB.label}` : 'Check all categories',
+    narration: question.catB
+      ? `${question.catB.label} has ${question.catB.count} ${dataset.itemWord}. ${
+          question.kind === 'total-two'
+            ? `Combine ${question.catA.count} and ${question.catB.count} together.`
+            : `Find the difference between ${question.catA.count} and ${question.catB.count}.`
+        }`
+      : `Compare all 4 ${dataset.graphType === 'picture' ? 'rows' : 'bars'} side by side to find the ${question.kind === 'most' ? 'longest' : 'shortest'} category.`,
+    revealAnswer: false,
+  };
+  const step3: GraphDemoStep = {
+    stepNumber: 3,
+    title: 'Answer the data question',
+    narration: `${question.prompt} Answer: ${question.answer} ${dataset.itemWord}.`,
+    revealAnswer: true,
+  };
+  return [step1, step2, step3];
+}

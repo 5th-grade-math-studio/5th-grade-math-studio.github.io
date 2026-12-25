@@ -9,6 +9,7 @@ import {
 } from '../scripts/auditPdfWorkspaces.js';
 import {
   getGradeReadingCalibration,
+  verifyRemixedStory,
   verifyStoryPayload,
   type StoryModelClient,
 } from './services/storyGenerator.js';
@@ -59,6 +60,526 @@ describe('verifyStoryPayload', () => {
     );
     expect(extraDigitRes.ok).toBe(false);
     expect(extraDigitRes.missingNumbers).toEqual(['1.80', '10']);
+  });
+
+  it('rejects extra stray numbers and spelled-out numbers while respecting fixed manipulative/origin/power exemptions', () => {
+    // Rejects extra stray digit/fraction/decimal tokens
+    const strayInt = verifyRemixedStory(
+      'Five astronauts pack 768 books into 24 boxes for 3 days. How many books per box?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(strayInt.ok).toBe(false);
+    expect(strayInt.extraNumbers).toContain('3');
+    expect(strayInt.spelledNumbers).toContain('five');
+
+    // Rejects stray numbers when requiredNumbers is []
+    const emptyReqStray = verifyRemixedStory(
+      'Locate vertex D of a rectangle with 4 sides on the grid.',
+      [],
+      [],
+      20,
+      580,
+      { category: 'Park Design', operationSummary: 'Locate vertex D of a rectangle' }
+    );
+    expect(emptyReqStray.ok).toBe(false);
+    expect(emptyReqStray.extraNumbers).toEqual(['4']);
+
+    // Exempts (0, 0) ONLY when present in baseScenario/operationSummary
+    const originAllowed = verifyRemixedStory(
+      'Start at the museum entrance at (0, 0) and walk to the fossil exhibit at (4, 7).',
+      ['(4, 7)'],
+      [],
+      20,
+      580,
+      {
+        category: 'Map Navigation',
+        operationSummary: 'Plot ordered pair (4, 7)',
+        baseScenario: 'Start at the entrance at (0, 0) and plot (4, 7).',
+      }
+    );
+    expect(originAllowed.ok).toBe(true);
+
+    const originRejected = verifyRemixedStory(
+      'A baker has 24 muffins starting at (0, 0) and packs 6 per box.',
+      ['24', '6'],
+      [],
+      20,
+      580,
+      {
+        category: 'Equal Groups',
+        operationSummary: '24 ÷ 6',
+        baseScenario: 'A baker packs 24 muffins into boxes of 6.',
+      }
+    );
+    expect(originRejected.ok).toBe(false);
+
+    // Exempts fixed manipulative/unit idioms ("1-unit", "10-frame", "5-frame", "120-chart" & Spanish equivalents)
+    const tenFrameEs = verifyRemixedStory(
+      'Leo coloca 4 fichas rojas y 3 amarillas en un marco de 10. ¿Cuántas fichas hay en total?',
+      ['4', '3'],
+      [],
+      20,
+      580,
+      {
+        language: 'es',
+        category: 'Add Within 10',
+        operationSummary: '4 + 3',
+        baseScenario: 'Leo places 4 red counters and 3 yellow counters on a 10-frame. How many in all?',
+      }
+    );
+    expect(tenFrameEs.ok).toBe(true);
+
+    const unitCubeEs = verifyRemixedStory(
+      'Una caja mide 4 por 3 por 2 unidades y se llena con cubos de 1 unidad. ¿Cuántos cubos caben?',
+      ['4', '3', '2'],
+      [],
+      20,
+      580,
+      {
+        language: 'es',
+        category: 'Packing Unit Cubes',
+        operationSummary: 'Volume: 4 × 3 × 2',
+        baseScenario: 'A box is 4 by 3 by 2 units filled with 1-unit wooden cubes.',
+      }
+    );
+    expect(unitCubeEs.ok).toBe(true);
+
+    // Exempts superscript powers (10², 10³, 10⁴) when in baseScenario/operationSummary
+    const powAllowed = verifyRemixedStory(
+      'A rocket travels 4.5 × 10³ (1,000) meters to reach orbit. How many meters is that?',
+      ['4.5', '1000'],
+      [],
+      20,
+      580,
+      {
+        category: 'Place-Value Scaling',
+        operationSummary: '4.5 × 10³ (1000)',
+        baseScenario: 'Multiply 4.5 by 10³ (1,000).',
+      }
+    );
+    expect(powAllowed.ok).toBe(true);
+
+    const wrongPowRejected = verifyRemixedStory(
+      'A rocket travels 4.5 × 10⁴ meters (1,000) to reach orbit.',
+      ['4.5', '1000'],
+      [],
+      20,
+      580,
+      {
+        category: 'Place-Value Scaling',
+        operationSummary: '4.5 × 10³ (1000)',
+        baseScenario: 'Multiply 4.5 by 10³ (1,000).',
+      }
+    );
+    expect(wrongPowRejected.ok).toBe(false);
+  });
+
+  it('rejects European comma-decimals and conflicting dot-thousands in Spanish while preserving 3-decimal US numbers', () => {
+    // Valid 3-decimal US numbers in requiredNumbers (4.672, 0.375, 1.805) MUST be preserved in lang=es
+    const valid3Dec = verifyRemixedStory(
+      'Una estación mide 4.672 litros y luego agrega 0.375 litros y 1.805 litros. ¿Cuánto hay en total?',
+      ['4.672', '0.375', '1.805'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Decimal Addition', operationSummary: '4.672 + 0.375 + 1.805' }
+    );
+    expect(valid3Dec.ok).toBe(true);
+
+    // Rejects comma-decimals like 3,45
+    const commaDec = verifyRemixedStory(
+      'Sofía paga $3,45 por un cuaderno y $1.80 por lápices. ¿Cuánto gasta?',
+      ['3.45', '1.80'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Shopping', operationSummary: '3.45 + 1.80' }
+    );
+    expect(commaDec.ok).toBe(false);
+
+    // Rejects conflicting dot-thousands 1.200 when 1200/1,200 is required
+    const dotThousands = verifyRemixedStory(
+      'Un camión lleva 1.200 botellas repartidas en 24 cajas. ¿Cuántas botellas hay en cada caja?',
+      ['1200', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '1,200 ÷ 24' }
+    );
+    expect(dotThousands.ok).toBe(false);
+
+    // Exempts "un" / "una" Spanish articles and English "once" / "one", while rejecting "un medio" and Spanish "once" (11)
+    const esArticlesOk = verifyRemixedStory(
+      'Un astronauta guarda 768 muestras en una caja de 24 compartimentos. ¿Cuántas van en cada uno?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(esArticlesOk.ok).toBe(true);
+
+    const esSpelledFraction = verifyRemixedStory(
+      'Un astronauta comparte un medio litro con 24 kits y 768 muestras.',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(esSpelledFraction.ok).toBe(false);
+    expect(esSpelledFraction.spelledNumbers).toContain('un medio');
+
+    const enOnceOk = verifyRemixedStory(
+      'Once a week, Maya packs 768 books into crates of 24 books each. How many crates?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'en', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(enOnceOk.ok).toBe(true);
+
+    const esOnceRejected = verifyRemixedStory(
+      'Una clase lleva once cajas con 768 libros en 24 estantes. ¿Cuántos por estante?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(esOnceRejected.ok).toBe(false);
+    expect(esOnceRejected.spelledNumbers).toContain('once');
+  });
+
+  it('preserves operation semantics across composite volume, multiplication "in all", division, addition, and subtraction', () => {
+    // Composite volume with multiplication + addition structure allows "in all"
+    const compositeOk = verifyRemixedStory(
+      'A rocket bay joins a 4 × 3 × 2 cargo module and a 2 × 3 × 5 lab module. How many 1-unit cubes fit in all?',
+      ['4', '3', '2', '5'],
+      [],
+      20,
+      580,
+      {
+        category: 'Shipping & Packing',
+        operationSummary: 'Composite volume: (4 × 3 × 2) + (2 × 3 × 5)',
+        baseScenario: 'Prism A (4 × 3 × 2) and Prism B (2 × 3 × 5) with 1-unit cubes.',
+      }
+    );
+    expect(compositeOk.ok).toBe(true);
+
+    // Multiplication allows "in all" / "en total"
+    const multOk = verifyRemixedStory(
+      'A garden plants 24 rows with 16 seeds in each row. How many seeds are planted in all?',
+      ['24', '16'],
+      [],
+      20,
+      580,
+      { category: 'Equal Groups', operationSummary: '24 × 16' }
+    );
+    expect(multOk.ok).toBe(true);
+
+    // Division drifting into "in all" is rejected
+    const divDrift = verifyRemixedStory(
+      'A library has 768 books and 24 crates. How many books are there in all?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(divDrift.ok).toBe(false);
+    expect(divDrift.operationDrift).toBeDefined();
+
+    // Addition drifting into subtraction removal is rejected
+    const addDrift = verifyRemixedStory(
+      'Maya had 45 stickers and gave away 18 stickers. How many stickers remain?',
+      ['45', '18'],
+      [],
+      20,
+      580,
+      { category: 'Addition Within 100', operationSummary: '45 + 18' }
+    );
+    expect(addDrift.ok).toBe(false);
+    expect(addDrift.operationDrift).toBeDefined();
+
+    // Subtraction drifting into addition without subtraction cue is rejected
+    const subDrift = verifyRemixedStory(
+      'Maya collects 45 shells and 18 rocks. How many items in all?',
+      ['45', '18'],
+      [],
+      20,
+      580,
+      { category: 'Subtraction Within 1,000', operationSummary: '45 − 18' }
+    );
+    expect(subDrift.ok).toBe(false);
+    expect(subDrift.operationDrift).toBeDefined();
+  });
+
+  it('rejects Spanish outputs with English math terminology or English question boilerplate', () => {
+    const englishVocabLeak = verifyRemixedStory(
+      'Un observatorio empaca 768 mapas en 24 cajas iguales. ¿Cuántos mapas van en cada caja?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      {
+        language: 'es',
+        category: 'Equal Groups',
+        operationSummary: '768 ÷ 24',
+        clueReason: 'Divide para hallar el cociente.',
+        vocab: [{ term: 'Quotient', definition: 'El resultado de dividir.' }],
+      }
+    );
+    expect(englishVocabLeak.ok).toBe(false);
+    expect(englishVocabLeak.languageIssue).toContain('Quotient');
+
+    const englishBoilerplate = verifyRemixedStory(
+      'Un observatorio empaca 768 mapas en 24 cajas. How many mapas en total?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(englishBoilerplate.ok).toBe(false);
+    expect(englishBoilerplate.languageIssue).toBeDefined();
+  });
+
+  it('Gate 2 regressions (G2-2, G2-3, G2-4): catches 3rd-person division drift, Spanish [oó] boundaries, divide->multiply, subtract->sum, mixed/eq answer leaks, and expanded ES/EN vocabulary/number words', () => {
+    // G2-2: 3rd-person singular "shares ... equally" in multiply
+    const sharesEqually = verifyRemixedStory(
+      'Maya shares 24 books equally among 4 tables. How many books per table?',
+      ['24', '4'],
+      [],
+      20,
+      580,
+      {
+        category: 'Equal Groups',
+        operationSummary: '24 × 4',
+        baseScenario: 'Maya packs 24 crates with 4 books in each crate.',
+      }
+    );
+    expect(sharesEqually.ok).toBe(false);
+    expect(sharesEqually.operationDrift).toBeDefined();
+
+    // G2-2: trailing accented [oó] boundary (regaló / gastó / usó)
+    const regaleSubDrift = verifyRemixedStory(
+      'Sofía tenía 24 estampas en 4 filas y regaló algunas al final.',
+      ['24', '4'],
+      [],
+      20,
+      580,
+      {
+        language: 'es',
+        category: 'Equal Groups',
+        operationSummary: '24 × 4',
+        baseScenario: 'Sofía has 24 rows with 4 stickers in each row.',
+      }
+    );
+    expect(regaleSubDrift.ok).toBe(false);
+    expect(regaleSubDrift.operationDrift).toBeDefined();
+
+    // G2-2: exempt "each crate holds" when baseScenario is multiply
+    const multEachHoldsOk = verifyRemixedStory(
+      'A rocket base has 24 crates. Each crate holds 16 star charts. How many star charts in all?',
+      ['24', '16'],
+      [],
+      20,
+      580,
+      {
+        category: 'Arrays & Area',
+        operationSummary: '24 × 16',
+        baseScenario: 'A school has 24 crates. Each crate holds 16 books. How many books in all?',
+      }
+    );
+    expect(multEachHoldsOk.ok).toBe(true);
+
+    // G2-2: reject divide -> multiply flip
+    const divToMult = verifyRemixedStory(
+      'A garden has 24 rows with 768 seedlings in each row. How many seedlings are planted?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      {
+        category: 'Equal Groups',
+        operationSummary: '768 ÷ 24',
+        baseScenario: 'A library packs 768 books into 24 boxes.',
+      }
+    );
+    expect(divToMult.ok).toBe(false);
+    expect(divToMult.operationDrift).toBeDefined();
+
+    // G2-2: reject subtract -> "sum of" / "total number of" flip
+    const subToSum = verifyRemixedStory(
+      'Maya has 45 muffins and 18 cupcakes. What is the sum of the muffins?',
+      ['45', '18'],
+      [],
+      20,
+      580,
+      {
+        category: 'Subtraction Within 1,000',
+        operationSummary: '45 − 18',
+        baseScenario: 'Maya baked 45 muffins and sold 18. How many are left?',
+      }
+    );
+    expect(subToSum.ok).toBe(false);
+    expect(subToSum.operationDrift).toBeDefined();
+
+    // G2-3: contiguous mixed-number expectedDisplay leak even when parts are in requiredNumbers
+    const mixedLeak = verifyRemixedStory(
+      'A baker uses 1 and 1/2 cups, making 1 1/2 cups total for the recipe.',
+      ['1', '1/2'],
+      [],
+      20,
+      580,
+      {
+        category: 'Fractions',
+        operationSummary: '1 + 1/2',
+        expectedDisplay: '1 1/2',
+      }
+    );
+    expect(mixedLeak.ok).toBe(false);
+    expect(mixedLeak.leakedAnswer).toBe('1 1/2');
+
+    // G2-3: explicit equation answer leak even when expectedDisplay equals a requiredNumber
+    const eqLeak = verifyRemixedStory(
+      'Share 4 apples among 2 friends (4 ÷ 2 = 2). How many apples each?',
+      ['4', '2'],
+      [],
+      20,
+      580,
+      {
+        category: 'Equal Sharing',
+        operationSummary: '4 ÷ 2',
+        expectedDisplay: '2',
+      }
+    );
+    expect(eqLeak.ok).toBe(false);
+    expect(eqLeak.leakedAnswer).toBe('2');
+
+    // G2-4: Spanish uno, veintiún, doscientos, English dozen
+    const esUno = verifyRemixedStory(
+      'Un equipo empaca 768 libros en 24 cajas y agrega uno más al final.',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(esUno.ok).toBe(false);
+    expect(esUno.spelledNumbers).toContain('uno');
+
+    const esDoscientos = verifyRemixedStory(
+      'Un almacén envía doscientos mapas con 768 libros en 24 cajas.',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(esDoscientos.ok).toBe(false);
+    expect(esDoscientos.spelledNumbers).toContain('doscientos');
+
+    const enDozen = verifyRemixedStory(
+      'Maya packs a dozen crates with 24 books and 16 pencils.',
+      ['24', '16'],
+      [],
+      20,
+      580,
+      { language: 'en', category: 'Arrays & Area', operationSummary: '24 × 16' }
+    );
+    expect(enDozen.ok).toBe(false);
+    expect(enDozen.spelledNumbers).toContain('dozen');
+
+    // G2-4: singular English math leaks & expanded boilerplate in lang=es
+    const esSingularLeak = verifyRemixedStory(
+      'Un equipo empaca 768 libros en 24 cajas iguales. ¿Cuál es el resultado?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      {
+        language: 'es',
+        category: 'Equal Groups',
+        operationSummary: '768 ÷ 24',
+        vocab: [{ term: 'Fraction', definition: 'Parte de un entero.' }],
+      }
+    );
+    expect(esSingularLeak.ok).toBe(false);
+    expect(esSingularLeak.languageIssue).toContain('Fraction');
+
+    const esExpandedBoilerplate = verifyRemixedStory(
+      'Un equipo empaca 768 mapas en 24 cajas. How long es cada ruta?',
+      ['768', '24'],
+      [],
+      20,
+      580,
+      { language: 'es', category: 'Equal Groups', operationSummary: '768 ÷ 24' }
+    );
+    expect(esExpandedBoilerplate.ok).toBe(false);
+    expect(esExpandedBoilerplate.languageIssue).toBeDefined();
+  });
+
+  it('accepts valid Spanish "tenía" and "Factor"/"factor desconocido", while rejecting additive "more + sum of" subtraction bypasses', () => {
+    // 1. "tenía" must NOT trigger English "ten" inside findSpelledOutStrayNumbers
+    const teniaOk = verifyRemixedStory(
+      'Maya tenía 500 estampas y regaló 264 estampas en su salón. ¿Cuántas estampas le quedan?',
+      ['500', '264'],
+      [],
+      20,
+      580,
+      {
+        language: 'es',
+        category: 'Subtraction Within 1,000',
+        operationSummary: '500 − 264',
+        baseScenario: 'Maya had 500 stickers and gave away 264. How many are left?',
+      }
+    );
+    expect(teniaOk.ok).toBe(true);
+    expect(teniaOk.spelledNumbers).toEqual([]);
+
+    // 2. Canonical Spanish "Factor" / "factor desconocido" must NOT be flagged by ENGLISH_MATH_LEAK_RE
+    const spanishFactorOk = verifyRemixedStory(
+      'Un grupo arma 24 cajas con 15 libros cada una. ¿Cuántos libros hay en total?',
+      ['24', '15'],
+      [],
+      20,
+      580,
+      {
+        language: 'es',
+        category: 'Equal Groups',
+        operationSummary: '24 × 15',
+        clueReason: 'Multiplica cada factor para encontrar el total.',
+        vocab: [
+          { term: 'Factor', definition: 'Un número que se multiplica por otro número.' },
+          { term: 'Factor desconocido', definition: 'El número que falta en una multiplicación.' },
+        ],
+      }
+    );
+    expect(spanishFactorOk.ok).toBe(true);
+    expect(spanishFactorOk.languageIssue).toBeUndefined();
+
+    // 3. Subtraction story with additive "more" + "sum of" must be rejected
+    const additiveMoreBypass = verifyRemixedStory(
+      'A bakery made 500 space muffins and baked 264 more muffins. What is the sum of the muffins?',
+      ['500', '264'],
+      [],
+      20,
+      580,
+      {
+        category: 'Subtraction Within 1,000',
+        operationSummary: '500 − 264',
+        baseScenario: 'A bakery made 500 space muffins and sold 264. How many are left?',
+      }
+    );
+    expect(additiveMoreBypass.ok).toBe(false);
+    expect(additiveMoreBypass.operationDrift).toBeDefined();
   });
 });
 
@@ -1163,4 +1684,130 @@ describe('POST /api/v1/pdf/worksheet real payload integration', () => {
     expect(byGen.get('server-pdf:neg:blank-number-line')).toContain('blank-fallback');
     expect(byGen.get('server-pdf:neg:invalid-schema')).toContain('pdf-parity-mismatch');
   }, 30_000);
+});
+
+describe('R2-B hardened Story Remix & Worksheet routes', () => {
+  it('retries with specific correctionNote when Spanish remix leaks English math vocab or stray numbers, and accepts empty requiredNumbers', async () => {
+    const generateJson = vi
+      .fn<StoryModelClient['generateJson']>()
+      .mockResolvedValueOnce({
+        scenario: 'Un equipo empaca 768 mapas en 24 cajas para 3 días. ¿Cuántos mapas por caja?',
+        cluePhrases: ['768 mapas'],
+        clueReason: 'Encuentra el quotient.',
+        vocab: [{ term: 'Remainder', definition: 'Lo que sobra.' }],
+      })
+      .mockResolvedValueOnce({
+        scenario: 'Un observatorio empaca 768 mapas estelares en 24 cajas iguales. ¿Cuántos mapas van en cada caja?',
+        cluePhrases: ['768 mapas estelares', '24 cajas iguales'],
+        clueReason: 'Repartir 768 entre 24 grupos iguales significa dividir.',
+        vocab: [{ term: 'Cociente', definition: 'El resultado de una división.' }],
+      })
+      .mockResolvedValueOnce({
+        scenario: 'En el mapa del parque, ubica el vértice faltante de un rectángulo usando los lados paralelos.',
+        cluePhrases: ['vértice faltante'],
+        clueReason: 'Los lados opuestos de un rectángulo tienen la misma longitud.',
+        vocab: [{ term: 'Rectángulo', definition: 'Figura con cuatro ángulos rectos.' }],
+      });
+
+    const app = createApp({ storyClient: { generateJson } });
+    const esRes = await request(app)
+      .post('/api/v1/stories/remix')
+      .send({
+        grade: 5,
+        category: 'Equal Groups',
+        standard: '5.NBT.B.6',
+        operationSummary: '768 ÷ 24',
+        requiredNumbers: ['768', '24'],
+        baseScenario: 'A school library is packing 768 books into crates. Each crate holds 24 books.',
+        baseClueReason: 'Splitting 768 into equal groups of 24 means divide.',
+        theme: 'space',
+        readingLevel: 'standard',
+        language: 'es',
+        variationSeed: 701,
+      });
+
+    expect(esRes.status).toBe(200);
+    expect(esRes.body.usedFallback).toBe(false);
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    const retryPrompt = generateJson.mock.calls[1][0].userPrompt;
+    expect(retryPrompt).toContain('IMPORTANT CORRECTION:');
+    expect(retryPrompt).toContain('3');
+    expect(retryPrompt).toContain('English-only math terminology');
+
+    const emptyReqRes = await request(app)
+      .post('/api/v1/stories/remix')
+      .send({
+        grade: 5,
+        category: 'Park Design',
+        standard: '5.G.A.2',
+        operationSummary: 'Locate vertex D of a rectangle',
+        requiredNumbers: [],
+        baseScenario: 'Find the missing vertex D of a rectangle on the park map.',
+        baseClueReason: 'Opposite sides of a rectangle match.',
+        theme: 'nature',
+        readingLevel: 'standard',
+        language: 'es',
+        variationSeed: 702,
+      });
+    expect(emptyReqRes.status).toBe(200);
+    expect(emptyReqRes.body.usedFallback).toBe(false);
+  });
+
+  it('rejects answer leaks in /api/v1/stories/worksheet and falls back cleanly per item', async () => {
+    const generateJson = vi.fn<StoryModelClient['generateJson']>().mockResolvedValue({
+      items: [
+        {
+          id: 'leak-1',
+          scenario: 'A library packs 768 books into 24 crates, giving 32 books per crate.',
+          cluePhrases: ['768 books'],
+          clueReason: 'Divide 768 by 24.',
+        },
+        {
+          id: 'ok-2',
+          scenario: 'A bakery packs 24 muffins into 6 boxes with equal muffins in each box. How many per box?',
+          cluePhrases: ['24 muffins', '6 boxes'],
+          clueReason: 'Divide 24 by 6.',
+        },
+      ],
+      vocab: [],
+    });
+
+    const app = createApp({ storyClient: { generateJson } });
+    const res = await request(app)
+      .post('/api/v1/stories/worksheet')
+      .send({
+        grade: 5,
+        topicLabel: 'Unit 4 · Division',
+        theme: 'school',
+        readingLevel: 'standard',
+        language: 'en',
+        variationSeed: 703,
+        items: [
+          {
+            id: 'leak-1',
+            unitLabel: 'Unit 4',
+            standard: '5.NBT.B.6',
+            basePrompt: 'Divide 768 by 24.',
+            requiredNumbers: ['768', '24'],
+            expectedDisplay: '32',
+            hint: 'Divide 768 by 24.',
+          },
+          {
+            id: 'ok-2',
+            unitLabel: 'Unit 4',
+            standard: '3.OA.A.2',
+            basePrompt: 'Share 24 muffins equally into 6 boxes.',
+            requiredNumbers: ['24', '6'],
+            expectedDisplay: '4',
+            hint: 'Divide 24 by 6.',
+          },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.usedFallbackCount).toBe(1);
+    expect(res.body.items[0].usedFallback).toBe(true);
+    expect(res.body.items[0].scenario).toBe('Divide 768 by 24.');
+    expect(res.body.items[1].usedFallback).toBe(false);
+  });
 });

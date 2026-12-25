@@ -69,9 +69,10 @@ function PrintG3ScaledGraphs({ visual }: { visual: Extract<G3WorksheetVisual, { 
   const cats = visual.categories;
   const maxIcons = Math.max(4, ...cats.map((c) => c.iconCount));
   const rowH = 18;
-  const labelW = 54;
+  const maxLabelLen = Math.max(4, ...cats.map((c) => c.label.length));
+  const labelW = Math.max(54, Math.ceil(maxLabelLen * 8.5 * 0.6) + 8);
   const chartW = 148;
-  const svgW = labelW + chartW + 10;
+  const svgW = labelW + chartW + 12;
   const svgH = cats.length * rowH + (visual.graphType === 'bar' ? 20 : 8);
 
   return (
@@ -892,9 +893,9 @@ function PrintG3MeasurementTime({
         counts.set(val, (counts.get(val) ?? 0) + 1);
       }
       const maxStack = Math.max(3, ...Array.from(counts.values()));
-      const rowH = 9.5;
-      const baseY = 12 + maxStack * rowH;
-      const svgH = baseY + 24;
+      const rowH = 13;
+      const baseY = 14 + maxStack * rowH;
+      const svgH = baseY + 30;
       const startX = 18;
       const axisW = 204;
       const step = axisW / span;
@@ -935,7 +936,7 @@ function PrintG3MeasurementTime({
                       x={x}
                       y={baseY - 6 - sIdx * rowH}
                       textAnchor="middle"
-                      fontSize="8.5"
+                      fontSize="8"
                       fontWeight="900"
                       fill="#92400e"
                     >
@@ -945,7 +946,7 @@ function PrintG3MeasurementTime({
                 </g>
               );
             })}
-            <text x="120" y={svgH - 2} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+            <text x="120" y={svgH - 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
               {visual.linePlotLabel ?? `Length (${unitLabel})`}
             </text>
           </svg>
@@ -978,9 +979,9 @@ function PrintG3MeasurementTime({
       counts.set(q, (counts.get(q) ?? 0) + 1);
     }
     const maxStack = Math.max(3, ...Array.from(counts.values()));
-    const rowH = 9.5;
-    const baseY = 12 + maxStack * rowH;
-    const svgH = baseY + 24;
+    const rowH = 13;
+    const baseY = 14 + maxStack * rowH;
+    const svgH = baseY + 30;
     const startX = 18;
     const axisW = 204;
     const qStep = axisW / spanQ;
@@ -1021,7 +1022,7 @@ function PrintG3MeasurementTime({
                     x={x}
                     y={baseY - 6 - sIdx * rowH}
                     textAnchor="middle"
-                    fontSize="8.5"
+                    fontSize="8"
                     fontWeight="900"
                     fill="#92400e"
                   >
@@ -1031,7 +1032,7 @@ function PrintG3MeasurementTime({
               </g>
             );
           })}
-          <text x="120" y={svgH - 2} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+          <text x="120" y={svgH - 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
             {visual.linePlotLabel ?? 'Length (inches, ¼-in ticks)'}
           </text>
         </svg>

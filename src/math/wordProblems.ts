@@ -1,3 +1,5 @@
+import { ratCmp, ratFromMixedOrFrac } from './mathOracle.ts';
+
 export interface WordProblemContext {
   scenario: string;
   cluePhrases: string[];
@@ -174,6 +176,52 @@ function singularizeUnit(label: string): string {
   return trimmed;
 }
 
+function pluralizeNoun(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return trimmed;
+  if (trimmed.toLowerCase() === 'box') return `${trimmed}es`;
+  if (trimmed.endsWith('s')) return trimmed;
+  return `${trimmed}s`;
+}
+
+function denominatorPluralWord(den: number): string {
+  const map: Record<number, string> = {
+    2: 'halves',
+    3: 'thirds',
+    4: 'fourths',
+    5: 'fifths',
+    6: 'sixths',
+    7: 'sevenths',
+    8: 'eighths',
+    9: 'ninths',
+    10: 'tenths',
+    11: 'elevenths',
+    12: 'twelfths',
+  };
+  return map[den] ?? `${den}ths`;
+}
+
+function orderSubNumbers(a: number, b: number): [number, number] {
+  return a >= b ? [a, b] : [b, a];
+}
+
+function orderSubLabels(aLabel: string, bLabel: string): [string, string] {
+  const ra = ratFromMixedOrFrac(aLabel);
+  const rb = ratFromMixedOrFrac(bLabel);
+  if (ra && rb && ratCmp(ra, rb) < 0) {
+    return [bLabel, aLabel];
+  }
+  return [aLabel, bLabel];
+}
+
+function getConversionDomain(unit: string): 'length' | 'mass' | 'capacity' | 'time' {
+  const u = unit.trim().toLowerCase();
+  if (u === 'kg' || u === 'g' || u === 'lb' || u === 'lbs' || u === 'oz') return 'mass';
+  if (u === 'l' || u === 'ml' || u === 'gal' || u === 'qt' || u === 'pt' || u === 'cup') return 'capacity';
+  if (u === 'hr' || u === 'min' || u === 'sec') return 'time';
+  return 'length';
+}
+
 function powerValueStr(exp: number): string {
   const e = Math.max(0, Math.min(5, Math.round(exp)));
   return (10 ** e).toLocaleString('en-US');
@@ -208,40 +256,46 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       const b = fmtInt(spec.divisor);
       const isExact = spec.dividend % spec.divisor === 0;
       if (isExact) {
+        const bookWordA = pluralize(String(spec.dividend), 'book', 'books');
+        const bookWordB = pluralize(String(spec.divisor), 'book', 'books');
         return {
           category: 'Equal Groups',
           grade: 5,
           standard: '5.NBT.B.6',
           operationSummary: clampSummary(`${a} ÷ ${b}`),
           requiredNumbers: uniqueTokens([a, b]),
-          scenario: `A school library is packing ${a} books into crates. Each crate holds ${b} books. How many full crates can they pack?`,
-          cluePhrases: [`${a} books`, `Each crate holds ${b} books`, 'How many full crates'],
+          scenario: `A school library is packing ${a} ${bookWordA} into crates. Each crate holds ${b} ${bookWordB}. How many full crates can they pack?`,
+          cluePhrases: [`${a} ${bookWordA}`, `Each crate holds ${b} ${bookWordB}`, 'How many full crates'],
           clueReason: `Splitting ${a} total items into equal groups of ${b} means divide: ${a} ÷ ${b}.`,
         };
       }
+      const meterWord = pluralize(String(spec.dividend), 'meter', 'meters');
+      const tableWord = pluralize(String(spec.divisor), 'art table', 'art tables');
       return {
         category: 'Equal Sharing',
         grade: 5,
         standard: '5.NBT.B.6',
         operationSummary: clampSummary(`${a} ÷ ${b} with remainder as a fraction`),
         requiredNumbers: uniqueTokens([a, b]),
-        scenario: `A school makerspace has ${a} meters of craft ribbon to share equally among ${b} art tables. How many meters of ribbon does each table get? Write any leftover as a fraction of a meter.`,
-        cluePhrases: [`${a} meters of craft ribbon`, `share equally among ${b} art tables`, 'fraction of a meter'],
-        clueReason: `Sharing ${a} meters equally among ${b} tables means divide: ${a} ÷ ${b}. Write the leftover remainder over the divisor (${b}) as a fraction.`,
+        scenario: `A school makerspace has ${a} ${meterWord} of craft ribbon to share equally among ${b} ${tableWord}. How many meters of ribbon does each table get? Write any leftover as a fraction of a meter.`,
+        cluePhrases: [`${a} ${meterWord} of craft ribbon`, `share equally among ${b} ${tableWord}`, 'fraction of a meter'],
+        clueReason: `Sharing ${a} ${meterWord} equally among ${b} tables means divide: ${a} ÷ ${b}. Write the leftover remainder over the divisor (${b}) as a fraction.`,
       };
     }
 
     case 'whole-multiply': {
       const a = fmtInt(spec.a);
       const b = fmtInt(spec.b);
+      const rowWord = pluralize(String(spec.b), 'row', 'rows');
+      const seedlingWord = pluralize(String(spec.a), 'seedling', 'seedlings');
       return {
         category: 'Arrays & Area',
         grade: 5,
         standard: '5.NBT.B.5',
         operationSummary: clampSummary(`${b} × ${a}`),
         requiredNumbers: uniqueTokens([b, a]),
-        scenario: `A community garden has ${b} rows of planters with ${a} seedlings in each row. How many seedlings are planted in all?`,
-        cluePhrases: [`${b} rows`, `${a} seedlings in each row`, 'in all'],
+        scenario: `A community garden has ${b} ${rowWord} of planters with ${a} ${seedlingWord} in each row. How many seedlings are planted in all?`,
+        cluePhrases: [`${b} ${rowWord}`, `${a} ${seedlingWord} in each row`, 'in all'],
         clueReason: `Equal rows × items in each row gives the total: ${b} × ${a} = ${a} × ${b}.`,
       };
     }
@@ -250,27 +304,29 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       if (spec.sub === 'fair-share') {
         const subLabel = spec.a === 1 ? '1 giant sub sandwich' : `${spec.a} giant sub sandwiches`;
         const verb = spec.a === 1 ? 'is' : 'are';
+        const teammateWord = pluralize(String(spec.b), 'teammate', 'teammates');
         return {
           category: 'Fair Share',
           grade: 5,
           standard: '5.NF.B.3',
           operationSummary: clampSummary(`${spec.a} ÷ ${spec.b}`),
           requiredNumbers: uniqueTokens([String(spec.a), String(spec.b)]),
-          scenario: `${subLabel} ${verb} shared equally among ${spec.b} teammates after soccer practice. How much sandwich does each teammate get?`,
-          cluePhrases: [subLabel, `shared equally among ${spec.b} teammates`, 'each teammate get'],
+          scenario: `${subLabel} ${verb} shared equally among ${spec.b} ${teammateWord} after soccer practice. How much sandwich does each teammate get?`,
+          cluePhrases: [subLabel, `shared equally among ${spec.b} ${teammateWord}`, 'each teammate get'],
           clueReason: `Sharing ${spec.a} whole${spec.a === 1 ? '' : 's'} equally among ${spec.b} people equals ${spec.a} ÷ ${spec.b} = ${spec.a}/${spec.b}.`,
         };
       }
       const batchLabel = spec.w === 1 ? '1 batch' : `${spec.w} batches`;
       const groupLabel = spec.w === 1 ? '1 equal group' : `${spec.w} equal groups`;
+      const cupPerBatch = pluralize(`${spec.n}/${spec.d}`, 'cup', 'cups');
       return {
         category: 'Repeated Groups',
         grade: 5,
         standard: '5.NF.B.4',
         operationSummary: clampSummary(`${spec.w} × ${spec.n}/${spec.d}`),
         requiredNumbers: uniqueTokens([`${spec.n}/${spec.d}`, String(spec.w)]),
-        scenario: `Each batch of trail mix uses ${spec.n}/${spec.d} cup of dried mango. A camper makes ${batchLabel} for a weekend hike. How many cups of dried mango are needed altogether?`,
-        cluePhrases: [`Each batch`, `${spec.n}/${spec.d} cup`, batchLabel, 'altogether'],
+        scenario: `Each batch of trail mix uses ${spec.n}/${spec.d} ${cupPerBatch} of dried mango. A camper makes ${batchLabel} for a weekend hike. How many cups of dried mango are needed altogether?`,
+        cluePhrases: [`Each batch`, `${spec.n}/${spec.d} ${cupPerBatch}`, batchLabel, 'altogether'],
         clueReason: `${groupLabel} of ${spec.n}/${spec.d} means multiply: ${spec.w} × ${spec.n}/${spec.d}.`,
       };
     }
@@ -346,7 +402,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             standard: '5.NBT.A.2',
             operationSummary: clampSummary(`${spec.input} × ${spec.powerSymbol} (${expVal})`),
             requiredNumbers: uniqueTokens([spec.input, expVal]),
-            scenario: `A science museum display enlarges a ${spec.input} millimeter fossil model by a factor of ${spec.powerSymbol} (${expVal}). How long is the enlarged model?`,
+            scenario: `A science museum display enlarges a ${spec.input} millimeter fossil model by a factor of ${spec.powerSymbol} (${expVal}). How many millimeters long is the enlarged model?`,
             cluePhrases: [`${spec.input} millimeter`, `enlarges`, `factor of ${spec.powerSymbol}`],
             clueReason: `Enlarging by ${spec.powerSymbol} means multiply by 10${SUPERSCRIPTS[clampedExp]} (${expVal}) — shift every digit ${clampedExp} place${clampedExp === 1 ? '' : 's'} LEFT.`,
           };
@@ -364,16 +420,24 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Splitting evenly into ${spec.powerSymbol} (${expVal}) groups means divide — shift every digit ${clampedExp} place${clampedExp === 1 ? '' : 's'} RIGHT.`,
         };
       }
+      const clampedExp = Math.max(0, Math.min(5, Math.round(spec.exp)));
       const actionWord = spec.op === 'mul' ? 'bigger to smaller' : 'smaller to larger';
+      const domain = getConversionDomain(spec.fromUnit);
+      const metricScenario =
+        domain === 'mass'
+          ? `In science lab, Elena weighs a rock sample at ${spec.value} ${spec.fromUnit}. Her lab sheet needs it converted into ${spec.toUnit}. How many ${spec.toUnit} is that?`
+          : domain === 'capacity'
+            ? `In science lab, Elena measures ${spec.value} ${spec.fromUnit} of water in a beaker. Her lab sheet needs it converted into ${spec.toUnit}. How many ${spec.toUnit} is that?`
+            : `During track practice, Elena records a distance of ${spec.value} ${spec.fromUnit}. Her coach needs it converted into ${spec.toUnit}. How many ${spec.toUnit} is that?`;
       return {
         category: 'Metric Conversion',
         grade: 5,
         standard: '5.MD.A.1',
         operationSummary: clampSummary(`Convert ${spec.value} ${spec.fromUnit} to ${spec.toUnit}`),
         requiredNumbers: uniqueTokens([spec.value]),
-        scenario: `During track practice, Elena records a measurement of ${spec.value} ${spec.fromUnit}. Her coach needs it converted into ${spec.toUnit}. How many ${spec.toUnit} is that?`,
+        scenario: metricScenario,
         cluePhrases: [`${spec.value} ${spec.fromUnit}`, `converted into ${spec.toUnit}`],
-        clueReason: `Converting ${actionWord} units (${spec.fromUnit} → ${spec.toUnit}) uses ${spec.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[spec.exp]} (${powerValueStr(spec.exp)}).`,
+        clueReason: `Converting ${actionWord} units (${spec.fromUnit} → ${spec.toUnit}) uses ${spec.op === 'mul' ? '×' : '÷'} 10${SUPERSCRIPTS[clampedExp]} (${powerValueStr(clampedExp)}).`,
       };
     }
 
@@ -434,14 +498,17 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Find the volume of each rectangular prism separately, then ADD them together.`,
         };
       }
+      const unitL = pluralize(String(spec.l), 'unit', 'units');
+      const unitW = pluralize(String(spec.w), 'unit', 'units');
+      const unitH = pluralize(String(spec.h), 'unit', 'units');
       return {
         category: 'Packing Unit Cubes',
         grade: 5,
         standard: '5.MD.C.5',
         operationSummary: clampSummary(`Volume: ${dims}`),
         requiredNumbers: uniqueTokens([String(spec.l), String(spec.w), String(spec.h)]),
-        scenario: `A toy maker fills a rectangular box that is ${spec.l} units long, ${spec.w} units wide, and ${spec.h} units tall with 1-unit wooden cubes. How many cubes fill the box completely?`,
-        cluePhrases: [`${spec.l} units long`, `${spec.w} units wide`, `${spec.h} units tall`, 'How many cubes'],
+        scenario: `A toy maker fills a rectangular box that is ${spec.l} ${unitL} long, ${spec.w} ${unitW} wide, and ${spec.h} ${unitH} tall with 1-unit wooden cubes. How many cubes fill the box completely?`,
+        cluePhrases: [`${spec.l} ${unitL} long`, `${spec.w} ${unitW} wide`, `${spec.h} ${unitH} tall`, 'How many cubes'],
         clueReason: `Multiply length × width × height (${dims}) to find the total volume in cubic units.`,
       };
     }
@@ -481,9 +548,10 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Line up the decimal points and ADD to find the total distance.`,
         };
       }
-      const literA = pluralize(spec.a, 'liter', 'liters');
-      const literB = pluralize(spec.b, 'liter', 'liters');
-      const numA = Number.parseFloat(spec.a);
+      const [subA, subB] = orderSubLabels(spec.a, spec.b);
+      const literA = pluralize(subA, 'liter', 'liters');
+      const literB = pluralize(subB, 'liter', 'liters');
+      const numA = Number.parseFloat(subA);
       const isBottle = Number.isFinite(numA) && numA <= 2.5;
       const containerFull = isBottle ? 'water bottle' : 'water jug';
       const containerShort = isBottle ? 'bottle' : 'jug';
@@ -491,10 +559,10 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         category: 'Capacity & Measurement',
         grade: 5,
         standard: '5.NBT.B.7',
-        operationSummary: clampSummary(`${spec.a} - ${spec.b}`),
-        requiredNumbers: uniqueTokens([spec.a, spec.b]),
-        scenario: `A ${containerFull} held ${spec.a} ${literA} before lunch. Students drank ${spec.b} ${literB}. How many liters remain in the ${containerShort}?`,
-        cluePhrases: [`${spec.a} ${literA}`, `drank ${spec.b} ${literB}`, 'remain'],
+        operationSummary: clampSummary(`${subA} - ${subB}`),
+        requiredNumbers: uniqueTokens([subA, subB]),
+        scenario: `A ${containerFull} held ${subA} ${literA} before lunch. Students drank ${subB} ${literB}. How many liters remain in the ${containerShort}?`,
+        cluePhrases: [`${subA} ${literA}`, `drank ${subB} ${literB}`, 'remain'],
         clueReason: `Line up the decimal points (add placeholder zeros if needed) and SUBTRACT to find what remains.`,
       };
     }
@@ -518,15 +586,16 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       const isWholeDivisor = !spec.divisor.includes('.');
       if (isWholeDivisor) {
         const literWord = pluralize(spec.dividend, 'liter', 'liters');
+        const bowlWord = pluralize(spec.divisor, 'bowl', 'bowls');
         return {
           category: 'Equal Sharing',
           grade: 5,
           standard: '5.NBT.B.7',
           operationSummary: clampSummary(`${spec.dividend} ÷ ${spec.divisor}`),
           requiredNumbers: uniqueTokens([spec.dividend, spec.divisor]),
-          scenario: `A chef has ${spec.dividend} ${literWord} of soup to pour equally into ${spec.divisor} bowls. How many liters of soup go into each bowl?`,
-          cluePhrases: [`${spec.dividend} ${literWord}`, `${spec.divisor} bowls`, 'equally'],
-          clueReason: `Sharing ${spec.dividend} ${literWord} equally among ${spec.divisor} bowls means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
+          scenario: `A chef has ${spec.dividend} ${literWord} of soup to pour equally into ${spec.divisor} ${bowlWord}. How many liters of soup go into each bowl?`,
+          cluePhrases: [`${spec.dividend} ${literWord}`, `${spec.divisor} ${bowlWord}`, 'equally'],
+          clueReason: `Sharing ${spec.dividend} ${literWord} equally among ${spec.divisor} ${bowlWord} means divide: ${spec.dividend} ÷ ${spec.divisor}.`,
         };
       }
       const meterWord = pluralize(spec.dividend, 'meter', 'meters');
@@ -641,20 +710,21 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Find a common denominator for ${spec.aLabel} and ${spec.bLabel}, split both bars into equal-sized parts, and ADD.`,
         };
       }
-      const footA = pluralize(spec.aLabel, 'foot', 'feet');
-      const footB = pluralize(spec.bLabel, 'foot', 'feet');
+      const [subA, subB] = orderSubLabels(spec.aLabel, spec.bLabel);
+      const footA = pluralize(subA, 'foot', 'feet');
+      const footB = pluralize(subB, 'foot', 'feet');
       return {
         category: 'Unlike Fractions Subtraction',
         grade: 5,
         standard: '5.NF.A.1 / 5.NF.A.2',
-        operationSummary: clampSummary(`${spec.aLabel} − ${spec.bLabel}`),
+        operationSummary: clampSummary(`${subA} − ${subB}`),
         requiredNumbers: uniqueTokens([
-          ...extractNumberTokens(spec.aLabel),
-          ...extractNumberTokens(spec.bLabel),
+          ...extractNumberTokens(subA),
+          ...extractNumberTokens(subB),
         ]),
-        scenario: `A woodworker has a board ${spec.aLabel} ${footA} long and trims off ${spec.bLabel} ${footB}. How many feet of board remain?`,
-        cluePhrases: [`${spec.aLabel} ${footA}`, `trims off ${spec.bLabel}`, 'remain'],
-        clueReason: `Find a common denominator for ${spec.aLabel} and ${spec.bLabel}, regroup 1 whole if needed, and SUBTRACT.`,
+        scenario: `A woodworker has a board ${subA} ${footA} long and trims off ${subB} ${footB}. How many feet of board remain?`,
+        cluePhrases: [`${subA} ${footA}`, `trims off ${subB}`, 'remain'],
+        clueReason: `Find a common denominator for ${subA} and ${subB}, regroup 1 whole if needed, and SUBTRACT.`,
       };
     }
 
@@ -663,15 +733,17 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       const sStr = fmtInt(spec.size);
       const rawContainer = spec.containerLabel ?? 'bags';
       const rawItem = spec.itemLabel ?? 'apples';
-      const container = spec.groups === 1 ? singularizeUnit(rawContainer) : rawContainer;
-      const item = spec.size === 1 ? singularizeUnit(rawItem) : rawItem;
+      const pluralContainer = pluralizeNoun(rawContainer);
+      const pluralItem = pluralizeNoun(rawItem);
+      const container = spec.groups === 1 ? singularizeUnit(pluralContainer) : pluralContainer;
+      const item = spec.size === 1 ? singularizeUnit(pluralItem) : pluralItem;
       return {
         category: 'Equal Groups',
         grade: 3,
         standard: '3.OA.A.3',
         operationSummary: clampSummary(`${gStr} × ${sStr}`),
         requiredNumbers: uniqueTokens([gStr, sStr]),
-        scenario: `A student packs ${gStr} ${container} with ${sStr} ${item} in each. How many ${item} are there in all?`,
+        scenario: `A student packs ${gStr} ${container} with ${sStr} ${item} in each. How many ${pluralItem} are there in all?`,
         cluePhrases: [`${gStr} ${container}`, `${sStr} ${item} in each`, 'in all'],
         clueReason: `Equal groups means multiply: ${gStr} equal groups of ${sStr} gives ${gStr} × ${sStr}.`,
       };
@@ -766,17 +838,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Line up ones, tens, and hundreds, ADD from right to left, and regroup 10 of a place into 1 of the next place left.`,
         };
       }
-      const mufA = pluralize(String(spec.a), 'muffin', 'muffins');
-      const mufB = pluralize(String(spec.b), 'muffin', 'muffins');
+      const [subAVal, subBVal] = orderSubNumbers(spec.a, spec.b);
+      const subA = fmtInt(subAVal);
+      const subB = fmtInt(subBVal);
+      const mufA = pluralize(String(subAVal), 'muffin', 'muffins');
+      const mufB = pluralize(String(subBVal), 'muffin', 'muffins');
       return {
         category: 'Subtraction Within 1,000',
         grade: 3,
         standard: '3.NBT.A.2',
-        operationSummary: clampSummary(`${a} − ${b}`),
-        requiredNumbers: uniqueTokens([a, b]),
-        scenario: `A bakery made ${a} ${mufA} and sold ${b} ${mufB} during morning recess. How many muffins are left?`,
-        cluePhrases: [`made ${a} ${mufA}`, `sold ${b} ${mufB}`, 'are left'],
-        clueReason: `Line up place values and SUBTRACT ${b} from ${a}, regrouping 1 ten or 1 hundred when the top digit is smaller.`,
+        operationSummary: clampSummary(`${subA} − ${subB}`),
+        requiredNumbers: uniqueTokens([subA, subB]),
+        scenario: `A bakery made ${subA} ${mufA} and sold ${subB} ${mufB} during morning recess. How many muffins are left?`,
+        cluePhrases: [`made ${subA} ${mufA}`, `sold ${subB} ${mufB}`, 'are left'],
+        clueReason: `Line up place values and SUBTRACT ${subB} from ${subA}, regrouping 1 ten or 1 hundred when the top digit is smaller.`,
       };
     }
 
@@ -827,14 +902,15 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         const g = spec.knownA ?? spec.knownB ?? 4;
         const t = spec.total ?? g * (spec.knownB ?? 6);
         const binWord = pluralize(String(g), 'bin', 'bins');
+        const markerWord = pluralize(String(t), 'marker', 'markers');
         return {
           category: 'Fair-Sharing Division',
           grade: 3,
           standard: '3.OA.A.3 / 3.OA.B.6',
           operationSummary: clampSummary(`${t} ÷ ${g} (sharing)`),
           requiredNumbers: uniqueTokens([String(t), String(g)]),
-          scenario: `An art teacher has ${t} markers to share equally into ${g} ${binWord}. How many markers go into each bin?`,
-          cluePhrases: [`${t} markers`, `share equally into ${g} ${binWord}`, 'each bin'],
+          scenario: `An art teacher has ${t} ${markerWord} to share equally into ${g} ${binWord}. How many markers go into each bin?`,
+          cluePhrases: [`${t} ${markerWord}`, `share equally into ${g} ${binWord}`, 'each bin'],
           clueReason: `Sharing ${t} items equally into ${g} groups means divide to find the group size: ${t} ÷ ${g}.`,
         };
       }
@@ -842,14 +918,15 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         const s = spec.knownB ?? spec.knownA ?? 6;
         const t = spec.total ?? (spec.knownA ?? 4) * s;
         const bulbWord = pluralize(String(s), 'bulb', 'bulbs');
+        const totalBulbWord = pluralize(String(t), 'tulip bulb', 'tulip bulbs');
         return {
           category: 'Equal-Grouping Division',
           grade: 3,
           standard: '3.OA.A.3 / 3.OA.B.6',
           operationSummary: clampSummary(`${t} ÷ ${s} (grouping)`),
           requiredNumbers: uniqueTokens([String(t), String(s)]),
-          scenario: `A gardener has ${t} tulip bulbs and puts ${s} ${bulbWord} in each pot. How many pots does the gardener fill?`,
-          cluePhrases: [`${t} tulip bulbs`, `${s} ${bulbWord} in each pot`, 'How many pots'],
+          scenario: `A gardener has ${t} ${totalBulbWord} and puts ${s} ${bulbWord} in each pot. How many pots does the gardener fill?`,
+          cluePhrases: [`${t} ${totalBulbWord}`, `${s} ${bulbWord} in each pot`, 'How many pots'],
           clueReason: `Packing ${t} items with ${s} in each group means divide to find how many groups: ${t} ÷ ${s}.`,
         };
       }
@@ -1121,13 +1198,15 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     case 'g4-fraction-equivalence': {
       if (spec.sub === 'equivalent') {
         const frac = `${spec.num}/${spec.den}`;
+        const cupWord = pluralize(frac, 'cup', 'cups');
+        const denWord = denominatorPluralWord(spec.targetDen);
         return {
           category: 'Equivalent Fractions',
           grade: 4,
           standard: '4.NF.A.1',
           operationSummary: clampSummary(`${frac} = ?/${spec.targetDen}`),
           requiredNumbers: uniqueTokens([frac, String(spec.targetDen)]),
-          scenario: `A recipe uses ${frac} cup of oats, and your measuring scoop is marked in ${spec.targetDen}ths. Find an equivalent fraction to ${frac} with denominator ${spec.targetDen}.`,
+          scenario: `A recipe uses ${frac} ${cupWord} of oats, and your measuring scoop is marked in ${denWord}. Find an equivalent fraction to ${frac} with denominator ${spec.targetDen}.`,
           cluePhrases: [frac, `denominator ${spec.targetDen}`, 'equivalent fraction'],
           clueReason: `Multiply or divide both the numerator and denominator of ${frac} by the same nonzero whole number to reach denominator ${spec.targetDen}.`,
         };
@@ -1179,19 +1258,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             clueReason: `With matching denominators, ADD the numerators while keeping the size of each fractional part unchanged.`,
           };
         }
-        const literA = pluralize(spec.aLabel, 'liter', 'liters');
-        const literB = pluralize(spec.bLabel, 'liter', 'liters');
+        const [subA, subB] = orderSubLabels(spec.aLabel, spec.bLabel);
+        const literA = pluralize(subA, 'liter', 'liters');
+        const literB = pluralize(subB, 'liter', 'liters');
         return {
           category: 'Like-Denominator Subtraction',
           grade: 4,
           standard: '4.NF.B.3',
-          operationSummary: clampSummary(`${spec.aLabel} − ${spec.bLabel}`),
+          operationSummary: clampSummary(`${subA} − ${subB}`),
           requiredNumbers: uniqueTokens([
-            ...extractNumberTokens(spec.aLabel),
-            ...extractNumberTokens(spec.bLabel),
+            ...extractNumberTokens(subA),
+            ...extractNumberTokens(subB),
           ]),
-          scenario: `A pitcher holds ${spec.aLabel} ${literA} of juice and students pour out ${spec.bLabel} ${literB}. How much juice remains?`,
-          cluePhrases: [`${spec.aLabel} ${literA}`, `pour out ${spec.bLabel}`, 'remains'],
+          scenario: `A pitcher holds ${subA} ${literA} of juice and students pour out ${subB} ${literB}. How much juice remains?`,
+          cluePhrases: [`${subA} ${literA}`, `pour out ${subB}`, 'remains'],
           clueReason: `With matching denominators, SUBTRACT the numerators while keeping the denominator the same.`,
         };
       }
@@ -1213,30 +1293,32 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             clueReason: `Add the whole numbers and fraction parts separately, regrouping into 1 new whole if the fraction sum reaches 1 or more.`,
           };
         }
-        const lbA = pluralize(spec.aLabel, 'pound', 'pounds');
-        const lbB = pluralize(spec.bLabel, 'pound', 'pounds');
+        const [subA, subB] = orderSubLabels(spec.aLabel, spec.bLabel);
+        const lbA = pluralize(subA, 'pound', 'pounds');
+        const lbB = pluralize(subB, 'pound', 'pounds');
         return {
           category: 'Mixed Number Subtraction',
           grade: 4,
           standard: '4.NF.B.3',
-          operationSummary: clampSummary(`${spec.aLabel} − ${spec.bLabel}`),
+          operationSummary: clampSummary(`${subA} − ${subB}`),
           requiredNumbers: uniqueTokens([
-            ...extractNumberTokens(spec.aLabel),
-            ...extractNumberTokens(spec.bLabel),
+            ...extractNumberTokens(subA),
+            ...extractNumberTokens(subB),
           ]),
-          scenario: `A chef starts with ${spec.aLabel} ${lbA} of dough and uses ${spec.bLabel} ${lbB} for loaves. How many pounds of dough remain?`,
-          cluePhrases: [`${spec.aLabel} ${lbA}`, `uses ${spec.bLabel}`, 'remain'],
+          scenario: `A chef starts with ${subA} ${lbA} of dough and uses ${subB} ${lbB} for loaves. How many pounds of dough remain?`,
+          cluePhrases: [`${subA} ${lbA}`, `uses ${subB}`, 'remain'],
           clueReason: `Subtract the fraction parts first (borrowing 1 whole if needed), then subtract the whole numbers.`,
         };
       }
       const bannerWord = pluralize(String(spec.k), 'banner', 'banners');
+      const yardWord = pluralize(spec.fracLabel, 'yard', 'yards');
       return {
         category: 'Whole × Fraction',
         grade: 4,
         standard: '4.NF.B.4',
         operationSummary: clampSummary(`${spec.k} × ${spec.fracLabel}`),
         requiredNumbers: uniqueTokens([String(spec.k), ...extractNumberTokens(spec.fracLabel)]),
-        scenario: `Each craft banner uses ${spec.fracLabel} yard of ribbon. How many yards of ribbon are needed for ${spec.k} ${bannerWord}?`,
+        scenario: `Each craft banner uses ${spec.fracLabel} ${yardWord} of ribbon. How many yards of ribbon are needed for ${spec.k} ${bannerWord}?`,
         cluePhrases: [`Each craft banner uses ${spec.fracLabel}`, `${spec.k} ${bannerWord}`],
         clueReason: `Multiplying ${spec.k} by ${spec.fracLabel} combines ${spec.k} equal copies — multiply ${spec.k} × the numerator.`,
       };
@@ -1275,6 +1357,8 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       if (spec.decKind === 'add') {
         const aFrac = spec.tenthsOrA.includes('/') ? spec.tenthsOrA : `${spec.tenthsOrA}/10`;
         const bFrac = spec.hundredthsOrB.includes('/') ? spec.hundredthsOrB : `${spec.hundredthsOrB}/100`;
+        const literA = pluralize(aFrac, 'liter', 'liters');
+        const literB = pluralize(bFrac, 'liter', 'liters');
         return {
           category: 'Tenths + Hundredths',
           grade: 4,
@@ -1285,7 +1369,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             ...extractNumberTokens(bFrac),
             '100',
           ]),
-          scenario: `A science lab mixes ${aFrac} liter of water with ${bFrac} liter of juice. Rewrite both fractions with denominator 100 and write the total as a decimal.`,
+          scenario: `A science lab mixes ${aFrac} ${literA} of water with ${bFrac} ${literB} of juice. Rewrite both fractions with denominator 100 and write the total as a decimal.`,
           cluePhrases: [aFrac, bFrac, 'denominator 100'],
           clueReason: `Multiply the tenths fraction top and bottom by 10 to make hundredths before adding.`,
         };
@@ -1350,25 +1434,46 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `"${times} times as many as ${base}" means ${times} equal groups of ${base} — multiply ${times} × ${base} instead of adding.`,
         };
       }
+      const convDomain = getConversionDomain(spec.fromUnit);
       if (spec.minor && spec.minor > 0) {
+        const minorScenario =
+          convDomain === 'mass'
+            ? `A parcel weighs ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit}. Convert the entire weight into ${spec.toUnit}.`
+            : convDomain === 'capacity'
+              ? `A cooler holds ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit} of water. Convert the entire capacity into ${spec.toUnit}.`
+              : convDomain === 'time'
+                ? `A robotics project takes ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit} to finish. Convert the entire time into ${spec.toUnit}.`
+                : spec.fromUnit.trim().toLowerCase() === 'km'
+                  ? `A cyclist rides ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit}. Convert the entire distance into ${spec.toUnit}.`
+                  : `A track jumper leaps ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit}. Convert the entire measurement into ${spec.toUnit}.`;
         return {
           category: 'Unit Conversion',
           grade: 4,
           standard: '4.MD.A.1',
           operationSummary: clampSummary(`Convert ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit} to ${spec.toUnit}`),
           requiredNumbers: uniqueTokens([String(spec.major), String(spec.minor)]),
-          scenario: `A track jumper leaps ${spec.major} ${spec.fromUnit} ${spec.minor} ${spec.toUnit}. Convert the entire measurement into ${spec.toUnit}.`,
+          scenario: minorScenario,
           cluePhrases: [`${spec.major} ${spec.fromUnit}`, `${spec.minor} ${spec.toUnit}`, `into ${spec.toUnit}`],
           clueReason: `Multiply ${spec.major} ${spec.fromUnit} by the conversion factor to get ${spec.toUnit}, then add ${spec.minor} ${spec.toUnit}.`,
         };
       }
+      const majorScenario =
+        convDomain === 'mass'
+          ? `A crate of books weighs ${spec.major} ${spec.fromUnit}. Convert ${spec.major} ${spec.fromUnit} into ${spec.toUnit}.`
+          : convDomain === 'capacity'
+            ? `A large pitcher holds ${spec.major} ${spec.fromUnit} of lemonade. Convert ${spec.major} ${spec.fromUnit} into ${spec.toUnit}.`
+            : convDomain === 'time'
+              ? `A science documentary lasts ${spec.major} ${spec.fromUnit}. Convert ${spec.major} ${spec.fromUnit} into ${spec.toUnit}.`
+              : spec.fromUnit.trim().toLowerCase() === 'km'
+                ? `A nature trail is ${spec.major} ${spec.fromUnit} long. Convert ${spec.major} ${spec.fromUnit} into ${spec.toUnit}.`
+                : `A science bench measures ${spec.major} ${spec.fromUnit} long. Convert ${spec.major} ${spec.fromUnit} into ${spec.toUnit}.`;
       return {
         category: 'Unit Conversion',
         grade: 4,
         standard: '4.MD.A.1',
         operationSummary: clampSummary(`Convert ${spec.major} ${spec.fromUnit} to ${spec.toUnit}`),
         requiredNumbers: uniqueTokens([String(spec.major)]),
-        scenario: `A science bench measures ${spec.major} ${spec.fromUnit} long. Convert ${spec.major} ${spec.fromUnit} into ${spec.toUnit}.`,
+        scenario: majorScenario,
         cluePhrases: [`${spec.major} ${spec.fromUnit}`, `into ${spec.toUnit}`],
         clueReason: `Since ${spec.fromUnit} is larger than ${spec.toUnit}, multiply ${spec.major} by the conversion factor.`,
       };
@@ -1483,11 +1588,11 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
 
     case 'g1-add-sub-data': {
       if (spec.sub === 'within-10') {
-        const aStr = fmtInt(spec.a);
-        const bStr = fmtInt(spec.b);
-        const counterA = pluralize(String(spec.a), 'counter', 'counters');
-        const counterB = pluralize(String(spec.b), 'counter', 'counters');
         if (spec.op === 'add') {
+          const aStr = fmtInt(spec.a);
+          const bStr = fmtInt(spec.b);
+          const counterA = pluralize(String(spec.a), 'counter', 'counters');
+          const counterB = pluralize(String(spec.b), 'counter', 'counters');
           return {
             category: 'Add Within 10',
             grade: 1,
@@ -1499,6 +1604,11 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             clueReason: `Putting two groups together on a 10-frame means add: ${aStr} + ${bStr}.`,
           };
         }
+        const [subAVal, subBVal] = orderSubNumbers(spec.a, spec.b);
+        const aStr = fmtInt(subAVal);
+        const bStr = fmtInt(subBVal);
+        const counterA = pluralize(String(subAVal), 'counter', 'counters');
+        const counterB = pluralize(String(subBVal), 'counter', 'counters');
         return {
           category: 'Subtract Within 10',
           grade: 1,
@@ -1648,16 +1758,19 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         };
       }
       if (spec.op === 'sub') {
-        const beadA = pluralize(String(spec.a), 'bead', 'beads');
-        const beadB = pluralize(String(spec.b), 'bead', 'beads');
+        const [subAVal, subBVal] = orderSubNumbers(spec.a, spec.b);
+        const subAStr = fmtInt(subAVal);
+        const subBStr = fmtInt(subBVal);
+        const beadA = pluralize(String(subAVal), 'bead', 'beads');
+        const beadB = pluralize(String(subBVal), 'bead', 'beads');
         return {
           category: 'Subtract Within 20',
           grade: 1,
           standard: '1.OA.B.3 / 1.OA.C.6',
-          operationSummary: clampSummary(`${aStr} − ${bStr}`),
-          requiredNumbers: uniqueTokens([aStr, bStr]),
-          scenario: `A 20-bead rekenrek starts with ${aStr} ${beadA} and slides back ${bStr} ${beadB}. How many beads remain?`,
-          cluePhrases: [`${aStr} ${beadA}`, `slides back ${bStr} ${beadB}`, 'remain'],
+          operationSummary: clampSummary(`${subAStr} − ${subBStr}`),
+          requiredNumbers: uniqueTokens([subAStr, subBStr]),
+          scenario: `A 20-bead rekenrek starts with ${subAStr} ${beadA} and slides back ${subBStr} ${beadB}. How many beads remain?`,
+          cluePhrases: [`${subAStr} ${beadA}`, `slides back ${subBStr} ${beadB}`, 'remain'],
           clueReason: `Step back to 10 first, then subtract any leftover beads from 10.`,
         };
       }
@@ -1762,17 +1875,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         };
       }
       if (spec.sub === 'sub-tens') {
-        const bookA = pluralize(String(spec.a), 'book', 'books');
-        const bookB = pluralize(String(spec.b), 'book', 'books');
+        const [subAVal, subBVal] = orderSubNumbers(spec.a, spec.b);
+        const subAStr = fmtInt(subAVal);
+        const subBStr = fmtInt(subBVal);
+        const bookA = pluralize(String(subAVal), 'book', 'books');
+        const bookB = pluralize(String(subBVal), 'book', 'books');
         return {
           category: 'Subtracting Multiples of 10',
           grade: 1,
           standard: '1.NBT.C.6',
-          operationSummary: clampSummary(`${aStr} − ${bStr}`),
-          requiredNumbers: uniqueTokens([aStr, bStr]),
-          scenario: `A shelf starts with ${aStr} ${bookA} in bundles of 10, and ${bStr} ${bookB} are checked out. How many books remain on the shelf?`,
-          cluePhrases: [`${aStr} ${bookA}`, `${bStr} ${bookB}`, 'remain'],
-          clueReason: `Subtract tens from tens just like single digits: think of ${aStr} and ${bStr} as numbers of tens.`,
+          operationSummary: clampSummary(`${subAStr} − ${subBStr}`),
+          requiredNumbers: uniqueTokens([subAStr, subBStr]),
+          scenario: `A shelf starts with ${subAStr} ${bookA} in bundles of 10, and ${subBStr} ${bookB} are checked out. How many books remain on the shelf?`,
+          cluePhrases: [`${subAStr} ${bookA}`, `${subBStr} ${bookB}`, 'remain'],
+          clueReason: `Subtract tens from tens just like single digits: think of ${subAStr} and ${subBStr} as numbers of tens.`,
         };
       }
       if (spec.sub === 'ten-more-less') {
@@ -1944,17 +2060,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           };
         }
         if (spec.op === 'sub') {
-          const stickerA = pluralize(String(spec.a), 'sticker', 'stickers');
-          const stickerB = pluralize(String(spec.b), 'sticker', 'stickers');
+          const [subAVal, subBVal] = orderSubNumbers(spec.a, spec.b);
+          const subAStr = fmtInt(subAVal);
+          const subBStr = fmtInt(subBVal);
+          const stickerA = pluralize(String(subAVal), 'sticker', 'stickers');
+          const stickerB = pluralize(String(subBVal), 'sticker', 'stickers');
           return {
             category: 'Subtract Within 20',
             grade: 2,
             standard: '2.OA.A.1 / 2.OA.B.2',
-            operationSummary: clampSummary(`${aStr} − ${bStr}`),
-            requiredNumbers: uniqueTokens([aStr, bStr]),
-            scenario: `Nora has ${aStr} ${stickerA} and gives ${bStr} ${stickerB} to a friend. How many stickers does Nora have left?`,
-            cluePhrases: [`${aStr} ${stickerA}`, `gives ${bStr} ${stickerB}`, 'have left'],
-            clueReason: `Taking away ${bStr} from ${aStr} means subtract: ${aStr} − ${bStr}.`,
+            operationSummary: clampSummary(`${subAStr} − ${subBStr}`),
+            requiredNumbers: uniqueTokens([subAStr, subBStr]),
+            scenario: `Nora has ${subAStr} ${stickerA} and gives ${subBStr} ${stickerB} to a friend. How many stickers does Nora have left?`,
+            cluePhrases: [`${subAStr} ${stickerA}`, `gives ${subBStr} ${stickerB}`, 'have left'],
+            clueReason: `Taking away ${subBStr} from ${subAStr} means subtract: ${subAStr} − ${subBStr}.`,
           };
         }
         if (spec.b >= spec.a) {
@@ -2030,17 +2149,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Add the ones and tens in ${aStr} + ${bStr}. If you make 10 ones, bundle them into 1 new ten!`,
         };
       }
-      const cardA = pluralize(String(spec.a), 'card', 'cards');
-      const cardB = pluralize(String(spec.b), 'card', 'cards');
+      const [subAVal, subBVal] = orderSubNumbers(spec.a, spec.b);
+      const subAStr = fmtInt(subAVal);
+      const subBStr = fmtInt(subBVal);
+      const cardA = pluralize(String(subAVal), 'card', 'cards');
+      const cardB = pluralize(String(subBVal), 'card', 'cards');
       return {
         category: 'Subtract Within 100',
         grade: 2,
         standard: '2.NBT.B.5 / 2.OA.A.1',
-        operationSummary: clampSummary(`${aStr} − ${bStr}`),
-        requiredNumbers: uniqueTokens([aStr, bStr]),
-        scenario: `Eli had ${aStr} game ${cardA} and traded ${bStr} ${cardB} at recess. How many game cards does Eli have left?`,
-        cluePhrases: [`${aStr} game ${cardA}`, `traded ${bStr} ${cardB}`, 'have left'],
-        clueReason: `Subtract ${bStr} from ${aStr}. If there are not enough ones on top, unbundle 1 ten into 10 ones first!`,
+        operationSummary: clampSummary(`${subAStr} − ${subBStr}`),
+        requiredNumbers: uniqueTokens([subAStr, subBStr]),
+        scenario: `Eli had ${subAStr} game ${cardA} and traded ${subBStr} ${cardB} at recess. How many game cards does Eli have left?`,
+        cluePhrases: [`${subAStr} game ${cardA}`, `traded ${subBStr} ${cardB}`, 'have left'],
+        clueReason: `Subtract ${subBStr} from ${subAStr}. If there are not enough ones on top, unbundle 1 ten into 10 ones first!`,
       };
     }
 
@@ -2081,11 +2203,12 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     }
 
     case 'g2-number-line-ops': {
-      const startStr = fmtInt(spec.start);
-      const changeStr = fmtInt(spec.change);
+      const [subStart, subChange] = spec.op === 'sub' ? orderSubNumbers(spec.start, spec.change) : [spec.start, spec.change];
+      const startStr = fmtInt(subStart);
+      const changeStr = fmtInt(subChange);
       if (spec.missingJump) {
         const targetStr = fmtInt(
-          spec.op === 'add' ? spec.start + spec.change : spec.start - spec.change
+          spec.op === 'add' ? subStart + subChange : subStart - subChange
         );
         const dirWord = spec.op === 'add' ? 'forward' : 'backward';
         return {
@@ -2099,7 +2222,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           clueReason: `Bridge by friendly tens and ones from ${startStr} to ${targetStr} to find the missing jump.`,
         };
       }
-      const stepWord = pluralize(String(spec.change), 'space', 'spaces');
+      const stepWord = pluralize(String(subChange), 'space', 'spaces');
       if (spec.op === 'add') {
         return {
           category: 'Number Line Addition',
@@ -2268,17 +2391,20 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             clueReason: `Add ones, tens, and hundreds in ${aStr} + ${bStr}, bundling 10 ones into 1 ten or 10 tens into 1 hundred when needed.`,
           };
         }
-        const seedA = pluralize(String(spec.a), 'seed', 'seeds');
-        const seedB = pluralize(String(bVal), 'seed', 'seeds');
+        const [subAVal, subBVal] = orderSubNumbers(spec.a, bVal);
+        const subAStr = fmtInt(subAVal);
+        const subBStr = fmtInt(subBVal);
+        const seedA = pluralize(String(subAVal), 'seed', 'seeds');
+        const seedB = pluralize(String(subBVal), 'seed', 'seeds');
         return {
           category: 'Subtract Within 1,000',
           grade: 2,
           standard: '2.NBT.B.7',
-          operationSummary: clampSummary(`${aStr} − ${bStr}`),
-          requiredNumbers: uniqueTokens([aStr, bStr]),
-          scenario: `A garden club started with ${aStr} flower ${seedA} and planted ${bStr} ${seedB}. How many seeds are left in the packet?`,
-          cluePhrases: [`${aStr} flower ${seedA}`, `planted ${bStr} ${seedB}`, 'are left'],
-          clueReason: `Subtract ${bStr} from ${aStr} place by place, unbundling 1 ten or 1 hundred if a top place needs more.`,
+          operationSummary: clampSummary(`${subAStr} − ${subBStr}`),
+          requiredNumbers: uniqueTokens([subAStr, subBStr]),
+          scenario: `A garden club started with ${subAStr} flower ${seedA} and planted ${subBStr} ${seedB}. How many seeds are left in the packet?`,
+          cluePhrases: [`${subAStr} flower ${seedA}`, `planted ${subBStr} ${seedB}`, 'are left'],
+          clueReason: `Subtract ${subBStr} from ${subAStr} place by place, unbundling 1 ten or 1 hundred if a top place needs more.`,
         };
       }
       if (spec.sub === 'odd-even') {
@@ -2314,7 +2440,8 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     case 'gk-counting-10': {
       const countStr = fmtInt(spec.count);
       const rawItem = (spec.itemWord ?? 'stars').trim() || 'stars';
-      const itemLabel = spec.count === 1 ? singularizeUnit(rawItem) : rawItem;
+      const pluralRawItem = pluralizeNoun(rawItem);
+      const itemLabel = spec.count === 1 ? singularizeUnit(pluralRawItem) : pluralRawItem;
       if (spec.sub === 'count-forward') {
         const start = spec.start ?? 3;
         const startStr = fmtInt(start);
@@ -2338,7 +2465,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         standard: 'K.CC.B.4',
         operationSummary: clampSummary(`Count ${countStr} ${itemLabel} on 10-frame`),
         requiredNumbers: uniqueTokens([countStr]),
-        scenario: `Maya lines up ${countStr} ${itemLabel} on a counting mat. Touch and count each one once to check how many ${rawItem} there are in all.`,
+        scenario: `Maya lines up ${countStr} ${itemLabel} on a counting mat. Touch and count each one once to check how many ${pluralRawItem} there are in all.`,
         cluePhrases: [`${countStr} ${itemLabel}`, 'how many', 'in all'],
         clueReason: `Say one number word for each object. The last number word (${countStr}) tells how many in all.`,
       };
@@ -2405,59 +2532,69 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     }
 
     case 'gk-add-sub-stories': {
-      const aStr = fmtInt(spec.a);
-      const bStr = fmtInt(spec.b);
       const rawItem = (spec.itemWord ?? 'apples').trim() || 'apples';
-      const itemA = spec.a === 1 ? singularizeUnit(rawItem) : rawItem;
-      const itemB = spec.b === 1 ? singularizeUnit(rawItem) : rawItem;
+      const pluralRawItem = pluralizeNoun(rawItem);
       if (spec.op === 'add') {
+        const aStr = fmtInt(spec.a);
+        const bStr = fmtInt(spec.b);
+        const itemA = spec.a === 1 ? singularizeUnit(pluralRawItem) : pluralRawItem;
         return {
           category: 'Addition Story Within 10',
           grade: 0,
           standard: 'K.OA.A.2',
           operationSummary: clampSummary(`${aStr} + ${bStr}`),
           requiredNumbers: uniqueTokens([aStr, bStr]),
-          scenario: `There ${spec.a === 1 ? 'is' : 'are'} ${aStr} ${itemA} on the story mat. ${bStr} more ${spec.b === 1 ? singularizeUnit(rawItem) + ' joins' : rawItem + ' join'} them. How many ${rawItem} are on the mat in all?`,
+          scenario: `There ${spec.a === 1 ? 'is' : 'are'} ${aStr} ${itemA} on the story mat. ${bStr} more ${spec.b === 1 ? singularizeUnit(pluralRawItem) + ' joins' : pluralRawItem + ' join'} them. How many ${pluralRawItem} are on the mat in all?`,
           cluePhrases: [`${aStr} ${itemA}`, `${bStr} more`, 'in all'],
           clueReason: `Putting two groups together means add: ${aStr} + ${bStr}.`,
         };
       }
-      const goVerb = spec.b === 1 ? 'goes' : 'go';
+      const [subAVal, subBVal] = orderSubNumbers(spec.a, spec.b);
+      const aStr = fmtInt(subAVal);
+      const bStr = fmtInt(subBVal);
+      const itemA = subAVal === 1 ? singularizeUnit(pluralRawItem) : pluralRawItem;
+      const itemB = subBVal === 1 ? singularizeUnit(pluralRawItem) : pluralRawItem;
+      const goVerb = subBVal === 1 ? 'goes' : 'go';
       return {
         category: 'Subtraction Story Within 10',
         grade: 0,
         standard: 'K.OA.A.1',
         operationSummary: clampSummary(`${aStr} − ${bStr}`),
         requiredNumbers: uniqueTokens([aStr, bStr]),
-        scenario: `There ${spec.a === 1 ? 'is' : 'are'} ${aStr} ${itemA} on the story mat. ${bStr} ${itemB} ${goVerb} away. How many ${rawItem} are left on the mat?`,
+        scenario: `There ${subAVal === 1 ? 'is' : 'are'} ${aStr} ${itemA} on the story mat. ${bStr} ${itemB} ${goVerb} away. How many ${pluralRawItem} are left on the mat?`,
         cluePhrases: [`${aStr} ${itemA}`, `${bStr} ${itemB} ${goVerb} away`, 'are left'],
         clueReason: `Starting with ${aStr} and taking away ${bStr} means subtract: ${aStr} − ${bStr}.`,
       };
     }
 
     case 'gk-make-10': {
-      const wholeStr = fmtInt(spec.whole);
-      const partAStr = fmtInt(spec.partA);
       if (spec.sub === 'make-10') {
+        const wholeStr = fmtInt(spec.whole);
+        const partAStr = fmtInt(spec.partA);
+        const counterWord = pluralize(String(spec.partA), 'counter', 'counters');
         return {
           category: 'Friends of 10',
           grade: 0,
           standard: 'K.OA.A.4',
           operationSummary: clampSummary(`${partAStr} + ? = ${wholeStr}`),
           requiredNumbers: uniqueTokens([partAStr, wholeStr]),
-          scenario: `Sam puts ${partAStr} counters into a ${wholeStr}-frame. How many more counters fill the rest of the frame to make ${wholeStr}?`,
-          cluePhrases: [`${partAStr} counters`, `make ${wholeStr}`],
+          scenario: `Sam puts ${partAStr} ${counterWord} into a ${wholeStr}-frame. How many more counters fill the rest of the frame to make ${wholeStr}?`,
+          cluePhrases: [`${partAStr} ${counterWord}`, `make ${wholeStr}`],
           clueReason: `Count the empty squares on the ${wholeStr}-frame to find the partner that completes ${partAStr} + ? = ${wholeStr}.`,
         };
       }
+      const [wholeVal, partAVal] = orderSubNumbers(spec.whole, spec.partA);
+      const wholeStr = fmtInt(wholeVal);
+      const partAStr = fmtInt(partAVal);
+      const counterWord = pluralize(String(wholeVal), 'two-color counter', 'two-color counters');
       return {
         category: 'Shake & Spill Decompose',
         grade: 0,
         standard: 'K.OA.A.3',
         operationSummary: clampSummary(`${wholeStr} = ${partAStr} + ?`),
         requiredNumbers: uniqueTokens([wholeStr, partAStr]),
-        scenario: `Tessa spills ${wholeStr} two-color counters out of a cup. ${partAStr} ${spec.partA === 1 ? 'lands' : 'land'} amber and the rest land rose. How many counters landed rose?`,
-        cluePhrases: [`spills ${wholeStr}`, `${partAStr} ${spec.partA === 1 ? 'lands' : 'land'} amber`, 'the rest land rose'],
+        scenario: `Tessa spills ${wholeStr} ${counterWord} out of a cup. ${partAStr} ${partAVal === 1 ? 'lands' : 'land'} amber and the rest land rose. How many counters landed rose?`,
+        cluePhrases: [`spills ${wholeStr}`, `${partAStr} ${partAVal === 1 ? 'lands' : 'land'} amber`, 'the rest land rose'],
         clueReason: `Both parts make the whole ${wholeStr}. Find the missing part so ${partAStr} + ? = ${wholeStr}.`,
       };
     }
@@ -2520,14 +2657,15 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
       if (spec.sub === 'sort-count') {
         const cnt = spec.countA ?? 4;
         const cntStr = fmtInt(cnt);
+        const itemWord = pluralize(String(cnt), 'item', 'items');
         return {
           category: 'Sort & Count Categories',
           grade: 0,
           standard: 'K.MD.B.3',
           operationSummary: clampSummary(`Count ${cntStr} in ${label}`),
           requiredNumbers: uniqueTokens([cntStr]),
-          scenario: `The class sorted blocks into groups and counted ${cntStr} items in the "${label}" category. Check each item in the group to verify the count.`,
-          cluePhrases: [`${cntStr} items`, `"${label}"`],
+          scenario: `The class sorted blocks into groups and counted ${cntStr} ${itemWord} in the "${label}" category. Check each item in the group to verify the count.`,
+          cluePhrases: [`${cntStr} ${itemWord}`, `"${label}"`],
           clueReason: `Sort objects by one shared attribute first, then count how many are in each category.`,
         };
       }

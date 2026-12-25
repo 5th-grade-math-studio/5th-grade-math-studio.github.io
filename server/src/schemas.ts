@@ -39,7 +39,7 @@ export const StoryRemixRequestSchema = z.object({
   category: z.string().trim().min(1).max(60),
   standard: z.string().trim().regex(STANDARD_REGEX).optional(),
   operationSummary: z.string().trim().min(1).max(160),
-  requiredNumbers: z.array(z.string().trim().regex(NUMBER_TOKEN_REGEX)).min(1).max(8),
+  requiredNumbers: z.array(z.string().trim().regex(NUMBER_TOKEN_REGEX)).max(8),
   baseScenario: z.string().trim().min(10).max(500),
   baseClueReason: z.string().trim().min(5).max(300),
   theme: StoryThemeSchema,

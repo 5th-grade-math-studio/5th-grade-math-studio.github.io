@@ -1,6 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import PDFDocument from 'pdfkit';
 import { PdfWorksheetRequestSchema, type PdfWorksheetRequest, type PdfWorkspaceSpec } from '../src/schemas.js';
 import { generateWorksheetPdf } from '../src/services/pdfGenerator.js';
 import { sanitizeWorkspaceText } from '../src/services/pdfWorkspaces.js';
@@ -69,10 +70,518 @@ export interface PdfAuditOutput {
   findings: PdfAuditFinding[];
 }
 
+export interface PdfRect {
+  x: number;
+  y: number;
+  right: number;
+  bottom: number;
+}
+
+export interface PdfTextRun {
+  text: string;
+  x: number;
+  y: number;
+  right: number;
+  bottom: number;
+  baselineY: number;
+  fontSize: number;
+  fontName: string;
+  clipRect: PdfRect | null;
+}
+
+export interface PdfTextCollision {
+  page: number;
+  a: PdfTextRun;
+  b: PdfTextRun;
+  overlapW: number;
+  overlapH: number;
+}
+
+export interface PdfBoundsViolation {
+  page: number;
+  kind: 'margin-overflow' | 'footer-collision' | 'clip-overflow' | 'top-overflow';
+  run: PdfTextRun;
+  detail: string;
+}
+
 export interface PdfPageInfo {
   text: string;
   outOfBoundsCount: number;
   sampleOutOfBounds?: string;
+  textRuns: PdfTextRun[];
+}
+
+const PAGE_WIDTH = 612;
+const PAGE_HEIGHT = 792;
+const MARGIN = 40;
+const FOOTER_Y = PAGE_HEIGHT - 30; // 762
+
+type Matrix = [number, number, number, number, number, number];
+
+let widthMeasureDoc: PDFKit.PDFDocument | null = null;
+const charWidthCache = new Map<string, number>();
+
+function getMeasureDoc(): PDFKit.PDFDocument {
+  if (!widthMeasureDoc) {
+    widthMeasureDoc = new PDFDocument({ autoFirstPage: false });
+  }
+  return widthMeasureDoc;
+}
+
+function getCharWidth1000(fontName: string, ch: string): number {
+  const resolvedFont = fontName === 'Helvetica-Bold' ? 'Helvetica-Bold' : 'Helvetica';
+  const key = `${resolvedFont}:${ch.charCodeAt(0)}`;
+  const cached = charWidthCache.get(key);
+  if (cached !== undefined) return cached;
+  const doc = getMeasureDoc();
+  doc.font(resolvedFont).fontSize(1000);
+  const w = doc.widthOfString(ch);
+  charWidthCache.set(key, w);
+  return w;
+}
+
+function measureStrWidth(fontName: string, fontSize: number, text: string): number {
+  let sum = 0;
+  for (let i = 0; i < text.length; i++) {
+    sum += getCharWidth1000(fontName, text[i]);
+  }
+  return (sum * fontSize) / 1000;
+}
+
+function mulMatrix(m1: Matrix, m2: Matrix): Matrix {
+  // Row-vector multiplication [x y 1] * M1 * M2
+  return [
+    m1[0] * m2[0] + m1[1] * m2[2],
+    m1[0] * m2[1] + m1[1] * m2[3],
+    m1[2] * m2[0] + m1[3] * m2[2],
+    m1[2] * m2[1] + m1[3] * m2[3],
+    m1[4] * m2[0] + m1[5] * m2[2] + m2[4],
+    m1[4] * m2[1] + m1[5] * m2[3] + m2[5],
+  ];
+}
+
+function applyMatrix(m: Matrix, x: number, y: number): [number, number] {
+  return [x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5]];
+}
+
+function parsePdfFontMap(raw: string): Map<string, string> {
+  const objBaseFont = new Map<string, string>();
+  const fontObjRe = /(\d+\s+\d+)\s+obj\s*<<[\s\S]*?\/BaseFont\s*\/([A-Za-z0-9-]+)[\s\S]*?>>/g;
+  let m: RegExpExecArray | null;
+  while ((m = fontObjRe.exec(raw)) !== null) {
+    objBaseFont.set(m[1].replace(/\s+/g, ' '), m[2]);
+  }
+  const fontMap = new Map<string, string>();
+  const refRe = /\/(F\d+)\s+(\d+\s+\d+)\s+R/g;
+  while ((m = refRe.exec(raw)) !== null) {
+    const base = objBaseFont.get(m[2].replace(/\s+/g, ' '));
+    if (base) fontMap.set(m[1], base);
+  }
+  if (!fontMap.has('F1')) fontMap.set('F1', 'Helvetica');
+  if (!fontMap.has('F2')) fontMap.set('F2', 'Helvetica-Bold');
+  return fontMap;
+}
+
+type StreamToken =
+  | { type: 'num'; value: number }
+  | { type: 'name'; value: string }
+  | { type: 'str'; value: string }
+  | { type: 'arr'; items: StreamToken[] }
+  | { type: 'op'; value: string };
+
+function decodeLiteralString(raw: string): string {
+  let out = '';
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch !== '\\') {
+      out += ch;
+      continue;
+    }
+    const next = raw[++i];
+    if (next === undefined) break;
+    if (next === 'n') out += '\n';
+    else if (next === 'r') out += '\r';
+    else if (next === 't') out += '\t';
+    else if (next === 'b') out += '\b';
+    else if (next === 'f') out += '\f';
+    else if (/[0-7]/.test(next)) {
+      let oct = next;
+      if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
+      if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
+      out += String.fromCharCode(parseInt(oct, 8));
+    } else {
+      out += next;
+    }
+  }
+  return out;
+}
+
+function tokenizePdfStream(stream: string): StreamToken[] {
+  const tokens: StreamToken[] = [];
+  const len = stream.length;
+  let i = 0;
+
+  const readToken = (): StreamToken | null => {
+    while (i < len && /\s/.test(stream[i])) i++;
+    if (i >= len) return null;
+    const ch = stream[i];
+    if (ch === '%') {
+      while (i < len && stream[i] !== '\n' && stream[i] !== '\r') i++;
+      return readToken();
+    }
+    if (ch === '[') {
+      i++;
+      const items: StreamToken[] = [];
+      while (i < len) {
+        while (i < len && /\s/.test(stream[i])) i++;
+        if (i >= len || stream[i] === ']') {
+          i++;
+          break;
+        }
+        const inner = readToken();
+        if (inner) items.push(inner);
+      }
+      return { type: 'arr', items };
+    }
+    if (ch === '<' && stream[i + 1] !== '<') {
+      i++;
+      const start = i;
+      while (i < len && stream[i] !== '>') i++;
+      const hex = stream.slice(start, i).replace(/\s+/g, '');
+      i++;
+      return { type: 'str', value: Buffer.from(hex, 'hex').toString('latin1') };
+    }
+    if (ch === '(') {
+      i++;
+      let depth = 1;
+      const start = i;
+      while (i < len && depth > 0) {
+        if (stream[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (stream[i] === '(') depth++;
+        else if (stream[i] === ')') depth--;
+        i++;
+      }
+      return { type: 'str', value: decodeLiteralString(stream.slice(start, i - 1)) };
+    }
+    if (ch === '/') {
+      i++;
+      const start = i;
+      while (i < len && !/[\s[\]()<>{}/%]/.test(stream[i])) i++;
+      return { type: 'name', value: stream.slice(start, i) };
+    }
+    const start = i;
+    while (i < len && !/[\s[\]()<>{}/%]/.test(stream[i])) i++;
+    const word = stream.slice(start, i);
+    if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(word)) {
+      return { type: 'num', value: Number(word) };
+    }
+    return { type: 'op', value: word };
+  };
+
+  while (i < len) {
+    const tok = readToken();
+    if (!tok) break;
+    tokens.push(tok);
+  }
+  return tokens;
+}
+
+function intersectClip(a: PdfRect | null, b: PdfRect): PdfRect {
+  if (!a) return b;
+  return {
+    x: Math.max(a.x, b.x),
+    y: Math.max(a.y, b.y),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom),
+  };
+}
+
+function parseStreamRunsAndLines(
+  decodedStream: string,
+  fontMap: Map<string, string>
+): { lines: string[]; textRuns: PdfTextRun[] } {
+  const tokens = tokenizePdfStream(decodedStream);
+  const operands: StreamToken[] = [];
+  const stack: Array<{ ctm: Matrix; clipRect: PdfRect | null }> = [];
+  let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+  let clipRect: PdfRect | null = null;
+  let pathPoints: Array<[number, number]> = [];
+  let pendingClip = false;
+
+  let inText = false;
+  let textMatrix: Matrix = [1, 0, 0, 1, 0, 0];
+  let lineMatrix: Matrix = [1, 0, 0, 1, 0, 0];
+  let fontName = 'Helvetica';
+  let fontSize = 10;
+
+  const lines: string[] = [];
+  const textRuns: PdfTextRun[] = [];
+
+  const emitTextItems = (items: StreamToken[]) => {
+    const startCombined = mulMatrix(textMatrix, ctm);
+    const startX = startCombined[4];
+    const startPdfY = startCombined[5];
+    const baselineY = PAGE_HEIGHT - startPdfY;
+
+    let rawText = '';
+    let advancePt = 0;
+    let leadWhitespacePt = 0;
+    let trailWhitespacePt = 0;
+    let seenNonSpace = false;
+
+    for (const item of items) {
+      if (item.type === 'str') {
+        const s = item.value;
+        rawText += s;
+        for (let idx = 0; idx < s.length; idx++) {
+          const ch = s[idx];
+          const w = (getCharWidth1000(fontName, ch) * fontSize) / 1000;
+          advancePt += w;
+          if (ch === ' ') {
+            if (!seenNonSpace) leadWhitespacePt += w;
+            else trailWhitespacePt += w;
+          } else {
+            seenNonSpace = true;
+            trailWhitespacePt = 0;
+          }
+        }
+      } else if (item.type === 'num') {
+        const kernPt = (-item.value * fontSize) / 1000;
+        advancePt += kernPt;
+        if (seenNonSpace) {
+          // Kerning inside word resets trailing whitespace accumulation only if not space
+        }
+      }
+    }
+
+    // Advance text matrix horizontally in text space
+    textMatrix = mulMatrix([1, 0, 0, 1, advancePt, 0], textMatrix);
+
+    if (rawText) lines.push(rawText);
+    if (!seenNonSpace) return;
+
+    const x = startX + leadWhitespacePt;
+    const right = startX + Math.max(leadWhitespacePt, advancePt - trailWhitespacePt);
+    const y = baselineY - 0.718 * fontSize;
+    const bottom = baselineY + 0.207 * fontSize;
+
+    textRuns.push({
+      text: rawText.trim(),
+      x,
+      y,
+      right,
+      bottom,
+      baselineY,
+      fontSize,
+      fontName,
+      clipRect,
+    });
+  };
+
+  for (const tok of tokens) {
+    if (tok.type !== 'op') {
+      operands.push(tok);
+      continue;
+    }
+
+    const op = tok.value;
+    switch (op) {
+      case 'q':
+        stack.push({ ctm: [...ctm] as Matrix, clipRect: clipRect ? { ...clipRect } : null });
+        break;
+      case 'Q': {
+        const prev = stack.pop();
+        if (prev) {
+          ctm = prev.ctm;
+          clipRect = prev.clipRect;
+        }
+        break;
+      }
+      case 'cm':
+        if (operands.length >= 6) {
+          const vals = operands.slice(-6).map((t) => (t.type === 'num' ? t.value : 0)) as Matrix;
+          ctm = mulMatrix(vals, ctm);
+        }
+        break;
+      case 'm':
+      case 'l':
+        if (operands.length >= 2) {
+          const px = operands[operands.length - 2].type === 'num' ? (operands[operands.length - 2] as { value: number }).value : 0;
+          const py = operands[operands.length - 1].type === 'num' ? (operands[operands.length - 1] as { value: number }).value : 0;
+          const [tx, ty] = applyMatrix(ctm, px, py);
+          pathPoints.push([tx, PAGE_HEIGHT - ty]);
+        }
+        break;
+      case 're':
+        if (operands.length >= 4) {
+          const rx = (operands[operands.length - 4] as { value: number }).value ?? 0;
+          const ry = (operands[operands.length - 3] as { value: number }).value ?? 0;
+          const rw = (operands[operands.length - 2] as { value: number }).value ?? 0;
+          const rh = (operands[operands.length - 1] as { value: number }).value ?? 0;
+          const [x1, y1] = applyMatrix(ctm, rx, ry);
+          const [x2, y2] = applyMatrix(ctm, rx + rw, ry + rh);
+          pathPoints.push([x1, PAGE_HEIGHT - y1], [x2, PAGE_HEIGHT - y2]);
+        }
+        break;
+      case 'W':
+      case 'W*':
+        pendingClip = true;
+        break;
+      case 'n':
+      case 'S':
+      case 's':
+      case 'f':
+      case 'F':
+      case 'f*':
+      case 'B':
+      case 'B*':
+      case 'b':
+      case 'b*':
+        if (pendingClip && pathPoints.length >= 2) {
+          const xs = pathPoints.map((p) => p[0]);
+          const ys = pathPoints.map((p) => p[1]);
+          const rect: PdfRect = {
+            x: Math.min(...xs),
+            y: Math.min(...ys),
+            right: Math.max(...xs),
+            bottom: Math.max(...ys),
+          };
+          clipRect = intersectClip(clipRect, rect);
+        }
+        pendingClip = false;
+        pathPoints = [];
+        break;
+      case 'BT':
+        inText = true;
+        textMatrix = [1, 0, 0, 1, 0, 0];
+        lineMatrix = [1, 0, 0, 1, 0, 0];
+        break;
+      case 'ET':
+        inText = false;
+        break;
+      case 'Tf':
+        if (operands.length >= 2) {
+          const fTok = operands[operands.length - 2];
+          const sTok = operands[operands.length - 1];
+          if (fTok.type === 'name') {
+            fontName = fontMap.get(fTok.value) ?? 'Helvetica';
+          }
+          if (sTok.type === 'num') {
+            fontSize = sTok.value;
+          }
+        }
+        break;
+      case 'Tm':
+        if (operands.length >= 6) {
+          const vals = operands.slice(-6).map((t) => (t.type === 'num' ? t.value : 0)) as Matrix;
+          textMatrix = [...vals] as Matrix;
+          lineMatrix = [...vals] as Matrix;
+        }
+        break;
+      case 'Td':
+      case 'TD':
+        if (operands.length >= 2) {
+          const tx = operands[operands.length - 2].type === 'num' ? (operands[operands.length - 2] as { value: number }).value : 0;
+          const ty = operands[operands.length - 1].type === 'num' ? (operands[operands.length - 1] as { value: number }).value : 0;
+          lineMatrix = mulMatrix([1, 0, 0, 1, tx, ty], lineMatrix);
+          textMatrix = [...lineMatrix] as Matrix;
+        }
+        break;
+      case 'TJ':
+        if (inText && operands.length >= 1) {
+          const arr = operands[operands.length - 1];
+          if (arr.type === 'arr') emitTextItems(arr.items);
+        }
+        break;
+      case 'Tj':
+        if (inText && operands.length >= 1) {
+          const strTok = operands[operands.length - 1];
+          if (strTok.type === 'str') emitTextItems([strTok]);
+        }
+        break;
+    }
+
+    operands.length = 0;
+  }
+
+  // Merge adjacent runs on the exact same baseline that were emitted sequentially without gap (e.g., continued: true)
+  return { lines, textRuns };
+}
+
+export function auditPdfPageGeometry(pagesInfo: PdfPageInfo[]): {
+  collisions: PdfTextCollision[];
+  boundsViolations: PdfBoundsViolation[];
+} {
+  const collisions: PdfTextCollision[] = [];
+  const boundsViolations: PdfBoundsViolation[] = [];
+
+  for (let pIdx = 0; pIdx < pagesInfo.length; pIdx++) {
+    const pageNum = pIdx + 1;
+    const runs = pagesInfo[pIdx].textRuns;
+
+    for (const run of runs) {
+      const isFooter =
+        run.text.startsWith('Elementary Math (elementarymath.org)') &&
+        Math.abs(run.baselineY - (FOOTER_Y + 0.718 * 7.5)) < 12;
+
+      if (run.x < MARGIN - 1.5 || run.right > PAGE_WIDTH - MARGIN + 1.5) {
+        boundsViolations.push({
+          page: pageNum,
+          kind: 'margin-overflow',
+          run,
+          detail: `Text "${run.text}" [${run.x.toFixed(1)}..${run.right.toFixed(1)}] exceeds horizontal margins [${MARGIN}..${PAGE_WIDTH - MARGIN}].`,
+        });
+      }
+      if (run.y < MARGIN - 1.5) {
+        boundsViolations.push({
+          page: pageNum,
+          kind: 'top-overflow',
+          run,
+          detail: `Text "${run.text}" top=${run.y.toFixed(1)} exceeds top margin ${MARGIN}.`,
+        });
+      }
+      if (!isFooter && run.bottom > FOOTER_Y - 7) {
+        boundsViolations.push({
+          page: pageNum,
+          kind: 'footer-collision',
+          run,
+          detail: `Text "${run.text}" bottom=${run.bottom.toFixed(1)} collides with footer zone (FOOTER_Y=${FOOTER_Y}).`,
+        });
+      }
+      if (run.clipRect) {
+        if (
+          run.x < run.clipRect.x - 1.5 ||
+          run.right > run.clipRect.right + 1.5 ||
+          run.y < run.clipRect.y - 1.5 ||
+          run.bottom > run.clipRect.bottom + 1.5
+        ) {
+          boundsViolations.push({
+            page: pageNum,
+            kind: 'clip-overflow',
+            run,
+            detail: `Text "${run.text}" [${run.x.toFixed(1)}..${run.right.toFixed(1)}, ${run.y.toFixed(1)}..${run.bottom.toFixed(1)}] escapes workspace clip [${run.clipRect.x.toFixed(1)}..${run.clipRect.right.toFixed(1)}, ${run.clipRect.y.toFixed(1)}..${run.clipRect.bottom.toFixed(1)}].`,
+          });
+        }
+      }
+    }
+
+    for (let i = 0; i < runs.length; i++) {
+      const a = runs[i];
+      for (let j = i + 1; j < runs.length; j++) {
+        const b = runs[j];
+        const overlapW = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+        const overlapH = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+        if (overlapW > 1.5 && overlapH > 1.5) {
+          collisions.push({ page: pageNum, a, b, overlapW, overlapH });
+        }
+      }
+    }
+  }
+
+  return { collisions, boundsViolations };
 }
 
 function fnv1aHash(input: string): string {
@@ -86,6 +595,7 @@ function fnv1aHash(input: string): string {
 
 export function extractPdfPagesInfo(buffer: Buffer): PdfPageInfo[] {
   const raw = buffer.toString('latin1');
+  const fontMap = parsePdfFontMap(raw);
   const streamMarkerRegex = />>\r?\nstream\r?\n/g;
   const pages: PdfPageInfo[] = [];
   let match: RegExpExecArray | null;
@@ -114,15 +624,8 @@ export function extractPdfPagesInfo(buffer: Buffer): PdfPageInfo[] {
         decodedStream = streamLatin1;
       }
     }
-    const pageParts: string[] = [];
-    const tjMatches = decodedStream.matchAll(/\[([\s\S]*?)\]\s*TJ/g);
-    for (const tj of tjMatches) {
-      let line = '';
-      for (const hexMatch of tj[1].matchAll(/<([0-9a-fA-F]+)>/g)) {
-        line += Buffer.from(hexMatch[1], 'hex').toString('latin1');
-      }
-      if (line) pageParts.push(line);
-    }
+
+    const { lines, textRuns } = parseStreamRunsAndLines(decodedStream, fontMap);
 
     let outOfBoundsCount = 0;
     let sampleOutOfBounds: string | undefined;
@@ -150,16 +653,20 @@ export function extractPdfPagesInfo(buffer: Buffer): PdfPageInfo[] {
       checkCoord(rx + rw, ry + rh, 're-end');
     }
 
-    if (pageParts.length > 0) {
+    if (lines.length > 0) {
       pages.push({
-        text: pageParts.join('\n'),
+        text: lines.join('\n'),
         outOfBoundsCount,
         ...(sampleOutOfBounds ? { sampleOutOfBounds } : {}),
+        textRuns,
       });
     }
   }
   return pages;
 }
+
+// Keep unused-export warning away if measureStrWidth is useful
+export { measureStrWidth };
 
 export function extractPdfPagesText(buffer: Buffer): string[] {
   return extractPdfPagesInfo(buffer).map((p) => p.text);
@@ -303,6 +810,8 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
 
     const spec = parsedResult.data;
     const buffer = await generateWorksheetPdf(spec);
+    const rawPdf = buffer.toString('latin1');
+    const rawPageCount = (rawPdf.match(/\/Type\s*\/Page\b/g) ?? []).length;
     const pagesInfo = extractPdfPagesInfo(buffer);
     const pages = pagesInfo.map((p) => p.text);
     const answerKeyStartIdx = pages.findIndex((p) =>
@@ -310,6 +819,21 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
     );
     const studentPages = answerKeyStartIdx >= 0 ? pages.slice(0, answerKeyStartIdx) : pages;
     const studentText = studentPages.join('\n');
+
+    if (rawPageCount !== pagesInfo.length || pagesInfo.length === 0) {
+      findings.push(
+        makePdfFinding(
+          item,
+          spec.problems[0],
+          'pdf-parity-mismatch',
+          'critical',
+          'Every generated PDF page contains content (zero orphan blank pages)',
+          `rawPages=${rawPageCount}, contentPages=${pagesInfo.length}`,
+          `PDF generated ${rawPageCount} page(s) but only ${pagesInfo.length} had rendered text (orphan blank page).`,
+          ['server/src/services/pdfGenerator.ts']
+        )
+      );
+    }
 
     // Page bounds check across all generated pages
     for (let pIdx = 0; pIdx < pagesInfo.length; pIdx++) {
@@ -328,6 +852,37 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
           )
         );
       }
+    }
+
+    // Text bounding-box collision, margin, footer, and clip-overflow checks
+    const geom = auditPdfPageGeometry(pagesInfo);
+    for (const col of geom.collisions) {
+      findings.push(
+        makePdfFinding(
+          item,
+          spec.problems[0],
+          'pdf-parity-mismatch',
+          'major',
+          'Zero pairwise text bounding-box collisions in PDF',
+          `"${col.a.text}" vs "${col.b.text}" (${col.overlapW.toFixed(1)}×${col.overlapH.toFixed(1)}pt)`,
+          `PDF page ${col.page} text collision (${col.overlapW.toFixed(1)}×${col.overlapH.toFixed(1)}pt): "${col.a.text}" overlaps "${col.b.text}".`,
+          ['server/src/services/pdfGenerator.ts', 'server/src/services/pdfWorkspaces.ts']
+        )
+      );
+    }
+    for (const v of geom.boundsViolations) {
+      findings.push(
+        makePdfFinding(
+          item,
+          spec.problems[0],
+          'pdf-parity-mismatch',
+          'major',
+          'All PDF text inside margins, card/workspace clip bounds, and above footer',
+          `${v.kind}: ${v.run.text}`,
+          `PDF page ${v.page} ${v.detail}`,
+          ['server/src/services/pdfGenerator.ts', 'server/src/services/pdfWorkspaces.ts']
+        )
+      );
     }
 
     if (spec.includeAnswerKey && answerKeyStartIdx < 1) {
@@ -1110,6 +1665,511 @@ export function buildAll32KindsSelfTestRequests(): PdfAuditInputItem[] {
   }));
 }
 
+export function buildStressPdfAuditRequests(): PdfAuditInputItem[] {
+  const stressItems: Array<{
+    name: string;
+    grade: 0 | 1 | 2 | 3 | 4 | 5;
+    unitLabel: string;
+    standard: string;
+    prompt: string;
+    answer: string;
+    clueReason?: string;
+    workspace: PdfWorkspaceSpec;
+  }> = [
+    {
+      name: 'stress:box-division-6digit',
+      grade: 5,
+      unitLabel: 'Unit 4 · Multi-Digit Whole-Number Division',
+      standard: '5.NBT.B.6',
+      prompt: 'Divide 123,456 by 24 using the partial-quotients box division model.',
+      answer: '5,144',
+      workspace: { kind: 'box-division', dividend: 123456, divisor: 24, digits: 6 },
+    },
+    {
+      name: 'stress:decimals-divide-long-hint',
+      grade: 5,
+      unitLabel: 'Unit 6 · Decimal Division',
+      standard: '5.NBT.B.7',
+      prompt: 'Divide 4.5678 by 0.12 by shifting both decimal points.',
+      answer: '38.065',
+      workspace: {
+        kind: 'decimals-divide',
+        dividendStr: '4.5678',
+        divisor: 12,
+        digits: 6,
+        decimalAfterBoxIndex: 2,
+        shiftHint: 'Multiply dividend and divisor by 100 so the divisor becomes a whole number: 456.78 ÷ 12',
+      },
+    },
+    {
+      name: 'stress:decimals-add-sub-8col',
+      grade: 5,
+      unitLabel: 'Unit 5 · Decimal Subtraction',
+      standard: '5.NBT.B.7',
+      prompt: 'Subtract 4,672.375 − 1,805.490 using place-value columns.',
+      answer: '2,866.885',
+      workspace: {
+        kind: 'decimals-add-sub',
+        op: 'sub',
+        aStr: '4672.375',
+        bStr: '1805.490',
+        columns: ['Th', 'H', 'T', 'O', '.', 't', 'h', 'th'],
+      },
+    },
+    {
+      name: 'stress:area-model-3x3',
+      grade: 5,
+      unitLabel: 'Unit 4 · Multi-Digit Multiplication',
+      standard: '5.NBT.B.5',
+      prompt: 'Multiply 248 × 135 using an area model.',
+      answer: '33,480',
+      workspace: { kind: 'area-model', factorA: 248, factorB: 135 },
+    },
+    {
+      name: 'stress:coordinate-plane-crowded',
+      grade: 5,
+      unitLabel: 'Unit 7 · Coordinate Plane',
+      standard: '5.G.A.1',
+      prompt: 'Plot and read vertices A, B, C, D, and P on the 20×20 coordinate grid.',
+      answer: '(4, 5), (4, 6), (9, 9), (10, 9)',
+      workspace: {
+        kind: 'coordinate-plane',
+        maxAxis: 20,
+        connectPolygon: true,
+        points: [
+          { x: 4, y: 5, label: 'A' },
+          { x: 4, y: 6, label: 'B' },
+          { x: 9, y: 9, label: 'C' },
+          { x: 10, y: 9, label: 'D' },
+          { x: 20, y: 20, label: 'P' },
+        ],
+      },
+    },
+    {
+      name: 'stress:number-line-dense-ticks',
+      grade: 4,
+      unitLabel: 'Unit 2 · Fraction Number Line',
+      standard: '4.NF.A.1',
+      prompt: 'Locate 7/12 and 11/12 on the number line partitioned into twelfths.',
+      answer: '7/12, 11/12',
+      workspace: {
+        kind: 'number-line',
+        min: 0,
+        max: 1,
+        stepDenom: 12,
+        tickLabels: ['0', '1/12', '2/12', '3/12', '4/12', '5/12', '6/12', '7/12', '8/12', '9/12', '10/12', '11/12', '1'],
+        highlightTicks: [7 / 12, 11 / 12],
+      },
+    },
+    {
+      name: 'stress:fraction-bars-24',
+      grade: 4,
+      unitLabel: 'Unit 2 · Equivalent Fractions',
+      standard: '4.NF.A.1',
+      prompt: 'Compare all 6 fraction strips.',
+      answer: '12/24 = 1/2',
+      workspace: {
+        kind: 'fraction-bars',
+        bars: [
+          { total: 2, shaded: 1, label: '1/2' },
+          { total: 4, shaded: 2, label: '2/4' },
+          { total: 6, shaded: 3, label: '3/6' },
+          { total: 12, shaded: 6, label: '6/12' },
+          { total: 24, shaded: 12, label: '12/24' },
+        ],
+        showBlankStrip: true,
+      },
+    },
+    {
+      name: 'stress:tape-diagram-12',
+      grade: 4,
+      unitLabel: 'Unit 5 · Multiplicative Comparison',
+      standard: '4.OA.A.2',
+      prompt: 'Find 12 times 125.',
+      answer: '1,500',
+      workspace: { kind: 'tape-diagram', parts: 12, partLabel: '125', totalLabel: '1,500', multiplier: 12 },
+    },
+    {
+      name: 'stress:hundredths-grid-3dec',
+      grade: 5,
+      unitLabel: 'Unit 5 · Compare Decimals',
+      standard: '5.NBT.A.3',
+      prompt: 'Compare 0.375 and 0.40.',
+      answer: '<',
+      workspace: { kind: 'hundredths-grid', shadedA: 38, shadedB: 40, labelA: '0.375', labelB: '0.40' },
+    },
+    {
+      name: 'stress:place-value-table-9col',
+      grade: 4,
+      unitLabel: 'Unit 4 · Place Value',
+      standard: '4.NBT.A.2',
+      prompt: 'Write 456,789.32 in the place-value chart.',
+      answer: '456,789.32',
+      workspace: {
+        kind: 'place-value-table',
+        columns: ['HTh', 'TTh', 'Th', 'H', 'T', 'O', '.', 't', 'h'],
+        seedRows: [['4', '5', '6', '7', '8', '9', '.', '3', '2']],
+      },
+    },
+    {
+      name: 'stress:unit-grid-20x14',
+      grade: 3,
+      unitLabel: 'Unit 2 · Composite Area',
+      standard: '3.MD.C.7',
+      prompt: 'Find the area of the L-shaped composite figure.',
+      answer: '250 sq units',
+      workspace: { kind: 'unit-grid', cols: 20, rows: 14, cutoutW: 6, cutoutH: 5 },
+    },
+    {
+      name: 'stress:shape-diagram-octagon',
+      grade: 3,
+      unitLabel: 'Unit 7 · Perimeter',
+      standard: '3.MD.D.8',
+      prompt: 'Find the missing side length of the octagon with perimeter 950.',
+      answer: '110',
+      workspace: {
+        kind: 'shape-diagram',
+        shapeType: 'missing-side',
+        sides: [125, 140, 125, 140, 95, 95, 110, 120],
+        missingIndex: 6,
+        knownPerimeter: 950,
+        shapeLabel: 'Octagon',
+      },
+    },
+    {
+      name: 'stress:protractor-135',
+      grade: 4,
+      unitLabel: 'Unit 7 · Angle Measurement',
+      standard: '4.MD.C.6',
+      prompt: 'Measure the obtuse angle on the protractor.',
+      answer: '135°',
+      workspace: { kind: 'protractor', angleDeg: 135, showRay: true },
+    },
+    {
+      name: 'stress:angle-diagram-narrow',
+      grade: 4,
+      unitLabel: 'Unit 7 · Additive Angles',
+      standard: '4.MD.C.7',
+      prompt: 'Find the missing angle part.',
+      answer: '15°',
+      workspace: { kind: 'angle-diagram', totalDeg: 25, knownDeg: 10, unknown: 'part' },
+    },
+    {
+      name: 'stress:line-plot-12',
+      grade: 3,
+      unitLabel: 'Unit 6 · Line Plot',
+      standard: '3.MD.B.4',
+      prompt: 'How many measurements are 2 1/2 inches or longer?',
+      answer: '14',
+      workspace: {
+        kind: 'line-plot',
+        labels: ['1', '1 1/4', '1 1/2', '1 3/4', '2', '2 1/4', '2 1/2', '2 3/4', '3', '3 1/4', '3 1/2', '3 3/4'],
+        counts: [1, 2, 4, 3, 8, 2, 5, 3, 4, 1, 1, 0],
+      },
+    },
+    {
+      name: 'stress:beaker-dual-10000',
+      grade: 3,
+      unitLabel: 'Unit 6 · Liquid Volume',
+      standard: '3.MD.A.2',
+      prompt: 'Find the difference between Beaker A and Beaker B.',
+      answer: '4,000 mL',
+      workspace: { kind: 'beaker', capacityMl: 10000, fillMl: 4500, secondFillMl: 8500, unit: 'mL', hideLabel: true },
+    },
+    {
+      name: 'stress:scale-dual-1000',
+      grade: 3,
+      unitLabel: 'Unit 6 · Mass in Grams',
+      standard: '3.MD.A.2',
+      prompt: 'Find the combined mass of Scale A and Scale B in grams.',
+      answer: '950 g',
+      workspace: { kind: 'scale', maxKg: 1000, massKg: 350, secondMassKg: 600, unit: 'g', hideLabel: true },
+    },
+    {
+      name: 'stress:volume-prism-composite',
+      grade: 5,
+      unitLabel: 'Unit 1 · Composite Volume',
+      standard: '5.MD.C.5',
+      prompt: 'Find the total volume of Prism A and Prism B.',
+      answer: '1,392 cubic units',
+      workspace: { kind: 'volume-prism', variant: 'composite', length: 12, width: 8, height: 10, l2: 9, w2: 8, h2: 6 },
+    },
+    {
+      name: 'stress:conversion-table-6rows',
+      grade: 4,
+      unitLabel: 'Unit 5 · Metric Conversion',
+      standard: '4.MD.A.1',
+      prompt: 'Complete the kilometers to meters conversion table.',
+      answer: '12,000 m',
+      workspace: {
+        kind: 'conversion-table',
+        fromUnit: 'kilometers',
+        toUnit: 'meters',
+        factor: 1000,
+        rows: [
+          { from: '1', to: '1,000' },
+          { from: '3', to: '3,000' },
+          { from: '5', to: '5,000' },
+          { from: '8', to: '8,000' },
+          { from: '10', to: '10,000' },
+          { from: '12', to: '' },
+        ],
+      },
+    },
+    {
+      name: 'stress:multiples-strip-4rows',
+      grade: 4,
+      unitLabel: 'Unit 1 · Multiples',
+      standard: '4.OA.B.4',
+      prompt: 'List the first 10 multiples of 12, 25, 100, and 1000.',
+      answer: '100, 200',
+      workspace: { kind: 'multiples-strip', numbers: [12, 25, 100, 1000], length: 10 },
+    },
+    {
+      name: 'stress:scaled-graph-8cats',
+      grade: 3,
+      unitLabel: 'Unit 1 · Scaled Bar Graph',
+      standard: '3.MD.B.3',
+      prompt: 'How many more votes did Science Museum receive than Botanical Garden?',
+      answer: '20',
+      workspace: {
+        kind: 'scaled-graph',
+        graphType: 'bar',
+        scale: 10,
+        categories: [
+          { label: 'Science Museum', count: 8 },
+          { label: 'Botanical Garden', count: 6 },
+          { label: 'City Aquarium', count: 5 },
+          { label: 'Art Studio', count: 4 },
+          { label: 'Planetarium', count: 7 },
+          { label: 'Wildlife Park', count: 9 },
+          { label: 'History Hall', count: 3 },
+          { label: 'Music Room', count: 5 },
+        ],
+      },
+    },
+    {
+      name: 'stress:ruler-measure-30cm',
+      grade: 2,
+      unitLabel: 'Unit 3 · Measuring in Centimeters',
+      standard: '2.MD.A.1',
+      prompt: 'Measure the paperclip from 5 cm to 6 cm.',
+      answer: '1 cm',
+      workspace: {
+        kind: 'ruler-measure',
+        unit: 'cm',
+        maxUnits: 30,
+        startUnit: 5,
+        objectUnits: 1,
+        objectLabel: 'Paperclip',
+        hideMeasurement: true,
+      },
+    },
+    {
+      name: 'stress:k2-compare-close-nl',
+      grade: 1,
+      unitLabel: 'Unit 4 · Compare Two-Digit Numbers',
+      standard: '1.NBT.B.3',
+      prompt: 'Compare 18 and 19 on the number line.',
+      answer: '<',
+      workspace: {
+        kind: 'k2-compare',
+        variant: 'number-line',
+        valueA: 18,
+        valueB: 19,
+        labelA: 'Runner A (18)',
+        labelB: 'Runner B (19)',
+        hideComparison: true,
+      },
+    },
+    {
+      name: 'stress:k2-compare-5items',
+      grade: 1,
+      unitLabel: 'Unit 6 · Order Lengths',
+      standard: '1.MD.A.1',
+      prompt: 'Order the 5 classroom objects from shortest to longest.',
+      answer: 'Eraser, Crayon, Marker, Pencil, Ruler',
+      workspace: {
+        kind: 'k2-compare',
+        variant: 'length-order',
+        items: [
+          { label: 'Colored Pencil', units: 12 },
+          { label: 'Red Crayon', units: 7 },
+          { label: 'Green Marker', units: 10 },
+          { label: 'Pink Eraser', units: 4 },
+          { label: 'Wooden Ruler', units: 15 },
+        ],
+        unitLabel: 'cubes',
+        hideComparison: true,
+      },
+    },
+    {
+      name: 'stress:coordinate-plane-origin-adjacent',
+      grade: 5,
+      unitLabel: 'Unit 7 · Origin & Adjacent Coordinates',
+      standard: '5.G.A.1',
+      prompt: 'Plot A(0,0) and B(1,0) on the coordinate plane.',
+      answer: '(0, 0), (1, 0)',
+      workspace: {
+        kind: 'coordinate-plane',
+        maxAxis: 10,
+        points: [
+          { x: 0, y: 0, label: 'A(0,0)' },
+          { x: 1, y: 0, label: 'B(1,0)' },
+        ],
+      },
+    },
+    {
+      name: 'stress:open-number-line-tight-positive',
+      grade: 2,
+      unitLabel: 'Unit 7 · Open Number Line Multi-Jump',
+      standard: '2.NBT.B.7',
+      prompt: 'Add 345 + 235 using place-value jumps on the open number line.',
+      answer: '580',
+      workspace: {
+        kind: 'open-number-line',
+        min: 100,
+        max: 1000,
+        start: 345,
+        jumps: [200, 30, 4, 1],
+        hideEnd: true,
+      },
+    },
+    {
+      name: 'stress:open-number-line-g1-120',
+      grade: 1,
+      unitLabel: 'Unit 4 · 120-Chart Jump by 1',
+      standard: '1.NBT.A.1',
+      prompt: 'Find 1 more than 63.',
+      answer: '64',
+      workspace: {
+        kind: 'open-number-line',
+        min: 0,
+        max: 120,
+        start: 63,
+        jumps: [1],
+        hideEnd: true,
+      },
+    },
+    {
+      name: 'stress:open-number-line-g2-skip-fives',
+      grade: 2,
+      unitLabel: 'Unit 5 · Skip Count by 5s on 0..1000',
+      standard: '2.NBT.A.2',
+      prompt: 'Skip count forward by 5s three times starting at 160.',
+      answer: '175',
+      workspace: {
+        kind: 'open-number-line',
+        min: 0,
+        max: 1000,
+        start: 160,
+        jumps: [5, 5, 5],
+        hideEnd: true,
+      },
+    },
+    {
+      name: 'stress:open-number-line-g2-sub-tens',
+      grade: 2,
+      unitLabel: 'Unit 5 · Subtract Tens on 0..1000',
+      standard: '2.NBT.B.8',
+      prompt: 'Count back by 10s twice from 906.',
+      answer: '886',
+      workspace: {
+        kind: 'open-number-line',
+        min: 0,
+        max: 1000,
+        start: 906,
+        jumps: [-10, -10],
+        hideEnd: true,
+      },
+    },
+  ];
+
+  const out: PdfAuditInputItem[] = stressItems.map((s, idx) => ({
+    surface: 'server-pdf',
+    generator: s.name,
+    request: {
+      title: `Stress Test - ${s.name}`,
+      subtitle: `Grade ${s.grade === 0 ? 'K' : s.grade} · ${s.standard}`,
+      directions: 'Show your work cleanly in each workspace.',
+      grade: s.grade,
+      language: 'en',
+      includeAnswerKey: true,
+      problems: [
+        {
+          id: idx + 1,
+          unitLabel: s.unitLabel,
+          standard: s.standard,
+          prompt: s.prompt,
+          expectedDisplay: s.answer,
+          clueReason:
+            s.clueReason ??
+            'Use place-value structure and show every intermediate step cleanly inside the workspace.',
+          workStyle: 'box',
+          workspace: s.workspace,
+        },
+      ],
+    },
+  }));
+
+  // 6-problem and 8-problem Spanish stress worksheets with long vocab, long badge strip, and long answer-key badges
+  for (const count of [6, 8]) {
+    const probs = stressItems.slice(0, count).map((s, idx) => ({
+      id: idx + 1,
+      unitLabel: s.unitLabel,
+      standard: s.standard,
+      prompt: `Problema ${idx + 1}: ${s.prompt} Explica cada paso usando valor posicional y unidades claras en español.`,
+      choices: idx % 2 === 0 ? ['Opción A (125)', 'Opción B (250)', 'Opción C (375)', 'Opción D (500)'] : undefined,
+      expectedDisplay: s.answer,
+      clueReason:
+        'Descompón los números según su valor posicional, verifica cada paso intermedio y comprueba que la unidad final coincida con la pregunta.',
+      workStyle: 'box' as const,
+      workspace: s.workspace,
+    }));
+
+    out.push({
+      surface: 'server-pdf',
+      generator: `stress:es-${count}-problems`,
+      request: {
+        title: `Práctica Completa de Matemáticas (${count} Problemas en Español)`,
+        subtitle: 'Grado 5 · Repaso Integral con Vocabulario Extendido',
+        directions:
+          'Lee cada problema con mucha atención. Muestra todo tu procedimiento en el espacio de trabajo y escribe tu respuesta final con las unidades correctas. Revisa cada cálculo antes de entregar tu hoja.',
+        grade: 5,
+        themeLabel: 'Makerspace Engineering',
+        readingLevelLabel: 'ELL Friendly Support',
+        language: 'es',
+        includeAnswerKey: true,
+        vocab: [
+          {
+            term: 'Fracción equivalente con denominador común',
+            definition:
+              'Fracciones diferentes que representan exactamente la misma parte de un entero porque multiplicamos numerador y denominador por el mismo número.',
+          },
+          {
+            term: 'Cociente parcial en división',
+            definition:
+              'Estrategia para dividir números grandes repartiendo por valor posicional en grupos fáciles y sumando todos los resultados parciales.',
+          },
+          {
+            term: 'Plano cartesiano (Primer cuadrante)',
+            definition:
+              'Cuadrícula formada por un eje horizontal (x) y un eje vertical (y) que se cruzan en el origen (0, 0) para ubicar pares ordenados.',
+          },
+          {
+            term: 'Valor posicional decimal',
+            definition:
+              'El valor de cada dígito según su posición respecto al punto decimal: unidades, décimas, centésimas y milésimas.',
+          },
+        ],
+        problems: probs,
+      },
+    });
+  }
+
+  return out;
+}
+
 async function readStdinUtf8(firstChunkTimeoutMs = 250): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -1163,7 +2223,9 @@ const isDirectRun =
 
 if (isDirectRun) {
   let requests: PdfAuditInputItem[];
-  if (process.argv.includes('--self-test') || process.stdin.isTTY) {
+  if (process.argv.includes('--stress')) {
+    requests = [...buildAll32KindsSelfTestRequests(), ...buildStressPdfAuditRequests()];
+  } else if (process.argv.includes('--self-test') || process.stdin.isTTY) {
     requests = buildAll32KindsSelfTestRequests();
   } else {
     const raw = await readStdinUtf8();

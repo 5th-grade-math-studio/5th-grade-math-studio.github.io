@@ -564,3 +564,36 @@ export function generateG2Unit2SprintProblem(
     answer: String(fallback.answer),
   };
 }
+
+export interface Story100DemoStep {
+  stepNumber: number;
+  title: string;
+  narration: string;
+  revealAnswer: boolean;
+}
+
+export function buildStory100DemoSteps(story: Story100Problem): Story100DemoStep[] {
+  const isWholeUnknown = story.unknownSlot === 'whole';
+  return [
+    {
+      stepNumber: 1,
+      title: 'Find the Whole and Parts',
+      narration: isWholeUnknown
+        ? `We know both parts (${story.partA} and ${story.partB}) and need the whole.`
+        : `The whole is ${story.whole} and one known part is ${story.partA ?? story.partB}.`,
+      revealAnswer: false,
+    },
+    {
+      stepNumber: 2,
+      title: isWholeUnknown ? 'Combine the parts (+)' : 'Find the missing part (−)',
+      narration: `Write the matching equation: ${story.equationHint}.`,
+      revealAnswer: false,
+    },
+    {
+      stepNumber: 3,
+      title: 'Verify the Number Bond',
+      narration: `The missing value is ${story.answer}! Check that both parts add up to the whole.`,
+      revealAnswer: true,
+    },
+  ];
+}

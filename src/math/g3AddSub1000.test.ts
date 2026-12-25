@@ -222,6 +222,24 @@ describe('g3AddSub1000 subtraction engine (including borrowing across zeros)', (
     expect(getSubSprintFeedback(sol500, '246').kind).toBe('across-zero-10-trap');
     expect(getSubSprintFeedback(sol500, '236').ok).toBe(true);
   });
+
+  it('uses pre-borrow top digits in borrow narration inequalities (500 - 264, 900 - 10, 505 - 208)', () => {
+    const s500 = solveSubtractWithin1000(500, 264);
+    expect(s500.steps[0].narration).toContain('0 < 4');
+    expect(s500.steps[1].narration).toContain('0 < 4');
+    expect(s500.steps[1].narration).not.toContain('10 < 4');
+
+    const s900 = solveSubtractWithin1000(900, 10);
+    expect(s900.difference).toBe(890);
+    expect(s900.steps[1].narration).toContain('0 < 1');
+    expect(s900.steps[1].narration).not.toContain('10 < 1');
+
+    const s505 = solveSubtractWithin1000(505, 208);
+    expect(s505.difference).toBe(297);
+    expect(s505.steps[0].narration).toContain('5 < 8');
+    expect(s505.steps[1].narration).toContain('5 < 8');
+    expect(s505.steps[1].narration).not.toContain('15 < 8');
+  });
 });
 
 describe('g3AddSub1000 sprint generator', () => {

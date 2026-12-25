@@ -33,6 +33,7 @@ import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import {
   GRAPH_DATASETS,
   WITHIN_20_PRESETS,
+  buildGraphDemoSteps,
   buildGraphQuestion,
   buildWithin20DemoSteps,
   generateG2Unit1SprintProblem,
@@ -155,34 +156,10 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
     [activeDataset, graphKind, catAIdx, catBIdx]
   );
 
-  const graphDemoSteps = useMemo(() => {
-    const q = activeGraphQuestion;
-    const step1 = {
-      stepNumber: 1,
-      title: `Read ${q.catA.label}`,
-      narration: `Count the 1:1 ${activeDataset.graphType === 'picture' ? 'circles' : 'bar squares'} for ${q.catA.label}: ${q.catA.count} ${activeDataset.itemWord}.`,
-      revealAnswer: false,
-    };
-    const step2 = {
-      stepNumber: 2,
-      title: q.catB ? `Compare with ${q.catB.label}` : 'Check all categories',
-      narration: q.catB
-        ? `${q.catB.label} has ${q.catB.count} ${activeDataset.itemWord}. ${
-            q.kind === 'total-two'
-              ? `Combine ${q.catA.count} and ${q.catB.count} together.`
-              : `Find the difference between ${q.catA.count} and ${q.catB.count}.`
-          }`
-        : `Compare all 4 ${activeDataset.graphType === 'picture' ? 'rows' : 'bars'} side by side to find the ${q.kind === 'most' ? 'longest' : 'shortest'} category.`,
-      revealAnswer: false,
-    };
-    const step3 = {
-      stepNumber: 3,
-      title: 'Answer the data question',
-      narration: `${q.prompt} Answer: ${q.answer} ${activeDataset.itemWord}.`,
-      revealAnswer: true,
-    };
-    return [step1, step2, step3];
-  }, [activeGraphQuestion, activeDataset]);
+  const graphDemoSteps = useMemo(
+    () => buildGraphDemoSteps(activeDataset, activeGraphQuestion),
+    [activeGraphQuestion, activeDataset]
+  );
 
   // Pre-declare tab from params to derive demoStepCount cleanly
   const currentTabFromParams = parseTab(params.tab);

@@ -1016,7 +1016,9 @@ export function verifyStepsSummaryEquations(text: string): EquationVerificationR
     const r = BigInt(mRem[3].replace(/,/g, ''));
     const div = BigInt(mRem[4].replace(/,/g, ''));
     checkedCount += 1;
-    if (q * d + r !== div || r >= d) {
+    const prefix = text.slice(Math.max(0, mRem.index - 24), mRem.index);
+    const isDivisionRemainderCheck = /\b(?:check|remainder|÷)\b/i.test(prefix) || /\bremainder\b/i.test(text);
+    if (q * d + r !== div || (isDivisionRemainderCheck && r >= d)) {
       failures.push(`Invalid remainder check "${mRem[0]}"`);
     }
   }
