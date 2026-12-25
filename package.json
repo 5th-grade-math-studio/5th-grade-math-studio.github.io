@@ -11,7 +11,10 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "build:store-kit": "node store-kit/buildProducts.ts",
-    "export:k5-manifest": "node store-kit/exportK5Manifest.ts"
+    "export:k5-manifest": "node store-kit/exportK5Manifest.ts",
+    "audit:site": "node scripts/auditSite.ts",
+    "audit:site:full": "node scripts/auditSite.ts --full",
+    "audit:site:live": "node scripts/auditSite.ts --full --live"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

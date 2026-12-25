@@ -4,3 +4,6 @@ dist/
 .DS_Store
 *.local
 store-kit/out/
+reports/site-audit-report.json
+reports/site-audit-report.md
+reports/audit-screenshots/

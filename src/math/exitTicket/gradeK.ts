@@ -515,7 +515,7 @@ export function buildGkUnit5(rng: () => number, idx: number): ExitTicketQuestion
       id: `gku5-${idx}`,
       unitLabel: 'Kindergarten · Unit 5 · Decompose Numbers to 10',
       standard: 'K.OA.A.3',
-      prompt: `${name} shakes and spills ${whole} counters: ${partA} land amber and the rest land rose. Complete ${whole} = ${partA} + ?`,
+      prompt: `${name} shakes and spills ${whole} counters: ${partA} ${partA === 1 ? 'lands' : 'land'} amber and the rest land rose. Complete ${whole} = ${partA} + ?`,
       hint: `Start with whole ${whole} and one part ${partA}. Find the other part that completes ${whole}.`,
       inputKind: 'number',
       placeholder: 'Missing part',

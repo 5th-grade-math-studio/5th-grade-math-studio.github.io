@@ -2456,8 +2456,8 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         standard: 'K.OA.A.3',
         operationSummary: clampSummary(`${wholeStr} = ${partAStr} + ?`),
         requiredNumbers: uniqueTokens([wholeStr, partAStr]),
-        scenario: `Tessa spills ${wholeStr} two-color counters out of a cup. ${partAStr} land amber and the rest land rose. How many counters landed rose?`,
-        cluePhrases: [`spills ${wholeStr}`, `${partAStr} land amber`, 'the rest land rose'],
+        scenario: `Tessa spills ${wholeStr} two-color counters out of a cup. ${partAStr} ${spec.partA === 1 ? 'lands' : 'land'} amber and the rest land rose. How many counters landed rose?`,
+        cluePhrases: [`spills ${wholeStr}`, `${partAStr} ${spec.partA === 1 ? 'lands' : 'land'} amber`, 'the rest land rose'],
         clueReason: `Both parts make the whole ${wholeStr}. Find the missing part so ${partAStr} + ? = ${wholeStr}.`,
       };
     }
