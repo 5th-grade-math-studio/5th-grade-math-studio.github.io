@@ -7,12 +7,6 @@ import {
   auditPdfRequests,
   buildAll32KindsSelfTestRequests,
 } from '../scripts/auditPdfWorkspaces.js';
-import { buildWorksheetPdfRequest } from '../../src/components/worksheet/worksheetPdfRequest.js';
-import {
-  WORKSHEET_BUILDERS,
-  buildPdfAuditRequests,
-  withSeededMathRandom,
-} from '../../src/math/diagramAudit/auditor.js';
 import {
   getGradeReadingCalibration,
   verifyStoryPayload,
@@ -863,23 +857,18 @@ describe('API routes', () => {
 });
 
 describe('POST /api/v1/pdf/worksheet real payload integration', () => {
-  it('renders valid %PDF- documents for all 48 unit worksheets and ExitTicket/ReviewPacket/WordProblem payloads', async () => {
+  it('renders valid %PDF- documents for all 32 PdfWorkspaceSpec kinds and a Spanish vocab payload', async () => {
     const app = createApp({
       storyClient: null,
       rateLimits: {
-        pdf: { windowMs: 60_000, maxRequests: 250 },
+        pdf: { windowMs: 60_000, maxRequests: 100 },
       },
     });
 
-    expect(WORKSHEET_BUILDERS.length).toBe(48);
-
-    const assertPdfResponse = async (
-      label: string,
-      payload: ReturnType<typeof buildWorksheetPdfRequest>
-    ) => {
+    const assertPdfResponse = async (label: string, payload: unknown) => {
       const res = await request(app)
         .post('/api/v1/pdf/worksheet')
-        .send(payload);
+        .send(payload as object);
       expect(res.status, `${label} HTTP status`).toBe(200);
       expect(res.headers['content-type'], `${label} content-type`).toMatch(/application\/pdf/);
       const pdfBuf = Buffer.isBuffer(res.body)
@@ -889,47 +878,36 @@ describe('POST /api/v1/pdf/worksheet real payload integration', () => {
       expect(pdfBuf.subarray(0, 5).toString('ascii'), `${label} %PDF- header`).toBe('%PDF-');
     };
 
-    for (const builder of WORKSHEET_BUILDERS) {
-      const spec = withSeededMathRandom(101, () => builder.build());
-      const reqPayload = buildWorksheetPdfRequest(spec);
-      await assertPdfResponse(`unit:${builder.id}`, reqPayload);
+    const all32 = buildAll32KindsSelfTestRequests();
+    expect(all32.length).toBe(32);
+    for (const item of all32) {
+      await assertPdfResponse(`kind:${item.generator}`, item.request);
     }
 
-    const auditPayloads = buildPdfAuditRequests();
-    const exitSamples = [
-      auditPayloads.find((p) => p.generator.startsWith('gk-unit-1:')),
-      auditPayloads.find((p) => p.generator.startsWith('g3-unit-2:')),
-      auditPayloads.find((p) => p.generator.startsWith('unit-1:')),
-    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
-    expect(exitSamples.length).toBe(3);
-    for (const sample of exitSamples) {
-      await assertPdfResponse(sample.generator, sample.request);
-    }
-
-    const reviewSamples = auditPayloads
-      .filter((p) => p.generator.startsWith('review-packet:'))
-      .slice(0, 6);
-    expect(reviewSamples.length).toBe(6);
-    for (const sample of reviewSamples) {
-      await assertPdfResponse(sample.generator, sample.request);
-    }
-
-    const wpMixed = auditPayloads.find(
-      (p) => p.generator === 'word-problem-studio:mixed'
-    );
-    const wpExplicitSpanishVocab = auditPayloads.find(
-      (p) =>
-        p.generator.startsWith('word-problem-studio:explicit:') &&
-        p.request.language === 'es' &&
-        (p.request.vocab?.length ?? 0) > 0
-    );
-    expect(wpMixed).toBeDefined();
-    expect(wpExplicitSpanishVocab).toBeDefined();
-    await assertPdfResponse(wpMixed!.generator, wpMixed!.request);
-    await assertPdfResponse(
-      wpExplicitSpanishVocab!.generator,
-      wpExplicitSpanishVocab!.request
-    );
+    await assertPdfResponse('spanish-vocab', {
+      title: 'Práctica de fracciones y vocabulario',
+      subtitle: 'Grado 5 · Español',
+      directions: 'Resuelve cada problema y muestra tu trabajo.',
+      grade: 5,
+      language: 'es',
+      includeAnswerKey: true,
+      vocab: [
+        { term: 'Fracción equivalente', definition: 'Fracciones que representan la misma cantidad.' },
+        { term: 'Denominador', definition: 'Número de partes iguales en un entero.' },
+      ],
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Unidad 6',
+          standard: '5.NF.A.1',
+          prompt: 'Suma 1/2 + 1/3 usando un denominador común.',
+          expectedDisplay: '5/6',
+          hint: 'Convierte ambas fracciones a sextos.',
+          workStyle: 'box',
+          workspace: { kind: 'fraction-bars', bars: [{ label: '1/2', total: 2, shaded: 1 }, { label: '1/3', total: 3, shaded: 1 }] },
+        },
+      ],
+    });
   }, 30_000);
 
   it('audits all 32 PdfWorkspaceSpec kinds cleanly and flags synthetic answer leaks, blank number lines, and invalid schemas', async () => {

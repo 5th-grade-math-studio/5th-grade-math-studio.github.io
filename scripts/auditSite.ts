@@ -288,24 +288,42 @@ async function main() {
   const serverVitestBin = path.join(REPO_ROOT, 'server', 'node_modules', 'vitest', 'vitest.mjs');
   const viteBin = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
-  // Pillar 1: Typechecks (client + server)
+  // Pillar 1: Typechecks (client + server) + server standalone import guard
   const p1Start = Date.now();
   const clientTsc = runNodeTool('client tsc', [tscBin, '--noEmit']);
   const serverTsc = runNodeTool('server tsc', [serverTscBin, '--noEmit'], {
     cwd: path.join(REPO_ROOT, 'server'),
   });
+  const serverCrossImportOffenders: string[] = [];
+  const walkServerTs = (dir: string) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkServerTs(full);
+      else if (entry.name.endsWith('.ts')) {
+        const text = fs.readFileSync(full, 'utf8');
+        if (/from\s+['"]\.\.\/\.\.\/src\//.test(text)) {
+          serverCrossImportOffenders.push(path.relative(REPO_ROOT, full).replaceAll('\\', '/'));
+        }
+      }
+    }
+  };
+  walkServerTs(path.join(REPO_ROOT, 'server', 'src'));
+  walkServerTs(path.join(REPO_ROOT, 'server', 'scripts'));
+  const serverStandaloneOk = serverCrossImportOffenders.length === 0;
+  const p1Ok = clientTsc.ok && serverTsc.ok && serverStandaloneOk;
   pillars.push({
     id: 1,
     name: 'Typecheck & Static Guardrails (Client + Server)',
-    status: clientTsc.ok && serverTsc.ok ? 'PASS' : 'FAIL',
+    status: p1Ok ? 'PASS' : 'FAIL',
     durationMs: Date.now() - p1Start,
-    summary:
-      clientTsc.ok && serverTsc.ok
-        ? 'Client tsc & Server tsc passed (0 errors)'
-        : `Client=${clientTsc.ok ? 'OK' : 'FAIL'}, Server=${serverTsc.ok ? 'OK' : 'FAIL'}`,
+    summary: p1Ok
+      ? 'Client tsc, Server tsc & standalone server/ imports passed (0 errors)'
+      : `Client=${clientTsc.ok ? 'OK' : 'FAIL'}, Server=${serverTsc.ok ? 'OK' : 'FAIL'}, ServerStandalone=${serverStandaloneOk ? 'OK' : 'FAIL'}`,
     details: [
       ...(clientTsc.ok ? [] : summarizeLines(`${clientTsc.stdout}\n${clientTsc.stderr}`)),
       ...(serverTsc.ok ? [] : summarizeLines(`${serverTsc.stdout}\n${serverTsc.stderr}`)),
+      ...serverCrossImportOffenders.map((f) => `server/ must not import ../../src/: ${f}`),
     ],
   });
 
@@ -341,8 +359,11 @@ async function main() {
   const serverTest = runNodeTool('server vitest', [serverVitestBin, 'run'], {
     cwd: path.join(REPO_ROOT, 'server'),
   });
+  const roundTripTest = runNodeTool('server HTTP PDF round-trip', [
+    path.join(REPO_ROOT, 'scripts', 'auditServerRoundTrip.ts'),
+  ]);
   const storeKitTest = runNodeTool('store-kit vitest', [vitestBin, 'run', '--root', 'store-kit']);
-  const p2Ok = clientTest.ok && serverTest.ok && storeKitTest.ok;
+  const p2Ok = clientTest.ok && serverTest.ok && roundTripTest.ok && storeKitTest.ok;
   const extractSummary = (out: string) => {
     const clean = out.replace(/\u001b\[[0-9;]*m/g, '');
     return (
@@ -359,11 +380,12 @@ async function main() {
     status: p2Ok ? 'PASS' : 'FAIL',
     durationMs: Date.now() - p2Start,
     summary: p2Ok
-      ? `Client: ${extractSummary(clientTest.stdout)} · Server: ${extractSummary(serverTest.stdout)} · Store-Kit: ${extractSummary(storeKitTest.stdout)}`
-      : `Client=${clientTest.ok ? 'OK' : 'FAIL'}, Server=${serverTest.ok ? 'OK' : 'FAIL'}, Store-Kit=${storeKitTest.ok ? 'OK' : 'FAIL'}`,
+      ? `Client: ${extractSummary(clientTest.stdout)} · Server: ${extractSummary(serverTest.stdout)} · Store-Kit: ${extractSummary(storeKitTest.stdout)} · Round-trip: ok`
+      : `Client=${clientTest.ok ? 'OK' : 'FAIL'}, Server=${serverTest.ok ? 'OK' : 'FAIL'}, RoundTrip=${roundTripTest.ok ? 'OK' : 'FAIL'}, Store-Kit=${storeKitTest.ok ? 'OK' : 'FAIL'}`,
     details: [
       ...(clientTest.ok ? [] : summarizeLines(`${clientTest.stdout}\n${clientTest.stderr}`)),
       ...(serverTest.ok ? [] : summarizeLines(`${serverTest.stdout}\n${serverTest.stderr}`)),
+      ...(roundTripTest.ok ? [] : summarizeLines(`${roundTripTest.stdout}\n${roundTripTest.stderr}`)),
       ...(storeKitTest.ok ? [] : summarizeLines(`${storeKitTest.stdout}\n${storeKitTest.stderr}`)),
     ],
   });
@@ -752,7 +774,7 @@ async function main() {
     const p9Start = Date.now();
     const ghRes = spawnSync(
       'gh',
-      ['run', 'list', '--limit', '4', '--json', 'workflowName,status,conclusion,headSha,createdAt'],
+      ['run', 'list', '--limit', '8', '--json', 'workflowName,status,conclusion,headSha,createdAt'],
       { cwd: REPO_ROOT, encoding: 'utf8' }
     );
     if (ghRes.status === 0) {
@@ -762,15 +784,15 @@ async function main() {
         conclusion: string | null;
       }>;
       const latestPages = runs.find((r) => /Deploy to GitHub Pages/i.test(r.workflowName));
+      const latestCloudRun = runs.find((r) => /Deploy Cloud Run API/i.test(r.workflowName));
       const pagesOk = latestPages?.conclusion === 'success';
+      const cloudRunOk = !latestCloudRun || latestCloudRun.conclusion === 'success';
       pillars.push({
         id: 9,
         name: 'Live CI & Deployment Health',
-        status: pagesOk ? 'PASS' : 'FAIL',
+        status: pagesOk && cloudRunOk ? 'PASS' : 'FAIL',
         durationMs: Date.now() - p9Start,
-        summary: latestPages
-          ? `Pages deploy: ${latestPages.status}/${latestPages.conclusion ?? 'pending'}`
-          : 'No Pages deploy run found',
+        summary: `Pages: ${latestPages ? `${latestPages.status}/${latestPages.conclusion ?? 'pending'}` : 'missing'} · Cloud Run: ${latestCloudRun ? `${latestCloudRun.status}/${latestCloudRun.conclusion ?? 'pending'}` : 'none'}`,
         details: runs.map((r) => `${r.workflowName}: ${r.status}/${r.conclusion ?? 'pending'}`),
       });
     } else {
