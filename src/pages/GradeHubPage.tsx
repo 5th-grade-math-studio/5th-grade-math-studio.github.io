@@ -15,7 +15,12 @@ import {
 import type { StudioMode } from '../components/ModeSwitcher.tsx';
 import { CurriculumSearchBar } from '../components/CurriculumSearchBar.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { CURRICULUM_BY_GRADE, GRADE_LIST, type GradeId } from '../data/curriculum.ts';
+import {
+  GRADE_LIST,
+  formatGradeParam,
+  getGradeCurriculum,
+  type GradeId,
+} from '../data/curriculum.ts';
 import { retryableLazy } from '../utils/retryableLazy.ts';
 
 const SchoolApprovalModal = retryableLazy(() =>
@@ -39,7 +44,11 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
   const { playSound } = useClassroom();
   const [approvalOpen, setApprovalOpen] = useState(false);
 
-  const curriculum = CURRICULUM_BY_GRADE[grade];
+  const curriculum = getGradeCurriculum(grade);
+  if (!curriculum) return null;
+
+  const gradeParam = formatGradeParam(grade);
+  const unitAnchorPrefix = grade === 0 ? 'gk' : `g${grade}`;
   const activeStudioCount = curriculum.units.reduce((sum, u) => sum + u.studios.length, 0);
 
   const launch = (path: string, mode: StudioMode) => {
@@ -49,7 +58,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
 
   const scrollToUnit = (id: string) => {
     playSound('click');
-    const el = document.getElementById(`g${grade}-${id}`);
+    const el = document.getElementById(`${unitAnchorPrefix}-${id}`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -137,7 +146,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                 type="button"
                 onClick={() => {
                   playSound('click');
-                  onNavigate('/warm-up', { grade: String(grade) });
+                  onNavigate('/warm-up', { grade: gradeParam });
                 }}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-extrabold text-teal-950 shadow-2xs transition hover:bg-teal-100 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
@@ -149,7 +158,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                 type="button"
                 onClick={() => {
                   playSound('click');
-                  onNavigate('/exit-ticket', { grade: String(grade) });
+                  onNavigate('/exit-ticket', { grade: gradeParam });
                 }}
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold shadow-xs transition @min-[640px]:min-h-[40px] @min-[640px]:py-1.5 ${curriculum.buttonCls}`}
               >
@@ -161,7 +170,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                 type="button"
                 onClick={() => {
                   playSound('click');
-                  onNavigate('/review-packet', { grade: String(grade) });
+                  onNavigate('/review-packet', { grade: gradeParam });
                 }}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
@@ -173,7 +182,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
                 type="button"
                 onClick={() => {
                   playSound('click');
-                  onNavigate('/word-problems', { grade: String(grade) });
+                  onNavigate('/word-problems', { grade: gradeParam });
                 }}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-950 shadow-2xs transition hover:bg-indigo-100 @min-[640px]:min-h-[40px] @min-[640px]:py-1.5"
               >
@@ -237,7 +246,7 @@ export function GradeHubPage({ grade, onNavigate, onOpenGlossary }: GradeHubPage
       {/* Curriculum Units */}
       <div className="space-y-6">
         {curriculum.units.map((unit) => (
-          <section key={unit.id} id={`g${grade}-${unit.id}`} className="scroll-mt-20">
+          <section key={unit.id} id={`${unitAnchorPrefix}-${unit.id}`} className="scroll-mt-20">
             <div className="mb-2.5 px-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span

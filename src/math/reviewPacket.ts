@@ -1,7 +1,13 @@
-import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
+import {
+  formatGradeLabel,
+  getGradeCurriculum,
+  GRADE_LIST,
+  parseGradeId,
+  type GradeId,
+} from '../data/curriculum.ts';
 import { generateExitTicket, type ExitTicketQuestion, type ExitTicketTopic } from './exitTicket.ts';
 
-export type ReviewPacketGrade = 3 | 4 | 5;
+export type ReviewPacketGrade = GradeId;
 export type ReviewPacketCount = 4 | 6 | 8;
 export type ReviewUnitId =
   | 'unit-1'
@@ -66,8 +72,8 @@ const MAX_EXPECTED_LENGTH = 80;
 const MAX_HINT_LENGTH = 400;
 
 function toExitTicketTopic(grade: ReviewPacketGrade, unitId: ReviewUnitId): ExitTicketTopic {
-  if (grade === 3) return `g3-${unitId}` as ExitTicketTopic;
-  if (grade === 4) return `g4-${unitId}` as ExitTicketTopic;
+  if (grade === 0) return `gk-${unitId}` as ExitTicketTopic;
+  if (grade >= 1 && grade <= 4) return `g${grade}-${unitId}` as ExitTicketTopic;
   return unitId as ExitTicketTopic;
 }
 
@@ -76,8 +82,8 @@ function isReviewUnitId(value: string): value is ReviewUnitId {
 }
 
 export function getReviewPacketUnitsForGrade(grade: ReviewPacketGrade): ReviewPacketUnitMeta[] {
-  const safeGrade: ReviewPacketGrade = grade === 3 || grade === 4 || grade === 5 ? grade : 5;
-  const curriculum = CURRICULUM_BY_GRADE[safeGrade];
+  const curriculum = getGradeCurriculum(grade) ?? GRADE_LIST[0];
+  const safeGrade: ReviewPacketGrade = curriculum.grade;
 
   return curriculum.units.map((unit) => {
     const unitId = isReviewUnitId(unit.id) ? unit.id : (`unit-${unit.unitNumber}` as ReviewUnitId);
@@ -95,9 +101,10 @@ export function getReviewPacketUnitsForGrade(grade: ReviewPacketGrade): ReviewPa
 }
 
 export function parseReviewPacketGrade(raw?: string): ReviewPacketGrade {
-  const trimmed = raw?.trim();
-  if (trimmed === '3') return 3;
-  if (trimmed === '4') return 4;
+  const parsed = parseGradeId(raw);
+  if (parsed !== null && GRADE_LIST.some((g) => g.grade === parsed)) {
+    return parsed;
+  }
   return 5;
 }
 
@@ -147,7 +154,7 @@ export function normalizeReviewUnits(
 
   const validSet = new Set<ReviewUnitId>();
   for (const token of nonEmptyTokens) {
-    const normalized = token.toLowerCase().replace(/^g[345]-/, '');
+    const normalized = token.toLowerCase().replace(/^(?:gk|g[1-5])-/, '');
     if (isReviewUnitId(normalized)) {
       validSet.add(normalized);
     }
@@ -229,8 +236,8 @@ export function generateReviewPacket(options: {
   count: ReviewPacketCount;
   seed: number;
 }): ReviewPacketSpec {
-  const grade: ReviewPacketGrade =
-    options.grade === 3 || options.grade === 4 || options.grade === 5 ? options.grade : 5;
+  const matchedCurriculum = getGradeCurriculum(options.grade);
+  const grade: ReviewPacketGrade = matchedCurriculum ? matchedCurriculum.grade : 5;
   const count: ReviewPacketCount =
     options.count === 4 || options.count === 8 ? options.count : 6;
   const seed =
@@ -283,13 +290,15 @@ export function generateReviewPacket(options: {
     if (!progressed) break;
   }
 
+  const gradeLabel = formatGradeLabel(grade);
+  const gradeCode = grade === 0 ? 'k' : String(grade);
   const problems: ReviewPacketProblem[] = orderedEntries.map(({ meta, question }, i) => ({
-    id: `rp-g${grade}-${meta.id}-${i + 1}`,
+    id: `rp-g${gradeCode}-${meta.id}-${i + 1}`,
     number: i + 1,
     unitId: meta.id,
     unitNumber: meta.unitNumber,
     unitTitle: meta.title,
-    unitLabel: question.unitLabel.trim() || `Grade ${grade} · ${meta.shortLabel} · ${meta.title}`,
+    unitLabel: question.unitLabel.trim() || `${gradeLabel} · ${meta.shortLabel} · ${meta.title}`,
     standard: question.standard.trim() || meta.standards,
     prompt: clampText(question.prompt, MAX_PROMPT_LENGTH),
     hint: clampText(question.hint, MAX_HINT_LENGTH),
@@ -305,7 +314,7 @@ export function generateReviewPacket(options: {
     unitMetas,
     count,
     seed,
-    title: `Grade ${grade} Spiral Review Packet`,
+    title: `${gradeLabel} Spiral Review Packet`,
     subtitle: `${unitLabels} · ${count} Problems · Set #${seed}`,
     directions: 'Show your work in each box. Check answers with the Teacher Answer Key on page 2.',
     problems,

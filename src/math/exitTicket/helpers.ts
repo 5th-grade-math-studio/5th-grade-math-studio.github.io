@@ -1,0 +1,106 @@
+import type { ExitTicketGrade, ExitTicketTopic, ExitTicketTopicMeta } from './types.ts';
+
+export const EXIT_TICKET_TOPICS: ExitTicketTopicMeta[] = [
+  { id: 'g3-mixed', grade: 3, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 3rd-Grade CCSS' },
+  { id: 'g3-unit-1', grade: 3, label: 'Unit 1 · Equal Groups, Arrays & Scaled Graphs', shortLabel: 'Unit 1', standards: '3.OA.A.1–3, 3.MD.B.3' },
+  { id: 'g3-unit-2', grade: 3, label: 'Unit 2 · Area & Multiplication', shortLabel: 'Unit 2', standards: '3.MD.C.5–7' },
+  { id: 'g3-unit-3', grade: 3, label: 'Unit 3 · Add & Subtract Within 1,000', shortLabel: 'Unit 3', standards: '3.NBT.A.1–2' },
+  { id: 'g3-unit-4', grade: 3, label: 'Unit 4 · Relating Multiplication & Division', shortLabel: 'Unit 4', standards: '3.OA.A–C' },
+  { id: 'g3-unit-5', grade: 3, label: 'Unit 5 · Fractions as Numbers', shortLabel: 'Unit 5', standards: '3.NF.A.1–3' },
+  { id: 'g3-unit-6', grade: 3, label: 'Unit 6 · Measurement, Time & Line Plots', shortLabel: 'Unit 6', standards: '3.MD.A–B' },
+  { id: 'g3-unit-7', grade: 3, label: 'Unit 7 · Shapes & Perimeter', shortLabel: 'Unit 7', standards: '3.G.A.1, 3.MD.D.8' },
+  { id: 'g4-mixed', grade: 4, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 4th-Grade CCSS' },
+  { id: 'g4-unit-1', grade: 4, label: 'Unit 1 · Factors, Primes & Multiples', shortLabel: 'Unit 1', standards: '4.OA.B.4' },
+  { id: 'g4-unit-2', grade: 4, label: 'Unit 2 · Fraction Equivalence & Comparison', shortLabel: 'Unit 2', standards: '4.NF.A.1–2' },
+  { id: 'g4-unit-3', grade: 4, label: 'Unit 3 · Extending Operations to Fractions', shortLabel: 'Unit 3', standards: '4.NF.B.3–4' },
+  { id: 'g4-unit-4', grade: 4, label: 'Unit 4 · Hundredths to Hundred Thousands', shortLabel: 'Unit 4', standards: '4.NBT.A, 4.NF.C' },
+  { id: 'g4-unit-5', grade: 4, label: 'Unit 5 · Comparison & Measurement', shortLabel: 'Unit 5', standards: '4.OA.A, 4.MD.A' },
+  { id: 'g4-unit-6', grade: 4, label: 'Unit 6 · Multi-Digit × and ÷', shortLabel: 'Unit 6', standards: '4.NBT.B.5–6' },
+  { id: 'g4-unit-7', grade: 4, label: 'Unit 7 · Angles & Properties of Shapes', shortLabel: 'Unit 7', standards: '4.MD.C, 4.G.A' },
+  { id: 'mixed', grade: 5, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 5th-Grade CCSS' },
+  { id: 'unit-1', grade: 5, label: 'Unit 1 · Volume', shortLabel: 'Unit 1', standards: '5.MD.C.3–5' },
+  { id: 'unit-2', grade: 5, label: 'Unit 2 · Fractions as Division', shortLabel: 'Unit 2', standards: '5.NF.B.3–4' },
+  { id: 'unit-3', grade: 5, label: 'Unit 3 · Multiply & Divide Fractions', shortLabel: 'Unit 3', standards: '5.NF.B.4–7' },
+  { id: 'unit-4', grade: 5, label: 'Unit 4 · Multi-Digit Whole Numbers', shortLabel: 'Unit 4', standards: '5.NBT.B.5–6' },
+  { id: 'unit-5', grade: 5, label: 'Unit 5 · Place Value & Decimals', shortLabel: 'Unit 5', standards: '5.NBT.A.3–4' },
+  { id: 'unit-6', grade: 5, label: 'Unit 6 · Unlike Fractions & Powers of 10', shortLabel: 'Unit 6', standards: '5.NF.A.1–2, 5.NBT.A.2, 5.MD.A.1' },
+  { id: 'unit-7', grade: 5, label: 'Unit 7 · Coordinate Plane & Patterns', shortLabel: 'Unit 7', standards: '5.G.A.1–2, 5.OA.B.3' },
+];
+
+export function getExitTicketTopicsForGrade(grade: ExitTicketGrade): ExitTicketTopicMeta[] {
+  return EXIT_TICKET_TOPICS.filter((t) => t.grade === grade);
+}
+
+export function getDefaultTopicForGrade(grade: ExitTicketGrade): ExitTicketTopic {
+  if (grade === 3) return 'g3-mixed';
+  if (grade === 4) return 'g4-mixed';
+  return 'mixed';
+}
+
+export function parseExitTicketGrade(raw?: string, fallbackTopic?: string): ExitTicketGrade {
+  if (raw === '3') return 3;
+  if (raw === '4') return 4;
+  if (raw === '5') return 5;
+  if (fallbackTopic?.startsWith('g3-')) return 3;
+  if (fallbackTopic?.startsWith('g4-')) return 4;
+  return 5;
+}
+
+/** Deterministic PRNG so stateless hash URLs recreate the exact same ticket on every device */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function randInt(rng: () => number, min: number, max: number): number {
+  return Math.floor(rng() * (max - min + 1)) + min;
+}
+
+export function pick<T>(rng: () => number, items: readonly T[]): T {
+  return items[Math.floor(rng() * items.length)];
+}
+
+export function randomSeed(): number {
+  return Math.floor(Math.random() * 899999) + 100000;
+}
+
+export function parseStrictWhole(raw: string): number | null {
+  const cleaned = raw.replace(/,/g, '').trim();
+  if (!/^\d+$/.test(cleaned)) return null;
+  const n = Number.parseInt(cleaned, 10);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+export function parseExitTicketTopic(raw?: string, grade?: ExitTicketGrade): ExitTicketTopic {
+  if (raw) {
+    const match = EXIT_TICKET_TOPICS.find((t) => t.id === raw);
+    if (match && (!grade || match.grade === grade)) {
+      return match.id;
+    }
+  }
+  return grade ? getDefaultTopicForGrade(grade) : 'mixed';
+}
+
+export function parseExitTicketCount(raw?: string): 3 | 4 | 5 {
+  if (raw === '3') return 3;
+  if (raw === '4') return 4;
+  return 5;
+}
+
+export function parseExitTicketSeed(raw?: string): number {
+  const n = Number.parseInt(raw ?? '', 10);
+  if (Number.isInteger(n) && n > 0 && n <= 9999999) return n;
+  return 202605;
+}
+
+export function shuffleInPlace<T>(arr: T[], rng: () => number): void {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}

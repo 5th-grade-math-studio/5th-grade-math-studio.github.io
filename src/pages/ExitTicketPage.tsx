@@ -21,6 +21,7 @@ import { QrShareModal } from '../components/QrShareModal.tsx';
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom, type KeypadKey } from '../context/ClassroomContext.tsx';
+import { GRADE_LIST } from '../data/curriculum.ts';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
@@ -773,28 +774,25 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                 1. Choose Grade
               </div>
               <div role="tablist" aria-label="Exit ticket grade" className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
-                {([3, 4, 5] as const).map((g) => {
-                  const activeCls =
-                    g === 3
-                      ? 'bg-amber-700 text-white shadow-xs'
-                      : g === 4
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'bg-teal-700 text-white shadow-xs';
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      role="tab"
-                      aria-selected={grade === g}
-                      onClick={() => handleSelectGrade(g)}
-                      className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
-                        grade === g ? activeCls : 'text-[var(--ink-muted)] hover:bg-slate-100'
-                      }`}
-                    >
-                      Grade {g}
-                    </button>
-                  );
-                })}
+                {GRADE_LIST.filter(
+                  (item): item is typeof item & { grade: ExitTicketGrade } =>
+                    item.grade === 3 || item.grade === 4 || item.grade === 5
+                ).map((item) => (
+                  <button
+                    key={item.grade}
+                    type="button"
+                    role="tab"
+                    aria-selected={grade === item.grade}
+                    onClick={() => handleSelectGrade(item.grade)}
+                    className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                      grade === item.grade
+                        ? `${item.badgeCls} shadow-xs`
+                        : 'text-[var(--ink-muted)] hover:bg-slate-100'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
 

@@ -39,7 +39,9 @@ import {
   buildWorksheetPdfRequest,
   executeWorksheetPdfDownload,
   executeWorksheetPrint,
+  extractStandards,
   formatWorksheetPromptForPdf,
+  resolveWorksheetGrade,
   selectWorkStyle,
 } from './PrintWorksheetButton.tsx';
 import type { WorksheetProblem, WorksheetSpec } from './types.ts';
@@ -468,6 +470,69 @@ describe('PrintWorksheetButton PDF payload mapping across all 27 studios', () =>
         b: 15,
       })
     ).toBe('grid');
+  });
+
+  it('resolves K-2 grades and extracts K/1/2 CCSS standards cleanly', () => {
+    expect(extractStandards('Kindergarten · Unit 2 · K.CC.B.4 / K.OA.A.1')).toBe('K.CC.B.4, K.OA.A.1');
+    expect(extractStandards('Grade 1 · Unit 3 · 1.OA.C.6, 1.NBT.B.2')).toBe('1.OA.C.6, 1.NBT.B.2');
+    expect(extractStandards('Grade 2 · Unit 6 · 2.MD.C.7 / 2.MD.C.8')).toBe('2.MD.C.7, 2.MD.C.8');
+
+    const kSpec: WorksheetSpec = {
+      title: 'Kindergarten Ten Frame Sheet',
+      subtitle: 'Kindergarten · Unit 2 · K.OA.A.1',
+      directions: 'Count the dots.',
+      columns: 2,
+      problems: [
+        {
+          id: 1,
+          prompt: 'How many counters?',
+          answer: '7',
+          stepsSummary: '5 + 2 = 7',
+          visual: { kind: 'ten-frame', frameSize: 10, filledA: 5, filledB: 2, hideCount: true },
+        },
+      ],
+    };
+    expect(resolveWorksheetGrade(kSpec)).toBe(0);
+    const kReq = buildWorksheetPdfRequest(kSpec);
+    expect(kReq.grade).toBe(0);
+    expect(kReq.problems[0].standard).toBe('K.OA.A.1');
+    expect(kReq.problems[0].workspace?.kind).toBe('ten-frame');
+
+    const g1Spec: WorksheetSpec = {
+      title: 'Grade 1 Number Line',
+      subtitle: 'Grade 1 · Unit 4 · 1.NBT.C.4',
+      directions: 'Add using jumps.',
+      columns: 2,
+      problems: [
+        {
+          id: 1,
+          prompt: 'Start at 14 and jump +10, +2.',
+          answer: '26',
+          stepsSummary: '14 + 10 + 2 = 26',
+          visual: { kind: 'open-number-line', min: 0, max: 50, start: 14, jumps: [10, 2], hideEnd: true },
+        },
+      ],
+    };
+    expect(resolveWorksheetGrade(g1Spec)).toBe(1);
+    expect(buildWorksheetPdfRequest(g1Spec).grade).toBe(1);
+
+    const g2Spec: WorksheetSpec = {
+      title: 'Grade 2 Coins & Measurement',
+      subtitle: 'Grade 2 · Unit 6 · 2.MD.C.8',
+      directions: 'Find the total value.',
+      columns: 2,
+      problems: [
+        {
+          id: 1,
+          prompt: 'Count the coins.',
+          answer: '35¢',
+          stepsSummary: '25 + 10 = 35',
+          visual: { kind: 'coin-tray', coins: ['quarter', 'dime'], hideTotal: true },
+        },
+      ],
+    };
+    expect(resolveWorksheetGrade(g2Spec)).toBe(2);
+    expect(buildWorksheetPdfRequest(g2Spec).grade).toBe(2);
   });
 });
 

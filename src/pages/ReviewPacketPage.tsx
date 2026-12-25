@@ -14,6 +14,7 @@ import {
 import { QrShareModal } from '../components/QrShareModal.tsx';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
+import { GRADE_LIST, formatGradeLabel, formatGradeParam } from '../data/curriculum.ts';
 import { buildHash } from '../hooks/useHashRoute.ts';
 import { randomSeed, type ExitTicketTopic } from '../math/exitTicket.ts';
 import {
@@ -58,7 +59,7 @@ export function buildReviewPacketUrl(
   const base = baseHref.split('#')[0];
   const normalizedUnits = normalizeReviewUnits(units, grade);
   const hash = buildHash('/review-packet', {
-    grade: String(grade),
+    grade: formatGradeParam(grade),
     units: normalizedUnits.join(','),
     n: String(count),
     s: String(seed),
@@ -141,7 +142,11 @@ export function ReviewPacketPrintSheet({ packet }: { packet: ReviewPacketSpec })
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {packet.problems.map((p) => {
             const topic = (
-              packet.grade === 5 ? p.unitId : `g${packet.grade}-${p.unitId}`
+              packet.grade === 5
+                ? p.unitId
+                : packet.grade === 0
+                  ? `gk-${p.unitId}`
+                  : `g${packet.grade}-${p.unitId}`
             ) as ExitTicketTopic;
             const visual = deriveTopicPrintVisual(topic, p.prompt, p.standard);
             return (
@@ -253,7 +258,7 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
     count,
     seed
   );
-  const qrTitle = `Grade ${grade} Spiral Review Packet`;
+  const qrTitle = `${formatGradeLabel(grade)} Spiral Review Packet`;
   const qrSubtitle = `${selectedUnitsShort} · ${count} Problems · Set #${seed}`;
 
   const syncUrl = useCallback(
@@ -266,7 +271,7 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
       const normalized = normalizeReviewUnits(nextUnits, nextGrade);
       lastAppliedSyncKeyRef.current = buildSyncKey(nextGrade, normalized, nextCount, nextSeed);
       updateParams({
-        grade: String(nextGrade),
+        grade: formatGradeParam(nextGrade),
         units: normalized.join(','),
         n: String(nextCount),
         s: String(nextSeed),
@@ -316,7 +321,7 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
 
   useEffect(() => {
     setActiveSpeechText(
-      `Grade ${grade} Spiral Review Packet across ${selectedUnitsShort} with ${count} problems.`
+      `${formatGradeLabel(grade)} Spiral Review Packet across ${selectedUnitsShort} with ${count} problems.`
     );
   }, [grade, selectedUnitsShort, count, setActiveSpeechText]);
 
@@ -410,7 +415,11 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
       includeAnswerKey: true,
       problems: packet.problems.slice(0, 8).map((p) => {
         const topic = (
-          packet.grade === 5 ? p.unitId : `g${packet.grade}-${p.unitId}`
+          packet.grade === 5
+            ? p.unitId
+            : packet.grade === 0
+              ? `gk-${p.unitId}`
+              : `g${packet.grade}-${p.unitId}`
         ) as ExitTicketTopic;
         const workspace = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
         return {
@@ -515,28 +524,22 @@ export function ReviewPacketPage({ params, updateParams }: ReviewPacketPageProps
               aria-label="Spiral review grade"
               className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1"
             >
-              {([3, 4, 5] as const).map((g) => {
-                const activeCls =
-                  g === 3
-                    ? 'bg-amber-700 text-white shadow-xs'
-                    : g === 4
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-teal-700 text-white shadow-xs';
-                return (
-                  <button
-                    key={g}
-                    type="button"
-                    role="tab"
-                    aria-selected={grade === g}
-                    onClick={() => handleSelectGrade(g)}
-                    className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
-                      grade === g ? activeCls : 'text-[var(--ink-muted)] hover:bg-slate-100'
-                    }`}
-                  >
-                    Grade {g}
-                  </button>
-                );
-              })}
+              {GRADE_LIST.map((item) => (
+                <button
+                  key={item.grade}
+                  type="button"
+                  role="tab"
+                  aria-selected={grade === item.grade}
+                  onClick={() => handleSelectGrade(item.grade)}
+                  className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                    grade === item.grade
+                      ? `${item.badgeCls} shadow-xs`
+                      : 'text-[var(--ink-muted)] hover:bg-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
 

@@ -2,7 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, BookOpenText, Languages, Search, X } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { CURRICULUM_BY_GRADE, GRADE_LIST, type GradeId } from '../data/curriculum.ts';
+import {
+  GRADE_LIST,
+  formatGradeLabel,
+  formatGradeShort,
+  getCurriculumTotals,
+  getGradeAccent,
+  getGradeCurriculum,
+  type GradeId,
+} from '../data/curriculum.ts';
 import {
   MATH_GLOSSARY_ENTRIES,
   filterGlossaryEntries,
@@ -17,23 +25,11 @@ export interface MathGlossaryModalProps {
   onNavigate: (path: string, params?: Record<string, string>) => void;
 }
 
-const GRADE_PILL_BADGE_CLS: Record<GradeId, string> = {
-  3: 'border-amber-300 bg-amber-50 text-amber-900',
-  4: 'border-indigo-300 bg-indigo-50 text-indigo-900',
-  5: 'border-teal-300 bg-teal-50 text-teal-900',
-};
-
-const GRADE_ACTIVE_TAB_CLS: Record<GradeId, string> = {
-  3: 'border-amber-700 bg-amber-700 text-white shadow-xs',
-  4: 'border-indigo-600 bg-indigo-600 text-white shadow-xs',
-  5: 'border-teal-700 bg-teal-700 text-white shadow-xs',
-};
-
 function getStudioTitle(ref: GlossaryUnitRef): string {
-  const grade = CURRICULUM_BY_GRADE[ref.grade];
-  const unit = grade.units.find((u) => u.unitNumber === ref.unitNumber);
+  const grade = getGradeCurriculum(ref.grade);
+  const unit = grade?.units.find((u) => u.unitNumber === ref.unitNumber);
   const studio = unit?.studios.find((s) => s.path === ref.studioPath);
-  return studio?.title ?? `Grade ${ref.grade} Unit ${ref.unitNumber}`;
+  return studio?.title ?? `${formatGradeLabel(ref.grade)} Unit ${ref.unitNumber}`;
 }
 
 export function MathGlossaryModal({
@@ -145,7 +141,8 @@ export function MathGlossaryModal({
 
   if (!open) return null;
 
-  const activeUnits = selectedGrade === 'all' ? [] : CURRICULUM_BY_GRADE[selectedGrade].units;
+  const totals = getCurriculumTotals(GRADE_LIST);
+  const activeUnits = selectedGrade === 'all' ? [] : (getGradeCurriculum(selectedGrade)?.units ?? []);
 
   const handleSelectGrade = (grade: GradeId | 'all') => {
     playSound('click');
@@ -179,7 +176,7 @@ export function MathGlossaryModal({
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[10px] font-extrabold leading-none text-teal-900 sm:text-xs">
               <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Zero-Data · Grades 3–5 Bilingual Support</span>
+              <span className="truncate">Zero-Data · {totals.gradeRangeLabel} Bilingual Support</span>
             </div>
 
             <button
@@ -272,7 +269,7 @@ export function MathGlossaryModal({
                     onClick={() => handleSelectGrade(g.grade)}
                     className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-xs font-extrabold transition sm:min-h-[38px] ${
                       isActive
-                        ? GRADE_ACTIVE_TAB_CLS[g.grade]
+                        ? getGradeAccent(g.grade).pillActiveCls
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100'
                     }`}
                   >
@@ -286,7 +283,7 @@ export function MathGlossaryModal({
           {selectedGrade !== 'all' && (
             <div
               role="group"
-              aria-label={`Filter Grade ${selectedGrade} units`}
+              aria-label={`Filter ${formatGradeLabel(selectedGrade)} units`}
               className="flex flex-wrap items-center gap-1.5"
             >
               <button
@@ -298,7 +295,7 @@ export function MathGlossaryModal({
                 }}
                 className={`inline-flex min-h-[44px] items-center justify-center rounded-full border px-3 py-1 text-xs font-extrabold transition sm:min-h-[34px] ${
                   selectedUnit === 'all'
-                    ? GRADE_ACTIVE_TAB_CLS[selectedGrade]
+                    ? getGradeAccent(selectedGrade).pillActiveCls
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100'
                 }`}
               >
@@ -317,7 +314,7 @@ export function MathGlossaryModal({
                     }}
                     className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full border px-3 py-1 text-xs font-extrabold tabular-nums transition sm:min-h-[34px] ${
                       isActive
-                        ? GRADE_ACTIVE_TAB_CLS[selectedGrade]
+                        ? getGradeAccent(selectedGrade).pillActiveCls
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-slate-100'
                     }`}
                   >
@@ -417,15 +414,16 @@ export function MathGlossaryModal({
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {entry.unitRefs.map((ref) => {
                       const studioTitle = getStudioTitle(ref);
+                      const accent = getGradeAccent(ref.grade);
                       return (
                         <div
                           key={`${entry.id}-g${ref.grade}-u${ref.unitNumber}-${ref.studioPath}`}
                           className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5"
                         >
                           <span
-                            className={`rounded-md border px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${GRADE_PILL_BADGE_CLS[ref.grade]}`}
+                            className={`rounded-md border px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${accent.accentBorder} ${accent.accentBg} ${accent.accentText}`}
                           >
-                            G{ref.grade} · Unit {ref.unitNumber}
+                            {formatGradeShort(ref.grade)} · Unit {ref.unitNumber}
                           </span>
                           <span className="text-[11px] font-bold text-[var(--ink-muted)]">
                             {studioTitle}
@@ -437,7 +435,7 @@ export function MathGlossaryModal({
                               onClose();
                               onNavigate(ref.studioPath);
                             }}
-                            aria-label={`Open Studio: ${studioTitle} (Grade ${ref.grade} Unit ${ref.unitNumber})`}
+                            aria-label={`Open Studio: ${studioTitle} (${formatGradeLabel(ref.grade)} Unit ${ref.unitNumber})`}
                             className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-teal-600/30 bg-teal-50 px-2.5 py-1 text-[11px] font-extrabold text-teal-900 transition hover:bg-teal-100 sm:min-h-[34px]"
                           >
                             <span>Open Studio</span>

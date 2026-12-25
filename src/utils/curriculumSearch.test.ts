@@ -26,9 +26,9 @@ describe('curriculumSearch', () => {
       expect(expectedStudioCount).toBe(27);
       expect(CURRICULUM_SEARCH_INDEX).toHaveLength(27);
 
-      const counts: Record<GradeId, number> = { 3: 0, 4: 0, 5: 0 };
+      const counts: Partial<Record<GradeId, number>> = { 3: 0, 4: 0, 5: 0 };
       for (const item of CURRICULUM_SEARCH_INDEX) {
-        counts[item.grade] += 1;
+        counts[item.grade] = (counts[item.grade] ?? 0) + 1;
       }
 
       expect(counts).toEqual({ 3: 8, 4: 7, 5: 12 });
@@ -73,6 +73,9 @@ describe('curriculumSearch', () => {
       expect(normalizeCcssCode('5nbtb6')).toBe('5nbtb6');
       expect(normalizeCcssCode('3.OA.A.1–3')).toBe('3oaa13');
       expect(normalizeCcssCode('4.NBT.A / 4.NF.C')).toBe('4nbta4nfc');
+      expect(normalizeCcssCode('K.CC.A.1')).toBe('kcca1');
+      expect(normalizeCcssCode('1.OA.C.6')).toBe('1oac6');
+      expect(normalizeCcssCode('2.NBT.B.5')).toBe('2nbtb5');
     });
 
     it('tokenizes queries while preserving internal dots, slashes, and hyphens', () => {
@@ -263,6 +266,28 @@ describe('curriculumSearch', () => {
       expect(g3Only5Nbt.totalMatchesAllGrades).toBe(1);
       expect(g3Only5Nbt.countsByGrade).toEqual({ 3: 0, 4: 0, 5: 1 });
       expect(g3Only5Nbt.otherGradeMatches).toBe(1);
+    });
+
+    it('handles K–2 grade aliases and CCSS prefixes cleanly without crashing while Phase 0 GRADE_LIST is [3, 4, 5]', () => {
+      for (const q of [
+        'k',
+        'kindergarten',
+        'kinder',
+        'grade k',
+        'grade 0',
+        '1st',
+        'grade 1',
+        '2nd',
+        'grade 2',
+        'K.CC',
+        '1.OA',
+        '2.NBT',
+      ]) {
+        const res = searchCurriculum(q);
+        expect(res.tokens.length).toBeGreaterThan(0);
+        expect(res.matches).toEqual([]);
+        expect(res.countsByGrade).toEqual({ 3: 0, 4: 0, 5: 0 });
+      }
     });
 
     it('applies limit after computing totalMatchesAllGrades, countsByGrade, and otherGradeMatches', () => {

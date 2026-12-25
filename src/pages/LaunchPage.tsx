@@ -15,7 +15,14 @@ import {
 } from 'lucide-react';
 import { CurriculumSearchBar } from '../components/CurriculumSearchBar.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST, type GradeCurriculum, type GradeId } from '../data/curriculum.ts';
+import {
+  GRADE_LIST,
+  formatGradeParam,
+  getCurriculumTotals,
+  getGradeAccent,
+  type GradeCurriculum,
+  type GradeId,
+} from '../data/curriculum.ts';
 import { retryableLazy } from '../utils/retryableLazy.ts';
 
 const SchoolApprovalModal = retryableLazy(() =>
@@ -37,6 +44,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
   const { playSound } = useClassroom();
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [teacherToolsOpen, setTeacherToolsOpen] = useState(false);
+  const totals = getCurriculumTotals(GRADE_LIST);
 
   const openGrade = (path: string) => {
     playSound('click');
@@ -58,7 +66,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900 @min-[640px]:px-3 @min-[640px]:py-1 @min-[640px]:text-xs">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-            Zero Student Data Saved · Grades 3–5
+            Zero Student Data Saved · {totals.gradeRangeLabel}
           </div>
           <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink)] @min-[640px]:mt-2.5 @min-[640px]:text-4xl">
             Elementary Math
@@ -135,15 +143,16 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
             </h2>
           </div>
           <span className="text-xs font-bold text-[var(--ink-soft)]">
-            21 Units · 27 Interactive Visual Studios
+            {totals.unitCount} Units · {totals.studioCount} Interactive Visual Studios
           </span>
         </div>
 
-        <div className="grid gap-4 @min-[768px]:grid-cols-3">
+        <div className="grid gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3">
           {GRADE_LIST.map((grade) => {
             const activeStudios = grade.units.flatMap((u) => u.studios);
             const previewStudios = activeStudios.slice(0, 3);
             const extraCount = activeStudios.length - previewStudios.length;
+            const accent = getGradeAccent(grade.grade);
 
             return (
               <button
@@ -163,7 +172,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                       className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 text-2xl font-black tabular-nums shadow-2xs ${grade.accentBorder} ${grade.accentBg} ${grade.accentText}`}
                       aria-hidden="true"
                     >
-                      {grade.grade}
+                      {accent.badgeNumeral}
                     </span>
                   </div>
 
@@ -314,16 +323,16 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 <span>Open Review Packet Builder</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </button>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {GRADE_LIST.map((g) => (
                   <button
                     key={g.grade}
                     type="button"
                     onClick={() => {
                       playSound('click');
-                      onNavigate('/review-packet', { grade: String(g.grade) });
+                      onNavigate('/review-packet', { grade: formatGradeParam(g.grade) });
                     }}
-                    className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-2 py-2 text-[11px] font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
+                    className={`inline-flex min-h-[44px] flex-1 min-w-[9.5rem] items-center justify-center rounded-xl px-2 py-2 text-[11px] font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
                   >
                     {g.label} Review Packet
                   </button>
@@ -379,7 +388,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 EN ↔ ES Classroom Support
               </span>
               <span className="text-xs font-bold text-[var(--ink-soft)]">
-                All 21 Units · Local Read Aloud
+                All {totals.unitCount} Units · Local Read Aloud
               </span>
             </div>
             <h2 className="mt-1.5 text-lg font-black tracking-tight text-[var(--ink)] @min-[640px]:text-xl">
@@ -448,7 +457,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 type="button"
                 onClick={() => {
                   playSound('click');
-                  onNavigate('/warm-up', { grade: String(g.grade) });
+                  onNavigate('/warm-up', { grade: formatGradeParam(g.grade) });
                 }}
                 className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
               >

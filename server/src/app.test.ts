@@ -3,7 +3,11 @@ import { resolve } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
-import { verifyStoryPayload, type StoryModelClient } from './services/storyGenerator.js';
+import {
+  getGradeReadingCalibration,
+  verifyStoryPayload,
+  type StoryModelClient,
+} from './services/storyGenerator.js';
 
 describe('verifyStoryPayload', () => {
   it('accepts matching comma/uncomma numbers and filters invalid clues', () => {
@@ -735,5 +739,115 @@ describe('API routes', () => {
         ],
       });
     expect(badWorkspace.status).toBe(400);
+  });
+
+  it('supports Grades K-2 (0, 1, 2) and K./1./2. CCSS standards with K-2 reading calibration', async () => {
+    expect(getGradeReadingCalibration(0)).toContain('5-8 words');
+    expect(getGradeReadingCalibration(1)).toContain('6-10 words');
+    expect(getGradeReadingCalibration(2)).toContain('8-12 words');
+    expect(getGradeReadingCalibration(3)).toBe('');
+
+    const generateJson = vi
+      .fn<StoryModelClient['generateJson']>()
+      .mockResolvedValueOnce({
+        scenario: 'Maya sees 4 ducks and 3 frogs by the pond. How many animals are there?',
+        cluePhrases: ['4 ducks', '3 frogs'],
+        clueReason: 'Add 4 and 3 to find how many in all.',
+        vocab: [],
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'g1-1',
+            scenario: 'Leo puts 8 pencils in a cup and adds 5 more pencils. How many pencils?',
+            cluePhrases: ['8 pencils', '5 more pencils'],
+            clueReason: 'Add 8 + 5.',
+          },
+        ],
+        vocab: [],
+      });
+
+    const app = createApp({ storyClient: { generateJson } });
+
+    const kRemix = await request(app)
+      .post('/api/v1/stories/remix')
+      .send({
+        grade: 0,
+        category: 'Add Within 10',
+        standard: 'K.OA.A.1',
+        operationSummary: '4 + 3',
+        requiredNumbers: ['4', '3'],
+        baseScenario: 'There are 4 red blocks and 3 blue blocks. How many blocks in all?',
+        baseClueReason: 'Count on from 4 by 3.',
+        theme: 'animals',
+        readingLevel: 'standard',
+        variationSeed: 1,
+      });
+    expect(kRemix.status).toBe(200);
+    expect(kRemix.body.usedFallback).toBe(false);
+    expect(generateJson.mock.calls[0][0].systemInstruction).toContain('Grades K-5');
+    expect(generateJson.mock.calls[0][0].userPrompt).toContain('Grade: Kindergarten (K)');
+    expect(generateJson.mock.calls[0][0].userPrompt).toContain('Early-Grade Reading Calibration:');
+
+    const g1Worksheet = await request(app)
+      .post('/api/v1/stories/worksheet')
+      .send({
+        grade: 1,
+        topicLabel: 'Unit 2 · Add & Subtract Within 20',
+        theme: 'school',
+        readingLevel: 'standard',
+        variationSeed: 2,
+        items: [
+          {
+            id: 'g1-1',
+            unitLabel: 'Unit 2',
+            standard: '1.OA.C.6',
+            basePrompt: 'There are 8 pencils and 5 more pencils. How many in all?',
+            requiredNumbers: ['8', '5'],
+            expectedDisplay: '13',
+            hint: 'Make a 10 first: 8 + 2 + 3.',
+          },
+        ],
+      });
+    expect(g1Worksheet.status).toBe(200);
+    expect(g1Worksheet.body.usedFallbackCount).toBe(0);
+    expect(generateJson.mock.calls[1][0].userPrompt).toContain('Grade: 1');
+    expect(generateJson.mock.calls[1][0].userPrompt).toContain('Early-Grade Reading Calibration:');
+
+    const g2Pdf = await request(app)
+      .post('/api/v1/pdf/worksheet')
+      .send({
+        title: 'Grade 2 Skip Counting',
+        subtitle: 'Grade 2 · Unit 1',
+        directions: 'Show your thinking.',
+        grade: 2,
+        problems: [
+          {
+            id: 1,
+            unitLabel: 'Unit 1',
+            standard: '2.NBT.A.2',
+            prompt: 'Count by 5s starting at 25.',
+            expectedDisplay: '30, 35, 40',
+          },
+        ],
+      });
+    expect(g2Pdf.status).toBe(200);
+    expect(g2Pdf.headers['content-type']).toContain('application/pdf');
+
+    const badGrade = await request(app)
+      .post('/api/v1/stories/remix')
+      .send({
+        ...baseRemixPayload,
+        grade: 6,
+      });
+    expect(badGrade.status).toBe(400);
+
+    const badStandard = await request(app)
+      .post('/api/v1/stories/remix')
+      .send({
+        ...baseRemixPayload,
+        standard: '6.RP.A.1',
+      });
+    expect(badStandard.status).toBe(400);
   });
 });

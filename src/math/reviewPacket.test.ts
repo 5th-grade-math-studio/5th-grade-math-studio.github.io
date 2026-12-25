@@ -9,11 +9,10 @@ import {
   parseReviewPacketGrade,
   parseReviewPacketSeed,
   type ReviewPacketCount,
-  type ReviewPacketGrade,
   type ReviewUnitId,
 } from './reviewPacket.ts';
 
-const ALL_GRADES: readonly ReviewPacketGrade[] = [3, 4, 5] as const;
+const ALL_GRADES = [3, 4, 5] as const;
 const ALL_COUNTS: readonly ReviewPacketCount[] = [4, 6, 8] as const;
 const ALL_UNITS: readonly ReviewUnitId[] = [
   'unit-1',
@@ -52,6 +51,10 @@ describe('reviewPacket engine', () => {
     expect(parseReviewPacketGrade('3')).toBe(3);
     expect(parseReviewPacketGrade(' 4 ')).toBe(4);
     expect(parseReviewPacketGrade('5')).toBe(5);
+    expect(parseReviewPacketGrade('g3')).toBe(3);
+    expect(parseReviewPacketGrade('grade-4')).toBe(4);
+    expect(parseReviewPacketGrade('k')).toBe(5);
+    expect(parseReviewPacketGrade('0')).toBe(5);
     expect(parseReviewPacketGrade('9')).toBe(5);
     expect(parseReviewPacketGrade(undefined)).toBe(5);
 
@@ -76,11 +79,16 @@ describe('reviewPacket engine', () => {
     expect(normalizeReviewUnits(' , ', 3)).toEqual(['unit-1', 'unit-2', 'unit-3']);
     expect(normalizeReviewUnits([], 5)).toEqual(['unit-1', 'unit-2', 'unit-3']);
 
-    // Accepts g3-/g4- prefixes, deduplicates, and sorts canonically
+    // Accepts gk-/g1-/g2-/g3-/g4- prefixes, deduplicates, and sorts canonically
     expect(normalizeReviewUnits('g3-unit-5, unit-2, g3-unit-5, unit-7', 3)).toEqual([
       'unit-2',
       'unit-5',
       'unit-7',
+    ]);
+    expect(normalizeReviewUnits('gk-unit-3, g1-unit-1, g2-unit-6', 3)).toEqual([
+      'unit-1',
+      'unit-3',
+      'unit-6',
     ]);
     expect(normalizeReviewUnits(['g4-unit-6', 'unit-1'], 4)).toEqual(['unit-1', 'unit-6']);
 

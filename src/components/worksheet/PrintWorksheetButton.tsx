@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom';
 import { Download, Printer } from 'lucide-react';
 import { useClassroom } from '../../context/ClassroomContext.tsx';
+import type { GradeId } from '../../data/curriculum.ts';
 import { formatQuarterInches } from '../../math/g3MeasurementTime.ts';
 import { worksheetVisualToPdfWorkspace } from '../../math/printWorkspace.ts';
 import {
@@ -236,12 +237,23 @@ export function selectWorkStyle(visual: WorksheetVisual): 'box' | 'grid' | 'line
   return 'box';
 }
 
-function resolveWorksheetGrade(spec: WorksheetSpec): 3 | 4 | 5 {
+export function resolveWorksheetGrade(spec: WorksheetSpec): GradeId {
   const firstKind = spec.problems[0]?.visual.kind ?? '';
   if (firstKind.startsWith('g3-')) return 3;
   if (firstKind.startsWith('g4-')) return 4;
-  if (/Grade\s*3|\b3\.[A-Z]/i.test(spec.subtitle)) return 3;
-  if (/Grade\s*4|\b4\.[A-Z]/i.test(spec.subtitle)) return 4;
+  if (firstKind.startsWith('gk-')) return 0;
+  if (firstKind.startsWith('g1-')) return 1;
+  if (firstKind.startsWith('g2-')) return 2;
+  if (/\bKindergarten\b|\bGrade\s*K\b|\bK\.[A-Z]/i.test(spec.subtitle)) return 0;
+  if (/\bGrade\s*1\b|\b1\.[A-Z]/i.test(spec.subtitle)) return 1;
+  if (/\bGrade\s*2\b|\b2\.[A-Z]/i.test(spec.subtitle)) return 2;
+  if (/\bGrade\s*3\b|\b3\.[A-Z]/i.test(spec.subtitle)) return 3;
+  if (/\bGrade\s*4\b|\b4\.[A-Z]/i.test(spec.subtitle)) return 4;
+  if (firstKind === 'coin-tray' || firstKind === 'ruler-measure') return 2;
+  if (firstKind === 'ten-frame' || firstKind === 'number-bond') return 0;
+  if (firstKind === 'base-ten-chart' || firstKind === 'open-number-line' || firstKind === 'clock-face') {
+    return 1;
+  }
   return 5;
 }
 
@@ -252,8 +264,8 @@ function extractUnitLabel(spec: WorksheetSpec): string {
   return (cleaned || 'Worksheet').slice(0, 60);
 }
 
-function extractStandards(subtitle: string): string {
-  const matches = subtitle.match(/[345]\.[A-Z]{1,3}(?:\.[A-Z0-9\u2013-]+)*/gi) ?? [];
+export function extractStandards(subtitle: string): string {
+  const matches = subtitle.match(/\b(?:K|[1-5])\.[A-Z]{1,3}(?:\.[A-Z0-9\u2013-]+)*/gi) ?? [];
   const seen = new Set<string>();
   const cleaned: string[] = [];
   for (const m of matches) {

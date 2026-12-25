@@ -556,4 +556,108 @@ describe('generateWorksheetPdf', () => {
     expect(pages).toHaveLength(2);
     expect(pages[1]).toContain('Set #999');
   });
+
+  it('renders all 7 K-2 PDF workspaces cleanly without leaking hidden answers', async () => {
+    const k2Workspaces: PdfWorkspaceSpec[] = [
+      { kind: 'ten-frame', frameSize: 10, filledA: 6, filledB: 3, hideCount: true },
+      { kind: 'number-bond', whole: 10, partA: 4, partB: 6, unknown: 'partB' },
+      { kind: 'base-ten-chart', hundreds: 1, tens: 3, ones: 7, showValueBoxes: true, hideTotal: true },
+      { kind: 'open-number-line', min: 0, max: 100, start: 24, jumps: [10, 10, 3], hideEnd: true },
+      { kind: 'coin-tray', coins: ['quarter', 'dime', 'nickel', 'penny'], hideTotal: true },
+      { kind: 'clock-face', hour: 4, minute: 35, precision: '5-min', hideDigital: true },
+      { kind: 'ruler-measure', unit: 'cm', maxUnits: 12, objectUnits: 7, objectLabel: 'Crayon', hideMeasurement: true },
+    ];
+
+    for (const ws of k2Workspaces) {
+      expect(() => PdfWorkspaceSchema.parse(ws)).not.toThrow();
+    }
+
+    const buffer = await generateWorksheetPdf({
+      title: 'K-2 Vector Workspace Batch',
+      subtitle: 'Kindergarten to Grade 2 Models',
+      directions: 'Use each model to solve the problem.',
+      grade: 1,
+      includeAnswerKey: false,
+      problems: k2Workspaces.map((ws, idx) => ({
+        id: idx + 1,
+        unitLabel: `K2 ${ws.kind}`,
+        standard: '1.OA.C.6',
+        prompt: `Solve using the ${ws.kind} model.`,
+        expectedDisplay: 'OK',
+        workStyle: 'box',
+        workspace: ws,
+      })),
+    });
+
+    expect(buffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
+    expect(buffer.length).toBeGreaterThan(2000);
+    const text = extractPdfContentText(buffer);
+    expect(text).toContain('Total: ?');
+    expect(text).not.toContain('Total: 9');
+    expect(text).not.toContain('137');
+    expect(text).not.toContain('47');
+    expect(text).toContain('Total: ?¢');
+    expect(text).not.toContain('41¢');
+    expect(text).toContain('?:??');
+    expect(text).not.toContain('4:35');
+    expect(text).toContain('Crayon: ?');
+    expect(text).not.toContain('7 cm');
+  });
+
+  it('formats grade 0 as Kindergarten and grades 1-2 cleanly in Subject, badge, and Page-2 fallback subtitle', async () => {
+    const kBuffer = await generateWorksheetPdf({
+      title: 'Kindergarten Counting Practice',
+      subtitle: 'Kindergarten · Unit 1 · K.CC.B.4',
+      directions: 'Count the objects.',
+      grade: 0,
+      includeAnswerKey: true,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Unit 1',
+          standard: 'K.CC.B.4',
+          prompt: 'How many counters are shown?',
+          expectedDisplay: '8',
+          workspace: { kind: 'ten-frame', frameSize: 10, filledA: 5, filledB: 3, hideCount: true },
+        },
+      ],
+    });
+
+    expect(kBuffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
+    const kRaw = kBuffer.toString('latin1');
+    expect(kRaw).toContain('Kindergarten Math Practice Worksheet');
+    expect(kRaw).not.toContain('Grade 0');
+
+    const kPages = extractPdfPagesText(kBuffer);
+    expect(kPages).toHaveLength(2);
+    expect(kPages[0]).toContain('Kindergarten');
+    expect(kPages[0]).not.toContain('Grade 0');
+    expect(kPages[1]).toContain(
+      'Elementary Math  |  Kindergarten  |  Verified Answers & Strategy Notes'
+    );
+    expect(kPages[1]).not.toContain('Grade 0');
+
+    for (const g of [1, 2] as const) {
+      const gBuffer = await generateWorksheetPdf({
+        title: `Grade ${g} Practice`,
+        subtitle: `Grade ${g} · Unit 1`,
+        directions: 'Solve each problem.',
+        grade: g,
+        includeAnswerKey: true,
+        problems: [
+          {
+            id: 1,
+            unitLabel: 'Unit 1',
+            standard: `${g}.OA.A.1`,
+            prompt: 'Find the missing number.',
+            expectedDisplay: '5',
+            workspace: { kind: 'number-bond', whole: 9, partA: 4, partB: 5, unknown: 'partB' },
+          },
+        ],
+      });
+      const gPages = extractPdfPagesText(gBuffer);
+      expect(gPages[0]).toContain(`Grade ${g}`);
+      expect(gPages[1]).toContain(`Elementary Math  |  Grade ${g}  |  Verified Answers & Strategy Notes`);
+    }
+  });
 });

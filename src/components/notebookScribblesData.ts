@@ -566,7 +566,8 @@ export const NOTEBOOK_SCRIBBLES: readonly ScribbleDef[] = [
 
 export function getScribblePool(grade?: GradeId): readonly ScribbleDef[] {
   if (grade === undefined) return NOTEBOOK_SCRIBBLES;
-  return NOTEBOOK_SCRIBBLES.filter((item) => item.grade === grade);
+  const matched = NOTEBOOK_SCRIBBLES.filter((item) => item.grade === grade);
+  return matched.length > 0 ? matched : NOTEBOOK_SCRIBBLES;
 }
 
 export function pickNextScribble(

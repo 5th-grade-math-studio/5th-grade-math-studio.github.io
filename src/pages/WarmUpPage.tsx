@@ -19,7 +19,7 @@ import {
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { WarmUpVisualBoard } from '../components/warmUp/WarmUpVisualBoard.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
+import { GRADE_LIST, getGradeCurriculum } from '../data/curriculum.ts';
 import {
   WARM_UP_DURATIONS,
   WARM_UP_ROUTINES,
@@ -229,7 +229,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
     return () => window.clearInterval(intervalId);
   }, [timerState.running]);
 
-  const curriculum = CURRICULUM_BY_GRADE[grade];
+  const curriculum = getGradeCurriculum(grade) ?? GRADE_LIST[0];
   const activeUnit = useMemo(
     () => curriculum.units.find((u) => u.unitNumber === unitNumber) ?? curriculum.units[0],
     [curriculum.units, unitNumber]
@@ -394,28 +394,25 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                 aria-label="Warm-Up grade level"
                 className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
               >
-                {([3, 4, 5] as const).map((g) => {
-                  const isActive = grade === g;
-                  const activeCls =
-                    g === 3
-                      ? 'bg-amber-700 text-white shadow-xs'
-                      : g === 4
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'bg-teal-700 text-white shadow-xs';
+                {GRADE_LIST.filter(
+                  (item): item is typeof item & { grade: WarmUpGrade } =>
+                    item.grade === 3 || item.grade === 4 || item.grade === 5
+                ).map((item) => {
+                  const isActive = grade === item.grade;
                   return (
                     <button
-                      key={g}
+                      key={item.grade}
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      onClick={() => handleSelectGrade(g)}
+                      onClick={() => handleSelectGrade(item.grade)}
                       className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                         isActive
-                          ? activeCls
+                          ? `${item.badgeCls} shadow-xs`
                           : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
                       }`}
                     >
-                      Grade {g}
+                      {item.label}
                     </button>
                   );
                 })}

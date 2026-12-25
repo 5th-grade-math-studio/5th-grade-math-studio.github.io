@@ -1,3 +1,5 @@
+import type { GradeId } from '../data/curriculum.ts';
+
 export type StoryTheme =
   | 'space'
   | 'sports'
@@ -17,7 +19,7 @@ export interface VocabItem {
 }
 
 export interface StoryRemixRequest {
-  grade: 3 | 4 | 5;
+  grade: GradeId;
   category: string;
   standard?: string;
   operationSummary: string;
@@ -49,7 +51,7 @@ export interface WorksheetStoryItem {
 }
 
 export interface WorksheetStoriesRequest {
-  grade: 3 | 4 | 5;
+  grade: GradeId;
   topicLabel: string;
   theme: StoryTheme;
   readingLevel: ReadingLevel;
@@ -181,6 +183,56 @@ export type PdfWorkspaceSpec =
       graphType: 'picture' | 'bar';
       scale: number;
       categories: Array<{ label: string; count: number }>;
+    }
+  | {
+      kind: 'ten-frame';
+      frameSize: 5 | 10 | 20;
+      filledA: number;
+      filledB?: number;
+      hideCount?: boolean;
+    }
+  | {
+      kind: 'number-bond';
+      whole?: number | null;
+      partA?: number | null;
+      partB?: number | null;
+      unknown?: 'whole' | 'partA' | 'partB';
+    }
+  | {
+      kind: 'base-ten-chart';
+      hundreds?: number;
+      tens?: number;
+      ones?: number;
+      showValueBoxes?: boolean;
+      hideTotal?: boolean;
+    }
+  | {
+      kind: 'open-number-line';
+      min: number;
+      max: number;
+      start?: number;
+      jumps?: number[];
+      hideEnd?: boolean;
+    }
+  | {
+      kind: 'coin-tray';
+      coins: Array<'penny' | 'nickel' | 'dime' | 'quarter'>;
+      hideTotal?: boolean;
+    }
+  | {
+      kind: 'clock-face';
+      hour: number;
+      minute: number;
+      precision?: 'hour' | 'half-hour' | '5-min';
+      hideDigital?: boolean;
+    }
+  | {
+      kind: 'ruler-measure';
+      unit: 'cm' | 'in';
+      maxUnits: number;
+      objectUnits?: number;
+      objectLabel?: string;
+      hideMeasurement?: boolean;
     };
 
 export interface PdfProblem {
@@ -201,7 +253,7 @@ export interface PdfWorksheetRequest {
   subtitle: string;
   answerKeySubtitle?: string;
   directions: string;
-  grade: 3 | 4 | 5;
+  grade: GradeId;
   themeLabel?: string;
   readingLevelLabel?: string;
   language?: StoryLanguage;

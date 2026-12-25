@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, ClipboardCheck, Search, Sparkles, X } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import type { GradeId } from '../data/curriculum.ts';
+import {
+  GRADE_LIST,
+  formatGradeLabel,
+  formatGradeParam,
+  formatGradeShort,
+  getCurriculumTotals,
+  type GradeId,
+} from '../data/curriculum.ts';
 import { searchCurriculum } from '../utils/curriculumSearch.ts';
 
 export interface CurriculumSearchBarProps {
@@ -13,6 +20,9 @@ export interface CurriculumSearchBarProps {
 const LAUNCH_EXAMPLE_CHIPS = ['5.NBT.B.6', '4.NF', 'Area Model', 'Rounding'] as const;
 
 const GRADE_EXAMPLE_CHIPS: Record<GradeId, readonly string[]> = {
+  0: ['K.CC', 'K.OA.A.1', 'Ten Frame', 'Counting'],
+  1: ['1.OA', '1.NBT.B.2', 'Number Bond', 'Place Value'],
+  2: ['2.NBT', '2.MD.C.7', 'Base-Ten', 'Coins & Clock'],
   3: ['3.MD.C.7', '3.NF.A.1', 'Equal Groups', 'Elapsed Time'],
   4: ['4.NF', '4.OA.B.4', 'Factors', 'Protractor'],
   5: ['5.NBT.B.6', '5.NF.A.1', 'Volume', 'Powers of 10'],
@@ -40,6 +50,8 @@ export function CurriculumSearchBar({
     [query, effectiveGradeFilter]
   );
 
+  const totals = getCurriculumTotals(GRADE_LIST);
+  const shortGradeRange = totals.gradeRangeLabel.replace(/^Grades\s+/, '');
   const trimmedQuery = query.trim();
   const hasQuery = trimmedQuery.length > 0;
   const exampleChips =
@@ -48,7 +60,7 @@ export function CurriculumSearchBar({
   const resolvedPlaceholder =
     placeholder ??
     (gradeFilter !== undefined
-      ? `Search Grade ${gradeFilter} standards (e.g. ${exampleChips[0]}), skills, or studios...`
+      ? `Search ${formatGradeLabel(gradeFilter)} standards (e.g. ${exampleChips[0]}), skills, or studios...`
       : 'Search CCSS standards (e.g. 5.NBT.B.6), skills, or studios...');
 
   const handleClear = () => {
@@ -77,12 +89,12 @@ export function CurriculumSearchBar({
     ? ''
     : result.matches.length === 0
       ? `No studios matched "${trimmedQuery}"${
-          effectiveGradeFilter !== undefined ? ` in Grade ${effectiveGradeFilter}` : ''
+          effectiveGradeFilter !== undefined ? ` in ${formatGradeLabel(effectiveGradeFilter)}` : ''
         }.`
       : `Showing ${result.matches.length} ${result.matches.length === 1 ? 'studio' : 'studios'}${
           effectiveGradeFilter !== undefined
-            ? ` in Grade ${effectiveGradeFilter}`
-            : ' across Grades 3–5'
+            ? ` in ${formatGradeLabel(effectiveGradeFilter)}`
+            : ` across ${totals.gradeRangeLabel}`
         }.`;
 
   return (
@@ -124,7 +136,7 @@ export function CurriculumSearchBar({
                   : 'border border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
               }`}
             >
-              {searchAllGrades ? '3–5' : `G${gradeFilter} only`}
+              {searchAllGrades ? shortGradeRange : `${formatGradeShort(gradeFilter)} only`}
             </span>
           </button>
         )}
@@ -266,7 +278,7 @@ export function CurriculumSearchBar({
                     onClick={() => {
                       playSound('click');
                       onNavigate('/exit-ticket', {
-                        grade: String(item.grade),
+                        grade: formatGradeParam(item.grade),
                         u: item.exitTicketTopic,
                       });
                     }}

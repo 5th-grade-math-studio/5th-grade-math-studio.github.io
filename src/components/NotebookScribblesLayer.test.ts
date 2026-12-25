@@ -164,6 +164,12 @@ describe('notebookScribblesData', () => {
       expect(pool.filter((s) => s.kind === 'sketch')).toHaveLength(9);
       expect(pool.filter((s) => s.kind === 'handwriting')).toHaveLength(3);
     }
+
+    for (const futureGrade of [0, 1, 2] as const) {
+      expect(getScribblePool(futureGrade)).toBe(NOTEBOOK_SCRIBBLES);
+      const picked = pickNextScribble(futureGrade, new Set(), () => 0);
+      expect(NOTEBOOK_SCRIBBLES).toContain(picked);
+    }
   });
 
   it('validates viewBox, stroke count, inks, delays, coordinate bounds, dashed subpaths, and spoiler-free content', () => {

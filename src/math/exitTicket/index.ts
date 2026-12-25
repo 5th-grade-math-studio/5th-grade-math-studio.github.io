@@ -1,0 +1,58 @@
+import type { ExitTicketQuestion, ExitTicketTopic, SingleExitTicketTopic } from './types.ts';
+import { mulberry32, shuffleInPlace } from './helpers.ts';
+import { G3_UNIT_BUILDERS } from './grade3.ts';
+import { G4_UNIT_BUILDERS } from './grade4.ts';
+import { G5_UNIT_BUILDERS } from './grade5.ts';
+
+export * from './types.ts';
+export {
+  EXIT_TICKET_TOPICS,
+  getExitTicketTopicsForGrade,
+  getDefaultTopicForGrade,
+  parseExitTicketGrade,
+  parseExitTicketTopic,
+  parseExitTicketCount,
+  parseExitTicketSeed,
+  randomSeed,
+} from './helpers.ts';
+
+const UNIT_BUILDERS: Record<SingleExitTicketTopic, (rng: () => number, idx: number) => ExitTicketQuestion> = {
+  ...G3_UNIT_BUILDERS,
+  ...G4_UNIT_BUILDERS,
+  ...G5_UNIT_BUILDERS,
+};
+
+export function generateExitTicket(
+  topic: ExitTicketTopic,
+  count: number,
+  seed: number
+): ExitTicketQuestion[] {
+  const safeCount = Number.isFinite(count) ? Math.max(1, Math.min(20, Math.floor(count))) : 5;
+  const rng = mulberry32(seed);
+  const results: ExitTicketQuestion[] = [];
+  const usedPrompts = new Set<string>();
+
+  const spiralOrder: SingleExitTicketTopic[] =
+    topic === 'g3-mixed'
+      ? ['g3-unit-1', 'g3-unit-2', 'g3-unit-3', 'g3-unit-4', 'g3-unit-5', 'g3-unit-6', 'g3-unit-7']
+      : topic === 'g4-mixed'
+        ? ['g4-unit-1', 'g4-unit-2', 'g4-unit-3', 'g4-unit-4', 'g4-unit-5', 'g4-unit-6', 'g4-unit-7']
+        : ['unit-1', 'unit-2', 'unit-3', 'unit-4', 'unit-5', 'unit-6', 'unit-7'];
+
+  const isMixed = topic === 'mixed' || topic === 'g3-mixed' || topic === 'g4-mixed';
+  if (isMixed) {
+    shuffleInPlace(spiralOrder, rng);
+  }
+
+  for (let i = 0; i < safeCount; i++) {
+    const unitKey: SingleExitTicketTopic = isMixed ? spiralOrder[i % spiralOrder.length] : topic;
+    let q = UNIT_BUILDERS[unitKey](rng, i);
+    for (let attempt = 0; attempt < 24 && usedPrompts.has(q.prompt); attempt++) {
+      q = UNIT_BUILDERS[unitKey](rng, i + attempt + 1);
+    }
+    usedPrompts.add(q.prompt);
+    results.push(q);
+  }
+
+  return results;
+}

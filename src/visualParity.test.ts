@@ -4,7 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { WorksheetPrintLayout } from './components/worksheet/WorksheetPrintLayout.tsx';
 import type { WorksheetSpec } from './components/worksheet/types.ts';
-import { GRADE_LIST } from './data/curriculum.ts';
+import { SchoolApprovalModal } from './components/SchoolApprovalModal.tsx';
+import { ClassroomProvider } from './context/ClassroomContext.tsx';
+import { GRADE_LIST, getCurriculumTotals } from './data/curriculum.ts';
+import { STUDIO_ROUTES, getStudioRoute } from './data/studioRoutes.ts';
 import { EXIT_TICKET_TOPICS, generateExitTicket, type ExitTicketTopic } from './math/exitTicket.ts';
 import { buildWholeMultiplyWorksheet } from './units/whole-multiply/worksheet.ts';
 import appSource from './App.tsx?raw';
@@ -12,7 +15,7 @@ import curriculum from './data/curriculum.ts?raw';
 import launchPage from './pages/LaunchPage.tsx?raw';
 import gradeHubPage from './pages/GradeHubPage.tsx?raw';
 import schoolApprovalModal from './components/SchoolApprovalModal.tsx?raw';
-import worksheetPrintLayout from './components/worksheet/WorksheetPrintLayout.tsx?raw';
+import renderG5VisualSource from './components/worksheet/renderG5Visual.tsx?raw';
 import exitTicketPage from './pages/ExitTicketPage.tsx?raw';
 import scaledGraphsStudio from './units/g3-scaled-graphs/ScaledGraphsStudio.tsx?raw';
 import fractionNumberLineSvg from './units/g3-fractions-number-line/components/FractionNumberLineSvg.tsx?raw';
@@ -150,15 +153,19 @@ describe('visual parity and cross-mode regression guards', () => {
       }
     }
 
-    const routedPaths = new Set(Array.from(appSource.matchAll(/path === '([^']+)'/g), (m) => m[1]));
+    expect(appSource).toContain('getStudioRoute(path)');
+    expect(appSource).toContain('GRADE_LIST.find');
+
     for (const g of GRADE_LIST) {
-      expect(routedPaths.has(g.hubPath), `Missing hub route ${g.hubPath} in src/App.tsx`).toBe(true);
       for (const u of g.units) {
         for (const s of u.studios) {
-          expect(routedPaths.has(s.path), `Missing studio route ${s.path} in src/App.tsx`).toBe(true);
+          const routeEntry = getStudioRoute(s.path);
+          expect(routeEntry, `Missing studio route ${s.path} in src/data/studioRoutes.ts`).toBeDefined();
+          expect(routeEntry?.grade).toBe(g.grade);
         }
       }
     }
+    expect(STUDIO_ROUTES.size).toBe(totalStudios);
 
     for (const [name, src] of [
       ['LaunchPage.tsx', launchPage],
@@ -167,7 +174,26 @@ describe('visual parity and cross-mode regression guards', () => {
     ] as const) {
       expect(src, `${name} should contain no comingSoon references`).not.toMatch(/coming\s*soon/i);
     }
-    expect(schoolApprovalModal).toContain(`${totalUnits} Units / ${totalStudios} Studios`);
+
+    const totals = getCurriculumTotals(GRADE_LIST);
+    expect(totals.unitCount).toBe(totalUnits);
+    expect(totals.studioCount).toBe(totalStudios);
+    expect(schoolApprovalModal).toContain('getCurriculumTotals(GRADE_LIST)');
+    expect(schoolApprovalModal).toContain('{totals.unitCount} Units / {totals.studioCount} Studios');
+
+    const modalHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(SchoolApprovalModal, {
+          open: true,
+          onClose: () => {},
+          onNavigate: () => {},
+        })
+      )
+    );
+    expect(modalHtml).toContain('For Teachers &amp; School IT');
+    expect(modalHtml).not.toMatch(/coming\s*soon/i);
   });
 
   it('enforces Grade 3 accessible amber (no bg-amber-600, bg-amber-500 text-white, or orange-*)', () => {
@@ -246,11 +272,11 @@ describe('visual parity and cross-mode regression guards', () => {
   });
 
   it('renders PrintWholeMultiply as a column-aligned HTML table with stacked T+/O+ carry guides and zero Page-1 answer leaks', () => {
-    const start = worksheetPrintLayout.indexOf('function PrintWholeMultiply');
-    const end = worksheetPrintLayout.indexOf('function PrintPowersOfTen', start);
+    const start = renderG5VisualSource.indexOf('function PrintWholeMultiply');
+    const end = renderG5VisualSource.indexOf('function PrintPowersOfTen', start);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
-    const printWholeBlock = worksheetPrintLayout.slice(start, end);
+    const printWholeBlock = renderG5VisualSource.slice(start, end);
     expect(printWholeBlock).toContain('<table');
     expect(printWholeBlock).toContain('T+');
     expect(printWholeBlock).toContain('O+');

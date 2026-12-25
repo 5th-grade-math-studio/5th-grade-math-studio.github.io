@@ -18,6 +18,7 @@ import { SpeakButton } from '../components/SpeakButton.tsx';
 import { renderHighlightedScenario } from '../components/StoryContextCard.tsx';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { useClassroom } from '../context/ClassroomContext.tsx';
+import { GRADE_LIST, getCurriculumTotals } from '../data/curriculum.ts';
 import { buildHash } from '../hooks/useHashRoute.ts';
 import {
   EXIT_TICKET_TOPICS,
@@ -276,6 +277,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   const language: StoryLanguage = parseLanguage(params.lang);
 
   const cloudEnabled = isCloudServiceEnabled();
+  const gradeRangeLabel = getCurriculumTotals(GRADE_LIST).gradeRangeLabel;
 
   const [highlightClues, setHighlightClues] = useState(false);
   const [remixedById, setRemixedById] = useState<Record<string, WorksheetStoryResultItem>>({});
@@ -694,7 +696,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
             ) : (
               <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-900">
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                Themed Grades 3–5 Word Problems &amp; Printable PDFs
+                Themed {gradeRangeLabel} Word Problems &amp; Printable PDFs
               </div>
             )}
             <h1 className="text-xl font-black text-[var(--ink)] sm:text-2xl">
@@ -703,7 +705,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
             <p className="mt-1 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
               {isStudentView
                 ? 'Read each problem carefully, listen with Read Aloud, highlight math clues, and use the Scratch Pad to show your thinking.'
-                : 'Generate exact Grades 3–5 math problem sets, customize classroom story themes and reading levels, and print or download clean worksheets with optional Teacher Answer Keys.'}
+                : `Generate exact ${gradeRangeLabel} math problem sets, customize classroom story themes and reading levels, and print or download clean worksheets with optional Teacher Answer Keys.`}
             </p>
           </div>
 
@@ -825,28 +827,25 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
               aria-label="Word problem grade"
               className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1"
             >
-              {([3, 4, 5] as const).map((g) => {
-                const activeCls =
-                  g === 3
-                    ? 'bg-amber-700 text-white shadow-xs'
-                    : g === 4
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-teal-700 text-white shadow-xs';
-                return (
-                  <button
-                    key={g}
-                    type="button"
-                    role="tab"
-                    aria-selected={grade === g}
-                    onClick={() => handleSelectGrade(g)}
-                    className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
-                      grade === g ? activeCls : 'text-[var(--ink-muted)] hover:bg-slate-100'
-                    }`}
-                  >
-                    Grade {g}
-                  </button>
-                );
-              })}
+              {GRADE_LIST.filter(
+                (item): item is typeof item & { grade: ExitTicketGrade } =>
+                  item.grade === 3 || item.grade === 4 || item.grade === 5
+              ).map((item) => (
+                <button
+                  key={item.grade}
+                  type="button"
+                  role="tab"
+                  aria-selected={grade === item.grade}
+                  onClick={() => handleSelectGrade(item.grade)}
+                  className={`min-h-[44px] rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                    grade === item.grade
+                      ? `${item.badgeCls} shadow-xs`
+                      : 'text-[var(--ink-muted)] hover:bg-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
 

@@ -21,7 +21,180 @@ import {
 } from 'lucide-react';
 import type { StudioMode } from '../components/ModeSwitcher.tsx';
 
-export type GradeId = 3 | 4 | 5;
+export type GradeId = 0 | 1 | 2 | 3 | 4 | 5; // 0 = Kindergarten internally
+
+export const TARGET_UNITS_PER_GRADE = 7;
+
+export interface GradeAccentDef {
+  grade: GradeId;
+  label: string;          // 'Kindergarten' | 'Grade 1' .. 'Grade 5'
+  shortLabel: string;     // 'K' | 'G1' .. 'G5'
+  badgeNumeral: string;   // 'K' | '1' .. '5'
+  ccssPrefix: string;     // 'K' | '1' .. '5'
+  hubPath: string;        // '/grade-k' | '/grade-1' .. '/grade-5'
+  routePrefix: string;    // '/gk' | '/g1' | '/g2' | '/g3' | '/g4' | ''
+  badgeCls: string;
+  accentBorder: string;
+  accentBg: string;
+  accentText: string;
+  buttonCls: string;
+  ringCls: string;
+  pillActiveCls: string;
+}
+
+export const GRADE_ACCENTS: Record<GradeId, GradeAccentDef> = {
+  0: {
+    grade: 0,
+    label: 'Kindergarten',
+    shortLabel: 'K',
+    badgeNumeral: 'K',
+    ccssPrefix: 'K',
+    hubPath: '/grade-k',
+    routePrefix: '/gk',
+    badgeCls: 'bg-rose-700 text-white',
+    accentBorder: 'border-rose-300',
+    accentBg: 'bg-rose-50',
+    accentText: 'text-rose-800',
+    buttonCls: 'bg-rose-700 text-white hover:bg-rose-800',
+    ringCls: 'hover:border-rose-500/60 focus-visible:ring-rose-500',
+    pillActiveCls: 'border-rose-700 bg-rose-700 text-white shadow-xs',
+  },
+  1: {
+    grade: 1,
+    label: 'Grade 1',
+    shortLabel: 'G1',
+    badgeNumeral: '1',
+    ccssPrefix: '1',
+    hubPath: '/grade-1',
+    routePrefix: '/g1',
+    badgeCls: 'bg-sky-700 text-white',
+    accentBorder: 'border-sky-300',
+    accentBg: 'bg-sky-50',
+    accentText: 'text-sky-800',
+    buttonCls: 'bg-sky-700 text-white hover:bg-sky-800',
+    ringCls: 'hover:border-sky-500/60 focus-visible:ring-sky-500',
+    pillActiveCls: 'border-sky-700 bg-sky-700 text-white shadow-xs',
+  },
+  2: {
+    grade: 2,
+    label: 'Grade 2',
+    shortLabel: 'G2',
+    badgeNumeral: '2',
+    ccssPrefix: '2',
+    hubPath: '/grade-2',
+    routePrefix: '/g2',
+    badgeCls: 'bg-emerald-700 text-white',
+    accentBorder: 'border-emerald-300',
+    accentBg: 'bg-emerald-50',
+    accentText: 'text-emerald-800',
+    buttonCls: 'bg-emerald-700 text-white hover:bg-emerald-800',
+    ringCls: 'hover:border-emerald-500/60 focus-visible:ring-emerald-500',
+    pillActiveCls: 'border-emerald-700 bg-emerald-700 text-white shadow-xs',
+  },
+  3: {
+    grade: 3,
+    label: 'Grade 3',
+    shortLabel: 'G3',
+    badgeNumeral: '3',
+    ccssPrefix: '3',
+    hubPath: '/grade-3',
+    routePrefix: '/g3',
+    badgeCls: 'bg-amber-700 text-white',
+    accentBorder: 'border-amber-300',
+    accentBg: 'bg-amber-50',
+    accentText: 'text-amber-800',
+    buttonCls: 'bg-amber-700 text-white hover:bg-amber-800',
+    ringCls: 'hover:border-amber-500/60 focus-visible:ring-amber-500',
+    pillActiveCls: 'border-amber-700 bg-amber-700 text-white shadow-xs',
+  },
+  4: {
+    grade: 4,
+    label: 'Grade 4',
+    shortLabel: 'G4',
+    badgeNumeral: '4',
+    ccssPrefix: '4',
+    hubPath: '/grade-4',
+    routePrefix: '/g4',
+    badgeCls: 'bg-indigo-600 text-white',
+    accentBorder: 'border-indigo-300',
+    accentBg: 'bg-indigo-50',
+    accentText: 'text-indigo-800',
+    buttonCls: 'bg-indigo-600 text-white hover:bg-indigo-700',
+    ringCls: 'hover:border-indigo-500/60 focus-visible:ring-indigo-500',
+    pillActiveCls: 'border-indigo-600 bg-indigo-600 text-white shadow-xs',
+  },
+  5: {
+    grade: 5,
+    label: 'Grade 5',
+    shortLabel: 'G5',
+    badgeNumeral: '5',
+    ccssPrefix: '5',
+    hubPath: '/grade-5',
+    routePrefix: '',
+    badgeCls: 'bg-teal-700 text-white',
+    accentBorder: 'border-teal-300',
+    accentBg: 'bg-teal-50',
+    accentText: 'text-teal-800',
+    buttonCls: 'bg-teal-700 text-white hover:bg-teal-800',
+    ringCls: 'hover:border-teal-600/60 focus-visible:ring-teal-600',
+    pillActiveCls: 'border-teal-700 bg-teal-700 text-white shadow-xs',
+  },
+};
+
+export function parseGradeId(raw: string | number | undefined | null): GradeId | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) && raw >= 0 && raw <= 5 ? (raw as GradeId) : null;
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (!normalized) return null;
+  if (
+    normalized === '0' ||
+    normalized === 'k' ||
+    normalized === 'kindergarten' ||
+    normalized === 'kinder' ||
+    normalized === 'gk' ||
+    normalized === 'grade-k'
+  ) {
+    return 0;
+  }
+  if (/^[1-5]$/.test(normalized)) {
+    return Number(normalized) as GradeId;
+  }
+  const prefixed = /^(?:g|grade-)([1-5])$/.exec(normalized);
+  if (prefixed) {
+    return Number(prefixed[1]) as GradeId;
+  }
+  return null;
+}
+
+export function formatGradeShort(grade: GradeId): 'K' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' {
+  return GRADE_ACCENTS[grade].shortLabel as 'K' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5';
+}
+
+export function formatGradeLabel(grade: GradeId): string {
+  return GRADE_ACCENTS[grade].label;
+}
+
+export function formatGradeParam(grade: GradeId): string {
+  return grade === 0 ? 'k' : String(grade);
+}
+
+export function getGradeCcssPrefix(grade: GradeId): 'K' | '1' | '2' | '3' | '4' | '5' {
+  return GRADE_ACCENTS[grade].ccssPrefix as 'K' | '1' | '2' | '3' | '4' | '5';
+}
+
+export function getGradeHubPath(grade: GradeId): string {
+  return GRADE_ACCENTS[grade].hubPath;
+}
+
+export function getGradeRoutePrefix(grade: GradeId): string {
+  return GRADE_ACCENTS[grade].routePrefix;
+}
+
+export function getGradeAccent(grade: GradeId): GradeAccentDef {
+  return GRADE_ACCENTS[grade];
+}
 
 export interface StudioCardDef {
   title: string;
@@ -51,6 +224,7 @@ export interface GradeCurriculum {
   label: string;
   shortLabel: string;
   hubPath: string;
+  routePrefix: string;
   badgeCls: string;
   accentBorder: string;
   accentBg: string;
@@ -63,19 +237,27 @@ export interface GradeCurriculum {
   units: CurriculumUnitDef[];
 }
 
+export interface CurriculumTotals {
+  gradeCount: number;
+  unitCount: number;
+  studioCount: number;
+  gradeRangeLabel: string;
+}
+
 export const GRADE_LIST: GradeCurriculum[] = [
   {
     grade: 3,
-    label: 'Grade 3',
-    shortLabel: 'G3',
-    hubPath: '/grade-3',
-    badgeCls: 'bg-amber-700 text-white',
-    accentBorder: 'border-amber-300',
-    accentBg: 'bg-amber-50',
-    accentText: 'text-amber-800',
-    buttonCls: 'bg-amber-700 text-white hover:bg-amber-800',
-    ringCls: 'hover:border-amber-500/60 focus-visible:ring-amber-500',
-    pillActiveCls: 'border-amber-700 bg-amber-700 text-white shadow-xs',
+    label: GRADE_ACCENTS[3].label,
+    shortLabel: GRADE_ACCENTS[3].shortLabel,
+    hubPath: GRADE_ACCENTS[3].hubPath,
+    routePrefix: GRADE_ACCENTS[3].routePrefix,
+    badgeCls: GRADE_ACCENTS[3].badgeCls,
+    accentBorder: GRADE_ACCENTS[3].accentBorder,
+    accentBg: GRADE_ACCENTS[3].accentBg,
+    accentText: GRADE_ACCENTS[3].accentText,
+    buttonCls: GRADE_ACCENTS[3].buttonCls,
+    ringCls: GRADE_ACCENTS[3].ringCls,
+    pillActiveCls: GRADE_ACCENTS[3].pillActiveCls,
     tagline: 'Multiplication, area, arithmetic, division, fractions, measurement, and shapes.',
     heroSummary:
       'Choose any curriculum unit below for Sandbox modeling, Demo walkthroughs, Guided practice, or Sprint fluency. All 7 units and 8 studios are live.',
@@ -250,16 +432,17 @@ export const GRADE_LIST: GradeCurriculum[] = [
   },
   {
     grade: 4,
-    label: 'Grade 4',
-    shortLabel: 'G4',
-    hubPath: '/grade-4',
-    badgeCls: 'bg-indigo-600 text-white',
-    accentBorder: 'border-indigo-300',
-    accentBg: 'bg-indigo-50',
-    accentText: 'text-indigo-800',
-    buttonCls: 'bg-indigo-600 text-white hover:bg-indigo-700',
-    ringCls: 'hover:border-indigo-500/60 focus-visible:ring-indigo-500',
-    pillActiveCls: 'border-indigo-600 bg-indigo-600 text-white shadow-xs',
+    label: GRADE_ACCENTS[4].label,
+    shortLabel: GRADE_ACCENTS[4].shortLabel,
+    hubPath: GRADE_ACCENTS[4].hubPath,
+    routePrefix: GRADE_ACCENTS[4].routePrefix,
+    badgeCls: GRADE_ACCENTS[4].badgeCls,
+    accentBorder: GRADE_ACCENTS[4].accentBorder,
+    accentBg: GRADE_ACCENTS[4].accentBg,
+    accentText: GRADE_ACCENTS[4].accentText,
+    buttonCls: GRADE_ACCENTS[4].buttonCls,
+    ringCls: GRADE_ACCENTS[4].ringCls,
+    pillActiveCls: GRADE_ACCENTS[4].pillActiveCls,
     tagline: 'Factors, fractions, multi-digit ops, measurement, and angles.',
     heroSummary:
       'Choose any curriculum unit below for Sandbox modeling, Demo walkthroughs, Guided practice, or Sprint fluency. All 7 units and 7 studios are live.',
@@ -422,16 +605,17 @@ export const GRADE_LIST: GradeCurriculum[] = [
   },
   {
     grade: 5,
-    label: 'Grade 5',
-    shortLabel: 'G5',
-    hubPath: '/grade-5',
-    badgeCls: 'bg-teal-700 text-white',
-    accentBorder: 'border-teal-300',
-    accentBg: 'bg-teal-50',
-    accentText: 'text-teal-800',
-    buttonCls: 'bg-teal-700 text-white hover:bg-teal-800',
-    ringCls: 'hover:border-teal-600/60 focus-visible:ring-teal-600',
-    pillActiveCls: 'border-teal-700 bg-teal-700 text-white shadow-xs',
+    label: GRADE_ACCENTS[5].label,
+    shortLabel: GRADE_ACCENTS[5].shortLabel,
+    hubPath: GRADE_ACCENTS[5].hubPath,
+    routePrefix: GRADE_ACCENTS[5].routePrefix,
+    badgeCls: GRADE_ACCENTS[5].badgeCls,
+    accentBorder: GRADE_ACCENTS[5].accentBorder,
+    accentBg: GRADE_ACCENTS[5].accentBg,
+    accentText: GRADE_ACCENTS[5].accentText,
+    buttonCls: GRADE_ACCENTS[5].buttonCls,
+    ringCls: GRADE_ACCENTS[5].ringCls,
+    pillActiveCls: GRADE_ACCENTS[5].pillActiveCls,
     tagline: 'Volume, fractions, multi-digit ops, decimals, and graphs.',
     heroSummary:
       'Choose any curriculum unit below for Sandbox modeling, Demo walkthroughs, Guided practice, or Sprint fluency. All 7 units and 12 studios are live.',
@@ -655,11 +839,41 @@ export const GRADE_LIST: GradeCurriculum[] = [
   },
 ];
 
-export const CURRICULUM_BY_GRADE: Record<GradeId, GradeCurriculum> = {
+export const CURRICULUM_BY_GRADE: Record<3 | 4 | 5, GradeCurriculum> &
+  Partial<Record<0 | 1 | 2, GradeCurriculum>> = {
   3: GRADE_LIST[0],
   4: GRADE_LIST[1],
   5: GRADE_LIST[2],
 };
+
+export function getGradeCurriculum(grade: GradeId): GradeCurriculum | undefined {
+  return CURRICULUM_BY_GRADE[grade];
+}
+
+export function getCurriculumTotals(grades: readonly GradeCurriculum[] = GRADE_LIST): CurriculumTotals {
+  const gradeCount = grades.length;
+  const unitCount = grades.reduce((sum, g) => sum + g.units.length, 0);
+  const studioCount = grades.reduce(
+    (sum, g) => sum + g.units.reduce((unitSum, u) => unitSum + u.studios.length, 0),
+    0
+  );
+  const sortedGrades = [...new Set(grades.map((g) => g.grade))].sort((a, b) => a - b);
+  let gradeRangeLabel = 'Grades K–5';
+  if (sortedGrades.length === 1) {
+    gradeRangeLabel = formatGradeLabel(sortedGrades[0]);
+  } else if (sortedGrades.length > 1) {
+    const first = sortedGrades[0];
+    const last = sortedGrades[sortedGrades.length - 1];
+    gradeRangeLabel = `Grades ${getGradeCcssPrefix(first)}–${getGradeCcssPrefix(last)}`;
+  }
+
+  return {
+    gradeCount,
+    unitCount,
+    studioCount,
+    gradeRangeLabel,
+  };
+}
 
 export const REVIEW_PACKET_PATH = '/review-packet';
 
@@ -672,31 +886,14 @@ export interface RouteMeta {
 }
 
 export function getRouteMeta(path: string): RouteMeta {
-  if (path === '/grade-3') {
+  const matchedGrade = GRADE_LIST.find((g) => g.hubPath === path);
+  if (matchedGrade) {
     return {
-      title: 'Grade 3 Math',
-      subtitle: 'Elementary Math · All 7 Units Active',
+      title: `${matchedGrade.label} Math`,
+      subtitle: `Elementary Math · All ${matchedGrade.units.length} Units Active`,
       showBack: true,
       backPath: '/',
-      grade: 3,
-    };
-  }
-  if (path === '/grade-4') {
-    return {
-      title: 'Grade 4 Math',
-      subtitle: 'Elementary Math · All 7 Units Active',
-      showBack: true,
-      backPath: '/',
-      grade: 4,
-    };
-  }
-  if (path === '/grade-5') {
-    return {
-      title: 'Grade 5 Math',
-      subtitle: 'Elementary Math · All 7 Units Active',
-      showBack: true,
-      backPath: '/',
-      grade: 5,
+      grade: matchedGrade.grade,
     };
   }
   if (path === '/warm-up') {
@@ -726,7 +923,7 @@ export function getRouteMeta(path: string): RouteMeta {
   if (path === '/word-problems') {
     return {
       title: 'Word Problem & PDF Studio',
-      subtitle: 'Themed Grades 3–5 Word Problems & Printable PDFs',
+      subtitle: `Themed ${getCurriculumTotals().gradeRangeLabel} Word Problems & Printable PDFs`,
       showBack: true,
       backPath: '/',
     };
@@ -738,7 +935,7 @@ export function getRouteMeta(path: string): RouteMeta {
       if (studio) {
         return {
           title: studio.title,
-          subtitle: `Grade ${g.grade} · Unit ${u.unitNumber} · ${u.emoji} ${u.title}`,
+          subtitle: `${g.label} · Unit ${u.unitNumber} · ${u.emoji} ${u.title}`,
           showBack: true,
           backPath: g.hubPath,
           grade: g.grade,
@@ -749,7 +946,7 @@ export function getRouteMeta(path: string): RouteMeta {
 
   return {
     title: 'Elementary Math',
-    subtitle: 'Interactive Visual Math Lab · Grades 3–5',
+    subtitle: `Interactive Visual Math Lab · ${getCurriculumTotals().gradeRangeLabel}`,
     showBack: false,
     backPath: '/',
   };

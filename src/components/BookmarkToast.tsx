@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, Check, Link2, X } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
-import { CURRICULUM_BY_GRADE, type GradeId } from '../data/curriculum.ts';
+import { getGradeAccent, getGradeCurriculum, type GradeId } from '../data/curriculum.ts';
 
 interface BookmarkToastProps {
   grade: GradeId;
@@ -12,7 +12,9 @@ interface BookmarkToastProps {
 export function BookmarkToast({ grade, shareUrl, onDismiss }: BookmarkToastProps) {
   const { keypadOpen, playSound } = useClassroom();
   const [copied, setCopied] = useState(false);
-  const curriculum = CURRICULUM_BY_GRADE[grade];
+  const accent = getGradeAccent(grade);
+  const curriculum = getGradeCurriculum(grade);
+  const gradeLabel = curriculum?.label ?? accent.label;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -62,13 +64,13 @@ export function BookmarkToast({ grade, shareUrl, onDismiss }: BookmarkToastProps
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:flex-nowrap">
         <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
           <span
-            className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border sm:mt-0 ${curriculum.accentBorder} ${curriculum.accentBg} ${curriculum.accentText}`}
+            className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border sm:mt-0 ${accent.accentBorder} ${accent.accentBg} ${accent.accentText}`}
             aria-hidden="true"
           >
             <Bookmark className="h-4 w-4" />
           </span>
           <p className="min-w-0 text-xs font-semibold leading-snug text-[var(--ink-muted)] sm:text-[13px]">
-            <strong className="font-black text-[var(--ink)]">Bookmark {curriculum.label} Math:</strong>{' '}
+            <strong className="font-black text-[var(--ink)]">Bookmark {gradeLabel} Math:</strong>{' '}
             Press{' '}
             <kbd className="rounded border border-[var(--border-warm)] bg-[var(--surface-strip)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
               Ctrl+D

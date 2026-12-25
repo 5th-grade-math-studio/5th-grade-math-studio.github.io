@@ -21,11 +21,21 @@ export const StoryThemeSchema = z.enum(STORY_THEMES);
 export const ReadingLevelSchema = z.enum(READING_LEVELS);
 export const StoryLanguageSchema = z.enum(STORY_LANGUAGES);
 
+export const GradeSchema = z.union([
+  z.literal(0),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
+
 const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
-const STANDARD_REGEX = /^[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
+const STANDARD_REGEX =
+  /^(?:K|[1-5])\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*(?:K|[1-5])\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
 
 export const StoryRemixRequestSchema = z.object({
-  grade: z.union([z.literal(3), z.literal(4), z.literal(5)]),
+  grade: GradeSchema,
   category: z.string().trim().min(1).max(60),
   standard: z.string().trim().regex(STANDARD_REGEX).optional(),
   operationSummary: z.string().trim().min(1).max(160),
@@ -51,7 +61,7 @@ export const WorksheetStoryItemSchema = z.object({
 });
 
 export const WorksheetStoriesRequestSchema = z.object({
-  grade: z.union([z.literal(3), z.literal(4), z.literal(5)]),
+  grade: GradeSchema,
   topicLabel: z.string().trim().min(1).max(80),
   theme: StoryThemeSchema,
   readingLevel: ReadingLevelSchema,
@@ -256,6 +266,56 @@ export const PdfWorkspaceSchema = z.discriminatedUnion('kind', [
       .min(1)
       .max(8),
   }),
+  z.object({
+    kind: z.literal('ten-frame'),
+    frameSize: z.union([z.literal(5), z.literal(10), z.literal(20)]),
+    filledA: z.number().int().min(0).max(20),
+    filledB: z.number().int().min(0).max(20).optional(),
+    hideCount: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('number-bond'),
+    whole: z.number().finite().min(0).max(1000).nullable().optional(),
+    partA: z.number().finite().min(0).max(1000).nullable().optional(),
+    partB: z.number().finite().min(0).max(1000).nullable().optional(),
+    unknown: z.enum(['whole', 'partA', 'partB']).optional(),
+  }),
+  z.object({
+    kind: z.literal('base-ten-chart'),
+    hundreds: z.number().int().min(0).max(9).optional(),
+    tens: z.number().int().min(0).max(20).optional(),
+    ones: z.number().int().min(0).max(20).optional(),
+    showValueBoxes: z.boolean().optional(),
+    hideTotal: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('open-number-line'),
+    min: z.number().finite().min(-100).max(1000),
+    max: z.number().finite().min(-100).max(1000),
+    start: z.number().finite().min(-100).max(1000).optional(),
+    jumps: z.array(z.number().finite().min(-1000).max(1000)).max(12).optional(),
+    hideEnd: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('coin-tray'),
+    coins: z.array(z.enum(['penny', 'nickel', 'dime', 'quarter'])).min(1).max(20),
+    hideTotal: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('clock-face'),
+    hour: z.number().int().min(1).max(12),
+    minute: z.number().int().min(0).max(59),
+    precision: z.enum(['hour', 'half-hour', '5-min']).optional(),
+    hideDigital: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('ruler-measure'),
+    unit: z.enum(['cm', 'in']),
+    maxUnits: z.number().int().min(1).max(30),
+    objectUnits: z.number().int().min(0).max(30).optional(),
+    objectLabel: z.string().trim().max(32).optional(),
+    hideMeasurement: z.boolean().optional(),
+  }),
 ]);
 
 export type PdfWorkspaceSpec = z.infer<typeof PdfWorkspaceSchema>;
@@ -278,7 +338,7 @@ export const PdfWorksheetRequestSchema = z.object({
   subtitle: z.string().trim().min(1).max(160),
   answerKeySubtitle: z.string().trim().min(1).max(160).optional(),
   directions: z.string().trim().min(1).max(400),
-  grade: z.union([z.literal(3), z.literal(4), z.literal(5)]),
+  grade: GradeSchema,
   themeLabel: z.string().trim().max(40).optional(),
   readingLevelLabel: z.string().trim().max(40).optional(),
   language: StoryLanguageSchema.default('en'),

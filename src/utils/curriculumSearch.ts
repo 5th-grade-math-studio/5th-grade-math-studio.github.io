@@ -1,5 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
-import { GRADE_LIST, type GradeId, type StudioCardDef } from '../data/curriculum.ts';
+import {
+  GRADE_LIST,
+  parseGradeId,
+  type GradeId,
+  type StudioCardDef,
+} from '../data/curriculum.ts';
 
 type StudioMode = StudioCardDef['primaryMode'];
 
@@ -47,7 +52,7 @@ export interface CurriculumSearchResult {
   tokens: string[];
   matches: CurriculumSearchMatch[];
   totalMatchesAllGrades: number;
-  countsByGrade: Record<GradeId, number>;
+  countsByGrade: Partial<Record<GradeId, number>>;
   otherGradeMatches: number;
 }
 
@@ -81,6 +86,9 @@ type QueryClause =
   | { kind: 'token'; token: string; compactToken: string };
 
 const GRADE_ORDINALS: Record<GradeId, string> = {
+  0: 'kindergarten kinder k gk',
+  1: '1st',
+  2: '2nd',
   3: '3rd',
   4: '4th',
   5: '5th',
@@ -175,10 +183,25 @@ function parseQueryClauses(tokens: string[]): QueryClause[] {
     const current = tokens[i];
     const next = i + 1 < tokens.length ? tokens[i + 1] : undefined;
 
-    if (current === 'grade' && (next === '3' || next === '4' || next === '5')) {
-      clauses.push({ kind: 'grade', grade: Number(next) as GradeId });
-      i += 1;
+    if (current === 'k' || current === 'kindergarten' || current === 'kinder' || current === 'gk') {
+      clauses.push({ kind: 'grade', grade: 0 });
       continue;
+    }
+
+    if (current === 'grade' && next !== undefined) {
+      const parsedGrade =
+        next === 'k' ||
+        next === 'kindergarten' ||
+        next === 'kinder' ||
+        next === '0' ||
+        /^[1-5]$/.test(next)
+          ? parseGradeId(next)
+          : null;
+      if (parsedGrade !== null) {
+        clauses.push({ kind: 'grade', grade: parsedGrade });
+        i += 1;
+        continue;
+      }
     }
 
     if (current === 'unit' && next !== undefined && /^[1-7]$/.test(next)) {
@@ -205,8 +228,8 @@ const INDEX_ENTRIES: readonly IndexedCurriculumEntry[] = (() => {
     const gradeBag = buildFieldBag(gradeSearchRaw);
 
     for (const unit of grade.units) {
-      const exitTicketTopic =
-        grade.grade === 5 ? `unit-${unit.unitNumber}` : `g${grade.grade}-unit-${unit.unitNumber}`;
+      const prefix = grade.routePrefix ? grade.routePrefix.slice(1) : '';
+      const exitTicketTopic = prefix ? `${prefix}-unit-${unit.unitNumber}` : `unit-${unit.unitNumber}`;
       const unitSearchRaw = `Unit ${unit.unitNumber} U${unit.unitNumber} ${unit.title} ${unit.summary}`;
       const unitBag = buildFieldBag(unitSearchRaw);
 
@@ -289,7 +312,10 @@ export function searchCurriculum(
   options?: CurriculumSearchOptions
 ): CurriculumSearchResult {
   const tokens = tokenizeSearchQuery(query);
-  const countsByGrade: Record<GradeId, number> = { 3: 0, 4: 0, 5: 0 };
+  const countsByGrade: Partial<Record<GradeId, number>> = {};
+  for (const g of GRADE_LIST) {
+    countsByGrade[g.grade] = 0;
+  }
 
   if (tokens.length === 0) {
     return {
@@ -335,7 +361,7 @@ export function searchCurriculum(
 
     if (!allMatched) continue;
 
-    countsByGrade[entry.item.grade] += 1;
+    countsByGrade[entry.item.grade] = (countsByGrade[entry.item.grade] ?? 0) + 1;
 
     const fullExactCcss =
       compactQuery.length > 0 &&

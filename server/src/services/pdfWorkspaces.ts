@@ -21,6 +21,8 @@ const WS_COLORS = {
   emeraldStroke: '#10B981',
   emeraldText: '#065F46',
   roseText: '#9F1239',
+  roseBg: '#FFE4E6',
+  roseStroke: '#E11D48',
 };
 
 export function sanitizeWorkspaceText(text: string): string {
@@ -57,8 +59,11 @@ export function getWorkspaceHeight(workspace: PdfWorkspaceSpec): number {
       return 134;
     case 'volume-prism':
       return 116;
+    case 'ten-frame':
+      return workspace.frameSize === 20 ? 110 : 88;
     case 'protractor':
     case 'clock':
+    case 'clock-face':
     case 'beaker':
     case 'scale':
     case 'hundredths-grid':
@@ -68,17 +73,24 @@ export function getWorkspaceHeight(workspace: PdfWorkspaceSpec): number {
     case 'scaled-graph':
     case 'conversion-table':
       return 110;
+    case 'base-ten-chart':
+      return 106;
     case 'angle-diagram':
     case 'decimals-add-sub':
     case 'line-plot':
+    case 'number-bond':
       return 104;
     case 'box-division':
     case 'decimals-divide':
     case 'fraction-bars':
       return 98;
+    case 'open-number-line':
+    case 'coin-tray':
+      return 94;
     case 'tape-diagram':
     case 'number-line':
     case 'ruler':
+    case 'ruler-measure':
     case 'place-value-table':
     case 'multiples-strip':
       return 90;
@@ -1961,6 +1973,599 @@ function drawScaledGraph(
   }
 }
 
+function drawTenFrame(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'ten-frame' }>
+): void {
+  const maxSlots = spec.frameSize;
+  const safeA = Math.max(0, Math.min(maxSlots, Math.round(spec.filledA)));
+  const safeB = Math.max(0, Math.min(maxSlots - safeA, Math.round(spec.filledB ?? 0)));
+  const hideCount = spec.hideCount ?? true;
+  const total = safeA + safeB;
+
+  const frameCount = spec.frameSize === 20 ? 2 : 1;
+  const rowsPerFrame = spec.frameSize === 5 ? 1 : 2;
+  const cols = 5;
+  const frameGap = 6;
+  const availH = h - (frameCount - 1) * frameGap;
+  const totalRows = frameCount * rowsPerFrame;
+  const cellSize = Math.min(24, Math.floor(availH / totalRows), Math.floor((w - 140) / cols));
+  const frameW = cols * cellSize;
+  const frameH = rowsPerFrame * cellSize;
+
+  for (let f = 0; f < frameCount; f++) {
+    const fy = y + f * (frameH + frameGap);
+    doc.rect(x + 4, fy, frameW, frameH).lineWidth(1.4).strokeColor(WS_COLORS.ink).stroke();
+    for (let r = 0; r < rowsPerFrame; r++) {
+      for (let c = 0; c < cols; c++) {
+        const slotIdx = f * 10 + r * cols + c;
+        const cx = x + 4 + c * cellSize;
+        const cy = fy + r * cellSize;
+        doc.rect(cx, cy, cellSize, cellSize).lineWidth(0.7).strokeColor(WS_COLORS.border).stroke();
+        const midX = cx + cellSize / 2;
+        const midY = cy + cellSize / 2;
+        const rad = Math.max(4, cellSize * 0.34);
+
+        if (slotIdx < safeA) {
+          doc.circle(midX, midY, rad).fillAndStroke(WS_COLORS.amberStroke, WS_COLORS.amberText);
+        } else if (slotIdx < safeA + safeB) {
+          doc.circle(midX, midY, rad).fillAndStroke(WS_COLORS.roseStroke, WS_COLORS.roseText);
+          doc
+            .moveTo(midX - rad * 0.45, midY)
+            .lineTo(midX + rad * 0.45, midY)
+            .moveTo(midX, midY - rad * 0.45)
+            .lineTo(midX, midY + rad * 0.45)
+            .lineWidth(1.1)
+            .strokeColor(WS_COLORS.white)
+            .stroke();
+        } else {
+          doc.save();
+          doc
+            .dash(2, { space: 2 })
+            .circle(midX, midY, rad * 0.8)
+            .lineWidth(0.7)
+            .strokeColor(WS_COLORS.border)
+            .stroke();
+          doc.undash();
+          doc.restore();
+        }
+      }
+    }
+  }
+
+  const badgeX = x + frameW + 20;
+  const badgeW = 76;
+  if (hideCount) {
+    doc.save();
+    doc
+      .dash(3, { space: 2 })
+      .roundedRect(badgeX, y + 6, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.emeraldText)
+      .text('Total: ?', badgeX, y + 11.5, { width: badgeW, align: 'center', lineBreak: false });
+  } else {
+    doc
+      .roundedRect(badgeX, y + 6, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.emeraldText)
+      .text(`Total: ${total}`, badgeX, y + 11.5, {
+        width: badgeW,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+}
+
+function drawNumberBond(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'number-bond' }>
+): void {
+  const isMissing = (slot: 'whole' | 'partA' | 'partB', val: number | null | undefined) =>
+    spec.unknown === slot || val === null || val === undefined;
+
+  const wholeMissing = isMissing('whole', spec.whole);
+  const partAMissing = isMissing('partA', spec.partA);
+  const partBMissing = isMissing('partB', spec.partB);
+
+  const wholeText = wholeMissing ? '?' : String(spec.whole);
+  const partAText = partAMissing ? '?' : String(spec.partA);
+  const partBText = partBMissing ? '?' : String(spec.partB);
+
+  const cx = x + w / 2;
+  const rWhole = Math.min(18, h * 0.2);
+  const rPart = Math.min(16, h * 0.18);
+  const wholeY = y + rWhole + 4;
+  const partsY = y + h - rPart - 4;
+  const dx = Math.min(54, w * 0.28);
+
+  doc
+    .moveTo(cx, wholeY)
+    .lineTo(cx - dx, partsY)
+    .moveTo(cx, wholeY)
+    .lineTo(cx + dx, partsY)
+    .lineWidth(1.5)
+    .strokeColor(WS_COLORS.muted)
+    .stroke();
+
+  const drawNode = (
+    nx: number,
+    ny: number,
+    r: number,
+    label: string,
+    missing: boolean,
+    fill: string,
+    stroke: string,
+    textColor: string
+  ) => {
+    doc.save();
+    if (missing) {
+      doc.dash(3, { space: 2 });
+    }
+    doc.circle(nx, ny, r).fillAndStroke(fill, stroke);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(10)
+      .fillColor(textColor)
+      .text(sanitizeWorkspaceText(label), nx - r, ny - 4.5, {
+        width: r * 2,
+        align: 'center',
+        lineBreak: false,
+      });
+  };
+
+  drawNode(cx, wholeY, rWhole, wholeText, wholeMissing, WS_COLORS.slateBg, WS_COLORS.darkBorder, WS_COLORS.ink);
+  drawNode(cx - dx, partsY, rPart, partAText, partAMissing, WS_COLORS.amberBg, WS_COLORS.amberStroke, WS_COLORS.amberText);
+  drawNode(cx + dx, partsY, rPart, partBText, partBMissing, WS_COLORS.indigoBg, WS_COLORS.indigoStroke, WS_COLORS.indigoText);
+}
+
+function drawBaseTenChart(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'base-ten-chart' }>
+): void {
+  const safeH = Math.max(0, Math.min(9, Math.round(spec.hundreds ?? 0)));
+  const safeT = Math.max(0, Math.min(20, Math.round(spec.tens ?? 0)));
+  const safeO = Math.max(0, Math.min(20, Math.round(spec.ones ?? 0)));
+  const hideTotal = spec.hideTotal ?? true;
+  const total = safeH * 100 + safeT * 10 + safeO;
+
+  const hasHundreds = safeH > 0;
+  const colCount = hasHundreds ? 3 : 2;
+  const chartW = Math.min(w - 92, colCount * 116);
+  const gap = 8;
+  const colW = (chartW - (colCount - 1) * gap) / colCount;
+  const boxH = spec.showValueBoxes ? h - 18 : h - 4;
+
+  let colIdx = 0;
+  if (hasHundreds) {
+    const cx = x + colIdx * (colW + gap);
+    doc.roundedRect(cx, y, colW, boxH, 3).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text('Hundreds', cx, y + 3, { width: colW, align: 'center', lineBreak: false });
+    for (let i = 0; i < safeH; i++) {
+      const bc = i % 3;
+      const br = Math.floor(i / 3);
+      doc
+        .rect(cx + 8 + bc * 24, y + 14 + br * 14, 18, 11)
+        .fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+    }
+    if (spec.showValueBoxes) {
+      doc.save();
+      doc.dash(2, { space: 2 }).rect(cx + colW / 2 - 14, y + boxH + 3, 28, 13).strokeColor(WS_COLORS.darkBorder).stroke();
+      doc.undash();
+      doc.restore();
+    }
+    colIdx++;
+  }
+
+  // Tens column
+  {
+    const cx = x + colIdx * (colW + gap);
+    doc.roundedRect(cx, y, colW, boxH, 3).fillAndStroke(WS_COLORS.white, WS_COLORS.amberStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.amberText)
+      .text('Tens', cx, y + 3, { width: colW, align: 'center', lineBreak: false });
+    for (let i = 0; i < safeT; i++) {
+      const bc = i % 10;
+      const br = Math.floor(i / 10);
+      doc
+        .rect(cx + 6 + bc * 9, y + 14 + br * 22, 6, 18)
+        .fillAndStroke(WS_COLORS.amberStroke, WS_COLORS.amberText);
+    }
+    if (spec.showValueBoxes) {
+      doc.save();
+      doc.dash(2, { space: 2 }).rect(cx + colW / 2 - 14, y + boxH + 3, 28, 13).strokeColor(WS_COLORS.amberStroke).stroke();
+      doc.undash();
+      doc.restore();
+    }
+    colIdx++;
+  }
+
+  // Ones column
+  {
+    const cx = x + colIdx * (colW + gap);
+    doc.roundedRect(cx, y, colW, boxH, 3).fillAndStroke(WS_COLORS.white, WS_COLORS.emeraldStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.emeraldText)
+      .text('Ones', cx, y + 3, { width: colW, align: 'center', lineBreak: false });
+    for (let i = 0; i < safeO; i++) {
+      const bc = i % 5;
+      const br = Math.floor(i / 5);
+      doc
+        .rect(cx + 8 + bc * 15, y + 14 + br * 11, 9, 8)
+        .fillAndStroke(WS_COLORS.emeraldStroke, WS_COLORS.emeraldText);
+    }
+    if (spec.showValueBoxes) {
+      doc.save();
+      doc.dash(2, { space: 2 }).rect(cx + colW / 2 - 14, y + boxH + 3, 28, 13).strokeColor(WS_COLORS.emeraldStroke).stroke();
+      doc.undash();
+      doc.restore();
+    }
+  }
+
+  const badgeX = x + chartW + 10;
+  const badgeW = 72;
+  if (hideTotal) {
+    doc.save();
+    doc
+      .dash(3, { space: 2 })
+      .roundedRect(badgeX, y + 6, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.emeraldText)
+      .text('Total: ?', badgeX, y + 11.5, { width: badgeW, align: 'center', lineBreak: false });
+  } else {
+    doc
+      .roundedRect(badgeX, y + 6, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.emeraldText)
+      .text(`Total: ${total}`, badgeX, y + 11.5, {
+        width: badgeW,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+}
+
+function drawOpenNumberLine(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'open-number-line' }>
+): void {
+  const minVal = spec.min;
+  const maxVal = spec.max > minVal ? spec.max : minVal + 10;
+  const span = maxVal - minVal;
+  const start = spec.start ?? minVal;
+  const jumps = (spec.jumps ?? []).slice(0, 12);
+  const hideEnd = spec.hideEnd ?? true;
+
+  const padX = 24;
+  const lineX1 = x + padX;
+  const lineX2 = x + w - padX;
+  const lineW = lineX2 - lineX1;
+  const axisY = y + h * 0.64;
+
+  const toX = (val: number) => {
+    const clamped = Math.max(minVal, Math.min(maxVal, val));
+    return lineX1 + ((clamped - minVal) / span) * lineW;
+  };
+
+  doc.moveTo(lineX1 - 6, axisY).lineTo(lineX2 + 6, axisY).lineWidth(1.3).strokeColor(WS_COLORS.darkBorder).stroke();
+  doc.moveTo(lineX1, axisY - 5).lineTo(lineX1, axisY + 5).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
+  doc.moveTo(lineX2, axisY - 5).lineTo(lineX2, axisY + 5).lineWidth(1.3).strokeColor(WS_COLORS.ink).stroke();
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(7.5)
+    .fillColor(WS_COLORS.muted)
+    .text(String(minVal), lineX1 - 16, axisY + 7, { width: 32, align: 'center', lineBreak: false });
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(7.5)
+    .fillColor(WS_COLORS.muted)
+    .text(String(maxVal), lineX2 - 16, axisY + 7, { width: 32, align: 'center', lineBreak: false });
+
+  let cursor = start;
+  jumps.forEach((delta, idx) => {
+    const from = cursor;
+    const to = cursor + delta;
+    cursor = to;
+    const x1 = toX(from);
+    const x2 = toX(to);
+    const midX = (x1 + x2) / 2;
+    const ctrlY = Math.max(y + 2, axisY - (Math.abs(delta) >= 10 ? 34 : 24));
+    const isLast = idx === jumps.length - 1;
+    const stroke = delta >= 0 ? WS_COLORS.emeraldStroke : WS_COLORS.roseStroke;
+    const ink = delta >= 0 ? WS_COLORS.emeraldText : WS_COLORS.roseText;
+    const label = delta >= 0 ? `+${delta}` : String(delta);
+
+    doc.moveTo(x1, axisY - 2).quadraticCurveTo(midX, ctrlY, x2, axisY - 2).lineWidth(1.2).strokeColor(stroke).stroke();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(ink)
+      .text(label, midX - 18, Math.max(y, ctrlY - 2), { width: 36, align: 'center', lineBreak: false });
+
+    doc.save();
+    if (isLast && hideEnd) {
+      doc.dash(2, { space: 1.5 });
+    }
+    doc.circle(x2, axisY, 3.5).fillAndStroke(isLast && hideEnd ? WS_COLORS.emeraldBg : stroke, stroke);
+    doc.undash();
+    doc.restore();
+
+    if (isLast) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(ink)
+        .text(hideEnd ? '?' : String(to), x2 - 16, axisY + 8, { width: 32, align: 'center', lineBreak: false });
+    }
+  });
+
+  const sx = toX(start);
+  doc.circle(sx, axisY, 3.8).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+  if (start !== minVal && start !== maxVal) {
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.amberText)
+      .text(String(start), sx - 16, axisY + 8, { width: 32, align: 'center', lineBreak: false });
+  }
+}
+
+const PDF_COIN_META: Record<
+  'penny' | 'nickel' | 'dime' | 'quarter',
+  { value: number; short: string; r: number; fill: string; stroke: string; text: string }
+> = {
+  penny: { value: 1, short: '1¢', r: 10, fill: '#F5D0B5', stroke: '#9A3412', text: '#7C2D12' },
+  nickel: { value: 5, short: '5¢', r: 12, fill: '#E2E8F0', stroke: '#475569', text: '#1E293B' },
+  dime: { value: 10, short: '10¢', r: 9, fill: '#F1F5F9', stroke: '#334155', text: '#0F172A' },
+  quarter: { value: 25, short: '25¢', r: 14, fill: '#CBD5E1', stroke: '#1E293B', text: '#0F172A' },
+};
+
+function drawCoinTray(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'coin-tray' }>
+): void {
+  const coins = spec.coins.slice(0, 20);
+  const hideTotal = spec.hideTotal ?? true;
+  const totalCents = coins.reduce((sum, c) => sum + PDF_COIN_META[c].value, 0);
+
+  const trayW = w - 92;
+  const trayH = h - 4;
+  doc.roundedRect(x + 2, y + 2, trayW, trayH, 4).fillAndStroke(WS_COLORS.sand, WS_COLORS.border);
+
+  const perRow = Math.max(1, Math.min(10, Math.floor((trayW - 14) / 34)));
+  coins.forEach((coin, idx) => {
+    const meta = PDF_COIN_META[coin];
+    const col = idx % perRow;
+    const row = Math.floor(idx / perRow);
+    const cx = x + 22 + col * 34;
+    const cy = y + 20 + row * 30;
+    if (cy + meta.r > y + trayH) return;
+    doc.circle(cx, cy, meta.r).fillAndStroke(meta.fill, meta.stroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(coin === 'dime' ? 6.5 : 7.5)
+      .fillColor(meta.text)
+      .text(meta.short, cx - meta.r, cy - 3.5, { width: meta.r * 2, align: 'center', lineBreak: false });
+  });
+
+  const badgeX = x + trayW + 10;
+  const badgeW = 76;
+  if (hideTotal) {
+    doc.save();
+    doc
+      .dash(3, { space: 2 })
+      .roundedRect(badgeX, y + 6, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.emeraldText)
+      .text('Total: ?¢', badgeX, y + 11.5, { width: badgeW, align: 'center', lineBreak: false });
+  } else {
+    doc
+      .roundedRect(badgeX, y + 6, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(WS_COLORS.emeraldText)
+      .text(`Total: ${totalCents}¢`, badgeX, y + 11.5, {
+        width: badgeW,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+}
+
+function drawClockFace(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'clock-face' }>
+): void {
+  const cx = x + w / 2 - 22;
+  const cy = y + h / 2;
+  const r = Math.min(42, (h - 10) / 2, (w - 80) / 2);
+  const precision = spec.precision ?? '5-min';
+  const hideDigital = spec.hideDigital ?? true;
+
+  doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.white, WS_COLORS.ink);
+  for (let i = 0; i < 60; i++) {
+    if (precision === 'hour' && i !== 0) continue;
+    if (precision === 'half-hour' && i !== 0 && i !== 30) continue;
+    const ang = ((i * 6 - 90) * Math.PI) / 180;
+    const isMajor = i % 5 === 0;
+    const rIn = isMajor ? r - 6 : r - 3;
+    doc
+      .moveTo(cx + rIn * Math.cos(ang), cy + rIn * Math.sin(ang))
+      .lineTo(cx + (r - 1) * Math.cos(ang), cy + (r - 1) * Math.sin(ang))
+      .lineWidth(isMajor ? 1.1 : 0.5)
+      .strokeColor(isMajor ? WS_COLORS.ink : WS_COLORS.soft)
+      .stroke();
+  }
+  for (let n = 1; n <= 12; n++) {
+    const ang = ((n * 30 - 90) * Math.PI) / 180;
+    const lr = r - 12.5;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(WS_COLORS.ink)
+      .text(String(n), cx + lr * Math.cos(ang) - 7, cy + lr * Math.sin(ang) - 3.5, {
+        width: 14,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+
+  const hNorm = ((spec.hour % 12) + 12) % 12 || 12;
+  const mNorm = Math.max(0, Math.min(59, spec.minute));
+  const minRad = ((mNorm * 6 - 90) * Math.PI) / 180;
+  const hourRad = ((((hNorm % 12) + mNorm / 60) * 30 - 90) * Math.PI) / 180;
+
+  doc
+    .moveTo(cx, cy)
+    .lineTo(cx + r * 0.48 * Math.cos(hourRad), cy + r * 0.48 * Math.sin(hourRad))
+    .lineWidth(2.4)
+    .strokeColor(WS_COLORS.amberStroke)
+    .stroke();
+  doc
+    .moveTo(cx, cy)
+    .lineTo(cx + r * 0.75 * Math.cos(minRad), cy + r * 0.75 * Math.sin(minRad))
+    .lineWidth(1.6)
+    .strokeColor(WS_COLORS.indigoStroke)
+    .stroke();
+  doc.circle(cx, cy, 2.3).fill(WS_COLORS.ink);
+
+  const badgeX = cx + r + 12;
+  const badgeW = 54;
+  if (hideDigital) {
+    doc.save();
+    doc
+      .dash(3, { space: 2 })
+      .roundedRect(badgeX, cy - 10, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9)
+      .fillColor(WS_COLORS.indigoText)
+      .text('?:??', badgeX, cy - 4.5, { width: badgeW, align: 'center', lineBreak: false });
+  } else {
+    doc
+      .roundedRect(badgeX, cy - 10, badgeW, 20, 4)
+      .fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9)
+      .fillColor(WS_COLORS.indigoText)
+      .text(`${hNorm}:${String(mNorm).padStart(2, '0')}`, badgeX, cy - 4.5, {
+        width: badgeW,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+}
+
+function drawRulerMeasure(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'ruler-measure' }>
+): void {
+  const maxUnits = Math.max(1, Math.min(30, Math.round(spec.maxUnits)));
+  const objUnits = Math.max(0, Math.min(maxUnits, Math.round(spec.objectUnits ?? 0)));
+  const label = sanitizeWorkspaceText(spec.objectLabel ?? 'Ribbon');
+  const hideMeasurement = spec.hideMeasurement ?? true;
+
+  const padX = 20;
+  const rulerW = w - padX * 2;
+  const stepW = rulerW / maxUnits;
+  const rulerY = y + (objUnits > 0 ? 20 : 10);
+  const rulerH = Math.min(30, h - 26);
+
+  if (objUnits > 0) {
+    const objW = objUnits * stepW;
+    doc
+      .roundedRect(x + padX, rulerY - 15, objW, 12, 2)
+      .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
+    const barText = hideMeasurement ? `${label}: ?` : `${label} (${objUnits} ${spec.unit})`;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7)
+      .fillColor(WS_COLORS.emeraldText)
+      .text(barText, x + padX + 2, rulerY - 12, {
+        width: Math.max(24, objW - 4),
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+
+  doc.rect(x + padX, rulerY, rulerW, rulerH).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberText);
+  for (let u = 0; u <= maxUnits; u++) {
+    const tx = x + padX + u * stepW;
+    doc.moveTo(tx, rulerY).lineTo(tx, rulerY + 12).lineWidth(1.1).strokeColor(WS_COLORS.amberText).stroke();
+    if (maxUnits <= 15 || u % 2 === 0 || u === maxUnits) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(WS_COLORS.amberText)
+        .text(String(u), tx - 10, rulerY + 14, { width: 20, align: 'center', lineBreak: false });
+    }
+  }
+}
+
 const SPLIT_LAYOUT_KINDS = new Set<PdfWorkspaceSpec['kind']>([
   'coordinate-plane',
   'area-model',
@@ -1971,6 +2576,8 @@ const SPLIT_LAYOUT_KINDS = new Set<PdfWorkspaceSpec['kind']>([
   'protractor',
   'angle-diagram',
   'clock',
+  'clock-face',
+  'number-bond',
   'beaker',
   'scale',
   'volume-prism',
@@ -2067,6 +2674,27 @@ export function drawWorkspaceArea(
       break;
     case 'scaled-graph':
       drawScaledGraph(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'ten-frame':
+      drawTenFrame(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'number-bond':
+      drawNumberBond(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'base-ten-chart':
+      drawBaseTenChart(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'open-number-line':
+      drawOpenNumberLine(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'coin-tray':
+      drawCoinTray(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'clock-face':
+      drawClockFace(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'ruler-measure':
+      drawRulerMeasure(doc, drawX, drawY, drawW, drawH, workspace);
       break;
   }
 

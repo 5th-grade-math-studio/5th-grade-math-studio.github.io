@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
-import { CURRICULUM_BY_GRADE, getRouteMeta, type GradeId } from '../data/curriculum.ts';
+import { CURRICULUM_BY_GRADE, getRouteMeta } from '../data/curriculum.ts';
 import {
   getExitTicketTopicForWarmUp,
   getWarmUpBatchPrompt,
@@ -141,7 +141,7 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
   });
 
   it('renders Grade 3, 4, 5, Units 1-7, and all 4 routines cleanly with silent timer controls', () => {
-    const cases: Array<{ grade: GradeId; unit: WarmUpUnitNumber; routine: WarmUpRoutine; t: string }> = [
+    const cases: Array<{ grade: WarmUpGrade; unit: WarmUpUnitNumber; routine: WarmUpRoutine; t: string }> = [
       { grade: 3, unit: 1, routine: 'mental-math', t: '1' },
       { grade: 4, unit: 4, routine: 'find-error', t: '2' },
       { grade: 5, unit: 6, routine: 'notice-wonder', t: '3' },

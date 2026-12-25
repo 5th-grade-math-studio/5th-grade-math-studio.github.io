@@ -63,6 +63,19 @@ const LEVEL_GUIDANCE: Record<ReadingLevel, string> = {
   challenge: 'Use rich, authentic real-world framing with vivid vocabulary while keeping the exact mathematical calculation unchanged. You may end with a brief phrase like "Explain your reasoning."',
 };
 
+export function getGradeReadingCalibration(grade: StoryRemixRequest['grade']): string {
+  if (grade === 0) {
+    return 'Use very short, decodable sentences (5-8 words each), simple everyday sight words, and familiar concrete objects (blocks, apples, ducks, crayons, toy cars).';
+  }
+  if (grade === 1) {
+    return 'Use short, clear decodable sentences (6-10 words each) and concrete classroom objects (pencils, stickers, books, marbles, snacks).';
+  }
+  if (grade === 2) {
+    return 'Use concise, concrete sentences (8-12 words each) featuring familiar classroom or everyday objects (coins, rulers, clocks, shells, stamps).';
+  }
+  return '';
+}
+
 export function createGeminiStoryClient(
   apiKey = process.env.GEMINI_API_KEY ?? '',
   model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
@@ -255,7 +268,7 @@ const BATCH_STORIES_SCHEMA = {
 };
 
 const BASE_SYSTEM_INSTRUCTION = [
-  'You are an experienced elementary math teacher writing warm, classroom-safe word problems for students in Grades 3-5.',
+  'You are an experienced elementary math teacher writing warm, classroom-safe word problems for students in Grades K-5.',
   'STRICT RULES:',
   '1. Never alter any required numeric value, fraction, decimal, or coordinate pair.',
   '2. Do not invent extra numbers that change the math or give away the final answer.',
@@ -307,7 +320,7 @@ export async function remixSingleStory(
   const isSpanish = req.language === 'es';
   const languageGuidance = isSpanish
     ? [
-        'Output Language: Spanish (es-US / neutral Latin-American elementary classroom Spanish for Grades 3-5).',
+        'Output Language: Spanish (es-US / neutral Latin-American elementary classroom Spanish for Grades K-5).',
         'Write scenario, cluePhrases, clueReason, and every vocab term and definition in clear, natural Spanish.',
         'SPANISH NUMBER & SYMBOL RULE: Keep every required number token as exact ASCII digits/symbols (NEVER spell numbers out as Spanish words like "veinticuatro" or "un medio", and NEVER convert US decimal points "." or thousands commas "," into "3,45" or "1.200"). Keep fractions, decimals, coordinate pairs, and $ amounts verbatim.',
         'Every item in cluePhrases MUST be an exact substring copied verbatim from the Spanish scenario.',
@@ -320,9 +333,12 @@ export async function remixSingleStory(
       ? 'Include 2 or 3 helpful math words in vocab.'
       : 'Return an empty vocab array unless a tricky math word genuinely helps.';
 
+  const gradeCalibration = getGradeReadingCalibration(req.grade);
+  const gradeDisplay = req.grade === 0 ? 'Kindergarten (K)' : String(req.grade);
+
   const buildUserPrompt = (correctionNote?: string) =>
     [
-      `Grade: ${req.grade}`,
+      `Grade: ${gradeDisplay}`,
       `Math Category: ${req.category}`,
       req.standard ? `CCSS Standard: ${req.standard}` : null,
       `Exact Math Setup: ${req.operationSummary}`,
@@ -331,6 +347,7 @@ export async function remixSingleStory(
       `Reference Strategy Clue: ${req.baseClueReason}`,
       `Theme: ${THEME_DESCRIPTIONS[req.theme]}`,
       `Reading Level: ${LEVEL_GUIDANCE[req.readingLevel]}`,
+      gradeCalibration ? `Early-Grade Reading Calibration: ${gradeCalibration}` : null,
       languageGuidance,
       `Variation Number: ${req.variationSeed} (make names and setting feel fresh)`,
       vocabPrompt,
@@ -408,7 +425,7 @@ export async function generateWorksheetStories(
   const isSpanish = req.language === 'es';
   const languageGuidance = isSpanish
     ? [
-        'Output Language: Spanish (es-US / neutral Latin-American elementary classroom Spanish for Grades 3-5).',
+        'Output Language: Spanish (es-US / neutral Latin-American elementary classroom Spanish for Grades K-5).',
         'Write scenario, cluePhrases, clueReason, and every vocab term and definition in clear, natural Spanish.',
         'SPANISH NUMBER & SYMBOL RULE: Keep every required number token as exact ASCII digits/symbols (NEVER spell numbers out as Spanish words like "veinticuatro" or "un medio", and NEVER convert US decimal points "." or thousands commas "," into "3,45" or "1.200"). Keep fractions, decimals, coordinate pairs, and $ amounts verbatim.',
         'Every item in cluePhrases MUST be an exact substring copied verbatim from that item’s Spanish scenario.',
@@ -421,18 +438,24 @@ export async function generateWorksheetStories(
       ? 'Include 3-5 helpful math vocabulary words with kid-friendly definitions in vocab.'
       : 'Include 0-3 key math words in vocab.';
 
+  const gradeCalibration = getGradeReadingCalibration(req.grade);
+  const gradeDisplay = req.grade === 0 ? 'Kindergarten (K)' : String(req.grade);
+
   const userPrompt = [
-    `Grade: ${req.grade}`,
+    `Grade: ${gradeDisplay}`,
     `Topic: ${req.topicLabel}`,
     `Theme: ${THEME_DESCRIPTIONS[req.theme]}`,
     `Reading Level: ${LEVEL_GUIDANCE[req.readingLevel]}`,
+    gradeCalibration ? `Early-Grade Reading Calibration: ${gradeCalibration}` : null,
     languageGuidance,
     `Variation Number: ${req.variationSeed}`,
     `Rewrite ALL ${req.items.length} problems below into cohesive, fun, grade-appropriate word problems matching the theme. Preserve every item id verbatim and NEVER reveal the target answer inside the scenario.`,
     vocabPrompt,
     '',
     itemDescriptions,
-  ].join('\n');
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
 
   const raw = await client.generateJson<RawBatchOutput>({
     systemInstruction: BASE_SYSTEM_INSTRUCTION,

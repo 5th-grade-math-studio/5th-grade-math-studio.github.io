@@ -3,8 +3,9 @@ import { createPortal, flushSync } from 'react-dom';
 import { ArrowRight, BookOpenCheck, CheckCircle2, Printer, ShieldCheck, X } from 'lucide-react';
 import { useClassroom } from '../context/ClassroomContext.tsx';
 import {
-  CURRICULUM_BY_GRADE,
   GRADE_LIST,
+  getCurriculumTotals,
+  getGradeCurriculum,
   type GradeCurriculum,
   type GradeId,
 } from '../data/curriculum.ts';
@@ -65,12 +66,14 @@ const OPTIONAL_SERVICE_DISCLOSURE =
   "When enabled at build time, the optional \"Remix this story\", \"Word Problem & PDF Studio\", and \"Download PDF\" tools communicate only with first-party api.elementarymath.org alongside elementarymath.org—school IT only needs to allow *.elementarymath.org (zero third-party domains, zero CDNs, zero Google Fonts, zero analytics beacons). Requests send only structured math parameters (grade, CCSS standard, numbers, operation summary) and theme/reading-level chips using credentials: 'omit', with zero student PII, zero logins, zero cookies, zero client storage, and zero database or request-body persistence. When unconfigured, connect-src 'none' is enforced and all built-in stories and browser printing work 100% offline.";
 
 function ItSummaryPrintSheet() {
+  const totals = getCurriculumTotals(GRADE_LIST);
   return (
     <div id="print-worksheet-root" className="print-only mx-auto bg-white p-3 text-slate-900">
       <div className="border-b-2 border-slate-900 pb-1.5">
         <h1 className="text-base font-black">Elementary Math — School IT &amp; Privacy Approval Summary</h1>
         <p className="mt-0.5 text-[10px] font-semibold text-slate-700">
-          Public URL: elementarymath.org (HTTPS / TLS 1.3) · Cost: $0/month · Grades 3–5 CCSS Math · 21 Units / 27 Studios
+          Public URL: elementarymath.org (HTTPS / TLS 1.3) · Cost: $0/month · {totals.gradeRangeLabel} CCSS Math ·{' '}
+          {totals.unitCount} Units / {totals.studioCount} Studios
         </p>
       </div>
 
@@ -111,7 +114,7 @@ function ItSummaryPrintSheet() {
 
       <section className="mt-2 space-y-1.5">
         <h2 className="text-[11px] font-black uppercase tracking-wide text-slate-900">
-          Grades 3–5 CCSS Curriculum Alignment (21 Units · 27 Studios)
+          {totals.gradeRangeLabel} CCSS Curriculum Alignment ({totals.unitCount} Units · {totals.studioCount} Studios)
         </h2>
         {GRADE_LIST.map((grade) => {
           const rows = getGradeStandardsRows(grade);
@@ -405,7 +408,7 @@ export function SchoolApprovalModal({
           )}
 
           {tab === 'standards' && (() => {
-            const activeCurriculum = CURRICULUM_BY_GRADE[standardsGrade];
+            const activeCurriculum = getGradeCurriculum(standardsGrade) ?? GRADE_LIST[0];
             const rows = getGradeStandardsRows(activeCurriculum);
 
             return (

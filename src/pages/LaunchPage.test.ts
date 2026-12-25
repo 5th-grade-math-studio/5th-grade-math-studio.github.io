@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BookmarkToast } from '../components/BookmarkToast.tsx';
 import { ClassroomProvider } from '../context/ClassroomContext.tsx';
-import { GRADE_LIST, type GradeId } from '../data/curriculum.ts';
+import { GRADE_LIST, getCurriculumTotals, type GradeId } from '../data/curriculum.ts';
 import { parseHash } from '../hooks/useHashRoute.ts';
 import { LaunchPage } from './LaunchPage.tsx';
 
@@ -90,6 +90,13 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     );
 
     expect(html).toContain('Quick teacher bookmarks (drag to bar or click):');
+    const totals = getCurriculumTotals(GRADE_LIST);
+    expect(html).toContain(`Zero Student Data Saved · ${totals.gradeRangeLabel}`);
+    expect(html).toContain(`${totals.unitCount} Units · ${totals.studioCount} Interactive Visual Studios`);
+    expect(html).toContain('@min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3');
+    expect(html).toContain('flex flex-wrap gap-1.5');
+    expect(html).toContain('flex-1 min-w-[9.5rem]');
+    expect(html).not.toContain('grid-cols-3 gap-1.5');
     for (const { label, href } of EXPECTED_GRADE_LINKS) {
       const linkRegex = new RegExp(
         `<a\\b[^>]*href="${href}"[^>]*draggable="true"[^>]*>[\\s\\S]*?${label}[\\s\\S]*?<\\/a>`
@@ -508,5 +515,20 @@ describe('BookmarkToast', () => {
     expect(html).toContain('Copy Link');
     expect(html).toContain('aria-label="Dismiss bookmark tip"');
     expect(html).not.toMatch(/\sstyle\s*=/i);
+
+    const kHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(BookmarkToast, {
+          grade: 0,
+          shareUrl: 'https://elementarymath.org/#/grade-k',
+          onDismiss: vi.fn(),
+        })
+      )
+    );
+    expect(kHtml).toContain('Bookmark Kindergarten Math:');
+    expect(kHtml).toContain('border-rose-300');
+    expect(kHtml).not.toMatch(/\sstyle\s*=/i);
   });
 });

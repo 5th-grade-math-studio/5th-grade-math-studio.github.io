@@ -61,6 +61,9 @@ function getTextContent(node: ReactNode): string {
 }
 
 const GRADE_CHIPS: Record<GradeId, readonly string[]> = {
+  0: ['K.CC', 'K.OA.A.1', 'Ten Frame', 'Counting'],
+  1: ['1.OA', '1.NBT.B.2', 'Number Bond', 'Place Value'],
+  2: ['2.NBT', '2.MD.C.7', 'Base-Ten', 'Coins & Clock'],
   3: ['3.MD.C.7', '3.NF.A.1', 'Equal Groups', 'Elapsed Time'],
   4: ['4.NF', '4.OA.B.4', 'Factors', 'Protractor'],
   5: ['5.NBT.B.6', '5.NF.A.1', 'Volume', 'Powers of 10'],

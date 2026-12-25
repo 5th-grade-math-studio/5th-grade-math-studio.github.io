@@ -117,7 +117,12 @@ function drawWorkArea(
   doc.restore();
 }
 
+function formatGradeLabel(grade: PdfWorksheetRequest['grade']): string {
+  return grade === 0 ? 'Kindergarten' : `Grade ${grade}`;
+}
+
 export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer> {
+  const gradeLabel = formatGradeLabel(spec.grade);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'LETTER',
@@ -126,7 +131,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
       info: {
         Title: sanitizePdfText(spec.title),
         Author: 'Elementary Math (elementarymath.org)',
-        Subject: `Grade ${spec.grade} Math Practice Worksheet`,
+        Subject: `${gradeLabel} Math Practice Worksheet`,
       },
     });
 
@@ -176,7 +181,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
     y = Math.max(doc.y, y + 34) + 8;
 
     // Metadata badge strip
-    const badges: string[] = [`Grade ${spec.grade}`];
+    const badges: string[] = [gradeLabel];
     if (spec.themeLabel) badges.push(`Theme: ${spec.themeLabel}`);
     if (spec.readingLevelLabel) badges.push(`Level: ${spec.readingLevelLabel}`);
     if (spec.language === 'es') badges.push('Language: Spanish (Español)');
@@ -325,7 +330,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
       const customKeySubtitle = spec.answerKeySubtitle?.trim();
       const keySubtitleText = customKeySubtitle
         ? sanitizePdfText(customKeySubtitle)
-        : `Elementary Math  |  Grade ${spec.grade}  |  Verified Answers & Strategy Notes`;
+        : `Elementary Math  |  ${gradeLabel}  |  Verified Answers & Strategy Notes`;
       doc
         .font('Helvetica')
         .fontSize(8.5)

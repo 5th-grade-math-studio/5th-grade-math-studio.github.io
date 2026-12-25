@@ -1,8 +1,9 @@
-# Elementary Math (Grades 3–5) — Project Rules
+# Elementary Math (Grades K–5) — Project Rules
 
 ## 1. Non-Negotiable Privacy-First & Zero-Data Rules
-This app (`https://elementarymath.org/`) is a safe, zero-data classroom tool for Grades 3–5 students. Every feature, refactor, and dependency MUST obey these rules:
+This app (`https://elementarymath.org/`) is a 100% free, ad-free, login-free, store-link-free, zero-data classroom tool for Grades K–5 students (Grades 3–5 live now; Phase 0 K–5 foundation ready for Grades K–2). Every feature, refactor, and dependency MUST obey these rules:
 
+- **100% free & zero commercial links:** Keep `https://elementarymath.org/` completely free, ad-free, and free of store or purchase links.
 - **No accounts or logins:** Never add authentication, user profiles, names, emails, or student identifiers.
 - **No persistent client storage:** Never use `localStorage`, `sessionStorage`, `IndexedDB`, Cache API for user state, or `document.cookie`.
 - **No analytics or telemetry:** Never include tracking scripts, beacons, error-reporting SDKs, or third-party analytics.
@@ -29,19 +30,25 @@ Maintain visual consistency across every unit and lesson:
   3. **Emerald** (`#D1FAE5` bg / `#10B981` border / `#065F46` text): Quotient / Hundredths / Verified Answer.
   4. **Rose** (`#FFE4E6` bg / `#FB7185` border / `#9F1239` text): Product / Thousandths / Subtracted Amount.
   5. **Indigo** (`#E0E7FF` bg / `#6366F1` border / `#3730A3` text): Remainder / Carry / Midpoint / Annexed Zeros.
-- **Multi-Grade Architecture & Grade Accents (Amplify-Aligned, 21 Units / 27 Studios):**
-  - Launch Page (`#/`): 3 tactile cards routing to bookmarkable Grade Hubs (`#/grade-3`, `#/grade-4`, `#/grade-5`), while keeping all legacy Grade 5 URLs (`#/division`, `#/decimals/*`, `#/unit-*`) working forever.
-  - Subtle grade accents (keep all 5 math role colors identical across every grade): **Grade 3 Amber** (`bg-amber-700` / `hover:bg-amber-800` — never `bg-amber-600` or `orange-*` for WCAG AA white-text contrast), **Grade 4 Indigo** (`bg-indigo-600`), **Grade 5 Teal** (`bg-teal-700`).
+- **Multi-Grade K–5 Foundation, Registry & Grade Accents (`src/data/curriculum.ts`, `src/data/studioRoutes.ts`):**
+  - Unified `GradeId = 0 | 1 | 2 | 3 | 4 | 5` (`0` = Kindergarten internally; user-facing labels/CCSS/URLs use `Kindergarten` / `K` / `#/grade-k` / `/gk/unit-X/...`; URL parsers `parseGradeId(...)` accept both `grade=k` and `grade=0`, paired with `formatGradeShort`, `formatGradeLabel`, `formatGradeParam`, `getGradeCcssPrefix`, `getGradeHubPath`, `getGradeRoutePrefix`, `getGradeAccent`, `getCurriculumTotals`, `getGradeCurriculum`, `CURRICULUM_BY_GRADE`, and `TARGET_UNITS_PER_GRADE = 7`).
+  - `GRADE_LIST` currently stays `[3, 4, 5]` (Amplify-aligned, 21 Units / 27 Studios live) and scales dynamically across 3–6 grades (`LaunchPage.tsx` responsive grid & `getCurriculumTotals`) as K–2 units are activated in later phases. Every legacy Grade 5 URL (`#/division`, `#/decimals/*`, `#/unit-*`) works permanently.
+  - Declarative `STUDIO_ROUTES` registry (`STUDIO_ROUTE_LIST`, `STUDIO_ROUTES`, `getStudioRoute` in `src/data/studioRoutes.ts`) powers dynamic dispatch in `src/App.tsx` alongside `GRADE_LIST` Grade Hubs (`#/grade-k`, `#/grade-1` .. `#/grade-5`).
+  - WCAG AA grade accents in `GRADE_ACCENTS` (keep all 5 math role colors identical across every grade): **Kindergarten Rose** (`bg-rose-700` / `hover:bg-rose-800`), **Grade 1 Sky** (`bg-sky-700` / `hover:bg-sky-800`), **Grade 2 Emerald** (`bg-emerald-700` / `hover:bg-emerald-800`), **Grade 3 Amber** (`bg-amber-700` / `hover:bg-amber-800` — never `bg-amber-600`, `bg-amber-500 text-white`, or `orange-*`), **Grade 4 Indigo** (`bg-indigo-600` / `hover:bg-indigo-700`), **Grade 5 Teal** (`bg-teal-700` / `hover:bg-teal-800`).
 - **Class Display Mode:** Toggling `html.class-display` scales root font size from `16px` to `20px` and strengthens border/ink contrast for classroom projectors and smartboards.
-- **Responsive Classroom Fit & Modals:** Design for projector/smartboard, student Chromebooks (`640–1024px`), and mobile (`390px`) with zero horizontal overflow, `44px` mobile touch targets, and wrapping toolbars. Render modals/overlays through `createPortal(..., document.body)` with `html.modal-open` scroll-lock, `100dvh` height caps, and `env(safe-area-inset-*)` padding.
+- **Responsive Classroom Fit & Modals:** Design for projector/smartboard, student Chromebooks (`640–1024px`), and mobile (`390px`) with zero horizontal overflow, `44px` minimum mobile touch targets (`48–56px` for K–2 manipulatives), and wrapping toolbars. Render modals/overlays through `createPortal(..., document.body)` with `html.modal-open` scroll-lock, `100dvh` height caps, and `env(safe-area-inset-*)` padding.
 
-## 3. Standardized 4-Mode Studio Architecture
+## 3. Standardized 4-Mode Studio Architecture & Shared Shell
 Every math studio/lesson must expose the exact same 4-mode rhythm via `ModeSwitcher`:
 
 1. **Sandbox / Explore (`explore`):** Open-ended interactive manipulative canvas for live teacher modeling (no right/wrong grading prompts).
 2. **Step-Through Demo (`demo`):** Worked examples with curated presets, custom loader, `←`/`→` keyboard shortcuts, `Auto-Play` with Slow/Normal/Fast speed, `Reset`, and plain-language narration banner.
 3. **Guided Builder (`guided`):** Scaffolded multi-step practice with contextual tips, `Show Step`, misconception-aware diagnostic wrong-answer feedback, and clear completion verification.
 4. **Sprint (`sprint`):** Self-paced fluency practice using the shared in-memory `SprintScoreboard` (`Score`, `Streak`, `Accuracy`, `Solved`, `Reset Stats`).
+
+New studios use the shared `useStudioShell` hook (`src/hooks/useStudioShell.ts`) to consolidate `mode` & `tab` hash-param sync, Demo `←`/`→` keyboard shortcuts, `Auto-Play` (`DEMO_SPEED_MS`), `earlyReaderMode` (default `true` for `grade <= 2`), `useWorksheetPrint` (`triggerPrint`, `triggerDownloadPdf`, `printOverlay`), `playSound`, `setActiveSpeechText` + `stopSpeaking()` unmount cleanup, and `registerKeypadHandler` cleanup.
+
+For K–2 visual models, compose the 7 reusable zero-inline-style SVG manipulatives under `src/components/manipulatives/` (barrel `src/components/manipulatives/index.ts`): `TenFrameSvg.tsx`, `RekenrekSvg.tsx`, `NumberBondSvg.tsx`, `BaseTenBlocksSvg.tsx`, `OpenNumberLineSvg.tsx`, `CoinsAndClockSvg.tsx`, and `PictureBarRulerSvg.tsx`.
 
 All studios live inside the shared `AppHeader` toolbar providing:
 - Grade-aware `←` Back button (returns to that studio's Grade Hub) and clickable **Elementary Math** logo (returns to `#/` Launch Page)
@@ -53,9 +60,9 @@ All studios live inside the shared `AppHeader` toolbar providing:
 (On mobile `< md`, controls tuck cleanly into an expandable 2×2 `Tools` tray.)
 
 ## 4. Engineering & Quality Rules
-- **Exact Math Engines:** Place all math logic, step generation, problem generators, and diagnostic feedback in pure TypeScript modules under `src/math/`. Never use raw floating-point arithmetic for decimal comparisons, rounding, or place-value shifting — use exact string/integer representation.
+- **Exact Math Engines & Barrel-Decomposed Modules:** Place all math logic, step generation, problem generators, and diagnostic feedback in pure TypeScript modules under `src/math/`. Never use raw floating-point arithmetic for decimal comparisons, rounding, or place-value shifting — use exact string/integer representation. Multi-grade generators and print mappers are decomposed by grade behind backward-compatible barrel exports (`src/math/exitTicket/{types,helpers,grade3,grade4,grade5,index}.ts`, `src/math/warmUp/{types,grade3,grade4,grade5,index}.ts`, `src/math/warmUpGenerator/{helpers,grade3,grade4,grade5,index}.ts`, `src/math/printWorkspace/{shared,k2,grade3,grade4,grade5,index}.ts`).
 - **Anti-Spoiler & Visual-Narration Parity:** Guided hints and unrevealed SVG/grid states must scaffold thinking without leaking the exact answer (use dashed role-tinted placeholders). Every Demo step, diagram, axis, pluralization (`1 layer` vs `2 layers`), and `rows × cols` layout must match its narration verbatim.
-- **Topic-Matched Non-Spoiling Printable Workspaces:** Every printable worksheet, review packet, Cloud PDF (`server/`), and `store-kit/` PDF must supply the structured medium matching its math topic (e.g., Quadrant I coordinate grids, number lines, box-division frames, area-model grids, factor-pair tables, or angle/strip diagrams) instead of generic blank `work-box` squares — while never leaking the answer through pre-counted boxes, ticks, or shaded regions (e.g., `? × 5 = 20` must show `? groups`, not 4 boxes).
+- **Topic-Matched Non-Spoiling Printable Workspaces:** Every printable worksheet, review packet, Cloud PDF (`server/`), and `store-kit/` PDF must supply the structured medium matching its math topic via `WorksheetPrintLayout.tsx` (`renderK2Visual.tsx`, `renderG3Visual.tsx`, `renderG4Visual.tsx`, `renderG5Visual.tsx`), `src/math/printWorkspace/`, and `server/src/services/pdfWorkspaces.ts` — including the 7 non-spoiling K–2 workspaces (`ten-frame`, `number-bond`, `base-ten-chart`, `open-number-line`, `coin-tray`, `clock-face`, `ruler-measure`) and 3–5 workspaces (Quadrant I coordinate grids, number lines, box-division frames, area-model grids, factor-pair tables, angle/strip diagrams) instead of generic blank `work-box` squares — while never leaking the answer through pre-counted boxes, ticks, or shaded regions (e.g., `? × 5 = 20` must show `? groups`, not 4 boxes).
 - **Box Division Fractional Remainders:** Keep all `Exact / Remainders` filter toggles, and express remainders as mixed numbers `quotient r/d` (with simplified form in parentheses when reducible) using dedicated Step 6 (`fractionRemainder`).
 - **Automated Guardrails:** Every module in `src/math/` must have a Vitest suite (`*.test.ts`). Keep `npm.cmd run typecheck`, `npm.cmd test` (including `src/security.test.ts`, `src/visualParity.test.ts`, and `src/units/worksheetAcceptance.test.ts`), and `VITE_ENFORCE_HTTPS=true npm.cmd run build` green.
 - **Git Branch & Push Safety:** Stage multi-unit expansions on a dedicated branch (e.g., `grades-3-4-expansion`) and **always ask before pushing to GitHub or merging to `main`**.

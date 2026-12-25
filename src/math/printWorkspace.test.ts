@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { WorksheetVisual } from '../components/worksheet/types.ts';
+import type { WorksheetSpec, WorksheetVisual } from '../components/worksheet/types.ts';
 import { ProblemVisual, WorksheetPrintLayout } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import { buildBoxDivisionWorksheet } from '../units/box-division/worksheet.ts';
 import { buildCoordinatePlaneWorksheet } from '../units/coordinate-plane/worksheet.ts';
@@ -182,6 +182,72 @@ function assertPdfWorkspaceBounds(ws: PdfWorkspaceSpec): void {
     case 'scaled-graph':
       expect(ws.categories.length).toBeGreaterThanOrEqual(1);
       expect(ws.categories.length).toBeLessThanOrEqual(8);
+      break;
+    case 'ten-frame':
+      expect([5, 10, 20]).toContain(ws.frameSize);
+      expect(ws.filledA).toBeGreaterThanOrEqual(0);
+      expect(ws.filledA).toBeLessThanOrEqual(20);
+      if (ws.filledB !== undefined) {
+        expect(ws.filledB).toBeGreaterThanOrEqual(0);
+        expect(ws.filledB).toBeLessThanOrEqual(20);
+      }
+      break;
+    case 'number-bond':
+      if (ws.whole !== undefined && ws.whole !== null) {
+        expect(ws.whole).toBeGreaterThanOrEqual(0);
+        expect(ws.whole).toBeLessThanOrEqual(1000);
+      }
+      if (ws.partA !== undefined && ws.partA !== null) {
+        expect(ws.partA).toBeGreaterThanOrEqual(0);
+        expect(ws.partA).toBeLessThanOrEqual(1000);
+      }
+      if (ws.partB !== undefined && ws.partB !== null) {
+        expect(ws.partB).toBeGreaterThanOrEqual(0);
+        expect(ws.partB).toBeLessThanOrEqual(1000);
+      }
+      break;
+    case 'base-ten-chart':
+      if (ws.hundreds !== undefined) {
+        expect(ws.hundreds).toBeGreaterThanOrEqual(0);
+        expect(ws.hundreds).toBeLessThanOrEqual(9);
+      }
+      if (ws.tens !== undefined) {
+        expect(ws.tens).toBeGreaterThanOrEqual(0);
+        expect(ws.tens).toBeLessThanOrEqual(20);
+      }
+      if (ws.ones !== undefined) {
+        expect(ws.ones).toBeGreaterThanOrEqual(0);
+        expect(ws.ones).toBeLessThanOrEqual(20);
+      }
+      break;
+    case 'open-number-line':
+      expect(ws.min).toBeGreaterThanOrEqual(-100);
+      expect(ws.min).toBeLessThanOrEqual(1000);
+      expect(ws.max).toBeGreaterThanOrEqual(-100);
+      expect(ws.max).toBeLessThanOrEqual(1000);
+      if (ws.jumps) expect(ws.jumps.length).toBeLessThanOrEqual(12);
+      break;
+    case 'coin-tray':
+      expect(ws.coins.length).toBeGreaterThanOrEqual(1);
+      expect(ws.coins.length).toBeLessThanOrEqual(20);
+      break;
+    case 'clock-face':
+      expect(ws.hour).toBeGreaterThanOrEqual(1);
+      expect(ws.hour).toBeLessThanOrEqual(12);
+      expect(ws.minute).toBeGreaterThanOrEqual(0);
+      expect(ws.minute).toBeLessThanOrEqual(59);
+      break;
+    case 'ruler-measure':
+      expect(['cm', 'in']).toContain(ws.unit);
+      expect(ws.maxUnits).toBeGreaterThanOrEqual(1);
+      expect(ws.maxUnits).toBeLessThanOrEqual(30);
+      if (ws.objectUnits !== undefined) {
+        expect(ws.objectUnits).toBeGreaterThanOrEqual(0);
+        expect(ws.objectUnits).toBeLessThanOrEqual(30);
+      }
+      if (ws.objectLabel !== undefined) {
+        expect(ws.objectLabel.length).toBeLessThanOrEqual(32);
+      }
       break;
   }
 }
@@ -680,5 +746,167 @@ describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 Worksh
       decimalAfterBoxIndex: 1,
       shiftHint: 'Multiply both by 100: 35 ÷ 25',
     });
+  });
+
+  it('maps and renders all 7 K-2 print visuals and PdfWorkspaceSpec variants without inline styles or answer leaks', () => {
+    const k2Cases: Array<{
+      visual: WorksheetVisual;
+      mustContain: string[];
+      mustNotContain: string[];
+    }> = [
+      {
+        visual: { kind: 'ten-frame', frameSize: 10, filledA: 6, filledB: 3, hideCount: true },
+        mustContain: ['Total: ?'],
+        mustNotContain: ['Total: 9'],
+      },
+      {
+        visual: { kind: 'number-bond', whole: 10, partA: 4, partB: 6, unknown: 'partB' },
+        mustContain: ['>10<', '>4<', '>?<', 'stroke-dasharray="3 2"'],
+        mustNotContain: ['>6<'],
+      },
+      {
+        visual: { kind: 'base-ten-chart', hundreds: 1, tens: 3, ones: 7, showValueBoxes: true, hideTotal: true },
+        mustContain: ['Hundreds', 'Tens', 'Ones', 'Total: ?'],
+        mustNotContain: ['137'],
+      },
+      {
+        visual: { kind: 'open-number-line', min: 0, max: 100, start: 24, jumps: [10, 10, 3], hideEnd: true },
+        mustContain: ['+10', '+3', '>?<', 'Landing:'],
+        mustNotContain: ['>47<'],
+      },
+      {
+        visual: { kind: 'coin-tray', coins: ['quarter', 'dime', 'nickel', 'penny'], hideTotal: true },
+        mustContain: ['25¢', '10¢', '5¢', '1¢', 'Total: ?¢'],
+        mustNotContain: ['41¢'],
+      },
+      {
+        visual: { kind: 'clock-face', hour: 4, minute: 35, precision: '5-min', hideDigital: true },
+        mustContain: ['?:??', '12'],
+        mustNotContain: ['4:35'],
+      },
+      {
+        visual: { kind: 'ruler-measure', unit: 'cm', maxUnits: 12, objectUnits: 7, objectLabel: 'Crayon', hideMeasurement: true },
+        mustContain: ['Crayon: ?', 'Length: ? cm'],
+        mustNotContain: ['7 cm'],
+      },
+    ];
+
+    for (const tc of k2Cases) {
+      const ws = worksheetVisualToPdfWorkspace(tc.visual);
+      expect(ws).toBeDefined();
+      assertPdfWorkspaceBounds(ws!);
+      expect(ws!.kind).toBe(tc.visual.kind);
+
+      const html = renderToStaticMarkup(createElement(ProblemVisual, { visual: tc.visual }));
+      expect(html).not.toMatch(/\sstyle\s*=/i);
+      for (const s of tc.mustContain) {
+        expect(html, `${tc.visual.kind} missing ${s}`).toContain(s);
+      }
+      for (const s of tc.mustNotContain) {
+        expect(html, `${tc.visual.kind} leaked ${s}`).not.toContain(s);
+      }
+    }
+
+    // Empty coin-tray returns undefined PdfWorkspaceSpec to respect schema min(1)
+    expect(worksheetVisualToPdfWorkspace({ kind: 'coin-tray', coins: [] })).toBeUndefined();
+
+    // Full WorksheetPrintLayout render with K-2 visuals keeps Page 1 clean and puts answers on Page 2
+    const k2Sheet: WorksheetSpec = {
+      title: 'Kindergarten & Grade 1 Practice',
+      subtitle: 'Grade 1 · Unit 2 · 1.OA.C.6',
+      directions: 'Use the models to solve.',
+      columns: 2,
+      problems: [
+        {
+          id: 1,
+          prompt: 'How many counters in all?',
+          answer: '9',
+          stepsSummary: '6 + 3 = 9',
+          visual: { kind: 'ten-frame', frameSize: 10, filledA: 6, filledB: 3, hideCount: true },
+        },
+        {
+          id: 2,
+          prompt: 'Find the missing part.',
+          answer: '6',
+          stepsSummary: '10 - 4 = 6',
+          visual: { kind: 'number-bond', whole: 10, partA: 4, partB: 6, unknown: 'partB' },
+        },
+      ],
+    };
+    const sheetHtml = renderToStaticMarkup(createElement(WorksheetPrintLayout, { spec: k2Sheet }));
+    const [studentHtml, keyHtml] = sheetHtml.split('aria-label="Teacher Answer Key"');
+    expect(studentHtml).not.toMatch(/\sstyle\s*=/i);
+    expect(studentHtml).toContain('Total: ?');
+    expect(keyHtml).toContain('Answer: 9');
+    expect(keyHtml).toContain('Answer: 6');
+  });
+
+  it('handles K-2 boundary & sanitization cases: 20 tens/ones base-ten total, negative/NaN clock-face hour wrapping, and blank ruler-measure', () => {
+    // 1. base-ten-chart supports up to 20 tens and 20 ones (matching PdfWorkspaceSchema)
+    const btHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: {
+          kind: 'base-ten-chart',
+          hundreds: 9,
+          tens: 20,
+          ones: 20,
+          hideTotal: false,
+        },
+      })
+    );
+    expect(btHtml).toContain('Total: 1120');
+    expect(btHtml).not.toMatch(/\sstyle\s*=/i);
+
+    // 2. clock-face wraps negative/out-of-range finite hours and defaults non-finite hours to 12
+    const negClockWs = worksheetVisualToPdfWorkspace({
+      kind: 'clock-face',
+      hour: -13,
+      minute: 0,
+      hideDigital: false,
+    });
+    expect(negClockWs).toEqual({
+      kind: 'clock-face',
+      hour: 11,
+      minute: 0,
+      hideDigital: false,
+    });
+    assertPdfWorkspaceBounds(negClockWs!);
+
+    const nanClockWs = worksheetVisualToPdfWorkspace({
+      kind: 'clock-face',
+      hour: Number.NaN,
+      minute: 0,
+      hideDigital: false,
+    });
+    expect(nanClockWs).toEqual({
+      kind: 'clock-face',
+      hour: 12,
+      minute: 0,
+      hideDigital: false,
+    });
+    assertPdfWorkspaceBounds(nanClockWs!);
+
+    const negClockHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'clock-face', hour: -13, minute: 0, hideDigital: false },
+      })
+    );
+    expect(negClockHtml).toContain('Time: 11:00');
+    const nanClockHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'clock-face', hour: Number.NaN, minute: 0, hideDigital: false },
+      })
+    );
+    expect(nanClockHtml).toContain('Time: 12:00');
+
+    // 3. ruler-measure without objectUnits renders blank measurement prompt instead of "Ribbon: 0 in"
+    const blankRulerHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { unit: 'in', maxUnits: 12, kind: 'ruler-measure', hideMeasurement: false },
+      })
+    );
+    expect(blankRulerHtml).not.toContain('Ribbon: 0 in');
+    expect(blankRulerHtml).toContain('Length: ___ in');
+    expect(blankRulerHtml).not.toMatch(/\sstyle\s*=/i);
   });
 });

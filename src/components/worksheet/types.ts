@@ -5,7 +5,59 @@ export interface UnitCubeCoord {
   group?: 'A' | 'B';
 }
 
-export type WorksheetVisual =
+export type K2WorksheetVisual =
+  | {
+      kind: 'ten-frame';
+      frameSize: 5 | 10 | 20;
+      filledA: number;
+      filledB?: number;
+      hideCount?: boolean;
+    }
+  | {
+      kind: 'number-bond';
+      whole?: number | null;
+      partA?: number | null;
+      partB?: number | null;
+      unknown?: 'whole' | 'partA' | 'partB';
+    }
+  | {
+      kind: 'base-ten-chart';
+      hundreds?: number;
+      tens?: number;
+      ones?: number;
+      showValueBoxes?: boolean;
+      hideTotal?: boolean;
+    }
+  | {
+      kind: 'open-number-line';
+      min: number;
+      max: number;
+      start?: number;
+      jumps?: number[];
+      hideEnd?: boolean;
+    }
+  | {
+      kind: 'coin-tray';
+      coins: Array<'penny' | 'nickel' | 'dime' | 'quarter'>;
+      hideTotal?: boolean;
+    }
+  | {
+      kind: 'clock-face';
+      hour: number;
+      minute: number;
+      precision?: 'hour' | 'half-hour' | '5-min';
+      hideDigital?: boolean;
+    }
+  | {
+      kind: 'ruler-measure';
+      unit: 'cm' | 'in';
+      maxUnits: number;
+      objectUnits?: number;
+      objectLabel?: string;
+      hideMeasurement?: boolean;
+    };
+
+export type G5WorksheetVisual =
   | {
       kind: 'box-division';
       dividend: number;
@@ -97,7 +149,9 @@ export type WorksheetVisual =
       variant: 'read' | 'plot' | 'missing-vertex';
       points: Array<{ x: number; y: number; label?: string }>;
       connectPolygon?: boolean;
-    }
+    };
+
+export type G3WorksheetVisual =
   | {
       kind: 'g3-equal-groups';
       variant: 'groups' | 'array';
@@ -112,75 +166,6 @@ export type WorksheetVisual =
       title: string;
       symbolLabel: string;
       categories: Array<{ label: string; iconCount: number }>;
-    }
-  | {
-      kind: 'g4-factors-multiples';
-      variant: 'factors' | 'prime' | 'multiples';
-      number: number;
-      secondNumber?: number;
-    }
-  | {
-      kind: 'g4-fraction-equivalence';
-      variant: 'equivalent' | 'compare' | 'benchmark';
-      aNum: number;
-      aDen: number;
-      bNum?: number;
-      bDen?: number;
-      multiplier?: number;
-    }
-  | {
-      kind: 'g4-fraction-operations';
-      variant: 'add-sub' | 'mixed' | 'whole-times';
-      op: 'add' | 'sub' | 'mul';
-      w1: number;
-      n1: number;
-      d1: number;
-      w2: number;
-      n2: number;
-      d2: number;
-      times?: number;
-    }
-  | {
-      kind: 'g4-place-value-decimals';
-      variant: 'place-value' | 'round-whole' | 'hundredths-grid';
-      value: string;
-      secondValue?: string;
-      roundTo?: number;
-      lower?: string;
-      mid?: string;
-      upper?: string;
-    }
-  | {
-      kind: 'g4-comparison-measurement';
-      variant: 'tape-diagram' | 'conversion-table';
-      baseVal?: number;
-      times?: number;
-      totalVal?: number;
-      unknownTimes?: boolean;
-      unitFrom?: string;
-      unitTo?: string;
-      conversionFactor?: number;
-      inputAmount?: number;
-    }
-  | {
-      kind: 'g4-multi-digit-ops';
-      variant: 'area-1d' | 'area-2d' | 'box-div-1d';
-      a: number;
-      b: number;
-      colLabels?: string[];
-      rowLabels?: string[];
-      digitParts?: number[];
-    }
-  | {
-      kind: 'g4-angles-shapes';
-      variant: 'protractor' | 'angle-sum' | 'shape-symmetry' | 'circle-turn';
-      angleA: number;
-      angleB?: number;
-      totalAngle?: number;
-      shapeId?: string;
-      shapeLabel?: string;
-      turnNum?: number;
-      turnDen?: number;
     }
   | {
       kind: 'g3-area-multiplication';
@@ -256,6 +241,83 @@ export type WorksheetVisual =
       rowsB?: number;
       colsB?: number;
     };
+
+export type G4WorksheetVisual =
+  | {
+      kind: 'g4-factors-multiples';
+      variant: 'factors' | 'prime' | 'multiples';
+      number: number;
+      secondNumber?: number;
+    }
+  | {
+      kind: 'g4-fraction-equivalence';
+      variant: 'equivalent' | 'compare' | 'benchmark';
+      aNum: number;
+      aDen: number;
+      bNum?: number;
+      bDen?: number;
+      multiplier?: number;
+    }
+  | {
+      kind: 'g4-fraction-operations';
+      variant: 'add-sub' | 'mixed' | 'whole-times';
+      op: 'add' | 'sub' | 'mul';
+      w1: number;
+      n1: number;
+      d1: number;
+      w2: number;
+      n2: number;
+      d2: number;
+      times?: number;
+    }
+  | {
+      kind: 'g4-place-value-decimals';
+      variant: 'place-value' | 'round-whole' | 'hundredths-grid';
+      value: string;
+      secondValue?: string;
+      roundTo?: number;
+      lower?: string;
+      mid?: string;
+      upper?: string;
+    }
+  | {
+      kind: 'g4-comparison-measurement';
+      variant: 'tape-diagram' | 'conversion-table';
+      baseVal?: number;
+      times?: number;
+      totalVal?: number;
+      unknownTimes?: boolean;
+      unitFrom?: string;
+      unitTo?: string;
+      conversionFactor?: number;
+      inputAmount?: number;
+    }
+  | {
+      kind: 'g4-multi-digit-ops';
+      variant: 'area-1d' | 'area-2d' | 'box-div-1d';
+      a: number;
+      b: number;
+      colLabels?: string[];
+      rowLabels?: string[];
+      digitParts?: number[];
+    }
+  | {
+      kind: 'g4-angles-shapes';
+      variant: 'protractor' | 'angle-sum' | 'shape-symmetry' | 'circle-turn';
+      angleA: number;
+      angleB?: number;
+      totalAngle?: number;
+      shapeId?: string;
+      shapeLabel?: string;
+      turnNum?: number;
+      turnDen?: number;
+    };
+
+export type WorksheetVisual =
+  | K2WorksheetVisual
+  | G3WorksheetVisual
+  | G4WorksheetVisual
+  | G5WorksheetVisual;
 
 export interface WorksheetProblem {
   id: number;

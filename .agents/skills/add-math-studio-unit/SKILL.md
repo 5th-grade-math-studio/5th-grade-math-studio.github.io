@@ -2,15 +2,17 @@
 name: add-math-studio-unit
 description: >-
   Use this skill when adding or modifying an Elementary Math unit, lesson, or
-  interactive visual manipulative studio across Grades 3, 4, or 5 (e.g., Equal
-  Groups, Fractions, Area/Volume, Multi-Digit Ops, Decimals, Angles, Coordinate
-  Plane), wiring printable worksheets or Exit Tickets, and verifying/deploying.
+  interactive visual manipulative studio across Grades K–5 (e.g., Ten Frames,
+  Number Bonds, Base-Ten Blocks, Equal Groups, Fractions, Area/Volume,
+  Multi-Digit Ops, Decimals, Angles, Coordinate Plane), wiring printable
+  worksheets or Exit Tickets, and verifying/deploying.
 ---
 
-# Add an Elementary Math Studio Unit (Grades 3–5)
+# Add an Elementary Math Studio Unit (Grades K–5)
 
-Follow project rules in `GEMINI.md` (zero student data, zero inline styles,
-warm notebook palette, 5 math role colors, standardized 4-mode rhythm).
+Follow project rules in `GEMINI.md` (100% free, zero store links, zero student
+data, zero inline styles, warm notebook palette, 5 math role colors,
+standardized 4-mode rhythm).
 
 ## Step 1: Pure Exact Math Engine + Unit Tests
 1. Create `src/math/<topic>.ts` using **exact integer/string arithmetic**
@@ -25,13 +27,28 @@ warm notebook palette, 5 math role colors, standardized 4-mode rhythm).
 3. Run `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; npm.cmd test`.
 
 ## Step 2: Reusable Visual Manipulatives (Zero Inline Styles)
-Create components under `src/units/<slug>/components/`:
+For Grades K–2, reuse and compose the 7 zero-inline-style SVG manipulatives
+under `src/components/manipulatives/` (exported via
+`src/components/manipulatives/index.ts`):
+- `TenFrameSvg` (`TenFrameSvg.tsx`) — 5-frame, 10-frame, and double 20-frame with two-color clickable counters.
+- `RekenrekSvg` (`RekenrekSvg.tsx`) — 20-bead and 100-bead 5-grouped red/white slide rack.
+- `NumberBondSvg` (`NumberBondSvg.tsx`) — whole/part-part diagram with interactive & dashed `?` slots.
+- `BaseTenBlocksSvg` (`BaseTenBlocksSvg.tsx`) — hundreds flats, tens rods, ones cubes with bundle/unbundle cues.
+- `OpenNumberLineSvg` (`OpenNumberLineSvg.tsx`) — `0-10`, `0-20`, `0-100`, `0-1000` jump-arc line (`+10`, `+1`, `-10`, `-1`).
+- `CoinsAndClockSvg` (`CoinsAndClockSvg.tsx`) — `CoinsTraySvg` (US coins 1¢/5¢/10¢/25¢), `AnalogClockK2Svg` (hour/half-hour/5-min marks), and `CoinsAndClockSvg`.
+- `PictureBarRulerSvg` (`PictureBarRulerSvg.tsx`) — `UnscaledGraphSvg`, `RulerMeasureSvg` (`cm`/`in`), `ShapePartitionSvg` (2D equal shares & 3D faces), and `PictureBarRulerSvg`.
+
+For unit-specific components, create components under `src/units/<slug>/components/`:
 - Self-contained inline SVG/HTML only (zero external assets).
 - **Zero inline styles:** Never write `style={{...}}` or `style="..."`
   (`src/security.test.ts` enforces `style-src 'self'`). Use SVG attributes
   (`x`, `y`, `width`, `height`, `rx`, `fill`, `stroke`) or static CSS classes in `src/index.css`.
-- **Accessible contrast:** For Grade 3 amber fills with white text, use
-  `bg-amber-700` / `hover:bg-amber-800` — never `bg-amber-600` or `orange-*`.
+- **Accessible contrast & touch targets:** Keep all 5 math role colors consistent;
+  for Grade K–3 white-text accents use `GRADE_ACCENTS` (`K`: `bg-rose-700`,
+  `G1`: `bg-sky-700`, `G2`: `bg-emerald-700`, `G3`: `bg-amber-700` /
+  `hover:bg-amber-800` — never `bg-amber-600`, `bg-amber-500 text-white`, or
+  `orange-*`). Use `min-h-[44px]` interactive controls (`48–56px` for K–2
+  manipulative touch targets).
 - **Mobile scroll containment:** Any CSS Grid column wrapping an
   `overflow-x-auto` board MUST use `minmax(0, 1fr)` on the grid track and
   `min-w-0` on the board wrapper so wide boards scroll inside their rounded card
@@ -42,11 +59,17 @@ Create components under `src/units/<slug>/components/`:
 - **Visual-narration parity:** Verify `rows × cols` layout, tick marks, clock
   hands, protractor angles, and shaded regions match the narration verbatim.
 
-## Step 3: Standardized 4-Mode Studio
-Create `src/units/<slug>/<Unit>Studio.tsx`:
-- Render `<ModeSwitcher mode={mode} onChange={...} colorKey={...} onPrintWorksheet={triggerPrint} />`
+## Step 3: Standardized 4-Mode Studio (`useStudioShell`)
+Create `src/units/<slug>/<Unit>Studio.tsx` using the shared `useStudioShell` hook
+(`src/hooks/useStudioShell.ts`) for new studios:
+- Call `useStudioShell({ grade, params, updateParams, buildWorksheet, defaultMode: 'explore', defaultTab, parseTab, demoStepCount, onDemoStepChange, speechText, speechLang, keypadHandler })`:
+  - Syncs `mode` and `tab` with hash route `params` without feedback loops.
+  - Manages `demoStep`, `autoPlay` (`Slow` / `Normal` / `Fast`), `←`/`→` Demo keyboard shortcuts, `stepDemoPrev`, `stepDemoNext`, and `resetDemo`.
+  - Defaults `earlyReaderMode` to `true` for K–2 (`grade <= 2`, overridable via `earlyReaderOverride`).
+  - Wires `triggerPrint`, `triggerDownloadPdf`, `pdfLoading`, `pdfNotice`, `printOverlay`, `playSound`, `setActiveSpeechText` + `stopSpeaking()` unmount cleanup, and `registerKeypadHandler` cleanup.
+- Render `<ModeSwitcher mode={mode} onChange={setMode} colorKey={...} onPrintWorksheet={triggerPrint} />`
   with concise Color Key labels so all 4 tabs stay on one row at `1280px`.
-- Include `QuickTipCard` (3 concise steps + `Watch Out:` misconception tip).
+- Include `QuickTipCard` (3 concise steps + `Watch Out:` misconception tip) and render `{printOverlay}`.
 - Implement all 4 modes:
   1. **Sandbox / Explore (`explore`)** — open-ended teacher modeling.
   2. **Step-Through Demo (`demo`)** — presets, custom loader, `←`/`→` keyboard
@@ -56,31 +79,36 @@ Create `src/units/<slug>/<Unit>Studio.tsx`:
      feedback, clickable helper rows filling the active input, and button labels
      matching instructional prompt copy verbatim.
   4. **Sprint (`sprint`)** — in-memory `SprintScoreboard`, filters, verification.
-- Wire `SpeakButton` / `setActiveSpeechText` (clear with `setActiveSpeechText(null)`
-  and `stopSpeaking()` on unmount) and `useClassroom().registerKeypadHandler`.
-- Sync route parameters (`mode`, `tab`, problem values) via `updateParams`.
 
-## Step 4: Wire Curriculum, Routes, Worksheets, Exit Ticket & Modals
-1. Register the studio in `src/data/curriculum.ts` (use `primaryMode: 'explore'`,
-   exact `standardTag`, `standardsFull`, `skillsSummary`; `GradeHubPage.tsx`,
-   `LaunchPage.tsx`, and `SchoolApprovalModal.tsx` read from it automatically).
-2. Add the lazy route in `src/App.tsx` (legacy Grade 5 URLs stay unchanged;
-   new Grade 3/4 studios use `/g3/unit-X/...` and `/g4/unit-X/...`).
-3. Add printable worksheet support:
+## Step 4: Wire Curriculum, `STUDIO_ROUTES`, Worksheets, Exit Ticket & Modals
+1. Register the studio in `src/data/curriculum.ts` (use `GradeId` `0 | 1 | 2 | 3 | 4 | 5`
+   where `0` = Kindergarten internally, `TARGET_UNITS_PER_GRADE = 7`, `GRADE_ACCENTS`,
+   `primaryMode: 'explore'`, exact `standardTag`, `standardsFull`, `skillsSummary`;
+   `LaunchPage.tsx`, `GradeHubPage.tsx`, `CurriculumSearchBar.tsx`, and
+   `SchoolApprovalModal.tsx` read dynamically from `GRADE_LIST` and `getCurriculumTotals`).
+2. Add the lazy `retryableLazy(...)` import and `StudioRouteEntry` in
+   `src/data/studioRoutes.ts` (`STUDIO_ROUTE_LIST` / `STUDIO_ROUTES`) instead of
+   adding switch cases in `src/App.tsx`. `App.tsx` dispatches dynamically via
+   `getStudioRoute(path)` and `GRADE_LIST`.
+   - Route prefixes by grade: K uses `/gk/unit-X/...` (hub `#/grade-k`), G1 uses `/g1/unit-X/...`, G2 uses `/g2/unit-X/...`, G3 uses `/g3/unit-X/...`, G4 uses `/g4/unit-X/...`, and legacy Grade 5 URLs (`/division`, `/decimals/*`, `/unit-*`) stay unchanged forever.
+3. Add printable worksheet & Cloud PDF support:
    - Create `src/units/<slug>/worksheet.ts` (6–8 deduplicated, varied problems).
-   - Add the `WorksheetVisual` union member in `src/components/worksheet/types.ts`.
-   - Add the zero-inline-style renderer in `src/components/worksheet/WorksheetPrintLayout.tsx`.
-   - Supply a topic-matched structured workspace (coordinate grid, number line, box-division frame, area model, strip model, etc.) rather than a blank box, and assert in unit tests that unrevealed answers are never leaked by group/tick counts.
-   - Register the builder in `src/units/worksheetAcceptance.test.ts`.
-4. Update expected studio count in `src/visualParity.test.ts`.
-5. If adding/updating Exit Ticket coverage, update `src/math/exitTicket.ts`
-   and `src/math/exitTicket.test.ts` (self-contained prompts, non-spoiling hints).
+   - Add or reuse a `WorksheetVisual` union member in `src/components/worksheet/types.ts` (K–2 already includes `ten-frame`, `number-bond`, `base-ten-chart`, `open-number-line`, `coin-tray`, `clock-face`, `ruler-measure`).
+   - Implement or update the zero-inline-style print renderer in `src/components/worksheet/renderK2Visual.tsx`, `renderG3Visual.tsx`, `renderG4Visual.tsx`, or `renderG5Visual.tsx` (dispatched by `src/components/worksheet/WorksheetPrintLayout.tsx`).
+   - Wire topic-to-PDF mapping in `src/math/printWorkspace/` (`k2.ts`, `grade3.ts`, `grade4.ts`, `grade5.ts`, `shared.ts`, `index.ts`), `PdfWorkspaceSpec` in `src/services/cloudApi.ts`, Zod schemas in `server/src/schemas.ts`, and PDFKit drawing in `server/src/services/pdfWorkspaces.ts`.
+   - Supply a topic-matched non-spoiling structured workspace rather than a blank box, and assert in unit tests that unrevealed answers are never leaked by group/tick counts.
+   - Register the builder in `src/units/worksheetAcceptance.test.ts` (which validates every live `GRADE_LIST` studio against `STUDIO_ROUTES` and `WORKSHEET_BUILDERS`).
+4. Update expected studio/unit counts or parity assertions in `src/visualParity.test.ts` (and `src/data/curriculum.test.ts`).
+5. Update Exit Ticket coverage in the decomposed `src/math/exitTicket/` modules (`types.ts`, `helpers.ts`, `grade3.ts`, `grade4.ts`, `grade5.ts`, `index.ts` — and add grade builders when activating K–2) plus `src/math/exitTicket.test.ts` (self-contained prompts, non-spoiling hints).
 
 ## Step 5: Verify, Browser Walkthrough & Stage Safely
-1. Run `npm.cmd run typecheck` (0 errors).
-2. Run `npm.cmd test` (all math suites + `security.test.ts` + `visualParity.test.ts` + `worksheetAcceptance.test.ts` + `exitTicket.test.ts`).
+1. Run client & server typechecks:
+   `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; npm.cmd run typecheck; npm.cmd --prefix server run typecheck`
+2. Run client & server test suites:
+   `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; npm.cmd test; npm.cmd --prefix server test`
+   (Covers all math suites + `security.test.ts` + `visualParity.test.ts` + `worksheetAcceptance.test.ts` + `useStudioShell.test.ts` + `manipulatives.test.ts` + `exitTicket.test.ts` + server PDF/story tests.)
 3. Run production HTTPS build and verify CSP + SHA-384 SRI in `dist/index.html`:
-   `$env:VITE_ENFORCE_HTTPS='true'; npm.cmd run build`
+   `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; $env:VITE_ENFORCE_HTTPS='true'; npm.cmd run build`
 4. Verify in browser at `1280×800` and `390×844` on `http://localhost:4173/`:
    0 console errors, 0 CSP/SRI violations, 0 external requests, 0 horizontal
    overflow, Back arrow returns to the Grade Hub, Logo returns to `#/`.

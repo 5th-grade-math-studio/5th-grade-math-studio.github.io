@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorksheetSpec, WorksheetVisual } from '../components/worksheet/types.ts';
 import { GRADE_LIST } from '../data/curriculum.ts';
+import { STUDIO_ROUTES, getStudioRoute } from '../data/studioRoutes.ts';
 import appSource from '../App.tsx?raw';
 import { shiftByPowerOfTen } from '../math/powersOfTen.ts';
 import { buildBoxDivisionWorksheet } from './box-division/worksheet.ts';
@@ -80,21 +81,23 @@ const LIVE_CURRICULUM_STUDIOS = GRADE_LIST.flatMap((g) =>
   )
 );
 
-const ROUTED_APP_PATHS = new Set(Array.from(appSource.matchAll(/path === '([^']+)'/g), (m) => m[1]));
-
 function sheetSignature(spec: WorksheetSpec): string {
   return spec.problems.map((p) => `${p.prompt}::${p.answer}`).join('||');
 }
 
 describe('worksheet builders black-box acceptance', () => {
-  it('maps every live studio in GRADE_LIST to an App.tsx route and a WORKSHEET_BUILDERS entry', () => {
+  it('maps every live studio in GRADE_LIST to a STUDIO_ROUTES / App.tsx route and a WORKSHEET_BUILDERS entry', () => {
     expect(LIVE_CURRICULUM_STUDIOS.length).toBeGreaterThan(0);
+    expect(appSource).toContain('getStudioRoute(path)');
+    expect(appSource).toContain('GRADE_LIST.find');
 
     for (const studio of LIVE_CURRICULUM_STUDIOS) {
+      const routeEntry = getStudioRoute(studio.path);
       expect(
-        ROUTED_APP_PATHS.has(studio.path),
-        `Studio "${studio.title}" (${studio.path}) from curriculum.ts is missing a route in src/App.tsx`
-      ).toBe(true);
+        routeEntry,
+        `Studio "${studio.title}" (${studio.path}) from curriculum.ts is missing a route in src/data/studioRoutes.ts`
+      ).toBeDefined();
+      expect(routeEntry?.grade).toBe(studio.grade);
       expect(
         studio.entry,
         `Studio "${studio.title}" (${studio.path}) from curriculum.ts is missing an entry in WORKSHEET_BUILDERS`
@@ -102,7 +105,9 @@ describe('worksheet builders black-box acceptance', () => {
     }
 
     const curriculumPaths = LIVE_CURRICULUM_STUDIOS.map((s) => s.path).sort();
+    const routedPaths = Array.from(STUDIO_ROUTES.keys()).sort();
     const builderPaths = Object.keys(WORKSHEET_BUILDERS).sort();
+    expect(routedPaths).toEqual(curriculumPaths);
     expect(builderPaths).toEqual(curriculumPaths);
   });
 
