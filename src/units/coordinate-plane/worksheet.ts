@@ -23,7 +23,7 @@ function buildReadProblem(id: number, label: string, usedKeys: Set<string>): Wor
       id,
       prompt: `Write the ordered pair (x, y) for point ${label} on the grid.`,
       answer: formatPair(pt),
-      stepsSummary: `Start at (0, 0): move ${x} units right along the x-axis, then ${y} units up along the y-axis → ${formatPair(pt)}.`,
+      stepsSummary: `Start at (0, 0): move ${x} ${x === 1 ? 'unit' : 'units'} right along the x-axis, then ${y} ${y === 1 ? 'unit' : 'units'} up along the y-axis → ${formatPair(pt)}.`,
       visual: {
         kind: 'coordinate-plane',
         variant: 'read',
@@ -55,7 +55,7 @@ function buildPlotProblem(id: number, label: string, usedKeys: Set<string>): Wor
       id,
       prompt: `Plot and label point ${label}${formatPair(pt)} on the coordinate grid.`,
       answer: formatPair(pt),
-      stepsSummary: `From (0, 0), move ${x} units right (x = ${x}) and ${y} units up (y = ${y}), then mark point ${label}.`,
+      stepsSummary: `From (0, 0), move ${x} ${x === 1 ? 'unit' : 'units'} right (x = ${x}) and ${y} ${y === 1 ? 'unit' : 'units'} up (y = ${y}), then mark point ${label}.`,
       visual: {
         kind: 'coordinate-plane',
         variant: 'plot',

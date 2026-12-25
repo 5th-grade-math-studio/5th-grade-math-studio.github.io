@@ -1600,7 +1600,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                           type="button"
                           aria-pressed={speed === s}
                           onClick={() => setSpeed(s)}
-                          className={`min-h-[44px] rounded-lg px-2.5 py-1.5 text-[11px] font-bold capitalize transition ${
+                          className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1.5 text-[11px] font-bold capitalize transition ${
                             speed === s
                               ? 'bg-indigo-100 text-indigo-900'
                               : 'text-[var(--ink-soft)] hover:bg-slate-100'

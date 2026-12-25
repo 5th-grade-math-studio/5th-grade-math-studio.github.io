@@ -10,7 +10,8 @@ export type AuditSurfaceId =
   | 'store-kit-pdf'
   | 'store-kit-anchor'
   | 'store-kit-manifest'
-  | 'server-pdf';
+  | 'server-pdf'
+  | 'rendered-jsx';
 
 export type MismatchCategory =
   | 'wrong-model'

@@ -1313,7 +1313,7 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                     type="button"
                     onClick={() => setSpeed(sp)}
                     aria-pressed={speed === sp}
-                    className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 text-xs font-extrabold transition ${
+                    className={`min-h-[44px] min-w-[44px] cursor-pointer rounded-xl border px-2.5 text-xs font-extrabold transition ${
                       speed === sp
                         ? 'border-sky-700 bg-sky-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-slate-700 hover:bg-sky-50'
@@ -1511,7 +1511,7 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                             applyChartStart(chartNum, mv);
                           }}
                           aria-pressed={chartNeighbor.move === mv}
-                          className={`tabular-nums min-h-[44px] cursor-pointer rounded-xl border px-3 text-xs font-extrabold disabled:opacity-40 ${
+                          className={`tabular-nums min-h-[44px] min-w-[44px] cursor-pointer rounded-xl border px-3 text-xs font-extrabold disabled:opacity-40 ${
                             chartNeighbor.move === mv
                               ? 'border-sky-700 bg-sky-700 text-white'
                               : 'border-[var(--border-warm)] bg-white text-slate-800'

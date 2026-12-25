@@ -1588,7 +1588,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                       playSound('click');
                       setSpeed(spd);
                     }}
-                    className={`min-h-[44px] rounded-lg px-2.5 py-1.5 text-xs font-extrabold capitalize transition ${
+                    className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1.5 text-xs font-extrabold capitalize transition ${
                       speed === spd
                         ? 'bg-slate-800 text-white'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'

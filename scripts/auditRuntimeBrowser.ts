@@ -1,5 +1,6 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,11 +10,23 @@ import { GRADE_LIST } from '../src/data/curriculum.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
+const DIST_DIR = path.join(REPO_ROOT, 'dist');
+const SERVER_DIR = path.join(REPO_ROOT, 'server');
 const SCREENSHOTS_DIR = path.join(REPO_ROOT, 'reports', 'audit-screenshots');
 
 export interface RuntimeIssue {
   severity: 'P0' | 'P1' | 'P2';
-  kind: 'console-error' | 'page-error' | 'external-request' | 'overflow' | 'header-clip' | 'probe-fail';
+  kind:
+    | 'console-error'
+    | 'page-error'
+    | 'external-request'
+    | 'csp-violation'
+    | 'error-boundary'
+    | 'overflow'
+    | 'header-clip'
+    | 'tap-target'
+    | 'svg-text-clip'
+    | 'probe-fail';
   route: string;
   viewport: string;
   message: string;
@@ -36,6 +49,50 @@ export interface RuntimeBrowserReport {
   probes: ProbeResult[];
   screenshots: string[];
 }
+
+const STUDIO_SECONDARY_TABS: Record<string, readonly string[]> = {
+  '/gk/unit-1/counting-10': ['subitize-5-10'],
+  '/gk/unit-2/compare-numbers': ['compare-numerals'],
+  '/gk/unit-3/flat-shapes': ['position-puzzles'],
+  '/gk/unit-4/add-sub-stories': ['sub-stories'],
+  '/gk/unit-5/make-10': ['fluency-5'],
+  '/gk/unit-6/teen-numbers': ['count-to-20'],
+  '/gk/unit-7/solid-shapes-measure': ['compare-sort'],
+  '/g1/unit-1/add-sub-data': ['data-charts'],
+  '/g1/unit-2/story-problems': ['equal-balance'],
+  '/g1/unit-3/within-20': ['take-from-20'],
+  '/g1/unit-4/numbers-to-99': ['chart-120'],
+  '/g1/unit-5/adding-within-100': ['make-new-ten'],
+  '/g1/unit-6/length-measurement': ['unit-cubes'],
+  '/g1/unit-7/geometry-time': ['telling-time'],
+  '/g2/unit-1/add-sub-data': ['graphs'],
+  '/g2/unit-2/add-sub-100': ['stories'],
+  '/g2/unit-3/measuring-length': ['compare', 'line-plot'],
+  '/g2/unit-4/number-line-ops': ['sub-jumps', 'missing-jump'],
+  '/g2/unit-5/numbers-to-1000': ['skip-count', 'compare'],
+  '/g2/unit-6/geometry-time-money': ['money', 'shapes-shares'],
+  '/g2/unit-7/add-sub-1000-arrays': ['odd-even', 'arrays'],
+  '/g3/unit-2/area-multiplication': ['distributive', 'composite'],
+  '/g3/unit-3/add-sub-1000': ['addition', 'subtraction'],
+  '/g3/unit-4/multiplication-division': ['share-group', 'unknown-factor'],
+  '/g3/unit-5/fractions-number-line': ['equivalence', 'compare'],
+  '/g3/unit-6/measurement-time': ['ruler-plot', 'volume-mass'],
+  '/g3/unit-7/shapes-perimeter': ['perimeter', 'area-perim'],
+  '/g4/unit-1/factors-multiples': ['prime', 'multiples'],
+  '/g4/unit-2/fraction-equivalence': ['benchmarks', 'compare'],
+  '/g4/unit-3/fraction-operations': ['mixed', 'whole-times'],
+  '/g4/unit-4/place-value-decimals': ['round-whole', 'decimals'],
+  '/g4/unit-5/comparison-measurement': ['metric', 'customary'],
+  '/g4/unit-6/multi-digit-ops': ['multiply-2d', 'divide-1d'],
+  '/g4/unit-7/angles-shapes': ['angle-sums', 'shapes-symmetry'],
+  '/unit-1/volume': ['composite'],
+  '/unit-2/fractions-division': ['whole-frac'],
+  '/unit-3/fraction-ops': ['scaling', 'unit-div'],
+  '/decimals/place-value': ['compare', 'round'],
+  '/decimals/multiply': ['area'],
+  '/unit-6/powers-of-10': ['metric'],
+  '/unit-7/coordinate-plane': ['shapes', 'patterns'],
+};
 
 function findEdgeExecutable(): string {
   const candidates = [
@@ -78,9 +135,193 @@ async function waitForHttpOk(url: string, timeoutMs = 20000): Promise<void> {
     } catch {
       // retry
     }
-    await sleep(250);
+    await sleep(200);
   }
   throw new Error(`Timed out waiting for ${url}`);
+}
+
+function newestMtimeMs(targetPath: string): number {
+  if (!fs.existsSync(targetPath)) return 0;
+  const stat = fs.statSync(targetPath);
+  if (!stat.isDirectory()) return stat.mtimeMs;
+  let max = stat.mtimeMs;
+  for (const entry of fs.readdirSync(targetPath, { withFileTypes: true })) {
+    const child = newestMtimeMs(path.join(targetPath, entry.name));
+    if (child > max) max = child;
+  }
+  return max;
+}
+
+function runProcess(
+  command: string,
+  args: string[],
+  opts: { cwd: string; env?: Record<string, string | undefined> }
+): Promise<{ ok: boolean; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    const proc = spawn(command, args, {
+      cwd: opts.cwd,
+      env: { ...process.env, ...opts.env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    proc.stdout?.on('data', (d) => {
+      stdout += String(d);
+    });
+    proc.stderr?.on('data', (d) => {
+      stderr += String(d);
+    });
+    proc.on('close', (code) => {
+      resolve({ ok: code === 0, stdout, stderr });
+    });
+    proc.on('error', (err) => {
+      resolve({ ok: false, stdout, stderr: `${stderr}\n${err.message}` });
+    });
+  });
+}
+
+async function ensureFreshProductionDist(viteBin: string): Promise<void> {
+  const distIndex = path.join(DIST_DIR, 'index.html');
+  const distMtime = fs.existsSync(distIndex) ? fs.statSync(distIndex).mtimeMs : 0;
+  const sourceMtime = Math.max(
+    newestMtimeMs(path.join(REPO_ROOT, 'src')),
+    newestMtimeMs(path.join(REPO_ROOT, 'public')),
+    newestMtimeMs(path.join(REPO_ROOT, 'index.html')),
+    newestMtimeMs(path.join(REPO_ROOT, 'vite.config.ts'))
+  );
+  if (distMtime > 0 && distMtime >= sourceMtime) {
+    return;
+  }
+  const res = await runProcess(process.execPath, [viteBin, 'build'], {
+    cwd: REPO_ROOT,
+    env: { VITE_ENFORCE_HTTPS: 'true' },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to build production dist/: ${res.stderr || res.stdout}`);
+  }
+}
+
+function getMimeType(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  switch (ext) {
+    case '.html':
+      return 'text/html; charset=utf-8';
+    case '.js':
+    case '.mjs':
+      return 'application/javascript; charset=utf-8';
+    case '.css':
+      return 'text/css; charset=utf-8';
+    case '.svg':
+      return 'image/svg+xml';
+    case '.png':
+      return 'image/png';
+    case '.json':
+      return 'application/json; charset=utf-8';
+    case '.txt':
+      return 'text/plain; charset=utf-8';
+    case '.ico':
+      return 'image/x-icon';
+    default:
+      return 'application/octet-stream';
+  }
+}
+
+function stripUpgradeInsecureRequests(html: string): string {
+  return html.replace(
+    /(<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*content=)(?:"([^"]*)"|'([^']*)')([^>]*>)/gi,
+    (
+      _m,
+      prefix: string,
+      dqContent: string | undefined,
+      sqContent: string | undefined,
+      suffix: string
+    ) => {
+      const quote = dqContent !== undefined ? '"' : "'";
+      const content = dqContent ?? sqContent ?? '';
+      const cleaned = content
+        .split(';')
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0 && !/^upgrade-insecure-requests$/i.test(part))
+        .join('; ');
+      return `${prefix}${quote}${cleaned}${quote}${suffix}`;
+    }
+  );
+}
+
+interface StaticServerHandle {
+  url: string;
+  close: () => Promise<void>;
+}
+
+function startStaticDistServer(distDir: string): Promise<StaticServerHandle> {
+  return new Promise((resolve, reject) => {
+    const resolvedRoot = path.resolve(distDir);
+    const server = http.createServer((req, res) => {
+      const rawUrl = (req.url ?? '/').split('?')[0];
+      let pathname = '/';
+      try {
+        pathname = decodeURIComponent(rawUrl);
+      } catch {
+        res.statusCode = 400;
+        res.end('Bad Request');
+        return;
+      }
+      if (pathname === '/') pathname = '/index.html';
+
+      const targetPath = path.resolve(resolvedRoot, pathname.replace(/^\/+/, ''));
+      if (!targetPath.startsWith(resolvedRoot)) {
+        res.statusCode = 403;
+        res.end('Forbidden');
+        return;
+      }
+
+      if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
+        if (path.basename(targetPath).toLowerCase() === 'index.html') {
+          const rawHtml = fs.readFileSync(targetPath, 'utf8');
+          const servedHtml = stripUpgradeInsecureRequests(rawHtml);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(servedHtml);
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', getMimeType(targetPath));
+        if (pathname.startsWith('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+        res.end(fs.readFileSync(targetPath));
+        return;
+      }
+
+      const fallback404 = path.join(resolvedRoot, '404.html');
+      res.statusCode = 404;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      if (fs.existsSync(fallback404)) {
+        res.end(fs.readFileSync(fallback404, 'utf8'));
+      } else {
+        res.end('<!doctype html><html><body><h1>Page Not Found</h1></body></html>');
+      }
+    });
+
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      if (!addr || typeof addr === 'string') {
+        reject(new Error('Failed to bind static server port.'));
+        return;
+      }
+      resolve({
+        url: `http://127.0.0.1:${addr.port}`,
+        close: () =>
+          new Promise<void>((resClose) => {
+            server.closeAllConnections?.();
+            server.close(() => resClose());
+          }),
+      });
+    });
+  });
 }
 
 interface CdpPending {
@@ -118,6 +359,12 @@ class CdpClient {
         }
       }
     });
+    ws.addEventListener('close', () => {
+      for (const [id, entry] of this.pending.entries()) {
+        this.pending.delete(id);
+        entry.reject(new Error('CDP WebSocket closed unexpectedly.'));
+      }
+    });
   }
 
   static connect(wsUrl: string): Promise<CdpClient> {
@@ -150,7 +397,7 @@ class CdpClient {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`CDP command timed out: ${method}`));
-      }, 20000);
+      }, 25000);
       this.pending.set(id, {
         resolve: (value) => {
           clearTimeout(timer);
@@ -171,9 +418,9 @@ class CdpClient {
       returnByValue: true,
       awaitPromise: true,
     });
-    const ex = res.exceptionDetails as { text?: string } | undefined;
+    const ex = res.exceptionDetails as { text?: string; exception?: { description?: string } } | undefined;
     if (ex) {
-      throw new Error(`Page eval error: ${ex.text ?? 'unknown'}`);
+      throw new Error(`Page eval error: ${ex.exception?.description ?? ex.text ?? 'unknown'}`);
     }
     const result = res.result as { value?: T } | undefined;
     return result?.value as T;
@@ -199,38 +446,58 @@ class CdpClient {
 
 function collectAllRoutes(): {
   allRoutes: string[];
-  tabletRoutes: string[];
+  studioRoutes: string[];
+  hubRoutes: string[];
+  toolRoutes: string[];
+  breakpointReps: string[];
 } {
   const toolRoutes = ['/exit-ticket', '/review-packet', '/word-problems', '/warm-up'];
   const hubRoutes = GRADE_LIST.map((g) => g.hubPath);
   const studioRoutes = GRADE_LIST.flatMap((g) => g.units.flatMap((u) => u.studios.map((s) => s.path)));
   const uniqueAll = Array.from(new Set(['/', ...hubRoutes, ...toolRoutes, ...studioRoutes]));
-  const tabletReps = [
-    '/',
-    ...hubRoutes,
-    ...toolRoutes,
-    '/gk/unit-1/counting-10',
-    '/g1/unit-4/numbers-to-99',
-    '/g2/unit-6/geometry-time-money',
-    '/g3/unit-1/equal-groups',
-    '/g4/unit-1/factors-multiples',
-    '/division',
-  ].filter((r) => uniqueAll.includes(r));
+  const breakpointReps = Array.from(
+    new Set(
+      [
+        '/',
+        ...hubRoutes,
+        ...toolRoutes,
+        '/gk/unit-1/counting-10',
+        '/gk/unit-6/teen-numbers',
+        '/g1/unit-4/numbers-to-99',
+        '/g2/unit-7/add-sub-1000-arrays',
+        '/g3/unit-6/measurement-time',
+        '/g4/unit-6/multi-digit-ops',
+        '/unit-2/fractions-division',
+        '/division',
+        '/decimals/place-value',
+      ].filter((r) => uniqueAll.includes(r))
+    )
+  );
 
   return {
     allRoutes: uniqueAll,
-    tabletRoutes: Array.from(new Set(tabletReps)),
+    studioRoutes,
+    hubRoutes,
+    toolRoutes,
+    breakpointReps,
   };
 }
 
 function slugForRoute(route: string): string {
   if (route === '/') return 'launch';
-  return route.replace(/^\/+/, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  return route
+    .replace(/^\/+/, '')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
 }
 
 function killTree(proc: ChildProcess | null): void {
   if (!proc || proc.killed || proc.exitCode !== null) return;
   try {
+    if (process.platform === 'win32' && proc.pid) {
+      spawnSync('taskkill', ['/T', '/F', '/PID', String(proc.pid)], { stdio: 'ignore' });
+      return;
+    }
     proc.kill('SIGTERM');
   } catch {
     // ignore
@@ -240,10 +507,14 @@ function killTree(proc: ChildProcess | null): void {
 export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
   const startedAt = Date.now();
   const edgePath = findEdgeExecutable();
-  const { allRoutes, tabletRoutes } = collectAllRoutes();
+  const { allRoutes, studioRoutes, breakpointReps } = collectAllRoutes();
   const viteBin = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+  const tsxCli = path.join(SERVER_DIR, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   if (!fs.existsSync(viteBin)) {
     throw new Error(`Vite CLI not found at ${viteBin}`);
+  }
+  if (!fs.existsSync(tsxCli)) {
+    throw new Error(`tsx CLI not found at ${tsxCli}`);
   }
 
   // Wipe stale screenshots from previous audit runs
@@ -252,12 +523,16 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
   }
   fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
 
-  const devPort = await getFreePort();
+  await ensureFreshProductionDist(viteBin);
+  const distServer = await startStaticDistServer(DIST_DIR);
+  const baseUrl = distServer.url;
+
   const cdpPort = await getFreePort();
-  const baseUrl = `http://127.0.0.1:${devPort}`;
   const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'em-audit-edge-'));
 
-  let viteProc: ChildProcess | null = null;
+  let tmpCloudDist: string | null = null;
+  let cloudWebServer: StaticServerHandle | null = null;
+  let apiProc: ChildProcess | null = null;
   let edgeProc: ChildProcess | null = null;
   let cdp: CdpClient | null = null;
 
@@ -268,23 +543,14 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
 
   let activeRoute = '/';
   let activeViewport = 'init';
+  const allowedOrigins = new Set<string>([baseUrl]);
   let consoleErrors: string[] = [];
   let pageErrors: string[] = [];
   let externalRequests: string[] = [];
+  let networkStatusFailures: string[] = [];
+  let responseStatusMap = new Map<string, { status: number; mimeType: string }>();
 
   try {
-    // Non-HTTPS local Vite server so upgrade-insecure-requests never blocks localhost assets
-    viteProc = spawn(
-      process.execPath,
-      [viteBin, '--host', '127.0.0.1', '--port', String(devPort), '--strictPort'],
-      {
-        cwd: REPO_ROOT,
-        stdio: 'ignore',
-        env: { ...process.env, VITE_ENFORCE_HTTPS: 'false' },
-      }
-    );
-    await waitForHttpOk(`${baseUrl}/`, 25000);
-
     edgeProc = spawn(
       edgePath,
       [
@@ -317,6 +583,18 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
 
+    // Record any CSP violations on every document load
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `
+        window.__emCspViolations = [];
+        document.addEventListener('securitypolicyviolation', (e) => {
+          window.__emCspViolations.push(
+            (e.violatedDirective || e.effectiveDirective || 'csp') + ': ' + (e.blockedURI || 'inline')
+          );
+        });
+      `,
+    });
+
     cdp.on('Runtime.consoleAPICalled', (params) => {
       if (params.type === 'error') {
         const args = Array.isArray(params.args) ? params.args : [];
@@ -332,7 +610,9 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
     });
 
     cdp.on('Runtime.exceptionThrown', (params) => {
-      const details = params.exceptionDetails as { text?: string; exception?: { description?: string } } | undefined;
+      const details = params.exceptionDetails as
+        | { text?: string; exception?: { description?: string } }
+        | undefined;
       pageErrors.push(details?.exception?.description ?? details?.text ?? 'Uncaught exception');
     });
 
@@ -340,10 +620,25 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       const req = params.request as { url?: string } | undefined;
       const url = req?.url ?? '';
       if (!url) return;
-      if (url.startsWith(baseUrl) || url.startsWith('data:') || url.startsWith('blob:') || url === 'about:blank') {
+      if (url.startsWith('data:') || url.startsWith('blob:') || url === 'about:blank') {
         return;
       }
+      for (const origin of allowedOrigins) {
+        if (url.startsWith(origin)) return;
+      }
       externalRequests.push(url);
+    });
+
+    cdp.on('Network.responseReceived', (params) => {
+      const response = params.response as { url?: string; status?: number; mimeType?: string } | undefined;
+      if (!response?.url) return;
+      responseStatusMap.set(response.url, {
+        status: response.status ?? 0,
+        mimeType: response.mimeType ?? '',
+      });
+      if ((response.status ?? 0) >= 400 && !response.url.includes('/assets/does-not-exist')) {
+        networkStatusFailures.push(`${response.status} ${response.url}`);
+      }
     });
 
     const resetCollectors = (route: string, viewport: string) => {
@@ -352,6 +647,7 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       consoleErrors = [];
       pageErrors = [];
       externalRequests = [];
+      networkStatusFailures = [];
     };
 
     const setViewport = async (width: number, height: number, mobile: boolean) => {
@@ -363,25 +659,75 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       });
     };
 
+    const waitForDomSettle = async () => {
+      await cdp!.eval(`
+        new Promise((resolve) => {
+          let done = false;
+          const finish = () => { if (!done) { done = true; resolve(true); } };
+          setTimeout(finish, 80);
+          requestAnimationFrame(() => requestAnimationFrame(finish));
+        })
+      `);
+    };
+
+    const waitForSelector = async (selector: string, timeoutMs = 4000): Promise<boolean> => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        const found = await cdp!.eval<boolean>(
+          `Boolean(document.querySelector(${JSON.stringify(selector)}))`
+        );
+        if (found) {
+          await waitForDomSettle();
+          return true;
+        }
+        await sleep(35);
+      }
+      return false;
+    };
+
     const waitForRouteReady = async () => {
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 80; i++) {
         const ready = await cdp!.eval<boolean>(`
           (() => {
-            const text = document.body?.innerText || '';
+            const ws = document.getElementById('app-shell-workspace');
+            if (!ws) return false;
+            const text = ws.textContent || '';
             const loading = text.includes('Loading Elementary Math...');
-            const hasMain = Boolean(document.querySelector('main, header'));
-            return hasMain && !loading;
+            const hasContent = Boolean(ws.querySelector(':scope > main, :scope > section'));
+            return hasContent && !loading;
           })()
         `);
         if (ready) break;
-        await sleep(150);
+        await sleep(35);
       }
-      await sleep(120);
+      await waitForDomSettle();
     };
 
-    const navigateHash = async (route: string) => {
+    let hashNavCount = 0;
+    const coldNavigateUrl = async (fullUrl: string) => {
+      await cdp!.send('Page.navigate', { url: 'about:blank' });
+      await sleep(30);
+      await cdp!.send('Page.navigate', { url: fullUrl });
+      await waitForRouteReady();
+    };
+
+    const navigateHash = async (route: string, baseOrigin = baseUrl) => {
       const targetHash = route === '/' ? '#/' : `#${route}`;
+      hashNavCount += 1;
+      if (hashNavCount % 80 === 0) {
+        await coldNavigateUrl(`${baseOrigin}/${targetHash}`);
+        return;
+      }
       await cdp!.eval(`window.location.hash = ${JSON.stringify(targetHash)};`);
+      const actualHash = await cdp!.eval<string>(`window.location.hash || ''`);
+      const expectedPath = targetHash.split('?')[0];
+      const actualPath = actualHash.split('?')[0];
+      const expectedTab = new URLSearchParams(targetHash.split('?')[1] ?? '').get('tab');
+      const actualTab = new URLSearchParams(actualHash.split('?')[1] ?? '').get('tab');
+      if (actualPath !== expectedPath || (expectedTab && actualTab !== expectedTab)) {
+        await coldNavigateUrl(`${baseOrigin}/${targetHash}`);
+        return;
+      }
       await waitForRouteReady();
     };
 
@@ -391,21 +737,141 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
         scrollWidth: number;
         innerWidth: number;
         clippedHeaders: string[];
+        errorBoundaryText: string | null;
+        cspViolations: string[];
+        tapViolations: string[];
+        svgIssues: string[];
       }>(`
         (() => {
+          const isVisible = (el) => {
+            const s = window.getComputedStyle(el);
+            if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return false;
+            if (el.closest('[hidden], .print-only, .sr-only')) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          };
+
+          // R1-2: Header & tab truncation check
           const clipped = [];
-          const nodes = document.querySelectorAll('header h1, header p');
-          for (const el of nodes) {
+          const headerNodes = document.querySelectorAll(
+            'header h1, header p, header .truncate, header a span, header button span, [role="tablist"] button, header nav button'
+          );
+          for (const el of headerNodes) {
             const style = window.getComputedStyle(el);
             if (style.display === 'none' || style.visibility === 'hidden') continue;
             if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
-              clipped.push((el.textContent || '').trim().slice(0, 60));
+              clipped.push((el.innerText || el.textContent || '').trim().slice(0, 60));
             }
           }
+
+          // P2-1: StudioErrorBoundary alert detection
+          let errorBoundaryText = null;
+          for (const alertEl of document.querySelectorAll('section[role="alert"]')) {
+            const h1 = alertEl.querySelector('h1');
+            const heading = (h1?.textContent || '').trim();
+            if (
+              heading.includes('Something went wrong loading this page') ||
+              heading.includes('This lesson needs a quick refresh')
+            ) {
+              errorBoundaryText = heading;
+              break;
+            }
+          }
+
+          // P2-1: Mobile 390x844 tap-target checks
+          const tapViolations = [];
+          const routePath = (window.location.hash || '#/').replace(/^#/, '').split('?')[0];
+          const isK2Route = /^\\/(?:gk|g1|g2)\\//.test(routePath);
+          if (window.innerWidth <= 420) {
+            const controls = document.querySelectorAll(
+              '#app-shell button, #app-shell a[href], #app-shell input, #app-shell select, #app-shell [role="tab"]'
+            );
+            for (const el of controls) {
+              if (el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') continue;
+              if (!isVisible(el)) continue;
+              let rect = el.getBoundingClientRect();
+              const tag = el.tagName.toLowerCase();
+              const typeAttr = (el.getAttribute('type') || '').toLowerCase();
+              if (tag === 'input' && (typeAttr === 'checkbox' || typeAttr === 'radio')) {
+                const label = el.closest('label');
+                if (label) rect = label.getBoundingClientRect();
+              }
+              if (rect.width < 43.5 || rect.height < 43.5) {
+                const name = (el.getAttribute('aria-label') || el.innerText || el.textContent || tag).trim().slice(0, 40);
+                tapViolations.push(name + ' (' + Math.round(rect.width) + 'x' + Math.round(rect.height) + ')');
+              }
+            }
+            if (isK2Route) {
+              const manipButtons = document.querySelectorAll(
+                '#app-shell-workspace [role="group"] button, #app-shell-workspace [data-manipulative] button'
+              );
+              for (const el of manipButtons) {
+                if (el.hasAttribute('disabled') || !isVisible(el)) continue;
+                const rect = el.getBoundingClientRect();
+                if (rect.width < 47.5 || rect.height < 47.5) {
+                  const name = (el.getAttribute('aria-label') || el.innerText || el.textContent || 'btn').trim().slice(0, 40);
+                  tapViolations.push('K-2 manip ' + name + ' (' + Math.round(rect.width) + 'x' + Math.round(rect.height) + ')');
+                }
+              }
+            }
+          }
+
+          // P2-1: Visible SVG <text> clipping & non-tick collision check
+          const svgIssues = [];
+          const svgs = document.querySelectorAll('#app-shell-workspace svg');
+          for (const svg of svgs) {
+            if (!isVisible(svg)) continue;
+            const svgRect = svg.getBoundingClientRect();
+            if (svgRect.width < 20 || svgRect.height < 20) continue;
+            const textEls = Array.from(svg.querySelectorAll('text'));
+            const nonTickBoxes = [];
+            for (const t of textEls) {
+              const ts = window.getComputedStyle(t);
+              if (ts.display === 'none' || ts.visibility === 'hidden') continue;
+              const txt = (t.textContent || '').trim();
+              if (!txt) continue;
+              const tr = t.getBoundingClientRect();
+              if (tr.width <= 0 || tr.height <= 0) continue;
+              if (
+                tr.left < svgRect.left - 4 ||
+                tr.right > svgRect.right + 4 ||
+                tr.top < svgRect.top - 4 ||
+                tr.bottom > svgRect.bottom + 4
+              ) {
+                svgIssues.push('clipped text "' + txt.slice(0, 24) + '"');
+              }
+              const isShortTick =
+                /^-?\\d+(?:\\.\\d+)?°?$/.test(txt) ||
+                /^\\d+\\/\\d+$/.test(txt) ||
+                /^[?+\\-=×÷]$/.test(txt) ||
+                txt.length <= 2;
+              if (!isShortTick && !t.hasAttribute('data-tick')) {
+                nonTickBoxes.push({ txt, r: tr });
+              }
+            }
+            for (let i = 0; i < nonTickBoxes.length; i++) {
+              for (let j = i + 1; j < nonTickBoxes.length; j++) {
+                const a = nonTickBoxes[i];
+                const b = nonTickBoxes[j];
+                const overlapW = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+                const overlapH = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+                if (overlapW > 4 && overlapH > 4) {
+                  svgIssues.push('colliding labels "' + a.txt.slice(0, 18) + '" & "' + b.txt.slice(0, 18) + '"');
+                }
+              }
+            }
+          }
+
+          const cspViolations = Array.isArray(window.__emCspViolations) ? window.__emCspViolations.splice(0) : [];
+
           return {
             scrollWidth: document.documentElement.scrollWidth,
             innerWidth: window.innerWidth,
             clippedHeaders: clipped,
+            errorBoundaryText,
+            cspViolations,
+            tapViolations: tapViolations.slice(0, 5),
+            svgIssues: svgIssues.slice(0, 4),
           };
         })()
       `);
@@ -421,14 +887,14 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
         return shotPath;
       };
 
-      if (consoleErrors.length > 0) {
+      if (consoleErrors.length > 0 || networkStatusFailures.length > 0) {
         const s = await captureOnce();
         issues.push({
           severity: 'P0',
           kind: 'console-error',
           route: activeRoute,
           viewport: activeViewport,
-          message: consoleErrors.slice(0, 2).join(' | '),
+          message: [...consoleErrors, ...networkStatusFailures].slice(0, 2).join(' | '),
           screenshot: s,
         });
       }
@@ -454,6 +920,28 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
           screenshot: s,
         });
       }
+      if (metrics.cspViolations.length > 0) {
+        const s = await captureOnce();
+        issues.push({
+          severity: 'P0',
+          kind: 'csp-violation',
+          route: activeRoute,
+          viewport: activeViewport,
+          message: metrics.cspViolations.slice(0, 3).join(' | '),
+          screenshot: s,
+        });
+      }
+      if (metrics.errorBoundaryText) {
+        const s = await captureOnce();
+        issues.push({
+          severity: 'P0',
+          kind: 'error-boundary',
+          route: activeRoute,
+          viewport: activeViewport,
+          message: `StudioErrorBoundary rendered: ${metrics.errorBoundaryText}`,
+          screenshot: s,
+        });
+      }
       if (metrics.scrollWidth > metrics.innerWidth + 1) {
         const s = await captureOnce();
         issues.push({
@@ -472,19 +960,99 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
           kind: 'header-clip',
           route: activeRoute,
           viewport: activeViewport,
-          message: `Header clipping detected: ${metrics.clippedHeaders.join('; ')}`,
+          message: `Header/tab clipping detected: ${metrics.clippedHeaders.join('; ')}`,
+          screenshot: s,
+        });
+      }
+      if (metrics.tapViolations.length > 0) {
+        const s = await captureOnce();
+        issues.push({
+          severity: 'P2',
+          kind: 'tap-target',
+          route: activeRoute,
+          viewport: activeViewport,
+          message: `Mobile tap target < 44px (or < 48px K-2 manip): ${metrics.tapViolations.join('; ')}`,
+          screenshot: s,
+        });
+      }
+      if (metrics.svgIssues.length > 0) {
+        const s = await captureOnce();
+        issues.push({
+          severity: 'P2',
+          kind: 'svg-text-clip',
+          route: activeRoute,
+          viewport: activeViewport,
+          message: `SVG text issue: ${metrics.svgIssues.join('; ')}`,
           screenshot: s,
         });
       }
     };
 
-    // Initial load at Desktop 1440x900
+    const recordProbe = (probe: ProbeResult, route: string, viewport: string) => {
+      probes.push(probe);
+      if (!probe.ok) {
+        issues.push({
+          severity: 'P1',
+          kind: 'probe-fail',
+          route,
+          viewport,
+          message: `${probe.name}: ${probe.detail}`,
+          screenshot: probe.screenshot,
+        });
+      }
+    };
+
+    // ==================== P0-1: Production dist/ Verification ====================
     await setViewport(1440, 900, false);
+    resetCollectors('/', '1440x900');
     await cdp.send('Page.navigate', { url: `${baseUrl}/#/` });
     await waitForRouteReady();
 
-    // Sweep 1: All routes at 1440x900
-    for (const route of allRoutes) {
+    const prodDomCheck = await cdp.eval<{
+      hasCspMeta: boolean;
+      cspContent: string;
+      sriCount: number;
+      allAssetsHaveSri: boolean;
+      containerType: string;
+    }>(`
+      (() => {
+        const meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+        const cspContent = meta ? (meta.getAttribute('content') || '') : '';
+        const assets = Array.from(document.querySelectorAll('script[src], link[rel="stylesheet"][href]'));
+        const allAssetsHaveSri = assets.length > 0 && assets.every((el) => /^sha384-/.test(el.getAttribute('integrity') || ''));
+        const ws = document.getElementById('app-shell-workspace');
+        const containerType = ws ? window.getComputedStyle(ws).containerType : '';
+        return {
+          hasCspMeta: Boolean(meta),
+          cspContent,
+          sriCount: assets.length,
+          allAssetsHaveSri,
+          containerType,
+        };
+      })()
+    `);
+    const prodDistOk =
+      prodDomCheck.hasCspMeta &&
+      prodDomCheck.cspContent.includes("default-src 'none'") &&
+      prodDomCheck.cspContent.includes("connect-src 'none'") &&
+      !prodDomCheck.cspContent.includes('upgrade-insecure-requests') &&
+      prodDomCheck.allAssetsHaveSri &&
+      prodDomCheck.containerType === 'inline-size';
+    recordProbe(
+      {
+        name: 'Production dist/ SRI, CSP & @container layout',
+        ok: prodDistOk,
+        detail: `sriAssets=${prodDomCheck.sriCount}, allSri=${prodDomCheck.allAssetsHaveSri}, containerType=${prodDomCheck.containerType}, hasCsp=${prodDomCheck.hasCspMeta}, csp=${prodDomCheck.cspContent}`,
+      },
+      '/',
+      '1440x900'
+    );
+
+    // ==================== Sweep 1: All 60 routes at 1440x900 ====================
+    if (isDirectRun) console.log('[audit] Sweep 1: 1440x900...');
+    for (let idx = 0; idx < allRoutes.length; idx++) {
+      const route = allRoutes[idx];
+      if (isDirectRun && idx % 20 === 0) console.log(`[audit] Sweep 1 route ${idx}/${allRoutes.length}: ${route}`);
       resetCollectors(route, '1440x900');
       await navigateHash(route);
       await auditCurrentDom(true);
@@ -494,15 +1062,34 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       }
     }
 
-    // Sweep 2: Representative hubs, tools, and studios at 1024x768
+    // ==================== P1-9: All 60 routes at 1024x768 ====================
+    if (isDirectRun) console.log('[audit] Sweep 2: 1024x768...');
     await setViewport(1024, 768, false);
-    for (const route of tabletRoutes) {
+    for (let idx = 0; idx < allRoutes.length; idx++) {
+      const route = allRoutes[idx];
+      if (isDirectRun && idx % 20 === 0) console.log(`[audit] Sweep 2 route ${idx}/${allRoutes.length}: ${route}`);
       resetCollectors(route, '1024x768');
       await navigateHash(route);
       await auditCurrentDom(true);
     }
 
-    // Sweep 3: All routes at Mobile 390x844
+    // ==================== P1-9: 768x1024 (md:) & 640x900 (@min-[640px]) ====================
+    if (isDirectRun) console.log('[audit] Sweep 2b: 768x1024 & 640x900...');
+    await setViewport(768, 1024, false);
+    for (const route of breakpointReps) {
+      resetCollectors(route, '768x1024');
+      await navigateHash(route);
+      await auditCurrentDom(true);
+    }
+    await setViewport(640, 900, false);
+    for (const route of breakpointReps) {
+      resetCollectors(route, '640x900');
+      await navigateHash(route);
+      await auditCurrentDom(true);
+    }
+
+    // ==================== Sweep 3: All 60 routes at Mobile 390x844 ====================
+    if (isDirectRun) console.log('[audit] Sweep 3: 390x844...');
     await setViewport(390, 844, true);
     for (const route of allRoutes) {
       resetCollectors(route, '390x844');
@@ -514,118 +1101,950 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       }
     }
 
-    // Interactive Probes at 1280x800
+    // ==================== P0-3: All 48 Studios × 4 Modes (R1-3 clean ModeSwitcher probe) ====================
+    if (isDirectRun) console.log('[audit] P0-3: 48 studios x 4 modes...');
     await setViewport(1280, 800, false);
+    let allModesPassCount = 0;
+    const modeFailures: string[] = [];
 
-    // Probe 1: 4-mode switching on Box Division & G1 Unit 4
-    const probeStudios = ['/g1/unit-4/numbers-to-99', '/division'];
-    for (const studioRoute of probeStudios) {
-      resetCollectors(studioRoute, '1280x800');
+    for (const studioRoute of studioRoutes) {
+      resetCollectors(studioRoute, '1280x800-modes');
       await navigateHash(studioRoute);
-      const switched = await cdp.eval<string[]>(`
-        (() => {
-          const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-          const clicked = [];
-          for (const t of tabs) {
-            const label = (t.textContent || '').trim();
-            if (/Explore|Sandbox|Demo|Guided|Sprint/i.test(label)) {
-              t.click();
-              clicked.push(label);
+
+      const modeResults: string[] = [];
+      const snapshots: string[] = [];
+      let routeOk = true;
+
+      for (const targetMode of ['explore', 'demo', 'guided', 'sprint'] as const) {
+        const clickResult = await cdp.eval<{
+          found: boolean;
+          visibleLabel: string;
+          selected: boolean;
+        }>(`
+          (() => {
+            const pattern = ${
+              targetMode === 'explore'
+                ? '/Sandbox|Explore/i'
+                : targetMode === 'demo'
+                  ? '/Demo/i'
+                  : targetMode === 'guided'
+                    ? '/Guided/i'
+                    : '/Sprint/i'
+            };
+            const tabs = Array.from(document.querySelectorAll('[role="tablist"][aria-label="Studio learning modes"] [role="tab"]'));
+            const target = tabs.find((t) => pattern.test(t.innerText || t.textContent || ''));
+            if (!target) return { found: false, visibleLabel: '', selected: false };
+            const visibleSpans = Array.from(target.querySelectorAll('span')).filter(
+              (sp) => window.getComputedStyle(sp).display !== 'none'
+            );
+            const visibleLabel = (
+              visibleSpans.map((sp) => (sp.innerText || sp.textContent || '').trim()).filter(Boolean).join(' ') ||
+              (target.innerText || '').trim()
+            ).trim();
+            target.click();
+            return {
+              found: true,
+              visibleLabel,
+              selected: true,
+            };
+          })()
+        `);
+        await waitForDomSettle();
+
+        const afterState = await cdp.eval<{ selected: boolean; panelSnapshot: string }>(`
+          (() => {
+            const pattern = ${
+              targetMode === 'explore'
+                ? '/Sandbox|Explore/i'
+                : targetMode === 'demo'
+                  ? '/Demo/i'
+                  : targetMode === 'guided'
+                    ? '/Guided/i'
+                    : '/Sprint/i'
+            };
+            const tabs = Array.from(document.querySelectorAll('[role="tablist"][aria-label="Studio learning modes"] [role="tab"]'));
+            const target = tabs.find((t) => pattern.test(t.innerText || t.textContent || ''));
+            const selected = target?.getAttribute('aria-selected') === 'true';
+            const main = document.querySelector('#app-shell-workspace > main, #app-shell-workspace > section') || document.querySelector('#app-shell-workspace');
+            let panelText = '';
+            if (main) {
+              const clone = main.cloneNode(true);
+              for (const tl of clone.querySelectorAll('[role="tablist"][aria-label="Studio learning modes"]')) {
+                tl.remove();
+              }
+              panelText = (clone.innerText || clone.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 600);
             }
-          }
-          return clicked;
-        })()
-      `);
-      await sleep(200);
-      await auditCurrentDom(true);
-      const ok = switched.length >= 4 && consoleErrors.length === 0 && pageErrors.length === 0;
-      let shot: string | undefined;
-      if (studioRoute === '/g1/unit-4/numbers-to-99') {
-        await cdp.eval(`window.location.hash = '#/g1/unit-4/numbers-to-99?mode=demo&tab=chart-120&c=59';`);
-        await waitForRouteReady();
-        shot = await cdp.capturePng('spot_g1_unit4_chart120_1280x800.png');
-        screenshots.push(shot);
+            return { selected, panelSnapshot: panelText };
+          })()
+        `);
+
+        if (!clickResult.found || !afterState.selected) {
+          routeOk = false;
+          modeFailures.push(`${studioRoute} missing/unselected ${targetMode}`);
+        }
+        modeResults.push(clickResult.visibleLabel || targetMode);
+        snapshots.push(afterState.panelSnapshot);
+        await auditCurrentDom(true);
       }
-      probes.push({
-        name: `4-mode switching (${studioRoute})`,
-        ok,
-        detail: `Clicked ${switched.length} tabs: ${switched.join(', ')}`,
-        screenshot: shot,
-      });
-      if (!ok) {
-        issues.push({
-          severity: 'P1',
-          kind: 'probe-fail',
-          route: studioRoute,
-          viewport: '1280x800',
-          message: `4-mode switch probe failed (${switched.length} tabs clicked).`,
-          screenshot: shot,
-        });
+
+      const distinctPanels = new Set(snapshots.filter(Boolean)).size;
+      if (distinctPanels < 4) {
+        routeOk = false;
+        modeFailures.push(`${studioRoute} panel content unchanged across modes (distinct=${distinctPanels})`);
+      }
+      if (consoleErrors.length > 0 || pageErrors.length > 0) {
+        routeOk = false;
+      }
+      if (routeOk) {
+        allModesPassCount += 1;
+      }
+
+      if (studioRoute === '/g1/unit-4/numbers-to-99') {
+        await navigateHash('/g1/unit-4/numbers-to-99?mode=demo&tab=chart-120&c=59');
+        const shot = await cdp.capturePng('spot_g1_unit4_chart120_1280x800.png');
+        screenshots.push(shot);
+        recordProbe(
+          {
+            name: '4-mode switching (/g1/unit-4/numbers-to-99)',
+            ok: routeOk,
+            detail: `Tabs: ${modeResults.join(', ')} | distinctPanels=${distinctPanels}`,
+            screenshot: shot,
+          },
+          studioRoute,
+          '1280x800'
+        );
+      } else if (studioRoute === '/division') {
+        recordProbe(
+          {
+            name: '4-mode switching (/division)',
+            ok: routeOk,
+            detail: `Tabs: ${modeResults.join(', ')} | distinctPanels=${distinctPanels}`,
+          },
+          studioRoute,
+          '1280x800'
+        );
       }
     }
 
-    // Probe 2: Scratch Pad side-docking & Focus Mode at 1280x800
-    resetCollectors('/division', '1280x800');
-    await navigateHash('/division');
-    const scratchOpened = await cdp.eval<boolean>(`
+    recordProbe(
+      {
+        name: `All ${studioRoutes.length} studios × 4-mode sweep`,
+        ok: allModesPassCount === studioRoutes.length && modeFailures.length === 0,
+        detail: `${allModesPassCount}/${studioRoutes.length} passed${modeFailures.length ? `; failures: ${modeFailures.slice(0, 3).join('; ')}` : ''}`,
+      },
+      '/studios',
+      '1280x800'
+    );
+
+    // ==================== P0-3: Secondary ?tab=... Views (1440x900 & 390x844) ====================
+    if (isDirectRun) console.log('[audit] P0-3: secondary ?tab=... views...');
+    let secondaryTabChecks = 0;
+    let secondaryTabPasses = 0;
+    const secondaryTabFailures: string[] = [];
+    for (const [vpLabel, width, height, mobile] of [
+      ['1440x900', 1440, 900, false],
+      ['390x844', 390, 844, true],
+    ] as const) {
+      await setViewport(width, height, mobile);
+      for (const [studioPath, tabs] of Object.entries(STUDIO_SECONDARY_TABS)) {
+        for (const tabId of tabs) {
+          const routeWithTab = `${studioPath}?mode=demo&tab=${encodeURIComponent(tabId)}`;
+          resetCollectors(routeWithTab, vpLabel);
+          await navigateHash(routeWithTab);
+          await auditCurrentDom(true);
+          const tabVerify = await cdp.eval<{
+            hash: string;
+            hashHasTab: boolean;
+            activeControls: number;
+            hasContent: boolean;
+          }>(`
+            (() => {
+              const hash = window.location.hash || '';
+              const params = new URLSearchParams(hash.split('?')[1] || '');
+              const hashHasTab = params.get('tab') === ${JSON.stringify(tabId)};
+              const ws = document.getElementById('app-shell-workspace');
+              const activeTabs = Array.from(ws?.querySelectorAll('[role="tab"][aria-selected="true"]') || [])
+                .filter((el) => !el.closest('[role="tablist"][aria-label="Studio learning modes"]'));
+              const activePressed = Array.from(ws?.querySelectorAll('button[aria-pressed="true"]') || []);
+              const activeControls = activeTabs.length + activePressed.length;
+              const hasContent = Boolean(ws && (ws.textContent || '').trim().length > 50);
+              return { hash, hashHasTab, activeControls, hasContent };
+            })()
+          `);
+          secondaryTabChecks += 1;
+          if (
+            tabVerify.hashHasTab &&
+            tabVerify.activeControls >= 1 &&
+            tabVerify.hasContent &&
+            consoleErrors.length === 0 &&
+            pageErrors.length === 0
+          ) {
+            secondaryTabPasses += 1;
+          } else {
+            secondaryTabFailures.push(`${routeWithTab}@${vpLabel}:${JSON.stringify(tabVerify)}`);
+          }
+        }
+      }
+    }
+    recordProbe(
+      {
+        name: 'Secondary ?tab=... sub-views sweep (1440x900 & 390x844)',
+        ok: secondaryTabPasses === secondaryTabChecks && secondaryTabFailures.length === 0,
+        detail: `${secondaryTabPasses}/${secondaryTabChecks} secondary tab views verified across ${Object.keys(STUDIO_SECONDARY_TABS).length} multi-tab studios${secondaryTabFailures.length ? `; failures: ${secondaryTabFailures.slice(0, 3).join('; ')}` : ''}`,
+      },
+      '/tabs',
+      '1440x900+390x844'
+    );
+
+    // ==================== P0-3: Cold Deep-Links from about:blank ====================
+    if (isDirectRun) console.log('[audit] P0-3: cold deep-links...');
+    await setViewport(1280, 800, false);
+    const coldDeepLinks = [
+      {
+        hash: '#/division?mode=guided&a=768&b=24',
+        expectedMode: /Guided/i,
+        expectedSnippet: '768',
+      },
+      {
+        hash: '#/decimals/place-value?mode=demo&tab=round&n=4.672',
+        expectedMode: /Demo/i,
+        expectedSnippet: '4.672',
+      },
+      {
+        hash: '#/gk/unit-1/counting-10?mode=guided&tab=subitize-5-10',
+        expectedMode: /Guided/i,
+        expectedSnippet: 'Quick Look',
+      },
+      {
+        hash: '#/g3/unit-5/fractions-number-line?mode=demo&tab=equivalence',
+        expectedMode: /Demo/i,
+        expectedSnippet: 'Equivalence',
+      },
+      {
+        hash: '#/g4/unit-6/multi-digit-ops?mode=sprint&tab=divide-1d',
+        expectedMode: /Sprint/i,
+        expectedSnippet: 'Divide',
+      },
+    ];
+    let coldPass = 0;
+    const coldFailures: string[] = [];
+    for (const link of coldDeepLinks) {
+      resetCollectors(link.hash, '1280x800-cold');
+      await coldNavigateUrl(`${baseUrl}/${link.hash}`);
+      await auditCurrentDom(true);
+      const check = await cdp.eval<{ activeTab: string; hasSnippet: boolean }>(`
+        (() => {
+          const active = document.querySelector('[role="tablist"][aria-label="Studio learning modes"] [role="tab"][aria-selected="true"]');
+          const activeTab = active ? (active.innerText || active.textContent || '').trim() : '';
+          const mainText = (document.querySelector('#app-shell-workspace')?.innerText || '');
+          return {
+            activeTab,
+            hasSnippet: mainText.includes(${JSON.stringify(link.expectedSnippet)}),
+          };
+        })()
+      `);
+      if (link.expectedMode.test(check.activeTab) && check.hasSnippet && consoleErrors.length === 0 && pageErrors.length === 0) {
+        coldPass += 1;
+      } else {
+        coldFailures.push(`${link.hash} (tab="${check.activeTab}", snippet=${check.hasSnippet})`);
+      }
+    }
+    recordProbe(
+      {
+        name: 'Cold deep-links (about:blank -> hash)',
+        ok: coldPass === coldDeepLinks.length,
+        detail: `${coldPass}/${coldDeepLinks.length} cold deep-links initialized cleanly${coldFailures.length ? `; ${coldFailures.join(', ')}` : ''}`,
+      },
+      'cold-deep-links',
+      '1280x800'
+    );
+
+    // ==================== P0-4: Student-Locked, Parameterized Routes, Unknown Hash & 404 ====================
+    await setViewport(1280, 800, false);
+
+    // 4a. Exit Ticket Student-Locked (&go=1) + in-tab hash mutation + answer submit
+    resetCollectors('/exit-ticket?grade=k&u=gk-unit-1&n=3&s=202605&go=1', '1280x800');
+    await coldNavigateUrl(`${baseUrl}/#/exit-ticket?grade=k&u=gk-unit-1&n=3&s=202605&go=1`);
+    await auditCurrentDom(true);
+    const exitLocked1 = await cdp.eval<{
+      hasBuilder: boolean;
+      hasPrintBtn: boolean;
+      hasAnswerKeyBtn: boolean;
+      hasScratchBtn: boolean;
+      backAria: string;
+    }>(`
       (() => {
-        const btn = Array.from(document.querySelectorAll('button')).find(
-          (b) => /Scratch Pad/i.test(b.getAttribute('aria-label') || '') || /Scratch Pad/i.test(b.textContent || '')
+        const text = document.body.innerText || '';
+        const buttons = Array.from(document.querySelectorAll('button'));
+        const hasBuilder = text.includes('Exit Ticket Builder');
+        const hasPrintBtn = buttons.some((b) => /Print Exit Ticket/i.test(b.innerText || ''));
+        const hasAnswerKeyBtn = buttons.some((b) => /Answer Key/i.test(b.innerText || ''));
+        const hasScratchBtn = buttons.some((b) => /Scratch Pad/i.test(b.getAttribute('aria-label') || ''));
+        const backBtn = document.querySelector('header button[aria-label^="Back"]');
+        return {
+          hasBuilder,
+          hasPrintBtn,
+          hasAnswerKeyBtn,
+          hasScratchBtn,
+          backAria: backBtn?.getAttribute('aria-label') || '',
+        };
+      })()
+    `);
+    // Mutate hash back to #/exit-ticket without &go=1 and verify it stays locked
+    await cdp.eval(`window.location.hash = '#/exit-ticket';`);
+    await waitForDomSettle();
+    const stillLocked = await cdp.eval<boolean>(
+      `!document.body.innerText.includes('Exit Ticket Builder')`
+    );
+    // Submit an answer (choice or numeric) to advance/show feedback
+    const submittedExit = await cdp.eval<boolean>(`
+      (() => {
+        const choiceBtn = Array.from(document.querySelectorAll('main button')).find(
+          (b) => !/Hint|Listen|Reset|Copy/i.test(b.innerText || '') && b.closest('[data-choices]')
+        );
+        if (choiceBtn) {
+          choiceBtn.click();
+          return true;
+        }
+        const input = document.querySelector('main input');
+        const checkBtn = Array.from(document.querySelectorAll('main button')).find((b) => /^Check/i.test((b.innerText || '').trim()));
+        if (input && checkBtn) {
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+          setter?.call(input, '5');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          checkBtn.click();
+          return true;
+        }
+        const anyChoice = Array.from(document.querySelectorAll('main button')).find((b) => /^\\d+$/.test((b.innerText || '').trim()));
+        if (anyChoice) {
+          anyChoice.click();
+          return true;
+        }
+        return false;
+      })()
+    `);
+    await waitForDomSettle();
+    const exitLockedOk =
+      !exitLocked1.hasBuilder &&
+      !exitLocked1.hasPrintBtn &&
+      !exitLocked1.hasAnswerKeyBtn &&
+      exitLocked1.hasScratchBtn &&
+      exitLocked1.backAria.includes('Kindergarten') &&
+      stillLocked &&
+      submittedExit;
+    recordProbe(
+      {
+        name: 'Exit Ticket student-locked (&go=1) & hash-lock',
+        ok: exitLockedOk,
+        detail: `builder=${exitLocked1.hasBuilder}, print=${exitLocked1.hasPrintBtn}, key=${exitLocked1.hasAnswerKeyBtn}, staysLocked=${stillLocked}, submitted=${submittedExit}`,
+      },
+      '/exit-ticket?go=1',
+      '1280x800'
+    );
+
+    // 4b. Exit Ticket &go=1&pad=off hides Scratch Pad
+    resetCollectors('/exit-ticket?go=1&pad=off', '1280x800');
+    await coldNavigateUrl(`${baseUrl}/#/exit-ticket?grade=k&u=gk-unit-1&n=3&s=202605&go=1&pad=off`);
+    const padHidden = await cdp.eval<boolean>(
+      `!Array.from(document.querySelectorAll('header button')).some((b) => /Scratch Pad/i.test(b.getAttribute('aria-label') || ''))`
+    );
+    recordProbe(
+      {
+        name: 'Exit Ticket &pad=off hides Scratch Pad button',
+        ok: padHidden,
+        detail: `scratchPadButtonHidden=${padHidden}`,
+      },
+      '/exit-ticket?go=1&pad=off',
+      '1280x800'
+    );
+
+    // 4c. Word Problem Studio &student=1&lang=es
+    resetCollectors('/word-problems?student=1&lang=es', '1280x800');
+    await coldNavigateUrl(
+      `${baseUrl}/#/word-problems?grade=3&u=g3-unit-1&n=4&s=202605&theme=space&level=ell&lang=es&student=1`
+    );
+    await auditCurrentDom(true);
+    const wpStudentCheck = await cdp.eval<{
+      hasStudentBadge: boolean;
+      hasPrintBtn: boolean;
+      hasAnswerKeyBtn: boolean;
+      cardCount: number;
+    }>(`
+      (() => {
+        const text = document.body.innerText || '';
+        const buttons = Array.from(document.querySelectorAll('button'));
+        return {
+          hasStudentBadge: text.includes('Student View'),
+          hasPrintBtn: buttons.some((b) => /^Print$/i.test((b.innerText || '').trim())),
+          hasAnswerKeyBtn: buttons.some((b) => /Answer Key/i.test(b.innerText || '')),
+          cardCount: document.querySelectorAll('main article').length,
+        };
+      })()
+    `);
+    recordProbe(
+      {
+        name: 'Word Problem Studio student-locked (&student=1&lang=es)',
+        ok:
+          wpStudentCheck.hasStudentBadge &&
+          !wpStudentCheck.hasPrintBtn &&
+          !wpStudentCheck.hasAnswerKeyBtn &&
+          wpStudentCheck.cardCount === 4,
+        detail: JSON.stringify(wpStudentCheck),
+      },
+      '/word-problems?student=1',
+      '1280x800'
+    );
+
+    // 4d. Parameterized /review-packet & /warm-up + back-links
+    resetCollectors('/review-packet?grade=3', '1280x800');
+    await coldNavigateUrl(`${baseUrl}/#/review-packet?grade=3&units=unit-1,unit-2&n=4&s=202605`);
+    await auditCurrentDom(true);
+    const rpCheck = await cdp.eval<{ backAria: string; problemCount: number }>(`
+      (() => ({
+        backAria: document.querySelector('header button[aria-label^="Back"]')?.getAttribute('aria-label') || '',
+        problemCount: (document.body.innerText.match(/#\\d+/g) || []).length,
+      }))()
+    `);
+    resetCollectors('/warm-up?grade=0&routine=wodb', '1280x800');
+    await coldNavigateUrl(`${baseUrl}/#/warm-up?grade=0&unit=1&routine=wodb&v=1&t=3`);
+    await auditCurrentDom(true);
+    const wuParamCheck = await cdp.eval<{ backAria: string; hasWodb: boolean; timerText: string }>(`
+      (() => ({
+        backAria: document.querySelector('header button[aria-label^="Back"]')?.getAttribute('aria-label') || '',
+        hasWodb: document.body.innerText.includes("Which One Doesn't Belong"),
+        timerText: (document.body.innerText.match(/\\b3:00\\b/) || [''])[0],
+      }))()
+    `);
+    recordProbe(
+      {
+        name: 'Parameterized /review-packet & /warm-up back-links',
+        ok:
+          rpCheck.backAria.includes('Grade 3') &&
+          wuParamCheck.backAria.includes('Kindergarten') &&
+          wuParamCheck.hasWodb &&
+          wuParamCheck.timerText === '3:00',
+        detail: `reviewBack="${rpCheck.backAria}", warmUpBack="${wuParamCheck.backAria}", timer="${wuParamCheck.timerText}"`,
+      },
+      '/review-packet+/warm-up',
+      '1280x800'
+    );
+
+    // 4e. Unknown hash & 404 asset response
+    resetCollectors('/nonexistent-route-xyz', '1280x800');
+    await coldNavigateUrl(`${baseUrl}/#/nonexistent-route-xyz`);
+    await auditCurrentDom(true);
+    const launchFallbackOk = await cdp.eval<boolean>(
+      `document.body.innerText.includes('Choose Your Grade Studio Hub')`
+    );
+    const res404 = await fetch(`${baseUrl}/assets/does-not-exist.js`);
+    const body404 = await res404.text();
+    const ok404 = res404.status === 404 && body404.includes('Page Not Found');
+    recordProbe(
+      {
+        name: 'Unknown hash fallback & 404.html asset check',
+        ok: launchFallbackOk && ok404,
+        detail: `launchFallback=${launchFallbackOk}, status404=${res404.status}`,
+      },
+      '/nonexistent-route-xyz',
+      '1280x800'
+    );
+
+    // ==================== P1-6 & R1-1: Shared Shell Interactive Probes ====================
+    if (isDirectRun) console.log('[audit] P1-6: shared shell interactive probes...');
+    await setViewport(1280, 800, false);
+    resetCollectors('/division', '1280x800');
+    await coldNavigateUrl(`${baseUrl}/#/division?mode=guided`);
+
+    // Scratch Pad open + R1-1 poll until mounted, visible, width >= 180, height >= 180, zero overlap with main
+    const scratchOpenTriggered = await cdp.eval<boolean>(`
+      (() => {
+        const btn = Array.from(document.querySelectorAll('header button')).find(
+          (b) => /Scratch Pad/i.test(b.getAttribute('aria-label') || '')
         );
         if (!btn) return false;
         btn.click();
         return true;
       })()
     `);
-    await sleep(250);
-    const scratchOverflow = await cdp.eval<{ sw: number; iw: number }>(
-      `({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })`
-    );
+
+    let scratchRectInfo: {
+      ready: boolean;
+      width: number;
+      height: number;
+      asideLeft: number;
+      mainRight: number;
+      sw: number;
+      iw: number;
+    } = { ready: false, width: 0, height: 0, asideLeft: 0, mainRight: 0, sw: 0, iw: 0 };
+
+    const pollStart = Date.now();
+    while (Date.now() - pollStart < 5000) {
+      scratchRectInfo = await cdp.eval(`
+        (() => {
+          const aside = document.querySelector('aside[aria-label="Scratch pad"]');
+          const main = document.querySelector('#app-shell-workspace > main, #app-shell-workspace > section');
+          if (!aside || !main) {
+            return { ready: false, width: 0, height: 0, asideLeft: 0, mainRight: 0, sw: document.documentElement.scrollWidth, iw: window.innerWidth };
+          }
+          const style = window.getComputedStyle(aside);
+          const ar = aside.getBoundingClientRect();
+          const mr = main.getBoundingClientRect();
+          const ready = style.display !== 'none' && ar.width >= 180 && ar.height >= 180;
+          return {
+            ready,
+            width: Math.round(ar.width),
+            height: Math.round(ar.height),
+            asideLeft: Math.round(ar.left),
+            mainRight: Math.round(mr.right),
+            sw: document.documentElement.scrollWidth,
+            iw: window.innerWidth,
+          };
+        })()
+      `);
+      if (scratchRectInfo.ready) break;
+      await sleep(50);
+    }
+    await waitForDomSettle();
+
     const scratchShot = await cdp.capturePng('spot_division_scratchpad_1280x800.png');
     screenshots.push(scratchShot);
-    const scratchOk = scratchOpened && scratchOverflow.sw <= scratchOverflow.iw + 1;
-    probes.push({
-      name: 'Scratch Pad side-docking (1280x800)',
-      ok: scratchOk,
-      detail: `opened=${scratchOpened}, scrollWidth=${scratchOverflow.sw}, innerWidth=${scratchOverflow.iw}`,
-      screenshot: scratchShot,
-    });
-    if (!scratchOk) {
-      issues.push({
-        severity: 'P1',
-        kind: 'probe-fail',
-        route: '/division',
-        viewport: '1280x800',
-        message: `Scratch Pad probe failed (opened=${scratchOpened}, ${scratchOverflow.sw} > ${scratchOverflow.iw})`,
+    const scratchSideOk =
+      scratchOpenTriggered &&
+      scratchRectInfo.ready &&
+      scratchRectInfo.sw <= scratchRectInfo.iw + 1 &&
+      scratchRectInfo.asideLeft >= scratchRectInfo.mainRight - 2;
+    recordProbe(
+      {
+        name: 'Scratch Pad side-docking (1280x800)',
+        ok: scratchSideOk,
+        detail: `ready=${scratchRectInfo.ready}, size=${scratchRectInfo.width}x${scratchRectInfo.height}, asideLeft=${scratchRectInfo.asideLeft}, mainRight=${scratchRectInfo.mainRight}, sw=${scratchRectInfo.sw}/${scratchRectInfo.iw}`,
         screenshot: scratchShot,
-      });
-    }
-    // Close Scratch Pad cleanly
-    await cdp.eval(`
+      },
+      '/division',
+      '1280x800'
+    );
+
+    // Scratch Pad canvas draw + Undo/Redo/Clear + dock modes (left, bottom, float)
+    const canvasDrawOk = await cdp.eval<boolean>(`
       (() => {
-        const btn = Array.from(document.querySelectorAll('button')).find(
-          (b) => /Scratch Pad/i.test(b.getAttribute('aria-label') || '') || /Scratch Pad/i.test(b.textContent || '')
-        );
-        if (btn && btn.getAttribute('aria-pressed') === 'true') btn.click();
+        const canvas = document.querySelector('aside[aria-label="Scratch pad"] canvas');
+        if (!canvas) return false;
+        const r = canvas.getBoundingClientRect();
+        const x1 = r.left + 30, y1 = r.top + 30;
+        const x2 = r.left + 90, y2 = r.top + 70;
+        canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x1, clientY: y1 }));
+        canvas.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: x2, clientY: y2 }));
+        canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: x2, clientY: y2 }));
+        return true;
       })()
     `);
-    await sleep(150);
+    await waitForDomSettle();
+    const undoRedoClearOk = await cdp.eval<boolean>(`
+      (() => {
+        const undo = document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Undo last stroke"]');
+        const redo = document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Redo stroke"]');
+        const clear = document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Clear scratch pad"]');
+        if (!undo || undo.disabled) return false;
+        undo.click();
+        return Boolean(redo && clear);
+      })()
+    `);
+    await waitForDomSettle();
+    const redoWorked = await cdp.eval<boolean>(`
+      (() => {
+        const redo = document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Redo stroke"]');
+        const clear = document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Clear scratch pad"]');
+        if (!redo || redo.disabled) return false;
+        redo.click();
+        clear?.click();
+        return true;
+      })()
+    `);
+    // Dock left, float, bottom + pair bottom-docked Scratch Pad with OnScreenKeypad
+    await cdp.eval(`
+      (() => {
+        document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Dock scratch pad to left"]')?.click();
+      })()
+    `);
+    await waitForDomSettle();
+    const leftDockOk = await cdp.eval<boolean>(`
+      (() => {
+        const aside = document.querySelector('aside[aria-label="Scratch pad"]');
+        const main = document.querySelector('#app-shell-workspace > main, #app-shell-workspace > section');
+        if (!aside || !main) return false;
+        return aside.getBoundingClientRect().right <= main.getBoundingClientRect().left + 2;
+      })()
+    `);
+    await cdp.eval(`
+      (() => {
+        document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Float scratch pad window"]')?.click();
+      })()
+    `);
+    await waitForDomSettle();
+    const floatDockOk = await cdp.eval<boolean>(
+      `Boolean(document.querySelector('aside[aria-label="Scratch pad"].scratch-dock-float'))`
+    );
+    await cdp.eval(`
+      (() => {
+        document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Dock scratch pad to bottom"]')?.click();
+        const kBtn = Array.from(document.querySelectorAll('header button')).find((b) => /keypad/i.test(b.getAttribute('aria-label') || ''));
+        if (kBtn && kBtn.getAttribute('aria-pressed') !== 'true') kBtn.click();
+      })()
+    `);
+    await waitForSelector('aside[aria-label="On-screen number keypad"]');
 
-    // Probe 3: Class Display scaling at 1024x768
+    // Verify OnScreenKeypad + bottom-docked ScratchPad pairing & keypad input
+    const keypadPairCheck = await cdp.eval<{
+      keypadVisible: boolean;
+      noOverlap: boolean;
+      inViewport: boolean;
+      inputWorked: boolean;
+    }>(`
+      (() => {
+        const keypad = document.querySelector('aside[aria-label="On-screen number keypad"]');
+        const scratch = document.querySelector('aside[aria-label="Scratch pad"]');
+        if (!keypad || !scratch) return { keypadVisible: false, noOverlap: false, inViewport: false, inputWorked: false };
+        const kr = keypad.getBoundingClientRect();
+        const sr = scratch.getBoundingClientRect();
+        const overlapX = Math.min(kr.right, sr.right) - Math.max(kr.left, sr.left);
+        const overlapY = Math.min(kr.bottom, sr.bottom) - Math.max(kr.top, sr.top);
+        const noOverlap = overlapX <= 2 || overlapY <= 2;
+        const inViewport =
+          kr.left >= -1 && kr.right <= window.innerWidth + 1 && kr.bottom <= window.innerHeight + 1 &&
+          sr.left >= -1 && sr.right <= window.innerWidth + 1 && sr.bottom <= window.innerHeight + 1;
+
+        const inp = document.querySelector('main input[type="text"], main input[type="number"], main input:not([type])');
+        let inputWorked = false;
+        if (inp) {
+          inp.focus();
+          const btn7 = Array.from(keypad.querySelectorAll('button')).find((b) => (b.getAttribute('aria-label') || '').includes('Digit 7'));
+          const btnBack = Array.from(keypad.querySelectorAll('button')).find((b) => (b.getAttribute('aria-label') || '') === 'Backspace');
+          const btnClear = Array.from(keypad.querySelectorAll('button')).find((b) => /Clear/i.test(b.innerText || ''));
+          btn7?.click();
+          btn7?.click();
+          btnBack?.click();
+          btnClear?.click();
+          inputWorked = Boolean(btn7 && btnBack && btnClear);
+        } else {
+          inputWorked = true;
+        }
+        return { keypadVisible: kr.width > 0 && kr.height > 0, noOverlap, inViewport, inputWorked };
+      })()
+    `);
+
+    // Close keypad & scratch pad cleanly
+    await cdp.eval(`
+      (() => {
+        document.querySelector('aside[aria-label="On-screen number keypad"] button[aria-label="Close touch keypad"]')?.click();
+        document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Close scratch pad"]')?.click();
+      })()
+    `);
+    await waitForDomSettle();
+
+    recordProbe(
+      {
+        name: 'Scratch Pad draw/Undo/Redo/docks + OnScreenKeypad pairing (1280x800)',
+        ok:
+          canvasDrawOk &&
+          undoRedoClearOk &&
+          redoWorked &&
+          leftDockOk &&
+          floatDockOk &&
+          keypadPairCheck.keypadVisible &&
+          keypadPairCheck.noOverlap &&
+          keypadPairCheck.inViewport &&
+          keypadPairCheck.inputWorked,
+        detail: `draw=${canvasDrawOk}, undoRedo=${undoRedoClearOk && redoWorked}, left=${leftDockOk}, float=${floatDockOk}, keypadPair=${JSON.stringify(keypadPairCheck)}`,
+      },
+      '/division',
+      '1280x800'
+    );
+
+    // Scratch Pad Focus Mode check on /exit-ticket?go=1
+    await coldNavigateUrl(`${baseUrl}/#/exit-ticket?grade=k&u=gk-unit-1&n=3&s=202605&go=1`);
+    await cdp.eval(`
+      (() => {
+        const btn = Array.from(document.querySelectorAll('header button')).find((b) => /Scratch Pad/i.test(b.getAttribute('aria-label') || ''));
+        if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+      })()
+    `);
+    await waitForSelector('aside[aria-label="Scratch pad"]');
+    const focusScratchCheck = await cdp.eval<{
+      hasFocusGrid: boolean;
+      hasFloatBtn: boolean;
+      inkCount: number;
+    }>(`
+      (() => {
+        const aside = document.querySelector('aside[aria-label="Scratch pad"]');
+        if (!aside) return { hasFocusGrid: false, hasFloatBtn: true, inkCount: 0 };
+        const hasFocusGrid = Boolean(aside.querySelector('.scratch-paper-grid-bg'));
+        const hasFloatBtn = Boolean(aside.querySelector('button[aria-label="Float scratch pad window"]'));
+        const inkCount = aside.querySelectorAll('[role="group"][aria-label="Ink colors"] button').length;
+        return { hasFocusGrid, hasFloatBtn, inkCount };
+      })()
+    `);
+    await cdp.eval(`document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Close scratch pad"]')?.click();`);
+    recordProbe(
+      {
+        name: 'Scratch Pad Focus Mode on /exit-ticket?go=1',
+        ok: focusScratchCheck.hasFocusGrid && !focusScratchCheck.hasFloatBtn && focusScratchCheck.inkCount === 2,
+        detail: JSON.stringify(focusScratchCheck),
+      },
+      '/exit-ticket?go=1',
+      '1280x800'
+    );
+
+    // Mobile 390x844: Tools tray + Keypad + Scratch Pad bottom sheet
+    await setViewport(390, 844, true);
+    resetCollectors('/division', '390x844');
+    await navigateHash('/division?mode=guided');
+    const mobileToolsCheck = await cdp.eval<{ trayOpened: boolean; gridCols: number }>(`
+      (() => {
+        const toggle = document.querySelector('header button[aria-label="Toggle classroom controls"]');
+        if (!toggle) return { trayOpened: false, gridCols: 0 };
+        toggle.click();
+        return { trayOpened: true, gridCols: 0 };
+      })()
+    `);
+    await waitForDomSettle();
+    const mobileTrayGrid = await cdp.eval<{ trayVisible: boolean; cols: number }>(`
+      (() => {
+        const nav = Array.from(document.querySelectorAll('header nav[aria-label="Classroom controls"]')).find(
+          (el) => window.getComputedStyle(el).display === 'grid'
+        );
+        if (!nav) return { trayVisible: false, cols: 0 };
+        const cols = window.getComputedStyle(nav).gridTemplateColumns.split(' ').length;
+        return { trayVisible: true, cols };
+      })()
+    `);
+    // Open Scratch Pad from mobile tray & verify bottom sheet fits 390x844
+    await cdp.eval(`
+      (() => {
+        const nav = Array.from(document.querySelectorAll('header nav[aria-label="Classroom controls"]')).find(
+          (el) => window.getComputedStyle(el).display === 'grid'
+        );
+        const sp = Array.from(nav?.querySelectorAll('button') || []).find((b) => /Scratch Pad/i.test(b.innerText || ''));
+        sp?.click();
+      })()
+    `);
+    await waitForSelector('aside[aria-label="Scratch pad"]');
+    const mobileScratchRect = await cdp.eval<{ ok: boolean; top: number; bottom: number }>(`
+      (() => {
+        const aside = document.querySelector('aside[aria-label="Scratch pad"]');
+        if (!aside) return { ok: false, top: 0, bottom: 0 };
+        const r = aside.getBoundingClientRect();
+        return { ok: r.width >= 300 && r.height >= 180 && r.bottom <= window.innerHeight + 1, top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      })()
+    `);
+    await cdp.eval(`document.querySelector('aside[aria-label="Scratch pad"] button[aria-label="Close scratch pad"]')?.click();`);
+    await waitForDomSettle();
+    // Open OnScreenKeypad on 390x844
+    await cdp.eval(`
+      (() => {
+        document.querySelector('header button[aria-label="Toggle classroom controls"]')?.click();
+      })()
+    `);
+    await waitForDomSettle();
+    await cdp.eval(`
+      (() => {
+        const nav = Array.from(document.querySelectorAll('header nav[aria-label="Classroom controls"]')).find(
+          (el) => window.getComputedStyle(el).display === 'grid'
+        );
+        const kp = Array.from(nav?.querySelectorAll('button') || []).find((b) => /Keypad/i.test(b.innerText || ''));
+        kp?.click();
+      })()
+    `);
+    await waitForSelector('aside[aria-label="On-screen number keypad"]');
+    const mobileKeypadOk = await cdp.eval<boolean>(`
+      (() => {
+        const kp = document.querySelector('aside[aria-label="On-screen number keypad"]');
+        if (!kp) return false;
+        const r = kp.getBoundingClientRect();
+        return r.width >= 300 && r.height >= 150 && r.bottom <= window.innerHeight + 1;
+      })()
+    `);
+    await cdp.eval(`document.querySelector('aside[aria-label="On-screen number keypad"] button[aria-label="Close touch keypad"]')?.click();`);
+    recordProbe(
+      {
+        name: 'Mobile Tools tray, Scratch Pad bottom sheet & Keypad (390x844)',
+        ok:
+          mobileToolsCheck.trayOpened &&
+          mobileTrayGrid.trayVisible &&
+          mobileTrayGrid.cols === 2 &&
+          mobileScratchRect.ok &&
+          mobileKeypadOk,
+        detail: `tray=${mobileTrayGrid.trayVisible}(${mobileTrayGrid.cols}cols), scratch=${mobileScratchRect.ok}, keypad=${mobileKeypadOk}`,
+      },
+      '/division',
+      '390x844'
+    );
+
+    // K-2 Read Aloud, EarlyReaderToggle & SpeakButton
+    await setViewport(1280, 800, false);
+    resetCollectors('/gk/unit-1/counting-10', '1280x800');
+    await navigateHash('/gk/unit-1/counting-10?mode=guided');
+    const raBefore = await cdp.eval<string | null>(
+      `Array.from(document.querySelectorAll('header button')).find((b) => /Read Aloud/i.test(b.getAttribute('aria-label') || ''))?.getAttribute('aria-pressed') ?? null`
+    );
+    await cdp.eval(
+      `Array.from(document.querySelectorAll('header button')).find((b) => /Read Aloud/i.test(b.getAttribute('aria-label') || ''))?.click()`
+    );
+    await waitForDomSettle();
+    const raAfter = await cdp.eval<string | null>(
+      `Array.from(document.querySelectorAll('header button')).find((b) => /Read Aloud/i.test(b.getAttribute('aria-label') || ''))?.getAttribute('aria-pressed') ?? null`
+    );
+    await cdp.eval(
+      `Array.from(document.querySelectorAll('header button')).find((b) => /Read Aloud/i.test(b.getAttribute('aria-label') || ''))?.click()`
+    );
+    const earlyBefore = await cdp.eval<string | null>(
+      `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Early Reader/i.test(b.innerText || ''))?.getAttribute('aria-pressed') ?? null`
+    );
+    await cdp.eval(
+      `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Early Reader/i.test(b.innerText || ''))?.click()`
+    );
+    await waitForDomSettle();
+    const earlyAfter = await cdp.eval<string | null>(
+      `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Early Reader/i.test(b.innerText || ''))?.getAttribute('aria-pressed') ?? null`
+    );
+    await cdp.eval(
+      `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Early Reader/i.test(b.innerText || ''))?.click()`
+    );
+    await waitForDomSettle();
+    const speakClicked = await cdp.eval<boolean>(`
+      (() => {
+        const speakBtn = Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Read to Me|Listen/i.test(b.innerText || ''));
+        if (!speakBtn) return false;
+        speakBtn.click();
+        return true;
+      })()
+    `);
+    await waitForDomSettle();
+    const speechProbeOk = {
+      earlyToggled: earlyBefore !== null && earlyAfter !== null && earlyBefore !== earlyAfter,
+      readAloudToggled: raBefore !== null && raAfter !== null && raBefore !== raAfter,
+      speakClicked,
+    };
+    recordProbe(
+      {
+        name: 'Read Aloud, EarlyReaderToggle & SpeakButton (K-2)',
+        ok: speechProbeOk.earlyToggled && speechProbeOk.readAloudToggled && speechProbeOk.speakClicked && consoleErrors.length === 0 && pageErrors.length === 0,
+        detail: JSON.stringify(speechProbeOk),
+      },
+      '/gk/unit-1/counting-10',
+      '1280x800'
+    );
+
+    // CurriculumSearchBar on #/ and #/grade-3
+    resetCollectors('/', '1280x800');
+    await navigateHash('/');
+    const searchLaunchOk = await cdp.eval<boolean>(`
+      (() => {
+        const inp = document.querySelector('input[aria-label="Search standards, skills, or studios"]');
+        if (!inp) return false;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+        setter?.call(inp, '5.NBT.B.6');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      })()
+    `);
+    await waitForDomSettle();
+    const searchMatchedLaunch = await cdp.eval<boolean>(
+      `document.body.innerText.includes('Box Division Studio')`
+    );
+    await navigateHash('/grade-3');
+    await cdp.eval(`
+      (() => {
+        const inp = document.querySelector('input[aria-label="Search standards, skills, or studios"]');
+        if (!inp) return;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+        setter?.call(inp, '5.NBT.B.6');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      })()
+    `);
+    await waitForDomSettle();
+    const crossGradeBannerOk = await cdp.eval<boolean>(
+      `document.body.innerText.includes('found in other grades')`
+    );
+    recordProbe(
+      {
+        name: 'CurriculumSearchBar live match & cross-grade banner',
+        ok: searchLaunchOk && searchMatchedLaunch && crossGradeBannerOk,
+        detail: `launchMatch=${searchMatchedLaunch}, crossGradeBanner=${crossGradeBannerOk}`,
+      },
+      '/#/grade-3',
+      '1280x800'
+    );
+
+    // WarmUpPage routine tabs, timer Start/Pause/Reset & Reveal Answer/Hide Answer
+    resetCollectors('/warm-up', '1280x800');
+    await navigateHash('/warm-up');
+    const routinesCount = await cdp.eval<number>(`
+      (() => {
+        const routineTabs = Array.from(document.querySelectorAll('[role="tablist"][aria-label="Number Talk routine"] [role="tab"]'));
+        for (const t of routineTabs) t.click();
+        return routineTabs.length;
+      })()
+    `);
+    await waitForDomSettle();
+    const startClicked = await cdp.eval<boolean>(`
+      (() => {
+        const startBtn = Array.from(document.querySelectorAll('main aside button')).find((b) => /Start/i.test(b.innerText || ''));
+        startBtn?.click();
+        return Boolean(startBtn);
+      })()
+    `);
+    await waitForDomSettle();
+    const timerToggled = startClicked && await cdp.eval<boolean>(`
+      (() => {
+        const pauseBtn = Array.from(document.querySelectorAll('main aside button')).find((b) => /Pause/i.test(b.innerText || ''));
+        pauseBtn?.click();
+        const resetBtn = Array.from(document.querySelectorAll('main aside button')).find((b) => /Reset/i.test(b.innerText || ''));
+        resetBtn?.click();
+        return Boolean(pauseBtn);
+      })()
+    `);
+    await waitForDomSettle();
+    const revClicked = await cdp.eval<boolean>(`
+      (() => {
+        const revBtn = Array.from(document.querySelectorAll('main button')).find((b) => /Reveal Answer/i.test(b.innerText || ''));
+        revBtn?.click();
+        return Boolean(revBtn);
+      })()
+    `);
+    await waitForDomSettle();
+    const revealToggled = revClicked && await cdp.eval<boolean>(`
+      (() => {
+        const hideBtn = Array.from(document.querySelectorAll('main button')).find((b) => /Hide Answer/i.test(b.innerText || ''));
+        hideBtn?.click();
+        return Boolean(hideBtn);
+      })()
+    `);
+    const warmUpProbe = { routinesCount, timerToggled, revealToggled };
+    recordProbe(
+      {
+        name: 'WarmUpPage routines, timer & Reveal/Hide Answer',
+        ok: warmUpProbe.routinesCount === 4 && warmUpProbe.timerToggled && warmUpProbe.revealToggled,
+        detail: JSON.stringify(warmUpProbe),
+      },
+      '/warm-up',
+      '1280x800'
+    );
+
+    // Class Display scaling at 1024x768
     await setViewport(1024, 768, false);
     resetCollectors('/division', '1024x768');
     await navigateHash('/division');
     const cdClicked = await cdp.eval<boolean>(`
       (() => {
-        const btn = Array.from(document.querySelectorAll('button')).find(
-          (b) => /Class Display/i.test(b.getAttribute('aria-label') || '') || /Class Display/i.test(b.textContent || '')
+        const btn = Array.from(document.querySelectorAll('header button')).find(
+          (b) => /Class Display/i.test(b.getAttribute('aria-label') || '')
         );
         if (!btn) return false;
         btn.click();
         return true;
       })()
     `);
-    await sleep(150);
+    await waitForDomSettle();
     const cdMetrics = await cdp.eval<{ toggled: boolean; rootPx: number; sw: number; iw: number }>(`
       (() => {
         const rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
@@ -637,59 +2056,596 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
         };
       })()
     `);
+    await auditCurrentDom(true);
     await cdp.eval(`
       (() => {
-        const btn = Array.from(document.querySelectorAll('button')).find(
-          (b) => /Class Display/i.test(b.getAttribute('aria-label') || '') || /Class Display/i.test(b.textContent || '')
+        const btn = Array.from(document.querySelectorAll('header button')).find(
+          (b) => /Class Display/i.test(b.getAttribute('aria-label') || '')
         );
         if (btn && document.documentElement.classList.contains('class-display')) btn.click();
       })()
     `);
-    await sleep(100);
-    const cdOk = cdClicked && cdMetrics.toggled && cdMetrics.rootPx >= 19 && cdMetrics.sw <= cdMetrics.iw + 1;
-    probes.push({
-      name: 'Class Display scaling (1024x768)',
-      ok: cdOk,
-      detail: `toggled=${cdMetrics.toggled}, rootFontSize=${cdMetrics.rootPx}px, scrollWidth=${cdMetrics.sw}/${cdMetrics.iw}`,
-    });
-    if (!cdOk) {
-      issues.push({
-        severity: 'P1',
-        kind: 'probe-fail',
+    await waitForDomSettle();
+    recordProbe(
+      {
+        name: 'Class Display scaling (1024x768)',
+        ok: cdClicked && cdMetrics.toggled && cdMetrics.rootPx >= 19 && cdMetrics.sw <= cdMetrics.iw + 1,
+        detail: `toggled=${cdMetrics.toggled}, rootFontSize=${cdMetrics.rootPx}px, scrollWidth=${cdMetrics.sw}/${cdMetrics.iw}`,
+      },
+      '/division',
+      '1024x768'
+    );
+
+    // ==================== P1-7: Portaled Modals Verification ====================
+    // 1. SchoolApprovalModal at 1440x900 & 390x844
+    let schoolModalOk = true;
+    const schoolDetails: string[] = [];
+    for (const [vpLabel, width, height, mobile] of [
+      ['1440x900', 1440, 900, false],
+      ['390x844', 390, 844, true],
+    ] as const) {
+      await setViewport(width, height, mobile);
+      resetCollectors('/', vpLabel);
+      await navigateHash('/');
+      await cdp.eval(`
+        (() => {
+          const btn = Array.from(document.querySelectorAll('main button')).find((b) => /For Teachers & School IT/i.test(b.innerText || ''));
+          btn?.click();
+        })()
+      `);
+      const schoolMounted = await waitForSelector('[role="dialog"][aria-labelledby="approval-modal-title"]');
+      let modalState = {
+        open: false,
+        modalLock: false,
+        tabsTested: 0,
+        gradeTabsTested: 0,
+        overflow: true,
+      };
+      if (schoolMounted) {
+        const tabsTested = await cdp.eval<number>(`
+          (() => {
+            const dialog = document.querySelector('[role="dialog"][aria-labelledby="approval-modal-title"]');
+            if (!dialog) return 0;
+            const tabs = Array.from(dialog.querySelectorAll('[role="tablist"][aria-label="Approval packet sections"] [role="tab"]'));
+            const stdTab = tabs.find((t) => /Standards/i.test(t.innerText || ''));
+            stdTab?.click();
+            return tabs.length;
+          })()
+        `);
+        await waitForDomSettle();
+        modalState = await cdp.eval(`
+          (() => {
+            const dialog = document.querySelector('[role="dialog"][aria-labelledby="approval-modal-title"]');
+            if (!dialog) return { open: false, modalLock: false, tabsTested: 0, gradeTabsTested: 0, overflow: true };
+            const gradeTabs = Array.from(dialog.querySelectorAll('[role="tablist"][aria-label="Select grade standards"] [role="tab"]'));
+            for (const g of gradeTabs) g.click();
+            const tabs = Array.from(dialog.querySelectorAll('[role="tablist"][aria-label="Approval packet sections"] [role="tab"]'));
+            for (const t of tabs) t.click();
+            return {
+              open: true,
+              modalLock: document.documentElement.classList.contains('modal-open'),
+              tabsTested: ${tabsTested},
+              gradeTabsTested: gradeTabs.length,
+              overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+            };
+          })()
+        `);
+      }
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await waitForDomSettle();
+      const closedCleanly = await cdp.eval<boolean>(
+        `!document.querySelector('[role="dialog"][aria-labelledby="approval-modal-title"]') && !document.documentElement.classList.contains('modal-open')`
+      );
+      if (!modalState.open || !modalState.modalLock || modalState.tabsTested !== 3 || modalState.gradeTabsTested !== 6 || modalState.overflow || !closedCleanly) {
+        schoolModalOk = false;
+      }
+      schoolDetails.push(`${vpLabel}:${JSON.stringify({ ...modalState, closedCleanly })}`);
+    }
+    recordProbe(
+      {
+        name: 'SchoolApprovalModal (1440x900 & 390x844)',
+        ok: schoolModalOk,
+        detail: schoolDetails.join(' | '),
+      },
+      '/',
+      '1440x900+390x844'
+    );
+
+    // 2. MathGlossaryModal at 1024x768 (with Class Display) & 390x844
+    let glossaryModalOk = true;
+    const glossaryDetails: string[] = [];
+    for (const [vpLabel, width, height, mobile] of [
+      ['1024x768', 1024, 768, false],
+      ['390x844', 390, 844, true],
+    ] as const) {
+      await setViewport(width, height, mobile);
+      resetCollectors('/', vpLabel);
+      await navigateHash('/');
+      if (!mobile) {
+        await cdp.eval(`
+          (() => {
+            const cd = Array.from(document.querySelectorAll('header button')).find((b) => /Class Display/i.test(b.getAttribute('aria-label') || ''));
+            if (cd && !document.documentElement.classList.contains('class-display')) cd.click();
+          })()
+        `);
+        await waitForDomSettle();
+        await cdp.eval(`
+          (() => {
+            const gl = Array.from(document.querySelectorAll('header button')).find((b) => /glossary/i.test(b.getAttribute('aria-label') || ''));
+            gl?.click();
+          })()
+        `);
+      } else {
+        await cdp.eval(`document.querySelector('header button[aria-label="Toggle classroom controls"]')?.click();`);
+        await waitForDomSettle();
+        await cdp.eval(`
+          (() => {
+            const nav = Array.from(document.querySelectorAll('header nav[aria-label="Classroom controls"]')).find(
+              (el) => window.getComputedStyle(el).display === 'grid'
+            );
+            const gl = Array.from(nav?.querySelectorAll('button') || []).find((b) => /Glossary/i.test(b.innerText || ''));
+            gl?.click();
+          })()
+        `);
+      }
+      const glMounted = await waitForSelector('[role="dialog"][aria-labelledby="glossary-modal-title"]');
+      let glState = {
+        open: false,
+        enMatch: false,
+        esMatch: false,
+        overflow: true,
+        rootPx: 16,
+      };
+      if (glMounted) {
+        await cdp.eval(`
+          (() => {
+            const inp = document.getElementById('glossary-search-input');
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            setter?.call(inp, 'quotient');
+            inp?.dispatchEvent(new Event('input', { bubbles: true }));
+          })()
+        `);
+        await waitForDomSettle();
+        const enMatch = await cdp.eval<boolean>(`
+          (() => {
+            const dialog = document.querySelector('[role="dialog"][aria-labelledby="glossary-modal-title"]');
+            return Boolean(dialog && /quotient/i.test(dialog.innerText));
+          })()
+        `);
+        await cdp.eval(`
+          (() => {
+            const inp = document.getElementById('glossary-search-input');
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            setter?.call(inp, 'cociente');
+            inp?.dispatchEvent(new Event('input', { bubbles: true }));
+          })()
+        `);
+        await waitForDomSettle();
+        const esMatch = await cdp.eval<boolean>(`
+          (() => {
+            const dialog = document.querySelector('[role="dialog"][aria-labelledby="glossary-modal-title"]');
+            return Boolean(dialog && /cociente/i.test(dialog.innerText));
+          })()
+        `);
+        glState = await cdp.eval(`
+          (() => {
+            const dialog = document.querySelector('[role="dialog"][aria-labelledby="glossary-modal-title"]');
+            const inp = document.getElementById('glossary-search-input');
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            setter?.call(inp, '');
+            inp?.dispatchEvent(new Event('input', { bubbles: true }));
+            const gradeTab = dialog?.querySelector('[role="tablist"][aria-label="Filter glossary by grade"] [role="tab"]:nth-child(2)');
+            gradeTab?.click();
+            return {
+              open: Boolean(dialog),
+              enMatch: ${enMatch},
+              esMatch: ${esMatch},
+              overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+              rootPx: parseFloat(window.getComputedStyle(document.documentElement).fontSize),
+            };
+          })()
+        `);
+      }
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await waitForDomSettle();
+      if (!mobile) {
+        await cdp.eval(`
+          (() => {
+            const cd = Array.from(document.querySelectorAll('header button')).find((b) => /Class Display/i.test(b.getAttribute('aria-label') || ''));
+            if (cd && document.documentElement.classList.contains('class-display')) cd.click();
+          })()
+        `);
+      }
+      if (!glState.open || !glState.enMatch || !glState.esMatch || glState.overflow || (!mobile && glState.rootPx < 19)) {
+        glossaryModalOk = false;
+      }
+      glossaryDetails.push(`${vpLabel}:${JSON.stringify(glState)}`);
+    }
+    recordProbe(
+      {
+        name: 'MathGlossaryModal (1024x768 Class Display & 390x844)',
+        ok: glossaryModalOk,
+        detail: glossaryDetails.join(' | '),
+      },
+      '/',
+      '1024x768+390x844'
+    );
+
+    // 3. QrShareModal at 1280x800 & 390x844
+    let qrModalOk = true;
+    const qrDetails: string[] = [];
+    for (const [vpLabel, width, height, mobile] of [
+      ['1280x800', 1280, 800, false],
+      ['390x844', 390, 844, true],
+    ] as const) {
+      await setViewport(width, height, mobile);
+      resetCollectors('/division', vpLabel);
+      await navigateHash('/division');
+      if (!mobile) {
+        await cdp.eval(`document.querySelector('header button[aria-label="Show QR code for this lesson"]')?.click();`);
+      } else {
+        await cdp.eval(`document.querySelector('header button[aria-label="Toggle classroom controls"]')?.click();`);
+        await waitForDomSettle();
+        await cdp.eval(`
+          (() => {
+            const nav = Array.from(document.querySelectorAll('header nav[aria-label="Classroom controls"]')).find(
+              (el) => window.getComputedStyle(el).display === 'grid'
+            );
+            const qr = Array.from(nav?.querySelectorAll('button') || []).find((b) => /QR Code/i.test(b.innerText || ''));
+            qr?.click();
+          })()
+        `);
+      }
+      await waitForDomSettle();
+      const qrState = await cdp.eval<{ open: boolean; svgW: number; svgH: number; copiedText: boolean; overflow: boolean }>(`
+        (() => {
+          const dialog = document.querySelector('[role="dialog"][aria-labelledby="qr-share-modal-title"]');
+          const svg = dialog?.querySelector('svg[role="img"]');
+          const copyBtn = Array.from(dialog?.querySelectorAll('button') || []).find((b) => /Copy Link/i.test(b.innerText || ''));
+          copyBtn?.click();
+          const sr = svg ? svg.getBoundingClientRect() : { width: 0, height: 0 };
+          return {
+            open: Boolean(dialog),
+            svgW: Math.round(sr.width),
+            svgH: Math.round(sr.height),
+            copiedText: Boolean(copyBtn),
+            overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          };
+        })()
+      `);
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await waitForDomSettle();
+      const qrClosed = await cdp.eval<boolean>(
+        `!document.querySelector('[role="dialog"][aria-labelledby="qr-share-modal-title"]')`
+      );
+      if (!qrState.open || qrState.svgW < 100 || qrState.svgH < 100 || !qrState.copiedText || qrState.overflow || !qrClosed) {
+        qrModalOk = false;
+      }
+      qrDetails.push(`${vpLabel}:${JSON.stringify({ ...qrState, qrClosed })}`);
+    }
+    recordProbe(
+      {
+        name: 'QrShareModal (1280x800 & 390x844)',
+        ok: qrModalOk,
+        detail: qrDetails.join(' | '),
+      },
+      '/division',
+      '1280x800+390x844'
+    );
+
+    // ==================== P1-8: @media print Verification ====================
+    if (isDirectRun) console.log('[audit] P1-8: @media print probes...');
+    await setViewport(1280, 800, false);
+    const printTargets = [
+      {
+        label: 'Unit Studio (/division)',
         route: '/division',
-        viewport: '1024x768',
-        message: `Class Display probe failed: ${JSON.stringify(cdMetrics)}`,
-      });
+        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /Print Worksheet/i.test(b.innerText || ''))?.click();`,
+        expectTexts: ['Answer Key'],
+      },
+      {
+        label: 'Exit Ticket (/exit-ticket)',
+        route: '/exit-ticket',
+        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /Print Exit Ticket/i.test(b.innerText || ''))?.click();`,
+        expectTexts: ['Teacher Answer Key'],
+      },
+      {
+        label: 'Review Packet (/review-packet)',
+        route: '/review-packet',
+        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /Print Packet/i.test(b.innerText || ''))?.click();`,
+        expectTexts: ['Teacher Answer Key'],
+      },
+      {
+        label: 'Word Problems (/word-problems)',
+        route: '/word-problems',
+        openTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /^Print$/i.test((b.innerText || '').trim()))?.click();`,
+        expectTexts: ['Teacher Answer Key'],
+      },
+      {
+        label: 'SchoolApprovalModal (ItSummaryPrintSheet)',
+        route: '/',
+        preTrigger: `Array.from(document.querySelectorAll('main button')).find((b) => /For Teachers & School IT/i.test(b.innerText || ''))?.click();`,
+        waitForSelectorBeforePrint: '[role="dialog"][aria-labelledby="approval-modal-title"]',
+        openTrigger: `
+          const dlg = document.querySelector('[role="dialog"][aria-labelledby="approval-modal-title"]');
+          Array.from(dlg?.querySelectorAll('button') || []).find((b) => /Print 1-Page IT Summary/i.test(b.innerText || ''))?.click();
+        `,
+        expectTexts: ['School IT & Privacy Approval Summary', 'CCSS Curriculum Alignment'],
+      },
+    ];
+
+    let printPass = 0;
+    const printFailures: string[] = [];
+    for (const target of printTargets) {
+      resetCollectors(target.route, 'print');
+      await coldNavigateUrl(`${baseUrl}/#${target.route}`);
+
+      if ('preTrigger' in target && target.preTrigger) {
+        await cdp.eval(target.preTrigger);
+        if (target.waitForSelectorBeforePrint) {
+          await waitForSelector(target.waitForSelectorBeforePrint);
+        }
+      }
+
+      // Stub window.print and hold short <= 1000ms unmount timers during print inspection
+      await cdp.eval(`
+        (() => {
+          window.__origPrint = window.print;
+          window.__origSetTimeout = window.setTimeout;
+          window.__heldTimeouts = [];
+          window.print = () => { window.__printCalled = true; };
+          window.setTimeout = (fn, delay, ...args) => {
+            if (typeof delay === 'number' && delay <= 1000 && typeof fn === 'function') {
+              window.__heldTimeouts.push(() => fn(...args));
+              return window.__heldTimeouts.length;
+            }
+            return window.__origSetTimeout.call(window, fn, delay, ...args);
+          };
+          ${target.openTrigger}
+        })()
+      `);
+
+      // Wait for #print-worksheet-root
+      for (let i = 0; i < 40; i++) {
+        const mounted = await cdp.eval<boolean>(`Boolean(document.getElementById('print-worksheet-root'))`);
+        if (mounted) break;
+        await sleep(25);
+      }
+
+      await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+      await waitForDomSettle();
+
+      const printMetrics = await cdp.eval<{
+        hasRoot: boolean;
+        rootVisible: boolean;
+        shellHidden: boolean;
+        textMatches: boolean;
+        overflow: boolean;
+      }>(`
+        (() => {
+          const root = document.getElementById('print-worksheet-root');
+          const shell = document.getElementById('app-shell');
+          if (!root || !shell) return { hasRoot: false, rootVisible: false, shellHidden: false, textMatches: false, overflow: true };
+          const rootDisplay = window.getComputedStyle(root).display;
+          const shellDisplay = window.getComputedStyle(shell).display;
+          const txt = (root.innerText || '').toLowerCase();
+          const expected = ${JSON.stringify(target.expectTexts)};
+          const textMatches = expected.every((s) => txt.includes(s.toLowerCase()));
+          const rootRect = root.getBoundingClientRect();
+          const childClip = Array.from(root.querySelectorAll('svg, table')).some(
+            (el) => el.getBoundingClientRect().right > rootRect.right + 4
+          );
+          return {
+            hasRoot: true,
+            rootVisible: rootDisplay !== 'none',
+            shellHidden: shellDisplay === 'none',
+            textMatches,
+            overflow: document.documentElement.scrollWidth > window.innerWidth + 2 || childClip,
+          };
+        })()
+      `);
+
+      await cdp.send('Emulation.setEmulatedMedia', { media: '' });
+      await cdp.eval(`
+        (() => {
+          for (const cb of (window.__heldTimeouts || [])) {
+            try { cb(); } catch {}
+          }
+          window.__heldTimeouts = [];
+          window.dispatchEvent(new Event('afterprint'));
+          if (window.__origPrint) window.print = window.__origPrint;
+          if (window.__origSetTimeout) window.setTimeout = window.__origSetTimeout;
+        })()
+      `);
+      await waitForDomSettle();
+
+      if (
+        printMetrics.hasRoot &&
+        printMetrics.rootVisible &&
+        printMetrics.shellHidden &&
+        printMetrics.textMatches &&
+        !printMetrics.overflow
+      ) {
+        printPass += 1;
+      } else {
+        printFailures.push(`${target.label}: ${JSON.stringify(printMetrics)}`);
+      }
+    }
+    recordProbe(
+      {
+        name: '@media print verification across all 5 printable surfaces',
+        ok: printPass === printTargets.length,
+        detail: `${printPass}/${printTargets.length} print surfaces passed${printFailures.length ? `; ${printFailures.join(' | ')}` : ''}`,
+      },
+      '/print',
+      'print'
+    );
+
+    // ==================== P0-2: VITE_API_BASE_URL Cloud Build + Live Server Probe ====================
+    if (isDirectRun) console.log('[audit] P0-2: cloud build + live server probe...');
+    const apiPort = await getFreePort();
+    tmpCloudDist = fs.mkdtempSync(path.join(os.tmpdir(), 'em-audit-cloud-dist-'));
+    const apiBaseUrl = `http://127.0.0.1:${apiPort}`;
+
+    // Build temp non-HTTPS cloud bundle
+    const cloudBuildRes = await runProcess(
+      process.execPath,
+      [viteBin, 'build', '--outDir', tmpCloudDist],
+      {
+        cwd: REPO_ROOT,
+        env: {
+          VITE_ENFORCE_HTTPS: 'false',
+          VITE_API_BASE_URL: apiBaseUrl,
+        },
+      }
+    );
+    if (!cloudBuildRes.ok) {
+      throw new Error(`Cloud Vite build failed: ${cloudBuildRes.stderr || cloudBuildRes.stdout}`);
     }
 
-    // Probe 4: Word Problem Studio render & screenshot
+    cloudWebServer = await startStaticDistServer(tmpCloudDist);
+    const cloudWebUrl = cloudWebServer.url;
+    allowedOrigins.add(cloudWebUrl);
+
+    apiProc = spawn(
+      process.execPath,
+      [tsxCli, 'src/index.ts'],
+      {
+        cwd: SERVER_DIR,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          PORT: String(apiPort),
+          ALLOWED_ORIGINS: cloudWebUrl,
+          NODE_ENV: 'development',
+        },
+      }
+    );
+    await waitForHttpOk(`${apiBaseUrl}/healthz`, 15000);
+    allowedOrigins.add(apiBaseUrl);
+
+    // Verify CSP & Cloud UI across /division, /exit-ticket, /review-packet, /word-problems at 1280x800, 1024x768, 390x844
     await setViewport(1280, 800, false);
-    resetCollectors('/word-problems', '1280x800');
-    await navigateHash('/word-problems');
-    await sleep(250);
-    await auditCurrentDom(true);
-    const wpShot = await cdp.capturePng('spot_word_problems_1280x800.png');
-    screenshots.push(wpShot);
-    probes.push({
-      name: 'Word Problem Studio render (1280x800)',
-      ok: consoleErrors.length === 0 && pageErrors.length === 0,
-      detail: `consoleErrors=${consoleErrors.length}, pageErrors=${pageErrors.length}`,
-      screenshot: wpShot,
-    });
+    resetCollectors('/', '1280x800-cloud');
+    await coldNavigateUrl(`${cloudWebUrl}/#/`);
+    const cloudCsp = await cdp.eval<string>(
+      `document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') || ''`
+    );
+    const cloudCspOk = cloudCsp.includes(`connect-src 'self' ${apiBaseUrl}`);
+
+    const cloudRoutesToCheck = [
+      { route: '/division', hasStoryRemix: true, hasDownloadPdf: true },
+      { route: '/exit-ticket', hasStoryRemix: false, hasDownloadPdf: true },
+      { route: '/review-packet', hasStoryRemix: false, hasDownloadPdf: true },
+      { route: '/word-problems', hasStoryRemix: true, hasDownloadPdf: true },
+    ];
+
+    let cloudLayoutOk = true;
+    const cloudLayoutIssues: string[] = [];
+    for (const [vpLabel, width, height, mobile] of [
+      ['1280x800', 1280, 800, false],
+      ['1024x768', 1024, 768, false],
+      ['390x844', 390, 844, true],
+    ] as const) {
+      await setViewport(width, height, mobile);
+      for (const spec of cloudRoutesToCheck) {
+        resetCollectors(spec.route, `${vpLabel}-cloud`);
+        await coldNavigateUrl(`${cloudWebUrl}/#${spec.route}`);
+        if (spec.route === '/division') {
+          await cdp.eval(`
+            (() => {
+              const sm = Array.from(document.querySelectorAll('main button')).find((b) => /Story Mode/i.test(b.innerText || ''));
+              sm?.click();
+            })()
+          `);
+          await waitForDomSettle();
+        }
+        await auditCurrentDom(true);
+        const btnCheck = await cdp.eval<{
+          hasDownloadPdf: boolean;
+          hasStoryBtn: boolean;
+          overflow: boolean;
+        }>(`
+          (() => {
+            const buttons = Array.from(document.querySelectorAll('main button'));
+            const hasDownloadPdf = buttons.some((b) => /Download PDF/i.test(b.innerText || ''));
+            const hasStoryBtn = buttons.some((b) => /Remix this story|Generate Fresh Stories|Remix Stories/i.test(b.innerText || ''));
+            return {
+              hasDownloadPdf,
+              hasStoryBtn,
+              overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+            };
+          })()
+        `);
+        if (
+          !btnCheck.hasDownloadPdf ||
+          (spec.hasStoryRemix && !btnCheck.hasStoryBtn) ||
+          btnCheck.overflow
+        ) {
+          cloudLayoutOk = false;
+          cloudLayoutIssues.push(`${spec.route}@${vpLabel}:${JSON.stringify(btnCheck)}`);
+        }
+        if (spec.route === '/word-problems' && vpLabel === '1280x800') {
+          const wpShot = await cdp.capturePng('spot_word_problems_1280x800.png');
+          screenshots.push(wpShot);
+        }
+      }
+    }
+
+    // Trigger real Download PDF POST /api/v1/pdf/worksheet on /division and verify HTTP 200 application/pdf
+    await setViewport(1280, 800, false);
+    resetCollectors('/division', '1280x800-cloud-pdf');
+    await coldNavigateUrl(`${cloudWebUrl}/#/division`);
+    responseStatusMap.delete(`${apiBaseUrl}/api/v1/pdf/worksheet`);
+    await cdp.eval(`
+      (() => {
+        const dl = Array.from(document.querySelectorAll('main button')).find((b) => /Download PDF/i.test(b.innerText || ''));
+        dl?.click();
+      })()
+    `);
+    let pdfResponse: { status: number; mimeType: string } | undefined;
+    const pdfWaitStart = Date.now();
+    while (Date.now() - pdfWaitStart < 10000) {
+      pdfResponse = responseStatusMap.get(`${apiBaseUrl}/api/v1/pdf/worksheet`);
+      if (pdfResponse) break;
+      await sleep(50);
+    }
+    const cloudPdfPostOk =
+      Boolean(pdfResponse) &&
+      pdfResponse?.status === 200 &&
+      pdfResponse?.mimeType === 'application/pdf';
+
+    recordProbe(
+      {
+        name: 'Cloud VITE_API_BASE_URL build, CSP, UI & live Download PDF POST',
+        ok: cloudCspOk && cloudLayoutOk && cloudPdfPostOk,
+        detail: `csp=${cloudCspOk}, ui=${cloudLayoutOk}${cloudLayoutIssues.length ? ` (${cloudLayoutIssues.join('; ')})` : ''}, pdfStatus=${pdfResponse?.status ?? 'none'} (${pdfResponse?.mimeType ?? 'none'})`,
+      },
+      '/cloud-probe',
+      '1280x800'
+    );
   } finally {
     if (cdp) cdp.close();
     killTree(edgeProc);
-    killTree(viteProc);
+    killTree(apiProc);
+    if (cloudWebServer) await cloudWebServer.close();
+    await distServer.close();
     try {
-      await sleep(300);
+      await sleep(250);
       fs.rmSync(tmpProfile, { recursive: true, force: true });
+      if (tmpCloudDist) {
+        fs.rmSync(tmpCloudDist, { recursive: true, force: true });
+      }
     } catch {
       // ignore temp cleanup lock
     }
   }
 
   return {
-    ok: issues.filter((i) => i.severity === 'P0' || i.severity === 'P1').length === 0,
+    ok: issues.length === 0,
     durationMs: Date.now() - startedAt,
     routesCount: allRoutes.length,
     checksRun,
@@ -709,9 +2665,14 @@ if (isDirectRun) {
       console.log(
         `Runtime Browser Audit: ${report.ok ? 'PASS' : 'FAIL'} (${report.routesCount} routes, ${report.checksRun} DOM checks, ${report.probes.length} probes, ${report.issues.length} issues, ${(report.durationMs / 1000).toFixed(1)}s)`
       );
+      for (const probe of report.probes) {
+        console.log(`  [${probe.ok ? 'PASS' : 'FAIL'}] ${probe.name}: ${probe.detail}`);
+      }
       if (report.issues.length > 0) {
         for (const issue of report.issues) {
-          console.log(`  [${issue.severity}] ${issue.kind} ${issue.route} @ ${issue.viewport}: ${issue.message}`);
+          console.log(
+            `  [${issue.severity}] ${issue.kind} ${issue.route} @ ${issue.viewport}: ${issue.message}`
+          );
         }
       }
       process.exit(report.ok ? 0 : 1);

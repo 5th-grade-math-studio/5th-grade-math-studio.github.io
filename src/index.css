@@ -269,7 +269,7 @@ input[type="number"] {
 
 /* Touch-friendly range sliders */
 input[type="range"] {
-  min-height: 28px;
+  min-height: 44px;
   cursor: pointer;
 }
 input[type="range"]::-webkit-slider-thumb {

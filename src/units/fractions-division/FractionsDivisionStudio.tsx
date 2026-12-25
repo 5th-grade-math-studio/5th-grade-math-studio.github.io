@@ -801,7 +801,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
             onChange={(e) => setDraftA(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
             aria-label="Sandwiches (1 to 8)"
-            className="tabular-nums h-[38px] w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
+            className="tabular-nums min-h-[44px] w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
           />
           <span className="font-black text-[var(--ink-muted)]">÷</span>
           <input
@@ -811,7 +811,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
             onChange={(e) => setDraftB(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
             aria-label="People sharing (2 to 8)"
-            className="tabular-nums h-[38px] w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
+            className="tabular-nums min-h-[44px] w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
           />
         </>
       ) : (
@@ -823,7 +823,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
             onChange={(e) => setDraftWfW(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
             aria-label="Whole number (1 to 6)"
-            className="tabular-nums h-[38px] w-12 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
+            className="tabular-nums min-h-[44px] w-12 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
           />
           <span className="font-black text-[var(--ink-muted)]">×</span>
           <input
@@ -833,7 +833,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
             onChange={(e) => setDraftWfN(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
             aria-label="Fraction numerator"
-            className="tabular-nums h-[38px] w-12 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
+            className="tabular-nums min-h-[44px] w-12 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
           />
           <span className="font-black text-[var(--ink-muted)]">/</span>
           <input
@@ -843,7 +843,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
             onChange={(e) => setDraftWfD(e.target.value.replace(/[^\d]/g, ''))}
             onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
             aria-label="Fraction denominator (2 to 8)"
-            className="tabular-nums h-[38px] w-12 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
+            className="tabular-nums min-h-[44px] w-12 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45"
           />
         </>
       )}
@@ -1458,7 +1458,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                     playSound('click');
                   }}
                   aria-label="Reset demo steps"
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold focus-visible:ring-3 focus-visible:ring-teal-700/45"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold focus-visible:ring-3 focus-visible:ring-teal-700/45"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -1472,7 +1472,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-0.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2.5 py-0.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "totalChecked": 13318,
+  "totalChecked": 16149,
   "totalFindings": 0,
   "uniqueFindings": 0,
   "surfaceSummaries": [
@@ -51,7 +51,7 @@
     },
     {
       "surface": "store-kit-anchor",
-      "checkedItems": 6,
+      "checkedItems": 21,
       "findingCount": 0,
       "uniquePromptFindings": 0,
       "criticalCount": 0,
@@ -69,7 +69,16 @@
     },
     {
       "surface": "server-pdf",
-      "checkedItems": 108,
+      "checkedItems": 324,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "rendered-jsx",
+      "checkedItems": 2600,
       "findingCount": 0,
       "uniquePromptFindings": 0,
       "criticalCount": 0,

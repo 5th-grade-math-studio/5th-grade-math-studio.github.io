@@ -458,9 +458,9 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
         <div className="mb-3 flex flex-col gap-2 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:items-center @min-[640px]:justify-between">
           {mode !== 'sprint' ? (
             <div className="flex items-center gap-1.5">
-              <input type="text" inputMode="numeric" value={draftA} onChange={(e) => setDraftA(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="First factor" className="tabular-nums h-[38px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
+              <input type="text" inputMode="numeric" value={draftA} onChange={(e) => setDraftA(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="First factor" className="tabular-nums min-h-[44px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
               <span className="font-black text-[var(--ink-soft)]">×</span>
-              <input type="text" inputMode="numeric" value={draftB} onChange={(e) => setDraftB(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="Second factor" className="tabular-nums h-[38px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
+              <input type="text" inputMode="numeric" value={draftB} onChange={(e) => setDraftB(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyCustom(draftA, draftB)} aria-label="Second factor" className="tabular-nums min-h-[44px] w-16 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white text-center text-sm font-black" />
               <button type="button" onClick={() => applyCustom(draftA, draftB)} className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white hover:bg-teal-800">Load</button>
             </div>
           ) : (
@@ -605,7 +605,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2 py-0.5 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2 py-0.5 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>

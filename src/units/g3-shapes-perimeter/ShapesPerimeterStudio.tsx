@@ -1385,7 +1385,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       playSound('click');
                       setSpeed(sp);
                     }}
-                    className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
+                    className={`min-h-[44px] min-w-[44px] rounded-lg border px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
                       speed === sp
                         ? 'border-amber-700 bg-amber-700 text-white'
                         : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-100'

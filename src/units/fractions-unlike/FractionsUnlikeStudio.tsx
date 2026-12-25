@@ -811,7 +811,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               onChange={(e) => setDraftW1(e.target.value.replace(/[^\d]/g, '').slice(0, 1))}
               aria-label="First whole number"
               placeholder="0"
-              className="tabular-nums h-8 w-8 rounded-lg border border-slate-300 text-center text-xs font-black"
+              className="tabular-nums min-h-[44px] min-w-[44px] w-11 rounded-lg border border-slate-300 text-center text-xs font-black"
             />
             <input
               type="text"
@@ -820,7 +820,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               onChange={(e) => setDraftN1(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
               aria-label="First numerator"
               placeholder="n"
-              className="tabular-nums h-8 w-9 rounded-lg border border-indigo-300 text-center text-xs font-black"
+              className="tabular-nums min-h-[44px] min-w-[44px] w-11 rounded-lg border border-indigo-300 text-center text-xs font-black"
             />
             <span className="text-xs font-black text-slate-600">/</span>
             <input
@@ -830,7 +830,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               onChange={(e) => setDraftD1(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
               aria-label="First denominator"
               placeholder="d"
-              className="tabular-nums h-8 w-9 rounded-lg border border-indigo-300 text-center text-xs font-black"
+              className="tabular-nums min-h-[44px] min-w-[44px] w-11 rounded-lg border border-indigo-300 text-center text-xs font-black"
             />
           </div>
 
@@ -846,7 +846,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               onChange={(e) => setDraftW2(e.target.value.replace(/[^\d]/g, '').slice(0, 1))}
               aria-label="Second whole number"
               placeholder="0"
-              className="tabular-nums h-8 w-8 rounded-lg border border-slate-300 text-center text-xs font-black"
+              className="tabular-nums min-h-[44px] min-w-[44px] w-11 rounded-lg border border-slate-300 text-center text-xs font-black"
             />
             <input
               type="text"
@@ -855,7 +855,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               onChange={(e) => setDraftN2(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
               aria-label="Second numerator"
               placeholder="n"
-              className="tabular-nums h-8 w-9 rounded-lg border border-amber-300 text-center text-xs font-black"
+              className="tabular-nums min-h-[44px] min-w-[44px] w-11 rounded-lg border border-amber-300 text-center text-xs font-black"
             />
             <span className="text-xs font-black text-slate-600">/</span>
             <input
@@ -865,7 +865,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               onChange={(e) => setDraftD2(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
               aria-label="Second denominator"
               placeholder="d"
-              className="tabular-nums h-8 w-9 rounded-lg border border-amber-300 text-center text-xs font-black"
+              className="tabular-nums min-h-[44px] min-w-[44px] w-11 rounded-lg border border-amber-300 text-center text-xs font-black"
             />
           </div>
 
@@ -1184,7 +1184,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                     resetDemo();
                     playSound('click');
                   }}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -1198,7 +1198,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                       type="button"
                       aria-pressed={speed === spd}
                       onClick={() => setSpeed(spd)}
-                      className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
+                      className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1 capitalize ${
                         speed === spd ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >

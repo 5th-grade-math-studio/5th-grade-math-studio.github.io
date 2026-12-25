@@ -215,7 +215,7 @@ function renderPictureGraphWorkspace(): string {
 }
 
 function renderLShapeWorkspace(outerW: number, outerH: number, cutW: number, cutH: number): string {
-  const cell = 10.5;
+  const cell = Math.min(10.5, 108 / Math.max(outerW, 1), 66 / Math.max(outerH, 1));
   const ox = 22;
   const oy = 14;
   const rects: string[] = [];

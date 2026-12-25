@@ -718,7 +718,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2.5 py-1 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>

@@ -946,7 +946,7 @@ export function GeometryTimeMoneyStudio({ params, updateParams }: GeometryTimeMo
                     type="button"
                     onClick={() => setSpeed(sp)}
                     aria-pressed={speed === sp}
-                    className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 text-xs font-extrabold ${
+                    className={`min-h-[44px] min-w-[44px] cursor-pointer rounded-xl border px-2.5 text-xs font-extrabold ${
                       speed === sp
                         ? 'border-emerald-700 bg-emerald-700 text-white'
                         : 'border-[var(--border-warm)] bg-white text-slate-700 hover:bg-emerald-50'

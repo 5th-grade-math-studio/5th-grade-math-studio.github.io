@@ -1219,7 +1219,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                   playSound('click');
                 }}
                 aria-label="Reset demo steps"
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset
@@ -1233,7 +1233,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     type="button"
                     aria-pressed={speed === s}
                     onClick={() => setSpeed(s)}
-                    className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${
+                    className={`min-h-[44px] min-w-[44px] rounded-md px-2.5 py-1 capitalize ${
                       speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                     }`}
                   >

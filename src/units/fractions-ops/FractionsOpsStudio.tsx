@@ -785,9 +785,9 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
       ? solved
         ? undefined
         : stepIdx === 0
-          ? 'Step 1: Count overlapping squares (columns × rows)'
+          ? 'Step 1: Count overlap (cols × rows)'
           : stepIdx === 1
-            ? `Overlap: ${areaSol.overlapSquares}/? — count equal parts in 1 whole`
+            ? `Overlap: ${areaSol.overlapSquares}/? (count 1 whole)`
             : `Overlap: ${areaSol.overlapSquares}/${areaSol.squaresPerWhole} = ?`
       : undefined;
 
@@ -1027,7 +1027,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     onChange={(e) => setDraftAn(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                     aria-label="Factor A numerator"
-                    className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
+                    className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
                   />
                   <span className="font-black text-[var(--ink-soft)]">/</span>
                   <input
@@ -1037,7 +1037,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     onChange={(e) => setDraftAd(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                     aria-label="Factor A denominator"
-                    className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
+                    className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
                   />
                   <span className="px-0.5 font-black text-[var(--ink-muted)]">×</span>
                   <input
@@ -1047,7 +1047,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     onChange={(e) => setDraftBn(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                     aria-label="Factor B numerator"
-                    className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
+                    className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
                   />
                   <span className="font-black text-[var(--ink-soft)]">/</span>
                   <input
@@ -1057,7 +1057,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     onChange={(e) => setDraftBd(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                     aria-label="Factor B denominator"
-                    className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
+                    className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
                   />
                 </div>
               )}
@@ -1074,7 +1074,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     onChange={(e) => setDraftSv(e.target.value.replace(/[^\d.]/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                     aria-label="Scaling start value"
-                    className="tabular-nums h-[38px] w-16 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
+                    className="tabular-nums min-h-[44px] w-16 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
                   />
                   <span className="px-0.5 font-black text-[var(--ink-muted)]">×</span>
                   <input
@@ -1084,7 +1084,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     onChange={(e) => setDraftFn(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                     aria-label="Scaling factor numerator"
-                    className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
+                    className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
                   />
                   <span className="font-black text-[var(--ink-soft)]">/</span>
                   <input
@@ -1094,7 +1094,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     onChange={(e) => setDraftFd(e.target.value.replace(/[^\d]/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                     aria-label="Scaling factor denominator"
-                    className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
+                    className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold"
                   />
                 </div>
               )}
@@ -1138,7 +1138,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                       onChange={(e) => setDraftDw(e.target.value.replace(/[^\d]/g, ''))}
                       onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                       aria-label="Whole number (2 to 6)"
-                      className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold text-[var(--ink)]"
+                      className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold text-[var(--ink)]"
                     />
                   </label>
                   <label className="tabular-nums flex items-center gap-1 text-xs font-bold text-[var(--ink-muted)]">
@@ -1150,7 +1150,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                       onChange={(e) => setDraftDd(e.target.value.replace(/[^\d]/g, ''))}
                       onKeyDown={(e) => e.key === 'Enter' && handleLoadCustom()}
                       aria-label="Unit denominator (2 to 6)"
-                      className="tabular-nums h-[38px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold text-[var(--ink)]"
+                      className="tabular-nums min-h-[44px] w-11 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-extrabold text-[var(--ink)]"
                     />
                   </label>
                 </div>
@@ -1271,7 +1271,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     playSound('click');
                   }}
                   aria-label="Reset demo steps"
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Reset
@@ -1285,7 +1285,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2.5 py-1 capitalize ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >

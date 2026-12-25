@@ -1263,7 +1263,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
+                      className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1 capitalize ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1280,8 +1280,8 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
               </div>
             </div>
 
-            <div className="animate-step-pop flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-sm font-semibold text-indigo-950">
-              <span className="tabular-nums">{demoNarration}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-sm font-semibold text-indigo-950">
+              <span className="animate-step-pop tabular-nums">{demoNarration}</span>
               <SpeakButton text={demoNarration} />
             </div>
 

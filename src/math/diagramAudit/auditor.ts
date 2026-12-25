@@ -1,6 +1,6 @@
 import { formatGradeLabel, GRADE_LIST, type GradeId } from '../../data/curriculum.ts';
 import type { WorksheetSpec } from '../../components/worksheet/types.ts';
-import type { PdfWorksheetRequest } from '../../services/cloudApi.ts';
+import { buildWorksheetPdfRequest } from '../../components/worksheet/worksheetPdfRequest.ts';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
@@ -473,121 +473,105 @@ export function runAppDiagramAudit(): DiagramAuditReport {
   ]);
 }
 
-function buildPureWorksheetPdfRequest(builder: WorksheetBuilderEntry, seed: number): PdfWorksheetRequest {
-  const spec = withSeededMathRandom(seed, () => builder.build());
-  const unitMatch = spec.subtitle.match(/\bUnit\s+\d+[A-Z]?\b/i);
-  const unitLabel = (unitMatch?.[0] ?? spec.title).trim().slice(0, 60) || 'Worksheet';
-  const standard = extractStandardsFromSubtitle(spec.subtitle);
-
-  return {
-    title: spec.title.slice(0, 120),
-    subtitle: spec.subtitle.slice(0, 160),
-    directions: spec.directions.slice(0, 400),
-    grade: builder.grade,
-    includeAnswerKey: true,
-    problems: spec.problems.slice(0, 8).map((p) => {
-      const workspace = worksheetVisualToPdfWorkspace(p.visual);
-      return {
-        id: p.id,
-        unitLabel,
-        standard,
-        prompt: p.prompt.trim().slice(0, 600),
-        expectedDisplay: p.answer.slice(0, 80),
-        hint: p.stepsSummary.slice(0, 400),
-        workStyle: 'box',
-        ...(workspace ? { workspace } : {}),
-      };
-    }),
-  };
-}
-
 export function buildPdfAuditRequests(): PdfAuditInputItem[] {
   const requests: PdfAuditInputItem[] = [];
 
-  // 1. All 48 Unit Worksheets across all 6 grades
+  // 1. All 48 Unit Worksheets across all 6 grades x 3 seeds using real buildWorksheetPdfRequest()
   for (const builder of WORKSHEET_BUILDERS) {
-    requests.push({
-      surface: 'unit-worksheet',
-      generator: `unit-worksheet:${builder.id}`,
-      request: buildPureWorksheetPdfRequest(builder, 101),
-    });
+    for (const seed of [101, 202, 303] as const) {
+      const spec = withSeededMathRandom(seed, () => builder.build());
+      requests.push({
+        surface: 'unit-worksheet',
+        generator: `unit-worksheet:${builder.id}`,
+        request: buildWorksheetPdfRequest(spec),
+      });
+    }
   }
 
-  // 2. All Exit Ticket topics across K-5
+  // 2. All 48 Exit Ticket topics across K-5 x 3 seeds
   for (const topicMeta of EXIT_TICKET_TOPICS) {
     const topic = topicMeta.id;
     const grade = topicMeta.grade;
-    const qs = generateExitTicket(topic, 6, 202605);
-    requests.push({
-      surface: 'exit-ticket',
-      generator: topic,
-      request: {
-        title: `Exit Ticket - ${topic}`,
-        subtitle: `${formatGradeLabel(grade)} · ${topic}`,
-        directions: 'Show your work cleanly in each box.',
-        grade,
-        includeAnswerKey: true,
-        problems: qs.map((q) => {
-          const ws = deriveTopicPdfWorkspace(topic, q.prompt, q.standard);
-          return {
-            id: q.id,
-            unitLabel: q.unitLabel.slice(0, 60),
-            standard: q.standard.slice(0, 40),
-            prompt: q.prompt.slice(0, 600),
-            ...(q.choices ? { choices: q.choices.slice(0, 6) } : {}),
-            expectedDisplay: q.expectedDisplay.slice(0, 80),
-            hint: q.hint.slice(0, 400),
-            workStyle: 'box',
-            ...(ws ? { workspace: ws } : {}),
-          };
-        }),
-      },
-    });
+    for (const seed of [202605, 1, 42] as const) {
+      const qs = generateExitTicket(topic, 6, seed);
+      requests.push({
+        surface: 'exit-ticket',
+        generator: `${topic}:s${seed}`,
+        request: {
+          title: `Exit Ticket - ${topic}`,
+          subtitle: `${formatGradeLabel(grade)} · ${topic} · Seed ${seed}`,
+          directions: 'Show your work cleanly in each box.',
+          grade,
+          includeAnswerKey: true,
+          problems: qs.map((q) => {
+            const ws = deriveTopicPdfWorkspace(topic, q.prompt, q.standard);
+            return {
+              id: q.id,
+              unitLabel: q.unitLabel.slice(0, 60),
+              standard: q.standard.slice(0, 40),
+              prompt: q.prompt.slice(0, 600),
+              ...(q.choices ? { choices: q.choices.slice(0, 6) } : {}),
+              expectedDisplay: q.expectedDisplay.slice(0, 80),
+              hint: q.hint.slice(0, 400),
+              workStyle: 'box',
+              ...(ws ? { workspace: ws } : {}),
+            };
+          }),
+        },
+      });
+    }
   }
 
-  // 3. Review Packets (one per grade 0..5)
+  // 3. Review Packets across Grades 0..5 x multiple unit combinations & seeds
   for (const g of GRADE_LIST) {
-    const packet = generateReviewPacket({
-      grade: g.grade,
-      units: ['unit-1', 'unit-2', 'unit-3', 'unit-7'],
-      count: 6,
-      seed: 202605,
-    });
-    requests.push({
-      surface: 'review-packet',
-      generator: `review-packet:g${g.grade}`,
-      request: {
-        title: packet.title.slice(0, 120),
-        subtitle: packet.subtitle.slice(0, 160),
-        directions: packet.directions.slice(0, 400),
-        grade: g.grade,
-        includeAnswerKey: true,
-        problems: packet.problems.map((p) => {
-          const topic = (
-            g.grade === 5
-              ? p.unitId
-              : g.grade === 0
-                ? `gk-${p.unitId}`
-                : `g${g.grade}-${p.unitId}`
-          ) as ExitTicketTopic;
-          const ws = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
-          return {
-            id: p.id,
-            unitLabel: p.unitLabel.slice(0, 60),
-            standard: p.standard.slice(0, 40),
-            prompt: p.prompt.slice(0, 600),
-            ...(p.choices ? { choices: p.choices.slice(0, 6) } : {}),
-            expectedDisplay: p.expectedDisplay.slice(0, 80),
-            hint: p.hint.slice(0, 400),
-            workStyle: 'box',
-            ...(ws ? { workspace: ws } : {}),
-          };
-        }),
-      },
-    });
+    for (const units of [
+      ['unit-1', 'unit-2', 'unit-3', 'unit-7'],
+      ['unit-4', 'unit-5', 'unit-6', 'unit-7'],
+    ] as const) {
+      for (const seed of [202605, 202603] as const) {
+        const packet = generateReviewPacket({
+          grade: g.grade,
+          units: [...units],
+          count: 6,
+          seed,
+        });
+        requests.push({
+          surface: 'review-packet',
+          generator: `review-packet:g${g.grade}:${units.join(',')}:s${seed}`,
+          request: {
+            title: packet.title.slice(0, 120),
+            subtitle: packet.subtitle.slice(0, 160),
+            directions: packet.directions.slice(0, 400),
+            grade: g.grade,
+            includeAnswerKey: true,
+            problems: packet.problems.map((p) => {
+              const topic = (
+                g.grade === 5
+                  ? p.unitId
+                  : g.grade === 0
+                    ? `gk-${p.unitId}`
+                    : `g${g.grade}-${p.unitId}`
+              ) as ExitTicketTopic;
+              const ws = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
+              return {
+                id: p.id,
+                unitLabel: p.unitLabel.slice(0, 60),
+                standard: p.standard.slice(0, 40),
+                prompt: p.prompt.slice(0, 600),
+                ...(p.choices ? { choices: p.choices.slice(0, 6) } : {}),
+                expectedDisplay: p.expectedDisplay.slice(0, 80),
+                hint: p.hint.slice(0, 400),
+                workStyle: 'box',
+                ...(ws ? { workspace: ws } : {}),
+              };
+            }),
+          },
+        });
+      }
+    }
   }
 
-  // 4. Word Problem Studio inferred mixed path (0..5)
+  // 4. Word Problem Studio inferred mixed path (0..5), explicit topic path, & Spanish vocab variant
   const mixedTopics: ExitTicketTopic[] = ['gk-mixed', 'g1-mixed', 'g2-mixed', 'g3-mixed', 'g4-mixed', 'mixed'];
   for (const topic of mixedTopics) {
     const grade = inferGradeFromTopic(topic);
@@ -604,6 +588,51 @@ export function buildPdfAuditRequests(): PdfAuditInputItem[] {
         problems: qs.map((q) => {
           const inferred = inferTopicForWordProblem(undefined, q.standard);
           const ws = deriveTopicPdfWorkspace(inferred, q.prompt, q.standard);
+          return {
+            id: q.id,
+            unitLabel: q.unitLabel.slice(0, 60),
+            standard: q.standard.slice(0, 40),
+            prompt: q.prompt.slice(0, 600),
+            ...(q.choices ? { choices: q.choices.slice(0, 6) } : {}),
+            expectedDisplay: q.expectedDisplay.slice(0, 80),
+            hint: q.hint.slice(0, 400),
+            workStyle: 'box',
+            ...(ws ? { workspace: ws } : {}),
+          };
+        }),
+      },
+    });
+  }
+
+  const explicitWpTopics: ExitTicketTopic[] = [
+    'gk-unit-3',
+    'g1-unit-6',
+    'g2-unit-6',
+    'g3-unit-6',
+    'g4-unit-7',
+    'unit-4',
+  ];
+  for (const topic of explicitWpTopics) {
+    const grade = inferGradeFromTopic(topic);
+    const qs = generateExitTicket(topic, 6, 42);
+    requests.push({
+      surface: 'word-problem-studio',
+      generator: `word-problem-studio:explicit:${topic}:es`,
+      request: {
+        title: `Taller de Problemas - ${topic}`,
+        subtitle: `${formatGradeLabel(grade)} · Problemas en Español`,
+        directions: 'Muestra tu trabajo en cada cuadro y escribe la respuesta.',
+        grade,
+        language: 'es',
+        themeLabel: 'Space',
+        readingLevelLabel: 'ELL',
+        includeAnswerKey: true,
+        vocab: [
+          { term: 'Cociente', definition: 'El resultado de una división.' },
+          { term: 'Área', definition: 'La cantidad de superficie dentro de una figura 2D.' },
+        ],
+        problems: qs.map((q) => {
+          const ws = deriveTopicPdfWorkspace(topic, q.prompt, q.standard);
           return {
             id: q.id,
             unitLabel: q.unitLabel.slice(0, 60),

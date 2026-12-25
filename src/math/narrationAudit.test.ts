@@ -7,12 +7,22 @@ import {
 } from './narrationAudit.ts';
 
 const nonTestSrcSources = import.meta.glob<string>(
-  ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
+  [
+    '../**/*.ts',
+    '../**/*.tsx',
+    '../../server/src/**/*.ts',
+    '../../store-kit/**/*.ts',
+    '!../**/*.test.ts',
+    '!../**/*.test.tsx',
+    '!../../server/src/**/*.test.ts',
+    '!../../store-kit/**/*.test.ts',
+    '!../../store-kit/out/**',
+  ],
   { query: '?raw', import: 'default', eager: true }
 );
 
 describe('narration, copy hygiene, and falsy-zero GradeId audit', () => {
-  it('flags synthetic hedged phrasing, placeholder plurals, singular/plural bugs, and forbidden copy', () => {
+  it('flags synthetic hedged phrasing, placeholder plurals, singular/plural bugs, broken interpolation, and forbidden copy', () => {
     const hedged = inspectTextForNarrationIssues(
       'Start at 59 and move 1 step forward (to the right, or down to the start of the next row) to land on 60.',
       'synthetic-hedged'
@@ -31,6 +41,9 @@ describe('narration, copy hygiene, and falsy-zero GradeId audit', () => {
     );
     expect(landAmber.some((f) => f.rule === 'singular-plural-noun')).toBe(true);
 
+    const broken = inspectTextForNarrationIssues('Count undefined apples and NaN pears.', 'synthetic-broken');
+    expect(broken.some((f) => f.rule === 'broken-interpolation')).toBe(true);
+
     const aiCopy = inspectTextForNarrationIssues('Powered by AI tutoring', 'synthetic-ai');
     expect(aiCopy.some((f) => f.rule === 'forbidden-ai-or-trademark')).toBe(true);
 
@@ -46,27 +59,33 @@ describe('narration, copy hygiene, and falsy-zero GradeId audit', () => {
     expect(inspectTextForNarrationIssues('1 lands amber and the rest land rose.', 'clean-land')).toEqual([]);
   });
 
-  it('flags synthetic falsy-zero GradeId patterns and ignores safe checks', () => {
+  it('flags synthetic falsy-zero GradeId patterns (including || and aliased identifiers) and ignores safe checks', () => {
     const bad = scanFalsyZeroGradePatterns({
       './bad.ts': [
         'if (grade) return true;',
-        'if (!grade) return false;',
-        'const label = grade ? "hi" : "k";',
-        'const id = `g${grade}-unit-1`;',
+        'if (!gradeId) return false;',
+        'const label = selectedGrade ? "hi" : "k";',
+        'const g = targetGrade || 5;',
+        'const id = `g${parsedGrade}-unit-1`;',
+        'const x = item.grade || 1;',
       ].join('\n'),
     });
     expect(bad.map((f) => f.pattern)).toEqual([
       'falsy-if-grade',
       'falsy-not-grade',
       'falsy-ternary-grade',
+      'falsy-or-grade',
       'g0-template-prefix',
+      'falsy-or-grade',
     ]);
 
     const good = scanFalsyZeroGradePatterns({
       './good.ts': [
         'if (grade !== undefined) return true;',
-        'if (grade === undefined) return false;',
-        'const id = getGradeRoutePrefix(grade);',
+        'if (gradeId === undefined) return false;',
+        'const g = selectedGrade ?? 5;',
+        'const id = getGradeRoutePrefix(targetGrade);',
+        'const ok = g === grade || g === 0;',
         '// comment: if (grade) never triggers',
       ].join('\n'),
     });
@@ -75,11 +94,13 @@ describe('narration, copy hygiene, and falsy-zero GradeId audit', () => {
 
   it('passes live repository narration, grammar, and copy audit with zero findings', () => {
     const report = runNarrationAudit();
-    expect(report.checked).toBeGreaterThan(500);
+    expect(report.checked).toBeGreaterThan(10_000);
     expect(report.findings).toEqual([]);
   });
 
-  it('finds zero falsy-zero GradeId bugs across all non-test src/ files', () => {
+  it('finds zero falsy-zero GradeId bugs across all non-test src/, server/src/, and store-kit/ files', () => {
+    expect(Object.keys(nonTestSrcSources).some((k) => k.includes('server/src/'))).toBe(true);
+    expect(Object.keys(nonTestSrcSources).some((k) => k.includes('store-kit/'))).toBe(true);
     const findings = scanFalsyZeroGradePatterns(nonTestSrcSources);
     expect(findings).toEqual([]);
   });

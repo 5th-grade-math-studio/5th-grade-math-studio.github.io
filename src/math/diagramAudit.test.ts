@@ -1,11 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { WarmUpVisualBoard } from '../components/warmUp/WarmUpVisualBoard.tsx';
 import { ProblemVisual, WorksheetPrintLayout } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import {
   buildWorksheetPdfRequest,
   formatWorksheetPromptForPdf,
+  resolveWorksheetGrade,
 } from '../components/worksheet/PrintWorksheetButton.tsx';
+import { buildWorksheetPdfRequest as buildPureWorksheetPdfRequest } from '../components/worksheet/worksheetPdfRequest.ts';
 import type { WorksheetVisual } from '../components/worksheet/types.ts';
 import type { GradeId } from '../data/curriculum.ts';
 import {
@@ -14,7 +17,9 @@ import {
   evaluateQuestionDiagram,
   runAppDiagramAudit,
   withSeededMathRandom,
+  type MismatchFinding,
 } from './diagramAudit/index.ts';
+import { auditRenderedVisuals, checkRenderedProblemVisual } from './diagramAudit/renderedAudit.tsx';
 import { EXIT_TICKET_TOPICS, generateExitTicket } from './exitTicket.ts';
 import { deriveTopicPdfWorkspace, deriveTopicPrintVisual } from './printWorkspace.ts';
 
@@ -583,5 +588,161 @@ describe('diagramAudit black-box acceptance & regression suite', () => {
     );
     expect(unitGenerators.has('unit-worksheet:fractions-ops')).toBe(true);
     expect(unitGenerators.size).toBe(WORKSHEET_BUILDERS.length);
+    expect(buildWorksheetPdfRequest).toBe(buildPureWorksheetPdfRequest);
+  });
+
+  it('audits rendered ProblemVisual (unit worksheets across seeds, exit tickets, review packets) and WarmUpVisualBoard (revealed=false/true) with zero findings', () => {
+    const res = auditRenderedVisuals();
+    expect(res.checkedItems).toBeGreaterThan(2000);
+    expect(res.findings).toEqual([]);
+
+    const wodbHtmlHidden = renderToStaticMarkup(
+      createElement(WarmUpVisualBoard, {
+        revealed: false,
+        wodbItems: [
+          { label: 'A', display: '1/2', whyUnique: 'SECRET_A' },
+          { label: 'B', display: '2/4', whyUnique: 'SECRET_B' },
+          { label: 'C', display: '3/6', whyUnique: 'SECRET_C' },
+          { label: 'D', display: '2/3', whyUnique: 'SECRET_D' },
+        ],
+      })
+    );
+    expect(wodbHtmlHidden).not.toContain('SECRET_A');
+    expect(wodbHtmlHidden).not.toContain('Why A is unique:');
+
+    const wodbHtmlShown = renderToStaticMarkup(
+      createElement(WarmUpVisualBoard, {
+        revealed: true,
+        wodbItems: [
+          { label: 'A', display: '1/2', whyUnique: 'SECRET_A' },
+          { label: 'B', display: '2/4', whyUnique: 'SECRET_B' },
+          { label: 'C', display: '3/6', whyUnique: 'SECRET_C' },
+          { label: 'D', display: '2/3', whyUnique: 'SECRET_D' },
+        ],
+      })
+    );
+    expect(wodbHtmlShown).toContain('Why A is unique:');
+    expect(wodbHtmlShown).toContain('SECRET_A');
+  });
+
+  it('enforces worksheetPdfRequest grade 0 Kindergarten fallbacks and truncation bounds', () => {
+    expect(
+      resolveWorksheetGrade({
+        title: 'Counting Studio',
+        subtitle: 'Counting Objects Practice',
+        directions: 'Count carefully.',
+        problems: [
+          {
+            id: 1,
+            prompt: 'How many dots?',
+            answer: '6',
+            stepsSummary: 'Count each dot.',
+            visual: { kind: 'ten-frame', frameSize: 10, filledA: 6, hideCount: true },
+          },
+        ],
+      })
+    ).toBe(0);
+
+    expect(
+      resolveWorksheetGrade({
+        title: 'Kindergarten Geometry',
+        subtitle: 'Unit 3 · K.G.A.2',
+        directions: 'Identify the shape.',
+        problems: [
+          {
+            id: 1,
+            prompt: 'Name the shape.',
+            answer: 'triangle',
+            stepsSummary: 'Count 3 sides.',
+            visual: { kind: 'k2-shape-diagram', variant: 'flat-shape', shapeId: 'triangle' },
+          },
+        ],
+      })
+    ).toBe(0);
+
+    expect(
+      resolveWorksheetGrade({
+        title: 'Make 10',
+        subtitle: 'Number Bonds Practice',
+        directions: 'Find the missing part.',
+        problems: [
+          {
+            id: 1,
+            prompt: '10 = 4 + ?',
+            answer: '6',
+            stepsSummary: 'Count on from 4 to 10.',
+            visual: { kind: 'number-bond', whole: 10, partA: 4, partB: null, unknown: 'partB' },
+          },
+        ],
+      })
+    ).toBe(0);
+
+    const longProblems = Array.from({ length: 10 }, (_, idx) => ({
+      id: idx + 1,
+      prompt: `P${idx + 1} ` + 'x'.repeat(700),
+      answer: 'A' + '9'.repeat(120),
+      stepsSummary: 'S' + 'y'.repeat(500),
+      visual: { kind: 'ten-frame' as const, frameSize: 10 as const, filledA: 5, hideCount: true },
+    }));
+
+    const pdfReq = buildPureWorksheetPdfRequest({
+      title: 'T'.repeat(200),
+      subtitle: 'Kindergarten · ' + 'S'.repeat(200),
+      directions: 'D'.repeat(500),
+      problems: longProblems,
+    });
+
+    expect(pdfReq.grade).toBe(0);
+    expect(pdfReq.title.length).toBeLessThanOrEqual(120);
+    expect(pdfReq.subtitle.length).toBeLessThanOrEqual(160);
+    expect(pdfReq.directions.length).toBeLessThanOrEqual(400);
+    expect(pdfReq.problems.length).toBe(8);
+    expect(pdfReq.problems[0].prompt.length).toBeLessThanOrEqual(600);
+    expect(pdfReq.problems[0].expectedDisplay.length).toBeLessThanOrEqual(80);
+    expect((pdfReq.problems[0].hint ?? '').length).toBeLessThanOrEqual(400);
+  });
+
+  it('rejects negative rendered ProblemVisual states (hideCount=false, hideDigital=false) and verifies zero inline style=', () => {
+    const leakFindings: MismatchFinding[] = [];
+    checkRenderedProblemVisual(
+      {
+        surface: 'rendered-jsx',
+        generator: 'neg:ten-frame',
+        grade: 0,
+        unitOrTopic: 'Unit 1',
+        standard: 'K.CC.B.5',
+        prompt: 'Count the dots in the ten frame.',
+        expectedDisplay: '7',
+        visual: { kind: 'ten-frame', frameSize: 10, filledA: 7, hideCount: false },
+        suspectedFiles: ['src/components/worksheet/renderK2Visual.tsx'],
+      },
+      leakFindings
+    );
+    expect(leakFindings.some((f) => f.category === 'answer-leak')).toBe(true);
+
+    const clockFindings: MismatchFinding[] = [];
+    checkRenderedProblemVisual(
+      {
+        surface: 'rendered-jsx',
+        generator: 'neg:clock-face',
+        grade: 1,
+        unitOrTopic: 'Unit 7',
+        standard: '1.MD.B.3',
+        prompt: 'What time does the clock show?',
+        expectedDisplay: '4:30',
+        visual: { kind: 'clock-face', hour: 4, minute: 30, precision: 'half-hour', hideDigital: false },
+        suspectedFiles: ['src/components/worksheet/renderK2Visual.tsx'],
+      },
+      clockFindings
+    );
+    expect(clockFindings.some((f) => f.category === 'answer-leak')).toBe(true);
+
+    const sampleHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'ten-frame', frameSize: 10, filledA: 7, hideCount: true },
+      })
+    );
+    expect(sampleHtml).not.toMatch(/\bstyle\s*=/i);
+    expect(stripHtml(sampleHtml)).toContain('Total: ?');
   });
 });

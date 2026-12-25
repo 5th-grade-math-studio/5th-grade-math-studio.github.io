@@ -1090,7 +1090,7 @@ export function ComparisonMeasurementStudio({
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-lg px-2.5 py-1 text-xs font-extrabold capitalize transition ${
+                      className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1 text-xs font-extrabold capitalize transition ${
                         speed === s
                           ? 'bg-indigo-700 text-white'
                           : 'text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]'

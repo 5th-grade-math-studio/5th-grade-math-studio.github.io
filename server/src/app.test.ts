@@ -4,6 +4,16 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 import {
+  auditPdfRequests,
+  buildAll32KindsSelfTestRequests,
+} from '../scripts/auditPdfWorkspaces.js';
+import { buildWorksheetPdfRequest } from '../../src/components/worksheet/worksheetPdfRequest.js';
+import {
+  WORKSHEET_BUILDERS,
+  buildPdfAuditRequests,
+  withSeededMathRandom,
+} from '../../src/math/diagramAudit/auditor.js';
+import {
   getGradeReadingCalibration,
   verifyStoryPayload,
   type StoryModelClient,
@@ -850,4 +860,329 @@ describe('API routes', () => {
       });
     expect(badStandard.status).toBe(400);
   });
+});
+
+describe('POST /api/v1/pdf/worksheet real payload integration', () => {
+  it('renders valid %PDF- documents for all 48 unit worksheets and ExitTicket/ReviewPacket/WordProblem payloads', async () => {
+    const app = createApp({
+      storyClient: null,
+      rateLimits: {
+        pdf: { windowMs: 60_000, maxRequests: 250 },
+      },
+    });
+
+    expect(WORKSHEET_BUILDERS.length).toBe(48);
+
+    const assertPdfResponse = async (
+      label: string,
+      payload: ReturnType<typeof buildWorksheetPdfRequest>
+    ) => {
+      const res = await request(app)
+        .post('/api/v1/pdf/worksheet')
+        .send(payload);
+      expect(res.status, `${label} HTTP status`).toBe(200);
+      expect(res.headers['content-type'], `${label} content-type`).toMatch(/application\/pdf/);
+      const pdfBuf = Buffer.isBuffer(res.body)
+        ? res.body
+        : Buffer.from(typeof res.text === 'string' ? res.text : '', 'latin1');
+      expect(pdfBuf.length, `${label} byte length`).toBeGreaterThan(500);
+      expect(pdfBuf.subarray(0, 5).toString('ascii'), `${label} %PDF- header`).toBe('%PDF-');
+    };
+
+    for (const builder of WORKSHEET_BUILDERS) {
+      const spec = withSeededMathRandom(101, () => builder.build());
+      const reqPayload = buildWorksheetPdfRequest(spec);
+      await assertPdfResponse(`unit:${builder.id}`, reqPayload);
+    }
+
+    const auditPayloads = buildPdfAuditRequests();
+    const exitSamples = [
+      auditPayloads.find((p) => p.generator.startsWith('gk-unit-1:')),
+      auditPayloads.find((p) => p.generator.startsWith('g3-unit-2:')),
+      auditPayloads.find((p) => p.generator.startsWith('unit-1:')),
+    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
+    expect(exitSamples.length).toBe(3);
+    for (const sample of exitSamples) {
+      await assertPdfResponse(sample.generator, sample.request);
+    }
+
+    const reviewSamples = auditPayloads
+      .filter((p) => p.generator.startsWith('review-packet:'))
+      .slice(0, 6);
+    expect(reviewSamples.length).toBe(6);
+    for (const sample of reviewSamples) {
+      await assertPdfResponse(sample.generator, sample.request);
+    }
+
+    const wpMixed = auditPayloads.find(
+      (p) => p.generator === 'word-problem-studio:mixed'
+    );
+    const wpExplicitSpanishVocab = auditPayloads.find(
+      (p) =>
+        p.generator.startsWith('word-problem-studio:explicit:') &&
+        p.request.language === 'es' &&
+        (p.request.vocab?.length ?? 0) > 0
+    );
+    expect(wpMixed).toBeDefined();
+    expect(wpExplicitSpanishVocab).toBeDefined();
+    await assertPdfResponse(wpMixed!.generator, wpMixed!.request);
+    await assertPdfResponse(
+      wpExplicitSpanishVocab!.generator,
+      wpExplicitSpanishVocab!.request
+    );
+  }, 30_000);
+
+  it('audits all 32 PdfWorkspaceSpec kinds cleanly and flags synthetic answer leaks, blank number lines, and invalid schemas', async () => {
+    const cleanRes = await auditPdfRequests(buildAll32KindsSelfTestRequests());
+    expect(cleanRes.checkedRequests).toBe(32);
+    expect(cleanRes.coveredKinds.length).toBe(32);
+    expect(cleanRes.findings).toEqual([]);
+
+    const badPayloads = [
+      {
+        surface: 'server-pdf',
+        generator: 'neg:ten-frame',
+        request: {
+          title: 'Neg Ten Frame',
+          subtitle: 'Kindergarten',
+          directions: 'Count.',
+          grade: 0 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 1',
+              standard: 'K.CC.B.5',
+              prompt: 'How many counters?',
+              expectedDisplay: '7',
+              workStyle: 'box' as const,
+              workspace: { kind: 'ten-frame' as const, frameSize: 10 as const, filledA: 7, hideCount: false },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:base-ten-chart',
+        request: {
+          title: 'Neg Base Ten',
+          subtitle: 'Grade 1',
+          directions: 'Count.',
+          grade: 1 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 4',
+              standard: '1.NBT.B.2',
+              prompt: 'What number is modeled?',
+              expectedDisplay: '43',
+              workStyle: 'box' as const,
+              workspace: { kind: 'base-ten-chart' as const, tens: 4, ones: 3, hideTotal: false },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:open-number-line',
+        request: {
+          title: 'Neg Open Number Line',
+          subtitle: 'Grade 2',
+          directions: 'Add.',
+          grade: 2 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 2',
+              standard: '2.NBT.B.5',
+              prompt: 'Find 24 + 13.',
+              expectedDisplay: '37',
+              workStyle: 'box' as const,
+              workspace: {
+                kind: 'open-number-line' as const,
+                min: 0,
+                max: 50,
+                start: 24,
+                jumps: [10, 3],
+                hideEnd: false,
+              },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:coin-tray',
+        request: {
+          title: 'Neg Coin Tray',
+          subtitle: 'Grade 2',
+          directions: 'Count.',
+          grade: 2 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 6',
+              standard: '2.MD.C.8',
+              prompt: 'Find the total value.',
+              expectedDisplay: '35¢',
+              workStyle: 'box' as const,
+              workspace: {
+                kind: 'coin-tray' as const,
+                coins: ['quarter' as const, 'dime' as const],
+                hideTotal: false,
+              },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:clock-face',
+        request: {
+          title: 'Neg Clock Face',
+          subtitle: 'Grade 1',
+          directions: 'Tell time.',
+          grade: 1 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 7',
+              standard: '1.MD.B.3',
+              prompt: 'What time does the clock show?',
+              expectedDisplay: '4:30',
+              workStyle: 'box' as const,
+              workspace: {
+                kind: 'clock-face' as const,
+                hour: 4,
+                minute: 30,
+                precision: 'half-hour' as const,
+                hideDigital: false,
+              },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:k2-compare',
+        request: {
+          title: 'Neg K2 Compare',
+          subtitle: 'Kindergarten',
+          directions: 'Compare.',
+          grade: 0 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 2',
+              standard: 'K.CC.C.6',
+              prompt: 'Compare 6 and 9.',
+              expectedDisplay: '<',
+              workStyle: 'box' as const,
+              workspace: {
+                kind: 'k2-compare' as const,
+                variant: 'number-line' as const,
+                valueA: 6,
+                valueB: 9,
+                labelA: '6',
+                labelB: '9',
+                hideComparison: false,
+              },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:ruler-measure',
+        request: {
+          title: 'Neg Ruler Measure',
+          subtitle: 'Grade 2',
+          directions: 'Measure.',
+          grade: 2 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 5',
+              standard: '2.MD.A.1',
+              prompt: 'Measure the ribbon.',
+              expectedDisplay: '6 in',
+              workStyle: 'box' as const,
+              workspace: {
+                kind: 'ruler-measure' as const,
+                unit: 'in' as const,
+                maxUnits: 12,
+                objectUnits: 6,
+                objectLabel: 'Ribbon',
+                hideMeasurement: false,
+              },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:blank-number-line',
+        request: {
+          title: 'Neg Blank Number Line',
+          subtitle: 'Grade 3',
+          directions: 'Locate.',
+          grade: 3 as const,
+          includeAnswerKey: true,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unit 3',
+              standard: '3.NF.A.2',
+              prompt: 'Locate 3/4 on the number line.',
+              expectedDisplay: '3/4',
+              workStyle: 'box' as const,
+              workspace: {
+                kind: 'number-line' as const,
+                min: 0,
+                max: 1,
+                stepDenom: 4,
+                tickLabels: ['', '', '', '', ''],
+              },
+            },
+          ],
+        },
+      },
+      {
+        surface: 'server-pdf',
+        generator: 'neg:invalid-schema',
+        request: {
+          title: '',
+          subtitle: 'Grade 3',
+          directions: 'Invalid.',
+          grade: 9 as unknown as 3,
+          includeAnswerKey: true,
+          problems: [],
+        },
+      },
+    ];
+
+    const badRes = await auditPdfRequests(badPayloads);
+    expect(badRes.checkedRequests).toBe(9);
+    const byGen = new Map<string, string[]>();
+    for (const f of badRes.findings) {
+      const list = byGen.get(f.generator) ?? [];
+      list.push(f.category);
+      byGen.set(f.generator, list);
+    }
+    expect(byGen.get('server-pdf:neg:ten-frame')).toContain('answer-leak');
+    expect(byGen.get('server-pdf:neg:base-ten-chart')).toContain('answer-leak');
+    expect(byGen.get('server-pdf:neg:open-number-line')).toContain('answer-leak');
+    expect(byGen.get('server-pdf:neg:coin-tray')).toContain('answer-leak');
+    expect(byGen.get('server-pdf:neg:clock-face')).toContain('answer-leak');
+    expect(byGen.get('server-pdf:neg:k2-compare')).toContain('answer-leak');
+    expect(byGen.get('server-pdf:neg:ruler-measure')).toContain('answer-leak');
+    expect(byGen.get('server-pdf:neg:blank-number-line')).toContain('blank-fallback');
+    expect(byGen.get('server-pdf:neg:invalid-schema')).toContain('pdf-parity-mismatch');
+  }, 30_000);
 });

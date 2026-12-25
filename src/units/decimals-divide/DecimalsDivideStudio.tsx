@@ -543,7 +543,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             onChange={(e) => setDraftA(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB)}
             aria-label="Decimal dividend"
-            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black @min-[640px]:h-9"
+            className="tabular-nums min-h-[44px] w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black @min-[640px]:h-9 @min-[640px]:min-h-[36px]"
           />
           <span className="font-black text-[var(--ink-soft)]">÷</span>
           <input
@@ -553,7 +553,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             onChange={(e) => setDraftB(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB)}
             aria-label="Whole or decimal divisor"
-            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black @min-[640px]:h-9"
+            className="tabular-nums min-h-[44px] w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black @min-[640px]:h-9 @min-[640px]:min-h-[36px]"
           />
           <button
             type="button"
@@ -788,7 +788,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2.5 py-1 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>

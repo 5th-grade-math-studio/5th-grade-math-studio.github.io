@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildCoverHtml,
   buildFreeSamplerHtml,
   buildFullBundleHtml,
+  buildPinterestPinHtml,
   buildPreviewHtml,
   buildSku4CoverHtml,
+  buildTptBannerHtml,
+  type CoverVariant,
+  type PinterestPinVariant,
 } from './buildProducts.ts';
+import { MATH_GLOSSARY_ENTRIES } from '../src/data/mathGlossary.ts';
 import { STRATEGY_ANCHOR_CHARTS } from './templates/anchorDiagrams.ts';
 import { renderSpiralWorkspaceHtml } from './templates/spiralWorkspaces.ts';
 
@@ -108,28 +114,113 @@ function detectSpiralWorkspaceMismatches(prompt: string, wsHtml: string): string
     }
   }
 
-  // Prism volume operand parity
+  // Prism volume operand parity + anti-spoiler
   if (wsHtml.includes('vol-workspace')) {
     const prismM = prompt.match(/(\d+)\s+units\s+long,\s*(\d+)\s+units\s+wide,\s*and\s*(\d+)\s+units\s+tall/i);
     if (prismM) {
+      const l = Number(prismM[1]);
+      const w = Number(prismM[2]);
+      const h = Number(prismM[3]);
+      const vol = l * w * h;
       if (
-        !wsHtml.includes(`l = ${prismM[1]}`) ||
-        !wsHtml.includes(`w = ${prismM[2]}`) ||
-        !wsHtml.includes(`h = ${prismM[3]}`)
+        !wsHtml.includes(`l = ${l}`) ||
+        !wsHtml.includes(`w = ${w}`) ||
+        !wsHtml.includes(`h = ${h}`) ||
+        !wsHtml.includes(`aria-label="Rectangular prism ${l} by ${w} by ${h}"`)
       ) {
-        issues.push(`value-mismatch: vol-workspace dimensions do not match ${prismM[1]}×${prismM[2]}×${prismM[3]}`);
+        issues.push(`value-mismatch: vol-workspace dimensions do not match ${l}×${w}×${h}`);
+      }
+      if (new RegExp(`\\b${vol}\\b`).test(stripTags(wsHtml))) {
+        issues.push(`answer-leak: vol-workspace leaks volume ${vol}`);
       }
     }
   }
 
-  // Area model 2x2 operand parity
+  // Area model 2x2 operand parity + anti-spoiler
   if (wsHtml.includes('area-model-tbl')) {
-    const mulM = prompt.match(/Multiply:\s*(\d+)\s*[×x]\s*(\d+)/i);
+    const mulM = prompt.match(/Multiply:\s*(\d+)\s*[×x]\s*(\d+)(?!\s*\/)/i);
     if (mulM) {
       const a = Number(mulM[1]);
       const b = Number(mulM[2]);
-      if (!wsHtml.includes(`for ${a} times ${b}`)) {
+      const aTens = Math.floor(a / 10) * 10;
+      const aOnes = a % 10;
+      const bTens = Math.floor(b / 10) * 10;
+      const bOnes = b % 10;
+      const product = a * b;
+      const wsText = stripTags(wsHtml);
+      if (
+        !wsHtml.includes(`for ${a} times ${b}`) ||
+        !wsHtml.includes(`<th>${aTens}</th>`) ||
+        !wsHtml.includes(`<th>${aOnes}</th>`) ||
+        !wsHtml.includes(`<th>${bTens}</th>`) ||
+        !wsHtml.includes(`<th>${bOnes}</th>`)
+      ) {
         issues.push(`value-mismatch: area-model-tbl does not match ${a} × ${b}`);
+      }
+      if (wsText.includes(String(product)) || wsText.includes(product.toLocaleString('en-US'))) {
+        issues.push(`answer-leak: area-model-tbl leaks product ${product}`);
+      }
+    }
+  }
+
+  // Skip-count strip parity + anti-spoiler
+  if (wsHtml.includes('skip-strip')) {
+    const lcmM = prompt.match(/\(LCM\)\s*of\s*(\d+)\s*and\s*(\d+)/i);
+    if (lcmM) {
+      const a = Number(lcmM[1]);
+      const b = Number(lcmM[2]);
+      const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
+      const lcm = (a * b) / gcd(a, b);
+      const emptyCells = (wsHtml.match(/<span class="skip-cell"><\/span>/g) ?? []).length;
+      if (!wsHtml.includes(`×${a}:`) || !wsHtml.includes(`×${b}:`) || emptyCells !== 10) {
+        issues.push(`value-mismatch: skip-strip does not match LCM(${a}, ${b})`);
+      }
+      if (lcm !== a && lcm !== b && new RegExp(`\\b${lcm}\\b`).test(stripTags(wsHtml))) {
+        issues.push(`answer-leak: skip-strip leaks LCM ${lcm}`);
+      }
+    }
+  }
+
+  // Fraction number line parity + anti-spoiler
+  if (wsHtml.includes('Draw jumps of 1/')) {
+    const nlM = prompt.match(/number line from\s*(\d+)\s*to\s*(\d+)\s*is split into\s*(\d+)\s*equal parts/i);
+    if (nlM) {
+      const min = Number(nlM[1]);
+      const max = Number(nlM[2]);
+      const denom = Number(nlM[3]);
+      const expectedTicks = (max - min) * denom + 1;
+      const tickCount = (wsHtml.match(/<line\b/g) ?? []).length - 1;
+      if (!wsHtml.includes(`Draw jumps of 1/${denom} starting at 0`) || tickCount !== expectedTicks) {
+        issues.push(`value-mismatch: number-line ticks (${tickCount}) != ${expectedTicks}`);
+      }
+      const jumpM = prompt.match(/make\s*(\d+)\s*jumps?\s*of\s*1\/(\d+)/i);
+      if (jumpM && (stripTags(wsHtml).includes(`${jumpM[1]}/${jumpM[2]}`) || wsHtml.includes('<circle'))) {
+        issues.push(`answer-leak: number-line leaks ${jumpM[1]}/${jumpM[2]}`);
+      }
+    }
+  }
+
+  // L-shape cutout grid parity + anti-spoiler
+  if (wsHtml.includes('ws-lshape')) {
+    const lM = prompt.match(/(\d+)\s*[×x]\s*(\d+)\s+rectangle\s+with\s+a\s*(\d+)\s*[×x]\s*(\d+)\s+corner\s+cut\s+out/i);
+    if (lM) {
+      const outerW = Number(lM[1]);
+      const outerH = Number(lM[2]);
+      const cutW = Number(lM[3]);
+      const cutH = Number(lM[4]);
+      const totalArea = outerW * outerH - cutW * cutH;
+      const cells = (wsHtml.match(/<rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" fill="#(?:EEF2F6|FFE4E6)"/g) ?? []).length;
+      const cutCells = (wsHtml.match(/fill="#FFE4E6"/g) ?? []).length;
+      if (
+        !wsHtml.includes(`${outerW} units`) ||
+        !wsHtml.includes(`cut: ${cutW}×${cutH}`) ||
+        cells !== outerW * outerH ||
+        cutCells !== cutW * cutH
+      ) {
+        issues.push(`value-mismatch: ws-lshape grid does not match ${outerW}×${outerH} minus ${cutW}×${cutH}`);
+      }
+      if (new RegExp(`\\b${totalArea}\\b`).test(stripTags(wsHtml))) {
+        issues.push(`answer-leak: ws-lshape leaks total area ${totalArea}`);
       }
     }
   }
@@ -248,5 +339,60 @@ describe('store-kit diagram audit black-box tests', () => {
     expect(sku4Html).toContain('1 whole (5/5)');
     expect(sku4Html).toContain('6/5');
     expect(sku4Html).toContain('1 1/5');
+  });
+
+  it('verifies all 4 covers, TpT banner, and all 10 Pinterest pins match equations, diagrams, and stats', () => {
+    const g3ToG5Glossary = MATH_GLOSSARY_ENTRIES.filter((entry) =>
+      entry.unitRefs.some((ref) => ref.grade >= 3)
+    );
+
+    const coverVariants: CoverVariant[] = ['bundle', 'sampler', 'thumb-anchors', 'thumb-glossary'];
+    for (const v of coverVariants) {
+      const html = buildCoverHtml(v);
+      if (v === 'bundle') {
+        expect(html).toContain('<strong>28</strong><span>Print-Ready Pages</span>');
+        expect(html).toContain('<strong>70</strong><span>Glossary Terms</span>');
+        expect(html).toContain('<strong>27</strong><span>Free QR Studios</span>');
+        expect(html).toContain('600 + 80 + 180 + 24 = 884');
+      } else if (v === 'sampler') {
+        expect(html).toContain('<strong>4</strong><span>Print-Ready Pages</span>');
+        expect(html).toContain('<strong>$0</strong><span>Free Download</span>');
+        expect(html).toContain('r = 1');
+      } else if (v === 'thumb-anchors') {
+        expect(html).toContain('4 × 6 = ?');
+        expect(html).toContain('600 + 80 + 180 + 24 = 884');
+        expect(html).toContain('SUM: 5/6');
+      } else {
+        expect(html).toContain('70 Terms');
+        expect(html).toContain('<strong>21</strong><span>Unit Roadmaps</span>');
+        for (const entry of g3ToG5Glossary.slice(0, 4)) {
+          expect(html).toContain(entry.termEn);
+        }
+      }
+    }
+
+    const bannerHtml = buildTptBannerHtml();
+    expect((bannerHtml.match(/class="tile"/g) ?? []).length).toBe(20);
+    expect((bannerHtml.match(/class="tile tile-e"/g) ?? []).length).toBe(4);
+    expect(bannerHtml).toContain('(4 × 5) + (4 × 1) = 24');
+
+    const pinVariants: Array<[PinterestPinVariant, string[]]> = [
+      ['box-division', ['145 ÷ 4 = 36 1/4', 'r = 1', '<strong>4</strong><span>Free PDF Pages</span>']],
+      ['five-roles', ['1 · SLATE', '2 · AMBER', '3 · EMERALD', '4 · ROSE', '5 · INDIGO']],
+      ['area-model', ['34 × 26 = 884', '600 + 80 + 180 + 24 = 884', '<strong>28</strong><span>Print Pages</span>']],
+      ['bilingual-glossary', ['<strong>70</strong><span>EN/ES Cards</span>', g3ToG5Glossary[0].termEn]],
+      ['unlike-fractions', ['1/2 + 1/3 = 5/6', 'SUM: 5/6', '<strong>$0</strong><span>Free Sampler</span>']],
+      ['decimals-volume', ['4.67 × 10 = 46.7', 'Base (3 × 2 = 6) × 4 layers = 24 cu units']],
+      ['sku2-box-division-pack', ['145 ÷ 4 = 36 1/4', '<strong>8</strong><span>Print Pages</span>', '<strong>$5</strong><span>Skill Pack</span>']],
+      ['sku3-g3-fractions-line', ['>5/4</text>', '>1 1/4</text>', '<strong>16</strong><span>Task Cards</span>']],
+      ['sku4-g4-multiply-fractions', ['3 × 2/5 = 6/5 = 1 1/5', '1 whole (5/5)', '<strong>4.NF.B.4</strong><span>CCSS Aligned</span>']],
+      ['sku5-g5-geometry-coords', ['A (1, 2)', 'cx="122" cy="138"', 'B (3, 4)', 'cx="214" cy="82"', '<strong>5.G.A.2</strong><span>CCSS Aligned</span>']],
+    ];
+    for (const [variant, needles] of pinVariants) {
+      const html = buildPinterestPinHtml(variant);
+      for (const needle of needles) {
+        expect(html, `Pin ${variant} missing ${needle}`).toContain(needle);
+      }
+    }
   });
 });

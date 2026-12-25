@@ -1,9 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runNarrationAudit } from '../src/math/narrationAudit.ts';
+import {
+  buildPinterestSundayQueue,
+  buildSchoolGiftEmail,
+  buildStoreListingFiles,
+  buildUploadChecklist,
+} from '../store-kit/buildProducts.ts';
 import { buildK5CurriculumManifest } from '../store-kit/exportK5Manifest.ts';
 import { runRuntimeBrowserAudit, type RuntimeBrowserReport } from './auditRuntimeBrowser.ts';
 
@@ -70,10 +77,41 @@ function sha256(text: string): string {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-function verifyDistArtifacts(): { ok: boolean; checks: string[]; errors: string[] } {
+function sha384Base64(bytes: Buffer): string {
+  return `sha384-${crypto.createHash('sha384').update(bytes).digest('base64')}`;
+}
+
+function readPngDimensions(pngPath: string): { width: number; height: number } {
+  const buf = fs.readFileSync(pngPath);
+  if (buf.length < 24) {
+    throw new Error(`PNG file too small (${buf.length} bytes)`);
+  }
+  const expectedSig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (!buf.subarray(0, 8).equals(expectedSig)) {
+    throw new Error('Invalid PNG signature');
+  }
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+  };
+}
+
+interface VerifyDistOptions {
+  distDir?: string;
+  labelPrefix?: string;
+  expectedApiOrigin?: string;
+  enforceHttps?: boolean;
+}
+
+function verifyDistArtifacts(options?: VerifyDistOptions): { ok: boolean; checks: string[]; errors: string[] } {
   const checks: string[] = [];
   const errors: string[] = [];
-  const distDir = path.join(REPO_ROOT, 'dist');
+  const distDir = options?.distDir ?? path.join(REPO_ROOT, 'dist');
+  const labelPrefix = options?.labelPrefix ?? 'dist';
+  const enforceHttps = options?.enforceHttps ?? true;
+  const expectedApiOrigin = (options?.expectedApiOrigin ?? (process.env.VITE_API_BASE_URL ?? '').trim()) || undefined;
+  const expectedConnectSrc = expectedApiOrigin ? `connect-src 'self' ${expectedApiOrigin}` : "connect-src 'none'";
+
   const indexHtmlPath = path.join(distDir, 'index.html');
   const headersPath = path.join(distDir, '_headers');
   const securityTxtPath = path.join(distDir, '.well-known', 'security.txt');
@@ -84,33 +122,94 @@ function verifyDistArtifacts(): { ok: boolean; checks: string[]; errors: string[
     else errors.push(`FAIL: ${label}`);
   };
 
-  requireCheck(fs.existsSync(indexHtmlPath), 'dist/index.html exists');
-  requireCheck(fs.existsSync(headersPath), 'dist/_headers exists');
-  requireCheck(fs.existsSync(securityTxtPath), 'dist/.well-known/security.txt exists');
-  requireCheck(fs.existsSync(notFoundPath), 'dist/404.html exists');
+  requireCheck(fs.existsSync(indexHtmlPath), `${labelPrefix}/index.html exists`);
+  requireCheck(fs.existsSync(headersPath), `${labelPrefix}/_headers exists`);
+  requireCheck(fs.existsSync(securityTxtPath), `${labelPrefix}/.well-known/security.txt exists`);
+  requireCheck(fs.existsSync(notFoundPath), `${labelPrefix}/404.html exists`);
 
   if (fs.existsSync(indexHtmlPath)) {
     const html = fs.readFileSync(indexHtmlPath, 'utf8');
-    requireCheck(html.includes('Content-Security-Policy'), 'dist/index.html has Content-Security-Policy');
-    requireCheck(html.includes("style-src 'self'"), "dist/index.html enforces style-src 'self'");
-    requireCheck(!html.includes('unsafe-inline'), 'dist/index.html has zero unsafe-inline');
-    requireCheck(html.includes('upgrade-insecure-requests'), 'dist/index.html includes upgrade-insecure-requests');
-    requireCheck(html.includes('integrity="sha384-'), 'dist/index.html includes SHA-384 SRI integrity hashes');
-    requireCheck(/(?:src|href)="\.\/assets\//.test(html), 'dist/index.html uses relative ./assets/ paths');
-    const trimmedApi = (process.env.VITE_API_BASE_URL ?? '').trim();
-    if (!trimmedApi) {
-      requireCheck(html.includes("connect-src 'none'"), "dist/index.html enforces connect-src 'none'");
+    requireCheck(html.includes('Content-Security-Policy'), `${labelPrefix}/index.html has Content-Security-Policy`);
+    requireCheck(html.includes("script-src 'self'"), `${labelPrefix}/index.html enforces script-src 'self'`);
+    requireCheck(html.includes("style-src 'self'"), `${labelPrefix}/index.html enforces style-src 'self'`);
+    requireCheck(!html.includes('unsafe-inline'), `${labelPrefix}/index.html has zero unsafe-inline`);
+    if (enforceHttps) {
+      requireCheck(html.includes('upgrade-insecure-requests'), `${labelPrefix}/index.html includes upgrade-insecure-requests`);
+    }
+    requireCheck(/(?:src|href)="\.\/assets\//.test(html), `${labelPrefix}/index.html uses relative ./assets/ paths`);
+    requireCheck(html.includes(expectedConnectSrc), `${labelPrefix}/index.html enforces ${expectedConnectSrc}`);
+
+    const assetTags: Array<{ kind: 'script' | 'link'; relPath: string; fullTag: string }> = [];
+    for (const m of html.matchAll(/<script\b([^>]*)>/gi)) {
+      const fullTag = m[0];
+      const srcMatch = fullTag.match(/\bsrc=["']([^"']+)["']/i);
+      if (!srcMatch) {
+        errors.push(`FAIL: ${labelPrefix}/index.html contains inline or src-less <script> tag`);
+        continue;
+      }
+      const src = srcMatch[1];
+      if (!src.startsWith('./assets/')) {
+        errors.push(`FAIL: ${labelPrefix}/index.html has non-bundled <script src>: ${src}`);
+        continue;
+      }
+      assetTags.push({ kind: 'script', relPath: src, fullTag });
+    }
+    for (const m of html.matchAll(/<link\b([^>]*)>/gi)) {
+      const fullTag = m[0];
+      const hrefMatch = fullTag.match(/\bhref=["']([^"']+)["']/i);
+      if (!hrefMatch) continue;
+      const href = hrefMatch[1];
+      const relMatch = fullTag.match(/\brel=["']([^"']+)["']/i);
+      const rel = (relMatch?.[1] ?? '').toLowerCase();
+      if (rel === 'stylesheet' || rel === 'modulepreload') {
+        if (!href.startsWith('./assets/')) {
+          errors.push(`FAIL: ${labelPrefix}/index.html has non-bundled <link rel="${rel}"> href: ${href}`);
+          continue;
+        }
+        assetTags.push({ kind: 'link', relPath: href, fullTag });
+      } else if (href.startsWith('./assets/')) {
+        assetTags.push({ kind: 'link', relPath: href, fullTag });
+      }
+    }
+
+    requireCheck(
+      assetTags.some((t) => t.kind === 'script') && assetTags.some((t) => t.kind === 'link'),
+      `${labelPrefix}/index.html declares both script and link ./assets/ tags`
+    );
+
+    for (const tag of assetTags) {
+      const cleanRel = tag.relPath.replace(/^\.?\//, '');
+      const assetPath = path.join(distDir, cleanRel);
+      if (!fs.existsSync(assetPath)) {
+        errors.push(`FAIL: ${labelPrefix}/${cleanRel} referenced in index.html does not exist on disk`);
+        continue;
+      }
+      const integrityMatch = tag.fullTag.match(/\bintegrity=["'](sha384-[^"']+)["']/i);
+      if (!integrityMatch) {
+        errors.push(`FAIL: ${labelPrefix}/${cleanRel} missing sha384 integrity attribute`);
+        continue;
+      }
+      const actualDigest = sha384Base64(fs.readFileSync(assetPath));
+      if (integrityMatch[1] !== actualDigest) {
+        errors.push(
+          `FAIL: ${labelPrefix}/${cleanRel} SRI mismatch (index=${integrityMatch[1]}, actual=${actualDigest})`
+        );
+      } else {
+        checks.push(`PASS: ${labelPrefix}/${cleanRel} SHA-384 SRI verified`);
+      }
     }
   }
 
   if (fs.existsSync(headersPath)) {
     const headers = fs.readFileSync(headersPath, 'utf8');
-    requireCheck(headers.includes("style-src 'self'"), "dist/_headers enforces style-src 'self'");
-    requireCheck(!headers.includes('unsafe-inline'), 'dist/_headers has zero unsafe-inline');
-    const trimmedApi = (process.env.VITE_API_BASE_URL ?? '').trim();
-    if (!trimmedApi) {
-      requireCheck(headers.includes("connect-src 'none'"), "dist/_headers enforces connect-src 'none'");
-    }
+    requireCheck(headers.includes("frame-ancestors 'none'"), `${labelPrefix}/_headers enforces frame-ancestors 'none'`);
+    requireCheck(/X-Frame-Options:\s*DENY/i.test(headers), `${labelPrefix}/_headers enforces X-Frame-Options: DENY`);
+    requireCheck(headers.includes('upgrade-insecure-requests'), `${labelPrefix}/_headers includes upgrade-insecure-requests`);
+    requireCheck(/Cache-Control:/i.test(headers), `${labelPrefix}/_headers defines Cache-Control`);
+    requireCheck(headers.includes("script-src 'self'"), `${labelPrefix}/_headers enforces script-src 'self'`);
+    requireCheck(headers.includes("style-src 'self'"), `${labelPrefix}/_headers enforces style-src 'self'`);
+    requireCheck(!headers.includes('unsafe-inline'), `${labelPrefix}/_headers has zero unsafe-inline`);
+    requireCheck(headers.includes(expectedConnectSrc), `${labelPrefix}/_headers enforces ${expectedConnectSrc}`);
   }
 
   return { ok: errors.length === 0, checks, errors };
@@ -212,7 +311,33 @@ async function main() {
 
   // Pillar 2: Complete Test Suites (Client + Server + Store-Kit)
   const p2Start = Date.now();
-  const clientTest = runNodeTool('client vitest', [vitestBin, 'run']);
+  const tmpVitestDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emath-vitest-json-'));
+  const clientVitestJsonPath = path.join(tmpVitestDir, 'client-results.json');
+  let clientVitestReport:
+    | {
+        success?: boolean;
+        testResults?: Array<{
+          name?: string;
+          status?: string;
+          assertionResults?: Array<{ status?: string }>;
+        }>;
+      }
+    | undefined;
+  let clientTest: { ok: boolean; durationMs: number; stdout: string; stderr: string };
+  try {
+    clientTest = runNodeTool('client vitest', [
+      vitestBin,
+      'run',
+      '--reporter=default',
+      '--reporter=json',
+      `--outputFile=${clientVitestJsonPath}`,
+    ]);
+    if (fs.existsSync(clientVitestJsonPath)) {
+      clientVitestReport = JSON.parse(fs.readFileSync(clientVitestJsonPath, 'utf8')) as typeof clientVitestReport;
+    }
+  } finally {
+    fs.rmSync(tmpVitestDir, { recursive: true, force: true });
+  }
   const serverTest = runNodeTool('server vitest', [serverVitestBin, 'run'], {
     cwd: path.join(REPO_ROOT, 'server'),
   });
@@ -243,25 +368,57 @@ async function main() {
     ],
   });
 
-  // Pillar 3: 48-Studio Benchmark Parity Suites (verified via client vitest run)
+  // Pillar 3: 48-Studio Benchmark Parity Suites (verified per-file via Vitest JSON report)
   const requiredParitySuites = [
-    'security.test.ts',
-    'visualParity.test.ts',
-    'narrationAudit.test.ts',
-    'studioParityAcceptance.test.ts',
-    'containerQueryRegression.test.ts',
-    'exploreRevealAcceptance.test.ts',
-    'worksheetAcceptance.test.ts',
+    'src/security.test.ts',
+    'src/visualParity.test.ts',
+    'src/math/narrationAudit.test.ts',
+    'src/units/studioParityAcceptance.test.ts',
+    'src/units/containerQueryRegression.test.ts',
+    'src/units/exploreRevealAcceptance.test.ts',
+    'src/units/worksheetAcceptance.test.ts',
   ];
+  const p3Details: string[] = [];
+  let p3VerifiedCount = 0;
+  const fileResults = clientVitestReport?.testResults ?? [];
+  if (!clientVitestReport || fileResults.length === 0) {
+    p3Details.push('FAIL: Vitest JSON testResults missing — cannot verify per-file suite execution');
+  } else {
+    for (const relSuite of requiredParitySuites) {
+      const match = fileResults.find((tr) => {
+        const norm = (tr.name ?? '').replaceAll('\\', '/');
+        return norm === relSuite || norm.endsWith(`/${relSuite}`);
+      });
+      if (!match) {
+        p3Details.push(`FAIL: Required suite not executed: ${relSuite}`);
+      } else {
+        const assertions = match.assertionResults ?? [];
+        const passedAssertions = assertions.filter((a) => a.status === 'passed').length;
+        const failedAssertions = assertions.filter((a) => a.status !== 'passed').length;
+        if (match.status !== 'passed' || passedAssertions === 0 || failedAssertions > 0) {
+          p3Details.push(
+            `FAIL: ${relSuite} (status=${match.status ?? 'unknown'}, passed=${passedAssertions}, failed=${failedAssertions})`
+          );
+        } else {
+          p3VerifiedCount++;
+          p3Details.push(`PASS: ${relSuite} (${passedAssertions} tests passed)`);
+        }
+      }
+    }
+  }
+  const p3Ok =
+    clientTest.ok &&
+    Boolean(clientVitestReport?.success) &&
+    p3VerifiedCount === requiredParitySuites.length;
   pillars.push({
     id: 3,
     name: '48-Studio Parity, Container Queries & Explore Reveal',
-    status: clientTest.ok ? 'PASS' : 'FAIL',
+    status: p3Ok ? 'PASS' : 'FAIL',
     durationMs: 0,
-    summary: clientTest.ok
-      ? `All ${requiredParitySuites.length} required parity/security suites green in client run`
-      : 'See Pillar 2 failure details',
-    details: clientTest.ok ? requiredParitySuites : ['Client test run failed'],
+    summary: p3Ok
+      ? `All ${requiredParitySuites.length}/${requiredParitySuites.length} required parity/security suites verified in Vitest JSON report`
+      : `Only ${p3VerifiedCount}/${requiredParitySuites.length} required parity/security suites verified passing`,
+    details: p3Details,
   });
 
   // Pillar 4: Narration, Grammar & Copy Hygiene
@@ -309,58 +466,249 @@ async function main() {
     details: diagDetails,
   });
 
-  // Pillar 6: Store-Kit & K-5 Manifest Bridge Freshness
+  // Pillar 6: Store-Kit & K-5 Manifest Bridge Freshness (100% sandbox-safe, no Edge spawn)
   const p6Start = Date.now();
-  const manifestPath = path.join(REPO_ROOT, 'store-kit', 'out', 'k5-curriculum-manifest.json');
-  let p6Ok = false;
-  let p6Summary = '';
-  const p6Details: string[] = [];
+  const storeOutDir = path.join(REPO_ROOT, 'store-kit', 'out');
+  const storeCoversDir = path.join(storeOutDir, 'covers');
+  const storeListingsDir = path.join(storeOutDir, 'listings');
+  const manifestPath = path.join(storeOutDir, 'k5-curriculum-manifest.json');
+  const p6Checks: string[] = [];
+  const p6Errors: string[] = [];
+
+  const sourceFilesForMtime: string[] = [
+    ...fs
+      .readdirSync(path.join(REPO_ROOT, 'store-kit'))
+      .filter((f) => f.endsWith('.ts'))
+      .map((f) => path.join(REPO_ROOT, 'store-kit', f)),
+    ...fs
+      .readdirSync(path.join(REPO_ROOT, 'store-kit', 'templates'))
+      .filter((f) => f.endsWith('.ts'))
+      .map((f) => path.join(REPO_ROOT, 'store-kit', 'templates', f)),
+    path.join(REPO_ROOT, 'src', 'data', 'curriculum.ts'),
+    path.join(REPO_ROOT, 'src', 'data', 'mathGlossary.ts'),
+    path.join(REPO_ROOT, 'src', 'math', 'reviewPacket.ts'),
+  ];
+  let maxSourceMtimeMs = 0;
+  let newestSourceRel = '';
+  for (const srcPath of sourceFilesForMtime) {
+    if (!fs.existsSync(srcPath)) {
+      p6Errors.push(`Missing source dependency for freshness check: ${path.relative(REPO_ROOT, srcPath)}`);
+      continue;
+    }
+    const mtime = fs.statSync(srcPath).mtimeMs;
+    if (mtime > maxSourceMtimeMs) {
+      maxSourceMtimeMs = mtime;
+      newestSourceRel = path.relative(REPO_ROOT, srcPath).replaceAll('\\', '/');
+    }
+  }
+
+  // 1. Manifest freshness + counts
   if (!fs.existsSync(manifestPath)) {
-    p6Summary = 'Missing store-kit/out/k5-curriculum-manifest.json (run npm.cmd run export:k5-manifest)';
-    p6Details.push(p6Summary);
+    p6Errors.push('Missing store-kit/out/k5-curriculum-manifest.json (run npm.cmd run export:k5-manifest)');
   } else {
     const expectedManifest = buildK5CurriculumManifest();
     const expectedJson = `${JSON.stringify(expectedManifest, null, 2)}\n`;
     const diskJson = fs.readFileSync(manifestPath, 'utf8').replace(/\r\n/g, '\n');
-    const sameHash = sha256(expectedJson) === sha256(diskJson);
     const t = expectedManifest.totals;
-    p6Ok = sameHash && t.gradeCount === 6 && t.unitCount === 42 && t.studioCount === 48;
-    p6Summary = p6Ok
-      ? `Manifest fresh (${t.gradeCount} grades, ${t.unitCount} units, ${t.studioCount} studios, ${t.glossaryCount} glossary terms)`
-      : 'Manifest is stale — run npm.cmd run export:k5-manifest';
-    if (!p6Ok) p6Details.push(p6Summary);
+    if (sha256(expectedJson) !== sha256(diskJson) || t.gradeCount !== 6 || t.unitCount !== 42 || t.studioCount !== 48) {
+      p6Errors.push('k5-curriculum-manifest.json is stale — run npm.cmd run export:k5-manifest');
+    } else {
+      p6Checks.push(`PASS: k5-curriculum-manifest.json fresh (${t.gradeCount}G/${t.unitCount}U/${t.studioCount}S/${t.glossaryCount}T)`);
+    }
   }
+
+  // 2. Deterministic text deliverables hash comparison
+  const expectedListings = buildStoreListingFiles();
+  const expectedTextDeliverables: Array<{ relPath: string; fullPath: string; expectedContent: string }> = [
+    ...Object.entries(expectedListings).map(([filename, content]) => ({
+      relPath: `listings/${filename}`,
+      fullPath: path.join(storeListingsDir, filename),
+      expectedContent: content,
+    })),
+    {
+      relPath: 'UPLOAD_CHECKLIST.txt',
+      fullPath: path.join(storeOutDir, 'UPLOAD_CHECKLIST.txt'),
+      expectedContent: buildUploadChecklist(),
+    },
+    {
+      relPath: 'NEW_YEARS_STAFF_EMAIL.txt',
+      fullPath: path.join(storeOutDir, 'NEW_YEARS_STAFF_EMAIL.txt'),
+      expectedContent: buildSchoolGiftEmail(),
+    },
+    {
+      relPath: 'PINTEREST_SUNDAY_QUEUE.md',
+      fullPath: path.join(storeOutDir, 'PINTEREST_SUNDAY_QUEUE.md'),
+      expectedContent: buildPinterestSundayQueue(),
+    },
+  ];
+
+  for (const item of expectedTextDeliverables) {
+    if (!fs.existsSync(item.fullPath)) {
+      p6Errors.push(`Missing store-kit deliverable: store-kit/out/${item.relPath}`);
+      continue;
+    }
+    const diskText = fs.readFileSync(item.fullPath, 'utf8').replace(/\r\n/g, '\n');
+    const expText = item.expectedContent.replace(/\r\n/g, '\n');
+    if (sha256(diskText) !== sha256(expText)) {
+      p6Errors.push(`Stale text deliverable (hash mismatch): store-kit/out/${item.relPath} (run npm.cmd run build:store-kit)`);
+    } else {
+      p6Checks.push(`PASS: store-kit/out/${item.relPath} hash verified`);
+    }
+  }
+
+  // 3. Expected 4 PDFs (magic bytes + mtime >= max source mtime)
+  const expectedPdfs = [
+    '01_ElementaryMath_Free_Sampler_Grades_3-5.pdf',
+    '02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf',
+    '03_ElementaryMath_Bundle_Preview_Watermarked.pdf',
+    '04_New_Years_Gift_School_Flyer_1pg.pdf',
+  ];
+  for (const pdfName of expectedPdfs) {
+    const pdfPath = path.join(storeOutDir, pdfName);
+    if (!fs.existsSync(pdfPath)) {
+      p6Errors.push(`Missing store-kit PDF: store-kit/out/${pdfName}`);
+      continue;
+    }
+    const stat = fs.statSync(pdfPath);
+    const head = fs.readFileSync(pdfPath).subarray(0, 5).toString('ascii');
+    if (head !== '%PDF-' || stat.size < 1024) {
+      p6Errors.push(`Invalid or empty PDF: store-kit/out/${pdfName} (header=${head}, size=${stat.size})`);
+      continue;
+    }
+    if (stat.mtimeMs < maxSourceMtimeMs) {
+      p6Errors.push(
+        `Stale PDF: store-kit/out/${pdfName} (${new Date(stat.mtimeMs).toISOString()} < ${newestSourceRel} ${new Date(maxSourceMtimeMs).toISOString()}) — run npm.cmd run build:store-kit`
+      );
+      continue;
+    }
+    p6Checks.push(`PASS: store-kit/out/${pdfName} fresh (${(stat.size / 1024).toFixed(1)} KB)`);
+  }
+
+  // 4. Exact 17 named PNGs in covers/ (signature + exact dimensions + mtime >= max source mtime)
+  const expectedPngs: Array<{ name: string; width: number; height: number }> = [
+    { name: 'cover_bundle_1000x1000.png', width: 1000, height: 1000 },
+    { name: 'cover_free_sampler_1000x1000.png', width: 1000, height: 1000 },
+    { name: 'thumb_01_anchor_charts_1000x1000.png', width: 1000, height: 1000 },
+    { name: 'thumb_02_glossary_qr_1000x1000.png', width: 1000, height: 1000 },
+    { name: 'tpt_banner_1200x320.png', width: 1200, height: 320 },
+    { name: 'tpt_avatar_600x600.png', width: 600, height: 600 },
+    { name: 'pin_01_box_division_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_02_five_roles_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_03_area_model_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_04_bilingual_glossary_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_05_unlike_fractions_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_06_decimals_volume_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_07_sku2_box_division_pack_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_08_sku3_g3_fractions_line_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_09_sku4_g4_multiply_fractions_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'pin_10_sku5_g5_geometry_coords_1000x1500.png', width: 1000, height: 1500 },
+    { name: 'cover_sku4_g4_multiply_fractions_1000x1000.png', width: 1000, height: 1000 },
+  ];
+  for (const img of expectedPngs) {
+    const imgPath = path.join(storeCoversDir, img.name);
+    if (!fs.existsSync(imgPath)) {
+      p6Errors.push(`Missing store-kit PNG: store-kit/out/covers/${img.name}`);
+      continue;
+    }
+    const stat = fs.statSync(imgPath);
+    try {
+      const dims = readPngDimensions(imgPath);
+      if (dims.width !== img.width || dims.height !== img.height) {
+        p6Errors.push(
+          `Dimension mismatch on store-kit/out/covers/${img.name}: expected ${img.width}x${img.height}, got ${dims.width}x${dims.height}`
+        );
+        continue;
+      }
+    } catch (err) {
+      p6Errors.push(
+        `Invalid PNG store-kit/out/covers/${img.name}: ${err instanceof Error ? err.message : String(err)}`
+      );
+      continue;
+    }
+    if (stat.mtimeMs < maxSourceMtimeMs) {
+      p6Errors.push(
+        `Stale PNG: store-kit/out/covers/${img.name} (${new Date(stat.mtimeMs).toISOString()} < ${newestSourceRel} ${new Date(maxSourceMtimeMs).toISOString()}) — run npm.cmd run build:store-kit`
+      );
+      continue;
+    }
+    p6Checks.push(`PASS: covers/${img.name} (${img.width}x${img.height}) fresh`);
+  }
+
+  const p6Ok = p6Errors.length === 0;
+  const p6Summary = p6Ok
+    ? `4 PDFs, 17 named PNGs, 7 text deliverables & K–5 manifest verified fresh (${p6Checks.length} checks)`
+    : `${p6Errors.length} store-kit freshness/artifact failure(s) (${p6Checks.length} passed)`;
   pillars.push({
     id: 6,
     name: 'Store-Kit & K–5 Manifest Bridge Freshness',
     status: p6Ok ? 'PASS' : 'FAIL',
     durationMs: Date.now() - p6Start,
     summary: p6Summary,
-    details: p6Details,
+    details: p6Ok ? p6Checks : p6Errors,
   });
 
-  // Pillar 7: Production HTTPS Build & dist/ Artifact Verification
+  // Pillar 7: Production HTTPS Build & dist/ Artifact Verification (+ Cloud API origin build check)
   const p7Start = Date.now();
   let buildOk = true;
   let buildErrs: string[] = [];
   if (!skipBuild) {
     const buildRes = runNodeTool('vite build', [viteBin, 'build'], {
-      env: { VITE_ENFORCE_HTTPS: 'true' },
+      env: { VITE_ENFORCE_HTTPS: 'true', VITE_API_BASE_URL: '' },
     });
     buildOk = buildRes.ok;
     if (!buildRes.ok) buildErrs = summarizeLines(`${buildRes.stdout}\n${buildRes.stderr}`);
   }
   const distCheck = buildOk ? verifyDistArtifacts() : { ok: false, checks: [], errors: buildErrs };
+
+  let cloudBuildCheck: { ok: boolean; checks: string[]; errors: string[] } = {
+    ok: true,
+    checks: [],
+    errors: [],
+  };
+  if (!skipBuild) {
+    const tmpCloudDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emath-cloud-dist-'));
+    try {
+      const cloudRes = runNodeTool(
+        'vite cloud build',
+        [viteBin, 'build', '--outDir', tmpCloudDir, '--emptyOutDir'],
+        {
+          env: {
+            VITE_ENFORCE_HTTPS: 'true',
+            VITE_API_BASE_URL: 'https://api.elementarymath.org',
+          },
+        }
+      );
+      if (!cloudRes.ok) {
+        cloudBuildCheck = {
+          ok: false,
+          checks: [],
+          errors: [`FAIL: Cloud build failed: ${summarizeLines(`${cloudRes.stdout}\n${cloudRes.stderr}`).join(' | ')}`],
+        };
+      } else {
+        cloudBuildCheck = verifyDistArtifacts({
+          distDir: tmpCloudDir,
+          labelPrefix: 'cloud-dist',
+          expectedApiOrigin: 'https://api.elementarymath.org',
+          enforceHttps: true,
+        });
+      }
+    } finally {
+      fs.rmSync(tmpCloudDir, { recursive: true, force: true });
+    }
+  }
+
+  const p7Ok = buildOk && distCheck.ok && cloudBuildCheck.ok;
+  const allP7Checks = [...distCheck.checks, ...cloudBuildCheck.checks];
+  const allP7Errors = [...distCheck.errors, ...cloudBuildCheck.errors];
   pillars.push({
     id: 7,
     name: 'Production HTTPS Build & CSP/SRI Artifact Check',
-    status: buildOk && distCheck.ok ? 'PASS' : 'FAIL',
+    status: p7Ok ? 'PASS' : 'FAIL',
     durationMs: Date.now() - p7Start,
-    summary:
-      buildOk && distCheck.ok
-        ? `${distCheck.checks.length} dist/ CSP/SRI/header checks passed${skipBuild ? ' (--skip-build)' : ''}`
-        : `${distCheck.errors.length} dist/ check failure(s)`,
-    details: distCheck.ok ? distCheck.checks : distCheck.errors,
+    summary: p7Ok
+      ? `${allP7Checks.length} dist/ & cloud CSP/SRI/header checks passed${skipBuild ? ' (--skip-build)' : ''}`
+      : `${allP7Errors.length} dist/ or cloud check failure(s)`,
+    details: p7Ok ? allP7Checks : allP7Errors,
   });
 
   // Pillar 8: Headless Edge CDP Live Browser Sweep (--full)

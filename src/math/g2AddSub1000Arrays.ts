@@ -225,12 +225,12 @@ export function solveG2AddSub1000(op: AddSub1000Op, a: number, b: number): AddSu
         place: 'ones',
         title: carryT ? 'Add Ones & Bundle 10 Ones → 1 Ten' : 'Add the Ones',
         narration: carryT
-          ? `${aO} ones + ${bO} ones = ${rawO} ones. Bundle 10 ones into 1 new ten, leaving ${plural(
+          ? `${plural(aO, 'one', 'ones')} + ${plural(bO, 'one', 'ones')} = ${rawO} ones. Bundle 10 ones into 1 new ten, leaving ${plural(
               finalO,
               'one',
               'ones'
             )}.`
-          : `${aO} ones + ${bO} ones = ${plural(finalO, 'one', 'ones')}. No bundling needed.`,
+          : `${plural(aO, 'one', 'ones')} + ${plural(bO, 'one', 'ones')} = ${plural(finalO, 'one', 'ones')}. No bundling needed.`,
         promptTitle: `Step 1 (Ones): ${aO} + ${bO} = ? (ones digit after bundling)`,
         promptTip:
           rawO >= 10
@@ -249,12 +249,12 @@ export function solveG2AddSub1000(op: AddSub1000Op, a: number, b: number): AddSu
         place: 'tens',
         title: carryH ? 'Add Tens & Bundle 10 Tens → 1 Hundred' : 'Add the Tens',
         narration: carryH
-          ? `${aT} tens + ${bT} tens${carryT ? ' + 1 bundled ten' : ''} = ${rawT} tens. Bundle 10 tens into 1 new hundred, leaving ${plural(
+          ? `${plural(aT, 'ten', 'tens')} + ${plural(bT, 'ten', 'tens')}${carryT ? ' + 1 bundled ten' : ''} = ${rawT} tens. Bundle 10 tens into 1 new hundred, leaving ${plural(
               finalT,
               'ten',
               'tens'
             )}.`
-          : `${aT} tens + ${bT} tens${carryT ? ' + 1 bundled ten' : ''} = ${plural(
+          : `${plural(aT, 'ten', 'tens')} + ${plural(bT, 'ten', 'tens')}${carryT ? ' + 1 bundled ten' : ''} = ${plural(
               finalT,
               'ten',
               'tens'
@@ -276,7 +276,7 @@ export function solveG2AddSub1000(op: AddSub1000Op, a: number, b: number): AddSu
         stepNumber: 3,
         place: 'hundreds',
         title: 'Add the Hundreds',
-        narration: `${aH} hundreds + ${bH} hundreds${
+        narration: `${plural(aH, 'hundred', 'hundreds')} + ${plural(bH, 'hundred', 'hundreds')}${
           carryH ? ' + 1 bundled hundred' : ''
         } = ${plural(finalH, 'hundred', 'hundreds')}. Total sum is ${result}.`,
         promptTitle: `Step 3 (Hundreds): ${aH} + ${bH}${carryH ? ' + 1' : ''} = ?`,
@@ -342,26 +342,26 @@ export function solveG2AddSub1000(op: AddSub1000Op, a: number, b: number): AddSu
 
   const onesNarration = regroupedOnes
     ? borrowedAcrossZero
-      ? `Only ${plural(aO, 'one', 'ones')} and 0 tens! Unbundle 1 hundred into 10 tens, then 1 ten into 10 ones (${workO} ones − ${bO} ones = ${plural(
+      ? `Only ${plural(aO, 'one', 'ones')} and 0 tens! Unbundle 1 hundred into 10 tens, then 1 ten into 10 ones (${plural(workO, 'one', 'ones')} − ${plural(bO, 'one', 'ones')} = ${plural(
           finalO,
           'one',
           'ones'
         )}).`
-      : `Only ${plural(aO, 'one', 'ones')} — unbundle 1 ten into 10 ones (${workO} ones − ${bO} ones = ${plural(
+      : `Only ${plural(aO, 'one', 'ones')} — unbundle 1 ten into 10 ones (${plural(workO, 'one', 'ones')} − ${plural(bO, 'one', 'ones')} = ${plural(
           finalO,
           'one',
           'ones'
         )}).`
-    : `${aO} ones − ${bO} ones = ${plural(finalO, 'one', 'ones')}.`;
+    : `${plural(aO, 'one', 'ones')} − ${plural(bO, 'one', 'ones')} = ${plural(finalO, 'one', 'ones')}.`;
 
   const tensAfterOnes = regroupedOnes ? (borrowedAcrossZero ? 9 : aT - 1) : aT;
   const tensNarration = regroupedTens
-    ? `Only ${plural(tensAfterOnes, 'ten', 'tens')} left — unbundle 1 hundred into 10 tens (${workT} tens − ${bT} tens = ${plural(
+    ? `Only ${plural(tensAfterOnes, 'ten', 'tens')} left — unbundle 1 hundred into 10 tens (${plural(workT, 'ten', 'tens')} − ${plural(bT, 'ten', 'tens')} = ${plural(
         finalT,
         'ten',
         'tens'
       )}).`
-    : `${workT} tens − ${bT} tens = ${plural(finalT, 'ten', 'tens')}.`;
+    : `${plural(workT, 'ten', 'tens')} − ${plural(bT, 'ten', 'tens')} = ${plural(finalT, 'ten', 'tens')}.`;
 
   const steps: AddSub1000Step[] = [
     {
@@ -402,13 +402,13 @@ export function solveG2AddSub1000(op: AddSub1000Op, a: number, b: number): AddSu
       stepNumber: 3,
       place: 'hundreds',
       title: 'Subtract the Hundreds',
-      narration: `${workH} hundreds − ${bH} hundreds = ${plural(
+      narration: `${plural(workH, 'hundred', 'hundreds')} − ${plural(bH, 'hundred', 'hundreds')} = ${plural(
         finalH,
         'hundred',
         'hundreds'
       )}. The difference is ${result}.`,
       promptTitle: `Step 3 (Hundreds): ${workH} − ${bH} = ?`,
-      promptTip: `Subtract ${bH} from the ${workH} remaining hundreds.`,
+      promptTip: `Subtract ${bH} from the ${plural(workH, 'remaining hundred', 'remaining hundreds')}.`,
       expectedInput: finalH,
       blocksState: {
         hundreds: finalH,

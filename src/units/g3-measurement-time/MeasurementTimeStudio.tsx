@@ -1866,7 +1866,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                         type="button"
                         aria-pressed={speed === sp}
                         onClick={() => setSpeed(sp)}
-                        className={`min-h-[44px] rounded-lg px-2.5 text-xs font-bold capitalize transition ${
+                        className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 text-xs font-bold capitalize transition ${
                           speed === sp
                             ? 'bg-slate-800 text-white'
                             : 'border border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'

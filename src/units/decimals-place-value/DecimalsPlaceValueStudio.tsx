@@ -1054,7 +1054,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                         }
                       }}
                       aria-label="Decimal number to explore"
-                      className="tabular-nums h-10 w-28 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-center text-sm font-black"
+                      className="tabular-nums min-h-[44px] w-28 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3 py-1.5 text-center text-sm font-black"
                     />
                     <button
                       type="button"
@@ -1394,7 +1394,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       }}
                       onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomDemo()}
                       aria-label="Custom decimal to shift"
-                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                      className="tabular-nums min-h-[44px] w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
                     />
                     <select
                       value={String(customShiftFactor)}
@@ -1561,7 +1561,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2.5 py-1 capitalize ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >

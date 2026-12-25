@@ -974,7 +974,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     playSound('click');
                   }}
                   aria-label="Reset demo"
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -989,7 +989,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2 py-0.5 capitalize ${
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2 py-0.5 capitalize ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
@@ -1070,7 +1070,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDividend(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Dividend (3 or 4 digits)"
-                  className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold @min-[640px]:h-9"
+                  className="tabular-nums min-h-[44px] w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold @min-[640px]:h-9 @min-[640px]:min-h-[36px]"
                 />
                 <span className="font-black text-[var(--ink-muted)]">÷</span>
                 <input
@@ -1080,7 +1080,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDivisor(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Divisor (2 digits)"
-                  className="tabular-nums h-10 w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold @min-[640px]:h-9"
+                  className="tabular-nums min-h-[44px] w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold @min-[640px]:h-9 @min-[640px]:min-h-[36px]"
                 />
                 <button
                   type="button"

@@ -1713,7 +1713,7 @@ export function MultiplicationDivisionStudio({
                         value={draftProd}
                         aria-label="Custom total items"
                         onChange={(e) => setDraftProd(e.target.value.replace(/[^\d]/g, ''))}
-                        className="tabular-nums w-14 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
+                        className="tabular-nums min-h-[44px] w-14 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                       <span className="text-xs font-black text-[var(--ink-soft)]">÷</span>
                       <input
@@ -1722,7 +1722,7 @@ export function MultiplicationDivisionStudio({
                         value={draftDiv}
                         aria-label="Custom divisor"
                         onChange={(e) => setDraftDiv(e.target.value.replace(/[^\d]/g, ''))}
-                        className="tabular-nums w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
+                        className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                     </>
                   ) : (
@@ -1733,7 +1733,7 @@ export function MultiplicationDivisionStudio({
                         value={draftA}
                         aria-label="Custom Factor A"
                         onChange={(e) => setDraftA(e.target.value.replace(/[^\d]/g, ''))}
-                        className="tabular-nums w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
+                        className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                       <span className="text-xs font-black text-[var(--ink-soft)]">×</span>
                       <input
@@ -1742,7 +1742,7 @@ export function MultiplicationDivisionStudio({
                         value={draftB}
                         aria-label="Custom Factor B"
                         onChange={(e) => setDraftB(e.target.value.replace(/[^\d]/g, ''))}
-                        className="tabular-nums w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
+                        className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white px-2 py-1 text-center text-xs font-black"
                       />
                     </>
                   )}
@@ -1832,7 +1832,7 @@ export function MultiplicationDivisionStudio({
                         type="button"
                         aria-pressed={speed === s}
                         onClick={() => setSpeed(s)}
-                        className={`min-h-[44px] rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize transition ${
+                        className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize transition ${
                           speed === s
                             ? 'bg-indigo-100 text-indigo-900'
                             : 'text-[var(--ink-soft)] hover:bg-slate-100'

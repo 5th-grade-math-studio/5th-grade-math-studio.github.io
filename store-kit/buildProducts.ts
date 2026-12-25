@@ -2903,7 +2903,7 @@ function readPngDimensions(pngPath: string): { width: number; height: number } {
   };
 }
 
-function buildUploadChecklist(): string {
+export function buildUploadChecklist(): string {
   return `ELEMENTARY MATH STUDIO — ASAP UPLOAD CHECKLIST
 ==============================================
 

@@ -1048,7 +1048,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                       onChange={(e) => handleDimInputChange(ctrl.key, e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomDims()}
                       aria-label={`Custom ${ctrl.label}`}
-                      className="tabular-nums h-9 w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-black text-teal-800 focus-visible:ring-3 focus-visible:ring-teal-700/45"
+                      className="tabular-nums min-h-[44px] w-12 rounded-lg border border-[var(--border-warm)] bg-white text-center text-xs font-black text-teal-800 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                     />
                   </div>
                   <input
@@ -1432,7 +1432,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-0.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
+                      className={`min-h-[44px] min-w-[44px] rounded-md px-2.5 py-0.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >

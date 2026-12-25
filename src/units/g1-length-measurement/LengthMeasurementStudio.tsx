@@ -827,7 +827,7 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                       type="button"
                       onClick={resetDemo}
                       aria-label="Reset demo"
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold"
+                      className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                     </button>
@@ -839,7 +839,7 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                         type="button"
                         onClick={() => setSpeed(sp)}
                         aria-pressed={speed === sp}
-                        className={`min-h-[44px] flex-1 cursor-pointer rounded-xl border text-xs font-extrabold capitalize ${
+                        className={`min-h-[44px] min-w-[44px] flex-1 cursor-pointer rounded-xl border text-xs font-extrabold capitalize ${
                           speed === sp
                             ? 'border-sky-700 bg-sky-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1207,7 +1207,7 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                       type="button"
                       onClick={resetDemo}
                       aria-label="Reset demo"
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold"
+                      className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                     </button>
@@ -1219,7 +1219,7 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                         type="button"
                         onClick={() => setSpeed(sp)}
                         aria-pressed={speed === sp}
-                        className={`min-h-[44px] flex-1 cursor-pointer rounded-xl border text-xs font-extrabold capitalize ${
+                        className={`min-h-[44px] min-w-[44px] flex-1 cursor-pointer rounded-xl border text-xs font-extrabold capitalize ${
                           speed === sp
                             ? 'border-sky-700 bg-sky-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'

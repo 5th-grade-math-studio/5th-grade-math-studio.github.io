@@ -15,6 +15,7 @@ import {
   buildStoreListingFiles,
   buildTptAvatarHtml,
   buildTptBannerHtml,
+  buildUploadChecklist,
   type CoverVariant,
   type PinterestPinVariant,
 } from './buildProducts.ts';
@@ -396,5 +397,18 @@ describe('store-kit printable product pipeline', () => {
     );
     expect(g3Problem6Slice).toContain('? groups');
     expect(g3Problem6Slice.match(/>5<\/text>/g)?.length ?? 0).toBe(2);
+  });
+
+  it('builds a complete upload checklist referencing all PDFs, covers, and listings without forbidden wording', () => {
+    const checklist = buildUploadChecklist();
+    expect(checklist).toContain('01_ElementaryMath_Free_Sampler_Grades_3-5.pdf');
+    expect(checklist).toContain('02_ElementaryMath_Grades_3-5_Bilingual_Companion_Bundle.pdf');
+    expect(checklist).toContain('03_ElementaryMath_Bundle_Preview_Watermarked.pdf');
+    expect(checklist).toContain('covers/cover_free_sampler_1000x1000.png');
+    expect(checklist).toContain('covers/cover_bundle_1000x1000.png');
+    expect(checklist).toContain('listings/gumroad_free_sampler.md');
+    expect(checklist).toContain('listings/tpt_paid_bundle.md');
+    expect(checklist).not.toMatch(FORBIDDEN_AI_REGEX);
+    expect(checklist).not.toMatch(/\bamplify\b/i);
   });
 });

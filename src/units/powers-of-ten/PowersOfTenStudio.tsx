@@ -1305,7 +1305,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-lg px-2.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
+                      className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >

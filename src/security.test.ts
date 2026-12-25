@@ -42,7 +42,8 @@ describe('security and privacy guardrails', () => {
 
   it('uses zero persistent client storage or cookie APIs', () => {
     const offenders: string[] = [];
-    const storagePattern = /\b(?:window\.)?(?:localStorage|sessionStorage|indexedDB)\s*(?:\.|\[)|\bdocument\.cookie\b/;
+    const storagePattern =
+      /\b(?:window\.)?(?:localStorage|sessionStorage|indexedDB)\s*(?:\.|\[)|\bdocument\.cookie\b|\bcaches\b|navigator\.serviceWorker|\bBroadcastChannel\b|\bSharedWorker\b/;
     for (const [file, content] of Object.entries(sourceFiles)) {
       if (storagePattern.test(content)) {
         offenders.push(file);

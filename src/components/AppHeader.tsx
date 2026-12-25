@@ -63,13 +63,13 @@ export function AppHeader({
   const isFocusScratchOpen = effectiveScratchPadPolicy === 'focus' && scratchPadOpen;
   const hasActiveMobileTool =
     classDisplay || readAloudEnabled || keypadOpen || (scratchPadAllowed && scratchPadOpen);
-  const expandLabelClass = classDisplay ? 'hidden 2xl:inline' : 'hidden xl:inline';
+  const expandLabelClass = 'hidden 2xl:inline';
   const desktopNavClass = classDisplay
-    ? 'no-print hidden min-w-0 items-center gap-[3px] md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap 2xl:gap-1.5'
-    : 'no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[66%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap xl:gap-1.5';
+    ? 'no-print hidden min-w-0 items-center gap-[3px] md:flex md:max-w-[58%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap 2xl:gap-1.5'
+    : 'no-print hidden min-w-0 items-center gap-1 md:flex md:max-w-[58%] md:flex-wrap md:justify-end lg:max-w-none lg:flex-nowrap xl:gap-1.5';
   const desktopBtnBase = classDisplay
     ? 'inline-flex min-h-[38px] items-center justify-center gap-[3px] whitespace-nowrap rounded-full border px-[5px] py-1 text-[11px] font-bold transition 2xl:gap-1.5 2xl:px-3 2xl:py-1.5 2xl:text-xs'
-    : 'inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-3 xl:py-1.5 xl:text-xs';
+    : 'inline-flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold transition xl:gap-1.5 xl:px-2.5 xl:py-1.5 xl:text-xs 2xl:px-3';
   const desktopIconClass = classDisplay
     ? 'h-[13px] w-[13px] shrink-0 2xl:h-3.5 2xl:w-3.5'
     : 'h-3.5 w-3.5 shrink-0';
@@ -171,13 +171,13 @@ export function AppHeader({
               </svg>
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-base font-extrabold leading-tight tracking-tight text-[var(--ink)] sm:text-lg">
+              <span className="block break-words text-sm font-extrabold leading-tight tracking-tight text-[var(--ink)] sm:text-base xl:text-lg">
                 {title}
               </span>
-              <span className="hidden items-center gap-1.5 truncate text-xs font-medium text-[var(--ink-soft)] sm:flex">
-                <span className="truncate">{subtitle}</span>
+              <span className="hidden flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium leading-snug text-[var(--ink-soft)] sm:flex xl:text-xs">
+                <span className="break-words">{subtitle}</span>
                 {!showBack && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
                     <ShieldCheck className="h-3 w-3" />
                     No data saved
                   </span>

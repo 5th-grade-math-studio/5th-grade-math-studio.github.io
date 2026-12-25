@@ -914,7 +914,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
                     type="button"
                     aria-pressed={padSetting === 'off'}
                     onClick={() => handleSelectPadSetting('off')}
-                    className={`min-h-[44px] rounded-lg px-3 py-1 transition ${
+                    className={`min-h-[44px] min-w-[44px] rounded-lg px-3 py-1 transition ${
                       padSetting === 'off'
                         ? 'bg-slate-800 text-white shadow-xs'
                         : 'text-[var(--ink-soft)] hover:bg-slate-100'

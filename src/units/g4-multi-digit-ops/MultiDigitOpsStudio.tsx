@@ -1617,7 +1617,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                       type="button"
                       aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
-                      className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
+                      className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1 capitalize ${
                         speed === s ? 'bg-indigo-600 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
