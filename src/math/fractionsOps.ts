@@ -5,6 +5,7 @@ import {
   fractionsEqual,
   gcd,
   multiplyFractions,
+  parseFractionInput,
   type Fraction,
 } from './fractions.ts';
 
@@ -39,6 +40,41 @@ export interface UnitFractionDivSolution {
   answer: Fraction;
   answerLabel: string;
   narration: string;
+}
+
+export type AreaOpsStepPhase = 'overlapNum' | 'wholeDen' | 'simplify';
+
+export interface AreaOpsStep {
+  phase: AreaOpsStepPhase;
+  promptTitle: string;
+  promptTip: string;
+  narration: string;
+  expectedValue?: number;
+  expectedFraction?: Fraction;
+  expectedDisplay: string;
+}
+
+export type ScalingStepPhase = 'compareOne' | 'predict';
+
+export interface ScalingStep {
+  phase: ScalingStepPhase;
+  promptTitle: string;
+  promptTip: string;
+  narration: string;
+  expectedRelation: 'less' | 'equal' | 'greater';
+  expectedDisplay: string;
+}
+
+export type UnitDivStepPhase = 'sliceCount' | 'answer';
+
+export interface UnitDivStep {
+  phase: UnitDivStepPhase;
+  promptTitle: string;
+  promptTip: string;
+  narration: string;
+  expectedValue?: number;
+  expectedFraction?: Fraction;
+  expectedDisplay: string;
 }
 
 export const AREA_FRAC_PRESETS: Array<{ label: string; tag: string; a: Fraction; b: Fraction }> = [
@@ -87,6 +123,7 @@ export function solveAreaFractionMultiply(a: Fraction, b: Fraction): AreaFracSol
   const bLabel = formatExactAreaLabel(b);
   const rawLabel = `${overlapSquares}/${squaresPerWhole}`;
   const eqSuffix = mixedLabel === rawLabel ? '' : ` = ${mixedLabel}`;
+  const overlapWord = overlapSquares === 1 ? 'overlap square' : 'overlap squares';
 
   return {
     a,
@@ -100,7 +137,7 @@ export function solveAreaFractionMultiply(a: Fraction, b: Fraction): AreaFracSol
     mixedLabel,
     aLabel,
     bLabel,
-    narration: `${aLabel} × ${bLabel}: ${a.num} × ${b.num} = ${overlapSquares} overlap squares out of ${squaresPerWhole} per whole = ${rawLabel}${eqSuffix}.`,
+    narration: `${aLabel} × ${bLabel}: ${a.num} × ${b.num} = ${overlapSquares} ${overlapWord} out of ${squaresPerWhole} per whole = ${rawLabel}${eqSuffix}.`,
   };
 }
 
@@ -226,4 +263,304 @@ export function generateRandomUnitDiv(): {
   const whole = Math.floor(Math.random() * 4) + 2; // 2..5
   const unitDen = Math.floor(Math.random() * 4) + 2; // 2..5
   return { kind, whole, unitDen };
+}
+
+function parseStrictPositiveInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const val = Number.parseInt(trimmed, 10);
+  return Number.isInteger(val) && val > 0 ? val : null;
+}
+
+export function normalizeScalingStart(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!/^\d+(?:\.\d{1,3})?$/.test(trimmed)) return null;
+  const [rawInt, rawFrac = ''] = trimmed.split('.');
+  const intNorm = rawInt.replace(/^0+(?=\d)/, '');
+  const fracNorm = rawFrac.replace(/0+$/, '');
+  if (intNorm.length > 4) return null;
+  if (intNorm === '0' && fracNorm.length === 0) return null;
+  return fracNorm ? `${intNorm}.${fracNorm}` : intNorm;
+}
+
+export function validateAreaFractions(
+  anRaw: string,
+  adRaw: string,
+  bnRaw: string,
+  bdRaw: string
+): { valid: boolean; a?: Fraction; b?: Fraction; error?: string } {
+  const an = parseStrictPositiveInt(anRaw);
+  const ad = parseStrictPositiveInt(adRaw);
+  const bn = parseStrictPositiveInt(bnRaw);
+  const bd = parseStrictPositiveInt(bdRaw);
+
+  if (an === null || ad === null || bn === null || bd === null) {
+    return { valid: false, error: 'Enter positive whole numbers for both fractions.' };
+  }
+  if (ad < 2 || ad > 6 || bd < 2 || bd > 6) {
+    return { valid: false, error: 'Use denominators from 2 to 6 so the grid stays clear.' };
+  }
+  if (an < 1 || an > 9 || bn < 1 || bn > 9 || Math.ceil(an / ad) * ad > 12 || Math.ceil(bn / bd) * bd > 12) {
+    return { valid: false, error: 'Keep numerators small enough to fit inside a 12-part model.' };
+  }
+  return { valid: true, a: { num: an, den: ad }, b: { num: bn, den: bd } };
+}
+
+export function validateScalingInput(
+  startRaw: string,
+  fnRaw: string,
+  fdRaw: string
+): { valid: boolean; startValue?: string; factor?: Fraction; error?: string } {
+  const startValue = normalizeScalingStart(startRaw);
+  if (!startValue) {
+    return { valid: false, error: 'Enter a positive starting number (up to 4 digits and 3 decimal places).' };
+  }
+  const fn = parseStrictPositiveInt(fnRaw);
+  const fd = parseStrictPositiveInt(fdRaw);
+  if (fn === null || fd === null) {
+    return { valid: false, error: 'Enter positive whole numbers for the scaling numerator and denominator.' };
+  }
+  if (fd < 2 || fd > 8) {
+    return { valid: false, error: 'Use a scaling denominator from 2 to 8.' };
+  }
+  if (fn < 1 || fn > 12) {
+    return { valid: false, error: 'Use a scaling numerator from 1 to 12.' };
+  }
+  return { valid: true, startValue, factor: { num: fn, den: fd } };
+}
+
+export function validateUnitDivInput(
+  kindRaw: string,
+  wholeRaw: string,
+  denRaw: string
+): { valid: boolean; kind?: 'whole-by-unit' | 'unit-by-whole'; whole?: number; unitDen?: number; error?: string } {
+  if (kindRaw !== 'whole-by-unit' && kindRaw !== 'unit-by-whole') {
+    return { valid: false, error: 'Choose Whole ÷ Unit or Unit ÷ Whole.' };
+  }
+  const whole = parseStrictPositiveInt(wholeRaw);
+  const unitDen = parseStrictPositiveInt(denRaw);
+  if (whole === null || unitDen === null || whole < 2 || whole > 6 || unitDen < 2 || unitDen > 6) {
+    return { valid: false, error: 'Use whole numbers and denominators from 2 to 6.' };
+  }
+  return { valid: true, kind: kindRaw, whole, unitDen };
+}
+
+export function buildAreaOpsSteps(sol: AreaFracSolution): AreaOpsStep[] {
+  const overlappingWord = sol.overlapSquares === 1 ? 'overlapping square' : 'overlapping squares';
+  const steps: AreaOpsStep[] = [
+    {
+      phase: 'overlapNum',
+      promptTitle: `Step 1: How many overlapping squares (${sol.a.num} × ${sol.b.num}) are shaded by both fractions?`,
+      promptTip: 'Multiply the numerators (shaded columns × shaded rows).',
+      narration: `${sol.a.num} × ${sol.b.num} = ${sol.overlapSquares} ${overlappingWord}.`,
+      expectedValue: sol.overlapSquares,
+      expectedDisplay: String(sol.overlapSquares),
+    },
+    {
+      phase: 'wholeDen',
+      promptTitle: `Step 2: How many equal squares (${sol.a.den} × ${sol.b.den}) make one 1×1 whole?`,
+      promptTip: 'Multiply the denominators to count all equal parts in 1 whole.',
+      narration: `${sol.a.den} × ${sol.b.den} = ${sol.squaresPerWhole} parts per whole, making ${sol.overlapSquares}/${sol.squaresPerWhole}.`,
+      expectedValue: sol.squaresPerWhole,
+      expectedDisplay: String(sol.squaresPerWhole),
+    },
+  ];
+
+  const needsSimplify =
+    sol.simplified.num !== sol.rawProduct.num ||
+    sol.simplified.den !== sol.rawProduct.den ||
+    sol.rawProduct.num >= sol.rawProduct.den;
+
+  if (needsSimplify) {
+    steps.push({
+      phase: 'simplify',
+      promptTitle: `Step 3: Write ${sol.overlapSquares}/${sol.squaresPerWhole} in simplest form${
+        sol.rawProduct.num >= sol.rawProduct.den ? ' (or as a whole / mixed number)' : ''
+      }.`,
+      promptTip:
+        sol.rawProduct.num >= sol.rawProduct.den
+          ? 'Pull out full wholes and simplify any leftover fraction.'
+          : `Divide top and bottom by a common factor (${gcd(sol.overlapSquares, sol.squaresPerWhole)}).`,
+      narration: sol.narration,
+      expectedFraction: sol.simplified,
+      expectedDisplay: sol.mixedLabel,
+    });
+  }
+
+  return steps;
+}
+
+export function checkAreaStepAnswer(
+  sol: AreaFracSolution,
+  step: AreaOpsStep,
+  userRaw: string
+): boolean {
+  const trimmed = userRaw.trim();
+  if (!trimmed) return false;
+  if (step.phase === 'overlapNum') {
+    return parseStrictPositiveInt(trimmed) === sol.overlapSquares;
+  }
+  if (step.phase === 'wholeDen') {
+    return parseStrictPositiveInt(trimmed) === sol.squaresPerWhole;
+  }
+  const parsed = parseFractionInput(trimmed);
+  if (!parsed || !fractionsEqual(parsed, sol.simplified)) return false;
+  if (parsed.den !== sol.simplified.den) return false;
+  const alreadyIrreducibleImproper =
+    sol.rawProduct.den === sol.simplified.den &&
+    sol.rawProduct.num >= sol.rawProduct.den &&
+    sol.simplified.den > 1;
+  if (alreadyIrreducibleImproper && !trimmed.includes(' ')) {
+    return false;
+  }
+  return true;
+}
+
+export function getAreaStepFeedback(sol: AreaFracSolution, step: AreaOpsStep, userRaw: string): string {
+  const trimmed = userRaw.trim();
+  if (!trimmed) return 'Type a number first, or tap a row in Area Helper.';
+
+  if (step.phase === 'overlapNum') {
+    const val = parseStrictPositiveInt(trimmed);
+    if (val === sol.overlapSquares) return step.narration;
+    if (val === sol.a.num + sol.b.num) {
+      return `Careful — multiply the numerators (${sol.a.num} × ${sol.b.num}), do NOT add!`;
+    }
+    return `Count the rectangle of ${sol.a.num} shaded columns by ${sol.b.num} shaded rows: multiply ${sol.a.num} × ${sol.b.num}.`;
+  }
+
+  if (step.phase === 'wholeDen') {
+    const val = parseStrictPositiveInt(trimmed);
+    if (val === sol.squaresPerWhole) return step.narration;
+    if (val === sol.a.den + sol.b.den) {
+      return `Careful — multiply the denominators (${sol.a.den} × ${sol.b.den}), do NOT add!`;
+    }
+    return `Look inside one 1×1 whole box: ${sol.a.den} columns × ${sol.b.den} rows — multiply ${sol.a.den} × ${sol.b.den}.`;
+  }
+
+  const parsed = parseFractionInput(trimmed);
+  if (!parsed) return 'Enter a whole number, fraction (like 1/2), or mixed number (like 1 1/4).';
+  if (checkAreaStepAnswer(sol, step, trimmed)) return sol.narration;
+  if (fractionsEqual(parsed, sol.simplified)) {
+    if (parsed.den !== sol.simplified.den) {
+      return `Equivalent value! Now divide top and bottom by their common factor to reach simplest form.`;
+    }
+    return `Equivalent value! Pull out full wholes to write ${sol.overlapSquares}/${sol.squaresPerWhole} as a mixed number.`;
+  }
+  if (parsed.num === sol.a.num + sol.b.num && parsed.den === sol.a.den + sol.b.den) {
+    return 'Careful — multiply straight across, do NOT add!';
+  }
+  return `Start from ${sol.overlapSquares}/${sol.squaresPerWhole} and simplify${
+    sol.rawProduct.num >= sol.rawProduct.den ? ' or convert into wholes and leftover parts' : ''
+  }.`;
+}
+
+export function buildScalingSteps(sol: ScalingSolution): ScalingStep[] {
+  const sym = sol.relation === 'less' ? '<' : sol.relation === 'greater' ? '>' : '=';
+  return [
+    {
+      phase: 'compareOne',
+      promptTitle: `Step 1: Compare the scaling factor ${sol.factorLabel} to 1.`,
+      promptTip: `Compare the numerator (${sol.factor.num}) with the denominator (${sol.factor.den}).`,
+      narration: `${sol.factor.num} ${sym} ${sol.factor.den}, so ${sol.factorLabel} ${sym} 1.`,
+      expectedRelation: sol.relation,
+      expectedDisplay: `${sym} 1`,
+    },
+    {
+      phase: 'predict',
+      promptTitle: `Step 2: Predict how ${sol.startValue} × ${sol.factorLabel} compares to ${sol.startValue}.`,
+      promptTip: 'Factors < 1 shrink, factors = 1 keep it the same, and factors > 1 grow.',
+      narration: sol.explanation,
+      expectedRelation: sol.relation,
+      expectedDisplay: sol.relation === 'less' ? 'Less than' : sol.relation === 'greater' ? 'Greater than' : 'Equal to',
+    },
+  ];
+}
+
+export function getScalingStepFeedback(
+  sol: ScalingSolution,
+  step: ScalingStep,
+  guess: 'less' | 'equal' | 'greater'
+): string {
+  if (guess === step.expectedRelation) return step.narration;
+  if (step.phase === 'compareOne') {
+    return `Compare the numerator (${sol.factor.num}) and denominator (${sol.factor.den}) of ${sol.factorLabel}: if top < bottom it is < 1, if top = bottom it is = 1, and if top > bottom it is > 1.`;
+  }
+  return getScalingFeedback(sol, guess);
+}
+
+export function buildUnitDivSteps(sol: UnitFractionDivSolution): UnitDivStep[] {
+  if (sol.kind === 'whole-by-unit') {
+    return [
+      {
+        phase: 'sliceCount',
+        promptTitle: `Step 1: Into how many 1/${sol.unitDen} pieces is each 1 whole bar cut?`,
+        promptTip: `Look at the unit fraction 1/${sol.unitDen} — the denominator tells how many pieces fit in 1 whole.`,
+        narration: `Each 1 whole bar splits into ${sol.unitDen} pieces of size 1/${sol.unitDen}.`,
+        expectedValue: sol.unitDen,
+        expectedDisplay: String(sol.unitDen),
+      },
+      {
+        phase: 'answer',
+        promptTitle: `Step 2: How many total 1/${sol.unitDen} pieces fit inside ${sol.whole} wholes?`,
+        promptTip: `Count ${sol.whole} wholes × ${sol.unitDen} pieces per whole.`,
+        narration: sol.narration,
+        expectedFraction: sol.answer,
+        expectedDisplay: sol.answerLabel,
+      },
+    ];
+  }
+
+  return [
+    {
+      phase: 'sliceCount',
+      promptTitle: `Step 1: Into how many equal slices are we sharing the 1/${sol.unitDen} piece?`,
+      promptTip: `We are dividing 1/${sol.unitDen} by ${sol.whole}.`,
+      narration: `We split the 1/${sol.unitDen} amber piece into ${sol.whole} equal smaller slices.`,
+      expectedValue: sol.whole,
+      expectedDisplay: String(sol.whole),
+    },
+    {
+      phase: 'answer',
+      promptTitle: `Step 2: What fraction of 1 whole is a single green slice?`,
+      promptTip: `All ${sol.unitDen} original parts split into ${sol.whole} slices each makes ${sol.unitDen} × ${sol.whole} total slices in 1 whole.`,
+      narration: sol.narration,
+      expectedFraction: sol.answer,
+      expectedDisplay: sol.answerLabel,
+    },
+  ];
+}
+
+export function checkUnitDivStepAnswer(
+  sol: UnitFractionDivSolution,
+  step: UnitDivStep,
+  userRaw: string
+): boolean {
+  const trimmed = userRaw.trim();
+  if (!trimmed) return false;
+  if (step.phase === 'sliceCount') {
+    return parseStrictPositiveInt(trimmed) === step.expectedValue;
+  }
+  const parsed = parseFractionInput(trimmed);
+  return Boolean(parsed && fractionsEqual(parsed, sol.answer));
+}
+
+export function getUnitDivStepFeedback(
+  sol: UnitFractionDivSolution,
+  step: UnitDivStep,
+  userRaw: string
+): string {
+  const trimmed = userRaw.trim();
+  if (!trimmed) return 'Type a number or tap a row in Division Helper.';
+
+  if (step.phase === 'sliceCount') {
+    const val = parseStrictPositiveInt(trimmed);
+    if (val === step.expectedValue) return step.narration;
+    return sol.kind === 'whole-by-unit'
+      ? `Check the denominator of 1/${sol.unitDen}: each whole holds that many 1/${sol.unitDen} pieces.`
+      : `We are dividing 1/${sol.unitDen} by ${sol.whole} — how many equal shares is the amber piece split into?`;
+  }
+
+  const parsed = parseFractionInput(trimmed);
+  return getUnitDivFeedback(sol, parsed);
 }

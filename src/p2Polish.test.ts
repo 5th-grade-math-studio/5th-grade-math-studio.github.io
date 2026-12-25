@@ -117,10 +117,7 @@ describe('P2 Polish acceptance and regression checks', () => {
     const entries = Object.entries(studioSources);
     expect(entries).toHaveLength(48);
 
-    const fixedDelayStudios = new Set([
-      './units/fractions-division/FractionsDivisionStudio.tsx',
-      './units/powers-of-ten/PowersOfTenStudio.tsx',
-    ]);
+    const fixedDelayStudios = new Set<string>([]);
     const shellHandledStudios = new Set<string>(SHELL_MULTI_TAB_STUDIOS);
     const legacyHeightStudios = new Set<string>([]);
 
@@ -147,6 +144,8 @@ describe('P2 Polish acceptance and regression checks', () => {
     }
 
     for (const file of [
+      './units/fractions-division/FractionsDivisionStudio.tsx',
+      './units/powers-of-ten/PowersOfTenStudio.tsx',
       './units/fractions-ops/FractionsOpsStudio.tsx',
       './units/coordinate-plane/CoordinatePlaneStudio.tsx',
     ]) {

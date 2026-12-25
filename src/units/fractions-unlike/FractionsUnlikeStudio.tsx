@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +23,7 @@ import { fractionsEqual, type Fraction } from '../../math/fractions.ts';
 import {
   generateRandomUnlikeProblem,
   getUnlikeDiagnosticFeedback,
+  makeUnlikeProblemKey,
   solveUnlikeFractions,
   UNLIKE_PRESETS,
   UNLIKE_WORD_PROBLEMS,
@@ -51,38 +52,88 @@ interface FractionsUnlikeStudioProps {
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
+function isValidMode(raw?: string): raw is StudioMode {
+  return raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint';
+}
+
 function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
+  return isValidMode(raw) ? raw : 'explore';
 }
 
-function parseIntBounded(raw: string | undefined, min: number, max: number, fallback: number): number {
-  if (!raw) return fallback;
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isInteger(n) || n < min || n > max) return fallback;
-  return n;
+const DEFAULT_UNLIKE_OP: UnlikeOp = 'add';
+const DEFAULT_UNLIKE_A: MixedOperand = { whole: 0, num: 1, den: 2 };
+const DEFAULT_UNLIKE_B: MixedOperand = { whole: 0, num: 1, den: 3 };
+
+function parseStrictNonNegInt(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const n = Number.parseInt(trimmed, 10);
+  return Number.isInteger(n) ? n : null;
 }
 
-function parseInitialProblem(params: Record<string, string>): { op: UnlikeOp; a: MixedOperand; b: MixedOperand } {
-  const op: UnlikeOp = params.op === 'sub' ? 'sub' : 'add';
-  const a: MixedOperand = {
-    whole: parseIntBounded(params.w1, 0, 9, 0),
-    num: parseIntBounded(params.n1, 1, 11, 1),
-    den: parseIntBounded(params.d1, 2, 12, 2),
-  };
-  const b: MixedOperand = {
-    whole: parseIntBounded(params.w2, 0, 9, 0),
-    num: parseIntBounded(params.n2, 1, 11, 1),
-    den: parseIntBounded(params.d2, 2, 12, 3),
-  };
-  const check = validateUnlikeProblem(op, a, b);
-  if (check.valid && check.a && check.b) {
-    return { op, a: check.a, b: check.b };
+function sameOperand(x: MixedOperand, y: MixedOperand): boolean {
+  return x.whole === y.whole && x.num === y.num && x.den === y.den;
+}
+
+interface ParsedUnlikeParams {
+  hasExplicitProblem: boolean;
+  op: UnlikeOp;
+  a: MixedOperand;
+  b: MixedOperand;
+  wordProblem: UnlikeWordProblem | null;
+}
+
+function parseUnlikeFromParams(params: Record<string, string>): ParsedUnlikeParams {
+  const matchedWp = params.wp
+    ? UNLIKE_WORD_PROBLEMS.find((w) => w.id === params.wp) ?? null
+    : null;
+
+  const hasOp = params.op === 'add' || params.op === 'sub';
+  const w1 = params.w1 === undefined ? 0 : parseStrictNonNegInt(params.w1);
+  const n1 = parseStrictNonNegInt(params.n1);
+  const d1 = parseStrictNonNegInt(params.d1);
+  const w2 = params.w2 === undefined ? 0 : parseStrictNonNegInt(params.w2);
+  const n2 = parseStrictNonNegInt(params.n2);
+  const d2 = parseStrictNonNegInt(params.d2);
+
+  if (hasOp && w1 !== null && n1 !== null && d1 !== null && w2 !== null && n2 !== null && d2 !== null) {
+    const op: UnlikeOp = params.op === 'sub' ? 'sub' : 'add';
+    const a: MixedOperand = { whole: w1, num: n1, den: d1 };
+    const b: MixedOperand = { whole: w2, num: n2, den: d2 };
+    const check = validateUnlikeProblem(op, a, b);
+    if (check.valid && check.a && check.b) {
+      const wpMatches =
+        matchedWp !== null &&
+        matchedWp.op === op &&
+        sameOperand(matchedWp.a, check.a) &&
+        sameOperand(matchedWp.b, check.b);
+      return {
+        hasExplicitProblem: true,
+        op,
+        a: check.a,
+        b: check.b,
+        wordProblem: wpMatches ? matchedWp : null,
+      };
+    }
   }
+
+  if (matchedWp) {
+    return {
+      hasExplicitProblem: false,
+      op: matchedWp.op,
+      a: matchedWp.a,
+      b: matchedWp.b,
+      wordProblem: matchedWp,
+    };
+  }
+
   return {
-    op: 'add',
-    a: { whole: 0, num: 1, den: 2 },
-    b: { whole: 0, num: 1, den: 3 },
+    hasExplicitProblem: false,
+    op: DEFAULT_UNLIKE_OP,
+    a: DEFAULT_UNLIKE_A,
+    b: DEFAULT_UNLIKE_B,
+    wordProblem: null,
   };
 }
 
@@ -130,13 +181,13 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
   const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildFractionsUnlikeWorksheet);
 
-  const initial = useMemo(() => parseInitialProblem(params), [params]);
+  const initial = useMemo(() => parseUnlikeFromParams(params), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
 
   const [op, setOp] = useState<UnlikeOp>(initial.op);
   const [a, setA] = useState<MixedOperand>(initial.a);
   const [b, setB] = useState<MixedOperand>(initial.b);
-  const [activeWordProblem, setActiveWordProblem] = useState<UnlikeWordProblem | null>(null);
+  const [activeWordProblem, setActiveWordProblem] = useState<UnlikeWordProblem | null>(initial.wordProblem);
 
   // Draft custom problem inputs (Explore & Demo)
   const [draftOp, setDraftOp] = useState<UnlikeOp>(initial.op);
@@ -171,7 +222,17 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
   // Sprint state
   const [sprintFilter, setSprintFilter] = useState<'all' | 'proper' | 'mixed'>('all');
-  const [sprintProblem, setSprintProblem] = useState(() => generateRandomUnlikeProblem('all'));
+  const [sprintProblem, setSprintProblem] = useState(() => {
+    if (parseMode(params.mode) === 'sprint' && initial.hasExplicitProblem) {
+      return {
+        key: makeUnlikeProblemKey(initial.op, initial.a, initial.b),
+        op: initial.op,
+        a: initial.a,
+        b: initial.b,
+      };
+    }
+    return generateRandomUnlikeProblem('all');
+  });
   const sprintSol = useMemo(
     () => solveUnlikeFractions(sprintProblem.op, sprintProblem.a, sprintProblem.b),
     [sprintProblem]
@@ -182,6 +243,20 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   const [sprintDenIn, setSprintDenIn] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintRevealed, setSprintRevealed] = useState(false);
+
+  const modeRef = useRef<StudioMode>(mode);
+  const opRef = useRef<UnlikeOp>(op);
+  const aRef = useRef<MixedOperand>(a);
+  const bRef = useRef<MixedOperand>(b);
+  const wpIdRef = useRef<string | null>(activeWordProblem?.id ?? null);
+  const sprintProblemRef = useRef(sprintProblem);
+
+  modeRef.current = mode;
+  opRef.current = op;
+  aRef.current = a;
+  bRef.current = b;
+  wpIdRef.current = activeWordProblem?.id ?? null;
+  sprintProblemRef.current = sprintProblem;
 
   const resetInteractiveProgress = useCallback(() => {
     setSplitA(1);
@@ -212,6 +287,11 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
         return false;
       }
 
+      opRef.current = nextOp;
+      aRef.current = check.a;
+      bRef.current = check.b;
+      wpIdRef.current = wordProblem?.id ?? null;
+
       setOp(nextOp);
       setA(check.a);
       setB(check.b);
@@ -233,6 +313,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
         w2: String(check.b.whole),
         n2: String(check.b.num),
         d2: String(check.b.den),
+        wp: wordProblem?.id ?? undefined,
       });
       return true;
     },
@@ -413,14 +494,150 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
   const handleNextSprintProblem = (nextFilter: 'all' | 'proper' | 'mixed' = sprintFilter) => {
     playSound('click');
-    setSprintProblem((prev) => generateRandomUnlikeProblem(nextFilter, prev.key));
+    const next = generateRandomUnlikeProblem(nextFilter, sprintProblemRef.current.key);
+    sprintProblemRef.current = next;
+    setSprintProblem(next);
     setSprintWholeIn('');
     setSprintNumIn('');
     setSprintDenIn('');
     setSprintFeedback(null);
     setSprintRevealed(false);
     setActiveField('num');
+    updateParams({
+      mode: 'sprint',
+      op: next.op,
+      w1: String(next.a.whole),
+      n1: String(next.a.num),
+      d1: String(next.a.den),
+      w2: String(next.b.whole),
+      n2: String(next.b.num),
+      d2: String(next.b.den),
+      wp: undefined,
+    });
   };
+
+  // Mount-once initialization check to populate missing URL params without clobbering external navigation
+  const didInitSyncRef = useRef(false);
+  useEffect(() => {
+    if (didInitSyncRef.current) return;
+    didInitSyncRef.current = true;
+    const validMode = isValidMode(params.mode);
+    const parsed = parseUnlikeFromParams(params);
+    const hasAllFields =
+      parsed.hasExplicitProblem &&
+      params.w1 !== undefined &&
+      params.w2 !== undefined;
+
+    if (modeRef.current === 'sprint') {
+      if (!validMode || !hasAllFields || params.wp !== undefined) {
+        const sp = sprintProblemRef.current;
+        updateParams({
+          mode: 'sprint',
+          op: sp.op,
+          w1: String(sp.a.whole),
+          n1: String(sp.a.num),
+          d1: String(sp.a.den),
+          w2: String(sp.b.whole),
+          n2: String(sp.b.num),
+          d2: String(sp.b.den),
+          wp: undefined,
+        });
+      }
+    } else if (!validMode || !hasAllFields || params.wp !== (wpIdRef.current ?? undefined)) {
+      updateParams({
+        mode: modeRef.current,
+        op: opRef.current,
+        w1: String(aRef.current.whole),
+        n1: String(aRef.current.num),
+        d1: String(aRef.current.den),
+        w2: String(bRef.current.whole),
+        n2: String(bRef.current.num),
+        d2: String(bRef.current.den),
+        wp: wpIdRef.current ?? undefined,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync external URL hash parameter changes cleanly without calling updateParams or playSound
+  useEffect(() => {
+    const nextMode = parseMode(params.mode);
+    if (nextMode !== modeRef.current) {
+      modeRef.current = nextMode;
+      setMode(nextMode);
+      setDemoPlaying(false);
+      setGFeedback(null);
+      setSprintFeedback(null);
+    }
+
+    const parsed = parseUnlikeFromParams(params);
+    if (nextMode === 'sprint') {
+      if (parsed.hasExplicitProblem) {
+        const nextKey = makeUnlikeProblemKey(parsed.op, parsed.a, parsed.b);
+        if (nextKey !== sprintProblemRef.current.key) {
+          const nextSprint = { key: nextKey, op: parsed.op, a: parsed.a, b: parsed.b };
+          sprintProblemRef.current = nextSprint;
+          setSprintProblem(nextSprint);
+          setSprintWholeIn('');
+          setSprintNumIn('');
+          setSprintDenIn('');
+          setSprintFeedback(null);
+          setSprintRevealed(false);
+          setActiveField('num');
+        }
+      }
+      return;
+    }
+
+    const hasAnyProblemParam =
+      params.op !== undefined ||
+      params.w1 !== undefined ||
+      params.n1 !== undefined ||
+      params.d1 !== undefined ||
+      params.w2 !== undefined ||
+      params.n2 !== undefined ||
+      params.d2 !== undefined ||
+      params.wp !== undefined;
+
+    if (!parsed.hasExplicitProblem && !parsed.wordProblem && hasAnyProblemParam) {
+      return;
+    }
+
+    const nextKey = makeUnlikeProblemKey(parsed.op, parsed.a, parsed.b);
+    const curKey = makeUnlikeProblemKey(opRef.current, aRef.current, bRef.current);
+    const nextWpId = parsed.wordProblem?.id ?? null;
+
+    if (nextKey !== curKey || nextWpId !== wpIdRef.current) {
+      opRef.current = parsed.op;
+      aRef.current = parsed.a;
+      bRef.current = parsed.b;
+      wpIdRef.current = nextWpId;
+      setOp(parsed.op);
+      setA(parsed.a);
+      setB(parsed.b);
+      setDraftOp(parsed.op);
+      setDraftW1(String(parsed.a.whole));
+      setDraftN1(String(parsed.a.num));
+      setDraftD1(String(parsed.a.den));
+      setDraftW2(String(parsed.b.whole));
+      setDraftN2(String(parsed.b.num));
+      setDraftD2(String(parsed.b.den));
+      setDraftErr(null);
+      setActiveWordProblem(parsed.wordProblem);
+      resetInteractiveProgress();
+    }
+  }, [
+    params.mode,
+    params.op,
+    params.w1,
+    params.n1,
+    params.d1,
+    params.w2,
+    params.n2,
+    params.d2,
+    params.wp,
+    resetInteractiveProgress,
+  ]);
 
   // Register floating Touch Keypad handler for Guided and Sprint
   useEffect(() => {
@@ -715,11 +932,37 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
+          modeRef.current = m;
           setMode(m);
           setDemoPlaying(false);
           setGFeedback(null);
           setSprintFeedback(null);
-          updateParams({ mode: m });
+          if (m === 'sprint') {
+            const sp = sprintProblemRef.current;
+            updateParams({
+              mode: m,
+              op: sp.op,
+              w1: String(sp.a.whole),
+              n1: String(sp.a.num),
+              d1: String(sp.a.den),
+              w2: String(sp.b.whole),
+              n2: String(sp.b.num),
+              d2: String(sp.b.den),
+              wp: undefined,
+            });
+          } else {
+            updateParams({
+              mode: m,
+              op: opRef.current,
+              w1: String(aRef.current.whole),
+              n1: String(aRef.current.num),
+              d1: String(aRef.current.den),
+              w2: String(bRef.current.whole),
+              n2: String(bRef.current.num),
+              d2: String(bRef.current.den),
+              wp: wpIdRef.current ?? undefined,
+            });
+          }
         }}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}

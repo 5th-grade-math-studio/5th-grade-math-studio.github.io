@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildCompositeSteps,
+  buildPrismSteps,
   COMPOSITE_PRESETS,
+  findCompositePresetById,
   generateRandomPrism,
   getCompositeDiagnosticFeedback,
+  getLayerStackTable,
   getVolumeDiagnosticFeedback,
+  parseCompositePresetId,
+  parsePrismDimsParams,
   solveCompositePrism,
   solveSinglePrism,
   validatePrismDims,
@@ -64,5 +70,55 @@ describe('volume engine', () => {
       const d = generateRandomPrism();
       expect(validatePrismDims(d.l, d.w, d.h).valid).toBe(true);
     }
+  });
+
+  it('builds cumulative layer stack tables via getLayerStackTable', () => {
+    expect(getLayerStackTable({ l: 3, w: 2, h: 4 })).toEqual([
+      { layers: 1, cubes: 6 },
+      { layers: 2, cubes: 12 },
+      { layers: 3, cubes: 18 },
+      { layers: 4, cubes: 24 },
+    ]);
+    expect(getLayerStackTable({ l: 5, w: 1, h: 1 })).toEqual([{ layers: 1, cubes: 5 }]);
+    expect(() => getLayerStackTable({ l: 0, w: 2, h: 3 })).toThrow();
+  });
+
+  it('parses composite preset IDs and prism URL dimension params strictly', () => {
+    expect(parseCompositePresetId('step-tower').id).toBe('step-tower');
+    expect(parseCompositePresetId('unknown').id).toBe(COMPOSITE_PRESETS[0].id);
+    expect(parseCompositePresetId(undefined).id).toBe(COMPOSITE_PRESETS[0].id);
+    expect(findCompositePresetById('corner-step')?.id).toBe('corner-step');
+    expect(findCompositePresetById('unknown')).toBeNull();
+    expect(findCompositePresetById(undefined)).toBeNull();
+
+    expect(parsePrismDimsParams('4', '3', '2')).toEqual({ l: 4, w: 3, h: 2 });
+    expect(parsePrismDimsParams('03', '02', '04')).toEqual({ l: 3, w: 2, h: 4 });
+    expect(parsePrismDimsParams('0', '2', '4')).toBeNull();
+    expect(parsePrismDimsParams('9', '2', '4')).toBeNull();
+    expect(parsePrismDimsParams('3.5', '2', '4')).toBeNull();
+    expect(parsePrismDimsParams('3a', '2', '4')).toBeNull();
+    expect(parsePrismDimsParams('3', undefined, '4')).toBeNull();
+  });
+
+  it('builds multi-step prism and composite step plans with exact singular/plural narration', () => {
+    const prismSol = solveSinglePrism({ l: 3, w: 2, h: 4 });
+    const prismSteps = buildPrismSteps(prismSol);
+    expect(prismSteps).toHaveLength(2);
+    expect(prismSteps[0]).toMatchObject({ phase: 'base', expectedValue: 6 });
+    expect(prismSteps[1]).toMatchObject({ phase: 'volume', expectedValue: 24 });
+    expect(prismSteps[1].promptTitle).toContain('4 layers');
+    expect(prismSteps[0].promptTitle).not.toContain('6');
+
+    const singleLayer = buildPrismSteps(solveSinglePrism({ l: 4, w: 2, h: 1 }));
+    expect(singleLayer[1].promptTitle).toContain('1 layer ');
+    expect(singleLayer[1].promptTitle).not.toContain('1 layers');
+
+    const compSol = solveCompositePrism(COMPOSITE_PRESETS[0]);
+    const compSteps = buildCompositeSteps(compSol);
+    expect(compSteps).toHaveLength(3);
+    expect(compSteps.map((s) => s.phase)).toEqual(['volA', 'volB', 'total']);
+    expect(compSteps.map((s) => s.expectedValue)).toEqual([compSol.volA, compSol.volB, compSol.totalVolume]);
+    expect(compSteps[0].promptTitle).not.toContain(String(compSol.volA));
+    expect(compSteps[1].promptTitle).not.toContain(String(compSol.volB));
   });
 });

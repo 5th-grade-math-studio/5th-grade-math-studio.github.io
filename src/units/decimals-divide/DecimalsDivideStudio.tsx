@@ -76,9 +76,12 @@ function buildVisibility(solution: DecimalDivisionSolution, count: number): DecB
   return vis;
 }
 
+function isValidMode(raw?: string): raw is StudioMode {
+  return raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint';
+}
+
 function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'guided';
+  return isValidMode(raw) ? raw : 'guided';
 }
 
 export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStudioProps) {
@@ -86,9 +89,14 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsDivideWorksheet);
   const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
 
-  const initValid = validateDecimalDivision(params.a ?? '', params.b ?? '').valid;
-  const [dividendStr, setDividendStr] = useState(initValid ? params.a : '7.68');
-  const [divisorStr, setDivisorStr] = useState(initValid ? params.b : '4');
+  const initSol = useMemo(() => {
+    if (params.a && params.b && validateDecimalDivision(params.a, params.b).valid) {
+      return solveDecimalDivision(params.a, params.b);
+    }
+    return null;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [dividendStr, setDividendStr] = useState(initSol ? initSol.originalDividendStr : '7.68');
+  const [divisorStr, setDivisorStr] = useState(initSol ? initSol.originalDivisorStr : '4');
   const [draftA, setDraftA] = useState(dividendStr);
   const [draftB, setDraftB] = useState(divisorStr);
   const [draftErr, setDraftErr] = useState<string | null>(null);
@@ -126,7 +134,17 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   // Sprint state
   const [sprintKind, setSprintKind] = useState<'mixed' | 'whole' | 'decimal'>('mixed');
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
-  const [sprintProblem, setSprintProblem] = useState(() => generateDecimalDivisionProblem({ kind: 'mixed' }));
+  const [sprintProblem, setSprintProblem] = useState(() => {
+    if (parseMode(params.mode) === 'sprint' && initSol) {
+      return {
+        key: `${initSol.originalDividendStr}|${initSol.originalDivisorStr}`,
+        dividend: initSol.originalDividendStr,
+        divisor: initSol.originalDivisorStr,
+        kind: (initSol.needsShift ? 'decimal' : 'whole') as 'whole' | 'decimal',
+      };
+    }
+    return generateDecimalDivisionProblem({ kind: 'mixed' });
+  });
   const sprintSol = useMemo(
     () => solveDecimalDivision(sprintProblem.dividend, sprintProblem.divisor),
     [sprintProblem]
@@ -136,7 +154,17 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   const [sprintRevealed, setSprintRevealed] = useState(false);
   const [sprintPeek, setSprintPeek] = useState(false);
 
-  const resetProgress = (sol: DecimalDivisionSolution) => {
+  const modeRef = useRef<StudioMode>(mode);
+  const dividendRef = useRef(dividendStr);
+  const divisorRef = useRef(divisorStr);
+  const sprintProblemRef = useRef(sprintProblem);
+
+  modeRef.current = mode;
+  dividendRef.current = dividendStr;
+  divisorRef.current = divisorStr;
+  sprintProblemRef.current = sprintProblem;
+
+  const resetProgress = useCallback((sol: DecimalDivisionSolution) => {
     setExploreVis(
       sol.boxes.map(() => ({
         showQuotient: false,
@@ -153,7 +181,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
     setGuidedInput('');
     setGuidedFeedback(null);
     setGuidedFinalShown(false);
-  };
+  }, []);
 
   const applyProblem = useCallback(
     (a: string, b: string) => {
@@ -164,15 +192,19 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
         return;
       }
       const sol = solveDecimalDivision(a, b);
-      setDividendStr(a);
-      setDivisorStr(b);
-      setDraftA(a);
-      setDraftB(b);
+      const normA = sol.originalDividendStr;
+      const normB = sol.originalDivisorStr;
+      dividendRef.current = normA;
+      divisorRef.current = normB;
+      setDividendStr(normA);
+      setDivisorStr(normB);
+      setDraftA(normA);
+      setDraftB(normB);
       setDraftErr(null);
       resetProgress(sol);
-      updateParams({ a, b });
+      updateParams({ a: normA, b: normB });
     },
-    [playSound, updateParams]
+    [playSound, resetProgress, updateParams]
   );
 
   // Demo playback & keyboard arrows
@@ -315,10 +347,13 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
   const nextSprintProblem = (kind: 'mixed' | 'whole' | 'decimal' = sprintKind) => {
     playSound('click');
-    setSprintProblem((p) => generateDecimalDivisionProblem({ kind, prevKey: p.key }));
+    const next = generateDecimalDivisionProblem({ kind, prevKey: sprintProblemRef.current.key });
+    sprintProblemRef.current = next;
+    setSprintProblem(next);
     setSprintInput('');
     setSprintStatus(null);
     setSprintRevealed(false);
+    updateParams({ mode: 'sprint', a: next.dividend, b: next.divisor });
   };
 
   useEffect(() => {
@@ -358,22 +393,88 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
     [solution.boxes]
   );
 
-  // Sync when URL hash parameters change after initial mount
+  // Mount-once initialization check to populate missing URL params without clobbering external navigation
+  const didInitSyncRef = useRef(false);
   useEffect(() => {
-    if (params.mode && (params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint')) {
-      setMode(params.mode);
+    if (didInitSyncRef.current) return;
+    didInitSyncRef.current = true;
+    const validMode = isValidMode(params.mode);
+    const validProblem = Boolean(params.a && params.b && validateDecimalDivision(params.a, params.b).valid);
+
+    if (modeRef.current === 'sprint') {
+      if (!validMode || !validProblem) {
+        const sp = sprintProblemRef.current;
+        updateParams({ mode: 'sprint', a: sp.dividend, b: sp.divisor });
+      }
+    } else if (!validMode || !validProblem) {
+      updateParams({ mode: modeRef.current, a: dividendRef.current, b: divisorRef.current });
     }
-    if (params.a && params.b && validateDecimalDivision(params.a, params.b).valid) {
-      if (params.a !== dividendStr || params.b !== divisorStr) {
-        const sol = solveDecimalDivision(params.a, params.b);
-        setDividendStr(params.a);
-        setDivisorStr(params.b);
-        setDraftA(params.a);
-        setDraftB(params.b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync external URL hash parameter changes cleanly without calling updateParams or playSound
+  useEffect(() => {
+    const nextMode = parseMode(params.mode);
+    if (nextMode !== modeRef.current) {
+      modeRef.current = nextMode;
+      setMode(nextMode);
+      setDemoPlaying(false);
+    }
+
+    const hasValidParams = Boolean(params.a && params.b && validateDecimalDivision(params.a, params.b).valid);
+    if (nextMode === 'sprint') {
+      if (hasValidParams) {
+        const sol = solveDecimalDivision(params.a!, params.b!);
+        const normA = sol.originalDividendStr;
+        const normB = sol.originalDivisorStr;
+        if (
+          !decimalsEqual(normA, sprintProblemRef.current.dividend) ||
+          !decimalsEqual(normB, sprintProblemRef.current.divisor)
+        ) {
+          const nextSprint = {
+            key: `${normA}|${normB}`,
+            dividend: normA,
+            divisor: normB,
+            kind: (sol.needsShift ? 'decimal' : 'whole') as 'whole' | 'decimal',
+          };
+          sprintProblemRef.current = nextSprint;
+          setSprintProblem(nextSprint);
+          setSprintInput('');
+          setSprintStatus(null);
+          setSprintRevealed(false);
+        }
+      }
+      return;
+    }
+
+    if (hasValidParams) {
+      const sol = solveDecimalDivision(params.a!, params.b!);
+      const normA = sol.originalDividendStr;
+      const normB = sol.originalDivisorStr;
+      if (!decimalsEqual(normA, dividendRef.current) || !decimalsEqual(normB, divisorRef.current)) {
+        dividendRef.current = normA;
+        divisorRef.current = normB;
+        setDividendStr(normA);
+        setDivisorStr(normB);
+        setDraftA(normA);
+        setDraftB(normB);
+        setDraftErr(null);
+        resetProgress(sol);
+      }
+    } else if (params.a === undefined && params.b === undefined) {
+      if (!decimalsEqual('7.68', dividendRef.current) || !decimalsEqual('4', divisorRef.current)) {
+        const sol = solveDecimalDivision('7.68', '4');
+        dividendRef.current = '7.68';
+        divisorRef.current = '4';
+        setDividendStr('7.68');
+        setDivisorStr('4');
+        setDraftA('7.68');
+        setDraftB('4');
+        setDraftErr(null);
         resetProgress(sol);
       }
     }
-  }, [params.mode, params.a, params.b]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [params.mode, params.a, params.b, resetProgress]);
 
   // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
   const feedbackSpeech =
@@ -520,9 +621,15 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
+          modeRef.current = m;
           setMode(m);
           setDemoPlaying(false);
-          updateParams({ mode: m });
+          if (m === 'sprint') {
+            const sp = sprintProblemRef.current;
+            updateParams({ mode: m, a: sp.dividend, b: sp.divisor });
+          } else {
+            updateParams({ mode: m, a: dividendRef.current, b: divisorRef.current });
+          }
         }}
         colorKey={DIV_COLOR_KEY}
         onPrintWorksheet={triggerPrint}

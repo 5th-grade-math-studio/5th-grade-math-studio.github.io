@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import type { UnitCubeCoord } from '../../../math/volume.ts';
 
 interface IsometricPrismSvgProps {
@@ -11,6 +12,12 @@ interface IsometricPrismSvgProps {
   footprintDims?: { l: number; w: number };
   /** Optional dimension callout label */
   dimensionBadge?: string;
+  /** Interactive callbacks & state for Explore/Demo click-to-reveal and spotlighting */
+  onClickLayer?: (z: number) => void;
+  onClickGroup?: (group: 'A' | 'B') => void;
+  onClickFootprint?: () => void;
+  hiddenGroups?: Set<'A' | 'B'>;
+  highlightGroup?: 'A' | 'B' | null;
 }
 
 const TILE_W = 26;
@@ -31,6 +38,11 @@ export function IsometricPrismSvg({
   splitApart = false,
   footprintDims,
   dimensionBadge,
+  onClickLayer,
+  onClickGroup,
+  onClickFootprint,
+  hiddenGroups,
+  highlightGroup = null,
 }: IsometricPrismSvgProps) {
   const bCubes = cubes.filter((c) => c.group === 'B');
   const isStacked = bCubes.length > 0 && Math.min(...bCubes.map((c) => c.z)) > 0;
@@ -76,6 +88,30 @@ export function IsometricPrismSvg({
       const vbW = fMaxX - fMinX + pad * 2;
       const vbH = fMaxY - fMinY + pad * 2;
 
+      const handleFootprintKey = (e: KeyboardEvent<SVGGElement>) => {
+        if (!onClickFootprint) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClickFootprint();
+        }
+      };
+
+      const footprintPolygons = cells.map((cell) => {
+        const pts = `${cell.px},${cell.py - TILE_H} ${cell.px + TILE_W},${cell.py} ${cell.px},${cell.py + TILE_H} ${cell.px - TILE_W},${cell.py}`;
+        return (
+          <polygon
+            key={`${cell.x}-${cell.y}`}
+            points={pts}
+            fill="#eef2ff"
+            fillOpacity="0.65"
+            stroke="#6366f1"
+            strokeWidth="1.4"
+            strokeDasharray="4 3"
+            strokeLinejoin="round"
+          />
+        );
+      });
+
       return (
         <div className="flex flex-col items-center">
           <svg
@@ -84,22 +120,26 @@ export function IsometricPrismSvg({
             role="img"
             aria-label={`Empty ${footprintDims.l} by ${footprintDims.w} base footprint grid`}
           >
-            {cells.map((cell) => {
-              const pts = `${cell.px},${cell.py - TILE_H} ${cell.px + TILE_W},${cell.py} ${cell.px},${cell.py + TILE_H} ${cell.px - TILE_W},${cell.py}`;
-              return (
-                <polygon
-                  key={`${cell.x}-${cell.y}`}
-                  points={pts}
-                  fill="#eef2ff"
-                  fillOpacity="0.65"
-                  stroke="#6366f1"
-                  strokeWidth="1.4"
-                  strokeDasharray="4 3"
-                  strokeLinejoin="round"
-                />
-              );
-            })}
+            {onClickFootprint ? (
+              <g
+                role="button"
+                tabIndex={0}
+                aria-label={`Click ${footprintDims.l} by ${footprintDims.w} base footprint to reveal Layer 1`}
+                onClick={onClickFootprint}
+                onKeyDown={handleFootprintKey}
+                className="cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-600"
+              >
+                {footprintPolygons}
+              </g>
+            ) : (
+              footprintPolygons
+            )}
           </svg>
+          {onClickFootprint && (
+            <span className="mt-1 text-[11px] font-bold text-indigo-800">
+              Tap the dashed base grid to add Layer 1
+            </span>
+          )}
           {dimensionBadge && (
             <span className="role-slate tabular-nums mt-1 rounded-full border px-3 py-0.5 text-xs font-extrabold">
               {dimensionBadge}
@@ -131,6 +171,7 @@ export function IsometricPrismSvg({
   const vbY = minY - pad;
   const vbW = maxX - minX + pad * 2;
   const vbH = maxY - minY + pad * 2;
+  const isInteractive = Boolean(onClickLayer || onClickGroup);
 
   return (
     <div className="flex flex-col items-center">
@@ -142,13 +183,55 @@ export function IsometricPrismSvg({
       >
         {rendered.map((c, idx) => {
           const isB = c.group === 'B';
-          const isHi = highlightLayer !== null && c.z === highlightLayer;
+          const isHiddenGroup = Boolean(hiddenGroups?.has(c.group));
+          const isHi = !isHiddenGroup && highlightLayer !== null && c.z === highlightLayer;
+          const isSpotlitGroup = !isHiddenGroup && highlightGroup === c.group;
+          const isDimmedGroup = !isHiddenGroup && highlightGroup !== null && highlightGroup !== c.group;
 
           // Role colors: Prism A = emerald/teal, Prism B = amber, Highlighted layer = indigo
-          const topFill = isHi ? '#c7d2fe' : isB ? '#fde68a' : '#6ee7b7';
-          const leftFill = isHi ? '#818cf8' : isB ? '#f59e0b' : '#10b981';
-          const rightFill = isHi ? '#6366f1' : isB ? '#d97706' : '#059669';
-          const stroke = isHi ? '#312e81' : isB ? '#78350f' : '#064e3b';
+          const topFill = isHiddenGroup
+            ? '#f8fafc'
+            : isHi
+              ? '#c7d2fe'
+              : isB
+                ? isSpotlitGroup
+                  ? '#fef08a'
+                  : '#fde68a'
+                : isSpotlitGroup
+                  ? '#a7f3d0'
+                  : '#6ee7b7';
+          const leftFill = isHiddenGroup
+            ? '#f1f5f9'
+            : isHi
+              ? '#818cf8'
+              : isB
+                ? isSpotlitGroup
+                  ? '#fbbf24'
+                  : '#f59e0b'
+                : isSpotlitGroup
+                  ? '#34d399'
+                  : '#10b981';
+          const rightFill = isHiddenGroup
+            ? '#e2e8f0'
+            : isHi
+              ? '#6366f1'
+              : isB
+                ? '#d97706'
+                : '#059669';
+          const stroke = isHiddenGroup
+            ? isB
+              ? '#d97706'
+              : '#059669'
+            : isHi
+              ? '#312e81'
+              : isB
+                ? '#78350f'
+                : '#064e3b';
+
+          const fillOpacity = isHiddenGroup ? '0.28' : isDimmedGroup ? '0.42' : '1';
+          const strokeOpacity = isHiddenGroup ? '0.72' : isDimmedGroup ? '0.5' : '1';
+          const strokeWidth = isSpotlitGroup ? '1.75' : '1.2';
+          const strokeDasharray = isHiddenGroup ? '3 2' : undefined;
 
           const { px, py } = c;
           const topPts = `${px},${py - TILE_H} ${px + TILE_W},${py} ${px},${py + TILE_H} ${px - TILE_W},${py}`;
@@ -156,10 +239,48 @@ export function IsometricPrismSvg({
           const rightPts = `${px},${py + TILE_H} ${px + TILE_W},${py} ${px + TILE_W},${py + CUBE_H} ${px},${py + TILE_H + CUBE_H}`;
 
           return (
-            <g key={`${c.x}-${c.y}-${c.z}-${idx}`}>
-              <polygon points={topPts} fill={topFill} stroke={stroke} strokeWidth="1.2" strokeLinejoin="round" />
-              <polygon points={leftPts} fill={leftFill} stroke={stroke} strokeWidth="1.2" strokeLinejoin="round" />
-              <polygon points={rightPts} fill={rightFill} stroke={stroke} strokeWidth="1.2" strokeLinejoin="round" />
+            <g
+              key={`${c.x}-${c.y}-${c.z}-${idx}`}
+              onClick={
+                isInteractive
+                  ? () => {
+                      onClickLayer?.(c.z);
+                      onClickGroup?.(c.group);
+                    }
+                  : undefined
+              }
+              className={isInteractive ? 'cursor-pointer' : undefined}
+            >
+              <polygon
+                points={topPts}
+                fill={topFill}
+                fillOpacity={fillOpacity}
+                stroke={stroke}
+                strokeOpacity={strokeOpacity}
+                strokeWidth={strokeWidth}
+                strokeDasharray={strokeDasharray}
+                strokeLinejoin="round"
+              />
+              <polygon
+                points={leftPts}
+                fill={leftFill}
+                fillOpacity={fillOpacity}
+                stroke={stroke}
+                strokeOpacity={strokeOpacity}
+                strokeWidth={strokeWidth}
+                strokeDasharray={strokeDasharray}
+                strokeLinejoin="round"
+              />
+              <polygon
+                points={rightPts}
+                fill={rightFill}
+                fillOpacity={fillOpacity}
+                stroke={stroke}
+                strokeOpacity={strokeOpacity}
+                strokeWidth={strokeWidth}
+                strokeDasharray={strokeDasharray}
+                strokeLinejoin="round"
+              />
             </g>
           );
         })}

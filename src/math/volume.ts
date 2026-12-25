@@ -213,3 +213,106 @@ export function generateRandomComposite(excludeId?: string): CompositePreset {
   const list = pool.length > 0 ? pool : COMPOSITE_PRESETS;
   return list[Math.floor(Math.random() * list.length)];
 }
+
+export interface LayerStackEntry {
+  layers: number;
+  cubes: number;
+}
+
+export function getLayerStackTable(dims: PrismDims): LayerStackEntry[] {
+  const check = validatePrismDims(dims.l, dims.w, dims.h);
+  if (!check.valid) throw new Error(check.error);
+  const baseArea = dims.l * dims.w;
+  const rows: LayerStackEntry[] = [];
+  for (let layers = 1; layers <= dims.h; layers++) {
+    rows.push({ layers, cubes: baseArea * layers });
+  }
+  return rows;
+}
+
+export function findCompositePresetById(id?: string): CompositePreset | null {
+  if (!id) return null;
+  return COMPOSITE_PRESETS.find((p) => p.id === id) ?? null;
+}
+
+export function parseCompositePresetId(id?: string): CompositePreset {
+  return findCompositePresetById(id) ?? COMPOSITE_PRESETS[0];
+}
+
+function parseStrictPositiveInt(raw?: string): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  return Number.parseInt(trimmed, 10);
+}
+
+export function parsePrismDimsParams(
+  lRaw?: string,
+  wRaw?: string,
+  hRaw?: string
+): PrismDims | null {
+  const l = parseStrictPositiveInt(lRaw);
+  const w = parseStrictPositiveInt(wRaw);
+  const h = parseStrictPositiveInt(hRaw);
+  if (l === null || w === null || h === null) return null;
+  if (!validatePrismDims(l, w, h).valid) return null;
+  return { l, w, h };
+}
+
+export type VolumeStepPhase = 'base' | 'volume' | 'volA' | 'volB' | 'total';
+
+export interface VolumeStep {
+  phase: VolumeStepPhase;
+  expectedValue: number;
+  promptTitle: string;
+  promptTip: string;
+  narration: string;
+}
+
+export function buildPrismSteps(sol: PrismVolumeSolution): VolumeStep[] {
+  const { dims, baseArea, volume, formulaLabel } = sol;
+  const layerWord = dims.h === 1 ? 'layer' : 'layers';
+  return [
+    {
+      phase: 'base',
+      expectedValue: baseArea,
+      promptTitle: `Step 1: How many unit cubes are in the bottom layer (${dims.l} × ${dims.w})?`,
+      promptTip: `Multiply length × width (${dims.l} × ${dims.w}) to count one full base layer.`,
+      narration: `Bottom layer = ${dims.l} × ${dims.w} = ${baseArea} unit cubes.`,
+    },
+    {
+      phase: 'volume',
+      expectedValue: volume,
+      promptTitle: `Step 2: Multiply base (${baseArea}) × ${dims.h} ${layerWord} for total volume!`,
+      promptTip: `Stack ${dims.h} equal ${layerWord} of ${baseArea} cubes: ${baseArea} × ${dims.h}.`,
+      narration: `${formulaLabel} (${baseArea} × ${dims.h} ${layerWord}).`,
+    },
+  ];
+}
+
+export function buildCompositeSteps(sol: CompositeVolumeSolution): VolumeStep[] {
+  const { prismA, prismB, volA, volB, totalVolume, splitSummary } = sol;
+  return [
+    {
+      phase: 'volA',
+      expectedValue: volA,
+      promptTitle: `Step 1: Find the volume of green Prism A (${prismA.l} × ${prismA.w} × ${prismA.h}).`,
+      promptTip: `Multiply length × width × height for Prism A only.`,
+      narration: `Prism A = ${prismA.l} × ${prismA.w} × ${prismA.h} = ${volA} cubic units.`,
+    },
+    {
+      phase: 'volB',
+      expectedValue: volB,
+      promptTitle: `Step 2: Find the volume of amber Prism B (${prismB.l} × ${prismB.w} × ${prismB.h}).`,
+      promptTip: `Multiply length × width × height for Prism B only.`,
+      narration: `Prism B = ${prismB.l} × ${prismB.w} × ${prismB.h} = ${volB} cubic units.`,
+    },
+    {
+      phase: 'total',
+      expectedValue: totalVolume,
+      promptTitle: `Step 3: Add Prism A (${volA}) + Prism B (${volB})!`,
+      promptTip: `Combine the two non-overlapping prism volumes by adding.`,
+      narration: splitSummary,
+    },
+  ];
+}

@@ -193,3 +193,203 @@ export function getPatternFeedback(pattern: PatternPreset, expected: CoordPoint,
   }
   return `Check both rules on the previous row: x (${pattern.ruleXLabel}) and y (${pattern.ruleYLabel}).`;
 }
+
+export type CoordStepPhase = 'x' | 'y' | 'plot';
+
+export interface CoordGuidedStep {
+  phase: CoordStepPhase;
+  promptTitle: string;
+  promptTip: string;
+  narration: string;
+  expectedValue: number;
+  target: CoordPoint;
+}
+
+export function buildPlotSteps(pt: CoordPoint): CoordGuidedStep[] {
+  return [
+    {
+      phase: 'x',
+      promptTitle: `Step 1: Find x (across →) for ${formatPair(pt)}`,
+      promptTip: 'Start at (0, 0) and look at the first number in (x, y) — how many units RIGHT?',
+      narration: `Move RIGHT ${pt.x} units along the amber x-axis to x = ${pt.x}.`,
+      expectedValue: pt.x,
+      target: pt,
+    },
+    {
+      phase: 'y',
+      promptTitle: `Step 2: Find y (up ↑) for ${formatPair(pt)}`,
+      promptTip: `From x = ${pt.x}, look at the second number in (x, y) — how many units UP?`,
+      narration: `Move UP ${pt.y} units along the indigo y-axis to y = ${pt.y}.`,
+      expectedValue: pt.y,
+      target: pt,
+    },
+    {
+      phase: 'plot',
+      promptTitle: `Step 3: Plot ${formatPair(pt)} on the grid`,
+      promptTip: `Tap the intersection where x = ${pt.x} and y = ${pt.y} meet, or press Plot Point.`,
+      narration: `Drop the point right at the intersection ${formatPair(pt)}!`,
+      expectedValue: pt.y,
+      target: pt,
+    },
+  ];
+}
+
+export function buildShapeVertexSteps(shape: ShapePreset): CoordGuidedStep[] {
+  const target = shape.vertices[shape.missingIndex];
+  const label = target.label ?? '?';
+  return [
+    {
+      phase: 'x',
+      promptTitle: `Step 1: Find x (across →) for missing vertex ${label}`,
+      promptTip: `${shape.missingHint} Start by finding how far right (x) vertex ${label} sits.`,
+      narration: `Vertex ${label} lines up at x = ${target.x} along the amber x-axis.`,
+      expectedValue: target.x,
+      target,
+    },
+    {
+      phase: 'y',
+      promptTitle: `Step 2: Find y (up ↑) for missing vertex ${label}`,
+      promptTip: `Now line up horizontally from x = ${target.x} to find how far up (y) vertex ${label} sits.`,
+      narration: `Vertex ${label} lines up at y = ${target.y} up along the indigo y-axis.`,
+      expectedValue: target.y,
+      target,
+    },
+    {
+      phase: 'plot',
+      promptTitle: `Step 3: Plot vertex ${label}${formatPair(target)} to finish the ${shape.name.toLowerCase()}`,
+      promptTip: `Tap the intersection (${target.x}, ${target.y}) on the grid, or press Plot Point.`,
+      narration: `Place vertex ${label} at ${formatPair(target)} to complete the ${shape.name.toLowerCase()}!`,
+      expectedValue: target.y,
+      target,
+    },
+  ];
+}
+
+export function buildPatternNextSteps(pattern: PatternPreset): CoordGuidedStep[] {
+  const { target } = getPatternNextPoint(pattern);
+  return [
+    {
+      phase: 'x',
+      promptTitle: `Step 1: Find next x (across →) for "${pattern.label}"`,
+      promptTip: `Apply the x rule (${pattern.ruleXLabel}) to the last row in the table.`,
+      narration: `Following ${pattern.ruleXLabel}, the next x-coordinate is ${target.x}.`,
+      expectedValue: target.x,
+      target,
+    },
+    {
+      phase: 'y',
+      promptTitle: `Step 2: Find next y (up ↑) for "${pattern.label}"`,
+      promptTip: `Apply the y rule (${pattern.ruleYLabel}) to the last row in the table.`,
+      narration: `Following ${pattern.ruleYLabel}, the next y-coordinate is ${target.y}.`,
+      expectedValue: target.y,
+      target,
+    },
+    {
+      phase: 'plot',
+      promptTitle: `Step 3: Plot next pattern point ${formatPair(target)}`,
+      promptTip: `Tap (${target.x}, ${target.y}) on the grid, or press Plot Point to extend the line.`,
+      narration: `Plot ${formatPair(target)} to continue "${pattern.label}"!`,
+      expectedValue: target.y,
+      target,
+    },
+  ];
+}
+
+export function getStepCoordinateFeedback(
+  step: CoordGuidedStep,
+  userVal: number,
+  otherCoordGuess?: number
+): string {
+  if (step.phase === 'x') {
+    if (userVal === step.expectedValue) {
+      return `Nice! x = ${userVal} moves ${userVal} units right along the x-axis.`;
+    }
+    if (step.target.x !== step.target.y && userVal === step.target.y) {
+      return `Careful — ${userVal} is the y-coordinate (up)! Check the first value (across →) for x.`;
+    }
+    if (userVal < step.expectedValue) {
+      return `x = ${userVal} is too small — move farther right along the x-axis.`;
+    }
+    return `x = ${userVal} is too big — move left closer to 0 on the x-axis.`;
+  }
+
+  if (step.phase === 'y') {
+    if (userVal === step.expectedValue) {
+      return `Spot on! y = ${userVal} moves ${userVal} units up along the y-axis.`;
+    }
+    if (
+      step.target.x !== step.target.y &&
+      userVal === step.target.x &&
+      otherCoordGuess !== step.target.x
+    ) {
+      return `Careful — ${userVal} is the x-coordinate (across)! Check the second value (up ↑) for y.`;
+    }
+    if (userVal < step.expectedValue) {
+      return `y = ${userVal} is too small — move higher up along the y-axis.`;
+    }
+    return `y = ${userVal} is too big — move lower down along the y-axis.`;
+  }
+
+  return `Tap (${step.target.x}, ${step.target.y}) on the grid or press Plot Point.`;
+}
+
+export function parseCoordPoint(
+  xRaw: string | number | undefined,
+  yRaw: string | number | undefined
+): { valid: boolean; point?: CoordPoint; error?: string } {
+  const xStr = String(xRaw ?? '').trim();
+  const yStr = String(yRaw ?? '').trim();
+  if (!/^\d+$/.test(xStr) || !/^\d+$/.test(yStr)) {
+    return { valid: false, error: 'Enter whole numbers from 0 to 10 for both x and y.' };
+  }
+  const x = Number.parseInt(xStr, 10);
+  const y = Number.parseInt(yStr, 10);
+  if (!isValidPoint(x, y)) {
+    return { valid: false, error: 'Coordinates must stay inside the 0 to 10 first quadrant.' };
+  }
+  return { valid: true, point: { x, y } };
+}
+
+export const MAX_POINTS_PARAM_LENGTH = 64;
+
+export function encodePointsParam(pts: CoordPoint[]): string {
+  let out = '';
+  for (const pt of pts) {
+    if (!isValidPoint(pt.x, pt.y)) continue;
+    const token = `${pt.x}.${pt.y}`;
+    const candidate = out ? `${out},${token}` : token;
+    if (candidate.length > MAX_POINTS_PARAM_LENGTH) break;
+    out = candidate;
+  }
+  return out;
+}
+
+export function decodePointsParam(raw?: string): CoordPoint[] {
+  if (!raw || !raw.trim()) return [];
+  const seen = new Set<string>();
+  const out: CoordPoint[] = [];
+  for (const part of raw.split(',')) {
+    const pieces = part.trim().split('.');
+    if (pieces.length !== 2) continue;
+    const parsed = parseCoordPoint(pieces[0], pieces[1]);
+    if (!parsed.valid || !parsed.point) continue;
+    const key = `${parsed.point.x}.${parsed.point.y}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = String.fromCharCode(65 + (out.length % 26));
+    out.push({ x: parsed.point.x, y: parsed.point.y, label });
+  }
+  return out;
+}
+
+export function findShapePresetIndex(id?: string): number {
+  if (!id) return 0;
+  const idx = SHAPE_PRESETS.findIndex((s) => s.id === id);
+  return idx >= 0 ? idx : 0;
+}
+
+export function findPatternPresetIndex(id?: string): number {
+  if (!id) return 0;
+  const idx = PATTERN_PRESETS.findIndex((p) => p.id === id);
+  return idx >= 0 ? idx : 0;
+}

@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildMetricSteps,
+  buildPowerShiftSteps,
   exactNumericStringsEqual,
   generateRandomMetricProblem,
   generateRandomPowerShift,
   getMetricFeedback,
+  getMetricStepFeedback,
   getPowerOfTenFeedback,
   getPowerOfTenInfo,
   getPowerShiftFeedback,
+  getPowerStepFeedback,
+  getValidMetricTargets,
+  METRIC_CHART_RULES,
   METRIC_PRESETS,
   shiftByPowerOfTen,
+  solveCustomMetricConversion,
 } from './powersOfTen.ts';
 
 describe('powersOfTen engine', () => {
@@ -82,5 +89,85 @@ describe('powersOfTen engine', () => {
   it('catches wrong-direction shifts regardless of leading zero formatting', () => {
     const sol = shiftByPowerOfTen('4.75', 'mul', 2);
     expect(getPowerShiftFeedback(sol, '.0475')).toContain('LEFT');
+  });
+
+  it('lists valid metric targets within 10^1..10^5 per unit family', () => {
+    expect(getValidMetricTargets('km')).toEqual(['m', 'cm']);
+    expect(getValidMetricTargets('m')).toEqual(['km', 'cm', 'mm']);
+    expect(getValidMetricTargets('cm')).toEqual(['km', 'm', 'mm']);
+    expect(getValidMetricTargets('mm')).toEqual(['m', 'cm']);
+    expect(getValidMetricTargets('kg')).toEqual(['g']);
+    expect(getValidMetricTargets('g')).toEqual(['kg']);
+    expect(getValidMetricTargets('L')).toEqual(['mL']);
+    expect(getValidMetricTargets('mL')).toEqual(['L']);
+    expect(getValidMetricTargets('oz')).toEqual([]);
+  });
+
+  it('solves custom metric conversions with exact zero-float shift and validates bounds', () => {
+    const kmToCm = solveCustomMetricConversion('1.2', 'km', 'cm');
+    expect(kmToCm.valid).toBe(true);
+    expect(kmToCm.preset?.op).toBe('mul');
+    expect(kmToCm.preset?.exponent).toBe(5);
+    expect(kmToCm.preset?.result).toBe('120000');
+
+    const mmToM = solveCustomMetricConversion('45', 'mm', 'm');
+    expect(mmToM.valid).toBe(true);
+    expect(mmToM.preset?.op).toBe('div');
+    expect(mmToM.preset?.exponent).toBe(3);
+    expect(mmToM.preset?.result).toBe('0.045');
+
+    const cmToMm = solveCustomMetricConversion('0.3', 'cm', 'mm');
+    expect(cmToMm.valid).toBe(true);
+    expect(cmToMm.preset?.result).toBe('3');
+
+    const mlToL = solveCustomMetricConversion('250', 'ml', 'l');
+    expect(mlToL.valid).toBe(true);
+    expect(mlToL.preset?.fromUnit).toBe('mL');
+    expect(mlToL.preset?.toUnit).toBe('L');
+    expect(mlToL.preset?.result).toBe('0.25');
+
+    // Rejects cross-family, identical units, >10^5, non-positive, and out-of-bounds
+    expect(solveCustomMetricConversion('5', 'km', 'g').valid).toBe(false);
+    expect(solveCustomMetricConversion('5', 'm', 'm').valid).toBe(false);
+    expect(solveCustomMetricConversion('2', 'km', 'mm').valid).toBe(false);
+    expect(solveCustomMetricConversion('0', 'm', 'cm').valid).toBe(false);
+    expect(solveCustomMetricConversion('-3', 'm', 'cm').valid).toBe(false);
+    expect(solveCustomMetricConversion('100', 'km', 'cm').valid).toBe(false); // 10,000,000 (> 6 digits)
+    expect(solveCustomMetricConversion('1', 'mm', 'm').valid).toBe(true); // 0.001 (3 frac)
+    expect(solveCustomMetricConversion('0.05', 'mm', 'm').valid).toBe(false); // 0.00005 (5 frac > 4)
+  });
+
+  it('provides 7 metric chart rules covering all valid shifts up to 10^5', () => {
+    expect(METRIC_CHART_RULES).toHaveLength(7);
+    expect(METRIC_CHART_RULES.map((r) => r.id)).toEqual([
+      'km-m',
+      'm-cm',
+      'cm-mm',
+      'm-mm',
+      'km-cm',
+      'kg-g',
+      'L-mL',
+    ]);
+  });
+
+  it('builds 3-step PowerShiftSteps and 2-step MetricSteps with non-spoiling feedback', () => {
+    const sol = shiftByPowerOfTen('4.75', 'mul', 2);
+    const pSteps = buildPowerShiftSteps(sol);
+    expect(pSteps.map((s) => s.phase)).toEqual(['powerValue', 'direction', 'result']);
+    expect(pSteps[0].expectedValue).toBe('100');
+    expect(pSteps[1].expectedDirection).toBe('left');
+    expect(pSteps[2].expectedValue).toBe('475');
+    expect(getPowerStepFeedback(pSteps[0], sol, '20')).toContain('NOT 10 × 2');
+    expect(getPowerStepFeedback(pSteps[0], sol, '15')).not.toContain('100');
+    expect(getPowerStepFeedback(pSteps[2], sol, '0.0475')).toContain('LEFT');
+
+    const custom = solveCustomMetricConversion('1.2', 'km', 'cm').preset!;
+    const mSteps = buildMetricSteps(custom);
+    expect(mSteps.map((s) => s.phase)).toEqual(['factor', 'result']);
+    expect(mSteps[0].expectedFactorKey).toBe('mul-5');
+    expect(mSteps[1].expectedValue).toBe('120000');
+    expect(getMetricStepFeedback(mSteps[0], custom, 'div-5')).toContain('LARGER');
+    expect(getMetricStepFeedback(mSteps[0], custom, 'mul-3')).toContain('Right operation');
+    expect(getMetricStepFeedback(mSteps[1], custom, '12000')).toContain('4 place(s)');
   });
 });
