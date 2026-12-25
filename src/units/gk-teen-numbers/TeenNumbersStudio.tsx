@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -76,6 +77,7 @@ function parseBoundedInt(raw: string | undefined, fallback: number, min: number,
 export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioProps) {
   const initialTab = parseTab(params.tab);
   const [teenKind, setTeenKind] = useState<GkTeenModeKind>(() => parseKind(params.kind, initialTab));
+  const [exploreRevealed, setExploreRevealed] = useState(false);
   const [ones, setOnes] = useState<number>(() => parseBoundedInt(params.ones, 4, 1, 9));
   const [start, setStart] = useState<number>(() => parseBoundedInt(params.start, 11, 1, 19));
   const [step, setStep] = useState<number>(() => parseBoundedInt(params.step, 4, 1, 5));
@@ -136,8 +138,11 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
     if (currentModeFromParams === 'sprint') {
       return sprintFeedback?.text ?? sprintProblem.prompt;
     }
+    if (teenKind === 'missing-ones' && !exploreRevealed) {
+      return `Solve ${sol.questionEquationText}. Start with 1 full ten (10). How many extra ones make ${sol.teenNumber}?`;
+    }
     return `${sol.equationText}. ${sol.summary}`;
-  }, [currentModeFromParams, sol, speechStep, guidedFeedback, sprintFeedback, sprintProblem]);
+  }, [currentModeFromParams, teenKind, exploreRevealed, sol, speechStep, guidedFeedback, sprintFeedback, sprintProblem]);
 
   const checkGuidedRef = useRef<() => void>(() => {});
   const checkSprintRef = useRef<() => void>(() => {});
@@ -198,6 +203,10 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
     keypadHandler,
   });
 
+  useEffect(() => {
+    setExploreRevealed(false);
+  }, [mode, tab]);
+
   const resetGuidedState = useCallback(() => {
     setGuidedInput('');
     setGuidedFeedback(null);
@@ -210,6 +219,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
       const check = validateGkTeenCompose(nextOnes);
       if (!check.valid) return false;
       setTeenKind(nextKind);
+      setExploreRevealed(false);
       setOnes(nextOnes);
       setDraftOnes(String(nextOnes));
       setCustomError(null);
@@ -228,6 +238,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
       const check = validateGkCountForward(nextStart, nextStep);
       if (!check.valid) return false;
       setTeenKind('count-forward');
+      setExploreRevealed(false);
       setStart(nextStart);
       setStep(nextStep);
       setDraftStart(String(nextStart));
@@ -249,6 +260,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
+    setExploreRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -261,6 +273,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
 
   const handleTabChange = (nextTab: GkUnit6Tab) => {
     playSound('click');
+    setExploreRevealed(false);
     setTab(nextTab);
     if (nextTab === 'compose-teens') {
       applyCompose('compose', 4);
@@ -398,15 +411,21 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
     () =>
       buildWordProblem({
         kind: 'gk-teen-numbers',
-        sub: teenKind === 'count-forward' ? 'count-to-20' : 'compose',
+        sub:
+          teenKind === 'count-forward'
+            ? 'count-to-20'
+            : teenKind === 'missing-ones' && (!exploreRevealed || mode !== 'explore')
+              ? 'missing-ones'
+              : 'compose',
         ones: Math.max(1, sol.ones),
         count: sol.answer,
       }),
-    [teenKind, sol.ones, sol.answer]
+    [teenKind, exploreRevealed, mode, sol.ones, sol.answer]
   );
 
   const currentDemoStep = sol.steps[demoStep] ?? sol.steps[0];
   const hideVisualAnswer =
+    (mode === 'explore' && teenKind === 'missing-ones' && !exploreRevealed) ||
     (mode === 'demo' && !currentDemoStep.revealAnswer) ||
     (mode === 'guided' && !guidedDone) ||
     (mode === 'sprint' && !sprintSolved);
@@ -423,6 +442,9 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
     if (mode === 'guided' && !guidedDone) {
       if (sol.kind === 'missing-ones') return { countA: 10, countB: 0 };
       if (sol.kind === 'count-forward') return { countA: sol.start, countB: 0 };
+    }
+    if (mode === 'explore' && teenKind === 'missing-ones' && !exploreRevealed) {
+      return { countA: 10, countB: 0 };
     }
     if (sol.kind === 'count-forward') {
       return { countA: sol.start, countB: sol.step };
@@ -442,6 +464,9 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
       if (sol.kind === 'count-forward') {
         return [Math.min(10, sol.start), Math.max(0, sol.start - 10)];
       }
+    }
+    if (mode === 'explore' && teenKind === 'missing-ones' && !exploreRevealed) {
+      return [10, 0];
     }
     return sol.rekenrekRows;
   })();
@@ -636,7 +661,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
                       countA={tenFrameCounts.countA}
                       countB={tenFrameCounts.countB}
                       hideCount={hideVisualAnswer}
-                      interactive={mode === 'explore'}
+                      interactive={mode === 'explore' && (teenKind !== 'missing-ones' || exploreRevealed)}
                       onToggleSlot={handleToggleTenFrameSlot}
                     />
                   ) : (
@@ -644,7 +669,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
                       variant="20-bead"
                       rows={rekenrekDisplayRows}
                       hideTotal={hideVisualAnswer}
-                      interactive={mode === 'explore'}
+                      interactive={mode === 'explore' && (teenKind !== 'missing-ones' || exploreRevealed)}
                       onSlideRow={handleSlideRekenrek}
                     />
                   )}
@@ -660,6 +685,19 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
                             ? 'whole'
                             : 'partB'
                           : null
+                      }
+                      highlightSlot={
+                        mode === 'explore' && teenKind === 'missing-ones' && exploreRevealed
+                          ? 'partB'
+                          : null
+                      }
+                      onUnknownClick={
+                        mode === 'explore' && teenKind === 'missing-ones' && !exploreRevealed
+                          ? () => {
+                              playSound('click');
+                              setExploreRevealed(true);
+                            }
+                          : undefined
                       }
                     />
                   ) : (
@@ -684,61 +722,140 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
 
               {mode === 'explore' && (
                 <div className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-lg font-black tabular-nums text-rose-950">
-                      {sol.equationText}
-                    </div>
-                    <SpeakButton
-                      text={sol.summary}
-                      prominent={earlyReaderMode}
-                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
-                    />
-                  </div>
-                  <p
-                    className={
-                      earlyReaderMode
-                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
-                        : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
-                    }
-                  >
-                    {sol.summary}
-                  </p>
+                  {teenKind === 'missing-ones' ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 text-lg font-black tabular-nums text-rose-950">
+                          <span>{sol.teenNumber} = 10 +</span>
+                          {exploreRevealed ? (
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {sol.ones}
+                            </span>
+                          ) : (
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ExploreRevealToggle
+                            revealed={exploreRevealed}
+                            onToggle={() => {
+                              playSound('click');
+                              setExploreRevealed((v) => !v);
+                            }}
+                            accent="rose"
+                            className="min-h-[48px]"
+                          />
+                          <SpeakButton
+                            text={
+                              exploreRevealed
+                                ? `${sol.equationText}. ${sol.summary}`
+                                : `Solve ${sol.questionEquationText}. Start with 1 full ten (10). How many extra ones make ${sol.teenNumber}?`
+                            }
+                            prominent={earlyReaderMode}
+                            label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                          />
+                        </div>
+                      </div>
+                      <p
+                        className={
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                            : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                        }
+                      >
+                        {exploreRevealed
+                          ? sol.summary
+                          : `Start with 1 full ten (10). How many extra ones make ${sol.teenNumber}?`}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-lg font-black tabular-nums text-rose-950">
+                          {sol.equationText}
+                        </div>
+                        <SpeakButton
+                          text={sol.summary}
+                          prominent={earlyReaderMode}
+                          label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                        />
+                      </div>
+                      <p
+                        className={
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                            : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                        }
+                      >
+                        {sol.summary}
+                      </p>
+                    </>
+                  )}
 
                   {tab === 'compose-teens' ? (
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <span className="text-xs font-extrabold text-indigo-900">Extra Ones:</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound('click');
-                          applyCompose(
-                            teenKind === 'missing-ones' ? 'missing-ones' : 'compose',
-                            Math.max(1, ones - 1)
-                          );
-                        }}
-                        aria-label="Decrease extra ones"
-                        className="inline-flex min-h-[56px] min-w-[56px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950 hover:bg-indigo-50"
-                      >
-                        <Minus className="h-5 w-5" />
-                      </button>
-                      <span className="min-w-[2.5rem] text-center text-lg font-black tabular-nums">
-                        {ones}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound('click');
-                          applyCompose(
-                            teenKind === 'missing-ones' ? 'missing-ones' : 'compose',
-                            Math.min(9, ones + 1)
-                          );
-                        }}
-                        aria-label="Increase extra ones"
-                        className="inline-flex min-h-[56px] min-w-[56px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950 hover:bg-indigo-50"
-                      >
-                        <Plus className="h-5 w-5" />
-                      </button>
-                    </div>
+                    teenKind === 'missing-ones' ? (
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <span className="text-xs font-extrabold text-slate-800">Teen Number:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            const nextTeen = Math.max(11, sol.teenNumber - 1);
+                            applyCompose('missing-ones', nextTeen - 10);
+                          }}
+                          aria-label="Decrease teen number"
+                          className="inline-flex min-h-[56px] min-w-[56px] cursor-pointer items-center justify-center rounded-xl border border-slate-400 bg-white text-slate-900 hover:bg-slate-50"
+                        >
+                          <Minus className="h-5 w-5" />
+                        </button>
+                        <span className="min-w-[2.5rem] text-center text-lg font-black tabular-nums">
+                          {sol.teenNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            const nextTeen = Math.min(19, sol.teenNumber + 1);
+                            applyCompose('missing-ones', nextTeen - 10);
+                          }}
+                          aria-label="Increase teen number"
+                          className="inline-flex min-h-[56px] min-w-[56px] cursor-pointer items-center justify-center rounded-xl border border-slate-400 bg-white text-slate-900 hover:bg-slate-50"
+                        >
+                          <Plus className="h-5 w-5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <span className="text-xs font-extrabold text-indigo-900">Extra Ones:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            applyCompose('compose', Math.max(1, ones - 1));
+                          }}
+                          aria-label="Decrease extra ones"
+                          className="inline-flex min-h-[56px] min-w-[56px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950 hover:bg-indigo-50"
+                        >
+                          <Minus className="h-5 w-5" />
+                        </button>
+                        <span className="min-w-[2.5rem] text-center text-lg font-black tabular-nums">
+                          {ones}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            applyCompose('compose', Math.min(9, ones + 1));
+                          }}
+                          aria-label="Increase extra ones"
+                          className="inline-flex min-h-[56px] min-w-[56px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950 hover:bg-indigo-50"
+                        >
+                          <Plus className="h-5 w-5" />
+                        </button>
+                      </div>
+                    )
                   ) : (
                     <div className="flex flex-wrap items-center gap-4 pt-1">
                       <div className="flex items-center gap-1.5">
@@ -836,7 +953,10 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
                       >
                         <div className="text-sm font-black">{preset.label}</div>
                         <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                          {preset.note}
+                          {preset.kind !== 'missing-ones' ||
+                          (exploreRevealed && teenKind === 'missing-ones' && ones === preset.ones)
+                            ? preset.note
+                            : 'Start with 10 and find how many extra ones make this teen number.'}
                         </div>
                       </button>
                     ))}

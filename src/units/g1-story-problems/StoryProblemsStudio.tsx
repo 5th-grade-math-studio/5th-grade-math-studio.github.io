@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -63,6 +64,7 @@ function parseTab(raw?: string): G1Unit2Tab {
 export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudioProps) {
   // Tab 1: Number Bonds state
   const [bondKind, setBondKind] = useState<StoryBondKind>('unknown-addend');
+  const [exploreRevealed, setExploreRevealed] = useState(false);
   const [whole, setWhole] = useState<number>(13);
   const [partA, setPartA] = useState<number>(8);
   const [partB, setPartB] = useState<number>(5);
@@ -177,12 +179,22 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
       return sprintFeedback?.text ?? sprintProblem.prompt;
     }
     if (currentTabFromParams === 'equal-balance') {
+      if (!exploreRevealed) {
+        return `${balanceTarget.promptTitle} Compute both sides of the equal sign to check if they match.`;
+      }
       return balanceTarget.narration;
+    }
+    if (bondKind === 'unknown-addend') {
+      return exploreRevealed
+        ? `${bondSol.bondEquation}. ${bondSol.steps[2].narration}`
+        : `Solve ${bondSol.questionEquationText}. Count on from ${bondSol.partA} to ${bondSol.whole} to find the missing part.`;
     }
     return `${bondSol.bondEquation}.`;
   }, [
     currentModeFromParams,
     currentTabFromParams,
+    exploreRevealed,
+    bondKind,
     balanceTarget,
     bondSol,
     speechStep,
@@ -256,6 +268,10 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
     keypadHandler,
   });
 
+  useEffect(() => {
+    setExploreRevealed(false);
+  }, [mode, tab]);
+
   const resetGuidedState = useCallback(() => {
     setGuidedInput('');
     setGuidedFeedback(null);
@@ -265,6 +281,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
+    setExploreRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -278,6 +295,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
   const handleTabChange = (nextTab: G1Unit2Tab) => {
     playSound('click');
     setTab(nextTab);
+    setExploreRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -287,6 +305,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
   const applyBondPreset = useCallback(
     (kind: StoryBondKind, nextWhole: number, nextA: number, nextB: number, nextC = 4) => {
       setBondKind(kind);
+      setExploreRevealed(false);
       setWhole(nextWhole);
       setPartA(nextA);
       setPartB(nextB);
@@ -306,6 +325,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
 
   const handleSelectBalancePreset = (idx: number) => {
     playSound('click');
+    setExploreRevealed(false);
     const p = BALANCE_EQ_PRESETS[idx] ?? BALANCE_EQ_PRESETS[0];
     setBalancePresetIdx(idx);
     setEqKind(p.eqKind);
@@ -485,11 +505,13 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
   const currentBalanceDemo = balanceTarget.steps[demoStep] ?? balanceTarget.steps[0];
 
   const hideBondAnswer =
+    (mode === 'explore' && bondKind === 'unknown-addend' && !exploreRevealed) ||
     (mode === 'demo' && !currentBondDemo.revealAnswer) ||
     (mode === 'guided' && !guidedDone) ||
     (mode === 'sprint' && !sprintSolved);
 
   const hideBalanceAnswer =
+    (mode === 'explore' && !exploreRevealed) ||
     (mode === 'demo' && !currentBalanceDemo.revealAnswer) ||
     (mode === 'guided' && !guidedDone) ||
     (mode === 'sprint' && !sprintSolved);
@@ -656,6 +678,19 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                     partA={bondSol.partA}
                     partB={hideBondAnswer && bondSol.unknownSlot === 'partB' ? null : bondSol.partB}
                     unknownSlot={hideBondAnswer ? bondSol.unknownSlot : null}
+                    highlightSlot={
+                      mode === 'explore' && bondKind === 'unknown-addend' && exploreRevealed
+                        ? 'partB'
+                        : null
+                    }
+                    onUnknownClick={
+                      mode === 'explore' && bondKind === 'unknown-addend' && !exploreRevealed
+                        ? () => {
+                            playSound('click');
+                            setExploreRevealed(true);
+                          }
+                        : undefined
+                    }
                   />
                 ) : (
                   <div className="flex w-full max-w-[380px] flex-col items-center gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-4">
@@ -693,25 +728,78 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
 
               {mode === 'explore' && (
                 <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-base font-black tabular-nums text-sky-950">
-                      {bondSol.bondEquation}
-                    </div>
-                    <SpeakButton
-                      text={bondSol.steps[2].narration}
-                      prominent={earlyReaderMode}
-                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
-                    />
-                  </div>
-                  <p
-                    className={
-                      earlyReaderMode
-                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
-                        : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
-                    }
-                  >
-                    {bondSol.steps[2].narration}
-                  </p>
+                  {bondKind === 'unknown-addend' ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 text-base font-black tabular-nums text-sky-950">
+                          <span>{bondSol.partA} +</span>
+                          {exploreRevealed ? (
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {bondSol.partB}
+                            </span>
+                          ) : (
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?
+                            </span>
+                          )}
+                          <span>= {bondSol.whole}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ExploreRevealToggle
+                            revealed={exploreRevealed}
+                            onToggle={() => {
+                              playSound('click');
+                              setExploreRevealed((v) => !v);
+                            }}
+                            accent="sky"
+                            className="min-h-[48px]"
+                          />
+                          <SpeakButton
+                            text={
+                              exploreRevealed
+                                ? `${bondSol.bondEquation}. ${bondSol.steps[2].narration}`
+                                : `Solve ${bondSol.questionEquationText}. Count on from ${bondSol.partA} to ${bondSol.whole} to find the missing part.`
+                            }
+                            prominent={earlyReaderMode}
+                            label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                          />
+                        </div>
+                      </div>
+                      <p
+                        className={
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                            : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                        }
+                      >
+                        {exploreRevealed
+                          ? bondSol.steps[2].narration
+                          : `Solve ${bondSol.questionEquationText}. Count on from ${bondSol.partA} to ${bondSol.whole} to find the missing part.`}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-base font-black tabular-nums text-sky-950">
+                          {bondSol.bondEquation}
+                        </div>
+                        <SpeakButton
+                          text={bondSol.steps[2].narration}
+                          prominent={earlyReaderMode}
+                          label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                        />
+                      </div>
+                      <p
+                        className={
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                            : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                        }
+                      >
+                        {bondSol.steps[2].narration}
+                      </p>
+                    </>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-3">
                     {(bondKind === 'take-apart' || bondKind === 'unknown-addend') && (
@@ -868,7 +956,15 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                         }`}
                       >
                         <div className="text-xs font-black">{preset.label}</div>
-                        <div className="text-[11px] font-medium text-[var(--ink-muted)]">{preset.note}</div>
+                        <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                          {preset.kind !== 'unknown-addend' ||
+                          (exploreRevealed &&
+                            bondKind === preset.kind &&
+                            whole === preset.whole &&
+                            partA === preset.partA)
+                            ? preset.note
+                            : 'Count on from the known part to the whole to find the missing part.'}
+                        </div>
                       </button>
                     ))}
                   </div>
@@ -1151,13 +1247,72 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
 
               {mode === 'explore' && (
                 <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-black text-sky-950">{balanceTarget.equationText}</span>
-                    <SpeakButton
-                      text={balanceTarget.narration}
-                      prominent={earlyReaderMode}
-                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
-                    />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-black tabular-nums text-sky-950">
+                      {!exploreRevealed ? (
+                        balanceTarget.eqKind === 'true-false' ? (
+                          <span>{balanceTarget.promptTitle}</span>
+                        ) : (
+                          (() => {
+                            const [qBefore = '', qAfter = ''] = balanceTarget.questionEquationText.split('?');
+                            return (
+                              <span className="inline-flex flex-wrap items-center gap-1">
+                                <span>Find the missing number: {qBefore}</span>
+                                <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                                  ?
+                                </span>
+                                <span>{qAfter}</span>
+                              </span>
+                            );
+                          })()
+                        )
+                      ) : balanceTarget.eqKind === 'true-false' ? (
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          <span>{balanceTarget.equationText}</span>
+                          <span
+                            className={`inline-flex items-center rounded-lg border-2 px-2 py-0.5 text-xs font-black ${
+                              balanceTarget.isTrue ? 'role-emerald' : 'role-rose'
+                            }`}
+                          >
+                            {balanceTarget.isTrue ? 'True (=)' : 'False (≠)'}
+                          </span>
+                        </span>
+                      ) : (
+                        (() => {
+                          const [qBefore = '', qAfter = ''] = balanceTarget.questionEquationText.split('?');
+                          return (
+                            <span className="inline-flex flex-wrap items-center gap-1">
+                              <span>{qBefore}</span>
+                              <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                                {balanceTarget.answer}
+                              </span>
+                              <span>{qAfter}</span>
+                            </span>
+                          );
+                        })()
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ExploreRevealToggle
+                        revealed={exploreRevealed}
+                        onToggle={() => {
+                          playSound('click');
+                          setExploreRevealed((v) => !v);
+                        }}
+                        unknownLabel={balanceTarget.eqKind === 'true-false' ? 'Answer' : 'Missing Number (?)'}
+                        accent="sky"
+                        className="min-h-[48px]"
+                      />
+                      <SpeakButton
+                        text={
+                          exploreRevealed
+                            ? balanceTarget.narration
+                            : `${balanceTarget.promptTitle} Compute both sides of the equal sign to check if they match.`
+                        }
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
+                    </div>
                   </div>
                   <p
                     className={
@@ -1166,7 +1321,9 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                         : 'text-xs font-bold text-[var(--ink-muted)]'
                     }
                   >
-                    {balanceTarget.narration}
+                    {exploreRevealed
+                      ? balanceTarget.narration
+                      : `${balanceTarget.promptTitle} Compute both sides of the equal sign to check if they match.`}
                   </p>
                 </div>
               )}
@@ -1191,7 +1348,13 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                         }`}
                       >
                         <div className="text-xs font-black">{preset.label}</div>
-                        <div className="text-[11px] font-medium text-[var(--ink-muted)]">{preset.note}</div>
+                        <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                          {exploreRevealed && balancePresetIdx === idx
+                            ? preset.note
+                            : preset.eqKind === 'true-false'
+                              ? 'Compute both sides to test whether the equation balances.'
+                              : 'Balance both sides to find the missing number.'}
+                        </div>
                       </button>
                     ))}
                   </div>

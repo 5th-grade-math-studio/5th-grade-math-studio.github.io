@@ -137,6 +137,7 @@ function maybeExpandPureSubcomponent(node: ReactElement): ReactNode | null {
   const name = node.type.name ?? '';
   if (
     name === 'EarlyReaderToggle' ||
+    name === 'ExploreRevealToggle' ||
     name === 'SpeakButton' ||
     name.endsWith('Helper') ||
     name.endsWith('Svg')
@@ -831,19 +832,69 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
     const finalSpoken = demoH.speakNow.mock.calls.map((c) => String(c[0] ?? ''));
     expect(finalSpoken.some((text) => text.includes('6 + 4 = 10'))).toBe(true);
 
-    // 2) Explore mode speaks the full equation cleanly
+    // 2) Explore mode Make 10 (?) starts hidden (non-spoiling) and speaks '6 + 4 = 10' after Reveal
     const exploreH = await mountStudioHarness('./gk-make-10/Make10Studio.tsx', 'Make10Studio');
-    const exploreTree = exploreH.render({ mode: 'explore' });
+    let exploreTree = exploreH.render({ mode: 'explore' });
     exploreH.runEffects();
-    const exploreSpeakButtons = collectByTag(exploreTree, 'button').filter((b) =>
+    const initialExploreHtml = renderToStaticMarkup(exploreTree);
+    expect(initialExploreHtml).not.toContain('6 + 4 = 10');
+
+    const hiddenExploreSpeakButtons = collectByTag(exploreTree, 'button').filter((b) =>
       (b.props['aria-label'] ?? '').includes('read this aloud')
     );
-    expect(exploreSpeakButtons.length).toBeGreaterThanOrEqual(1);
-    for (const btn of exploreSpeakButtons) {
+    expect(hiddenExploreSpeakButtons.length).toBeGreaterThanOrEqual(1);
+    for (const btn of hiddenExploreSpeakButtons) {
       btn.props.onClick?.();
     }
-    const exploreSpoken = exploreH.speakNow.mock.calls.map((c) => String(c[0] ?? ''));
-    expect(exploreSpoken.some((text) => text.includes('6 + 4 = 10'))).toBe(true);
+    const hiddenExploreSpoken = exploreH.speakNow.mock.calls.map((c) => String(c[0] ?? ''));
+    expect(hiddenExploreSpoken.length).toBeGreaterThanOrEqual(1);
+    for (const text of hiddenExploreSpoken) {
+      expect(text, 'Explore Make 10 (?) must not leak solved equation before reveal').not.toContain(
+        '6 + 4 = 10'
+      );
+      expect(text, 'Explore Make 10 (?) must not leak answer 4 before reveal').not.toMatch(
+        /\b4\b/
+      );
+    }
+
+    // Reveal via ExploreRevealToggle ("Reveal Missing Part (?)")
+    const revealBtn = findButton(exploreTree, 'Reveal Missing Part (?)');
+    expect(revealBtn, 'ExploreRevealToggle button must be rendered').toBeDefined();
+    revealBtn!.props.onClick?.();
+    exploreTree = exploreH.render({ mode: 'explore' });
+    exploreH.runEffects();
+
+    exploreH.speakNow.mockClear();
+    const revealedExploreSpeakButtons = collectByTag(exploreTree, 'button').filter((b) =>
+      (b.props['aria-label'] ?? '').includes('read this aloud')
+    );
+    expect(revealedExploreSpeakButtons.length).toBeGreaterThanOrEqual(1);
+    for (const btn of revealedExploreSpeakButtons) {
+      btn.props.onClick?.();
+    }
+    const revealedExploreSpoken = exploreH.speakNow.mock.calls.map((c) => String(c[0] ?? ''));
+    expect(revealedExploreSpoken.some((text) => text.includes('6 + 4 = 10'))).toBe(true);
+
+    // Also verify tapping '?' directly on NumberBondSvg reveals and speaks '6 + 4 = 10'
+    const bondTapH = await mountStudioHarness('./gk-make-10/Make10Studio.tsx', 'Make10Studio');
+    let bondTapTree = bondTapH.render({ mode: 'explore' });
+    bondTapH.runEffects();
+    const unknownBondGroup = collectByTag(bondTapTree, 'g').find(
+      (g) => g.props['aria-label'] === 'Reveal Part 2 unknown'
+    );
+    expect(unknownBondGroup, 'NumberBondSvg unknown slot must be clickable').toBeDefined();
+    unknownBondGroup!.props.onClick?.();
+    bondTapTree = bondTapH.render({ mode: 'explore' });
+    bondTapH.runEffects();
+
+    const bondTapSpeakButtons = collectByTag(bondTapTree, 'button').filter((b) =>
+      (b.props['aria-label'] ?? '').includes('read this aloud')
+    );
+    for (const btn of bondTapSpeakButtons) {
+      btn.props.onClick?.();
+    }
+    const bondTapSpoken = bondTapH.speakNow.mock.calls.map((c) => String(c[0] ?? ''));
+    expect(bondTapSpoken.some((text) => text.includes('6 + 4 = 10'))).toBe(true);
   });
 
   it('R6: enforces zero inline style=, zero <input type="number">, zero bg-amber-600/orange-*, and zero AI/Gemini/LLM/Amplify in UI copy', () => {

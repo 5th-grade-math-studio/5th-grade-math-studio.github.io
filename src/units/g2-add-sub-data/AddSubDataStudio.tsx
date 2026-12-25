@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -96,6 +97,8 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
   const [draftB, setDraftB] = useState(() => String(parseBoundedInt(params.b, 5, 0, 20)));
   const [customError, setCustomError] = useState<string | null>(null);
   const [speechStep, setSpeechStep] = useState(0);
+  const [exploreRevealed, setExploreRevealed] = useState(false);
+  const [exploreGraphRevealed, setExploreGraphRevealed] = useState(false);
 
   // Graphs tab state
   const [datasetIdx, setDatasetIdx] = useState(0);
@@ -219,7 +222,12 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
       return sprintFeedback?.text ?? sprintProblem.prompt;
     }
     if (currentTabFromParams === 'graphs') {
-      return activeGraphQuestion.prompt;
+      return exploreGraphRevealed
+        ? `${activeGraphQuestion.prompt} Answer: ${activeGraphQuestion.answer} ${activeDataset.itemWord}.`
+        : activeGraphQuestion.prompt;
+    }
+    if (within20Sol.op === 'missing-addend' && !exploreRevealed) {
+      return `Solve ${within20Sol.questionEquationText}. Start at ${within20Sol.a} and bridge through 10 to reach ${within20Sol.b}. How many more fill the missing part?`;
     }
     return `${within20Sol.equationText}. ${within20Sol.makeTenPlan.summary}`;
   }, [
@@ -232,6 +240,9 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
     guidedFeedback,
     guidedStep,
     activeGraphQuestion,
+    activeDataset.itemWord,
+    exploreGraphRevealed,
+    exploreRevealed,
     sprintFeedback,
     sprintProblem,
   ]);
@@ -295,6 +306,11 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
     keypadHandler,
   });
 
+  useEffect(() => {
+    setExploreRevealed(false);
+    setExploreGraphRevealed(false);
+  }, [mode, tab]);
+
   const resetGuidedState = useCallback(() => {
     setGuidedStep(1);
     setGuidedInput('');
@@ -305,6 +321,8 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
+    setExploreRevealed(false);
+    setExploreGraphRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -318,6 +336,8 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
   const handleTabChange = (nextTab: G2Unit1Tab) => {
     playSound('click');
     setTab(nextTab);
+    setExploreRevealed(false);
+    setExploreGraphRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -334,6 +354,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
       setDraftA(String(nextA));
       setDraftB(String(nextB));
       setCustomError(null);
+      setExploreRevealed(false);
       setDemoStep(0);
       setAutoPlay(false);
       resetGuidedState();
@@ -345,6 +366,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
 
   const handleOpChange = (nextOp: Within20Op) => {
     playSound('click');
+    setExploreRevealed(false);
     if (nextOp === 'add') {
       applyWithin20Values('add', 8, 5);
     } else if (nextOp === 'sub') {
@@ -407,6 +429,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
     setEditableCounts(ds.categories.map((c) => c.count));
     setCatAIdx(0);
     setCatBIdx(1);
+    setExploreGraphRevealed(false);
     setDemoStep(0);
     setAutoPlay(false);
     resetGuidedState();
@@ -568,7 +591,9 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
   const currentWithin20Demo = within20DemoSteps[demoStep] ?? within20DemoSteps[0];
   const currentGraphDemo = graphDemoSteps[demoStep] ?? graphDemoSteps[0];
 
+  const isExploreMissingAddend = mode === 'explore' && op === 'missing-addend';
   const hideWithin20VisualAnswer =
+    (isExploreMissingAddend && !exploreRevealed) ||
     (mode === 'demo' && !currentWithin20Demo.revealAnswer) ||
     (mode === 'guided' && !guidedDone) ||
     (mode === 'sprint' && !sprintSolved);
@@ -600,6 +625,9 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
         : within20Sol.makeTenPlan.guidedHint;
 
   const tenFrameCounts = (() => {
+    if (isExploreMissingAddend && !exploreRevealed) {
+      return { countA: displaySol.a, countB: 0 };
+    }
     if (mode === 'demo') {
       if (!currentWithin20Demo.revealPartA) return { countA: 0, countB: 0 };
       if (displaySol.op === 'sub') {
@@ -622,6 +650,9 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
   })();
 
   const rekenrekDisplayRows: [number, number] = (() => {
+    if (isExploreMissingAddend && !exploreRevealed) {
+      return splitToRekenrekRows(displaySol.a);
+    }
     if (mode === 'demo') {
       if (!currentWithin20Demo.revealPartA) return [0, 0];
       if (displaySol.op === 'sub') {
@@ -804,7 +835,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                     countA={tenFrameCounts.countA}
                     countB={tenFrameCounts.countB}
                     hideCount={hideWithin20VisualAnswer}
-                    interactive={mode === 'explore'}
+                    interactive={mode === 'explore' && (op !== 'missing-addend' || exploreRevealed)}
                     onToggleSlot={handleToggleTenFrameSlot}
                   />
                 ) : (
@@ -812,7 +843,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                     variant="20-bead"
                     rows={rekenrekDisplayRows}
                     hideTotal={hideWithin20VisualAnswer}
-                    interactive={mode === 'explore'}
+                    interactive={mode === 'explore' && (op !== 'missing-addend' || exploreRevealed)}
                     onSlideRow={handleSlideRekenrek}
                   />
                 )}
@@ -842,6 +873,15 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                           : 'partB'
                       : null
                   }
+                  highlightSlot={isExploreMissingAddend && exploreRevealed ? 'partB' : null}
+                  onUnknownClick={
+                    isExploreMissingAddend && !exploreRevealed
+                      ? () => {
+                          playSound('click');
+                          setExploreRevealed(true);
+                        }
+                      : undefined
+                  }
                 />
               </div>
 
@@ -849,15 +889,53 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
               {mode === 'explore' && (
                 <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-base font-black tabular-nums text-emerald-950">
-                      {within20Sol.equationText} ·{' '}
-                      <span className="text-indigo-800">{within20Sol.strategyLabel}</span>
+                    <div className="flex flex-wrap items-center gap-1 text-base font-black tabular-nums text-emerald-950">
+                      {op === 'missing-addend' ? (
+                        <>
+                          <span>{within20Sol.a} +</span>
+                          {exploreRevealed ? (
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {within20Sol.answer}
+                            </span>
+                          ) : (
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?
+                            </span>
+                          )}
+                          <span>= {within20Sol.b}</span>
+                          {exploreRevealed && (
+                            <span className="text-indigo-800">· {within20Sol.strategyLabel}</span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <span>{within20Sol.equationText} ·</span>
+                          <span className="text-indigo-800">{within20Sol.strategyLabel}</span>
+                        </>
+                      )}
                     </div>
-                    <SpeakButton
-                      text={within20Sol.makeTenPlan.summary}
-                      prominent={earlyReaderMode}
-                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {op === 'missing-addend' && (
+                        <ExploreRevealToggle
+                          revealed={exploreRevealed}
+                          onToggle={() => {
+                            playSound('click');
+                            setExploreRevealed((v) => !v);
+                          }}
+                          accent="emerald"
+                          className="min-h-[48px]"
+                        />
+                      )}
+                      <SpeakButton
+                        text={
+                          op === 'missing-addend' && !exploreRevealed
+                            ? `Solve ${within20Sol.questionEquationText}. Start at ${within20Sol.a} and bridge through 10 to reach ${within20Sol.b}. How many more fill the missing part?`
+                            : `${within20Sol.equationText}. ${within20Sol.makeTenPlan.summary}`
+                        }
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
+                    </div>
                   </div>
                   <p
                     className={
@@ -866,7 +944,9 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                         : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
                     }
                   >
-                    {within20Sol.makeTenPlan.summary}
+                    {op === 'missing-addend' && !exploreRevealed
+                      ? `Start at ${within20Sol.a} and bridge through 10 to reach ${within20Sol.b}. How many more fill the missing part?`
+                      : within20Sol.makeTenPlan.summary}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -947,24 +1027,36 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                     Try a Make-a-10 Preset
                   </h2>
                   <div className="grid gap-2">
-                    {WITHIN_20_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          playSound('click');
-                          applyWithin20Values(preset.op, preset.a, preset.b);
-                        }}
-                        className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
-                          op === preset.op && a === preset.a && b === preset.b
-                            ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
-                            : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-emerald-50/40'
-                        }`}
-                      >
-                        <div className="text-xs font-black">{preset.label}</div>
-                        <div className="text-[11px] font-medium text-[var(--ink-muted)]">{preset.note}</div>
-                      </button>
-                    ))}
+                    {WITHIN_20_PRESETS.map((preset) => {
+                      const showPresetNote =
+                        preset.op !== 'missing-addend' ||
+                        (exploreRevealed &&
+                          op === 'missing-addend' &&
+                          a === preset.a &&
+                          b === preset.b);
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            applyWithin20Values(preset.op, preset.a, preset.b);
+                          }}
+                          className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
+                            op === preset.op && a === preset.a && b === preset.b
+                              ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                              : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-emerald-50/40'
+                          }`}
+                        >
+                          <div className="text-xs font-black">{preset.label}</div>
+                          <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                            {showPresetNote
+                              ? preset.note
+                              : 'Bridge through 10 to find the missing part.'}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               )}
@@ -1224,6 +1316,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                       onClick={() => {
                         playSound('click');
                         setGraphType(gt);
+                        setExploreGraphRevealed(false);
                       }}
                       aria-pressed={graphType === gt}
                       className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold capitalize ${
@@ -1251,6 +1344,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                   interactive={mode === 'explore'}
                   onSetCategoryCount={(index, nextCount) => {
                     playSound('click');
+                    setExploreGraphRevealed(false);
                     setEditableCounts((prev) =>
                       prev.map((val, i) => (i === index ? nextCount : val))
                     );
@@ -1262,15 +1356,31 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
             <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-3.5 sm:p-4">
               {mode === 'explore' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-black uppercase tracking-wide text-slate-800">
                       Question Explorer
                     </span>
-                    <SpeakButton
-                      text={`${activeGraphQuestion.prompt} Answer is ${activeGraphQuestion.answer}.`}
-                      prominent={earlyReaderMode}
-                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ExploreRevealToggle
+                        revealed={exploreGraphRevealed}
+                        onToggle={() => {
+                          playSound('click');
+                          setExploreGraphRevealed((v) => !v);
+                        }}
+                        unknownLabel="Answer"
+                        accent="emerald"
+                        className="min-h-[48px]"
+                      />
+                      <SpeakButton
+                        text={
+                          exploreGraphRevealed
+                            ? `${activeGraphQuestion.prompt} Answer: ${activeGraphQuestion.answer} ${activeDataset.itemWord}.`
+                            : activeGraphQuestion.prompt
+                        }
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {GRAPH_QUESTION_KINDS.map((qk) => (
@@ -1280,6 +1390,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                         onClick={() => {
                           playSound('click');
                           setGraphKind(qk.id);
+                          setExploreGraphRevealed(false);
                         }}
                         aria-pressed={graphKind === qk.id}
                         className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 py-1 text-xs font-extrabold ${
@@ -1302,9 +1413,21 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                     >
                       {activeGraphQuestion.prompt}
                     </p>
-                    <p className="mt-1.5 text-sm font-black text-emerald-800">
-                      Answer: {activeGraphQuestion.answer} {activeDataset.itemWord}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-black text-emerald-950">
+                      <span>Answer:</span>
+                      {exploreGraphRevealed ? (
+                        <>
+                          <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black tabular-nums">
+                            {activeGraphQuestion.answer}
+                          </span>
+                          <span>{activeDataset.itemWord}</span>
+                        </>
+                      ) : (
+                        <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                          ?
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

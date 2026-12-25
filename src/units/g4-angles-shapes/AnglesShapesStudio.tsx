@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -127,6 +128,8 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   const [sumContext, setSumContext] = useState<AngleSumContext>(() => parseContext(params.ctx));
   const [partA, setPartA] = useState<number>(() => parseClampedInt(params.partA, 35, 5, 170));
   const [partB, setPartB] = useState<number>(() => parseClampedInt(params.partB, 55, 5, 170));
+  const [exploreHidePartB, setExploreHidePartB] = useState(false);
+  const [exploreRevealPartB, setExploreRevealPartB] = useState(false);
   const [guidedSumIdx, setGuidedSumIdx] = useState(0);
   const [sumInput, setSumInput] = useState('');
   const [sumFeedback, setSumFeedback] = useState<{ ok: boolean; message: string } | null>(null);
@@ -247,6 +250,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       setSumContext(nextCtx);
       setPartA(solved.partA);
       setPartB(solved.partB);
+      setExploreRevealPartB(false);
       resetDemo();
       updateParams({
         ctx: nextCtx,
@@ -573,6 +577,9 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       return `Explore angles on the protractor. Currently ${deg} degrees, a ${currentAngleClass} angle, which is ${currentCircleTurn}.`;
     }
     if (tab === 'angle-sums') {
+      if (exploreHidePartB && !exploreRevealPartB) {
+        return `Part A is ${currentAngleSum.partA} degrees and the total angle is ${currentAngleSum.total} degrees. Find the missing Part B angle.`;
+      }
       return `${currentAngleSum.partA} degrees plus ${currentAngleSum.partB} degrees equals ${currentAngleSum.total} degrees.`;
     }
     return `${currentShape.name}. ${currentShape.summary}`;
@@ -587,6 +594,8 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     activeGuidedProtDeg,
     sumFeedback,
     currentAngleSum,
+    exploreHidePartB,
+    exploreRevealPartB,
     shapeFeedback,
     currentShape,
     deg,
@@ -603,6 +612,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
     resetDemo();
+    setExploreRevealPartB(false);
     setProtFeedback(null);
     setProtMeasureDone(false);
     setProtMeasureInput('');
@@ -625,6 +635,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     prevTabRef.current = nextTab;
     setTab(nextTab);
     resetDemo();
+    setExploreRevealPartB(false);
     setProtFeedback(null);
     setSumFeedback(null);
     setShapeFeedback(null);
@@ -636,9 +647,14 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   };
 
   useEffect(() => {
+    setExploreRevealPartB(false);
+  }, [mode, tab]);
+
+  useEffect(() => {
     if (prevTabRef.current === tab) return;
     prevTabRef.current = tab;
     resetDemo();
+    setExploreRevealPartB(false);
     setProtFeedback(null);
     setSumFeedback(null);
     setShapeFeedback(null);
@@ -694,7 +710,9 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
             ? activeGuidedSum.unknown
             : mode === 'demo' && currentDemoStep.stepNumber < 3
               ? 'partB'
-              : undefined,
+              : mode === 'explore' && exploreHidePartB && !exploreRevealPartB
+                ? 'partB'
+                : undefined,
       };
     }
     return {
@@ -715,6 +733,8 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     currentAngleSum.total,
     sumSolved,
     activeGuidedSum.unknown,
+    exploreHidePartB,
+    exploreRevealPartB,
     currentShape.name,
   ]);
 
@@ -1452,9 +1472,43 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       </button>
                     ))}
                   </div>
-                  <SpeakButton
-                    text={`${currentAngleSum.partA} degrees plus ${currentAngleSum.partB} degrees equals ${currentAngleSum.total} degrees.`}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={exploreHidePartB}
+                      onClick={() => {
+                        playSound('click');
+                        setExploreHidePartB((v) => !v);
+                        setExploreRevealPartB(false);
+                      }}
+                      className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        exploreHidePartB
+                          ? 'border-rose-500 bg-rose-100 text-rose-950'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:border-indigo-400'
+                      }`}
+                    >
+                      {exploreHidePartB ? 'Missing Part B (?): On' : 'Hide Part B (?)'}
+                    </button>
+                    {exploreHidePartB && (
+                      <ExploreRevealToggle
+                        revealed={exploreRevealPartB}
+                        onToggle={() => {
+                          playSound('click');
+                          setExploreRevealPartB((v) => !v);
+                        }}
+                        revealText="Reveal Part B"
+                        hideText="Hide Part B"
+                        accent="indigo"
+                      />
+                    )}
+                    <SpeakButton
+                      text={
+                        exploreHidePartB && !exploreRevealPartB
+                          ? `Part A is ${currentAngleSum.partA} degrees and the total angle is ${currentAngleSum.total} degrees. Find the missing Part B angle.`
+                          : `${currentAngleSum.partA} degrees plus ${currentAngleSum.partB} degrees equals ${currentAngleSum.total} degrees.`
+                      }
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -1463,7 +1517,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       partA={currentAngleSum.partA}
                       partB={currentAngleSum.partB}
                       total={currentAngleSum.total}
-                      unknown="none"
+                      unknown={exploreHidePartB && !exploreRevealPartB ? 'partB' : 'none'}
                     />
                   </div>
 
@@ -1490,9 +1544,29 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                     <div className="rounded-xl border border-indigo-300 bg-indigo-50/70 p-3">
                       <div className="mb-1 flex items-center justify-between text-xs font-black text-indigo-900">
                         <span>Part B (Indigo)</span>
-                        <span className="tabular-nums">{currentAngleSum.partB}°</span>
+                        {exploreHidePartB && !exploreRevealPartB ? (
+                          <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                            ?°
+                          </span>
+                        ) : exploreHidePartB && exploreRevealPartB ? (
+                          <span className="role-indigo tabular-nums inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                            {currentAngleSum.partB}°
+                          </span>
+                        ) : (
+                          <span className="tabular-nums">{currentAngleSum.partB}°</span>
+                        )}
                       </div>
-                      {sumContext === 'custom' ? (
+                      {exploreHidePartB && !exploreRevealPartB ? (
+                        sumContext === 'custom' ? (
+                          <p className="text-xs font-bold text-indigo-900">
+                            Part B is hidden (?°). Click Reveal Part B to show or adjust it.
+                          </p>
+                        ) : (
+                          <p className="tabular-nums text-xs font-bold text-indigo-800">
+                            Locked to {currentAngleSum.total}° − {currentAngleSum.partA}° = ?°
+                          </p>
+                        )
+                      ) : sumContext === 'custom' ? (
                         <input
                           type="range"
                           min={10}
@@ -1519,13 +1593,53 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
 
                     <div className="role-emerald tabular-nums rounded-xl border p-3.5 text-center">
                       <div className="text-xs font-black uppercase tracking-wide">Angle Sum Equation</div>
-                      <div className="mt-1 text-lg font-black">
-                        {currentAngleSum.partA}° + {currentAngleSum.partB}° = {currentAngleSum.total}°
-                      </div>
-                      <div className="mt-0.5 text-xs font-bold">
-                        Missing Part Check: {currentAngleSum.total}° − {currentAngleSum.partA}° ={' '}
-                        {currentAngleSum.partB}°
-                      </div>
+                      {exploreHidePartB && !exploreRevealPartB ? (
+                        <>
+                          <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-lg font-black">
+                            <span>{currentAngleSum.partA}° +</span>
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?°
+                            </span>
+                            <span>= {currentAngleSum.total}°</span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-xs font-bold">
+                            <span>
+                              Missing Part Check: {currentAngleSum.total}° − {currentAngleSum.partA}° =
+                            </span>
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?°
+                            </span>
+                          </div>
+                        </>
+                      ) : exploreHidePartB && exploreRevealPartB ? (
+                        <>
+                          <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-lg font-black">
+                            <span>{currentAngleSum.partA}° +</span>
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {currentAngleSum.partB}°
+                            </span>
+                            <span>= {currentAngleSum.total}°</span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-xs font-bold">
+                            <span>
+                              Missing Part Check: {currentAngleSum.total}° − {currentAngleSum.partA}° =
+                            </span>
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {currentAngleSum.partB}°
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="mt-1 text-lg font-black">
+                            {currentAngleSum.partA}° + {currentAngleSum.partB}° = {currentAngleSum.total}°
+                          </div>
+                          <div className="mt-0.5 text-xs font-bold">
+                            Missing Part Check: {currentAngleSum.total}° − {currentAngleSum.partA}° ={' '}
+                            {currentAngleSum.partB}°
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

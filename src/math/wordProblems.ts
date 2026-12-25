@@ -136,7 +136,7 @@ export type WordProblemSpec =
   | { kind: 'g2-add-sub-data'; sub: 'graph'; title: string; catA: string; countA: number; catB: string; countB: number }
   | { kind: 'g2-add-sub-100'; op: 'add' | 'sub'; a: number; b: number }
   | { kind: 'g2-measuring-length'; sub: 'measure' | 'compare'; unit: 'in' | 'cm'; lenA: number; lenB?: number; itemLabel?: string }
-  | { kind: 'g2-number-line-ops'; op: 'add' | 'sub'; start: number; change: number }
+  | { kind: 'g2-number-line-ops'; op: 'add' | 'sub'; start: number; change: number; missingJump?: boolean }
   | { kind: 'g2-numbers-to-1000'; sub: 'place-value' | 'skip-count' | 'compare'; a: number; b?: number; step?: 5 | 10 | 100 }
   | { kind: 'g2-geometry-time-money'; sub: 'time' | 'money' | 'shares'; label: string; valueA: number; valueB?: number }
   | { kind: 'g2-add-sub-1000-arrays'; sub: 'add-sub-1000' | 'odd-even' | 'arrays'; op?: 'add' | 'sub'; a: number; b?: number }
@@ -145,7 +145,7 @@ export type WordProblemSpec =
   | { kind: 'gk-flat-shapes'; sub: 'identify' | 'position'; shapeName: string; sides: number; positionWord?: string }
   | { kind: 'gk-add-sub-stories'; op: 'add' | 'sub'; a: number; b: number; itemWord?: string }
   | { kind: 'gk-make-10'; sub: 'make-10' | 'decompose'; whole: number; partA: number }
-  | { kind: 'gk-teen-numbers'; sub: 'compose' | 'count-to-20'; ones: number; count?: number }
+  | { kind: 'gk-teen-numbers'; sub: 'compose' | 'missing-ones' | 'count-to-20'; ones: number; count?: number }
   | { kind: 'gk-solid-shapes-measure'; sub: 'solid-shape' | 'compare-measure' | 'sort-count'; labelA: string; countA?: number; attribute?: string };
 
 const SUPERSCRIPTS = ['⁰', '¹', '²', '³', '⁴', '⁵'];
@@ -2083,6 +2083,22 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     case 'g2-number-line-ops': {
       const startStr = fmtInt(spec.start);
       const changeStr = fmtInt(spec.change);
+      if (spec.missingJump) {
+        const targetStr = fmtInt(
+          spec.op === 'add' ? spec.start + spec.change : spec.start - spec.change
+        );
+        const dirWord = spec.op === 'add' ? 'forward' : 'backward';
+        return {
+          category: spec.op === 'add' ? 'Number Line Addition' : 'Number Line Subtraction',
+          grade: 2,
+          standard: '2.MD.B.6 / 2.NBT.B.5',
+          operationSummary: clampSummary(`${startStr} ${spec.op === 'add' ? '+' : '−'} ? = ${targetStr}`),
+          requiredNumbers: uniqueTokens([startStr, targetStr]),
+          scenario: `A frog starts at ${startStr} on an open number line and hops ${dirWord} to land on ${targetStr}. How many spaces did the frog jump?`,
+          cluePhrases: [`starts at ${startStr}`, `hops ${dirWord}`, `land on ${targetStr}`],
+          clueReason: `Bridge by friendly tens and ones from ${startStr} to ${targetStr} to find the missing jump.`,
+        };
+      }
       const stepWord = pluralize(String(spec.change), 'space', 'spaces');
       if (spec.op === 'add') {
         return {
@@ -2449,6 +2465,19 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
     case 'gk-teen-numbers': {
       const onesStr = fmtInt(spec.ones);
       const oneWord = spec.ones === 1 ? 'one' : 'ones';
+      if (spec.sub === 'missing-ones') {
+        const teenStr = fmtInt(10 + spec.ones);
+        return {
+          category: 'Teen Numbers (11–19)',
+          grade: 0,
+          standard: 'K.NBT.A.1',
+          operationSummary: clampSummary(`${teenStr} = 10 + ?`),
+          requiredNumbers: uniqueTokens([teenStr, '10']),
+          scenario: `Owen builds ${teenStr} using 1 full 10-frame (10) and some extra ones. How many extra ones make ${teenStr}?`,
+          cluePhrases: ['1 full 10-frame (10)', 'some extra ones', teenStr],
+          clueReason: `A teen number is 10 and some more ones. Count on from 10 to ${teenStr} or subtract ${teenStr} − 10.`,
+        };
+      }
       if (spec.sub === 'count-to-20') {
         const countStr = fmtInt(spec.count ?? 10 + spec.ones);
         return {

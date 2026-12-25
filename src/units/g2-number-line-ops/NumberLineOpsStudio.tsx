@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -101,6 +102,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
   const [draftChange, setDraftChange] = useState(() => String(change));
   const [customError, setCustomError] = useState<string | null>(null);
   const [speechStep, setSpeechStep] = useState(0);
+  const [exploreRevealed, setExploreRevealed] = useState(false);
 
   // Guided state
   const [guidedInput, setGuidedInput] = useState('');
@@ -156,6 +158,9 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
     if (currentModeFromParams === 'sprint') {
       return sprintFeedback?.text ?? sprintProblem.prompt;
     }
+    if (currentTabFromParams === 'missing-jump' && !exploreRevealed) {
+      return `Start at ${sol.start} and jump ${sol.op === 'add' ? 'forward' : 'backward'} to land on ${sol.target}. How big is the missing jump?`;
+    }
     return sol.narration;
   }, [
     currentModeFromParams,
@@ -165,6 +170,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
     guidedFeedback,
     sprintFeedback,
     sprintProblem,
+    exploreRevealed,
   ]);
 
   const checkGuidedRef = useRef<() => void>(() => {});
@@ -226,6 +232,12 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
     keypadHandler,
   });
 
+  useEffect(() => {
+    setExploreRevealed(false);
+    setUseManualExplore(false);
+    setExploreJumps([]);
+  }, [mode, tab]);
+
   const resetGuidedState = useCallback(() => {
     setGuidedInput('');
     setGuidedFeedback(null);
@@ -244,6 +256,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
       setDraftChange(String(nextChange));
       setUseManualExplore(false);
       setExploreJumps([]);
+      setExploreRevealed(false);
       setCustomError(null);
       setDemoStep(0);
       setSpeechStep(0);
@@ -257,6 +270,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
+    setExploreRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -270,6 +284,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
   const handleTabChange = (nextTab: G2Unit4Tab) => {
     playSound('click');
     setTab(nextTab);
+    setExploreRevealed(false);
     if (nextTab === 'add-jumps') {
       applyProblem('add', 28, 34, strategy);
     } else if (nextTab === 'sub-jumps') {
@@ -277,6 +292,18 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
     } else {
       applyProblem(missingOp, missingOp === 'add' ? 34 : 72, 27, strategy);
     }
+  };
+
+  const handleToggleExploreReveal = () => {
+    playSound('click');
+    setExploreRevealed((prev) => {
+      const next = !prev;
+      if (!next && tab === 'missing-jump') {
+        setUseManualExplore(false);
+        setExploreJumps([]);
+      }
+      return next;
+    });
   };
 
   const handleManualJump = (delta: 10 | 1 | -1 | -10) => {
@@ -372,16 +399,24 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
         op: sol.op,
         start: sol.start,
         change: sol.delta,
+        missingJump:
+          tab === 'missing-jump' &&
+          ((mode === 'explore' && !exploreRevealed) || mode === 'guided' || mode === 'sprint'),
       }),
-    [sol]
+    [sol, tab, mode, exploreRevealed]
   );
 
   const activeDemoStep = sol.steps[demoStep] ?? sol.steps[0];
   const exploreTotalJump = exploreJumps.reduce((acc, j) => acc + j, 0);
   const exploreCurrentEnd = start + exploreTotalJump;
+  const isMissingJumpHidden = mode === 'explore' && tab === 'missing-jump' && !exploreRevealed;
+  const showManualExplore = useManualExplore && !isMissingJumpHidden;
 
   const shownVisualJumps = useMemo<OpenNumberLineJump[]>(() => {
     if (mode === 'explore') {
+      if (tab === 'missing-jump' && !exploreRevealed) {
+        return [{ delta: sol.op === 'add' ? sol.delta : -sol.delta, label: '?', tone: 'indigo' as const }];
+      }
       return useManualExplore ? toVisualJumps(exploreJumps, strategy) : toVisualJumps(sol.jumps, strategy);
     }
     if (mode === 'demo') {
@@ -394,7 +429,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
         : [{ delta: sol.op === 'add' ? sol.delta : -sol.delta, label: '?', tone: 'indigo' as const }];
     }
     return toVisualJumps(sol.jumps, strategy);
-  }, [mode, useManualExplore, exploreJumps, strategy, sol, activeDemoStep, tab, guidedDone]);
+  }, [mode, useManualExplore, exploreJumps, strategy, sol, activeDemoStep, tab, guidedDone, exploreRevealed]);
 
   const hideTarget =
     (mode === 'demo' && !activeDemoStep.revealTarget) ||
@@ -523,6 +558,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                       onClick={() => {
                         playSound('click');
                         setStrategy(st.id);
+                        setExploreRevealed(false);
                         setUseManualExplore(false);
                         setDemoStep(0);
                         setSpeechStep(0);
@@ -548,6 +584,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                         onClick={() => {
                           playSound('click');
                           setMissingOp(opChoice);
+                          setExploreRevealed(false);
                           applyProblem(opChoice, opChoice === 'add' ? 34 : 72, 27, strategy);
                         }}
                         aria-pressed={missingOp === opChoice}
@@ -572,7 +609,7 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                   start={sol.start}
                   jumps={shownVisualJumps}
                   hideTarget={hideTarget}
-                  interactive={mode === 'explore'}
+                  interactive={mode === 'explore' && (tab !== 'missing-jump' || exploreRevealed)}
                   onJump={handleManualJump}
                 />
               </div>
@@ -581,16 +618,37 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                 <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div
-                      className={`tabular-nums text-emerald-950 ${
+                      className={`flex flex-wrap items-center gap-1 tabular-nums text-emerald-950 ${
                         earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-sm font-black'
                       }`}
                     >
-                      {useManualExplore
-                        ? `Custom Hops: ${start} ${exploreTotalJump >= 0 ? `+ ${exploreTotalJump}` : `− ${Math.abs(exploreTotalJump)}`} = ${exploreCurrentEnd} (${formatJumpWord(exploreJumps.length)})`
-                        : `${sol.equationText} (${formatJumpWord(sol.jumps.length)})`}
+                      {showManualExplore ? (
+                        `Custom Hops: ${start} ${exploreTotalJump >= 0 ? `+ ${exploreTotalJump}` : `− ${Math.abs(exploreTotalJump)}`} = ${exploreCurrentEnd} (${formatJumpWord(exploreJumps.length)})`
+                      ) : tab === 'missing-jump' ? (
+                        <>
+                          <span>
+                            {sol.start} {sol.op === 'add' ? '+' : '−'}
+                          </span>
+                          {exploreRevealed ? (
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {sol.delta}
+                            </span>
+                          ) : (
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?
+                            </span>
+                          )}
+                          <span>
+                            = {sol.target}
+                            {exploreRevealed ? ` (${formatJumpWord(sol.jumps.length)})` : ''}
+                          </span>
+                        </>
+                      ) : (
+                        `${sol.equationText} (${formatJumpWord(sol.jumps.length)})`
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      {useManualExplore && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {showManualExplore && (
                         <button
                           type="button"
                           onClick={() => {
@@ -603,8 +661,21 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                           Clear Hops
                         </button>
                       )}
+                      {tab === 'missing-jump' && (
+                        <ExploreRevealToggle
+                          revealed={exploreRevealed}
+                          onToggle={handleToggleExploreReveal}
+                          unknownLabel="Missing Jump (?)"
+                          accent="emerald"
+                          className="min-h-[48px]"
+                        />
+                      )}
                       <SpeakButton
-                        text={sol.narration}
+                        text={
+                          isMissingJumpHidden
+                            ? `Start at ${sol.start} and jump ${sol.op === 'add' ? 'forward' : 'backward'} to land on ${sol.target}. How big is the missing jump?`
+                            : sol.narration
+                        }
                         prominent={earlyReaderMode}
                         label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                       />
@@ -617,7 +688,9 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                         : 'text-xs font-bold text-[var(--ink-muted)]'
                     }
                   >
-                    {sol.narration}
+                    {isMissingJumpHidden
+                      ? `Start at ${sol.start} and jump ${sol.op === 'add' ? 'forward' : 'backward'} to land on ${sol.target}. How big is the missing jump?`
+                      : sol.narration}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-4">
@@ -652,35 +725,72 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-extrabold text-indigo-900">Jump:</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound('click');
-                          applyProblem(activeOp, start, Math.max(1, change - 1));
-                        }}
-                        aria-label="Decrease jump"
-                        className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="min-w-[2.25rem] text-center text-base font-black tabular-nums">
-                        {change}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound('click');
-                          const maxCh = activeOp === 'add' ? 100 - start : start;
-                          applyProblem(activeOp, start, Math.min(maxCh, change + 1));
-                        }}
-                        aria-label="Increase jump"
-                        className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
+                    {tab === 'missing-jump' ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-indigo-900">Target:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            const minTarget = activeOp === 'add' ? start + 1 : 0;
+                            const nextTarget = Math.max(minTarget, sol.target - 1);
+                            const nextChange = Math.abs(nextTarget - start);
+                            applyProblem(activeOp, start, nextChange);
+                          }}
+                          aria-label="Decrease target"
+                          className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="min-w-[2.25rem] text-center text-base font-black tabular-nums">
+                          {sol.target}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            const maxTarget = activeOp === 'add' ? 100 : start - 1;
+                            const nextTarget = Math.min(maxTarget, sol.target + 1);
+                            const nextChange = Math.abs(nextTarget - start);
+                            applyProblem(activeOp, start, nextChange);
+                          }}
+                          aria-label="Increase target"
+                          className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-indigo-900">Jump:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            applyProblem(activeOp, start, Math.max(1, change - 1));
+                          }}
+                          aria-label="Decrease jump"
+                          className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="min-w-[2.25rem] text-center text-base font-black tabular-nums">
+                          {change}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            const maxCh = activeOp === 'add' ? 100 - start : start;
+                            applyProblem(activeOp, start, Math.min(maxCh, change + 1));
+                          }}
+                          aria-label="Increase jump"
+                          className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-white text-indigo-950"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -695,21 +805,43 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                   <div className="grid gap-2">
                     {NUMBER_LINE_PRESETS.filter((p) =>
                       tab === 'add-jumps' ? p.op === 'add' : tab === 'sub-jumps' ? p.op === 'sub' : true
-                    ).map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          playSound('click');
-                          if (tab === 'missing-jump') setMissingOp(preset.op);
-                          applyProblem(preset.op, preset.start, preset.change, preset.strategy);
-                        }}
-                        className="min-h-[44px] cursor-pointer rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-left transition hover:bg-emerald-50/40"
-                      >
-                        <div className="text-xs font-black text-[var(--ink)]">{preset.label}</div>
-                        <div className="text-[11px] font-medium text-[var(--ink-muted)]">{preset.note}</div>
-                      </button>
-                    ))}
+                    ).map((preset) => {
+                      const presetTarget =
+                        preset.op === 'add'
+                          ? preset.start + preset.change
+                          : preset.start - preset.change;
+                      const isMaskedMissingPreset =
+                        tab === 'missing-jump' &&
+                        !(
+                          exploreRevealed &&
+                          activeOp === preset.op &&
+                          start === preset.start &&
+                          change === preset.change
+                        );
+                      const presetLabel = isMaskedMissingPreset
+                        ? `${preset.start} ${preset.op === 'add' ? '+' : '−'} ? = ${presetTarget}`
+                        : preset.label;
+                      const presetNote = isMaskedMissingPreset
+                        ? 'Find the jump from start to target on the number line.'
+                        : preset.note;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            if (tab === 'missing-jump') setMissingOp(preset.op);
+                            applyProblem(preset.op, preset.start, preset.change, preset.strategy);
+                          }}
+                          className="min-h-[44px] cursor-pointer rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-left transition hover:bg-emerald-50/40"
+                        >
+                          <div className="text-xs font-black text-[var(--ink)]">{presetLabel}</div>
+                          <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                            {presetNote}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               )}

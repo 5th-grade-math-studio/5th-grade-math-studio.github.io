@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -13,6 +13,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -88,6 +89,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
   const [draftB, setDraftB] = useState(() => String(b));
   const [customError, setCustomError] = useState<string | null>(null);
   const [speechStep, setSpeechStep] = useState(0);
+  const [exploreRevealed, setExploreRevealed] = useState(false);
 
   // Guided state
   const [guidedStep, setGuidedStep] = useState<1 | 2>(1);
@@ -147,8 +149,11 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
     if (currentModeFromParams === 'sprint') {
       return sprintFeedback?.text ?? sprintProblem.prompt;
     }
+    if (sol.op === 'missing-addend' && !exploreRevealed) {
+      return `Solve ${sol.questionEquationText}. Bridge from ${sol.a} through 10 to reach ${sol.b}. How many more counters are needed?`;
+    }
     return `${sol.equationText}. ${sol.makeTenPlan.summary}`;
-  }, [currentModeFromParams, sol, speechStep, guidedFeedback, guidedStep, sprintFeedback, sprintProblem]);
+  }, [currentModeFromParams, sol, speechStep, guidedFeedback, guidedStep, sprintFeedback, sprintProblem, exploreRevealed]);
 
   const checkGuidedRef = useRef<() => void>(() => {});
   const checkSprintRef = useRef<() => void>(() => {});
@@ -209,6 +214,10 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
     keypadHandler,
   });
 
+  useEffect(() => {
+    setExploreRevealed(false);
+  }, [mode, tab]);
+
   const resetGuidedState = useCallback(() => {
     setGuidedStep(1);
     setGuidedInput('');
@@ -227,6 +236,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
       setDraftA(String(nextA));
       setDraftB(String(nextB));
       setCustomError(null);
+      setExploreRevealed(false);
       setDemoStep(0);
       setSpeechStep(0);
       setAutoPlay(false);
@@ -239,6 +249,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
+    setExploreRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -252,6 +263,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
   const handleTabChange = (nextTab: G1Unit3Tab) => {
     playSound('click');
     setTab(nextTab);
+    setExploreRevealed(false);
     if (nextTab === 'make-ten') {
       applyValues('add', 8, 5);
     } else {
@@ -422,12 +434,17 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
   );
 
   const currentDemoStep = sol.steps[demoStep] ?? sol.steps[0];
+  const isExploreMissingAddend = mode === 'explore' && op === 'missing-addend';
   const hideVisualAnswer =
+    (isExploreMissingAddend && !exploreRevealed) ||
     (mode === 'demo' && !currentDemoStep.revealAnswer) ||
     (mode === 'guided' && !guidedDone) ||
     (mode === 'sprint' && !sprintSolved);
 
   const tenFrameCounts = (() => {
+    if (isExploreMissingAddend && !exploreRevealed) {
+      return { countA: sol.a, countB: 0 };
+    }
     if (mode === 'demo') {
       if (!currentDemoStep.revealPartA) return { countA: 0, countB: 0 };
       if (sol.op === 'sub') {
@@ -453,6 +470,9 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
   })();
 
   const rekenrekDisplayRows: [number, number] = (() => {
+    if (isExploreMissingAddend && !exploreRevealed) {
+      return splitG1RekenrekRows(sol.a);
+    }
     if (mode === 'demo') {
       if (!currentDemoStep.revealPartA) return [0, 0];
       if (sol.op === 'sub') {
@@ -671,7 +691,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
                       countA={tenFrameCounts.countA}
                       countB={tenFrameCounts.countB}
                       hideCount={hideVisualAnswer}
-                      interactive={mode === 'explore'}
+                      interactive={mode === 'explore' && (op !== 'missing-addend' || exploreRevealed)}
                       onToggleSlot={handleToggleTenFrameSlot}
                     />
                   ) : (
@@ -679,7 +699,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
                       variant="20-bead"
                       rows={rekenrekDisplayRows}
                       hideTotal={hideVisualAnswer}
-                      interactive={mode === 'explore'}
+                      interactive={mode === 'explore' && (op !== 'missing-addend' || exploreRevealed)}
                       onSlideRow={handleSlideRekenrek}
                     />
                   )}
@@ -697,6 +717,15 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
                             : 'partB'
                         : null
                     }
+                    highlightSlot={isExploreMissingAddend && exploreRevealed ? 'partB' : null}
+                    onUnknownClick={
+                      isExploreMissingAddend && !exploreRevealed
+                        ? () => {
+                            playSound('click');
+                            setExploreRevealed(true);
+                          }
+                        : undefined
+                    }
                   />
                 </div>
               </div>
@@ -704,15 +733,53 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
               {mode === 'explore' && (
                 <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-base font-black tabular-nums text-sky-950">
-                      {sol.equationText} ·{' '}
-                      <span className="text-indigo-800">{sol.strategyLabel}</span>
+                    <div className="flex flex-wrap items-center gap-1 text-base font-black tabular-nums text-sky-950">
+                      {op === 'missing-addend' ? (
+                        <>
+                          <span>{sol.a} +</span>
+                          {exploreRevealed ? (
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {sol.answer}
+                            </span>
+                          ) : (
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?
+                            </span>
+                          )}
+                          <span>= {sol.b}</span>
+                          {exploreRevealed && (
+                            <span className="text-indigo-800">· {sol.strategyLabel}</span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <span>{sol.equationText} ·</span>
+                          <span className="text-indigo-800">{sol.strategyLabel}</span>
+                        </>
+                      )}
                     </div>
-                    <SpeakButton
-                      text={sol.makeTenPlan.summary}
-                      prominent={earlyReaderMode}
-                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {op === 'missing-addend' && (
+                        <ExploreRevealToggle
+                          revealed={exploreRevealed}
+                          onToggle={() => {
+                            playSound('click');
+                            setExploreRevealed((v) => !v);
+                          }}
+                          accent="sky"
+                          className="min-h-[48px]"
+                        />
+                      )}
+                      <SpeakButton
+                        text={
+                          op === 'missing-addend' && !exploreRevealed
+                            ? `Solve ${sol.questionEquationText}. Bridge from ${sol.a} through 10 to reach ${sol.b}. How many more counters are needed?`
+                            : `${sol.equationText}. ${sol.makeTenPlan.summary}`
+                        }
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
+                    </div>
                   </div>
                   <p
                     className={
@@ -721,9 +788,13 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
                         : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
                     }
                   >
-                    {sol.makeTenPlan.summary}
+                    {op === 'missing-addend' && !exploreRevealed
+                      ? `Bridge from ${sol.a} through 10 to reach ${sol.b}. How many more counters are needed?`
+                      : sol.makeTenPlan.summary}
                   </p>
-                  <p className="text-[11px] font-bold text-indigo-900">{sol.commutativePairNote}</p>
+                  {(op !== 'missing-addend' || exploreRevealed) && (
+                    <p className="text-[11px] font-bold text-indigo-900">{sol.commutativePairNote}</p>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <div className="flex items-center gap-1.5">
@@ -802,24 +873,36 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
                     Within 20 Presets
                   </h2>
                   <div className="grid gap-2">
-                    {visiblePresets.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          playSound('click');
-                          applyValues(preset.op, preset.a, preset.b);
-                        }}
-                        className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
-                          op === preset.op && a === preset.a && b === preset.b
-                            ? 'border-sky-600 bg-sky-50 text-sky-950'
-                            : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-sky-50/40'
-                        }`}
-                      >
-                        <div className="text-xs font-black">{preset.label}</div>
-                        <div className="text-[11px] font-medium text-[var(--ink-muted)]">{preset.note}</div>
-                      </button>
-                    ))}
+                    {visiblePresets.map((preset) => {
+                      const showPresetNote =
+                        preset.op !== 'missing-addend' ||
+                        (exploreRevealed &&
+                          op === 'missing-addend' &&
+                          a === preset.a &&
+                          b === preset.b);
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            applyValues(preset.op, preset.a, preset.b);
+                          }}
+                          className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
+                            op === preset.op && a === preset.a && b === preset.b
+                              ? 'border-sky-600 bg-sky-50 text-sky-950'
+                              : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-sky-50/40'
+                          }`}
+                        >
+                          <div className="text-xs font-black">{preset.label}</div>
+                          <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                            {showPresetNote
+                              ? preset.note
+                              : 'Bridge through 10 to find the missing part.'}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               )}

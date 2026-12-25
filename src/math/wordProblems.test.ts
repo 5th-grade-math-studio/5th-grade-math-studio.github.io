@@ -168,7 +168,10 @@ describe('wordProblems generator', () => {
     { kind: 'gk-make-10', sub: 'make-10', whole: 10, partA: 6 },
     { kind: 'gk-make-10', sub: 'decompose', whole: 8, partA: 5 },
     { kind: 'gk-teen-numbers', sub: 'compose', ones: 4 },
+    { kind: 'gk-teen-numbers', sub: 'missing-ones', ones: 4 },
     { kind: 'gk-teen-numbers', sub: 'count-to-20', ones: 7, count: 17 },
+    { kind: 'g2-number-line-ops', op: 'add', start: 34, change: 27, missingJump: true },
+    { kind: 'g2-number-line-ops', op: 'sub', start: 72, change: 25, missingJump: true },
     { kind: 'gk-solid-shapes-measure', sub: 'solid-shape', labelA: 'Cube' },
     { kind: 'gk-solid-shapes-measure', sub: 'compare-measure', labelA: 'pencil', attribute: 'longer' },
     { kind: 'gk-solid-shapes-measure', sub: 'compare-measure', labelA: 'pencil', countA: 6, attribute: 'longer' },
@@ -506,6 +509,50 @@ describe('wordProblems generator', () => {
     expect(gkTeen.standard).toBe('K.NBT.A.1');
     expect(gkTeen.scenario).not.toMatch(/\b14\b/);
     expect(gkTeen.requiredNumbers).toEqual(['10', '4']);
+
+    const gkTeenMissingOnes = buildWordProblem({ kind: 'gk-teen-numbers', sub: 'missing-ones', ones: 4 });
+    expect(gkTeenMissingOnes.grade).toBe(0);
+    expect(gkTeenMissingOnes.standard).toBe('K.NBT.A.1');
+    expect(gkTeenMissingOnes.operationSummary).toContain('?');
+    expect(gkTeenMissingOnes.operationSummary).toBe('14 = 10 + ?');
+    expect(gkTeenMissingOnes.scenario).not.toMatch(/\b4\b/);
+    expect(gkTeenMissingOnes.requiredNumbers).toEqual(['14', '10']);
+    for (const phrase of gkTeenMissingOnes.cluePhrases) {
+      expect(gkTeenMissingOnes.scenario).toContain(phrase);
+    }
+
+    const g2MissingJumpAdd = buildWordProblem({
+      kind: 'g2-number-line-ops',
+      op: 'add',
+      start: 34,
+      change: 27,
+      missingJump: true,
+    });
+    expect(g2MissingJumpAdd.grade).toBe(2);
+    expect(g2MissingJumpAdd.standard).toBe('2.MD.B.6 / 2.NBT.B.5');
+    expect(g2MissingJumpAdd.operationSummary).toContain('?');
+    expect(g2MissingJumpAdd.operationSummary).toBe('34 + ? = 61');
+    expect(g2MissingJumpAdd.scenario).not.toMatch(/\b27\b/);
+    expect(g2MissingJumpAdd.requiredNumbers).toEqual(['34', '61']);
+    for (const phrase of g2MissingJumpAdd.cluePhrases) {
+      expect(g2MissingJumpAdd.scenario).toContain(phrase);
+    }
+
+    const g2MissingJumpSub = buildWordProblem({
+      kind: 'g2-number-line-ops',
+      op: 'sub',
+      start: 72,
+      change: 25,
+      missingJump: true,
+    });
+    expect(g2MissingJumpSub.grade).toBe(2);
+    expect(g2MissingJumpSub.operationSummary).toContain('?');
+    expect(g2MissingJumpSub.operationSummary).toBe('72 − ? = 47');
+    expect(g2MissingJumpSub.scenario).not.toMatch(/\b25\b/);
+    expect(g2MissingJumpSub.requiredNumbers).toEqual(['72', '47']);
+    for (const phrase of g2MissingJumpSub.cluePhrases) {
+      expect(g2MissingJumpSub.scenario).toContain(phrase);
+    }
 
     const gkSingularSpecs: WordProblemSpec[] = [
       { kind: 'gk-counting-10', sub: 'count', count: 1, itemWord: 'apples' },

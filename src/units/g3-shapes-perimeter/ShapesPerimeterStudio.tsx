@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Shapes,
 } from 'lucide-react';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -158,6 +159,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     parseSidesParam(params.sides, POLYGON_TEMPLATES[initialPoly].defaultSides)
   );
   const [exploreHideMissing, setExploreHideMissing] = useState(false);
+  const [exploreRevealMissing, setExploreRevealMissing] = useState(false);
   const [demoUseMissing, setDemoUseMissing] = useState(false);
   const [customSidesText, setCustomSidesText] = useState(() =>
     parseSidesParam(params.sides, POLYGON_TEMPLATES[initialPoly].defaultSides).join(', ')
@@ -316,6 +318,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       setSides(targetSides);
       setCustomSidesText(targetSides.join(', '));
       setCustomSidesError(null);
+      setExploreRevealMissing(false);
       resetDemo();
       updateParams({ poly: nextKind, sides: targetSides.join(',') });
     },
@@ -335,6 +338,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     }
     playSound('click');
     setCustomSidesError(null);
+    setExploreRevealMissing(false);
     setSides(next);
     setCustomSidesText(next.join(', '));
     updateParams({ sides: next.join(',') });
@@ -735,11 +739,14 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       return `${currentQuad.name}. ${currentQuad.summary}`;
     }
     if (tab === 'perimeter') {
-      return missingSolution && missingSolution.valid
-        ? `Missing side equation: ${missingSolution.equation}.`
-        : perimSolution.valid
-          ? `Perimeter equation: ${perimSolution.additionEquation} units.`
-          : 'Adjust polygon side lengths.';
+      if (exploreHideMissing && missingSolution && missingSolution.valid) {
+        return exploreRevealMissing
+          ? `Missing side equation: ${missingSolution.equation}.`
+          : `Total perimeter is ${missingSolution.perimeter} units, and the known sides are ${missingSolution.knownSides.join(', ')}. Find the missing side length.`;
+      }
+      return perimSolution.valid
+        ? `Perimeter equation: ${perimSolution.additionEquation} units.`
+        : 'Adjust polygon side lengths.';
     }
     return `Rect A is ${rowsA} by ${colsA}, area ${rectComparison.rectA.area}, perimeter ${rectComparison.rectA.perimeter}. Rect B is ${rowsB} by ${colsB}, area ${rectComparison.rectB.area}, perimeter ${rectComparison.rectB.perimeter}.`;
   }, [
@@ -755,6 +762,8 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     perimSolution,
     guidedCmpFeedback,
     activeGuidedCmp,
+    exploreHideMissing,
+    exploreRevealMissing,
     missingSolution,
     rowsA,
     colsA,
@@ -767,8 +776,13 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
+  useEffect(() => {
+    setExploreRevealMissing(false);
+  }, [mode, tab]);
+
   const handleModeChange = (nextMode: typeof mode) => {
     resetDemo();
+    setExploreRevealMissing(false);
     setGuidedQuadFeedback(null);
     setGuidedQuadSolved(false);
     setGuidedQuadOverlayHint(false);
@@ -790,6 +804,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   const handleTabChange = (nextTab: G3Unit7Tab) => {
     playSound('click');
     resetDemo();
+    setExploreRevealMissing(false);
     setCustomSidesError(null);
     setRectDimError(null);
     if (mode === 'sprint') {
@@ -1801,7 +1816,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     kind={polyKind}
                     sides={sides}
                     missingIndex={exploreHideMissing ? sides.length - 1 : undefined}
-                    revealMissing={false}
+                    revealMissing={exploreHideMissing && exploreRevealMissing}
                   />
                 </div>
 
@@ -1811,21 +1826,35 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       <span className="text-xs font-extrabold uppercase tracking-wide text-amber-900">
                         Polygon Shape
                       </span>
-                      <button
-                        type="button"
-                        aria-pressed={exploreHideMissing}
-                        onClick={() => {
-                          playSound('click');
-                          setExploreHideMissing((v) => !v);
-                        }}
-                        className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
-                          exploreHideMissing
-                            ? 'border-rose-500 bg-rose-100 text-rose-950'
-                            : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
-                        }`}
-                      >
-                        {exploreHideMissing ? 'Missing Side (?): On' : 'Hide Last Side (?)'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={exploreHideMissing}
+                          onClick={() => {
+                            playSound('click');
+                            setExploreHideMissing((v) => !v);
+                            setExploreRevealMissing(false);
+                          }}
+                          className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                            exploreHideMissing
+                              ? 'border-rose-500 bg-rose-100 text-rose-950'
+                              : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50'
+                          }`}
+                        >
+                          {exploreHideMissing ? 'Missing Side (?): On' : 'Hide Last Side (?)'}
+                        </button>
+                        {exploreHideMissing && (
+                          <ExploreRevealToggle
+                            revealed={exploreRevealMissing}
+                            onToggle={() => {
+                              playSound('click');
+                              setExploreRevealMissing((v) => !v);
+                            }}
+                            unknownLabel="Missing Side (?)"
+                            accent="amber"
+                          />
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {(Object.keys(POLYGON_TEMPLATES) as PolygonKind[]).map((k) => (
@@ -1850,37 +1879,57 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       Adjust Side Lengths
                     </div>
                     <div className="grid grid-cols-2 gap-2 @min-[640px]:grid-cols-3">
-                      {sides.map((val, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 px-2 py-1.5"
-                        >
-                          <span className="text-[11px] font-bold text-[var(--ink-muted)]">
-                            S{idx + 1}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label={`Decrease side ${idx + 1}`}
-                              onClick={() => handleAdjustExploreSide(idx, -1)}
-                              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50"
-                            >
-                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <span className="tabular-nums w-6 text-center text-sm font-black text-[var(--ink)]">
-                              {val}
+                      {sides.map((val, idx) => {
+                        const isLastSide = idx === sides.length - 1;
+                        const isMaskedLastSide = isLastSide && exploreHideMissing && !exploreRevealMissing;
+                        const isRevealedLastSide = isLastSide && exploreHideMissing && exploreRevealMissing;
+                        return (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 px-2 py-1.5"
+                          >
+                            <span className="text-[11px] font-bold text-[var(--ink-muted)]">
+                              S{idx + 1}
                             </span>
-                            <button
-                              type="button"
-                              aria-label={`Increase side ${idx + 1}`}
-                              onClick={() => handleAdjustExploreSide(idx, 1)}
-                              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50"
-                            >
-                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isMaskedLastSide}
+                                aria-label={`Decrease side ${idx + 1}`}
+                                onClick={() => handleAdjustExploreSide(idx, -1)}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              {isMaskedLastSide ? (
+                                <span
+                                  aria-label={`Side ${idx + 1} hidden`}
+                                  className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 text-sm font-black text-indigo-950"
+                                >
+                                  ?
+                                </span>
+                              ) : isRevealedLastSide ? (
+                                <span className="role-indigo tabular-nums inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 text-sm font-black">
+                                  {val}
+                                </span>
+                              ) : (
+                                <span className="tabular-nums w-6 text-center text-sm font-black text-[var(--ink)]">
+                                  {val}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isMaskedLastSide}
+                                aria-label={`Increase side ${idx + 1}`}
+                                onClick={() => handleAdjustExploreSide(idx, 1)}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-warm)] bg-white text-[var(--ink)] hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                     {customSidesError && (
                       <p role="alert" className="mt-2 text-xs font-bold text-rose-700">
@@ -1896,17 +1945,42 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                       </span>
                       <SpeakButton
                         text={
-                          missingSolution && missingSolution.valid
-                            ? missingSolution.equation
+                          exploreHideMissing && missingSolution && missingSolution.valid
+                            ? exploreRevealMissing
+                              ? `Missing side equation: ${missingSolution.equation}.`
+                              : `Total perimeter is ${missingSolution.perimeter} units, and the known sides are ${missingSolution.knownSides.join(', ')}. Find the missing side length.`
                             : perimSolution.additionEquation
                         }
                       />
                     </div>
-                    <p className="tabular-nums text-sm font-black text-emerald-950">
-                      {exploreHideMissing && missingSolution && missingSolution.valid
-                        ? missingSolution.equation
-                        : `${perimSolution.additionEquation} units`}
-                    </p>
+                    {exploreHideMissing && missingSolution && missingSolution.valid ? (
+                      <p className="tabular-nums flex flex-wrap items-center gap-1.5 text-sm font-black text-emerald-950">
+                        {exploreRevealMissing ? (
+                          <>
+                            <span>
+                              {missingSolution.perimeter} − ({missingSolution.knownSides.join(' + ')}) ={' '}
+                              {missingSolution.perimeter} − {missingSolution.knownSum} =
+                            </span>
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {missingSolution.missingSide}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span>
+                              {missingSolution.perimeter} − ({missingSolution.knownSides.join(' + ')}) =
+                            </span>
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    ) : (
+                      <p className="tabular-nums text-sm font-black text-emerald-950">
+                        {`${perimSolution.additionEquation} units`}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

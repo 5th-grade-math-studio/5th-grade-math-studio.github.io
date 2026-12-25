@@ -5,9 +5,11 @@ export interface NumberBondSvgProps {
   partA: number | null;
   partB: number | null;
   unknownSlot?: NumberBondSlot | null;
+  highlightSlot?: NumberBondSlot | null;
   orientation?: 'top-down' | 'left-right';
   interactive?: boolean;
   onSelectSlot?: (slot: NumberBondSlot) => void;
+  onUnknownClick?: (slot: NumberBondSlot) => void;
   ariaLabel?: string;
   className?: string;
 }
@@ -53,9 +55,11 @@ export function NumberBondSvg({
   partA,
   partB,
   unknownSlot = null,
+  highlightSlot = null,
   orientation = 'top-down',
   interactive = false,
   onSelectSlot,
+  onUnknownClick,
   ariaLabel,
   className = '',
 }: NumberBondSvgProps) {
@@ -92,10 +96,14 @@ export function NumberBondSvg({
     ariaLabel ??
     `Number bond: whole ${displayVal('whole', whole)}, part 1 ${displayVal('partA', partA)}, part 2 ${displayVal('partB', partB)}`;
 
+  const hasClickableUnknown =
+    Boolean(onUnknownClick) &&
+    (unknownSlot !== null || whole === null || partA === null || partB === null);
+
   return (
     <div
       className={`inline-flex w-full max-w-[340px] flex-col items-center gap-2 rounded-2xl border border-[var(--border-warm)] bg-white p-3 ${className}`}
-      role={interactive ? 'group' : 'img'}
+      role={interactive || hasClickableUnknown ? 'group' : 'img'}
       aria-label={computedAria}
     >
       <svg
@@ -125,15 +133,49 @@ export function NumberBondSvg({
         {slots.map(({ slot, val, cx, cy, r }) => {
           const st = SLOT_STYLES[slot];
           const unknown = isUnknown(slot, val);
+          const isClickable = unknown && Boolean(onUnknownClick);
+          const isHighlighted = highlightSlot === slot && !unknown;
           return (
-            <g key={slot}>
+            <g
+              key={slot}
+              role={isClickable ? 'button' : undefined}
+              tabIndex={isClickable ? 0 : undefined}
+              className={
+                isClickable
+                  ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-600'
+                  : undefined
+              }
+              aria-label={isClickable ? `Reveal ${st.roleLabel} unknown` : undefined}
+              onClick={isClickable ? () => onUnknownClick?.(slot) : undefined}
+              onKeyDown={
+                isClickable
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onUnknownClick?.(slot);
+                      }
+                    }
+                  : undefined
+              }
+            >
+              {isHighlighted && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={r + 5}
+                  fill="none"
+                  stroke={st.stroke}
+                  strokeWidth="2.5"
+                  strokeDasharray="4 2"
+                />
+              )}
               <circle
                 cx={cx}
                 cy={cy}
                 r={r}
                 fill={st.fill}
                 stroke={st.stroke}
-                strokeWidth="3"
+                strokeWidth={isHighlighted ? '4' : '3'}
                 strokeDasharray={unknown ? '6 4' : undefined}
               />
               <text
@@ -156,15 +198,22 @@ export function NumberBondSvg({
           {slots.map(({ slot, val }) => {
             const st = SLOT_STYLES[slot];
             const unknown = isUnknown(slot, val);
+            const isHighlighted = highlightSlot === slot && !unknown;
             return (
               <button
                 key={slot}
                 type="button"
-                onClick={() => onSelectSlot?.(slot)}
+                onClick={() =>
+                  onSelectSlot
+                    ? onSelectSlot(slot)
+                    : unknown
+                      ? onUnknownClick?.(slot)
+                      : undefined
+                }
                 aria-label={`${st.roleLabel}: ${unknown ? 'unknown' : val}`}
                 className={`inline-flex min-h-[48px] min-w-[78px] cursor-pointer items-center justify-center gap-1 rounded-xl border-2 px-3 py-1.5 text-sm font-extrabold tabular-nums transition ${
                   unknown ? st.dashedBtnCls : st.btnCls
-                }`}
+                } ${isHighlighted ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`}
               >
                 <span>{st.roleLabel}:</span>
                 <span>{displayVal(slot, val)}</span>

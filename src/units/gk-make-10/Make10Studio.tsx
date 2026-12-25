@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   Shuffle,
 } from 'lucide-react';
 import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
+import { ExploreRevealToggle } from '../../components/ExploreRevealToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -73,6 +74,7 @@ function parseBoundedInt(raw: string | undefined, fallback: number, min: number,
 export function Make10Studio({ params, updateParams }: Make10StudioProps) {
   const initialTab = parseTab(params.tab);
   const [op, setOp] = useState<GkMake10Op>(() => parseOp(params.op, initialTab));
+  const [exploreRevealed, setExploreRevealed] = useState(false);
   const [whole, setWhole] = useState<number>(() =>
     parseBoundedInt(params.whole, initialTab === 'fluency-5' ? 5 : 10, 1, 10)
   );
@@ -135,8 +137,11 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
     if (currentModeFromParams === 'sprint') {
       return sprintFeedback?.text ?? sprintProblem.prompt;
     }
+    if (op === 'make-10' && !exploreRevealed) {
+      return `Solve ${sol.questionEquationText}. ${sol.guidedHint}`;
+    }
     return `${sol.equationText}. ${sol.pairSummary}`;
-  }, [currentModeFromParams, sol, speechStep, guidedFeedback, sprintFeedback, sprintProblem]);
+  }, [currentModeFromParams, op, exploreRevealed, sol, speechStep, guidedFeedback, sprintFeedback, sprintProblem]);
 
   const checkGuidedRef = useRef<() => void>(() => {});
   const checkSprintRef = useRef<() => void>(() => {});
@@ -197,6 +202,10 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
     keypadHandler,
   });
 
+  useEffect(() => {
+    setExploreRevealed(false);
+  }, [mode, tab]);
+
   const resetGuidedState = useCallback(() => {
     setGuidedInput('');
     setGuidedFeedback(null);
@@ -209,6 +218,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
       const check = validateGkMake10(nextOp, nextWhole, nextPartA);
       if (!check.valid) return false;
       setOp(nextOp);
+      setExploreRevealed(false);
       setWhole(nextWhole);
       setPartA(nextPartA);
       setDraftWhole(String(nextWhole));
@@ -230,6 +240,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
+    setExploreRevealed(false);
     setDemoStep(0);
     setSpeechStep(0);
     setAutoPlay(false);
@@ -242,6 +253,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
 
   const handleTabChange = (nextTab: GkUnit5Tab) => {
     playSound('click');
+    setExploreRevealed(false);
     setTab(nextTab);
     if (nextTab === 'make-10') {
       applyValues('make-10', 10, 6);
@@ -367,6 +379,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
 
   const currentDemoStep = sol.steps[demoStep] ?? sol.steps[0];
   const hideVisualAnswer =
+    (mode === 'explore' && op === 'make-10' && !exploreRevealed) ||
     (mode === 'demo' && !currentDemoStep.revealAnswer) ||
     (mode === 'guided' && !guidedDone) ||
     (mode === 'sprint' && !sprintSolved);
@@ -408,6 +421,10 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
       if (sol.op === 'fluency-sub') {
         return { countA: sol.whole, countB: 0, hideCount: true };
       }
+      return { countA: sol.partA, countB: 0, hideCount: true };
+    }
+
+    if (mode === 'explore' && op === 'make-10' && !exploreRevealed) {
       return { countA: sol.partA, countB: 0, hideCount: true };
     }
 
@@ -621,7 +638,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                     mode === 'demo'
                       ? `${currentDemoStep.title}. ${currentDemoStep.narration}`
                       : hideVisualAnswer
-                        ? `Solve ${sol.questionEquationText}`
+                        ? `Solve ${sol.questionEquationText}. ${sol.guidedHint}`
                         : `${sol.equationText}. ${sol.pairSummary}`
                   }
                   prominent={earlyReaderMode}
@@ -645,31 +662,93 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                     partA={bondSlots.partA}
                     partB={bondSlots.partB}
                     unknownSlot={bondSlots.unknownSlot}
+                    highlightSlot={
+                      mode === 'explore' && op === 'make-10' && exploreRevealed ? 'partB' : null
+                    }
+                    onUnknownClick={
+                      mode === 'explore' && op === 'make-10' && !exploreRevealed
+                        ? () => {
+                            playSound('click');
+                            setExploreRevealed(true);
+                          }
+                        : undefined
+                    }
                   />
                 </div>
               </div>
 
               {mode === 'explore' && (
                 <div className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-lg font-black tabular-nums text-rose-950">
-                      {sol.equationText}
-                    </div>
-                    <SpeakButton
-                      text={`${sol.equationText}. ${sol.pairSummary}`}
-                      prominent={earlyReaderMode}
-                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
-                    />
-                  </div>
-                  <p
-                    className={
-                      earlyReaderMode
-                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
-                        : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
-                    }
-                  >
-                    {sol.pairSummary} Tap any box in the frame or use the + / − buttons below.
-                  </p>
+                  {op === 'make-10' ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 text-lg font-black tabular-nums text-rose-950">
+                          <span>{sol.partA} +</span>
+                          {exploreRevealed ? (
+                            <span className="role-indigo inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 px-1.5 py-0.5 font-black">
+                              {sol.partB}
+                            </span>
+                          ) : (
+                            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50 px-1.5 py-0.5 font-black text-indigo-950">
+                              ?
+                            </span>
+                          )}
+                          <span>= 10</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ExploreRevealToggle
+                            revealed={exploreRevealed}
+                            onToggle={() => {
+                              playSound('click');
+                              setExploreRevealed((v) => !v);
+                            }}
+                            accent="rose"
+                            className="min-h-[48px]"
+                          />
+                          <SpeakButton
+                            text={
+                              exploreRevealed
+                                ? `${sol.equationText}. ${sol.pairSummary}`
+                                : `Solve ${sol.questionEquationText}. ${sol.guidedHint}`
+                            }
+                            prominent={earlyReaderMode}
+                            label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                          />
+                        </div>
+                      </div>
+                      <p
+                        className={
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                            : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                        }
+                      >
+                        {exploreRevealed ? sol.pairSummary : sol.guidedHint} Tap a box in the frame or use the + / − buttons below.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-lg font-black tabular-nums text-rose-950">
+                          {sol.equationText}
+                        </div>
+                        <SpeakButton
+                          text={`${sol.equationText}. ${sol.pairSummary}`}
+                          prominent={earlyReaderMode}
+                          label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                        />
+                      </div>
+                      <p
+                        className={
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                            : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                        }
+                      >
+                        {sol.pairSummary} Tap any box in the frame or use the + / − buttons below.
+                      </p>
+                    </>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-4 pt-1">
                     {op !== 'make-10' && (
@@ -765,7 +844,13 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                       >
                         <div className="text-sm font-black">{preset.label}</div>
                         <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                          {preset.note}
+                          {preset.op !== 'make-10' ||
+                          (exploreRevealed &&
+                            op === preset.op &&
+                            whole === preset.whole &&
+                            partA === preset.partA)
+                            ? preset.note
+                            : 'Count the empty spots left in the 10-frame to make 10.'}
                         </div>
                       </button>
                     ))}
