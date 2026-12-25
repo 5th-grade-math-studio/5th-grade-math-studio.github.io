@@ -53,6 +53,15 @@ For unit-specific components, create components under `src/units/<slug>/componen
   `overflow-x-auto` board MUST use `minmax(0, 1fr)` on the grid track and
   `min-w-0` on the board wrapper so wide boards scroll inside their rounded card
   instead of overflowing the `390px` viewport (`justify-start sm:justify-center` + `px-1`).
+- **Container-query layouts (`@container` / `@min-[...]`):** Set `@container` on
+  the studio root `<main>` and use `@min-[...]` container queries on inner
+  workspace grids (never viewport `md:`/`lg:`) so side-docking the Scratch Pad
+  never clips boards.
+- **Falsy-zero Kindergarten (`grade === 0`) safety:** Always check
+  `grade !== undefined` / `grade === undefined` (never `if (grade)`, `!grade`,
+  or `grade ? ...`). Use `getGradeRoutePrefix(grade)`, `formatGradeLabel(grade)`,
+  and `formatGradeParam(grade)` instead of `` `g${grade}-` `` so Kindergarten
+  emits `gk-` / `/gk/` / `grade=k` / `"Kindergarten"`.
 - **Dashed role-tinted unrevealed cells & SVG clearance:** Keep unrevealed `?`
   cells visible with dashed role borders (never invisible `border-transparent`),
   keep labels clear of marker stems/arcs, and separate headers with flex gaps.
@@ -61,19 +70,20 @@ For unit-specific components, create components under `src/units/<slug>/componen
 
 ## Step 3: Standardized 4-Mode Studio (`useStudioShell`)
 Create `src/units/<slug>/<Unit>Studio.tsx` using the shared `useStudioShell` hook
-(`src/hooks/useStudioShell.ts`) for new studios:
+(`src/hooks/useStudioShell.ts`), standardized across all 48 studios:
 - Call `useStudioShell({ grade, params, updateParams, buildWorksheet, defaultMode: 'explore', defaultTab, parseTab, demoStepCount, onDemoStepChange, speechText, speechLang, keypadHandler })`:
-  - Syncs `mode` and `tab` with hash route `params` without feedback loops.
+  - Syncs `mode` and `tab` with hash route `params` without feedback loops (supports optional `extraParams` on `setMode` / `setTab`).
   - Manages `demoStep`, `autoPlay` (`Slow` / `Normal` / `Fast`), `←`/`→` Demo keyboard shortcuts, `stepDemoPrev`, `stepDemoNext`, and `resetDemo`.
-  - Defaults `earlyReaderMode` to `true` for K–2 (`grade <= 2`, overridable via `earlyReaderOverride`).
+  - Defaults `earlyReaderMode` to `true` for K–2 (`grade <= 2`, overridable via `earlyReaderOverride`). On all K–2 studios, wire `<EarlyReaderToggle />` + `<SpeakButton prominent={earlyReaderMode} />` (manual tap-to-read only, autoplay OFF by default) with `min-h-[48px]` touch targets (`56px` for Kindergarten).
   - Wires `triggerPrint`, `triggerDownloadPdf`, `pdfLoading`, `pdfNotice`, `printOverlay`, `playSound`, `setActiveSpeechText` + `stopSpeaking()` unmount cleanup, and `registerKeypadHandler` cleanup.
 - Render `<ModeSwitcher mode={mode} onChange={setMode} colorKey={...} onPrintWorksheet={triggerPrint} />`
   with concise Color Key labels so all 4 tabs stay on one row at `1280px`.
 - Include `QuickTipCard` (3 concise steps + `Watch Out:` misconception tip) and render `{printOverlay}`.
 - Implement all 4 modes:
   1. **Sandbox / Explore (`explore`)** — open-ended teacher modeling.
-  2. **Step-Through Demo (`demo`)** — presets, custom loader, `←`/`→` keyboard
-     shortcuts, `Auto-Play` (Slow/Normal/Fast), `Reset`, narration banner.
+  2. **Step-Through Demo (`demo`)** — curated presets plus a validated freeform
+     custom problem loader, `←`/`→` keyboard shortcuts, `Auto-Play`
+     (Slow/Normal/Fast), `Reset`, and narration banner.
   3. **Guided Builder (`guided`)** — step-by-step inputs, `Show Step`,
      non-spoiling hints (never leak the exact answer before submit), diagnostic
      feedback, clickable helper rows filling the active input, and button labels
@@ -101,17 +111,16 @@ Create `src/units/<slug>/<Unit>Studio.tsx` using the shared `useStudioShell` hoo
    - Register the builder in `src/units/worksheetAcceptance.test.ts` (which validates every live `GRADE_LIST` studio against `STUDIO_ROUTES` and `WORKSHEET_BUILDERS`).
 4. Update expected studio/unit counts or parity assertions in `src/visualParity.test.ts` and `src/data/curriculum.test.ts` (baseline: `42` Units / `48` Studios across Grades K–5).
 5. Update Exit Ticket coverage in the decomposed `src/math/exitTicket/` modules (`types.ts`, `helpers.ts`, `gradeK.ts`, `grade1.ts`, `grade2.ts`, `grade3.ts`, `grade4.ts`, `grade5.ts`, `index.ts`) plus `src/math/exitTicket.test.ts` (self-contained prompts, non-spoiling hints).
+6. Whenever `src/data/curriculum.ts`, `mathGlossary.ts`, `exitTicket/`, `warmUp/`, or `printWorkspace/` change, run `npm.cmd run export:k5-manifest` to refresh the gitignored TpT Studio K–5 JSON manifest (`store-kit/out/k5-curriculum-manifest.json`), and verify `npx.cmd vitest run --root store-kit`.
 
 ## Step 5: Verify, Browser Walkthrough & Stage Safely
 1. Run client & server typechecks:
    `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; npm.cmd run typecheck; npm.cmd --prefix server run typecheck`
 2. Run client & server test suites:
    `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; npm.cmd test; npm.cmd --prefix server test`
-   (Covers all math suites + `security.test.ts` + `visualParity.test.ts` + `worksheetAcceptance.test.ts` + `useStudioShell.test.ts` + `manipulatives.test.ts` + `exitTicket.test.ts` + server PDF/story tests.)
-3. Run production HTTPS build and verify CSP + SHA-384 SRI in `dist/index.html`:
+   (Covers all math suites + `security.test.ts` + `visualParity.test.ts` + `worksheetAcceptance.test.ts` + `studioParityAcceptance.test.ts` + `containerQueryRegression.test.ts` + `useStudioShell.test.ts` + `manipulatives.test.ts` + `exitTicket.test.ts` + server PDF/story tests.)
+3. Verify in browser at `1280×800` and `390×844` using `npm.cmd run dev -- --host localhost --port 5173 --strictPort` (outside sandbox as a daemon) **or** a non-HTTPS `npm.cmd run build` + `vite preview`. *(Never preview a `VITE_ENFORCE_HTTPS=true` build over `http://localhost` — `upgrade-insecure-requests` breaks HTTP asset loads.)* Confirm 0 console errors, 0 CSP violations, 0 external requests, 0 horizontal overflow, Scratch Pad side-docking without clipping, Back arrow returns to the Grade Hub, and Logo returns to `#/`.
+4. Run the final production HTTPS build and verify CSP + SHA-384 SRI in `dist/index.html`:
    `$env:PATH = "C:\Program Files\nodejs;$env:PATH"; $env:VITE_ENFORCE_HTTPS='true'; npm.cmd run build`
-4. Verify in browser at `1280×800` and `390×844` on `http://localhost:4173/`:
-   0 console errors, 0 CSP/SRI violations, 0 external requests, 0 horizontal
-   overflow, Back arrow returns to the Grade Hub, Logo returns to `#/`.
 5. Stage multi-unit work on a feature branch; **always ask the user before
    merging to `main` or pushing to GitHub** (`https://elementarymath.org/`).

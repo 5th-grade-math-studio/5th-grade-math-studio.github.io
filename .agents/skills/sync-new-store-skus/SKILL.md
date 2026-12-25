@@ -37,12 +37,14 @@ Update ALL live product descriptions on each store so every SKU links cleanly to
    - Mirror the updated same-store cross-links inside `buildStoreListingFiles()`.
    - Insert the new Pins into `buildInitialPinterestState()` after existing SKU Pins and **before** evergreen `pin_03`–`pin_06`, alternating `tpt` and `gumroad` destination URLs (and update the queue heading/evergreen week label in `buildPinterestSundayQueue()`).
    - Register the new PNG jobs inside `runBuild()` (`1000×1500`).
+   - **Pin SKU 1 to Grades 3–5:** Keep live Grades 3–5 SKU 1 (`store-kit/buildProducts.ts` and `store-kit/buildProducts.test.ts`) explicitly filtered to `G3_TO_G5_GRADE_LIST` and `G3_TO_G5_GLOSSARY_ENTRIES` (`21` units, `27` studios, `70` glossary terms, `28` pages) so future K–5/curriculum expansions never silently inflate SKU 1 page counts or break tests.
+   - **TpT Studio K–5 Manifest Bridge:** After K–5 curriculum, glossary, exit-ticket, warm-up, or print-workspace changes in `src/`, run `npm.cmd run export:k5-manifest` to refresh the gitignored read-only JSON bridge (`store-kit/out/k5-curriculum-manifest.json`, consumed read-only by TpT Studio under Rule #0).
 2. In `store-kit/buildProducts.test.ts`:
    - Add the new variants to `pinVariants` (verifying zero external URLs, zero `"Amplify"`, zero forbidden AI words).
    - Assert the new Pin filenames in `buildPinterestSundayQueue()` and `buildInitialPinterestState()`, and assert strictly same-store URLs in `gumroad_*.md` and `tpt_*.md`.
 
 ## Step 4: Build, Test & Visually Inspect
-1. Run `npx.cmd vitest run --root store-kit` and `npm.cmd run typecheck` (sandboxed).
+1. Run `npx.cmd vitest run --root store-kit` and `npm.cmd run typecheck` (sandboxed). *(Root `npm.cmd test` only covers `src/**/*.test.ts`, so always invoke `--root store-kit` directly after `buildProducts.ts` or manifest changes.)*
 2. Run `npm.cmd run build:store-kit` (`BypassSandbox: true` on Windows due to headless Edge IPC).
 3. Open every newly rendered `store-kit/out/covers/pin_*_1000x1500.png` (and any new/replaced cover PNG) with `read_file` to verify crisp typography, zero clipping, and **zero overlapping SVG axis labels, tick numbers, arrows, or pills** (e.g., place `y` labels clear of the top tick mark and verify horizontal gaps between adjacent pills). Fix any visual issue and rebuild + re-inspect before merging into live state.
 4. Update the live `store-kit/out/pinterest_automation_state.json` cleanly while **preserving all existing `status: "published"` entries** (`publishedAt` and `pinUrl`), inserting the new Pins at the front of the `queued` list so the active **`Weekly Sunday Pinterest Pins`** automation promotes them first.
