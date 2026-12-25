@@ -70,14 +70,22 @@ export function buildGkCompareNumbersWorksheet(): WorksheetSpec {
     const askGreater = i === 0 && a !== b;
     const minVal = Math.min(a, b);
     const maxVal = Math.max(a, b);
-    const visual: K2WorksheetVisual = {
-      kind: 'open-number-line',
-      min: 0,
-      max: 10,
-      start: minVal,
-      jumps: maxVal > minVal ? [maxVal - minVal] : [],
-      hideEnd: askGreater,
-    };
+    const visual: K2WorksheetVisual = askGreater
+      ? {
+          kind: 'open-number-line',
+          min: 0,
+          max: 10,
+          start: minVal,
+          jumps: maxVal > minVal ? [maxVal - minVal] : [],
+          hideEnd: true,
+        }
+      : {
+          kind: 'k2-compare',
+          variant: 'number-line',
+          valueA: a,
+          valueB: b,
+          hideComparison: true,
+        };
 
     if (askGreater) {
       problems.push({

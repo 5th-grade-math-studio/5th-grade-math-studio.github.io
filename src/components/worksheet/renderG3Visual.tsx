@@ -878,6 +878,84 @@ function PrintG3MeasurementTime({
   }
 
   if (visual.variant === 'line-plot') {
+    const wholeValues = (visual.linePlotWholeValues ?? []).filter((v) => Number.isFinite(v));
+    if (wholeValues.length > 0) {
+      const intValues = wholeValues.map((v) => Math.round(v));
+      let minInt = Math.min(...intValues);
+      let maxInt = Math.max(...intValues);
+      if (maxInt <= minInt) {
+        maxInt = minInt + 1;
+      }
+      const span = Math.max(1, maxInt - minInt);
+      const counts = new Map<number, number>();
+      for (const val of intValues) {
+        counts.set(val, (counts.get(val) ?? 0) + 1);
+      }
+      const maxStack = Math.max(3, ...Array.from(counts.values()));
+      const rowH = 9.5;
+      const baseY = 12 + maxStack * rowH;
+      const svgH = baseY + 24;
+      const startX = 18;
+      const axisW = 204;
+      const step = axisW / span;
+      const unitLabel = visual.linePlotUnit ?? 'cm';
+
+      return (
+        <div className="mt-1 space-y-1">
+          <svg
+            viewBox={`0 0 240 ${svgH}`}
+            className="w-full"
+            role="img"
+            aria-label={visual.linePlotLabel ?? `Line plot (${unitLabel})`}
+          >
+            <line x1={startX - 4} y1={baseY} x2={startX + axisW + 4} y2={baseY} stroke="#1e293b" strokeWidth="1.4" />
+            {Array.from({ length: span + 1 }, (_, idx) => {
+              const val = minInt + idx;
+              const x = startX + idx * step;
+              const count = counts.get(val) ?? 0;
+              const showLabel = span <= 14 || idx % 2 === 0 || idx === span || count > 0;
+              return (
+                <g key={val}>
+                  <line
+                    x1={x}
+                    y1={baseY - 4}
+                    x2={x}
+                    y2={baseY + 5}
+                    stroke="#0f172a"
+                    strokeWidth="1.2"
+                  />
+                  {showLabel && (
+                    <text x={x} y={baseY + 14} textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">
+                      {val}
+                    </text>
+                  )}
+                  {Array.from({ length: count }, (_, sIdx) => (
+                    <text
+                      key={sIdx}
+                      x={x}
+                      y={baseY - 6 - sIdx * rowH}
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fontWeight="900"
+                      fill="#92400e"
+                    >
+                      X
+                    </text>
+                  ))}
+                </g>
+              );
+            })}
+            <text x="120" y={svgH - 2} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+              {visual.linePlotLabel ?? `Length (${unitLabel})`}
+            </text>
+          </svg>
+          <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
+            Answer: <span className="inline-block w-16 border-b border-slate-700" />
+          </div>
+        </div>
+      );
+    }
+
     const rawQuarters = visual.linePlotQuarters ?? [];
     const validQuarters = rawQuarters.filter((q) => Number.isFinite(q) && q >= 0 && q <= 20);
     let minWhole = 0;

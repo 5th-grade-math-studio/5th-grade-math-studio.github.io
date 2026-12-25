@@ -26,7 +26,7 @@ describe('store-kit K-5 curriculum manifest exporter', () => {
     expect(first.guardrails.ccssAttribution).toContain('© Copyright 2010.');
     expect(first.guardrails.forbiddenTerms.length).toBeGreaterThanOrEqual(4);
     expect(first.manipulatives).toHaveLength(7);
-    expect(first.workspaceReference.k2Kinds).toHaveLength(7);
+    expect(first.workspaceReference.k2Kinds).toHaveLength(9);
   });
 
   it('covers all 6 grades (0..5) and 42 units with valid topics, problems, workspaces, and warm-ups', () => {

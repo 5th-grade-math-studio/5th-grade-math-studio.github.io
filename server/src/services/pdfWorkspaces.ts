@@ -50,6 +50,8 @@ export function sanitizeWorkspaceText(text: string): string {
     .replaceAll('³', '^3')
     .replaceAll('⁴', '^4')
     .replaceAll('⁵', '^5')
+    .replaceAll('●', '*')
+    .replaceAll('○', '(__)')
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
 }
 
@@ -74,11 +76,13 @@ export function getWorkspaceHeight(workspace: PdfWorkspaceSpec): number {
     case 'conversion-table':
       return 110;
     case 'base-ten-chart':
+    case 'k2-shape-diagram':
       return 106;
     case 'angle-diagram':
     case 'decimals-add-sub':
     case 'line-plot':
     case 'number-bond':
+    case 'k2-compare':
       return 104;
     case 'box-division':
     case 'decimals-divide':
@@ -796,42 +800,56 @@ function drawHundredthsGrid(
   spec: Extract<PdfWorkspaceSpec, { kind: 'hundredths-grid' }>
 ): void {
   const hasTwo = spec.shadedB !== undefined;
-  const size = Math.min(h - 6, hasTwo ? (w - 28) / 2 : w - 16, 92);
+  const hasLabels = Boolean(spec.labelA || spec.labelB);
+  const labelTop = hasLabels ? 14 : 0;
+  const size = Math.min(h - labelTop - 6, hasTwo ? (w - 28) / 2 : w - 16, 92);
   const cell = size / 10;
+  const gridY = y + labelTop + 2;
 
-  const drawOne = (ox: number, shadedCount: number | undefined, fillColor: string) => {
+  const drawOne = (ox: number, shadedCount: number | undefined, fillColor: string, label?: string) => {
+    if (label) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.ink)
+        .text(sanitizeWorkspaceText(label), ox - 8, y + 1, {
+          width: size + 16,
+          align: 'center',
+          lineBreak: false,
+        });
+    }
     const clamped = Math.max(0, Math.min(100, shadedCount ?? 0));
     if (clamped > 0) {
       for (let idx = 0; idx < clamped; idx++) {
         const col = Math.floor(idx / 10);
         const row = idx % 10;
-        doc.rect(ox + col * cell, y + 2 + row * cell, cell, cell).fill(fillColor);
+        doc.rect(ox + col * cell, gridY + row * cell, cell, cell).fill(fillColor);
       }
     }
     for (let i = 1; i < 10; i++) {
       doc
-        .moveTo(ox + i * cell, y + 2)
-        .lineTo(ox + i * cell, y + 2 + size)
+        .moveTo(ox + i * cell, gridY)
+        .lineTo(ox + i * cell, gridY + size)
         .lineWidth(0.45)
         .strokeColor(WS_COLORS.soft)
         .stroke();
       doc
-        .moveTo(ox, y + 2 + i * cell)
-        .lineTo(ox + size, y + 2 + i * cell)
+        .moveTo(ox, gridY + i * cell)
+        .lineTo(ox + size, gridY + i * cell)
         .lineWidth(0.45)
         .strokeColor(WS_COLORS.soft)
         .stroke();
     }
-    doc.rect(ox, y + 2, size, size).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+    doc.rect(ox, gridY, size, size).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
   };
 
   if (hasTwo) {
     const totalW = size * 2 + 20;
     const startX = x + (w - totalW) / 2;
-    drawOne(startX, spec.shadedA, WS_COLORS.indigoBg);
-    drawOne(startX + size + 20, spec.shadedB, WS_COLORS.amberBg);
+    drawOne(startX, spec.shadedA, WS_COLORS.indigoBg, spec.labelA);
+    drawOne(startX + size + 20, spec.shadedB, WS_COLORS.amberBg, spec.labelB);
   } else {
-    drawOne(x + (w - size) / 2, spec.shadedA, WS_COLORS.indigoBg);
+    drawOne(x + (w - size) / 2, spec.shadedA, WS_COLORS.indigoBg, spec.labelA);
   }
 }
 
@@ -1119,24 +1137,6 @@ function drawShapeDiagram(
   h: number,
   spec: Extract<PdfWorkspaceSpec, { kind: 'shape-diagram' }>
 ): void {
-  if (spec.gridCols && spec.gridRows) {
-    const cols = Math.max(2, Math.min(20, spec.gridCols));
-    const rows = Math.max(2, Math.min(20, spec.gridRows));
-    const cell = Math.min((w - 20) / cols, (h - 14) / rows, 13);
-    const gx = x + (w - cols * cell) / 2;
-    const gy = y + 4;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        doc.rect(gx + c * cell, gy + r * cell, cell, cell).lineWidth(0.5).strokeColor(WS_COLORS.border).stroke();
-      }
-    }
-    return;
-  }
-
-  const labelSides = inferSideCountFromLabel(spec.shapeLabel);
-  const hasExplicitSides = Boolean(spec.sides && spec.sides.length >= 3);
-  const sides = hasExplicitSides ? spec.sides! : [5, 3, 5, 3];
-  const sideCount = hasExplicitSides ? sides.length : (labelSides ?? 4);
   const labelTop = spec.shapeLabel ? 14 : 4;
   if (spec.shapeLabel) {
     doc
@@ -1149,6 +1149,25 @@ function drawShapeDiagram(
         lineBreak: false,
       });
   }
+
+  if (spec.gridCols && spec.gridRows) {
+    const cols = Math.max(2, Math.min(20, spec.gridCols));
+    const rows = Math.max(2, Math.min(20, spec.gridRows));
+    const cell = Math.min((w - 20) / cols, (h - labelTop - 10) / rows, 13);
+    const gx = x + (w - cols * cell) / 2;
+    const gy = y + labelTop;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        doc.rect(gx + c * cell, gy + r * cell, cell, cell).lineWidth(0.5).strokeColor(WS_COLORS.border).stroke();
+      }
+    }
+    return;
+  }
+
+  const labelSides = inferSideCountFromLabel(spec.shapeLabel);
+  const hasExplicitSides = Boolean(spec.sides && spec.sides.length >= 3);
+  const sides = hasExplicitSides ? spec.sides! : [5, 3, 5, 3];
+  const sideCount = hasExplicitSides ? sides.length : (labelSides ?? 4);
 
   const cx = x + w / 2;
   const cy = y + labelTop + (h - labelTop - 10) / 2;
@@ -2525,7 +2544,8 @@ function drawRulerMeasure(
   spec: Extract<PdfWorkspaceSpec, { kind: 'ruler-measure' }>
 ): void {
   const maxUnits = Math.max(1, Math.min(30, Math.round(spec.maxUnits)));
-  const objUnits = Math.max(0, Math.min(maxUnits, Math.round(spec.objectUnits ?? 0)));
+  const startUnit = Math.max(0, Math.min(maxUnits - 1, Math.round(spec.startUnit ?? 0)));
+  const objUnits = Math.max(0, Math.min(maxUnits - startUnit, Math.round(spec.objectUnits ?? 0)));
   const label = sanitizeWorkspaceText(spec.objectLabel ?? 'Ribbon');
   const hideMeasurement = spec.hideMeasurement ?? true;
 
@@ -2536,17 +2556,20 @@ function drawRulerMeasure(
   const rulerH = Math.min(30, h - 26);
 
   if (objUnits > 0) {
+    const objX = x + padX + startUnit * stepW;
     const objW = objUnits * stepW;
     doc
-      .roundedRect(x + padX, rulerY - 15, objW, 12, 2)
+      .roundedRect(objX, rulerY - 15, objW, 12, 2)
       .fillAndStroke(WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke);
     const barText = hideMeasurement ? `${label}: ?` : `${label} (${objUnits} ${spec.unit})`;
+    const textBoxW = Math.max(48, objW - 4);
+    const textX = Math.max(x + 2, Math.min(x + w - textBoxW - 2, objX + (objW - textBoxW) / 2));
     doc
       .font('Helvetica-Bold')
       .fontSize(7)
       .fillColor(WS_COLORS.emeraldText)
-      .text(barText, x + padX + 2, rulerY - 12, {
-        width: Math.max(24, objW - 4),
+      .text(barText, textX, rulerY - 12, {
+        width: textBoxW,
         align: 'center',
         lineBreak: false,
       });
@@ -2566,6 +2589,531 @@ function drawRulerMeasure(
   }
 }
 
+function drawK2Compare(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'k2-compare' }>
+): void {
+  if (spec.variant === 'ten-frames') {
+    const labelA = sanitizeWorkspaceText(spec.labelA ?? 'Group A');
+    const labelB = sanitizeWorkspaceText(spec.labelB ?? 'Group B');
+    const valA = Math.max(0, Math.min(20, Math.round(spec.valueA ?? 0)));
+    const valB = Math.max(0, Math.min(20, Math.round(spec.valueB ?? 0)));
+    const needTwenty = valA > 10 || valB > 10;
+    const frameCount = needTwenty ? 2 : 1;
+    const rowsPerFrame = 2;
+    const cols = 5;
+    const gapBetweenGroups = 34;
+    const sideW = (w - gapBetweenGroups - 16) / 2;
+    const headerH = 13;
+    const frameGap = 4;
+    const availH = h - headerH - (frameCount - 1) * frameGap - 2;
+    const cellSize = Math.min(18, Math.floor(availH / (frameCount * rowsPerFrame)), Math.floor(sideW / cols));
+    const frameW = cols * cellSize;
+    const frameH = rowsPerFrame * cellSize;
+
+    const drawSide = (
+      sx: number,
+      label: string,
+      val: number,
+      fillColor: string,
+      strokeColor: string,
+      textColor: string
+    ) => {
+      const fx = sx + (sideW - frameW) / 2;
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(textColor)
+        .text(label, sx, y + 1, { width: sideW, align: 'center', lineBreak: false });
+
+      for (let f = 0; f < frameCount; f++) {
+        const fy = y + headerH + f * (frameH + frameGap);
+        doc.rect(fx, fy, frameW, frameH).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+        for (let r = 0; r < rowsPerFrame; r++) {
+          for (let c = 0; c < cols; c++) {
+            const slotIdx = f * 10 + r * cols + c;
+            const cx = fx + c * cellSize;
+            const cy = fy + r * cellSize;
+            doc.rect(cx, cy, cellSize, cellSize).lineWidth(0.6).strokeColor(WS_COLORS.border).stroke();
+            const midX = cx + cellSize / 2;
+            const midY = cy + cellSize / 2;
+            const rad = Math.max(3, cellSize * 0.34);
+            if (slotIdx < val) {
+              doc.circle(midX, midY, rad).fillAndStroke(fillColor, strokeColor);
+            } else {
+              doc.save();
+              doc.dash(1.5, { space: 1.5 }).circle(midX, midY, rad * 0.78).lineWidth(0.6).strokeColor(WS_COLORS.border).stroke();
+              doc.undash();
+              doc.restore();
+            }
+          }
+        }
+      }
+    };
+
+    const leftX = x + 8;
+    const rightX = leftX + sideW + gapBetweenGroups;
+    drawSide(leftX, labelA, valA, WS_COLORS.amberStroke, WS_COLORS.amberText, WS_COLORS.amberText);
+    drawSide(rightX, labelB, valB, WS_COLORS.indigoStroke, WS_COLORS.indigoText, WS_COLORS.indigoText);
+
+    const midX = x + w / 2;
+    const midY = y + headerH + (frameCount * frameH) / 2;
+    doc.save();
+    doc.dash(2.5, { space: 2 }).circle(midX, midY, 10).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9)
+      .fillColor(WS_COLORS.ink)
+      .text('?', midX - 8, midY - 4.5, { width: 16, align: 'center', lineBreak: false });
+    return;
+  }
+
+  if (spec.variant === 'number-line') {
+    const valA = Math.max(0, spec.valueA ?? 0);
+    const valB = Math.max(0, spec.valueB ?? 0);
+    const maxVal = Math.max(10, Math.ceil(Math.max(valA, valB) / 5) * 5);
+    const padX = 24;
+    const lineX1 = x + padX;
+    const lineX2 = x + w - padX;
+    const lineW = lineX2 - lineX1;
+    const axisY = y + h * 0.62;
+    const toX = (val: number) => lineX1 + (Math.max(0, Math.min(maxVal, val)) / maxVal) * lineW;
+
+    doc.moveTo(lineX1 - 6, axisY).lineTo(lineX2 + 6, axisY).lineWidth(1.3).strokeColor(WS_COLORS.darkBorder).stroke();
+    const labelStep = maxVal <= 12 ? 1 : maxVal <= 30 ? 5 : Math.ceil(maxVal / 10);
+    const tickCount = maxVal <= 20 ? maxVal : 10;
+    for (let i = 0; i <= tickCount; i++) {
+      const val = (i / tickCount) * maxVal;
+      const tx = lineX1 + (i / tickCount) * lineW;
+      const isMajor = Math.abs(val % labelStep) < 1e-6 || i === 0 || i === tickCount;
+      doc
+        .moveTo(tx, axisY - (isMajor ? 6 : 3.5))
+        .lineTo(tx, axisY + (isMajor ? 6 : 3.5))
+        .lineWidth(isMajor ? 1.1 : 0.7)
+        .strokeColor(WS_COLORS.darkBorder)
+        .stroke();
+      if (isMajor) {
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(7.5)
+          .fillColor(WS_COLORS.muted)
+          .text(String(Math.round(val)), tx - 14, axisY + 9, { width: 28, align: 'center', lineBreak: false });
+      }
+    }
+
+    const labelA = sanitizeWorkspaceText(spec.labelA ?? String(valA));
+    const labelB = sanitizeWorkspaceText(spec.labelB ?? String(valB));
+    const pxA = toX(valA);
+    const pxB = toX(valB);
+
+    doc.font('Helvetica-Bold').fontSize(7.5);
+    if (valA === valB) {
+      doc.circle(pxA, axisY - 3.5, 3.6).fillAndStroke(WS_COLORS.amberStroke, WS_COLORS.ink);
+      doc.circle(pxA, axisY + 3.5, 3.6).fillAndStroke(WS_COLORS.indigoStroke, WS_COLORS.ink);
+      const combined = spec.labelA && spec.labelB ? `${labelA} & ${labelB}` : `A & B (${valA})`;
+      const pillW = Math.max(52, Math.min(140, doc.widthOfString(combined) + 12));
+      const pillX = Math.max(x + 2, Math.min(x + w - pillW - 2, pxA - pillW / 2));
+      doc.roundedRect(pillX, axisY - 26, pillW, 14, 3).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(WS_COLORS.ink)
+        .text(combined, pillX + 2, axisY - 22, { width: pillW - 4, align: 'center', lineBreak: false });
+    } else {
+      const pillWA = Math.max(32, Math.min(110, doc.widthOfString(labelA) + 10));
+      const pillWB = Math.max(32, Math.min(110, doc.widthOfString(labelB) + 10));
+      const close = Math.abs(pxA - pxB) < (pillWA + pillWB) / 2 + 6;
+      const ayLabel = close ? axisY - 33 : axisY - 22;
+      const byLabel = axisY - 20;
+      const pillXA = Math.max(x + 2, Math.min(x + w - pillWA - 2, pxA - pillWA / 2));
+      const pillXB = Math.max(x + 2, Math.min(x + w - pillWB - 2, pxB - pillWB / 2));
+
+      doc.circle(pxA, axisY, 4).fillAndStroke(WS_COLORS.amberStroke, WS_COLORS.ink);
+      doc.roundedRect(pillXA, ayLabel, pillWA, 13, 3).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(WS_COLORS.amberText)
+        .text(labelA, pillXA + 2, ayLabel + 3, { width: pillWA - 4, align: 'center', lineBreak: false });
+
+      doc.circle(pxB, axisY, 4).fillAndStroke(WS_COLORS.indigoStroke, WS_COLORS.ink);
+      doc.roundedRect(pillXB, byLabel, pillWB, 13, 3).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(7.5)
+        .fillColor(WS_COLORS.indigoText)
+        .text(labelB, pillXB + 2, byLabel + 3, { width: pillWB - 4, align: 'center', lineBreak: false });
+    }
+    return;
+  }
+
+  if (spec.variant === 'balance-eq') {
+    const lhs = sanitizeWorkspaceText(spec.labelA ?? (spec.valueA !== undefined ? String(spec.valueA) : '?'));
+    const rhs = sanitizeWorkspaceText(spec.labelB ?? (spec.valueB !== undefined ? String(spec.valueB) : '?'));
+    const cx = x + w / 2;
+    const beamY = y + h * 0.56;
+    const panW = Math.min(130, w * 0.34);
+    const panH = 22;
+    const panGap = 44;
+
+    // Fulcrum triangle
+    doc
+      .polygon([cx, beamY + 2], [cx - 12, beamY + 20], [cx + 12, beamY + 20])
+      .fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+    // Level beam
+    doc
+      .moveTo(cx - panGap / 2 - panW / 2, beamY)
+      .lineTo(cx + panGap / 2 + panW / 2, beamY)
+      .lineWidth(2)
+      .strokeColor(WS_COLORS.darkBorder)
+      .stroke();
+
+    // Left pan
+    const lx = cx - panGap / 2 - panW;
+    doc.roundedRect(lx, beamY - panH - 4, panW, panH, 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9.5)
+      .fillColor(WS_COLORS.amberText)
+      .text(lhs, lx + 4, beamY - panH + 3, { width: panW - 8, align: 'center', lineBreak: false });
+
+    // Right pan
+    const rx = cx + panGap / 2;
+    doc.roundedRect(rx, beamY - panH - 4, panW, panH, 4).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9.5)
+      .fillColor(WS_COLORS.indigoText)
+      .text(rhs, rx + 4, beamY - panH + 3, { width: panW - 8, align: 'center', lineBreak: false });
+
+    // Non-spoiling '?' pivot badge
+    doc.save();
+    doc.dash(2.5, { space: 2 }).circle(cx, beamY - panH / 2 - 4, 11).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(10)
+      .fillColor(WS_COLORS.ink)
+      .text('?', cx - 8, beamY - panH / 2 - 8.5, { width: 16, align: 'center', lineBreak: false });
+    return;
+  }
+
+  if (spec.variant === 'length-order') {
+    const items = (
+      spec.items && spec.items.length > 0
+        ? spec.items
+        : [
+            { label: spec.labelA ?? 'Item A', units: spec.valueA ?? 1 },
+            { label: spec.labelB ?? 'Item B', units: spec.valueB ?? 1 },
+          ]
+    ).slice(0, 5);
+    const maxUnits = Math.max(1, ...items.map((it) => it.units));
+    const labelW = 92;
+    const barAreaX = x + labelW + 8;
+    const barAreaW = Math.max(80, w - labelW - 24);
+    const rowGap = 5;
+    const rowH = Math.min(18, Math.max(11, (h - (items.length - 1) * rowGap - 4) / items.length));
+    const fills = [WS_COLORS.amberBg, WS_COLORS.indigoBg, WS_COLORS.emeraldBg, WS_COLORS.slateBg];
+    const strokes = [WS_COLORS.amberStroke, WS_COLORS.indigoStroke, WS_COLORS.emeraldStroke, WS_COLORS.darkBorder];
+
+    items.forEach((it, idx) => {
+      const ry = y + 2 + idx * (rowH + rowGap);
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.ink)
+        .text(sanitizeWorkspaceText(it.label), x + 2, ry + rowH / 2 - 4, {
+          width: labelW,
+          align: 'right',
+          lineBreak: false,
+        });
+      const bw = Math.max(8, (Math.max(0, it.units) / maxUnits) * barAreaW);
+      const fill = fills[idx % fills.length];
+      const stroke = strokes[idx % strokes.length];
+      const segs = Number.isInteger(it.units) && it.units > 0 && it.units <= 15 ? it.units : 1;
+      const segW = bw / segs;
+      for (let s = 0; s < segs; s++) {
+        doc.rect(barAreaX + s * segW, ry + 1, segW, rowH - 2).fillAndStroke(fill, stroke);
+      }
+    });
+    return;
+  }
+
+  // 'weight-capacity'
+  const labelA = sanitizeWorkspaceText(spec.labelA ?? 'Item A');
+  const labelB = sanitizeWorkspaceText(spec.labelB ?? 'Item B');
+  const unitLabel = spec.unitLabel ? ` ${sanitizeWorkspaceText(spec.unitLabel)}` : '';
+  const valAText = spec.valueA !== undefined ? `${spec.valueA}${unitLabel}` : '';
+  const valBText = spec.valueB !== undefined ? `${spec.valueB}${unitLabel}` : '';
+
+  const cardGap = 32;
+  const cardW = Math.min(180, (w - cardGap - 24) / 2);
+  const cardH = Math.min(58, h - 10);
+  const totalW = cardW * 2 + cardGap;
+  const startX = x + (w - totalW) / 2;
+  const cardY = y + (h - cardH) / 2;
+
+  const drawCard = (cx: number, title: string, sub: string, fill: string, stroke: string, textCol: string) => {
+    doc.roundedRect(cx, cardY, cardW, cardH, 5).fillAndStroke(fill, stroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(textCol)
+      .text(title, cx + 6, cardY + 12, { width: cardW - 12, align: 'center', lineBreak: false });
+    if (sub) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor(WS_COLORS.ink)
+        .text(sub, cx + 6, cardY + 30, { width: cardW - 12, align: 'center', lineBreak: false });
+    }
+  };
+
+  drawCard(startX, labelA, valAText, WS_COLORS.amberBg, WS_COLORS.amberStroke, WS_COLORS.amberText);
+  drawCard(startX + cardW + cardGap, labelB, valBText, WS_COLORS.indigoBg, WS_COLORS.indigoStroke, WS_COLORS.indigoText);
+
+  const midX = startX + cardW + cardGap / 2;
+  const midY = cardY + cardH / 2;
+  doc.save();
+  doc.dash(2.5, { space: 2 }).circle(midX, midY, 10).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+  doc.undash();
+  doc.restore();
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(9.5)
+    .fillColor(WS_COLORS.ink)
+    .text('?', midX - 8, midY - 4.5, { width: 16, align: 'center', lineBreak: false });
+}
+
+function drawK2ShapeDiagram(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: Extract<PdfWorkspaceSpec, { kind: 'k2-shape-diagram' }>
+): void {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+
+  if (spec.variant === 'flat-shape') {
+    const shapeId = spec.shapeId ?? 'triangle';
+    const r = Math.min(34, (h - 14) / 2, (w - 40) / 2);
+    const rad = ((spec.rotationDeg ?? 0) * Math.PI) / 180;
+    const rot = (px: number, py: number): [number, number] => [
+      cx + px * Math.cos(rad) - py * Math.sin(rad),
+      cy + px * Math.sin(rad) + py * Math.cos(rad),
+    ];
+
+    if (shapeId === 'circle') {
+      doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+    } else if (shapeId === 'triangle') {
+      const pts: Array<[number, number]> = [
+        rot(0, -r),
+        rot(-r * 0.866, r * 0.55),
+        rot(r * 0.866, r * 0.55),
+      ];
+      doc.polygon(...pts).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+    } else if (shapeId === 'square') {
+      const s = r * 0.72;
+      const pts: Array<[number, number]> = [rot(-s, -s), rot(s, -s), rot(s, s), rot(-s, s)];
+      doc.polygon(...pts).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+    } else if (shapeId === 'rectangle') {
+      const rw = r * 0.95;
+      const rh = r * 0.56;
+      const pts: Array<[number, number]> = [rot(-rw, -rh), rot(rw, -rh), rot(rw, rh), rot(-rw, rh)];
+      doc.polygon(...pts).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+    } else {
+      const pts: Array<[number, number]> = [];
+      for (let i = 0; i < 6; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI) / 3 + rad;
+        pts.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
+      }
+      doc.polygon(...pts).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+    }
+    return;
+  }
+
+  if (spec.variant === 'solid-shape') {
+    const shapeId = spec.shapeId ?? 'cube';
+    const r = Math.min(32, (h - 14) / 2);
+
+    if (shapeId === 'sphere') {
+      doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+      doc.save();
+      doc.dash(2.5, { space: 2 }).ellipse(cx, cy, r, r * 0.3).lineWidth(0.9).strokeColor(WS_COLORS.darkBorder).stroke();
+      doc.undash();
+      doc.restore();
+      return;
+    }
+
+    if (shapeId === 'cone') {
+      const baseY = cy + r * 0.62;
+      const rx = r * 0.72;
+      const ry = r * 0.24;
+      const apexY = cy - r * 0.92;
+      doc
+        .polygon([cx, apexY], [cx - rx, baseY], [cx + rx, baseY])
+        .fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+      doc.ellipse(cx, baseY, rx, ry).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.ink);
+      return;
+    }
+
+    if (shapeId === 'cylinder') {
+      const rx = r * 0.68;
+      const ry = r * 0.22;
+      const topY = cy - r * 0.62;
+      const botY = cy + r * 0.62;
+      doc.rect(cx - rx, topY, rx * 2, botY - topY).fill(WS_COLORS.indigoBg);
+      doc.ellipse(cx, botY, rx, ry).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+      doc.moveTo(cx - rx, topY).lineTo(cx - rx, botY).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+      doc.moveTo(cx + rx, topY).lineTo(cx + rx, botY).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+      doc.ellipse(cx, topY, rx, ry).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.ink);
+      return;
+    }
+
+    // cube
+    const s = r * 0.62;
+    const dx = s * 0.55;
+    const dy = s * 0.45;
+    const x0 = cx - s * 0.25;
+    const y0 = cy + s * 0.2;
+    // Top face
+    doc
+      .polygon([x0 - s, y0 - s], [x0 - s + dx, y0 - s - dy], [x0 + s + dx, y0 - s - dy], [x0 + s, y0 - s])
+      .fillAndStroke(WS_COLORS.slateBg, WS_COLORS.ink);
+    // Right face
+    doc
+      .polygon([x0 + s, y0 - s], [x0 + s + dx, y0 - s - dy], [x0 + s + dx, y0 + s - dy], [x0 + s, y0 + s])
+      .fillAndStroke(WS_COLORS.border, WS_COLORS.ink);
+    // Front face
+    doc.rect(x0 - s, y0 - s, s * 2, s * 2).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
+    return;
+  }
+
+  if (spec.variant === 'position') {
+    const subject = sanitizeWorkspaceText(spec.subjectLabel ?? 'Object A');
+    const anchor = sanitizeWorkspaceText(spec.anchorLabel ?? 'Object B');
+    const boxW = Math.min(w - 12, 290);
+    const boxH = Math.min(h - 10, 74);
+    const bx = x + (w - boxW) / 2;
+    const by = y + (h - boxH) / 2;
+    doc.roundedRect(bx, by, boxW, boxH, 5).fillAndStroke(WS_COLORS.sand, WS_COLORS.border);
+
+    const pillW = Math.min(110, (boxW - 44) / 2);
+    const pillH = 22;
+    const pillY = by + (boxH - pillH) / 2;
+    doc.roundedRect(bx + 10, pillY, pillW, pillH, 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(WS_COLORS.amberText)
+      .text(subject, bx + 12, pillY + 7, { width: pillW - 4, align: 'center', lineBreak: false });
+
+    doc.save();
+    doc.dash(2.5, { space: 2 }).circle(cx, cy, 10).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(9.5)
+      .fillColor(WS_COLORS.ink)
+      .text('?', cx - 8, cy - 4.5, { width: 16, align: 'center', lineBreak: false });
+
+    doc
+      .roundedRect(bx + boxW - pillW - 10, pillY, pillW, pillH, 4)
+      .fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(WS_COLORS.indigoText)
+      .text(anchor, bx + boxW - pillW - 8, pillY + 7, { width: pillW - 4, align: 'center', lineBreak: false });
+    return;
+  }
+
+  if (spec.variant === 'shape-puzzle') {
+    const target = (spec.targetName ?? '').toLowerCase();
+    const r = Math.min(34, (h - 16) / 2);
+    doc.save();
+    doc.dash(4, { space: 3 }).lineWidth(1.3);
+    if (target.includes('circle')) {
+      doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.indigoStroke);
+    } else if (target.includes('triangle')) {
+      doc
+        .polygon([cx, cy - r], [cx - r * 0.9, cy + r * 0.65], [cx + r * 0.9, cy + r * 0.65])
+        .fillAndStroke(WS_COLORS.slateBg, WS_COLORS.indigoStroke);
+    } else if (target.includes('hexagon')) {
+      const pts: Array<[number, number]> = [];
+      for (let i = 0; i < 6; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI) / 3;
+        pts.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
+      }
+      doc.polygon(...pts).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.indigoStroke);
+    } else if (target.includes('square')) {
+      const s = r * 0.8;
+      doc.rect(cx - s, cy - s, s * 2, s * 2).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.indigoStroke);
+    } else {
+      const rw = Math.min(54, (w - 30) / 2);
+      const rh = Math.min(28, (h - 20) / 2);
+      doc.rect(cx - rw, cy - rh, rw * 2, rh * 2).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.indigoStroke);
+    }
+    doc.undash();
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(11)
+      .fillColor(WS_COLORS.indigoText)
+      .text('?', cx - 10, cy - 5, { width: 20, align: 'center', lineBreak: false });
+    return;
+  }
+
+  // 'equal-shares'
+  const shares = spec.shares ?? 2;
+  const shareShape = spec.shareShape ?? 'circle';
+  if (shareShape === 'circle') {
+    const r = Math.min(34, (h - 16) / 2);
+    doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.white, WS_COLORS.ink);
+    if (shares === 2) {
+      doc.moveTo(cx, cy - r).lineTo(cx, cy + r).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+    } else if (shares === 3) {
+      for (let i = 0; i < 3; i++) {
+        const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
+        doc
+          .moveTo(cx, cy)
+          .lineTo(cx + r * Math.cos(ang), cy + r * Math.sin(ang))
+          .lineWidth(1.2)
+          .strokeColor(WS_COLORS.ink)
+          .stroke();
+      }
+    } else {
+      doc.moveTo(cx, cy - r).lineTo(cx, cy + r).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+      doc.moveTo(cx - r, cy).lineTo(cx + r, cy).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+    }
+  } else {
+    const bw = shareShape === 'square' ? Math.min(62, h - 18) : Math.min(108, w - 36);
+    const bh = shareShape === 'square' ? bw : Math.min(54, h - 20);
+    const bx = x + (w - bw) / 2;
+    const by = y + (h - bh) / 2;
+    doc.rect(bx, by, bw, bh).fillAndStroke(WS_COLORS.white, WS_COLORS.ink);
+    if (shares === 2) {
+      doc.moveTo(bx + bw / 2, by).lineTo(bx + bw / 2, by + bh).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+    } else if (shares === 3) {
+      doc.moveTo(bx + bw / 3, by).lineTo(bx + bw / 3, by + bh).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+      doc.moveTo(bx + (2 * bw) / 3, by).lineTo(bx + (2 * bw) / 3, by + bh).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+    } else {
+      doc.moveTo(bx + bw / 2, by).lineTo(bx + bw / 2, by + bh).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+      doc.moveTo(bx, by + bh / 2).lineTo(bx + bw, by + bh / 2).lineWidth(1.2).strokeColor(WS_COLORS.ink).stroke();
+    }
+  }
+}
+
 const SPLIT_LAYOUT_KINDS = new Set<PdfWorkspaceSpec['kind']>([
   'coordinate-plane',
   'area-model',
@@ -2573,6 +3121,7 @@ const SPLIT_LAYOUT_KINDS = new Set<PdfWorkspaceSpec['kind']>([
   'hundredths-grid',
   'unit-grid',
   'shape-diagram',
+  'k2-shape-diagram',
   'protractor',
   'angle-diagram',
   'clock',
@@ -2695,6 +3244,12 @@ export function drawWorkspaceArea(
       break;
     case 'ruler-measure':
       drawRulerMeasure(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'k2-compare':
+      drawK2Compare(doc, drawX, drawY, drawW, drawH, workspace);
+      break;
+    case 'k2-shape-diagram':
+      drawK2ShapeDiagram(doc, drawX, drawY, drawW, drawH, workspace);
       break;
   }
 

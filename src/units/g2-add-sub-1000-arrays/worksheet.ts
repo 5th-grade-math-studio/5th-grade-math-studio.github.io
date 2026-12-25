@@ -30,12 +30,10 @@ export function buildG2AddSub1000ArraysWorksheet(): WorksheetSpec {
 
       const sol = solveG2AddSub1000(op, a, b);
       const visual: WorksheetVisual = {
-        kind: 'base-ten-chart',
-        hundreds: sol.initialHundreds,
-        tens: sol.initialTens,
-        ones: sol.initialOnes,
-        showValueBoxes: true,
-        hideTotal: true,
+        kind: 'g3-add-sub-1000',
+        variant: op === 'add' ? 'add' : 'sub',
+        a,
+        b,
       };
       problems.push({
         id: problems.length + 1,

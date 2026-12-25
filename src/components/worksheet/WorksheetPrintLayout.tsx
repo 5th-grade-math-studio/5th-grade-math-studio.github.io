@@ -13,6 +13,8 @@ export function ProblemVisual({ visual }: { visual: WorksheetVisual }) {
     case 'coin-tray':
     case 'clock-face':
     case 'ruler-measure':
+    case 'k2-compare':
+    case 'k2-shape-diagram':
       return renderK2Visual(visual);
 
     case 'g3-equal-groups':

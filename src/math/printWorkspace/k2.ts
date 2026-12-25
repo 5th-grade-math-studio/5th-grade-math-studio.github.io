@@ -1,5 +1,6 @@
 import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import type { PdfWorkspaceSpec } from '../../services/cloudApi.ts';
+import { mapWholeToCols } from './shared.ts';
 
 function clampBound(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -98,10 +99,14 @@ export function k2WorksheetVisualToPdfWorkspace(
 
     case 'ruler-measure': {
       const maxUnits = Math.round(clampBound(visual.maxUnits, 1, 30));
+      const maxStart = Math.min(29, Math.max(0, maxUnits - 1));
       return {
         kind: 'ruler-measure',
         unit: visual.unit,
         maxUnits,
+        ...(visual.startUnit !== undefined
+          ? { startUnit: Math.round(clampBound(visual.startUnit, 0, maxStart)) }
+          : {}),
         ...(visual.objectUnits !== undefined
           ? { objectUnits: Math.round(clampBound(visual.objectUnits, 0, maxUnits)) }
           : {}),
@@ -109,6 +114,65 @@ export function k2WorksheetVisualToPdfWorkspace(
           ? { objectLabel: visual.objectLabel.slice(0, 32) }
           : {}),
         hideMeasurement: visual.hideMeasurement ?? true,
+      };
+    }
+
+    case 'k2-compare': {
+      if (visual.variant === 'place-value') {
+        const valA = Math.max(0, Math.min(999, Math.round(visual.valueA ?? 0)));
+        const valB = Math.max(0, Math.min(999, Math.round(visual.valueB ?? 0)));
+        const cols = valA >= 100 || valB >= 100 ? ['H', 'T', 'O'] : ['T', 'O'];
+        return {
+          kind: 'place-value-table',
+          columns: cols,
+          seedRows: [
+            mapWholeToCols(String(valA), cols),
+            mapWholeToCols(String(valB), cols),
+          ],
+        };
+      }
+      return {
+        kind: 'k2-compare',
+        variant: visual.variant,
+        ...(visual.labelA !== undefined ? { labelA: visual.labelA.trim().slice(0, 32) } : {}),
+        ...(visual.valueA !== undefined ? { valueA: clampBound(visual.valueA, 0, 1000) } : {}),
+        ...(visual.labelB !== undefined ? { labelB: visual.labelB.trim().slice(0, 32) } : {}),
+        ...(visual.valueB !== undefined ? { valueB: clampBound(visual.valueB, 0, 1000) } : {}),
+        ...(visual.items !== undefined
+          ? {
+              items: visual.items.slice(0, 5).map((item) => ({
+                label: item.label.trim().slice(0, 24) || 'Item',
+                units: clampBound(item.units, 0, 100),
+              })),
+            }
+          : {}),
+        ...(visual.unitLabel !== undefined ? { unitLabel: visual.unitLabel.trim().slice(0, 24) } : {}),
+        hideComparison: visual.hideComparison ?? true,
+      };
+    }
+
+    case 'k2-shape-diagram': {
+      return {
+        kind: 'k2-shape-diagram',
+        variant: visual.variant,
+        ...(visual.shapeId !== undefined ? { shapeId: visual.shapeId } : {}),
+        ...(visual.rotationDeg !== undefined
+          ? { rotationDeg: Math.round(clampBound(visual.rotationDeg, 0, 360)) }
+          : {}),
+        ...(visual.shares !== undefined ? { shares: visual.shares } : {}),
+        ...(visual.shareShape !== undefined ? { shareShape: visual.shareShape } : {}),
+        ...(visual.subjectLabel !== undefined
+          ? { subjectLabel: visual.subjectLabel.trim().slice(0, 32) }
+          : {}),
+        ...(visual.anchorLabel !== undefined
+          ? { anchorLabel: visual.anchorLabel.trim().slice(0, 32) }
+          : {}),
+        ...(visual.targetName !== undefined
+          ? { targetName: visual.targetName.trim().slice(0, 32) }
+          : {}),
+        ...(visual.pieceName !== undefined
+          ? { pieceName: visual.pieceName.trim().slice(0, 32) }
+          : {}),
       };
     }
 

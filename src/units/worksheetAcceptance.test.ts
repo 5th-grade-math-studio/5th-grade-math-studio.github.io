@@ -69,7 +69,7 @@ const WORKSHEET_BUILDERS: Record<string, BuilderEntry> = {
   },
   '/gk/unit-2/compare-numbers': {
     name: 'gk-compare-numbers',
-    expectedKind: ['ten-frame', 'open-number-line'],
+    expectedKind: ['ten-frame', 'open-number-line', 'k2-compare'],
     build: buildGkCompareNumbersWorksheet,
   },
   '/gk/unit-3/flat-shapes': {
@@ -164,7 +164,7 @@ const WORKSHEET_BUILDERS: Record<string, BuilderEntry> = {
   },
   '/g2/unit-7/add-sub-1000-arrays': {
     name: 'g2-add-sub-1000-arrays',
-    expectedKind: ['base-ten-chart', 'ten-frame', 'open-number-line'],
+    expectedKind: ['base-ten-chart', 'ten-frame', 'open-number-line', 'g3-add-sub-1000'],
     build: buildG2AddSub1000ArraysWorksheet,
   },
   '/division': { name: 'box-division', expectedKind: 'box-division', build: buildBoxDivisionWorksheet },

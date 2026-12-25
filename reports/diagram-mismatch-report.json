@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.0.0",
+  "totalChecked": 13318,
+  "totalFindings": 0,
+  "uniqueFindings": 0,
+  "surfaceSummaries": [
+    {
+      "surface": "unit-worksheet",
+      "checkedItems": 3792,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "exit-ticket",
+      "checkedItems": 5760,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "review-packet",
+      "checkedItems": 576,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "word-problem-studio",
+      "checkedItems": 2880,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "store-kit-pdf",
+      "checkedItems": 28,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "store-kit-anchor",
+      "checkedItems": 6,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "store-kit-manifest",
+      "checkedItems": 168,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    },
+    {
+      "surface": "server-pdf",
+      "checkedItems": 108,
+      "findingCount": 0,
+      "uniquePromptFindings": 0,
+      "criticalCount": 0,
+      "majorCount": 0,
+      "byCategory": {}
+    }
+  ],
+  "findings": []
+}

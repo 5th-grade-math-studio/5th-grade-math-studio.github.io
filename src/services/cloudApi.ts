@@ -112,7 +112,7 @@ export type PdfWorkspaceSpec =
       totalLabel?: string;
       multiplier?: number;
     }
-  | { kind: 'hundredths-grid'; shadedA?: number; shadedB?: number }
+  | { kind: 'hundredths-grid'; shadedA?: number; shadedB?: number; labelA?: string; labelB?: string }
   | { kind: 'place-value-table'; columns: string[]; seedRows?: string[][] }
   | {
       kind: 'unit-grid';
@@ -230,9 +230,47 @@ export type PdfWorkspaceSpec =
       kind: 'ruler-measure';
       unit: 'cm' | 'in';
       maxUnits: number;
+      startUnit?: number;
       objectUnits?: number;
       objectLabel?: string;
       hideMeasurement?: boolean;
+    }
+  | {
+      kind: 'k2-compare';
+      variant:
+        | 'ten-frames'
+        | 'number-line'
+        | 'balance-eq'
+        | 'length-order'
+        | 'weight-capacity';
+      labelA?: string;
+      valueA?: number;
+      labelB?: string;
+      valueB?: number;
+      items?: Array<{ label: string; units: number }>;
+      unitLabel?: string;
+      hideComparison?: boolean;
+    }
+  | {
+      kind: 'k2-shape-diagram';
+      variant: 'flat-shape' | 'solid-shape' | 'position' | 'shape-puzzle' | 'equal-shares';
+      shapeId?:
+        | 'circle'
+        | 'triangle'
+        | 'square'
+        | 'rectangle'
+        | 'hexagon'
+        | 'cube'
+        | 'sphere'
+        | 'cone'
+        | 'cylinder';
+      rotationDeg?: number;
+      shares?: 2 | 3 | 4;
+      shareShape?: 'circle' | 'rectangle' | 'square';
+      subjectLabel?: string;
+      anchorLabel?: string;
+      targetName?: string;
+      pieceName?: string;
     };
 
 export interface PdfProblem {

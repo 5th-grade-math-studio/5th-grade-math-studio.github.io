@@ -262,6 +262,10 @@ function assertPdfWorkspaceBounds(ws: PdfWorkspaceSpec): void {
       expect(['cm', 'in']).toContain(ws.unit);
       expect(ws.maxUnits).toBeGreaterThanOrEqual(1);
       expect(ws.maxUnits).toBeLessThanOrEqual(30);
+      if (ws.startUnit !== undefined) {
+        expect(ws.startUnit).toBeGreaterThanOrEqual(0);
+        expect(ws.startUnit).toBeLessThanOrEqual(29);
+      }
       if (ws.objectUnits !== undefined) {
         expect(ws.objectUnits).toBeGreaterThanOrEqual(0);
         expect(ws.objectUnits).toBeLessThanOrEqual(30);
@@ -270,6 +274,73 @@ function assertPdfWorkspaceBounds(ws: PdfWorkspaceSpec): void {
         expect(ws.objectLabel.length).toBeLessThanOrEqual(32);
       }
       break;
+    case 'k2-compare':
+      expect(['ten-frames', 'number-line', 'balance-eq', 'length-order', 'weight-capacity']).toContain(
+        ws.variant
+      );
+      if (ws.labelA !== undefined) expect(ws.labelA.length).toBeLessThanOrEqual(32);
+      if (ws.labelB !== undefined) expect(ws.labelB.length).toBeLessThanOrEqual(32);
+      if (ws.valueA !== undefined) {
+        expect(ws.valueA).toBeGreaterThanOrEqual(0);
+        expect(ws.valueA).toBeLessThanOrEqual(1000);
+      }
+      if (ws.valueB !== undefined) {
+        expect(ws.valueB).toBeGreaterThanOrEqual(0);
+        expect(ws.valueB).toBeLessThanOrEqual(1000);
+      }
+      if (ws.items !== undefined) {
+        expect(ws.items.length).toBeLessThanOrEqual(5);
+        for (const item of ws.items) {
+          expect(item.label.length).toBeGreaterThanOrEqual(1);
+          expect(item.label.length).toBeLessThanOrEqual(24);
+          expect(item.units).toBeGreaterThanOrEqual(0);
+          expect(item.units).toBeLessThanOrEqual(100);
+        }
+      }
+      if (ws.unitLabel !== undefined) expect(ws.unitLabel.length).toBeLessThanOrEqual(24);
+      break;
+    case 'k2-shape-diagram':
+      expect(['flat-shape', 'solid-shape', 'position', 'shape-puzzle', 'equal-shares']).toContain(
+        ws.variant
+      );
+      if (ws.rotationDeg !== undefined) {
+        expect(ws.rotationDeg).toBeGreaterThanOrEqual(0);
+        expect(ws.rotationDeg).toBeLessThanOrEqual(360);
+      }
+      if (ws.shares !== undefined) {
+        expect([2, 3, 4]).toContain(ws.shares);
+      }
+      if (ws.subjectLabel !== undefined) expect(ws.subjectLabel.length).toBeLessThanOrEqual(32);
+      if (ws.anchorLabel !== undefined) expect(ws.anchorLabel.length).toBeLessThanOrEqual(32);
+      if (ws.targetName !== undefined) expect(ws.targetName.length).toBeLessThanOrEqual(32);
+      if (ws.pieceName !== undefined) expect(ws.pieceName.length).toBeLessThanOrEqual(32);
+      break;
+  }
+}
+
+function assertVisualDoesNotLeakAnswer(
+  html: string,
+  visual: WorksheetVisual,
+  prompt: string,
+  expectedDisplay: string,
+  contextLabel: string
+): void {
+  if (prompt.includes(expectedDisplay)) return;
+  if (visual.kind === 'ruler-measure') {
+    expect(html).toContain(`Length: ? ${visual.unit}`);
+    expect(html).not.toMatch(/Length:\s*\d+/);
+    expect(html).not.toContain(`(${expectedDisplay} ${visual.unit})`);
+  } else if (
+    (visual.kind === 'g3-measurement-time' && visual.variant === 'line-plot') ||
+    (visual.kind === 'k2-compare' && visual.variant === 'number-line')
+  ) {
+    const textOnly = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    expect(textOnly).not.toContain(`Answer: ${expectedDisplay}`);
+    expect(textOnly).not.toContain(`Total: ${expectedDisplay}`);
+  } else {
+    expect(html, `${contextLabel} leaked >${expectedDisplay}< for "${prompt}"`).not.toContain(
+      `>${expectedDisplay}<`
+    );
   }
 }
 
@@ -289,7 +360,7 @@ describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 Worksh
           const ws2 = deriveTopicPdfWorkspace(meta.id, q.prompt, q.standard);
           expect(ws1).toEqual(ws2);
 
-          if (/Which quadrilateral|Which shape/i.test(q.prompt)) {
+          if (/Which quadrilateral|Which (?:flat |3D solid )?shape/i.test(q.prompt)) {
             expect(visual1, `Geometry MCQ should not render a polygon: ${q.prompt}`).toBeUndefined();
             expect(ws1, `Geometry MCQ should not emit a polygon workspace: ${q.prompt}`).toBeUndefined();
             continue;
@@ -301,11 +372,7 @@ describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 Worksh
 
           const html = renderToStaticMarkup(createElement(ProblemVisual, { visual: visual1! }));
           expect(html).not.toMatch(/\sstyle\s*=/i);
-          if (!q.prompt.includes(q.expectedDisplay)) {
-            expect(html, `${meta.id} leaked >${q.expectedDisplay}< for "${q.prompt}"`).not.toContain(
-              `>${q.expectedDisplay}<`
-            );
-          }
+          assertVisualDoesNotLeakAnswer(html, visual1!, q.prompt, q.expectedDisplay, meta.id);
         }
       }
     }
@@ -334,14 +401,12 @@ describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 Worksh
         ) as ExitTicketTopic;
         const visual = deriveTopicPrintVisual(topic, p.prompt, p.standard);
         const ws = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
-        if (!/Which quadrilateral|Which shape/i.test(p.prompt)) {
+        if (!/Which quadrilateral|Which (?:flat |3D solid )?shape/i.test(p.prompt)) {
           expect(visual).toBeDefined();
           expect(ws).toBeDefined();
           assertPdfWorkspaceBounds(ws!);
           const html = renderToStaticMarkup(createElement(ProblemVisual, { visual: visual! }));
-          if (!p.prompt.includes(p.expectedDisplay)) {
-            expect(html).not.toContain(`>${p.expectedDisplay}<`);
-          }
+          assertVisualDoesNotLeakAnswer(html, visual!, p.prompt, p.expectedDisplay, topic);
         }
       }
     }
@@ -557,7 +622,7 @@ describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 Worksh
         }
       }
     }
-    expect(seenKinds.size).toBe(34);
+    expect(seenKinds.size).toBe(35);
   });
 
   it('renders Studio Print Visual Upgrades (R1-P1-1..5 & R1-P2-1) without inline styles', () => {
@@ -955,5 +1020,357 @@ describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 Worksh
     expect(blankRulerHtml).not.toContain('Ribbon: 0 in');
     expect(blankRulerHtml).toContain('Length: ___ in');
     expect(blankRulerHtml).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('passes Phase D regression checks: Screenshot Cases, dual hundredths-grid, k2-compare, k2-shape-diagram, broken ruler startUnit, whole-unit line-plot, and G3-G5 rounding tables', () => {
+    // 1. Screenshot Case 1: rotated triangle (gk-unit-3) -> k2-shape-diagram without side-count spoiler
+    const case1Prompt = 'How many straight sides does a triangle (turned 45°) have?';
+    const case1Vis = deriveTopicPrintVisual('gk-unit-3', case1Prompt, 'K.G.B.4');
+    expect(case1Vis).toEqual({
+      kind: 'k2-shape-diagram',
+      variant: 'flat-shape',
+      shapeId: 'triangle',
+      rotationDeg: 45,
+    });
+    const case1Ws = deriveTopicPdfWorkspace('gk-unit-3', case1Prompt, 'K.G.B.4');
+    expect(case1Ws).toEqual({
+      kind: 'k2-shape-diagram',
+      variant: 'flat-shape',
+      shapeId: 'triangle',
+      rotationDeg: 45,
+    });
+    assertPdfWorkspaceBounds(case1Ws!);
+    const case1Html = renderToStaticMarkup(createElement(ProblemVisual, { visual: case1Vis! }));
+    expect(case1Html).toContain('rotate(45 60 46)');
+    expect(case1Html).toContain('<polygon');
+    expect(case1Html).not.toContain('>3<');
+    expect(case1Html).not.toMatch(/\b(?:sides|triangle)\b/i);
+    expect(case1Html).not.toMatch(/\sstyle\s*=/i);
+
+    // 2. Screenshot Case 2: fewer comparison (gk-unit-2) -> k2-compare number-line, no Landing/jump arcs, plus equal-value rendering
+    const case2Prompt = 'Which number is FEWER (less) between 1 apple and 3 pears?';
+    const case2Vis = deriveTopicPrintVisual('gk-unit-2', case2Prompt, 'K.CC.C.7');
+    expect(case2Vis).toEqual({
+      kind: 'k2-compare',
+      variant: 'number-line',
+      valueA: 1,
+      valueB: 3,
+      hideComparison: true,
+    });
+    const case2Ws = deriveTopicPdfWorkspace('gk-unit-2', case2Prompt, 'K.CC.C.7');
+    expect(case2Ws).toEqual({
+      kind: 'k2-compare',
+      variant: 'number-line',
+      valueA: 1,
+      valueB: 3,
+      hideComparison: true,
+    });
+    assertPdfWorkspaceBounds(case2Ws!);
+    const case2Html = renderToStaticMarkup(createElement(ProblemVisual, { visual: case2Vis! }));
+    expect(case2Html).toContain('A: 1');
+    expect(case2Html).toContain('B: 3');
+    expect(case2Html).not.toContain('Landing:');
+    expect(case2Html).not.toContain('<path');
+    expect(case2Html).not.toMatch(/\sstyle\s*=/i);
+
+    const equalLineVis = deriveTopicPrintVisual('gk-unit-2', 'Compare the numbers 6 and 6.', 'K.CC.C.7');
+    expect(equalLineVis).toEqual({
+      kind: 'k2-compare',
+      variant: 'number-line',
+      valueA: 6,
+      valueB: 6,
+      hideComparison: true,
+    });
+    const equalLineHtml = renderToStaticMarkup(createElement(ProblemVisual, { visual: equalLineVis! }));
+    expect(equalLineHtml).toContain('A &amp; B: 6');
+    expect(equalLineHtml).not.toContain('>A: 6<');
+    expect(equalLineHtml).not.toContain('>B: 6<');
+
+    // 3. Screenshot Baseline: 10 = 1 + ? (gk-unit-5) -> number-bond(10, 1, null, 'partB')
+    const basePrompt = 'Maya shakes and spills 10 counters: 1 land amber and the rest land rose. Complete 10 = 1 + ?';
+    const baseVis = deriveTopicPrintVisual('gk-unit-5', basePrompt, 'K.OA.A.3');
+    expect(baseVis).toEqual({
+      kind: 'number-bond',
+      whole: 10,
+      partA: 1,
+      partB: null,
+      unknown: 'partB',
+    });
+
+    // 4. Dual hundredths-grid comparison vs unshaded single Shade hundredths-grid (RC-4A)
+    const cmpDecVis = deriveTopicPrintVisual('g4-unit-4', 'Compare: 1.4 ___ 1.35', '4.NF.C.7');
+    expect(cmpDecVis).toEqual({
+      kind: 'g4-place-value-decimals',
+      variant: 'hundredths-grid',
+      value: '1.4',
+      secondValue: '1.35',
+    });
+    const cmpDecWs = worksheetVisualToPdfWorkspace(cmpDecVis!);
+    expect(cmpDecWs).toEqual({
+      kind: 'hundredths-grid',
+      shadedA: 40,
+      shadedB: 35,
+      labelA: '1.4',
+      labelB: '1.35',
+    });
+    assertPdfWorkspaceBounds(cmpDecWs!);
+    const cmpDecHtml = renderToStaticMarkup(createElement(ProblemVisual, { visual: cmpDecVis! }));
+    expect(cmpDecHtml).toContain('1 whole unit blocks for 1.4');
+    expect(cmpDecHtml).toContain('1 whole unit blocks for 1.35');
+    expect(cmpDecHtml).toContain('1.4');
+    expect(cmpDecHtml).toContain('1.35');
+    expect(cmpDecHtml).not.toMatch(/\sstyle\s*=/i);
+
+    const cmp2DecWs = worksheetVisualToPdfWorkspace({
+      kind: 'g4-place-value-decimals',
+      variant: 'hundredths-grid',
+      value: '2.08',
+      secondValue: '2.8',
+    });
+    expect(cmp2DecWs).toEqual({
+      kind: 'hundredths-grid',
+      shadedA: 8,
+      shadedB: 80,
+      labelA: '2.08',
+      labelB: '2.8',
+    });
+
+    const addDecVis = deriveTopicPrintVisual('g4-unit-4', 'Add: 3/10 + 45/100 = ?', '4.NF.C.5');
+    expect(addDecVis).toEqual({
+      kind: 'g4-place-value-decimals',
+      variant: 'hundredths-grid',
+      value: '0',
+    });
+    const addDecWs = worksheetVisualToPdfWorkspace(addDecVis!);
+    expect(addDecWs).toEqual({ kind: 'hundredths-grid' });
+    expect(addDecWs?.kind === 'hundredths-grid' ? addDecWs.shadedA : 'bad').toBeUndefined();
+    const addDecHtml = renderToStaticMarkup(createElement(ProblemVisual, { visual: addDecVis! }));
+    expect(addDecHtml).toContain('Show on grid and write:');
+    expect((addDecHtml.match(/<rect\b/g) ?? []).length).toBe(1);
+    expect(addDecHtml).not.toContain('0.75');
+
+    // 5. All k2-compare variants & PDF mappings
+    const tenFramesCmp = deriveTopicPrintVisual(
+      'gk-unit-2',
+      'Group A has 4 stars and Group B has 7 stars. Which group has MORE?',
+      'K.CC.C.6'
+    );
+    expect(tenFramesCmp).toEqual({
+      kind: 'k2-compare',
+      variant: 'ten-frames',
+      labelA: 'Group A',
+      valueA: 4,
+      labelB: 'Group B',
+      valueB: 7,
+      hideComparison: true,
+    });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(tenFramesCmp!)!);
+
+    const balEqVis = deriveTopicPrintVisual(
+      'g1-unit-2',
+      'Is this equation True or False? 5 + 3 = 4 + 4',
+      '1.OA.D.7'
+    );
+    expect(balEqVis).toEqual({
+      kind: 'k2-compare',
+      variant: 'balance-eq',
+      labelA: '5 + 3',
+      labelB: '4 + 4',
+      hideComparison: true,
+    });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(balEqVis!)!);
+    const balHtml = renderToStaticMarkup(createElement(ProblemVisual, { visual: balEqVis! }));
+    expect(balHtml).toContain('5 + 3');
+    expect(balHtml).toContain('4 + 4');
+    expect(balHtml).not.toMatch(/\b(?:True|False)\b/i);
+
+    const lenOrderVis = deriveTopicPrintVisual(
+      'g1-unit-6',
+      'Order these three objects from shortest to longest: Crayon (6 cubes), Pencil (9 cubes), Marker (4 cubes).',
+      '1.MD.A.1'
+    );
+    expect(lenOrderVis).toEqual({
+      kind: 'k2-compare',
+      variant: 'length-order',
+      items: [
+        { label: 'Crayon', units: 6 },
+        { label: 'Pencil', units: 9 },
+        { label: 'Marker', units: 4 },
+      ],
+      unitLabel: 'cubes',
+      hideComparison: true,
+    });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(lenOrderVis!)!);
+
+    const weightVis = deriveTopicPrintVisual(
+      'gk-unit-7',
+      'Compare Apple (4 blocks) and Shoe (9 blocks). Which one is heavier?',
+      'K.MD.A.2'
+    );
+    expect(weightVis).toEqual({
+      kind: 'k2-compare',
+      variant: 'weight-capacity',
+      labelA: 'Apple',
+      valueA: 4,
+      labelB: 'Shoe',
+      valueB: 9,
+      unitLabel: 'blocks',
+      hideComparison: true,
+    });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(weightVis!)!);
+
+    const pvCmpVis = deriveTopicPrintVisual(
+      'g2-unit-5',
+      'Compare the two 3-digit numbers: 418 ___ 481',
+      '2.NBT.A.4'
+    );
+    expect(pvCmpVis).toEqual({
+      kind: 'k2-compare',
+      variant: 'place-value',
+      valueA: 418,
+      valueB: 481,
+      hideComparison: true,
+    });
+    const pvCmpWs = worksheetVisualToPdfWorkspace(pvCmpVis!);
+    expect(pvCmpWs).toEqual({
+      kind: 'place-value-table',
+      columns: ['H', 'T', 'O'],
+      seedRows: [
+        ['4', '1', '8'],
+        ['4', '8', '1'],
+      ],
+    });
+    assertPdfWorkspaceBounds(pvCmpWs!);
+
+    // 6. All k2-shape-diagram variants & non-spoiling HTML
+    const solidVis = deriveTopicPrintVisual('gk-unit-7', 'How many flat faces does a 3D cube have?', 'K.G.B.4');
+    expect(solidVis).toEqual({ kind: 'k2-shape-diagram', variant: 'solid-shape', shapeId: 'cube' });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(solidVis!)!);
+
+    const posVis = deriveTopicPrintVisual(
+      'gk-unit-3',
+      'Picture clue: "above" — Which position word tells where the Bird is compared to the Tree?',
+      'K.G.A.1'
+    );
+    expect(posVis).toEqual({
+      kind: 'k2-shape-diagram',
+      variant: 'position',
+      subjectLabel: 'Bird',
+      anchorLabel: 'Tree',
+    });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(posVis!)!);
+
+    const puzzleVis = deriveTopicPrintVisual(
+      'gk-unit-3',
+      'Shape puzzle: You match triangles edge-to-edge to build 1 Hexagon. How many triangles make this?',
+      'K.G.B.6'
+    );
+    expect(puzzleVis).toEqual({
+      kind: 'k2-shape-diagram',
+      variant: 'shape-puzzle',
+      targetName: 'Hexagon',
+      pieceName: 'triangles',
+    });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(puzzleVis!)!);
+
+    const sharesVis = deriveTopicPrintVisual(
+      'g2-unit-6',
+      'A rectangle is partitioned into 3 equal shares. What is one share called?',
+      '2.G.A.3'
+    );
+    expect(sharesVis).toEqual({
+      kind: 'k2-shape-diagram',
+      variant: 'equal-shares',
+      shareShape: 'rectangle',
+      shares: 3,
+    });
+    assertPdfWorkspaceBounds(worksheetVisualToPdfWorkspace(sharesVis!)!);
+    const sharesHtml = renderToStaticMarkup(createElement(ProblemVisual, { visual: sharesVis! }));
+    expect(sharesHtml).not.toMatch(/\b(?:thirds|third|halves|fourths)\b/i);
+
+    // 7. Broken ruler startUnit (RC-2A)
+    const brokenRulerVis = deriveTopicPrintVisual(
+      'g2-unit-3',
+      'A ribbon starts at 3 in and ends at 8 in on the inch ruler. How long is it?',
+      '2.MD.A.1'
+    );
+    expect(brokenRulerVis).toEqual({
+      kind: 'ruler-measure',
+      unit: 'in',
+      maxUnits: 12,
+      startUnit: 3,
+      objectUnits: 5,
+      objectLabel: 'Ribbon',
+      hideMeasurement: true,
+    });
+    const brokenRulerWs = worksheetVisualToPdfWorkspace(brokenRulerVis!);
+    expect(brokenRulerWs).toEqual({
+      kind: 'ruler-measure',
+      unit: 'in',
+      maxUnits: 12,
+      startUnit: 3,
+      objectUnits: 5,
+      objectLabel: 'Ribbon',
+      hideMeasurement: true,
+    });
+    assertPdfWorkspaceBounds(brokenRulerWs!);
+    const brokenRulerHtml = renderToStaticMarkup(createElement(ProblemVisual, { visual: brokenRulerVis! }));
+    expect(brokenRulerHtml).toContain('Ribbon: ?');
+    expect(brokenRulerHtml).not.toContain('5 in');
+
+    // 8. Grade 2 whole-unit line-plot including single-value zero-span guard (RC-2B)
+    const lpVis = deriveTopicPrintVisual(
+      'g2-unit-3',
+      'Line plot lengths of straws (cm): 4, 5, 5, 7.',
+      '2.MD.D.9'
+    );
+    expect(lpVis).toEqual({
+      kind: 'g3-measurement-time',
+      variant: 'line-plot',
+      linePlotWholeValues: [4, 5, 5, 7],
+      linePlotUnit: 'cm',
+      linePlotLabel: 'straws (cm)',
+    });
+    const lpWs = worksheetVisualToPdfWorkspace(lpVis!);
+    expect(lpWs).toEqual({
+      kind: 'line-plot',
+      labels: ['4', '5', '6', '7'],
+      counts: [1, 2, 0, 1],
+    });
+    assertPdfWorkspaceBounds(lpWs!);
+
+    const singleValLpVis: WorksheetVisual = {
+      kind: 'g3-measurement-time',
+      variant: 'line-plot',
+      linePlotWholeValues: [5, 5, 5],
+      linePlotUnit: 'in',
+      linePlotLabel: 'ribbons (in)',
+    };
+    const singleValLpWs = worksheetVisualToPdfWorkspace(singleValLpVis);
+    expect(singleValLpWs).toEqual({
+      kind: 'line-plot',
+      labels: ['5', '6'],
+      counts: [3, 0],
+    });
+    const singleValLpHtml = renderToStaticMarkup(createElement(ProblemVisual, { visual: singleValLpVis }));
+    expect(singleValLpHtml).not.toContain('NaN');
+    expect(singleValLpHtml).not.toMatch(/\sstyle\s*=/i);
+
+    // 9. G3-G5 rounding place-value-table fallback (RC-3A, RC-4B, RC-5A)
+    expect(deriveTopicPdfWorkspace('g3-unit-3', 'Round 602 to the nearest 100.', '3.NBT.A.1')).toEqual({
+      kind: 'place-value-table',
+      columns: ['H', 'T', 'O'],
+      seedRows: [['6', '0', '2']],
+    });
+    expect(deriveTopicPdfWorkspace('g4-unit-4', 'Round 8,247 to the nearest 10.', '4.NBT.A.3')).toEqual({
+      kind: 'place-value-table',
+      columns: ['HTh', 'TTh', 'Th', 'H', 'T', 'O'],
+      seedRows: [['', '', '8', '2', '4', '7']],
+    });
+    expect(deriveTopicPdfWorkspace('unit-5', 'Round 12.481 to the nearest tenth.', '5.NBT.A.4')).toEqual({
+      kind: 'place-value-table',
+      columns: ['T', 'O', '.', 't', 'h', 'th'],
+      seedRows: [['1', '2', '.', '4', '8', '1']],
+    });
   });
 });

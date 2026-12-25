@@ -238,17 +238,18 @@ export function selectWorkStyle(visual: WorksheetVisual): 'box' | 'grid' | 'line
 }
 
 export function resolveWorksheetGrade(spec: WorksheetSpec): GradeId {
+  if (/\bKindergarten\b|\bGrade\s*K\b|\bK\.[A-Z]/i.test(spec.subtitle)) return 0;
+  if (/\bGrade\s*1\b|\b1\.[A-Z]/i.test(spec.subtitle)) return 1;
+  if (/\bGrade\s*2\b|\b2\.[A-Z]/i.test(spec.subtitle)) return 2;
+  if (/\bGrade\s*3\b|\b3\.[A-Z]/i.test(spec.subtitle)) return 3;
+  if (/\bGrade\s*4\b|\b4\.[A-Z]/i.test(spec.subtitle)) return 4;
+  if (/\bGrade\s*5\b|\b5\.[A-Z]/i.test(spec.subtitle)) return 5;
   const firstKind = spec.problems[0]?.visual.kind ?? '';
   if (firstKind.startsWith('g3-')) return 3;
   if (firstKind.startsWith('g4-')) return 4;
   if (firstKind.startsWith('gk-')) return 0;
   if (firstKind.startsWith('g1-')) return 1;
   if (firstKind.startsWith('g2-')) return 2;
-  if (/\bKindergarten\b|\bGrade\s*K\b|\bK\.[A-Z]/i.test(spec.subtitle)) return 0;
-  if (/\bGrade\s*1\b|\b1\.[A-Z]/i.test(spec.subtitle)) return 1;
-  if (/\bGrade\s*2\b|\b2\.[A-Z]/i.test(spec.subtitle)) return 2;
-  if (/\bGrade\s*3\b|\b3\.[A-Z]/i.test(spec.subtitle)) return 3;
-  if (/\bGrade\s*4\b|\b4\.[A-Z]/i.test(spec.subtitle)) return 4;
   if (firstKind === 'coin-tray' || firstKind === 'ruler-measure') return 2;
   if (firstKind === 'ten-frame' || firstKind === 'number-bond') return 0;
   if (firstKind === 'base-ten-chart' || firstKind === 'open-number-line' || firstKind === 'clock-face') {

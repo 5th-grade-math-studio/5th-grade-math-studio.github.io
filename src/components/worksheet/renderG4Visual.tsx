@@ -331,6 +331,56 @@ function mapWholeToSixCols(raw: string): Record<string, string> {
   return out;
 }
 
+function parseDecimalParts(raw: string): { wholeBlocks: number; hundredths: number } {
+  const cleaned = raw.trim().replace(/,/g, '');
+  const [intPartRaw = '0', fracPartRaw = ''] = cleaned.split('.');
+  const wholeBlocks = /^\d+$/.test(intPartRaw) ? Math.min(4, Number(intPartRaw)) : 0;
+  const fracDigits = fracPartRaw.replace(/[^0-9]/g, '').padEnd(2, '0').slice(0, 2);
+  const hundredths = /^\d{2}$/.test(fracDigits) ? Math.max(0, Math.min(100, Number(fracDigits))) : 0;
+  return { wholeBlocks, hundredths };
+}
+
+function PrintHundredthsSvg({
+  shadedCount,
+  fillColor,
+  label,
+}: {
+  shadedCount: number;
+  fillColor: string;
+  label: string;
+}) {
+  return (
+    <svg viewBox="0 0 104 104" className="h-18 w-18 shrink-0 print-swatch" role="img" aria-label={label}>
+      <rect x="2" y="2" width="100" height="100" fill="#ffffff" stroke="#1e293b" strokeWidth="1.5" />
+      {shadedCount > 0 &&
+        Array.from({ length: shadedCount }, (_, idx) => {
+          const col = Math.floor(idx / 10);
+          const row = idx % 10;
+          return (
+            <rect
+              key={idx}
+              x={2 + col * 10}
+              y={2 + row * 10}
+              width="10"
+              height="10"
+              fill={fillColor}
+            />
+          );
+        })}
+      {Array.from({ length: 9 }, (_, idx) => {
+        const pos = 2 + (idx + 1) * 10;
+        return (
+          <g key={idx}>
+            <line x1={pos} y1="2" x2={pos} y2="102" stroke="#94a3b8" strokeWidth="0.7" />
+            <line x1="2" y1={pos} x2="102" y2={pos} stroke="#94a3b8" strokeWidth="0.7" />
+          </g>
+        );
+      })}
+      <rect x="2" y="2" width="100" height="100" fill="none" stroke="#1e293b" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 function PrintG4PlaceValueDecimals({
   visual,
 }: {
@@ -381,15 +431,68 @@ function PrintG4PlaceValueDecimals({
   }
 
   if (visual.variant === 'hundredths-grid') {
-    const cleaned = visual.value.trim().replace(/,/g, '');
-    const [intPartRaw = '0'] = cleaned.split('.');
-    const wholeBlocks = /^\d+$/.test(intPartRaw) ? Math.min(4, Number(intPartRaw)) : 0;
+    const partsA = parseDecimalParts(visual.value);
+
+    if (visual.secondValue !== undefined) {
+      const partsB = parseDecimalParts(visual.secondValue);
+      return (
+        <div className="mt-1.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-around gap-2">
+            <div className="flex items-center gap-1">
+              {partsA.wholeBlocks >= 1 && (
+                <div className="flex flex-col gap-0.5" aria-label={`${partsA.wholeBlocks} whole unit blocks for ${visual.value}`}>
+                  {Array.from({ length: partsA.wholeBlocks }, (_, i) => (
+                    <div
+                      key={i}
+                      className="flex h-5 w-5 items-center justify-center rounded border border-slate-700 bg-indigo-100 text-[8.5px] font-black text-indigo-950 print-swatch"
+                    >
+                      1
+                    </div>
+                  ))}
+                </div>
+              )}
+              <PrintHundredthsSvg
+                shadedCount={partsA.hundredths}
+                fillColor="#e0e7ff"
+                label={`10 by 10 hundredths grid for ${visual.value}`}
+              />
+            </div>
+
+            <div className="flex items-center gap-1">
+              {partsB.wholeBlocks >= 1 && (
+                <div className="flex flex-col gap-0.5" aria-label={`${partsB.wholeBlocks} whole unit blocks for ${visual.secondValue}`}>
+                  {Array.from({ length: partsB.wholeBlocks }, (_, i) => (
+                    <div
+                      key={i}
+                      className="flex h-5 w-5 items-center justify-center rounded border border-amber-700 bg-amber-100 text-[8.5px] font-black text-amber-950 print-swatch"
+                    >
+                      1
+                    </div>
+                  ))}
+                </div>
+              )}
+              <PrintHundredthsSvg
+                shadedCount={partsB.hundredths}
+                fillColor="#fef3c7"
+                label={`10 by 10 hundredths grid for ${visual.secondValue}`}
+              />
+            </div>
+          </div>
+
+          <div className="tabular-nums flex items-center justify-center gap-1.5 text-xs font-extrabold text-slate-900">
+            <span>{visual.value}</span>
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-600" />
+            <span>{visual.secondValue}</span>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div className="mt-1.5 flex items-center gap-2.5">
-        {wholeBlocks >= 1 && (
-          <div className="flex flex-col gap-1" aria-label={`${wholeBlocks} whole unit blocks`}>
-            {Array.from({ length: wholeBlocks }, (_, i) => (
+        {partsA.wholeBlocks >= 1 && (
+          <div className="flex flex-col gap-1" aria-label={`${partsA.wholeBlocks} whole unit blocks`}>
+            {Array.from({ length: partsA.wholeBlocks }, (_, i) => (
               <div
                 key={i}
                 className="flex h-6 w-6 items-center justify-center rounded border border-slate-700 bg-indigo-100 text-[9px] font-black text-indigo-950 print-swatch"
@@ -412,20 +515,10 @@ function PrintG4PlaceValueDecimals({
           })}
         </svg>
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          {visual.secondValue ? (
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-              <span>{visual.value}</span>
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-600" />
-              <span>{visual.secondValue}</span>
-            </div>
-          ) : (
-            <>
-              <div>Show on grid and write:</div>
-              <div>
-                Answer: <span className="inline-block w-16 border-b border-slate-700" />
-              </div>
-            </>
-          )}
+          <div>Show on grid and write:</div>
+          <div>
+            Answer: <span className="inline-block w-16 border-b border-slate-700" />
+          </div>
         </div>
       </div>
     );

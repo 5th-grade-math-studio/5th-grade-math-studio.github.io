@@ -539,6 +539,18 @@ export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
 
     case 'g3-add-sub-1000': {
       if (visual.variant === 'round-10' || visual.variant === 'round-100') {
+        if (
+          visual.lower === undefined &&
+          visual.mid === undefined &&
+          visual.upper === undefined
+        ) {
+          const cols = visual.a >= 1000 ? ['Th', 'H', 'T', 'O'] : ['H', 'T', 'O'];
+          return {
+            kind: 'place-value-table',
+            columns: cols,
+            seedRows: [mapWholeToCols(String(visual.a), cols)],
+          };
+        }
         return {
           kind: 'number-line',
           min: 0,
@@ -689,6 +701,32 @@ export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         };
       }
       if (visual.variant === 'line-plot') {
+        if (visual.linePlotWholeValues && visual.linePlotWholeValues.length > 0) {
+          const rawInts = visual.linePlotWholeValues
+            .filter((v) => Number.isFinite(v) && v >= 0 && v <= 100)
+            .map((v) => Math.round(v));
+          if (rawInts.length > 0) {
+            const minInt = Math.min(...rawInts);
+            let maxInt = Math.max(...rawInts);
+            if (maxInt <= minInt) {
+              maxInt = minInt + 1;
+            }
+            if (maxInt - minInt + 1 > 24) {
+              maxInt = minInt + 23;
+            }
+            const countMap = new Map<number, number>();
+            for (const n of rawInts) {
+              countMap.set(n, (countMap.get(n) ?? 0) + 1);
+            }
+            const labels: string[] = [];
+            const counts: number[] = [];
+            for (let v = minInt; v <= maxInt && labels.length < 24; v++) {
+              labels.push(String(v));
+              counts.push(Math.min(15, countMap.get(v) ?? 0));
+            }
+            return { kind: 'line-plot', labels, counts };
+          }
+        }
         const rawQuarters = (visual.linePlotQuarters ?? []).filter((q) => Number.isFinite(q) && q >= 0 && q <= 20);
         let minWhole = 0;
         let maxWhole = 4;

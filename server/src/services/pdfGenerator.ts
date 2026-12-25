@@ -52,6 +52,8 @@ function sanitizePdfText(text: string): string {
     .replaceAll('³', '^3')
     .replaceAll('⁴', '^4')
     .replaceAll('⁵', '^5')
+    .replaceAll('●', '*')
+    .replaceAll('○', '(__)')
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
 }
 

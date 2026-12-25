@@ -154,6 +154,8 @@ export const PdfWorkspaceSchema = z.discriminatedUnion('kind', [
     kind: z.literal('hundredths-grid'),
     shadedA: z.number().int().min(0).max(100).optional(),
     shadedB: z.number().int().min(0).max(100).optional(),
+    labelA: z.string().trim().max(24).optional(),
+    labelB: z.string().trim().max(24).optional(),
   }),
   z.object({
     kind: z.literal('place-value-table'),
@@ -312,9 +314,59 @@ export const PdfWorkspaceSchema = z.discriminatedUnion('kind', [
     kind: z.literal('ruler-measure'),
     unit: z.enum(['cm', 'in']),
     maxUnits: z.number().int().min(1).max(30),
+    startUnit: z.number().int().min(0).max(29).optional(),
     objectUnits: z.number().int().min(0).max(30).optional(),
     objectLabel: z.string().trim().max(32).optional(),
     hideMeasurement: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('k2-compare'),
+    variant: z.enum([
+      'ten-frames',
+      'number-line',
+      'balance-eq',
+      'length-order',
+      'weight-capacity',
+    ]),
+    labelA: z.string().trim().max(32).optional(),
+    valueA: z.number().finite().min(0).max(1000).optional(),
+    labelB: z.string().trim().max(32).optional(),
+    valueB: z.number().finite().min(0).max(1000).optional(),
+    items: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1).max(24),
+          units: z.number().finite().min(0).max(100),
+        })
+      )
+      .max(5)
+      .optional(),
+    unitLabel: z.string().trim().max(24).optional(),
+    hideComparison: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('k2-shape-diagram'),
+    variant: z.enum(['flat-shape', 'solid-shape', 'position', 'shape-puzzle', 'equal-shares']),
+    shapeId: z
+      .enum([
+        'circle',
+        'triangle',
+        'square',
+        'rectangle',
+        'hexagon',
+        'cube',
+        'sphere',
+        'cone',
+        'cylinder',
+      ])
+      .optional(),
+    rotationDeg: z.number().int().min(0).max(360).optional(),
+    shares: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+    shareShape: z.enum(['circle', 'rectangle', 'square']).optional(),
+    subjectLabel: z.string().trim().max(32).optional(),
+    anchorLabel: z.string().trim().max(32).optional(),
+    targetName: z.string().trim().max(32).optional(),
+    pieceName: z.string().trim().max(32).optional(),
   }),
 ]);
 

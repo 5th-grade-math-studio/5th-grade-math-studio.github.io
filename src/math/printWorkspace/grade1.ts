@@ -135,33 +135,17 @@ function deriveG1Unit2(prompt: string): WorksheetVisual | undefined {
     };
   }
 
-  const trueFalseMatch = prompt.match(/Is this equation True or False\?\s*(.+)/i);
+  const trueFalseMatch = prompt.match(/Is this equation True or False\?\s*(.+?)\s*=\s*(.+)/i);
   if (trueFalseMatch) {
-    const eqMatch = trueFalseMatch[1].match(
-      /(\d+)(?:\s*\+\s*(\d+))?\s*=\s*(\d+)(?:\s*\+\s*(\d+))?/
-    );
-    if (eqMatch) {
-      const leftA = Number(eqMatch[1]);
-      const leftB = eqMatch[2] !== undefined ? Number(eqMatch[2]) : null;
-      const rightA = Number(eqMatch[3]);
-      const rightB = eqMatch[4] !== undefined ? Number(eqMatch[4]) : null;
-      if (leftB !== null) {
-        return {
-          kind: 'number-bond',
-          whole: null,
-          partA: leftA,
-          partB: leftB,
-          unknown: 'whole',
-        };
-      }
-      return {
-        kind: 'number-bond',
-        whole: null,
-        partA: rightA,
-        partB: rightB ?? 0,
-        unknown: 'whole',
-      };
-    }
+    const lhs = trueFalseMatch[1].trim();
+    const rhs = trueFalseMatch[2].replace(/[.?]+$/, '').trim();
+    return {
+      kind: 'k2-compare',
+      variant: 'balance-eq',
+      labelA: lhs,
+      labelB: rhs,
+      hideComparison: true,
+    };
   }
 
   const missingBalMatch = prompt.match(
@@ -268,13 +252,13 @@ function deriveG1Unit4(prompt: string): WorksheetVisual | undefined {
   const cmpMatch = prompt.match(/Compare the two-digit numbers:\s*(\d+)\s*___\s*(\d+)/i);
   if (cmpMatch) {
     const a = Math.max(0, Math.min(99, Number(cmpMatch[1])));
+    const b = Math.max(0, Math.min(99, Number(cmpMatch[2])));
     return {
-      kind: 'base-ten-chart',
-      hundreds: 0,
-      tens: Math.floor(a / 10),
-      ones: a % 10,
-      showValueBoxes: true,
-      hideTotal: true,
+      kind: 'k2-compare',
+      variant: 'place-value',
+      valueA: a,
+      valueB: b,
+      hideComparison: true,
     };
   }
   return undefined;
@@ -327,22 +311,44 @@ function deriveG1Unit5(prompt: string): WorksheetVisual | undefined {
 }
 
 function deriveG1Unit6(prompt: string): WorksheetVisual | undefined {
-  if (/Order these three objects/i.test(prompt)) {
-    return {
-      kind: 'open-number-line',
-      min: 0,
-      max: 15,
-      start: 0,
-      jumps: [],
-      hideEnd: true,
-    };
+  const orderMatch = prompt.match(/Order these three objects from [^:]+:\s*(.+?)\.?$/i);
+  if (orderMatch) {
+    const items: Array<{ label: string; units: number }> = [];
+    for (const seg of orderMatch[1].split(',')) {
+      const m = seg.trim().match(/^(.+?)\s*\((\d+)\s+cubes?\)$/i);
+      if (m) {
+        items.push({
+          label: m[1].trim(),
+          units: Math.max(0, Math.min(100, Number(m[2]))),
+        });
+      }
+    }
+    if (items.length > 0) {
+      return {
+        kind: 'k2-compare',
+        variant: 'length-order',
+        items,
+        unitLabel: 'cubes',
+        hideComparison: true,
+      };
+    }
   }
 
-  if (/unit cubes long/i.test(prompt)) {
+  const layMatch = prompt.match(
+    /You lay (\d+) cubes? and then (\d+) cubes? more end-to-end along a (.+?) with no gaps or overlaps/i
+  );
+  if (layMatch) {
+    const a = Number(layMatch[1]);
+    const b = Number(layMatch[2]);
+    const rawObj = layMatch[3].trim();
+    const objectLabel = rawObj.charAt(0).toUpperCase() + rawObj.slice(1);
+    const total = a + b;
     return {
       kind: 'ruler-measure',
       unit: 'in',
-      maxUnits: 20,
+      maxUnits: Math.min(30, Math.max(15, total + 2)),
+      objectUnits: total,
+      objectLabel,
       hideMeasurement: true,
     };
   }
@@ -382,13 +388,13 @@ function deriveG1Unit7(prompt: string): WorksheetVisual | undefined {
     };
   }
 
-  if (/partitioned into (?:2|4) equal shares/i.test(prompt)) {
+  const sharesMatch = prompt.match(/A (circle|rectangle|square) is partitioned into (2|4) equal shares/i);
+  if (sharesMatch) {
     return {
-      kind: 'number-bond',
-      whole: 1,
-      partA: null,
-      partB: null,
-      unknown: 'partA',
+      kind: 'k2-shape-diagram',
+      variant: 'equal-shares',
+      shareShape: sharesMatch[1].toLowerCase() as 'circle' | 'rectangle' | 'square',
+      shares: Number(sharesMatch[2]) as 2 | 4,
     };
   }
   return undefined;

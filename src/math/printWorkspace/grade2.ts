@@ -142,24 +142,23 @@ function deriveG2Unit2(prompt: string): WorksheetVisual | undefined {
 }
 
 function deriveG2Unit3(prompt: string): WorksheetVisual | undefined {
-  const brokenRulerMatch = prompt.match(/starts at (\d+) (in|cm) and ends at (\d+) (?:in|cm) on the (inch|centimeter) ruler/i);
+  const brokenRulerMatch = prompt.match(
+    /A (.+?) starts at (\d+) (in|cm) and ends at (\d+) (?:in|cm) on the (?:inch|centimeter) ruler/i
+  );
   if (brokenRulerMatch) {
-    const startTick = Number(brokenRulerMatch[1]);
-    const unit = brokenRulerMatch[2].toLowerCase() === 'cm' ? 'cm' : 'in';
-    if (unit === 'in') {
-      return {
-        kind: 'open-number-line',
-        min: 0,
-        max: 12,
-        start: startTick,
-        jumps: [],
-        hideEnd: true,
-      };
-    }
+    const rawObj = brokenRulerMatch[1].trim();
+    const objectLabel = rawObj.charAt(0).toUpperCase() + rawObj.slice(1);
+    const startTick = Number(brokenRulerMatch[2]);
+    const unit = brokenRulerMatch[3].toLowerCase() === 'cm' ? 'cm' : 'in';
+    const endTick = Number(brokenRulerMatch[4]);
+    const maxUnits = Math.min(30, Math.max(unit === 'in' ? 12 : 25, endTick));
     return {
       kind: 'ruler-measure',
-      unit: 'cm',
-      maxUnits: 25,
+      unit,
+      maxUnits,
+      startUnit: startTick,
+      objectUnits: Math.max(1, endTick - startTick),
+      objectLabel,
       hideMeasurement: true,
     };
   }
@@ -188,31 +187,21 @@ function deriveG2Unit3(prompt: string): WorksheetVisual | undefined {
     };
   }
 
-  const lpMatch = prompt.match(/Line plot lengths of [a-z]+ \((in|cm)\):\s*([^.]+)\./i);
+  const lpMatch = prompt.match(/Line plot lengths of ([a-z ]+?) \((in|cm)\):\s*([^.]+)\./i);
   if (lpMatch) {
-    const unit = lpMatch[1].toLowerCase() === 'cm' ? 'cm' : 'in';
-    const nums = lpMatch[2]
+    const itemLabel = lpMatch[1].trim();
+    const unit = lpMatch[2].toLowerCase() === 'cm' ? 'cm' : 'in';
+    const nums = lpMatch[3]
       .split(',')
       .map((s) => Number(s.trim()))
       .filter((n) => Number.isFinite(n));
     if (nums.length > 0) {
-      const minVal = Math.min(...nums);
-      const maxVal = Math.max(...nums);
-      if (/difference between the longest and shortest/i.test(prompt)) {
-        return {
-          kind: 'number-bond',
-          whole: maxVal,
-          partA: minVal,
-          partB: null,
-          unknown: 'partB',
-        };
-      }
       return {
-        kind: 'open-number-line',
-        min: 0,
-        max: unit === 'in' ? 12 : 25,
-        jumps: [],
-        hideEnd: true,
+        kind: 'g3-measurement-time',
+        variant: 'line-plot',
+        linePlotWholeValues: nums,
+        linePlotUnit: unit,
+        linePlotLabel: `${itemLabel} (${unit})`,
       };
     }
     return {
@@ -306,14 +295,14 @@ function deriveG2Unit5(prompt: string): WorksheetVisual | undefined {
 
   const cmpMatch = prompt.match(/Compare the two 3-digit numbers:\s*(\d+)\s*___\s*(\d+)/i);
   if (cmpMatch) {
-    const a = Number(cmpMatch[1]);
+    const a = Math.max(0, Math.min(999, Number(cmpMatch[1])));
+    const b = Math.max(0, Math.min(999, Number(cmpMatch[2])));
     return {
-      kind: 'base-ten-chart',
-      hundreds: Math.max(0, Math.min(9, Math.floor(a / 100))),
-      tens: Math.floor((a % 100) / 10),
-      ones: a % 10,
-      showValueBoxes: true,
-      hideTotal: true,
+      kind: 'k2-compare',
+      variant: 'place-value',
+      valueA: a,
+      valueB: b,
+      hideComparison: true,
     };
   }
   return undefined;
@@ -364,31 +353,29 @@ function deriveG2Unit6(prompt: string): WorksheetVisual | undefined {
     }
   }
 
-  const sharesMatch = prompt.match(/partitioned into (\d+) equal shares/i);
+  const sharesMatch = prompt.match(/A (circle|rectangle|square) is partitioned into (2|3|4) equal shares/i);
   if (sharesMatch) {
-    const parts = Math.max(2, Math.min(4, Number(sharesMatch[1])));
     return {
-      kind: 'g3-equal-groups',
-      variant: 'array',
-      groups: 1,
-      size: parts,
-      itemLabel: 'equal shares',
+      kind: 'k2-shape-diagram',
+      variant: 'equal-shares',
+      shareShape: sharesMatch[1].toLowerCase() as 'circle' | 'rectangle' | 'square',
+      shares: Number(sharesMatch[2]) as 2 | 3 | 4,
     };
   }
   return undefined;
 }
 
 function deriveG2Unit7(prompt: string): WorksheetVisual | undefined {
-  const addSubMatch = prompt.match(/(?:Add|Subtract) within 1,000:\s*(\d+)\s*[+−-]\s*(\d+)\s*=\s*\?/i);
+  const addSubMatch = prompt.match(/(Add|Subtract) within 1,000:\s*([\d,]+)\s*([+−-])\s*([\d,]+)\s*=\s*\?/i);
   if (addSubMatch) {
-    const a = Math.max(0, Math.min(999, Number(addSubMatch[1])));
+    const isAdd = addSubMatch[1].toLowerCase() === 'add' || addSubMatch[3] === '+';
+    const a = Math.max(0, Math.min(999, Number(addSubMatch[2].replace(/,/g, ''))));
+    const b = Math.max(0, Math.min(999, Number(addSubMatch[4].replace(/,/g, ''))));
     return {
-      kind: 'base-ten-chart',
-      hundreds: Math.floor(a / 100),
-      tens: Math.floor((a % 100) / 10),
-      ones: a % 10,
-      showValueBoxes: true,
-      hideTotal: true,
+      kind: 'g3-add-sub-1000',
+      variant: isAdd ? 'add' : 'sub',
+      a,
+      b,
     };
   }
 

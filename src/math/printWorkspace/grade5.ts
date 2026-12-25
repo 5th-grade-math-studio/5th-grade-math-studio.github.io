@@ -344,6 +344,22 @@ export function g5WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
 
     case 'decimals-place-value': {
       if (visual.variant === 'round') {
+        if (
+          visual.lower === undefined &&
+          visual.mid === undefined &&
+          visual.upper === undefined
+        ) {
+          const [intPart = ''] = visual.a.trim().replace(/,/g, '').split('.');
+          const cols =
+            intPart.replace(/[^0-9]/g, '').length >= 3
+              ? ['H', 'T', 'O', '.', 't', 'h', 'th']
+              : ['T', 'O', '.', 't', 'h', 'th'];
+          return {
+            kind: 'place-value-table',
+            columns: cols,
+            seedRows: [mapDecimalToCols(visual.a, cols)],
+          };
+        }
         return {
           kind: 'number-line',
           min: 0,

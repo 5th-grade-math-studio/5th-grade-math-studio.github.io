@@ -52,9 +52,48 @@ export type K2WorksheetVisual =
       kind: 'ruler-measure';
       unit: 'cm' | 'in';
       maxUnits: number;
+      startUnit?: number;
       objectUnits?: number;
       objectLabel?: string;
       hideMeasurement?: boolean;
+    }
+  | {
+      kind: 'k2-compare';
+      variant:
+        | 'ten-frames'
+        | 'number-line'
+        | 'balance-eq'
+        | 'length-order'
+        | 'weight-capacity'
+        | 'place-value';
+      labelA?: string;
+      valueA?: number;
+      labelB?: string;
+      valueB?: number;
+      items?: Array<{ label: string; units: number }>;
+      unitLabel?: string;
+      hideComparison?: boolean;
+    }
+  | {
+      kind: 'k2-shape-diagram';
+      variant: 'flat-shape' | 'solid-shape' | 'position' | 'shape-puzzle' | 'equal-shares';
+      shapeId?:
+        | 'circle'
+        | 'triangle'
+        | 'square'
+        | 'rectangle'
+        | 'hexagon'
+        | 'cube'
+        | 'sphere'
+        | 'cone'
+        | 'cylinder';
+      rotationDeg?: 0 | 45 | 180;
+      shares?: 2 | 3 | 4;
+      shareShape?: 'circle' | 'rectangle' | 'square';
+      subjectLabel?: string;
+      anchorLabel?: string;
+      targetName?: string;
+      pieceName?: string;
     };
 
 export type G5WorksheetVisual =
@@ -214,6 +253,8 @@ export type G3WorksheetVisual =
       elapsedMinutes?: number;
       quarterInches?: number;
       linePlotQuarters?: number[];
+      linePlotWholeValues?: number[];
+      linePlotUnit?: 'in' | 'cm';
       linePlotLabel?: string;
       measureValue?: number;
       measureMax?: number;

@@ -128,6 +128,7 @@ describe('g2AddSub1000Arrays math engine', () => {
       'coin-tray',
       'clock-face',
       'ruler-measure',
+      'g3-add-sub-1000',
     ]);
     const s1 = buildG2AddSub1000ArraysWorksheet();
     const s2 = buildG2AddSub1000ArraysWorksheet();

@@ -369,6 +369,15 @@ export function deriveG4TopicPrintVisual(topic: SingleTopic, prompt: string): Wo
   return G4_VISUAL_DERIVERS[topic]?.(prompt);
 }
 
+function parseHundredthsFractionCount(raw: string): number {
+  const cleaned = raw.trim().replace(/,/g, '');
+  const [, frac = ''] = cleaned.split('.');
+  const digits = frac.replace(/[^0-9]/g, '');
+  if (digits.length === 0) return 0;
+  if (digits.length === 1) return Math.min(100, Number.parseInt(digits, 10) * 10);
+  return Math.min(100, Number.parseInt(digits.slice(0, 2), 10));
+}
+
 export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWorkspaceSpec | undefined {
   switch (visual.kind) {
     case 'g4-factors-multiples': {
@@ -452,6 +461,18 @@ export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
 
     case 'g4-place-value-decimals': {
       if (visual.variant === 'round-whole') {
+        if (
+          visual.lower === undefined &&
+          visual.mid === undefined &&
+          visual.upper === undefined
+        ) {
+          const cols = ['HTh', 'TTh', 'Th', 'H', 'T', 'O'];
+          return {
+            kind: 'place-value-table',
+            columns: cols,
+            seedRows: [mapWholeToCols(visual.value, cols)],
+          };
+        }
         return {
           kind: 'number-line',
           min: 0,
@@ -473,6 +494,15 @@ export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         };
       }
       if (visual.variant === 'hundredths-grid') {
+        if (visual.secondValue !== undefined) {
+          return {
+            kind: 'hundredths-grid',
+            shadedA: parseHundredthsFractionCount(visual.value),
+            shadedB: parseHundredthsFractionCount(visual.secondValue),
+            labelA: visual.value.trim().slice(0, 24),
+            labelB: visual.secondValue.trim().slice(0, 24),
+          };
+        }
         return { kind: 'hundredths-grid' };
       }
       const cols = ['HTh', 'TTh', 'Th', 'H', 'T', 'O'];

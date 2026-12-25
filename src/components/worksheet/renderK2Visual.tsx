@@ -554,12 +554,15 @@ function PrintRulerMeasure({
   visual: Extract<K2WorksheetVisual, { kind: 'ruler-measure' }>;
 }) {
   const maxUnits = Math.max(1, Math.min(30, Math.round(visual.maxUnits)));
-  const objUnits = Math.max(0, Math.min(maxUnits, Math.round(visual.objectUnits ?? 0)));
+  const startUnit = Math.max(0, Math.min(maxUnits - 1, Math.round(visual.startUnit ?? 0)));
+  const objUnits = Math.max(0, Math.min(maxUnits - startUnit, Math.round(visual.objectUnits ?? 0)));
   const label = visual.objectLabel ?? 'Ribbon';
   const hideMeasurement = visual.hideMeasurement ?? true;
   const leftPad = 14;
   const rulerW = 212;
   const stepW = rulerW / maxUnits;
+  const barX = leftPad + startUnit * stepW;
+  const barW = objUnits * stepW;
 
   return (
     <div className="mt-1.5 space-y-1">
@@ -567,9 +570,9 @@ function PrintRulerMeasure({
         {objUnits > 0 && (
           <g>
             <rect
-              x={leftPad}
+              x={barX}
               y="4"
-              width={objUnits * stepW}
+              width={barW}
               height="12"
               rx="2"
               fill="#d1fae5"
@@ -577,7 +580,7 @@ function PrintRulerMeasure({
               strokeWidth="1.2"
             />
             <text
-              x={leftPad + (objUnits * stepW) / 2}
+              x={barX + barW / 2}
               y="12.5"
               textAnchor="middle"
               fontSize="7"
@@ -626,6 +629,597 @@ function PrintRulerMeasure({
   );
 }
 
+function PrintK2Compare({
+  visual,
+}: {
+  visual: Extract<K2WorksheetVisual, { kind: 'k2-compare' }>;
+}) {
+  const hideComparison = visual.hideComparison ?? true;
+
+  if (visual.variant === 'ten-frames') {
+    const valA = Math.max(0, Math.min(10, Math.round(visual.valueA ?? 0)));
+    const valB = Math.max(0, Math.min(10, Math.round(visual.valueB ?? 0)));
+    const labelA = visual.labelA ?? 'Group A';
+    const labelB = visual.labelB ?? 'Group B';
+
+    const renderGroupFrame = (
+      label: string,
+      count: number,
+      dotFill: string,
+      dotStroke: string,
+      borderCls: string
+    ) => (
+      <div className={`rounded-lg border ${borderCls} bg-white p-1.5 print-swatch`}>
+        <div className="mb-1 text-center text-[9px] font-extrabold text-slate-800">{label}</div>
+        <div className="grid grid-cols-5 gap-1">
+          {Array.from({ length: 10 }, (_, idx) => {
+            const filled = idx < count;
+            return (
+              <div
+                key={idx}
+                className="flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-50/70"
+              >
+                <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
+                  {filled ? (
+                    <circle cx="10" cy="10" r="6.8" fill={dotFill} stroke={dotStroke} strokeWidth="1.4" />
+                  ) : (
+                    <circle
+                      cx="10"
+                      cy="10"
+                      r="5.6"
+                      fill="#ffffff"
+                      stroke="#cbd5e1"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                    />
+                  )}
+                </svg>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+
+    return (
+      <div className="mt-1.5 space-y-1.5">
+        <div className="grid grid-cols-2 gap-2">
+          {renderGroupFrame(labelA, valA, '#f59e0b', '#92400e', 'border-amber-500')}
+          {renderGroupFrame(labelB, valB, '#6366f1', '#3730a3', 'border-indigo-500')}
+        </div>
+        <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
+          {hideComparison ? (
+            <>
+              Answer: <span className="inline-block w-16 border-b border-slate-700" />
+            </>
+          ) : (
+            <span>
+              {labelA}: {valA} · {labelB}: {valB}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.variant === 'number-line') {
+    const valA = Number.isFinite(visual.valueA)
+      ? Math.max(0, Math.min(10, Math.round(visual.valueA!)))
+      : 0;
+    const valB = Number.isFinite(visual.valueB)
+      ? Math.max(0, Math.min(10, Math.round(visual.valueB!)))
+      : 0;
+    const leftPad = 16;
+    const lineW = 208;
+    const axisY = 42;
+    const step = lineW / 10;
+    const xA = leftPad + valA * step;
+    const xB = leftPad + valB * step;
+    const sameSpot = valA === valB;
+    const clampPillX = (cx: number, halfW: number) =>
+      Math.max(leftPad - 4 + halfW, Math.min(leftPad + lineW + 4 - halfW, cx));
+
+    return (
+      <div className="mt-1.5 space-y-1">
+        <svg
+          viewBox="0 0 240 62"
+          className="h-15 w-full print-swatch"
+          role="img"
+          aria-label="0 to 10 comparison number line"
+        >
+          <line x1={leftPad - 6} y1={axisY} x2={leftPad + lineW + 6} y2={axisY} stroke="#334155" strokeWidth="1.4" />
+          {Array.from({ length: 11 }, (_, i) => {
+            const tx = leftPad + i * step;
+            return (
+              <g key={i}>
+                <line x1={tx} y1={axisY - 4} x2={tx} y2={axisY + 4} stroke="#334155" strokeWidth="1.1" />
+                <text x={tx} y={axisY + 14} textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#334155">
+                  {i}
+                </text>
+              </g>
+            );
+          })}
+
+          {sameSpot ? (
+            <g>
+              <line x1={xA} y1="22" x2={xA} y2={axisY - 4} stroke="#475569" strokeWidth="1" strokeDasharray="2 1.5" />
+              <rect
+                x={clampPillX(xA, 21) - 21}
+                y="8"
+                width="42"
+                height="13"
+                rx="3"
+                fill="#eef2f6"
+                stroke="#334155"
+                strokeWidth="1"
+              />
+              <text x={clampPillX(xA, 21)} y="17.5" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#0f172a">
+                A &amp; B: {valA}
+              </text>
+              <circle cx={xA - 3.2} cy={axisY} r="3.2" fill="#f59e0b" stroke="#92400e" strokeWidth="1.2" />
+              <circle cx={xA + 3.2} cy={axisY} r="3.2" fill="#6366f1" stroke="#3730a3" strokeWidth="1.2" />
+            </g>
+          ) : (
+            <>
+              <g>
+                <line x1={xA} y1="15" x2={xA} y2={axisY - 4} stroke="#b45309" strokeWidth="1" strokeDasharray="2 1.5" />
+                <rect
+                  x={clampPillX(xA, 14) - 14}
+                  y="2"
+                  width="28"
+                  height="13"
+                  rx="3"
+                  fill="#fef3c7"
+                  stroke="#d97706"
+                  strokeWidth="1"
+                />
+                <text x={clampPillX(xA, 14)} y="11.5" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#92400e">
+                  A: {valA}
+                </text>
+                <circle cx={xA} cy={axisY} r="3.6" fill="#f59e0b" stroke="#92400e" strokeWidth="1.3" />
+              </g>
+              <g>
+                <line x1={xB} y1="30" x2={xB} y2={axisY - 4} stroke="#4338ca" strokeWidth="1" strokeDasharray="2 1.5" />
+                <rect
+                  x={clampPillX(xB, 14) - 14}
+                  y="17"
+                  width="28"
+                  height="13"
+                  rx="3"
+                  fill="#e0e7ff"
+                  stroke="#4f46e5"
+                  strokeWidth="1"
+                />
+                <text x={clampPillX(xB, 14)} y="26.5" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#3730a3">
+                  B: {valB}
+                </text>
+                <circle cx={xB} cy={axisY} r="3.6" fill="#6366f1" stroke="#3730a3" strokeWidth="1.3" />
+              </g>
+            </>
+          )}
+        </svg>
+        <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
+          Answer: <span className="inline-block w-14 border-b border-slate-700" />
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.variant === 'place-value') {
+    const valA = Math.max(0, Math.min(999, Math.round(visual.valueA ?? 0)));
+    const valB = Math.max(0, Math.min(999, Math.round(visual.valueB ?? 0)));
+    const useHundreds = valA >= 100 || valB >= 100;
+    const cols = useHundreds ? (['H', 'T', 'O'] as const) : (['T', 'O'] as const);
+    const digitsOf = (n: number) => String(n).padStart(cols.length, ' ').split('');
+    const dA = digitsOf(valA);
+    const dB = digitsOf(valB);
+
+    return (
+      <div className="mt-1.5 space-y-1.5">
+        <table className="w-full border-collapse text-center text-[10px]">
+          <thead>
+            <tr className="bg-slate-100 print-swatch">
+              {cols.map((col) => (
+                <th key={col} className="border border-slate-400 py-0.5 font-extrabold text-slate-700">
+                  {col}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              {dA.map((ch, idx) => (
+                <td key={idx} className="tabular-nums h-5 border border-slate-400 bg-amber-50/50 font-extrabold text-slate-900 print-swatch">
+                  {ch === ' ' ? '' : ch}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              {dB.map((ch, idx) => (
+                <td key={idx} className="tabular-nums h-5 border border-slate-400 bg-indigo-50/50 font-extrabold text-slate-900 print-swatch">
+                  {ch === ' ' ? '' : ch}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+        <div className="tabular-nums flex items-center justify-end gap-1.5 text-[11px] font-extrabold text-slate-900">
+          <span>{valA}</span>
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-600" />
+          <span>{valB}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.variant === 'balance-eq') {
+    const leftExpr = visual.labelA ?? '?';
+    const rightExpr = visual.labelB ?? '?';
+    return (
+      <div className="mt-1.5 space-y-1">
+        <svg viewBox="0 0 240 62" className="h-15 w-full print-swatch" role="img" aria-label="Equation balance scale">
+          <polygon points="120,40 108,58 132,58" fill="#eef2f6" stroke="#334155" strokeWidth="1.4" strokeLinejoin="round" />
+          <line x1="46" y1="38" x2="194" y2="38" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" />
+          <line x1="50" y1="32" x2="50" y2="38" stroke="#475569" strokeWidth="1.3" />
+          <line x1="190" y1="32" x2="190" y2="38" stroke="#475569" strokeWidth="1.3" />
+          <rect x="12" y="10" width="80" height="22" rx="4" fill="#fef3c7" stroke="#d97706" strokeWidth="1.2" />
+          <text x="52" y="24" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#78350f">
+            {leftExpr}
+          </text>
+          <rect x="148" y="10" width="80" height="22" rx="4" fill="#e0e7ff" stroke="#4f46e5" strokeWidth="1.2" />
+          <text x="188" y="24" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#312e81">
+            {rightExpr}
+          </text>
+          <circle cx="120" cy="21" r="10" fill="#ffffff" stroke="#334155" strokeWidth="1.3" strokeDasharray="2.5 2" />
+          <text x="120" y="24.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#0f172a">
+            ?
+          </text>
+        </svg>
+        <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
+          Answer: <span className="inline-block w-16 border-b border-slate-700" />
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.variant === 'length-order') {
+    const items = (visual.items ?? []).slice(0, 5);
+    const maxUnits = Math.max(1, ...items.map((it) => Math.max(1, it.units)));
+    const rowH = 15;
+    const labelW = 60;
+    const trackW = 148;
+    const svgH = Math.max(30, items.length * rowH + 6);
+    const fills = ['#fef3c7', '#e0e7ff', '#d1fae5', '#eef2f6', '#ffe4e6'];
+    const strokes = ['#b45309', '#4338ca', '#047857', '#334155', '#be123c'];
+
+    return (
+      <div className="mt-1.5 space-y-1">
+        <svg viewBox={`0 0 220 ${svgH}`} className="w-full print-swatch" role="img" aria-label="Length comparison bars">
+          {items.map((item, idx) => {
+            const units = Math.max(1, item.units);
+            const y = 3 + idx * rowH;
+            const barW = Math.max(8, (units / maxUnits) * trackW);
+            const fill = fills[idx % fills.length];
+            const stroke = strokes[idx % strokes.length];
+            const showSegs = Number.isInteger(units) && units <= 20;
+            const segW = barW / units;
+            return (
+              <g key={`${item.label}-${idx}`}>
+                <text x={labelW - 4} y={y + 8.5} textAnchor="end" fontSize="8" fontWeight="800" fill="#1e293b">
+                  {item.label.slice(0, 12)}
+                </text>
+                {showSegs ? (
+                  Array.from({ length: units }, (_, sIdx) => (
+                    <rect
+                      key={sIdx}
+                      x={labelW + sIdx * segW}
+                      y={y + 1}
+                      width={segW}
+                      height={10}
+                      fill={fill}
+                      stroke={stroke}
+                      strokeWidth="0.75"
+                    />
+                  ))
+                ) : (
+                  <rect
+                    x={labelW}
+                    y={y + 1}
+                    width={barW}
+                    height={10}
+                    rx="2"
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth="0.9"
+                  />
+                )}
+              </g>
+            );
+          })}
+        </svg>
+        <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
+          Answer: <span className="inline-block w-24 border-b border-slate-700" />
+        </div>
+      </div>
+    );
+  }
+
+  // variant === 'weight-capacity'
+  const labelA = visual.labelA ?? 'Item A';
+  const labelB = visual.labelB ?? 'Item B';
+  const valA = visual.valueA ?? 0;
+  const valB = visual.valueB ?? 0;
+  const unitText = visual.unitLabel ? ` ${visual.unitLabel}` : '';
+
+  return (
+    <div className="mt-1.5 space-y-1.5">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col items-center rounded-lg border border-amber-500 bg-amber-50/50 p-1.5 print-swatch">
+          <svg viewBox="0 0 80 34" className="h-8 w-18" aria-hidden="true">
+            <path d="M12 18 Q40 32 68 18 Z" fill="#fef3c7" stroke="#92400e" strokeWidth="1.3" />
+            <line x1="10" y1="18" x2="70" y2="18" stroke="#78350f" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <div className="text-center text-[9px] font-extrabold text-slate-900">{labelA}</div>
+          <div className="tabular-nums text-[9px] font-bold text-amber-900">
+            {valA}
+            {unitText}
+          </div>
+        </div>
+        <div className="flex flex-col items-center rounded-lg border border-indigo-500 bg-indigo-50/50 p-1.5 print-swatch">
+          <svg viewBox="0 0 80 34" className="h-8 w-18" aria-hidden="true">
+            <path d="M12 18 Q40 32 68 18 Z" fill="#e0e7ff" stroke="#3730a3" strokeWidth="1.3" />
+            <line x1="10" y1="18" x2="70" y2="18" stroke="#312e81" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <div className="text-center text-[9px] font-extrabold text-slate-900">{labelB}</div>
+          <div className="tabular-nums text-[9px] font-bold text-indigo-900">
+            {valB}
+            {unitText}
+          </div>
+        </div>
+      </div>
+      <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
+        Answer: <span className="inline-block w-20 border-b border-slate-700" />
+      </div>
+    </div>
+  );
+}
+
+function PrintK2ShapeDiagram({
+  visual,
+}: {
+  visual: Extract<K2WorksheetVisual, { kind: 'k2-shape-diagram' }>;
+}) {
+  if (visual.variant === 'flat-shape') {
+    const shapeId = visual.shapeId ?? 'triangle';
+    const deg = visual.rotationDeg ?? 0;
+    const rotTransform = deg !== 0 ? `rotate(${deg} 60 46)` : undefined;
+
+    return (
+      <div className="mt-1.5 flex items-center gap-3">
+        <svg viewBox="0 0 120 92" className="h-20 w-26 shrink-0 print-swatch" role="img" aria-label="Rotated 2D shape outline">
+          <g transform={rotTransform}>
+            {shapeId === 'circle' && (
+              <circle cx="60" cy="46" r="28" fill="#eef2f6" stroke="#1e293b" strokeWidth="1.8" />
+            )}
+            {shapeId === 'triangle' && (
+              <polygon points="60,14 24,74 96,74" fill="#fef3c7" stroke="#1e293b" strokeWidth="1.8" strokeLinejoin="round" />
+            )}
+            {shapeId === 'square' && (
+              <rect x="34" y="20" width="52" height="52" fill="#e0e7ff" stroke="#1e293b" strokeWidth="1.8" />
+            )}
+            {shapeId === 'rectangle' && (
+              <rect x="18" y="26" width="84" height="40" fill="#d1fae5" stroke="#1e293b" strokeWidth="1.8" />
+            )}
+            {shapeId === 'hexagon' && (
+              <polygon
+                points="60,14 88,30 88,62 60,78 32,62 32,30"
+                fill="#ffe4e6"
+                stroke="#1e293b"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+            )}
+            {shapeId !== 'circle' &&
+              shapeId !== 'triangle' &&
+              shapeId !== 'square' &&
+              shapeId !== 'rectangle' &&
+              shapeId !== 'hexagon' && (
+                <polygon points="60,14 24,74 96,74" fill="#fef3c7" stroke="#1e293b" strokeWidth="1.8" strokeLinejoin="round" />
+              )}
+          </g>
+        </svg>
+        <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
+          <div>Count carefully:</div>
+          <div>
+            Answer: <span className="inline-block w-12 border-b border-slate-700" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.variant === 'solid-shape') {
+    const shapeId = visual.shapeId ?? 'cube';
+    return (
+      <div className="mt-1.5 flex items-center gap-3">
+        <svg viewBox="0 0 120 92" className="h-20 w-26 shrink-0 print-swatch" role="img" aria-label="3D solid shape diagram">
+          {shapeId === 'cube' && (
+            <g>
+              <polygon points="30,34 68,34 86,20 48,20" fill="#e0e7ff" stroke="#1e293b" strokeWidth="1.4" strokeLinejoin="round" />
+              <polygon points="68,34 86,20 86,58 68,72" fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.4" strokeLinejoin="round" />
+              <rect x="30" y="34" width="38" height="38" fill="#eef2f6" stroke="#1e293b" strokeWidth="1.5" />
+              <line x1="48" y1="20" x2="48" y2="58" stroke="#64748b" strokeWidth="1" strokeDasharray="2.5 2" />
+              <line x1="30" y1="72" x2="48" y2="58" stroke="#64748b" strokeWidth="1" strokeDasharray="2.5 2" />
+              <line x1="48" y1="58" x2="86" y2="58" stroke="#64748b" strokeWidth="1" strokeDasharray="2.5 2" />
+            </g>
+          )}
+          {shapeId === 'sphere' && (
+            <g>
+              <circle cx="60" cy="46" r="28" fill="#eef2f6" stroke="#1e293b" strokeWidth="1.6" />
+              <ellipse cx="60" cy="46" rx="28" ry="9" fill="none" stroke="#475569" strokeWidth="1" strokeDasharray="3 2" />
+              <path d="M46 22 Q38 46 46 70" fill="none" stroke="#94a3b8" strokeWidth="1" strokeDasharray="2.5 2" />
+            </g>
+          )}
+          {shapeId === 'cone' && (
+            <g>
+              <path d="M32 68 L60 14 L88 68" fill="#fef3c7" stroke="#1e293b" strokeWidth="1.6" strokeLinejoin="round" />
+              <path d="M32 68 A28 8 0 0 0 88 68" fill="#fde68a" stroke="#1e293b" strokeWidth="1.5" />
+              <path d="M32 68 A28 8 0 0 1 88 68" fill="none" stroke="#64748b" strokeWidth="1" strokeDasharray="3 2" />
+            </g>
+          )}
+          {shapeId === 'cylinder' && (
+            <g>
+              <path d="M32 24 L32 68 A28 8 0 0 0 88 68 L88 24" fill="#d1fae5" stroke="#1e293b" strokeWidth="1.5" />
+              <ellipse cx="60" cy="24" rx="28" ry="8" fill="#ecfdf5" stroke="#1e293b" strokeWidth="1.5" />
+              <path d="M32 68 A28 8 0 0 1 88 68" fill="none" stroke="#64748b" strokeWidth="1" strokeDasharray="3 2" />
+            </g>
+          )}
+        </svg>
+        <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
+          <div>Inspect the 3D solid:</div>
+          <div>
+            Answer: <span className="inline-block w-12 border-b border-slate-700" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.variant === 'position') {
+    const subject = visual.subjectLabel ?? 'Object';
+    const anchor = visual.anchorLabel ?? 'Anchor';
+    return (
+      <div className="mt-1.5 space-y-1.5">
+        <div className="flex items-center justify-around gap-2 rounded-lg border-2 border-dashed border-slate-400 bg-slate-50 px-2 py-2.5 print-swatch">
+          <span className="rounded-md border border-amber-500 bg-amber-50 px-2 py-1 text-[10px] font-extrabold text-amber-950">
+            {subject}
+          </span>
+          <span className="text-[10px] font-bold text-slate-400">?</span>
+          <span className="rounded-md border border-indigo-500 bg-indigo-50 px-2 py-1 text-[10px] font-extrabold text-indigo-950">
+            {anchor}
+          </span>
+        </div>
+        <div className="text-right text-[10px] font-bold text-slate-700">
+          Position word: <span className="inline-block w-20 border-b border-slate-700" />
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.variant === 'shape-puzzle') {
+    const targetName = visual.targetName ?? 'Shape';
+    const pieceName = visual.pieceName ?? 'shapes';
+    const lowerTarget = targetName.toLowerCase();
+    return (
+      <div className="mt-1.5 flex items-center gap-3">
+        <svg viewBox="0 0 120 78" className="h-18 w-28 shrink-0 print-swatch" role="img" aria-label={`Target ${targetName} silhouette`}>
+          {lowerTarget.includes('hexagon') ? (
+            <polygon
+              points="60,8 92,24 92,54 60,70 28,54 28,24"
+              fill="#f8fafc"
+              stroke="#334155"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+            />
+          ) : lowerTarget.includes('triangle') ? (
+            <polygon
+              points="60,10 18,68 102,68"
+              fill="#f8fafc"
+              stroke="#334155"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+            />
+          ) : lowerTarget.includes('square') ? (
+            <rect
+              x="32"
+              y="11"
+              width="56"
+              height="56"
+              fill="#f8fafc"
+              stroke="#334155"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+            />
+          ) : (
+            <rect
+              x="14"
+              y="16"
+              width="92"
+              height="46"
+              fill="#f8fafc"
+              stroke="#334155"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+            />
+          )}
+          <text x="60" y="44" textAnchor="middle" fontSize="13" fontWeight="900" fill="#475569">
+            ?
+          </text>
+        </svg>
+        <div className="tabular-nums flex-1 space-y-1 text-[10px] font-bold text-slate-700">
+          <div className="text-slate-900">Build: {targetName}</div>
+          <div>Use: {pieceName}</div>
+          <div>
+            Pieces: <span className="inline-block w-10 border-b border-slate-700" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // variant === 'equal-shares'
+  const shares = visual.shares ?? 2;
+  const shareShape = visual.shareShape ?? 'circle';
+
+  return (
+    <div className="mt-1.5 flex items-center gap-3">
+      <svg viewBox="0 0 120 84" className="h-20 w-26 shrink-0 print-swatch" role="img" aria-label={`Partitioned ${shareShape}`}>
+        {shareShape === 'circle' ? (
+          <g>
+            <circle cx="60" cy="42" r="30" fill="#ffffff" stroke="#1e293b" strokeWidth="1.6" />
+            {shares === 2 && <line x1="60" y1="12" x2="60" y2="72" stroke="#1e293b" strokeWidth="1.4" />}
+            {shares === 3 && (
+              <>
+                <line x1="60" y1="42" x2="60" y2="12" stroke="#1e293b" strokeWidth="1.4" />
+                <line x1="60" y1="42" x2="86" y2="57" stroke="#1e293b" strokeWidth="1.4" />
+                <line x1="60" y1="42" x2="34" y2="57" stroke="#1e293b" strokeWidth="1.4" />
+              </>
+            )}
+            {shares === 4 && (
+              <>
+                <line x1="60" y1="12" x2="60" y2="72" stroke="#1e293b" strokeWidth="1.4" />
+                <line x1="30" y1="42" x2="90" y2="42" stroke="#1e293b" strokeWidth="1.4" />
+              </>
+            )}
+          </g>
+        ) : shareShape === 'square' ? (
+          <g>
+            <rect x="30" y="12" width="60" height="60" fill="#ffffff" stroke="#1e293b" strokeWidth="1.6" />
+            {Array.from({ length: shares - 1 }, (_, i) => {
+              const x = 30 + ((i + 1) * 60) / shares;
+              return <line key={i} x1={x} y1="12" x2={x} y2="72" stroke="#1e293b" strokeWidth="1.3" />;
+            })}
+          </g>
+        ) : (
+          <g>
+            <rect x="14" y="18" width="92" height="48" fill="#ffffff" stroke="#1e293b" strokeWidth="1.6" />
+            {Array.from({ length: shares - 1 }, (_, i) => {
+              const x = 14 + ((i + 1) * 92) / shares;
+              return <line key={i} x1={x} y1="18" x2={x} y2="66" stroke="#1e293b" strokeWidth="1.3" />;
+            })}
+          </g>
+        )}
+      </svg>
+      <div className="flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
+        <div>Equal shares:</div>
+        <div>
+          Name: <span className="inline-block w-18 border-b border-slate-700" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function renderK2Visual(visual: K2WorksheetVisual): ReactElement {
   switch (visual.kind) {
     case 'ten-frame':
@@ -642,5 +1236,9 @@ export function renderK2Visual(visual: K2WorksheetVisual): ReactElement {
       return <PrintClockFace visual={visual} />;
     case 'ruler-measure':
       return <PrintRulerMeasure visual={visual} />;
+    case 'k2-compare':
+      return <PrintK2Compare visual={visual} />;
+    case 'k2-shape-diagram':
+      return <PrintK2ShapeDiagram visual={visual} />;
   }
 }

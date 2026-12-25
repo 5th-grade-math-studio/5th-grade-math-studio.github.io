@@ -318,6 +318,8 @@ export function buildK5CurriculumManifest() {
         'coin-tray',
         'clock-face',
         'ruler-measure',
+        'k2-compare',
+        'k2-shape-diagram',
       ],
       g3To5Kinds: [
         'box-division',

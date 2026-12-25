@@ -660,4 +660,211 @@ describe('generateWorksheetPdf', () => {
       expect(gPages[1]).toContain(`Elementary Math  |  Grade ${g}  |  Verified Answers & Strategy Notes`);
     }
   });
+
+  it('Phase D regressions: preserves ● -> * and ○ -> (__), renders grid shapeLabel, dual hundredths-grid labels, k2-compare, k2-shape-diagram, and broken ruler startUnit without leaks', async () => {
+    // 1. RC-S1 (● -> * and ○ -> (__)), RC-S2 (grid shapeLabel 'Area = 27'), RC-4A (dual hundredths-grid labels)
+    const upperBuffer = await generateWorksheetPdf({
+      title: 'Phase D Server PDF Regressions',
+      subtitle: 'Grade 4 and 5 Vector Workspaces',
+      directions: 'Solve each problem carefully.',
+      grade: 4,
+      includeAnswerKey: true,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Unit 1',
+          standard: 'K.CC.B.4',
+          prompt: 'Count the stars (● ● ● ● ●). How many stars are there?',
+          expectedDisplay: '5',
+          workspace: { kind: 'ten-frame', frameSize: 10, filledA: 5, hideCount: true },
+        },
+        {
+          id: 2,
+          unitLabel: 'Unit 3',
+          standard: '5.NF.B.5',
+          prompt: 'Without calculating, 6 × 3/4 is ______ 6 (○ <, =, or >).',
+          expectedDisplay: '<',
+          workspace: {
+            kind: 'fraction-bars',
+            bars: [{ total: 4, shaded: 3, label: '3/4' }],
+            showBlankStrip: true,
+          },
+        },
+        {
+          id: 3,
+          unitLabel: 'Unit 1',
+          standard: '4.OA.B.4',
+          prompt: 'Find all factor pairs for an area of 27.',
+          expectedDisplay: '1×27, 3×9',
+          workspace: {
+            kind: 'shape-diagram',
+            shapeType: 'polygon',
+            gridCols: 12,
+            gridRows: 6,
+            shapeLabel: 'Area = 27',
+          },
+        },
+        {
+          id: 4,
+          unitLabel: 'Unit 4',
+          standard: '4.NF.C.7',
+          prompt: 'Compare 1.4 and 1.35 using the hundredths grids.',
+          expectedDisplay: '>',
+          workspace: {
+            kind: 'hundredths-grid',
+            shadedA: 40,
+            shadedB: 35,
+            labelA: '1.4',
+            labelB: '1.35',
+          },
+        },
+      ],
+    });
+
+    expect(upperBuffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
+    const upperPages = extractPdfPagesText(upperBuffer);
+    expect(upperPages).toHaveLength(3);
+    expect(upperPages[0]).toContain('* * * * *');
+    expect(upperPages[0]).toContain('(__)');
+    expect(upperPages[0]).toContain('Area = 27');
+    const studentText = upperPages.slice(0, -1).join('\n');
+    expect(studentText).toContain('1.4');
+    expect(studentText).toContain('1.35');
+    expect(upperPages[2]).toContain('Teacher Answer Key');
+
+    // 2. K-2 new workspaces: k2-compare (all variants + equal-value number-line), k2-shape-diagram (all variants), and ruler-measure with startUnit
+    const k2Specs: PdfWorkspaceSpec[] = [
+      {
+        kind: 'k2-compare',
+        variant: 'ten-frames',
+        labelA: 'Group A',
+        valueA: 4,
+        labelB: 'Group B',
+        valueB: 7,
+        hideComparison: true,
+      },
+      {
+        kind: 'k2-compare',
+        variant: 'number-line',
+        valueA: 1,
+        valueB: 3,
+        hideComparison: true,
+      },
+      {
+        kind: 'k2-compare',
+        variant: 'number-line',
+        valueA: 6,
+        valueB: 6,
+        hideComparison: true,
+      },
+      {
+        kind: 'k2-compare',
+        variant: 'balance-eq',
+        labelA: '5 + 3',
+        labelB: '4 + 4',
+        hideComparison: true,
+      },
+      {
+        kind: 'k2-compare',
+        variant: 'length-order',
+        items: [
+          { label: 'Crayon', units: 6 },
+          { label: 'Pencil', units: 9 },
+          { label: 'Marker', units: 4 },
+        ],
+        unitLabel: 'cubes',
+        hideComparison: true,
+      },
+      {
+        kind: 'k2-compare',
+        variant: 'weight-capacity',
+        labelA: 'Apple',
+        valueA: 4,
+        labelB: 'Shoe',
+        valueB: 9,
+        unitLabel: 'blocks',
+        hideComparison: true,
+      },
+      {
+        kind: 'k2-shape-diagram',
+        variant: 'flat-shape',
+        shapeId: 'triangle',
+        rotationDeg: 45,
+      },
+      {
+        kind: 'k2-shape-diagram',
+        variant: 'solid-shape',
+        shapeId: 'cube',
+      },
+      {
+        kind: 'k2-shape-diagram',
+        variant: 'position',
+        subjectLabel: 'Bird',
+        anchorLabel: 'Tree',
+      },
+      {
+        kind: 'k2-shape-diagram',
+        variant: 'shape-puzzle',
+        targetName: 'Hexagon',
+        pieceName: 'triangles',
+      },
+      {
+        kind: 'k2-shape-diagram',
+        variant: 'equal-shares',
+        shareShape: 'rectangle',
+        shares: 3,
+      },
+      {
+        kind: 'ruler-measure',
+        unit: 'in',
+        maxUnits: 12,
+        startUnit: 3,
+        objectUnits: 5,
+        objectLabel: 'Ribbon',
+        hideMeasurement: true,
+      },
+    ];
+
+    for (const ws of k2Specs) {
+      expect(() => PdfWorkspaceSchema.parse(ws)).not.toThrow();
+    }
+
+    for (let i = 0; i < k2Specs.length; i += 6) {
+      const batch = k2Specs.slice(i, i + 6);
+      const buffer = await generateWorksheetPdf({
+        title: `Phase D K-2 Batch ${i / 6 + 1}`,
+        subtitle: 'Kindergarten to Grade 2 Vector Regressions',
+        directions: 'Solve each problem carefully.',
+        grade: 1,
+        includeAnswerKey: false,
+        problems: batch.map((ws, idx) => ({
+          id: idx + 1,
+          unitLabel: `Unit ${idx + 1}`,
+          standard: '1.OA.D.7',
+          prompt: `Solve item ${idx + 1} using the diagram.`,
+          expectedDisplay: 'OK',
+          workStyle: 'box',
+          workspace: ws,
+        })),
+      });
+
+      expect(buffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
+      const text = extractPdfContentText(buffer);
+      if (batch.some((b) => b.kind === 'k2-compare' && b.variant === 'number-line' && b.valueA === 6)) {
+        expect(text).toContain('A & B (6)');
+      }
+      if (batch.some((b) => b.kind === 'k2-compare' && b.variant === 'balance-eq')) {
+        expect(text).toContain('5 + 3');
+        expect(text).toContain('4 + 4');
+        expect(text).not.toMatch(/\b(?:True|False)\b/i);
+      }
+      if (batch.some((b) => b.kind === 'k2-shape-diagram' && b.variant === 'equal-shares')) {
+        expect(text).not.toMatch(/\b(?:Thirds|Halves|Fourths)\b/i);
+      }
+      if (batch.some((b) => b.kind === 'ruler-measure')) {
+        expect(text).toContain('Ribbon: ?');
+        expect(text).not.toContain('5 in');
+      }
+    }
+  });
 });
