@@ -331,17 +331,22 @@ async function main() {
   const p2Start = Date.now();
   const tmpVitestDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emath-vitest-json-'));
   const clientVitestJsonPath = path.join(tmpVitestDir, 'client-results.json');
-  let clientVitestReport:
-    | {
-        success?: boolean;
-        testResults?: Array<{
-          name?: string;
-          status?: string;
-          assertionResults?: Array<{ status?: string }>;
-        }>;
-      }
-    | undefined;
+  const serverVitestJsonPath = path.join(tmpVitestDir, 'server-results.json');
+  const storeKitVitestJsonPath = path.join(tmpVitestDir, 'storekit-results.json');
+  type VitestJsonReport = {
+    success?: boolean;
+    testResults?: Array<{
+      name?: string;
+      status?: string;
+      assertionResults?: Array<{ status?: string }>;
+    }>;
+  };
+  let clientVitestReport: VitestJsonReport | undefined;
+  let serverVitestReport: VitestJsonReport | undefined;
+  let storeKitVitestReport: VitestJsonReport | undefined;
   let clientTest: { ok: boolean; durationMs: number; stdout: string; stderr: string };
+  let serverTest: { ok: boolean; durationMs: number; stdout: string; stderr: string };
+  let storeKitTest: { ok: boolean; durationMs: number; stdout: string; stderr: string };
   try {
     clientTest = runNodeTool('client vitest', [
       vitestBin,
@@ -351,18 +356,36 @@ async function main() {
       `--outputFile=${clientVitestJsonPath}`,
     ]);
     if (fs.existsSync(clientVitestJsonPath)) {
-      clientVitestReport = JSON.parse(fs.readFileSync(clientVitestJsonPath, 'utf8')) as typeof clientVitestReport;
+      clientVitestReport = JSON.parse(fs.readFileSync(clientVitestJsonPath, 'utf8')) as VitestJsonReport;
+    }
+    serverTest = runNodeTool(
+      'server vitest',
+      [serverVitestBin, 'run', '--reporter=default', '--reporter=json', `--outputFile=${serverVitestJsonPath}`],
+      {
+        cwd: path.join(REPO_ROOT, 'server'),
+      }
+    );
+    if (fs.existsSync(serverVitestJsonPath)) {
+      serverVitestReport = JSON.parse(fs.readFileSync(serverVitestJsonPath, 'utf8')) as VitestJsonReport;
+    }
+    storeKitTest = runNodeTool('store-kit vitest', [
+      vitestBin,
+      'run',
+      '--root',
+      'store-kit',
+      '--reporter=default',
+      '--reporter=json',
+      `--outputFile=${storeKitVitestJsonPath}`,
+    ]);
+    if (fs.existsSync(storeKitVitestJsonPath)) {
+      storeKitVitestReport = JSON.parse(fs.readFileSync(storeKitVitestJsonPath, 'utf8')) as VitestJsonReport;
     }
   } finally {
     fs.rmSync(tmpVitestDir, { recursive: true, force: true });
   }
-  const serverTest = runNodeTool('server vitest', [serverVitestBin, 'run'], {
-    cwd: path.join(REPO_ROOT, 'server'),
-  });
   const roundTripTest = runNodeTool('server HTTP PDF round-trip', [
     path.join(REPO_ROOT, 'scripts', 'auditServerRoundTrip.ts'),
   ]);
-  const storeKitTest = runNodeTool('store-kit vitest', [vitestBin, 'run', '--root', 'store-kit']);
   const p2Ok = clientTest.ok && serverTest.ok && roundTripTest.ok && storeKitTest.ok;
   const extractSummary = (out: string) => {
     const clean = out.replace(/\u001b\[[0-9;]*m/g, '');
@@ -390,8 +413,8 @@ async function main() {
     ],
   });
 
-  // Pillar 3: 48-Studio Benchmark Parity Suites (verified per-file via Vitest JSON report)
-  const requiredParitySuites = [
+  // Pillar 3: 48-Studio Parity, Math Accuracy, Bilingual & SVG/PDF Suites (verified per-file via Vitest JSON reports)
+  const requiredClientSuites = [
     'src/security.test.ts',
     'src/visualParity.test.ts',
     'src/math/narrationAudit.test.ts',
@@ -405,14 +428,39 @@ async function main() {
     'src/units/grade3StudiosBehavioral.test.ts',
     'src/units/grade4StudiosBehavioral.test.ts',
     'src/units/grade5StudiosBehavioral.test.ts',
+    'src/math/mathOracle.test.ts',
+    'src/math/mathOracleAudit.test.ts',
+    'src/math/ccssBoundsAudit.test.ts',
+    'src/math/choiceEquivalenceDiagnosticAudit.test.ts',
+    'src/math/arithmeticChainAudit.test.ts',
+    'src/math/wordProblemsAudit.test.ts',
+    'src/data/bilingualAccuracyAudit.test.ts',
+    'src/math/diagramAudit/svgLayoutAudit.test.ts',
   ];
+  const requiredServerSuites = [
+    'server/src/app.test.ts',
+    'server/src/auditPdfWorkspaces.test.ts',
+  ];
+  const requiredStoreKitSuites = [
+    'store-kit/diagramAudit.test.ts',
+    'store-kit/mathAccuracyAudit.test.ts',
+  ];
+  const totalRequiredSuites =
+    requiredClientSuites.length + requiredServerSuites.length + requiredStoreKitSuites.length;
   const p3Details: string[] = [];
   let p3VerifiedCount = 0;
-  const fileResults = clientVitestReport?.testResults ?? [];
-  if (!clientVitestReport || fileResults.length === 0) {
-    p3Details.push('FAIL: Vitest JSON testResults missing — cannot verify per-file suite execution');
-  } else {
-    for (const relSuite of requiredParitySuites) {
+
+  const verifySuiteGroup = (
+    groupLabel: string,
+    report: VitestJsonReport | undefined,
+    suites: readonly string[]
+  ) => {
+    const fileResults = report?.testResults ?? [];
+    if (!report || fileResults.length === 0) {
+      p3Details.push(`FAIL: ${groupLabel} Vitest JSON testResults missing — cannot verify per-file suite execution`);
+      return;
+    }
+    for (const relSuite of suites) {
       const match = fileResults.find((tr) => {
         const norm = (tr.name ?? '').replaceAll('\\', '/');
         return norm === relSuite || norm.endsWith(`/${relSuite}`);
@@ -433,19 +481,28 @@ async function main() {
         }
       }
     }
-  }
+  };
+
+  verifySuiteGroup('Client', clientVitestReport, requiredClientSuites);
+  verifySuiteGroup('Server', serverVitestReport, requiredServerSuites);
+  verifySuiteGroup('Store-Kit', storeKitVitestReport, requiredStoreKitSuites);
+
   const p3Ok =
     clientTest.ok &&
+    serverTest.ok &&
+    storeKitTest.ok &&
     Boolean(clientVitestReport?.success) &&
-    p3VerifiedCount === requiredParitySuites.length;
+    Boolean(serverVitestReport?.success) &&
+    Boolean(storeKitVitestReport?.success) &&
+    p3VerifiedCount === totalRequiredSuites;
   pillars.push({
     id: 3,
-    name: '48-Studio Parity, Container Queries & Explore Reveal',
+    name: '48-Studio Parity, Math Accuracy, Bilingual & SVG/PDF Suites',
     status: p3Ok ? 'PASS' : 'FAIL',
     durationMs: 0,
     summary: p3Ok
-      ? `All ${requiredParitySuites.length}/${requiredParitySuites.length} required parity/security suites verified in Vitest JSON report`
-      : `Only ${p3VerifiedCount}/${requiredParitySuites.length} required parity/security suites verified passing`,
+      ? `All ${totalRequiredSuites}/${totalRequiredSuites} required parity, math-accuracy, bilingual & SVG/PDF suites verified (${requiredClientSuites.length} client · ${requiredServerSuites.length} server · ${requiredStoreKitSuites.length} store-kit)`
+      : `Only ${p3VerifiedCount}/${totalRequiredSuites} required parity, math-accuracy, bilingual & SVG/PDF suites verified passing`,
     details: p3Details,
   });
 
@@ -463,7 +520,7 @@ async function main() {
       .map((f) => `[${f.rule}] ${f.source}: ${f.excerpt}`),
   });
 
-  // Pillar 5: 8-Surface PDF & Printable Diagram Mismatch Audit
+  // Pillar 5: 9-Surface PDF, Printable Diagram & Layout Audit
   const diagRun = runNodeTool('diagram audit', [path.join(REPO_ROOT, 'scripts', 'auditDiagramMismatches.ts')]);
   let diagSummary = 'Failed to run auditDiagramMismatches.ts';
   let diagOk = false;
@@ -478,7 +535,7 @@ async function main() {
     };
     const totalChecked = parsed.totalChecked ?? 0;
     const totalFindings = parsed.totalFindings ?? -1;
-    const surfaceCount = parsed.surfaceSummaries?.length ?? 8;
+    const surfaceCount = parsed.surfaceSummaries?.length ?? 9;
     diagOk = totalFindings === 0 && totalChecked > 0;
     diagSummary = `${totalChecked.toLocaleString()} instances across ${surfaceCount} surfaces · ${totalFindings} findings`;
     if (!diagOk) diagDetails = [`Expected 0 findings (>0 checked), got ${totalFindings} findings / ${totalChecked} checked`];
@@ -487,7 +544,7 @@ async function main() {
   }
   pillars.push({
     id: 5,
-    name: '8-Surface PDF & Printable Diagram Mismatch Audit',
+    name: '9-Surface PDF, Printable Diagram & Layout Audit',
     status: diagOk ? 'PASS' : 'FAIL',
     durationMs: diagRun.durationMs,
     summary: diagSummary,
