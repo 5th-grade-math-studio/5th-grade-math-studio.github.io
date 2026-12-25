@@ -399,6 +399,12 @@ async function main() {
     'src/units/containerQueryRegression.test.ts',
     'src/units/exploreRevealAcceptance.test.ts',
     'src/units/worksheetAcceptance.test.ts',
+    'src/units/gradeKStudiosBehavioral.test.ts',
+    'src/units/grade1StudiosBehavioral.test.ts',
+    'src/units/grade2StudiosBehavioral.test.ts',
+    'src/units/grade3StudiosBehavioral.test.ts',
+    'src/units/grade4StudiosBehavioral.test.ts',
+    'src/units/grade5StudiosBehavioral.test.ts',
   ];
   const p3Details: string[] = [];
   let p3VerifiedCount = 0;
