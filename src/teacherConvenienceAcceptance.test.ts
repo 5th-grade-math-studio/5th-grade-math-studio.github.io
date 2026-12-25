@@ -74,6 +74,7 @@ afterEach(() => {
 describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
   it('R1: hides on-screen answers on initial load across grades while defaulting PDF/print Teacher Answer Key (Page 2) ON with 1-click Student Copy Only toggle', async () => {
     const gradeCases: Array<{ grade: ExitTicketGrade; topic: ExitTicketTopic; seed: number }> = [
+      { grade: 2, topic: 'g2-unit-2', seed: 303 },
       { grade: 3, topic: 'g3-unit-1', seed: 101 },
       { grade: 4, topic: 'g4-unit-3', seed: 202 },
       { grade: 5, topic: 'unit-4', seed: 42 },
@@ -560,7 +561,7 @@ describe('Teacher Convenience & Student Safety Black-Box Acceptance', () => {
     expect(updateParams).not.toHaveBeenCalled();
   });
 
-  it('R4: Homepage keeps For Students Grade 3/4/5 hubs prominent below the Hero and collapses Teacher Prep & Print Tools directly above Standards & Skill Search', async () => {
+  it('R4: Homepage keeps For Students Grade 2/3/4/5 hubs prominent below the Hero and collapses Teacher Prep & Print Tools directly above Standards & Skill Search', async () => {
     // 1. Integrated App render at default homepage route (#/)
     vi.resetModules();
     vi.stubGlobal('window', {

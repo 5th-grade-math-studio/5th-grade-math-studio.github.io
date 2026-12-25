@@ -1,4 +1,4 @@
-export type WarmUpGrade = 3 | 4 | 5;
+export type WarmUpGrade = 2 | 3 | 4 | 5;
 export type WarmUpUnitNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type WarmUpRoutine = 'mental-math' | 'find-error' | 'notice-wonder' | 'wodb';
 export type WarmUpDurationMinutes = 1 | 2 | 3;

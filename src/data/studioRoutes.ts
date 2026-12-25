@@ -13,6 +13,43 @@ export interface StudioRouteEntry {
   component: ComponentType<StudioRouteProps>;
 }
 
+// Grade 2 · All 7 Units
+const G2AddSubDataStudio = retryableLazy(() =>
+  import('../units/g2-add-sub-data/AddSubDataStudio.tsx').then((m) => ({
+    default: m.AddSubDataStudio,
+  }))
+);
+const G2AddSub100Studio = retryableLazy(() =>
+  import('../units/g2-add-sub-100/AddSub100Studio.tsx').then((m) => ({
+    default: m.AddSub100Studio,
+  }))
+);
+const G2MeasuringLengthStudio = retryableLazy(() =>
+  import('../units/g2-measuring-length/MeasuringLengthStudio.tsx').then((m) => ({
+    default: m.MeasuringLengthStudio,
+  }))
+);
+const G2NumberLineOpsStudio = retryableLazy(() =>
+  import('../units/g2-number-line-ops/NumberLineOpsStudio.tsx').then((m) => ({
+    default: m.NumberLineOpsStudio,
+  }))
+);
+const G2NumbersTo1000Studio = retryableLazy(() =>
+  import('../units/g2-numbers-to-1000/NumbersTo1000Studio.tsx').then((m) => ({
+    default: m.NumbersTo1000Studio,
+  }))
+);
+const G2GeometryTimeMoneyStudio = retryableLazy(() =>
+  import('../units/g2-geometry-time-money/GeometryTimeMoneyStudio.tsx').then((m) => ({
+    default: m.GeometryTimeMoneyStudio,
+  }))
+);
+const G2AddSub1000ArraysStudio = retryableLazy(() =>
+  import('../units/g2-add-sub-1000-arrays/AddSub1000ArraysStudio.tsx').then((m) => ({
+    default: m.AddSub1000ArraysStudio,
+  }))
+);
+
 // Grade 3 · All 7 Units
 const G3EqualGroupsStudio = retryableLazy(() =>
   import('../units/g3-equal-groups/EqualGroupsStudio.tsx').then((m) => ({
@@ -153,6 +190,15 @@ const CoordinatePlaneStudio = retryableLazy(() =>
 );
 
 export const STUDIO_ROUTE_LIST: readonly StudioRouteEntry[] = [
+  // Grade 2 (7 studios)
+  { path: '/g2/unit-1/add-sub-data', grade: 2, component: G2AddSubDataStudio },
+  { path: '/g2/unit-2/add-sub-100', grade: 2, component: G2AddSub100Studio },
+  { path: '/g2/unit-3/measuring-length', grade: 2, component: G2MeasuringLengthStudio },
+  { path: '/g2/unit-4/number-line-ops', grade: 2, component: G2NumberLineOpsStudio },
+  { path: '/g2/unit-5/numbers-to-1000', grade: 2, component: G2NumbersTo1000Studio },
+  { path: '/g2/unit-6/geometry-time-money', grade: 2, component: G2GeometryTimeMoneyStudio },
+  { path: '/g2/unit-7/add-sub-1000-arrays', grade: 2, component: G2AddSub1000ArraysStudio },
+
   // Grade 3 (8 studios)
   { path: '/g3/unit-1/equal-groups', grade: 3, component: G3EqualGroupsStudio },
   { path: '/g3/unit-1/scaled-graphs', grade: 3, component: G3ScaledGraphsStudio },

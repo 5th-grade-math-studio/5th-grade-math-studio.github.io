@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { renderK2Visual } from '../worksheet/renderK2Visual.tsx';
 import {
   AnalogClockK2Svg,
   BaseTenBlocksSvg,
@@ -142,6 +143,43 @@ describe('K–2 reusable SVG manipulatives', () => {
     expect(hiddenHtml).toContain('Total: ?');
     expect(hiddenHtml).toContain('border-dashed');
     expect(hiddenHtml).not.toContain('Total: 245');
+
+    const thousandHtml = renderToStaticMarkup(
+      createElement(BaseTenBlocksSvg, {
+        hundreds: 10,
+        tens: 0,
+        ones: 0,
+      })
+    );
+    assertCleanMarkup(thousandHtml, 'BaseTenBlocksSvg 1000');
+    expect(thousandHtml).toContain('Total: 1000');
+    expect(thousandHtml).toContain('<span>Hundreds</span><span class="tabular-nums">10</span>');
+    expect(thousandHtml.match(/width="19" height="24"/g)).toHaveLength(10);
+
+    const unbundleHtml = renderToStaticMarkup(
+      createElement(BaseTenBlocksSvg, {
+        tens: 4,
+        ones: 12,
+        showRegroupCue: true,
+        regroupDirection: 'unbundle',
+      })
+    );
+    assertCleanMarkup(unbundleHtml, 'BaseTenBlocksSvg unbundle cue');
+    expect(unbundleHtml).toContain('1 ten unbundled into 10 ones!');
+    expect(unbundleHtml).not.toContain('10 ones can bundle into 1 ten!');
+
+    const printThousandHtml = renderToStaticMarkup(
+      renderK2Visual({
+        kind: 'base-ten-chart',
+        hundreds: 10,
+        tens: 0,
+        ones: 0,
+        hideTotal: false,
+      })
+    );
+    assertCleanMarkup(printThousandHtml, 'PrintBaseTenChart 1000');
+    expect(printThousandHtml).toContain('Total: 1000');
+    expect(printThousandHtml.match(/width="11\.5" height="11"/g)).toHaveLength(10);
   });
 
   it('renders OpenNumberLineSvg across ranges with jump arcs, hideTarget ?, and 48px jump controls', () => {

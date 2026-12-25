@@ -1,6 +1,14 @@
 import type { ExitTicketGrade, ExitTicketTopic, ExitTicketTopicMeta } from './types.ts';
 
 export const EXIT_TICKET_TOPICS: ExitTicketTopicMeta[] = [
+  { id: 'g2-mixed', grade: 2, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 2nd-Grade CCSS' },
+  { id: 'g2-unit-1', grade: 2, label: 'Unit 1 · Add, Subtract & Picture/Bar Graphs', shortLabel: 'Unit 1', standards: '2.OA.A–B, 2.MD.D.10' },
+  { id: 'g2-unit-2', grade: 2, label: 'Unit 2 · Add & Subtract Within 100', shortLabel: 'Unit 2', standards: '2.NBT.B.5, 2.OA.A.1' },
+  { id: 'g2-unit-3', grade: 2, label: 'Unit 3 · Measuring Length & Line Plots', shortLabel: 'Unit 3', standards: '2.MD.A.1–4, 2.MD.B.5, 2.MD.D.9' },
+  { id: 'g2-unit-4', grade: 2, label: 'Unit 4 · Add & Subtract on the Number Line', shortLabel: 'Unit 4', standards: '2.MD.B.6, 2.NBT.B.5' },
+  { id: 'g2-unit-5', grade: 2, label: 'Unit 5 · Place Value to 1,000', shortLabel: 'Unit 5', standards: '2.NBT.A.1–4' },
+  { id: 'g2-unit-6', grade: 2, label: 'Unit 6 · Shapes, Time & Money', shortLabel: 'Unit 6', standards: '2.G.A.1–3, 2.MD.C.7–8' },
+  { id: 'g2-unit-7', grade: 2, label: 'Unit 7 · Add & Subtract Within 1,000 & Equal Groups', shortLabel: 'Unit 7', standards: '2.NBT.B.7–9, 2.OA.C.3–4' },
   { id: 'g3-mixed', grade: 3, label: 'Mixed Spiral Review (Units 1–7)', shortLabel: 'Mixed', standards: 'All 3rd-Grade CCSS' },
   { id: 'g3-unit-1', grade: 3, label: 'Unit 1 · Equal Groups, Arrays & Scaled Graphs', shortLabel: 'Unit 1', standards: '3.OA.A.1–3, 3.MD.B.3' },
   { id: 'g3-unit-2', grade: 3, label: 'Unit 2 · Area & Multiplication', shortLabel: 'Unit 2', standards: '3.MD.C.5–7' },
@@ -32,15 +40,18 @@ export function getExitTicketTopicsForGrade(grade: ExitTicketGrade): ExitTicketT
 }
 
 export function getDefaultTopicForGrade(grade: ExitTicketGrade): ExitTicketTopic {
+  if (grade === 2) return 'g2-mixed';
   if (grade === 3) return 'g3-mixed';
   if (grade === 4) return 'g4-mixed';
   return 'mixed';
 }
 
 export function parseExitTicketGrade(raw?: string, fallbackTopic?: string): ExitTicketGrade {
+  if (raw === '2') return 2;
   if (raw === '3') return 3;
   if (raw === '4') return 4;
   if (raw === '5') return 5;
+  if (fallbackTopic?.startsWith('g2-')) return 2;
   if (fallbackTopic?.startsWith('g3-')) return 3;
   if (fallbackTopic?.startsWith('g4-')) return 4;
   return 5;

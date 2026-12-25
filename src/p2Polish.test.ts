@@ -44,6 +44,17 @@ const MULTI_TAB_STUDIOS = [
   './units/g4-angles-shapes/AnglesShapesStudio.tsx',
 ] as const;
 
+const SHELL_MULTI_TAB_STUDIOS = [
+  // Grade 2 (7)
+  './units/g2-add-sub-data/AddSubDataStudio.tsx',
+  './units/g2-add-sub-100/AddSub100Studio.tsx',
+  './units/g2-measuring-length/MeasuringLengthStudio.tsx',
+  './units/g2-number-line-ops/NumberLineOpsStudio.tsx',
+  './units/g2-numbers-to-1000/NumbersTo1000Studio.tsx',
+  './units/g2-geometry-time-money/GeometryTimeMoneyStudio.tsx',
+  './units/g2-add-sub-1000-arrays/AddSub1000ArraysStudio.tsx',
+] as const;
+
 const SINGLE_TAB_STUDIOS = [
   './units/box-division/BoxDivisionStudio.tsx',
   './units/decimals-add-sub/DecimalsAddSubStudio.tsx',
@@ -70,9 +81,9 @@ const GRADE_5_STUDIOS = [
 ] as const;
 
 describe('P2 Polish acceptance and regression checks', () => {
-  it('R1: all 27 studios import and render StoryContextCard with buildWordProblem', () => {
+  it('R1: all 34 studios import and render StoryContextCard with buildWordProblem', () => {
     const entries = Object.entries(studioSources);
-    expect(entries).toHaveLength(27);
+    expect(entries).toHaveLength(34);
 
     for (const [file, src] of entries) {
       expect(src, `${file} must import StoryContextCard`).toMatch(
@@ -86,14 +97,15 @@ describe('P2 Polish acceptance and regression checks', () => {
     }
   });
 
-  it('R2: all 27 studios provide Demo Auto-Play/Pause, 25 speed-enabled studios provide Slow/Normal/Fast + SPEED_MS, and FractionsOpsStudio/CoordinatePlaneStudio include aria-pressed and StrictMode-safe timer sound', () => {
+  it('R2: all 34 studios provide Demo Auto-Play/Pause, speed-enabled studios provide Slow/Normal/Fast + SPEED_MS or useStudioShell, and FractionsOpsStudio/CoordinatePlaneStudio include aria-pressed and StrictMode-safe timer sound', () => {
     const entries = Object.entries(studioSources);
-    expect(entries).toHaveLength(27);
+    expect(entries).toHaveLength(34);
 
     const fixedDelayStudios = new Set([
       './units/fractions-division/FractionsDivisionStudio.tsx',
       './units/powers-of-ten/PowersOfTenStudio.tsx',
     ]);
+    const shellHandledStudios = new Set<string>(SHELL_MULTI_TAB_STUDIOS);
     const legacyHeightStudios = new Set<string>([]);
 
     for (const [file, src] of entries) {
@@ -105,7 +117,12 @@ describe('P2 Polish acceptance and regression checks', () => {
         expect(src, `${file} must enforce min-h-[44px] touch targets`).toContain('min-h-[44px]');
       }
 
-      if (!fixedDelayStudios.has(file)) {
+      if (shellHandledStudios.has(file)) {
+        expect(src, `${file} must use useStudioShell`).toContain('useStudioShell');
+        expect(src, `${file} must provide Slow speed control`).toMatch(/\bslow\b/i);
+        expect(src, `${file} must provide Normal speed control`).toMatch(/\bnormal\b/i);
+        expect(src, `${file} must provide Fast speed control`).toMatch(/\bfast\b/i);
+      } else if (!fixedDelayStudios.has(file)) {
         expect(src, `${file} must define SPEED_MS`).toContain('SPEED_MS');
         expect(src, `${file} must provide Slow speed control`).toMatch(/\bslow\b/i);
         expect(src, `${file} must provide Normal speed control`).toMatch(/\bnormal\b/i);
@@ -143,8 +160,9 @@ describe('P2 Polish acceptance and regression checks', () => {
     }
   });
 
-  it('R3: all 20 multi-tab studios define parseTab and sync params.tab via ref-backed useEffect', () => {
+  it('R3: all 20 legacy multi-tab studios and 7 useStudioShell Grade 2 multi-tab studios define parseTab and sync params.tab', () => {
     expect(MULTI_TAB_STUDIOS).toHaveLength(20);
+    expect(SHELL_MULTI_TAB_STUDIOS).toHaveLength(7);
     expect(SINGLE_TAB_STUDIOS).toHaveLength(7);
 
     for (const file of MULTI_TAB_STUDIOS) {
@@ -159,6 +177,14 @@ describe('P2 Polish acceptance and regression checks', () => {
       expect(src, `${file} must read a tab ref (.current) during sync`).toMatch(/\b\w*tab\w*Ref\.current\b/i);
     }
 
+    for (const file of SHELL_MULTI_TAB_STUDIOS) {
+      const src = studioSources[file];
+      expect(src, `${file} missing from studioSources`).toBeDefined();
+      expect(src, `${file} must define parseTab`).toMatch(/\b(?:function|const)\s+parseTab\b/);
+      expect(src, `${file} must use useStudioShell`).toContain('useStudioShell');
+      expect(src, `${file} must pass parseTab to useStudioShell`).toContain('parseTab');
+    }
+
     for (const file of SINGLE_TAB_STUDIOS) {
       const src = studioSources[file];
       expect(src, `${file} missing from studioSources`).toBeDefined();
@@ -166,9 +192,9 @@ describe('P2 Polish acceptance and regression checks', () => {
     }
   });
 
-  it('R4: zero <input type="number"> across all .tsx files and Grade 3/4 studios use type="text" + inputMode="numeric"', () => {
+  it('R4: zero <input type="number"> across all .tsx files and Grade 2/3/4 studios use type="text" + inputMode="numeric"', () => {
     const tsxEntries = Object.entries(allTsxSources);
-    expect(tsxEntries.length).toBeGreaterThan(27);
+    expect(tsxEntries.length).toBeGreaterThan(34);
 
     const offenders: string[] = [];
     for (const [file, src] of tsxEntries) {
@@ -178,12 +204,15 @@ describe('P2 Polish acceptance and regression checks', () => {
     }
     expect(offenders).toEqual([]);
 
-    const g34Studios = Object.entries(studioSources).filter(
-      ([file]) => file.startsWith('./units/g3-') || file.startsWith('./units/g4-')
+    const g234Studios = Object.entries(studioSources).filter(
+      ([file]) =>
+        file.startsWith('./units/g2-') ||
+        file.startsWith('./units/g3-') ||
+        file.startsWith('./units/g4-')
     );
-    expect(g34Studios).toHaveLength(15);
+    expect(g234Studios).toHaveLength(22);
 
-    for (const [file, src] of g34Studios) {
+    for (const [file, src] of g234Studios) {
       expect(src, `${file} must use type="text"`).toContain('type="text"');
       expect(src, `${file} must use inputMode="numeric"`).toContain('inputMode="numeric"');
     }

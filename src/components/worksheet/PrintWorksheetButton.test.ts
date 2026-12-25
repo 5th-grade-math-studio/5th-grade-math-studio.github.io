@@ -13,6 +13,13 @@ import { buildDecimalsPlaceValueWorksheet } from '../../units/decimals-place-val
 import { buildFractionsDivisionWorksheet } from '../../units/fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from '../../units/fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from '../../units/fractions-unlike/worksheet.ts';
+import { buildG2AddSubDataWorksheet } from '../../units/g2-add-sub-data/worksheet.ts';
+import { buildG2AddSub100Worksheet } from '../../units/g2-add-sub-100/worksheet.ts';
+import { buildG2MeasuringLengthWorksheet } from '../../units/g2-measuring-length/worksheet.ts';
+import { buildG2NumberLineOpsWorksheet } from '../../units/g2-number-line-ops/worksheet.ts';
+import { buildG2NumbersTo1000Worksheet } from '../../units/g2-numbers-to-1000/worksheet.ts';
+import { buildG2GeometryTimeMoneyWorksheet } from '../../units/g2-geometry-time-money/worksheet.ts';
+import { buildG2AddSub1000ArraysWorksheet } from '../../units/g2-add-sub-1000-arrays/worksheet.ts';
 import { buildG3AddSub1000Worksheet } from '../../units/g3-add-sub-1000/worksheet.ts';
 import { buildG3AreaMultiplicationWorksheet } from '../../units/g3-area-multiplication/worksheet.ts';
 import { buildG3EqualGroupsWorksheet } from '../../units/g3-equal-groups/worksheet.ts';
@@ -55,6 +62,13 @@ const studioSources = import.meta.glob<string>('../../units/**/*Studio.tsx', {
 });
 
 const WORKSHEET_BUILDERS: Record<string, { grade: GradeId; build: () => WorksheetSpec }> = {
+  '/g2/unit-1/add-sub-data': { grade: 2, build: buildG2AddSubDataWorksheet },
+  '/g2/unit-2/add-sub-100': { grade: 2, build: buildG2AddSub100Worksheet },
+  '/g2/unit-3/measuring-length': { grade: 2, build: buildG2MeasuringLengthWorksheet },
+  '/g2/unit-4/number-line-ops': { grade: 2, build: buildG2NumberLineOpsWorksheet },
+  '/g2/unit-5/numbers-to-1000': { grade: 2, build: buildG2NumbersTo1000Worksheet },
+  '/g2/unit-6/geometry-time-money': { grade: 2, build: buildG2GeometryTimeMoneyWorksheet },
+  '/g2/unit-7/add-sub-1000-arrays': { grade: 2, build: buildG2AddSub1000ArraysWorksheet },
   '/division': { grade: 5, build: buildBoxDivisionWorksheet },
   '/unit-4/multiply': { grade: 5, build: buildWholeMultiplyWorksheet },
   '/unit-1/volume': { grade: 5, build: buildVolumeWorksheet },
@@ -95,7 +109,7 @@ const ALL_STUDIOS = GRADE_LIST.flatMap((g) =>
   )
 );
 
-describe('PrintWorksheetButton PDF payload mapping across all 27 studios', () => {
+describe('PrintWorksheetButton PDF payload mapping across all 34 studios', () => {
   it.each(ALL_STUDIOS)(
     '$path maps to a bounded, valid PdfWorksheetRequest with exact grade and punctuation-free standard',
     ({ grade, path, builder }) => {
@@ -738,16 +752,16 @@ describe('PrintWorksheetButton, ModeSwitcher, and PDF download orchestration', (
     });
   });
 
-  it('wires triggerDownloadPdf, pdfLoading, and pdfNotice to ModeSwitcher across all 27 studios', () => {
+  it('wires triggerDownloadPdf, pdfLoading, and pdfNotice to ModeSwitcher across all 34 studios', () => {
     const entries = Object.entries(studioSources);
-    expect(entries).toHaveLength(27);
+    expect(entries).toHaveLength(34);
 
     for (const [file, src] of entries) {
       expect(src, `${file} must destructure triggerDownloadPdf`).toContain('triggerDownloadPdf');
       expect(src, `${file} must destructure pdfLoading`).toContain('pdfLoading');
       expect(src, `${file} must destructure pdfNotice`).toContain('pdfNotice');
-      expect(src, `${file} must pass onDownloadPdf={triggerDownloadPdf}`).toContain(
-        'onDownloadPdf={triggerDownloadPdf}'
+      expect(src, `${file} must pass triggerDownloadPdf to onDownloadPdf`).toMatch(
+        /onDownloadPdf=\{(?:triggerDownloadPdf\b|[\s\S]{0,60}triggerDownloadPdf\s*\(\s*\))/
       );
       expect(src, `${file} must pass pdfLoading={pdfLoading}`).toContain('pdfLoading={pdfLoading}');
       expect(src, `${file} must pass pdfNotice={pdfNotice}`).toContain('pdfNotice={pdfNotice}');

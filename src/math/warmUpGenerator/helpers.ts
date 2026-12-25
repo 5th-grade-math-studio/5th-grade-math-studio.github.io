@@ -20,6 +20,13 @@ export interface UnitMeta {
 }
 
 export const UNIT_META_BY_KEY: Record<`${WarmUpGrade}-${WarmUpUnitNumber}`, UnitMeta> = {
+  '2-1': { standard: '2.OA.A.1, 2.OA.B.2, 2.MD.D.10', unitTitle: 'Add, Subtract & Data' },
+  '2-2': { standard: '2.NBT.B.5, 2.OA.A.1', unitTitle: 'Add & Subtract Within 100' },
+  '2-3': { standard: '2.MD.A.1–4, 2.MD.B.5, 2.MD.D.9', unitTitle: 'Measuring Length' },
+  '2-4': { standard: '2.MD.B.6, 2.NBT.B.5', unitTitle: 'Addition & Subtraction on the Number Line' },
+  '2-5': { standard: '2.NBT.A.1–4', unitTitle: 'Numbers to 1,000' },
+  '2-6': { standard: '2.G.A.1–3, 2.MD.C.7–8', unitTitle: 'Geometry, Time, and Money' },
+  '2-7': { standard: '2.NBT.B.7–9, 2.OA.C.3–4', unitTitle: 'Add & Subtract Within 1,000 & Equal Groups' },
   '3-1': { standard: '3.OA.A.1–3, 3.MD.B.3', unitTitle: 'Introducing Multiplication' },
   '3-2': { standard: '3.MD.C.5–7', unitTitle: 'Area and Multiplication' },
   '3-3': { standard: '3.NBT.A.1–2', unitTitle: 'Wrapping Up Addition & Subtraction Within 1,000' },

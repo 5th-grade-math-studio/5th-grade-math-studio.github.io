@@ -12,6 +12,13 @@ import { buildDecimalsPlaceValueWorksheet } from '../units/decimals-place-value/
 import { buildFractionsDivisionWorksheet } from '../units/fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from '../units/fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from '../units/fractions-unlike/worksheet.ts';
+import { buildG2AddSubDataWorksheet } from '../units/g2-add-sub-data/worksheet.ts';
+import { buildG2AddSub100Worksheet } from '../units/g2-add-sub-100/worksheet.ts';
+import { buildG2MeasuringLengthWorksheet } from '../units/g2-measuring-length/worksheet.ts';
+import { buildG2NumberLineOpsWorksheet } from '../units/g2-number-line-ops/worksheet.ts';
+import { buildG2NumbersTo1000Worksheet } from '../units/g2-numbers-to-1000/worksheet.ts';
+import { buildG2GeometryTimeMoneyWorksheet } from '../units/g2-geometry-time-money/worksheet.ts';
+import { buildG2AddSub1000ArraysWorksheet } from '../units/g2-add-sub-1000-arrays/worksheet.ts';
 import { buildG3AddSub1000Worksheet } from '../units/g3-add-sub-1000/worksheet.ts';
 import { buildG3AreaMultiplicationWorksheet } from '../units/g3-area-multiplication/worksheet.ts';
 import { buildG3EqualGroupsWorksheet } from '../units/g3-equal-groups/worksheet.ts';
@@ -252,8 +259,8 @@ function assertPdfWorkspaceBounds(ws: PdfWorkspaceSpec): void {
   }
 }
 
-describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 WorksheetVisual kinds', () => {
-  it('deterministically derives non-spoiling print visuals and PdfWorkspaceSpec across all 24 ExitTicketTopics', () => {
+describe('printWorkspace mapper across all 32 ExitTicketTopic topics & 34 WorksheetVisual kinds', () => {
+  it('deterministically derives non-spoiling print visuals and PdfWorkspaceSpec across all 32 ExitTicketTopics', () => {
     const seeds = [202605, 1, 42, 777];
 
     for (const meta of EXIT_TICKET_TOPICS) {
@@ -268,9 +275,9 @@ describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 Worksh
           const ws2 = deriveTopicPdfWorkspace(meta.id, q.prompt, q.standard);
           expect(ws1).toEqual(ws2);
 
-          if (/Which quadrilateral/i.test(q.prompt)) {
-            expect(visual1, `3.G.A.1 MCQ should not render a polygon: ${q.prompt}`).toBeUndefined();
-            expect(ws1, `3.G.A.1 MCQ should not emit a polygon workspace: ${q.prompt}`).toBeUndefined();
+          if (/Which quadrilateral|Which shape/i.test(q.prompt)) {
+            expect(visual1, `Geometry MCQ should not render a polygon: ${q.prompt}`).toBeUndefined();
+            expect(ws1, `Geometry MCQ should not emit a polygon workspace: ${q.prompt}`).toBeUndefined();
             continue;
           }
 
@@ -290,8 +297,9 @@ describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 Worksh
     }
   });
 
-  it('covers ReviewPacket problems across Grades 3, 4, and 5 with zero answer leaks', () => {
-    const configs: Array<{ grade: 3 | 4 | 5; units: ('unit-1' | 'unit-2' | 'unit-3' | 'unit-4' | 'unit-5' | 'unit-6' | 'unit-7')[] }> = [
+  it('covers ReviewPacket problems across Grades 2, 3, 4, and 5 with zero answer leaks', () => {
+    const configs: Array<{ grade: 2 | 3 | 4 | 5; units: ('unit-1' | 'unit-2' | 'unit-3' | 'unit-4' | 'unit-5' | 'unit-6' | 'unit-7')[] }> = [
+      { grade: 2, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 3, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 4, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
       { grade: 5, units: ['unit-1', 'unit-4', 'unit-5', 'unit-7'] },
@@ -308,7 +316,7 @@ describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 Worksh
         const topic = (cfg.grade === 5 ? p.unitId : `g${cfg.grade}-${p.unitId}`) as ExitTicketTopic;
         const visual = deriveTopicPrintVisual(topic, p.prompt, p.standard);
         const ws = deriveTopicPdfWorkspace(topic, p.prompt, p.standard);
-        if (!/Which quadrilateral/i.test(p.prompt)) {
+        if (!/Which quadrilateral|Which shape/i.test(p.prompt)) {
           expect(visual).toBeDefined();
           expect(ws).toBeDefined();
           assertPdfWorkspaceBounds(ws!);
@@ -462,7 +470,7 @@ describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 Worksh
     });
   });
 
-  it('maps all 27 WorksheetVisual builders to valid PdfWorkspaceSpec objects', () => {
+  it('maps all 34 WorksheetVisual builders to valid PdfWorkspaceSpec objects', () => {
     const builders = [
       buildBoxDivisionWorksheet,
       buildWholeMultiplyWorksheet,
@@ -476,6 +484,13 @@ describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 Worksh
       buildDecimalsMultiplyWorksheet,
       buildDecimalsDivideWorksheet,
       buildCoordinatePlaneWorksheet,
+      buildG2AddSubDataWorksheet,
+      buildG2AddSub100Worksheet,
+      buildG2MeasuringLengthWorksheet,
+      buildG2NumberLineOpsWorksheet,
+      buildG2NumbersTo1000Worksheet,
+      buildG2GeometryTimeMoneyWorksheet,
+      buildG2AddSub1000ArraysWorksheet,
       buildG3EqualGroupsWorksheet,
       buildG3ScaledGraphsWorksheet,
       buildG3AreaMultiplicationWorksheet,
@@ -510,7 +525,7 @@ describe('printWorkspace mapper across all 24 ExitTicketTopic topics & 27 Worksh
         }
       }
     }
-    expect(seenKinds.size).toBe(27);
+    expect(seenKinds.size).toBe(34);
   });
 
   it('renders Studio Print Visual Upgrades (R1-P1-1..5 & R1-P2-1) without inline styles', () => {

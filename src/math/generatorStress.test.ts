@@ -58,6 +58,51 @@ import {
   solveUnlikeFractions,
 } from './fractionsUnlike.ts';
 import {
+  generateG2Unit1SprintProblem,
+  getG2Unit1SprintKey,
+  getUnscaledGraphFeedback,
+  getWithin20Feedback,
+} from './g2AddSubData.ts';
+import {
+  generateG2Unit2SprintProblem,
+  getAddSub100Feedback,
+  getG2Unit2SprintKey,
+  getStory100Feedback,
+} from './g2AddSub100.ts';
+import {
+  generateG2Unit3SprintProblem,
+  getG2Unit3SprintKey,
+  getLengthCompareFeedback,
+  getLinePlotFeedback,
+  getRulerMeasureFeedback,
+} from './g2MeasuringLength.ts';
+import {
+  generateG2Unit4SprintProblem,
+  getG2Unit4SprintKey,
+  getNumberLineFeedback,
+} from './g2NumberLineOps.ts';
+import {
+  generateG2Unit5SprintProblem,
+  getCompare1000Feedback,
+  getG2Unit5SprintKey,
+  getPlaceValue1000Feedback,
+  getSkipCountFeedback,
+} from './g2NumbersTo1000.ts';
+import {
+  generateG2Unit6SprintProblem,
+  getEqualSharesFeedback,
+  getG2Unit6SprintKey,
+  getMoneyFeedback,
+  getTime5MinFeedback,
+} from './g2GeometryTimeMoney.ts';
+import {
+  generateG2Unit7SprintProblem,
+  getArray25Feedback,
+  getG2AddSub1000Feedback,
+  getG2Unit7SprintKey,
+  getOddEvenFeedback,
+} from './g2AddSub1000Arrays.ts';
+import {
   generateG3Unit3SprintProblem,
   getAddSprintFeedback,
   getRoundingFeedback,
@@ -179,7 +224,7 @@ function makeSeededRng(seed: number): () => number {
 const STRESS_TEST_TIMEOUT_MS = 30_000;
 
 describe('generator fuzz and stress invariants (500+ runs per generator)', () => {
-  it('stress-tests all 24 Exit Ticket topics across 500 seeds with zero duplicate prompts and 100% checkAnswer accuracy', () => {
+  it('stress-tests all 32 Exit Ticket topics across 500 seeds with zero duplicate prompts and 100% checkAnswer accuracy', () => {
     for (const meta of EXIT_TICKET_TOPICS) {
       for (let i = 0; i < 500; i++) {
         const seed = 10000 + i * 37;
@@ -218,10 +263,25 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
     }
   }, STRESS_TEST_TIMEOUT_MS);
 
-  it('stress-tests buildWordProblem across all 27 studio kinds and sub-cases for 600+ iterations', () => {
+  it('stress-tests buildWordProblem across all 34 studio kinds and sub-cases for 600+ iterations', () => {
     const rng = makeSeededRng(424242);
-    const standardRegex = /^[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
+    const standardRegex = /^[2345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[2345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
     const specs: Array<() => WordProblemSpec> = [
+      // Grade 2 studios
+      () => ({ kind: 'g2-add-sub-data', sub: 'within-20', op: rng() < 0.5 ? 'add' : 'sub', a: 12, b: 5 }),
+      () => ({ kind: 'g2-add-sub-data', sub: 'graph', title: 'Class Pets', catA: 'Dogs', countA: 8, catB: 'Cats', countB: 5 }),
+      () => ({ kind: 'g2-add-sub-100', op: rng() < 0.5 ? 'add' : 'sub', a: 54, b: 27 }),
+      () => ({ kind: 'g2-measuring-length', sub: rng() < 0.5 ? 'measure' : 'compare', unit: rng() < 0.5 ? 'in' : 'cm', lenA: 9, lenB: 4, itemLabel: 'crayon' }),
+      () => ({ kind: 'g2-number-line-ops', op: rng() < 0.5 ? 'add' : 'sub', start: 48, change: 25 }),
+      () => ({ kind: 'g2-numbers-to-1000', sub: 'place-value', a: 342 }),
+      () => ({ kind: 'g2-numbers-to-1000', sub: 'skip-count', a: 275, step: 10 }),
+      () => ({ kind: 'g2-numbers-to-1000', sub: 'compare', a: 312, b: 289 }),
+      () => ({ kind: 'g2-geometry-time-money', sub: 'time', label: 'Art Class', valueA: 8, valueB: 25 }),
+      () => ({ kind: 'g2-geometry-time-money', sub: 'money', label: 'coins', valueA: 67 }),
+      () => ({ kind: 'g2-geometry-time-money', sub: 'shares', label: 'thirds', valueA: 3, valueB: 2 }),
+      () => ({ kind: 'g2-add-sub-1000-arrays', sub: 'add-sub-1000', op: rng() < 0.5 ? 'add' : 'sub', a: 465, b: 182 }),
+      () => ({ kind: 'g2-add-sub-1000-arrays', sub: 'odd-even', a: 14 }),
+      () => ({ kind: 'g2-add-sub-1000-arrays', sub: 'arrays', a: 3, b: 4 }),
       // Existing 10 Grade 5 studios
       () => ({ kind: 'box-division', dividend: 120 + Math.floor(rng() * 8800), divisor: 12 + Math.floor(rng() * 36) }),
       () => ({ kind: 'whole-multiply', a: 12 + Math.floor(rng() * 480), b: 12 + Math.floor(rng() * 75) }),
@@ -347,7 +407,13 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
     for (let i = 0; i < totalRuns; i++) {
       const spec = specs[i % specs.length]();
       const wp = buildWordProblem(spec);
-      const expectedGrade = spec.kind.startsWith('g3-') ? 3 : spec.kind.startsWith('g4-') ? 4 : 5;
+      const expectedGrade = spec.kind.startsWith('g2-')
+        ? 2
+        : spec.kind.startsWith('g3-')
+          ? 3
+          : spec.kind.startsWith('g4-')
+            ? 4
+            : 5;
       expect(wp.grade).toBe(expectedGrade);
       expect(wp.standard).toMatch(standardRegex);
       expect(wp.operationSummary && wp.operationSummary.length > 0 && wp.operationSummary.length <= 160).toBe(true);
@@ -362,6 +428,111 @@ describe('generator fuzz and stress invariants (500+ runs per generator)', () =>
       }
       for (const token of wp.requiredNumbers ?? []) {
         expect(wp.scenario).toContain(token);
+      }
+    }
+  }, STRESS_TEST_TIMEOUT_MS);
+
+  it('stress-tests Grade 2 Sprint generators (600 runs each) for validity, bounds, and feedback accuracy', () => {
+    const rng = makeSeededRng(202020);
+
+    let prevU1Key: string | undefined;
+    for (let i = 0; i < 600; i++) {
+      const p = generateG2Unit1SprintProblem('all', rng, prevU1Key);
+      const key = getG2Unit1SprintKey(p);
+      expect(key).not.toBe(prevU1Key);
+      prevU1Key = key;
+      if (p.kind === 'within-20') {
+        expect(getWithin20Feedback(String(p.solution.answer), p.solution).ok).toBe(true);
+      } else {
+        expect(getUnscaledGraphFeedback(String(p.question.answer), p.question).ok).toBe(true);
+      }
+    }
+
+    let prevU2Key: string | undefined;
+    for (let i = 0; i < 600; i++) {
+      const p = generateG2Unit2SprintProblem('all', rng, prevU2Key);
+      const key = getG2Unit2SprintKey(p);
+      expect(key).not.toBe(prevU2Key);
+      prevU2Key = key;
+      if (p.kind === 'base-ten') {
+        expect(getAddSub100Feedback(String(p.solution.answer), p.solution).ok).toBe(true);
+      } else {
+        expect(getStory100Feedback(String(p.story.answer), p.story).ok).toBe(true);
+      }
+    }
+
+    let prevU3Key: string | undefined;
+    for (let i = 0; i < 600; i++) {
+      const p = generateG2Unit3SprintProblem('all', rng, prevU3Key);
+      const key = getG2Unit3SprintKey(p);
+      expect(key).not.toBe(prevU3Key);
+      prevU3Key = key;
+      if (p.kind === 'ruler') {
+        expect(getRulerMeasureFeedback(String(p.answer), p.length, p.unit, p.startTick).ok).toBe(true);
+      } else if (p.kind === 'compare') {
+        expect(getLengthCompareFeedback(String(p.answer), p.lenA, p.lenB, p.unit).ok).toBe(true);
+      } else {
+        expect(getLinePlotFeedback(String(p.expected), p.expected, p.questionKind).ok).toBe(true);
+      }
+    }
+
+    let prevU4Key: string | undefined;
+    for (let i = 0; i < 600; i++) {
+      const p = generateG2Unit4SprintProblem('all', rng, prevU4Key);
+      const key = getG2Unit4SprintKey(p);
+      expect(key).not.toBe(prevU4Key);
+      prevU4Key = key;
+      if (p.kind === 'missing-jump') {
+        expect(Number.parseInt(p.answer, 10)).toBe(p.solution.delta);
+      } else {
+        expect(getNumberLineFeedback(p.answer, p.solution).ok).toBe(true);
+      }
+    }
+
+    let prevU5Key: string | undefined;
+    for (let i = 0; i < 600; i++) {
+      const p = generateG2Unit5SprintProblem('all', rng, prevU5Key);
+      const key = getG2Unit5SprintKey(p);
+      expect(key).not.toBe(prevU5Key);
+      prevU5Key = key;
+      if (p.kind === 'place-value') {
+        expect(getPlaceValue1000Feedback(String(p.expected), p.expected, p.subKind).ok).toBe(true);
+      } else if (p.kind === 'skip-count') {
+        expect(getSkipCountFeedback(String(p.expected), p.values, p.missingIdx, p.step).ok).toBe(true);
+      } else {
+        expect(getCompare1000Feedback(p.answer, p.a, p.b).ok).toBe(true);
+      }
+    }
+
+    let prevU6Key: string | undefined;
+    for (let i = 0; i < 600; i++) {
+      const p = generateG2Unit6SprintProblem('all', rng, prevU6Key);
+      const key = getG2Unit6SprintKey(p);
+      expect(key).not.toBe(prevU6Key);
+      prevU6Key = key;
+      if (p.kind === 'time') {
+        expect(getTime5MinFeedback(p.answer, p.hour, p.minute).ok).toBe(true);
+      } else if (p.kind === 'money') {
+        expect(getMoneyFeedback(p.answer, p.coins, p.bills).ok).toBe(true);
+      } else if (p.subKind === 'equal-shares' && p.parts) {
+        expect(getEqualSharesFeedback(p.answer, p.answer, p.parts).ok).toBe(true);
+      } else {
+        expect(Number.isInteger(Number(p.answer)) && Number(p.answer) >= 3).toBe(true);
+      }
+    }
+
+    let prevU7Key: string | undefined;
+    for (let i = 0; i < 600; i++) {
+      const p = generateG2Unit7SprintProblem('all', rng, prevU7Key);
+      const key = getG2Unit7SprintKey(p);
+      expect(key).not.toBe(prevU7Key);
+      prevU7Key = key;
+      if (p.kind === 'add-sub-1000') {
+        expect(getG2AddSub1000Feedback(String(p.solution.result), p.solution).ok).toBe(true);
+      } else if (p.kind === 'odd-even') {
+        expect(getOddEvenFeedback(p.answer, p.n).ok).toBe(true);
+      } else {
+        expect(getArray25Feedback(String(p.solution.total), p.rows, p.cols).ok).toBe(true);
       }
     }
   }, STRESS_TEST_TIMEOUT_MS);

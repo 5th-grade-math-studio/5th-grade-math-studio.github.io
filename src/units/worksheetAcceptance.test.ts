@@ -14,6 +14,13 @@ import { buildDecimalsPlaceValueWorksheet } from './decimals-place-value/workshe
 import { buildFractionsDivisionWorksheet } from './fractions-division/worksheet.ts';
 import { buildFractionsOpsWorksheet } from './fractions-ops/worksheet.ts';
 import { buildFractionsUnlikeWorksheet } from './fractions-unlike/worksheet.ts';
+import { buildG2AddSubDataWorksheet } from './g2-add-sub-data/worksheet.ts';
+import { buildG2AddSub100Worksheet } from './g2-add-sub-100/worksheet.ts';
+import { buildG2MeasuringLengthWorksheet } from './g2-measuring-length/worksheet.ts';
+import { buildG2NumberLineOpsWorksheet } from './g2-number-line-ops/worksheet.ts';
+import { buildG2NumbersTo1000Worksheet } from './g2-numbers-to-1000/worksheet.ts';
+import { buildG2GeometryTimeMoneyWorksheet } from './g2-geometry-time-money/worksheet.ts';
+import { buildG2AddSub1000ArraysWorksheet } from './g2-add-sub-1000-arrays/worksheet.ts';
 import { buildG3AddSub1000Worksheet } from './g3-add-sub-1000/worksheet.ts';
 import { buildG3AreaMultiplicationWorksheet } from './g3-area-multiplication/worksheet.ts';
 import { buildG3EqualGroupsWorksheet } from './g3-equal-groups/worksheet.ts';
@@ -35,11 +42,46 @@ import { buildWholeMultiplyWorksheet } from './whole-multiply/worksheet.ts';
 
 interface BuilderEntry {
   name: string;
-  expectedKind: WorksheetVisual['kind'];
+  expectedKind: WorksheetVisual['kind'] | readonly WorksheetVisual['kind'][];
   build: () => WorksheetSpec;
 }
 
 const WORKSHEET_BUILDERS: Record<string, BuilderEntry> = {
+  '/g2/unit-1/add-sub-data': {
+    name: 'g2-add-sub-data',
+    expectedKind: ['ten-frame', 'number-bond'],
+    build: buildG2AddSubDataWorksheet,
+  },
+  '/g2/unit-2/add-sub-100': {
+    name: 'g2-add-sub-100',
+    expectedKind: ['base-ten-chart', 'number-bond'],
+    build: buildG2AddSub100Worksheet,
+  },
+  '/g2/unit-3/measuring-length': {
+    name: 'g2-measuring-length',
+    expectedKind: ['ruler-measure', 'open-number-line'],
+    build: buildG2MeasuringLengthWorksheet,
+  },
+  '/g2/unit-4/number-line-ops': {
+    name: 'g2-number-line-ops',
+    expectedKind: 'open-number-line',
+    build: buildG2NumberLineOpsWorksheet,
+  },
+  '/g2/unit-5/numbers-to-1000': {
+    name: 'g2-numbers-to-1000',
+    expectedKind: ['base-ten-chart', 'open-number-line'],
+    build: buildG2NumbersTo1000Worksheet,
+  },
+  '/g2/unit-6/geometry-time-money': {
+    name: 'g2-geometry-time-money',
+    expectedKind: ['clock-face', 'coin-tray'],
+    build: buildG2GeometryTimeMoneyWorksheet,
+  },
+  '/g2/unit-7/add-sub-1000-arrays': {
+    name: 'g2-add-sub-1000-arrays',
+    expectedKind: ['base-ten-chart', 'ten-frame', 'open-number-line'],
+    build: buildG2AddSub1000ArraysWorksheet,
+  },
   '/division': { name: 'box-division', expectedKind: 'box-division', build: buildBoxDivisionWorksheet },
   '/unit-4/multiply': { name: 'whole-multiply', expectedKind: 'whole-multiply', build: buildWholeMultiplyWorksheet },
   '/unit-1/volume': { name: 'volume', expectedKind: 'volume', build: buildVolumeWorksheet },
@@ -134,7 +176,11 @@ describe('worksheet builders black-box acceptance', () => {
           expect(p.prompt.trim().length).toBeGreaterThan(0);
           expect(p.answer.trim().length).toBeGreaterThan(0);
           expect(p.stepsSummary.trim().length).toBeGreaterThan(0);
-          expect(p.visual.kind).toBe(expectedKind);
+          if (Array.isArray(expectedKind)) {
+            expect(expectedKind).toContain(p.visual.kind);
+          } else {
+            expect(p.visual.kind).toBe(expectedKind);
+          }
         }
       }
 

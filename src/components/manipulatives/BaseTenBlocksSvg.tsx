@@ -3,6 +3,7 @@ export interface BaseTenBlocksSvgProps {
   tens: number;
   ones: number;
   showRegroupCue?: boolean;
+  regroupDirection?: 'bundle' | 'unbundle';
   hideTotal?: boolean;
   interactive?: boolean;
   onBundleTen?: () => void;
@@ -16,6 +17,7 @@ export function BaseTenBlocksSvg({
   tens,
   ones,
   showRegroupCue = false,
+  regroupDirection,
   hideTotal = false,
   interactive = false,
   onBundleTen,
@@ -23,12 +25,18 @@ export function BaseTenBlocksSvg({
   ariaLabel,
   className = '',
 }: BaseTenBlocksSvgProps) {
-  const safeH = Math.max(0, Math.min(9, Math.round(hundreds)));
+  const safeH = Math.max(0, Math.min(10, Math.round(hundreds)));
   const safeT = Math.max(0, Math.min(19, Math.round(tens)));
   const safeO = Math.max(0, Math.min(19, Math.round(ones)));
   const total = safeH * 100 + safeT * 10 + safeO;
   const canBundle = safeO >= 10;
   const canUnbundle = safeT >= 1;
+  const isUnbundleCue = showRegroupCue && regroupDirection === 'unbundle';
+  const hCols = safeH > 9 ? 5 : 3;
+  const hXStep = safeH > 9 ? 22 : 36;
+  const hYStep = safeH > 9 ? 32 : 23;
+  const hFlatW = safeH > 9 ? 19 : 30;
+  const hFlatH = safeH > 9 ? 24 : 20;
 
   const computedAria =
     ariaLabel ??
@@ -82,25 +90,46 @@ export function BaseTenBlocksSvg({
               />
             ) : (
               Array.from({ length: safeH }, (_, i) => {
-                const col = i % 3;
-                const row = Math.floor(i / 3);
-                const x = 6 + col * 36;
-                const y = 4 + row * 23;
+                const col = i % hCols;
+                const row = Math.floor(i / hCols);
+                const x = 6 + col * hXStep;
+                const y = 4 + row * hYStep;
                 return (
                   <g key={i}>
                     <rect
                       x={x}
                       y={y}
-                      width="30"
-                      height="20"
+                      width={hFlatW}
+                      height={hFlatH}
                       rx="3"
                       fill="#eef2f6"
                       stroke="#334155"
                       strokeWidth="1.5"
                     />
-                    <line x1={x + 10} y1={y} x2={x + 10} y2={y + 20} stroke="#94a3b8" strokeWidth="0.8" />
-                    <line x1={x + 20} y1={y} x2={x + 20} y2={y + 20} stroke="#94a3b8" strokeWidth="0.8" />
-                    <line x1={x} y1={y + 10} x2={x + 30} y2={y + 10} stroke="#94a3b8" strokeWidth="0.8" />
+                    <line
+                      x1={x + hFlatW / 3}
+                      y1={y}
+                      x2={x + hFlatW / 3}
+                      y2={y + hFlatH}
+                      stroke="#94a3b8"
+                      strokeWidth="0.8"
+                    />
+                    <line
+                      x1={x + (hFlatW * 2) / 3}
+                      y1={y}
+                      x2={x + (hFlatW * 2) / 3}
+                      y2={y + hFlatH}
+                      stroke="#94a3b8"
+                      strokeWidth="0.8"
+                    />
+                    <line
+                      x1={x}
+                      y1={y + hFlatH / 2}
+                      x2={x + hFlatW}
+                      y2={y + hFlatH / 2}
+                      stroke="#94a3b8"
+                      strokeWidth="0.8"
+                    />
                   </g>
                 );
               })
@@ -111,7 +140,7 @@ export function BaseTenBlocksSvg({
         {/* Tens column */}
         <div
           className={`flex flex-col gap-1.5 rounded-xl border p-2 ${
-            showRegroupCue && canUnbundle
+            showRegroupCue && (isUnbundleCue || canUnbundle)
               ? 'border-indigo-500 bg-indigo-50/70'
               : 'border-amber-400 bg-white'
           }`}
@@ -188,7 +217,10 @@ export function BaseTenBlocksSvg({
                 const row = Math.floor(i / 5);
                 const x = 8 + col * 21;
                 const y = 4 + row * 18;
-                const inBundle = showRegroupCue && canBundle && i < 10;
+                const inBundle =
+                  showRegroupCue &&
+                  canBundle &&
+                  (isUnbundleCue ? i >= safeO - 10 : i < 10);
                 return (
                   <rect
                     key={i}
@@ -210,9 +242,11 @@ export function BaseTenBlocksSvg({
 
       {showRegroupCue && (canBundle || canUnbundle) && (
         <div className="rounded-xl border border-dashed border-indigo-400 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-950">
-          {canBundle
-            ? '10 ones can bundle into 1 ten!'
-            : '1 ten can unbundle into 10 ones!'}
+          {isUnbundleCue
+            ? '1 ten unbundled into 10 ones!'
+            : canBundle
+              ? '10 ones can bundle into 1 ten!'
+              : '1 ten can unbundle into 10 ones!'}
         </div>
       )}
 

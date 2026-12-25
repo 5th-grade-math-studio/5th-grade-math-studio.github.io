@@ -13,7 +13,7 @@ import {
 
 describe('curriculumSearch', () => {
   describe('CURRICULUM_SEARCH_INDEX completeness & exitTicketTopic mapping', () => {
-    it('indexes all 21 units and 27 studios (8 Grade 3, 7 Grade 4, 12 Grade 5)', () => {
+    it('indexes all 28 units and 34 studios (7 Grade 2, 8 Grade 3, 7 Grade 4, 12 Grade 5)', () => {
       const expectedStudioCount = GRADE_LIST.reduce(
         (sum, grade) => sum + grade.units.reduce((uSum, unit) => uSum + unit.studios.length, 0),
         0
@@ -22,16 +22,16 @@ describe('curriculumSearch', () => {
         CURRICULUM_SEARCH_INDEX.map((item) => `${item.grade}:${item.unitNumber}`)
       );
 
-      expect(uniqueUnits.size).toBe(21);
-      expect(expectedStudioCount).toBe(27);
-      expect(CURRICULUM_SEARCH_INDEX).toHaveLength(27);
+      expect(uniqueUnits.size).toBe(28);
+      expect(expectedStudioCount).toBe(34);
+      expect(CURRICULUM_SEARCH_INDEX).toHaveLength(34);
 
-      const counts: Partial<Record<GradeId, number>> = { 3: 0, 4: 0, 5: 0 };
+      const counts: Partial<Record<GradeId, number>> = { 2: 0, 3: 0, 4: 0, 5: 0 };
       for (const item of CURRICULUM_SEARCH_INDEX) {
         counts[item.grade] = (counts[item.grade] ?? 0) + 1;
       }
 
-      expect(counts).toEqual({ 3: 8, 4: 7, 5: 12 });
+      expect(counts).toEqual({ 2: 7, 3: 8, 4: 7, 5: 12 });
     });
 
     it('maps every studio exitTicketTopic to a matching EXIT_TICKET_TOPICS entry with grade and unit number', () => {
@@ -96,7 +96,7 @@ describe('curriculumSearch', () => {
         expect(res.tokens).toEqual([]);
         expect(res.matches).toEqual([]);
         expect(res.totalMatchesAllGrades).toBe(0);
-        expect(res.countsByGrade).toEqual({ 3: 0, 4: 0, 5: 0 });
+        expect(res.countsByGrade).toEqual({ 2: 0, 3: 0, 4: 0, 5: 0 });
         expect(res.otherGradeMatches).toBe(0);
       }
     });
@@ -150,7 +150,7 @@ describe('curriculumSearch', () => {
       );
 
       const unit4 = searchCurriculum('unit 4');
-      expect(unit4.matches.length).toBe(4);
+      expect(unit4.matches.length).toBe(5);
       expect(unit4.matches.every((m) => m.unitNumber === 4)).toBe(true);
 
       for (const gradeQuery of ['grade 4', 'g4', '4th']) {
@@ -251,24 +251,24 @@ describe('curriculumSearch', () => {
     it('reports cross-grade counts accurately when filtering by gradeFilter', () => {
       const allRounding = searchCurriculum('rounding');
       expect(allRounding.totalMatchesAllGrades).toBe(allRounding.matches.length);
-      expect(allRounding.countsByGrade).toEqual({ 3: 1, 4: 1, 5: 2 });
+      expect(allRounding.countsByGrade).toEqual({ 2: 0, 3: 1, 4: 1, 5: 2 });
       expect(allRounding.otherGradeMatches).toBe(0);
 
       const g3Rounding = searchCurriculum('rounding', { gradeFilter: 3 });
       expect(g3Rounding.matches).toHaveLength(1);
       expect(g3Rounding.matches[0].grade).toBe(3);
       expect(g3Rounding.totalMatchesAllGrades).toBe(4);
-      expect(g3Rounding.countsByGrade).toEqual({ 3: 1, 4: 1, 5: 2 });
+      expect(g3Rounding.countsByGrade).toEqual({ 2: 0, 3: 1, 4: 1, 5: 2 });
       expect(g3Rounding.otherGradeMatches).toBe(3);
 
       const g3Only5Nbt = searchCurriculum('5.NBT.B.6', { gradeFilter: 3 });
       expect(g3Only5Nbt.matches).toHaveLength(0);
       expect(g3Only5Nbt.totalMatchesAllGrades).toBe(1);
-      expect(g3Only5Nbt.countsByGrade).toEqual({ 3: 0, 4: 0, 5: 1 });
+      expect(g3Only5Nbt.countsByGrade).toEqual({ 2: 0, 3: 0, 4: 0, 5: 1 });
       expect(g3Only5Nbt.otherGradeMatches).toBe(1);
     });
 
-    it('handles K–2 grade aliases and CCSS prefixes cleanly without crashing while Phase 0 GRADE_LIST is [3, 4, 5]', () => {
+    it('handles K–1 grade aliases and CCSS prefixes cleanly without crashing while Phase 1 GRADE_LIST is [2, 3, 4, 5]', () => {
       for (const q of [
         'k',
         'kindergarten',
@@ -277,16 +277,19 @@ describe('curriculumSearch', () => {
         'grade 0',
         '1st',
         'grade 1',
-        '2nd',
-        'grade 2',
         'K.CC',
         '1.OA',
-        '2.NBT',
       ]) {
         const res = searchCurriculum(q);
         expect(res.tokens.length).toBeGreaterThan(0);
         expect(res.matches).toEqual([]);
-        expect(res.countsByGrade).toEqual({ 3: 0, 4: 0, 5: 0 });
+        expect(res.countsByGrade).toEqual({ 2: 0, 3: 0, 4: 0, 5: 0 });
+      }
+
+      for (const q of ['2nd', 'grade 2', '2.NBT']) {
+        const res = searchCurriculum(q);
+        expect(res.matches.length).toBeGreaterThan(0);
+        expect(res.matches.every((m) => m.grade === 2)).toBe(true);
       }
     });
 

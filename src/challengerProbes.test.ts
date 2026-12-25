@@ -451,11 +451,11 @@ describe('Gate 2 Empirical Challenger Probes', () => {
   });
 
   describe('Probe 9: R2 Glossary studio coverage & R3 Cloud Run WIF workflow audit', () => {
-    it('covers all 27 studios across all 21 units in MATH_GLOSSARY_ENTRIES with accent-insensitive search', () => {
+    it('covers all 34 studios across all 28 units in MATH_GLOSSARY_ENTRIES with accent-insensitive search', () => {
       const allStudioPaths = new Set(
         GRADE_LIST.flatMap((g) => g.units.flatMap((u) => u.studios.map((s) => s.path)))
       );
-      expect(allStudioPaths.size).toBe(27);
+      expect(allStudioPaths.size).toBe(34);
 
       const coveredStudios = new Set(
         MATH_GLOSSARY_ENTRIES.flatMap((entry) => entry.unitRefs.map((ref) => ref.studioPath))

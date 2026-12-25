@@ -1,5 +1,6 @@
 import type { ExitTicketQuestion, ExitTicketTopic, SingleExitTicketTopic } from './types.ts';
 import { mulberry32, shuffleInPlace } from './helpers.ts';
+import { G2_UNIT_BUILDERS } from './grade2.ts';
 import { G3_UNIT_BUILDERS } from './grade3.ts';
 import { G4_UNIT_BUILDERS } from './grade4.ts';
 import { G5_UNIT_BUILDERS } from './grade5.ts';
@@ -17,6 +18,7 @@ export {
 } from './helpers.ts';
 
 const UNIT_BUILDERS: Record<SingleExitTicketTopic, (rng: () => number, idx: number) => ExitTicketQuestion> = {
+  ...G2_UNIT_BUILDERS,
   ...G3_UNIT_BUILDERS,
   ...G4_UNIT_BUILDERS,
   ...G5_UNIT_BUILDERS,
@@ -33,13 +35,15 @@ export function generateExitTicket(
   const usedPrompts = new Set<string>();
 
   const spiralOrder: SingleExitTicketTopic[] =
-    topic === 'g3-mixed'
-      ? ['g3-unit-1', 'g3-unit-2', 'g3-unit-3', 'g3-unit-4', 'g3-unit-5', 'g3-unit-6', 'g3-unit-7']
-      : topic === 'g4-mixed'
-        ? ['g4-unit-1', 'g4-unit-2', 'g4-unit-3', 'g4-unit-4', 'g4-unit-5', 'g4-unit-6', 'g4-unit-7']
-        : ['unit-1', 'unit-2', 'unit-3', 'unit-4', 'unit-5', 'unit-6', 'unit-7'];
+    topic === 'g2-mixed'
+      ? ['g2-unit-1', 'g2-unit-2', 'g2-unit-3', 'g2-unit-4', 'g2-unit-5', 'g2-unit-6', 'g2-unit-7']
+      : topic === 'g3-mixed'
+        ? ['g3-unit-1', 'g3-unit-2', 'g3-unit-3', 'g3-unit-4', 'g3-unit-5', 'g3-unit-6', 'g3-unit-7']
+        : topic === 'g4-mixed'
+          ? ['g4-unit-1', 'g4-unit-2', 'g4-unit-3', 'g4-unit-4', 'g4-unit-5', 'g4-unit-6', 'g4-unit-7']
+          : ['unit-1', 'unit-2', 'unit-3', 'unit-4', 'unit-5', 'unit-6', 'unit-7'];
 
-  const isMixed = topic === 'mixed' || topic === 'g3-mixed' || topic === 'g4-mixed';
+  const isMixed = topic === 'mixed' || topic === 'g2-mixed' || topic === 'g3-mixed' || topic === 'g4-mixed';
   if (isMixed) {
     shuffleInPlace(spiralOrder, rng);
   }

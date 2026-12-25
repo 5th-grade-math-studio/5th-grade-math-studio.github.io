@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWordProblem, type WordProblemSpec } from './wordProblems.ts';
 
-const STANDARD_REGEX = /^[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
+const STANDARD_REGEX = /^[2345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?(?:\s*\/\s*[2345]\.[A-Z]{1,3}\.[A-Z](?:\.\d+)?)?$/;
 const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
 
 describe('wordProblems generator', () => {
@@ -102,6 +102,34 @@ describe('wordProblems generator', () => {
     { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 35, partB: 55, total: 90, unknown: 'partA' },
     { kind: 'g4-angles-shapes', sub: 'angle-sums', partA: 45, partB: 60, total: 105, unknown: 'total' },
     { kind: 'g4-angles-shapes', sub: 'shapes-symmetry', shapeName: 'Rectangle' },
+    // Grade 2 studios
+    { kind: 'g2-add-sub-data', sub: 'within-20', op: 'add', a: 8, b: 7 },
+    { kind: 'g2-add-sub-data', sub: 'within-20', op: 'sub', a: 14, b: 6 },
+    { kind: 'g2-add-sub-data', sub: 'within-20', op: 'missing-addend', a: 7, b: 15 },
+    { kind: 'g2-add-sub-data', sub: 'within-20', op: 'missing-addend', a: 15, b: 7 },
+    { kind: 'g2-add-sub-data', sub: 'graph', title: 'Favorite Pet', catA: 'Dogs', countA: 9, catB: 'Cats', countB: 5 },
+    { kind: 'g2-add-sub-data', sub: 'graph', title: 'Class Snacks', catA: 'Apples', countA: 4, catB: 'Bananas', countB: 4 },
+    { kind: 'g2-add-sub-100', op: 'add', a: 37, b: 25 },
+    { kind: 'g2-add-sub-100', op: 'sub', a: 62, b: 28 },
+    { kind: 'g2-measuring-length', sub: 'measure', unit: 'in', lenA: 5, itemLabel: 'paintbrush' },
+    { kind: 'g2-measuring-length', sub: 'measure', unit: 'cm', lenA: 14, itemLabel: 'crayon' },
+    { kind: 'g2-measuring-length', sub: 'compare', unit: 'in', lenA: 9, lenB: 4, itemLabel: 'ribbon' },
+    { kind: 'g2-measuring-length', sub: 'compare', unit: 'cm', lenA: 12, lenB: 18, itemLabel: 'twig' },
+    { kind: 'g2-number-line-ops', op: 'add', start: 34, change: 23 },
+    { kind: 'g2-number-line-ops', op: 'sub', start: 72, change: 25 },
+    { kind: 'g2-numbers-to-1000', sub: 'place-value', a: 348 },
+    { kind: 'g2-numbers-to-1000', sub: 'skip-count', a: 285, b: 325, step: 10 },
+    { kind: 'g2-numbers-to-1000', sub: 'compare', a: 412, b: 398 },
+    { kind: 'g2-geometry-time-money', sub: 'time', label: 'Art Class', valueA: 3, valueB: 25 },
+    { kind: 'g2-geometry-time-money', sub: 'time', label: '9:05', valueA: 9, valueB: 5 },
+    { kind: 'g2-geometry-time-money', sub: 'money', label: 'sticker pack', valueA: 75 },
+    { kind: 'g2-geometry-time-money', sub: 'money', label: 'pencil box', valueA: 45, valueB: 30 },
+    { kind: 'g2-geometry-time-money', sub: 'shares', label: 'Circle', valueA: 4, valueB: 1 },
+    { kind: 'g2-geometry-time-money', sub: 'shares', label: 'Rectangle', valueA: 3 },
+    { kind: 'g2-add-sub-1000-arrays', sub: 'add-sub-1000', op: 'add', a: 245, b: 178 },
+    { kind: 'g2-add-sub-1000-arrays', sub: 'add-sub-1000', op: 'sub', a: 420, b: 165 },
+    { kind: 'g2-add-sub-1000-arrays', sub: 'odd-even', a: 13 },
+    { kind: 'g2-add-sub-1000-arrays', sub: 'arrays', a: 3, b: 4 },
   ];
 
   it('produces valid scenarios with verbatim clue phrases for every studio kind', () => {
@@ -120,7 +148,13 @@ describe('wordProblems generator', () => {
   it('populates grade, standard, operationSummary, and verbatim requiredNumbers across all variants', () => {
     for (const spec of cases) {
       const result = buildWordProblem(spec);
-      const expectedGrade = spec.kind.startsWith('g3-') ? 3 : spec.kind.startsWith('g4-') ? 4 : 5;
+      const expectedGrade = spec.kind.startsWith('g2-')
+        ? 2
+        : spec.kind.startsWith('g3-')
+          ? 3
+          : spec.kind.startsWith('g4-')
+            ? 4
+            : 5;
       expect(result.grade).toBe(expectedGrade);
       expect(result.standard).toBeDefined();
       expect(result.standard).toMatch(STANDARD_REGEX);
@@ -296,5 +330,72 @@ describe('wordProblems generator', () => {
     });
     expect(anglePartB.scenario).not.toMatch(/\b55\b/);
     expect(anglePartB.requiredNumbers).toEqual(['90', '35']);
+  });
+
+  it('supports all Grade 2 specs with exact pluralization, non-spoiling prompts, and clean classroom copy', () => {
+    const g2Missing = buildWordProblem({
+      kind: 'g2-add-sub-data',
+      sub: 'within-20',
+      op: 'missing-addend',
+      a: 7,
+      b: 15,
+    });
+    expect(g2Missing.grade).toBe(2);
+    expect(g2Missing.standard).toBe('2.OA.A.1 / 2.OA.B.2');
+    expect(g2Missing.scenario).not.toMatch(/\b8\b/);
+    expect(g2Missing.requiredNumbers).toEqual(['7', '15']);
+
+    const g2MissingReversed = buildWordProblem({
+      kind: 'g2-add-sub-data',
+      sub: 'within-20',
+      op: 'missing-addend',
+      a: 15,
+      b: 7,
+    });
+    expect(g2MissingReversed.scenario).not.toMatch(/\b8\b/);
+    expect(g2MissingReversed.requiredNumbers).toEqual(['15', '7']);
+
+    const g2Graph = buildWordProblem({
+      kind: 'g2-add-sub-data',
+      sub: 'graph',
+      title: 'Favorite Pet',
+      catA: 'Dogs',
+      countA: 9,
+      catB: 'Cats',
+      countB: 5,
+    });
+    expect(g2Graph.standard).toBe('2.MD.D.10');
+    expect(g2Graph.scenario).not.toMatch(/\b4\b/);
+
+    const g2SingularSpecs: WordProblemSpec[] = [
+      { kind: 'g2-add-sub-data', sub: 'within-20', op: 'add', a: 1, b: 1 },
+      { kind: 'g2-add-sub-data', sub: 'graph', title: 'Pets', catA: 'Fish', countA: 1, catB: 'Birds', countB: 3 },
+      { kind: 'g2-add-sub-100', op: 'sub', a: 21, b: 1 },
+      { kind: 'g2-measuring-length', sub: 'measure', unit: 'in', lenA: 1, itemLabel: 'eraser' },
+      { kind: 'g2-measuring-length', sub: 'compare', unit: 'cm', lenA: 5, lenB: 1, itemLabel: 'clip' },
+      { kind: 'g2-number-line-ops', op: 'add', start: 25, change: 1 },
+      { kind: 'g2-geometry-time-money', sub: 'money', label: 'stamp', valueA: 1 },
+      { kind: 'g2-geometry-time-money', sub: 'shares', label: 'Square', valueA: 2, valueB: 1 },
+      { kind: 'g2-add-sub-1000-arrays', sub: 'arrays', a: 1, b: 1 },
+    ];
+    for (const spec of g2SingularSpecs) {
+      const res = buildWordProblem(spec);
+      expect(res.scenario).not.toMatch(/\b1 (apples|stickers|crayons|votes|beads|cards|inches|centimeters|spaces|cents|parts|rows|tiles)\b/);
+      expect(res.scenario).not.toMatch(/\b(AI|Gemini|LLM|Amplify)\b/i);
+      for (const phrase of res.cluePhrases) {
+        expect(res.scenario).toContain(phrase);
+      }
+    }
+
+    const g2Time = buildWordProblem({ kind: 'g2-geometry-time-money', sub: 'time', label: '9:05', valueA: 9, valueB: 5 });
+    expect(g2Time.standard).toBe('2.MD.C.7');
+    expect(g2Time.scenario).toContain('9:05');
+    expect(g2Time.scenario).not.toContain('9:05 begins at 9:05');
+    expect(g2Time.requiredNumbers).toEqual(['9', '05']);
+
+    const g2Array = buildWordProblem({ kind: 'g2-add-sub-1000-arrays', sub: 'arrays', a: 3, b: 4 });
+    expect(g2Array.standard).toBe('2.OA.C.4');
+    expect(g2Array.scenario).not.toMatch(/\b12\b/);
+    expect(g2Array.requiredNumbers).toEqual(['3', '4']);
   });
 });

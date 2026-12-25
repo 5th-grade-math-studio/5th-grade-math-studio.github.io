@@ -347,11 +347,13 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
   };
 
   const gradeActiveTabCls =
-    grade === 3
-      ? 'bg-amber-700 hover:bg-amber-800 text-white shadow-xs'
-      : grade === 4
-        ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-        : 'bg-teal-700 hover:bg-teal-800 text-white shadow-xs';
+    grade === 2
+      ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
+      : grade === 3
+        ? 'bg-amber-700 hover:bg-amber-800 text-white shadow-xs'
+        : grade === 4
+          ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+          : 'bg-teal-700 hover:bg-teal-800 text-white shadow-xs';
 
   const activeRoutineMeta =
     WARM_UP_ROUTINES.find((r) => r.id === routine) ?? WARM_UP_ROUTINES[0];
@@ -396,7 +398,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
               >
                 {GRADE_LIST.filter(
                   (item): item is typeof item & { grade: WarmUpGrade } =>
-                    item.grade === 3 || item.grade === 4 || item.grade === 5
+                    item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
                 ).map((item) => {
                   const isActive = grade === item.grade;
                   return (

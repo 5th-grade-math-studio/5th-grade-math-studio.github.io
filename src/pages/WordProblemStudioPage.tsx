@@ -137,6 +137,7 @@ interface ResolvedStudioProblem {
 
 function inferTopicForQuestion(topic: ExitTicketTopic | undefined, standard: string): ExitTicketTopic {
   if (topic) return topic;
+  if (standard.startsWith('2.')) return 'g2-mixed';
   if (standard.startsWith('3.')) return 'g3-mixed';
   if (standard.startsWith('4.')) return 'g4-mixed';
   return 'mixed';
@@ -829,7 +830,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
             >
               {GRADE_LIST.filter(
                 (item): item is typeof item & { grade: ExitTicketGrade } =>
-                  item.grade === 3 || item.grade === 4 || item.grade === 5
+                  item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
               ).map((item) => (
                 <button
                   key={item.grade}

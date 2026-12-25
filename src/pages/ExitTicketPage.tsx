@@ -247,11 +247,13 @@ export function ExitTicketPrintSheet({
           {questions.map((q, idx) => {
             const inferredTopic: ExitTicketTopic =
               topic ??
-              (q.standard.startsWith('3.')
-                ? 'g3-mixed'
-                : q.standard.startsWith('4.')
-                  ? 'g4-mixed'
-                  : 'mixed');
+              (q.standard.startsWith('2.')
+                ? 'g2-mixed'
+                : q.standard.startsWith('3.')
+                  ? 'g3-mixed'
+                  : q.standard.startsWith('4.')
+                    ? 'g4-mixed'
+                    : 'mixed');
             const visual = deriveTopicPrintVisual(inferredTopic, q.prompt, q.standard);
             return (
               <div key={q.id} className="print-card rounded-xl border-2 border-slate-400 p-3">
@@ -776,7 +778,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
               <div role="tablist" aria-label="Exit ticket grade" className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border-warm)] bg-white p-1">
                 {GRADE_LIST.filter(
                   (item): item is typeof item & { grade: ExitTicketGrade } =>
-                    item.grade === 3 || item.grade === 4 || item.grade === 5
+                    item.grade === 2 || item.grade === 3 || item.grade === 4 || item.grade === 5
                 ).map((item) => (
                   <button
                     key={item.grade}

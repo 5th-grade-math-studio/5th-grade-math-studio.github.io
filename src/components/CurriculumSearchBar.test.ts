@@ -105,7 +105,7 @@ describe('CurriculumSearchBar', () => {
       expect(html).not.toMatch(/\borange-/);
     });
 
-    it.each([3, 4, 5] as const)(
+    it.each([2, 3, 4, 5] as const)(
       'renders Grade %i tailored chips and Search all grades toggle when gradeFilter is set',
       (grade) => {
         const html = renderToStaticMarkup(
@@ -120,8 +120,9 @@ describe('CurriculumSearchBar', () => {
         expect(html).toContain('aria-pressed="false"');
         expect(html).toContain(`G${grade} only`);
 
+        const decodedHtml = html.replaceAll('&amp;', '&');
         for (const chip of GRADE_CHIPS[grade]) {
-          expect(html).toContain(`>${chip}<`);
+          expect(decodedHtml).toContain(`>${chip}<`);
         }
 
         expect(html).not.toMatch(/\sstyle\s*=/i);
@@ -235,7 +236,7 @@ describe('CurriculumSearchBar', () => {
       });
 
       const html = renderToStaticMarkup(tree);
-      expect(html).toContain('Showing 1 studio across Grades 3–5.');
+      expect(html).toContain('Showing 1 studio across Grades 2–5.');
       expect(html).toContain('Grade 5');
       expect(html).toContain('Unit 4');
       expect(html).toContain('font-mono');
@@ -316,7 +317,7 @@ describe('LaunchPage and GradeHubPage search integration', () => {
     expect(html).not.toMatch(/\sstyle\s*=/i);
   });
 
-  it.each([3, 4, 5] as const)(
+  it.each([2, 3, 4, 5] as const)(
     'renders <section aria-label="Search standards and skills"> in GradeHubPage (Grade %i) with zero inline styles',
     (grade) => {
       const html = renderToStaticMarkup(
@@ -450,7 +451,7 @@ describe('SchoolApprovalModal updated IT summary & Classroom Controls copy', () 
 
     const printSheetHtml = await renderModalState('privacy', true);
     expect(printSheetHtml).toContain('id="print-worksheet-root"');
-    expect(printSheetHtml).toContain('21 Units / 27 Studios');
+    expect(printSheetHtml).toContain('28 Units / 34 Studios');
     expect(printSheetHtml).toContain('api.elementarymath.org');
     expect(printSheetHtml).toContain('*.elementarymath.org');
     expect(printSheetHtml).toContain('Classroom Controls:');

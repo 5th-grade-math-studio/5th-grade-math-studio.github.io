@@ -64,31 +64,31 @@ function makeMockGrade(grade: GradeId, unitCount: number, studiosPerUnit: number
 }
 
 describe('K-5 curriculum foundation & helpers', () => {
-  it('keeps GRADE_LIST ordered [3, 4, 5] in Phase 0 with 21 units and 27 studios', () => {
+  it('keeps GRADE_LIST ordered [2, 3, 4, 5] in Phase 1 with 28 units and 34 studios', () => {
     expect(TARGET_UNITS_PER_GRADE).toBe(7);
-    expect(GRADE_LIST.map((g) => g.grade)).toEqual([3, 4, 5]);
+    expect(GRADE_LIST.map((g) => g.grade)).toEqual([2, 3, 4, 5]);
     expect(getCurriculumTotals()).toEqual({
-      gradeCount: 3,
-      unitCount: 21,
-      studioCount: 27,
-      gradeRangeLabel: 'Grades 3–5',
+      gradeCount: 4,
+      unitCount: 28,
+      studioCount: 34,
+      gradeRangeLabel: 'Grades 2–5',
     });
   });
 
   it('exposes CURRICULUM_BY_GRADE and getGradeCurriculum safely for 0..5', () => {
+    expect(CURRICULUM_BY_GRADE[2].grade).toBe(2);
     expect(CURRICULUM_BY_GRADE[3].grade).toBe(3);
     expect(CURRICULUM_BY_GRADE[4].grade).toBe(4);
     expect(CURRICULUM_BY_GRADE[5].grade).toBe(5);
     expect(CURRICULUM_BY_GRADE[0]).toBeUndefined();
     expect(CURRICULUM_BY_GRADE[1]).toBeUndefined();
-    expect(CURRICULUM_BY_GRADE[2]).toBeUndefined();
 
-    expect(getGradeCurriculum(3)).toBe(GRADE_LIST[0]);
-    expect(getGradeCurriculum(4)).toBe(GRADE_LIST[1]);
-    expect(getGradeCurriculum(5)).toBe(GRADE_LIST[2]);
+    expect(getGradeCurriculum(2)).toBe(GRADE_LIST[0]);
+    expect(getGradeCurriculum(3)).toBe(GRADE_LIST[1]);
+    expect(getGradeCurriculum(4)).toBe(GRADE_LIST[2]);
+    expect(getGradeCurriculum(5)).toBe(GRADE_LIST[3]);
     expect(getGradeCurriculum(0)).toBeUndefined();
     expect(getGradeCurriculum(1)).toBeUndefined();
-    expect(getGradeCurriculum(2)).toBeUndefined();
   });
 
   it('parses Kindergarten and Grades 1–5 tokens via parseGradeId', () => {
@@ -192,6 +192,13 @@ describe('K-5 curriculum foundation & helpers', () => {
   });
 
   it('derives route metadata dynamically from GRADE_LIST and getCurriculumTotals', () => {
+    expect(getRouteMeta('/grade-2')).toEqual({
+      title: 'Grade 2 Math',
+      subtitle: 'Elementary Math · All 7 Units Active',
+      showBack: true,
+      backPath: '/',
+      grade: 2,
+    });
     expect(getRouteMeta('/grade-3')).toEqual({
       title: 'Grade 3 Math',
       subtitle: 'Elementary Math · All 7 Units Active',
@@ -221,7 +228,7 @@ describe('K-5 curriculum foundation & helpers', () => {
     });
     expect(getRouteMeta('/word-problems')).toEqual({
       title: 'Word Problem & PDF Studio',
-      subtitle: 'Themed Grades 3–5 Word Problems & Printable PDFs',
+      subtitle: 'Themed Grades 2–5 Word Problems & Printable PDFs',
       showBack: true,
       backPath: '/',
     });
@@ -233,7 +240,7 @@ describe('K-5 curriculum foundation & helpers', () => {
     });
     expect(getRouteMeta('/')).toEqual({
       title: 'Elementary Math',
-      subtitle: 'Interactive Visual Math Lab · Grades 3–5',
+      subtitle: 'Interactive Visual Math Lab · Grades 2–5',
       showBack: false,
       backPath: '/',
     });
@@ -241,9 +248,9 @@ describe('K-5 curriculum foundation & helpers', () => {
 });
 
 describe('declarative STUDIO_ROUTES registry & App.tsx routing', () => {
-  it('registers all 27 live studios with unique paths and preserves all legacy Grade 5 URLs', () => {
-    expect(STUDIO_ROUTE_LIST).toHaveLength(27);
-    expect(STUDIO_ROUTES.size).toBe(27);
+  it('registers all 34 live studios with unique paths and preserves all legacy Grade 5 URLs', () => {
+    expect(STUDIO_ROUTE_LIST).toHaveLength(34);
+    expect(STUDIO_ROUTES.size).toBe(34);
 
     const legacyGrade5Urls = [
       '/unit-1/volume',

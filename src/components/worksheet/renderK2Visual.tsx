@@ -155,12 +155,19 @@ function PrintBaseTenChart({
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'base-ten-chart' }>;
 }) {
-  const safeH = Math.max(0, Math.min(9, Math.round(visual.hundreds ?? 0)));
+  const safeH = Math.max(0, Math.min(10, Math.round(visual.hundreds ?? 0)));
   const safeT = Math.max(0, Math.min(20, Math.round(visual.tens ?? 0)));
   const safeO = Math.max(0, Math.min(20, Math.round(visual.ones ?? 0)));
   const showHundreds = safeH > 0;
   const hideTotal = visual.hideTotal ?? true;
   const total = safeH * 100 + safeT * 10 + safeO;
+  const hCols = safeH > 9 ? 5 : 3;
+  const hX0 = safeH > 9 ? 3 : 4;
+  const hY0 = safeH > 9 ? 4 : 2;
+  const hXStep = safeH > 9 ? 13.5 : 22;
+  const hYStep = safeH > 9 ? 14 : 11;
+  const hFlatW = safeH > 9 ? 11.5 : 18;
+  const hFlatH = safeH > 9 ? 11 : 9;
 
   return (
     <div className="mt-1.5 space-y-1.5">
@@ -170,17 +177,17 @@ function PrintBaseTenChart({
             <div className="text-center text-[8.5px] font-extrabold text-slate-700">Hundreds</div>
             <svg viewBox="0 0 72 34" className="h-8 w-full" aria-hidden="true">
               {Array.from({ length: safeH }, (_, i) => {
-                const col = i % 3;
-                const row = Math.floor(i / 3);
-                const x = 4 + col * 22;
-                const y = 2 + row * 11;
+                const col = i % hCols;
+                const row = Math.floor(i / hCols);
+                const x = hX0 + col * hXStep;
+                const y = hY0 + row * hYStep;
                 return (
                   <rect
                     key={i}
                     x={x}
                     y={y}
-                    width="18"
-                    height="9"
+                    width={hFlatW}
+                    height={hFlatH}
                     rx="1.5"
                     fill="#eef2f6"
                     stroke="#334155"

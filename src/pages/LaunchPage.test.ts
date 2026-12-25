@@ -8,6 +8,7 @@ import { parseHash } from '../hooks/useHashRoute.ts';
 import { LaunchPage } from './LaunchPage.tsx';
 
 const EXPECTED_GRADE_LINKS: ReadonlyArray<{ grade: GradeId; label: string; href: string; path: string }> = [
+  { grade: 2, label: 'Grade 2', href: '#/grade-2', path: '/grade-2' },
   { grade: 3, label: 'Grade 3', href: '#/grade-3', path: '/grade-3' },
   { grade: 4, label: 'Grade 4', href: '#/grade-4', path: '/grade-4' },
   { grade: 5, label: 'Grade 5', href: '#/grade-5', path: '/grade-5' },
@@ -84,7 +85,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     vi.resetModules();
   });
 
-  it('renders friendly draggable Grade 3, Grade 4, and Grade 5 pills without raw #/grade- link text', () => {
+  it('renders friendly draggable Grade 2, Grade 3, Grade 4, and Grade 5 pills without raw #/grade- link text', () => {
     const html = renderToStaticMarkup(
       createElement(ClassroomProvider, null, createElement(LaunchPage, { onNavigate: vi.fn() }))
     );
@@ -299,7 +300,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     }
   });
 
-  it('elevates Grade 3/4/5 Studio Hubs directly below the Hero under "For Students" and keeps Search, Glossary, and Warm-Up intact', async () => {
+  it('elevates Grade 2/3/4/5 Studio Hubs directly below the Hero under "For Students" and keeps Search, Glossary, and Warm-Up intact', async () => {
     const playSound = vi.fn();
     const onNavigate = vi.fn();
 
@@ -336,7 +337,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     expect(getTextContent(gradeHubsSection)).toContain('For Students');
 
     const gradeButtons = collectElements(gradeHubsSection, 'button');
-    expect(gradeButtons).toHaveLength(3);
+    expect(gradeButtons).toHaveLength(4);
     for (const grade of GRADE_LIST) {
       const btn = gradeButtons.find((b) => getTextContent(b).includes(`Open ${grade.label}`));
       expect(btn, `Expected card button for ${grade.label}`).toBeDefined();
@@ -476,7 +477,7 @@ describe('LaunchPage hero draggable grade bookmark pills', () => {
     openReviewBtn!.props.onClick!({});
     expect(onNavigate).toHaveBeenCalledWith('/review-packet');
 
-    for (const g of [3, 4, 5]) {
+    for (const g of [2, 3, 4, 5]) {
       const gradeBtn = panelButtons.find((b) => getTextContent(b).includes(`Grade ${g} Review Packet`));
       expect(gradeBtn).toBeDefined();
       onNavigate.mockClear();
