@@ -22,6 +22,10 @@ import { renderSpiralWorkspaceHtml } from './templates/spiralWorkspaces.ts';
 
 const FORBIDDEN_AI_REGEX = /\b(?:ai|gemini|llm|chatgpt|openai)\b|powered by ai/i;
 const ALLOWED_URL_PREFIXES = ['http://www.w3.org/2000/svg', 'https://elementarymath.org'];
+const G3_TO_G5_GRADE_LIST = GRADE_LIST.filter((g) => g.grade >= 3);
+const G3_TO_G5_GLOSSARY_ENTRIES = MATH_GLOSSARY_ENTRIES.filter((entry) =>
+  entry.unitRefs.some((ref) => ref.grade >= 3)
+);
 
 function extractAllUrls(content: string): string[] {
   const matches = content.match(/https?:\/\/[^\s"'<>)\]]+/gi);
@@ -65,8 +69,8 @@ describe('store-kit printable product pipeline', () => {
   const listings = buildStoreListingFiles();
 
   it('includes all 70 bilingual glossary terms (English and Spanish) in the full bundle', () => {
-    expect(MATH_GLOSSARY_ENTRIES.length).toBe(70);
-    for (const entry of MATH_GLOSSARY_ENTRIES) {
+    expect(G3_TO_G5_GLOSSARY_ENTRIES.length).toBe(70);
+    for (const entry of G3_TO_G5_GLOSSARY_ENTRIES) {
       expect(htmlContainsText(fullHtml, entry.termEn), `Missing EN term: ${entry.termEn}`).toBe(true);
       expect(htmlContainsText(fullHtml, entry.termEs), `Missing ES term: ${entry.termEs}`).toBe(true);
     }
@@ -75,7 +79,7 @@ describe('store-kit printable product pipeline', () => {
   it('includes all 21 units, all 27 studios, and renders valid QR SVG paths', () => {
     let unitCount = 0;
     let studioCount = 0;
-    for (const gradeDef of GRADE_LIST) {
+    for (const gradeDef of G3_TO_G5_GRADE_LIST) {
       for (const unit of gradeDef.units) {
         unitCount += 1;
         expect(htmlContainsText(fullHtml, unit.title), `Missing unit: ${unit.title}`).toBe(true);

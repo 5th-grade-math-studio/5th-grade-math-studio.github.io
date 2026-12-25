@@ -25,6 +25,10 @@ const __dirname = path.dirname(__filename);
 const OUT_DIR = path.join(__dirname, 'out');
 const COVERS_DIR = path.join(OUT_DIR, 'covers');
 const LISTINGS_DIR = path.join(OUT_DIR, 'listings');
+const G3_TO_G5_GRADE_LIST = GRADE_LIST.filter((g) => g.grade >= 3);
+const G3_TO_G5_GLOSSARY_ENTRIES = MATH_GLOSSARY_ENTRIES.filter((entry) =>
+  entry.unitRefs.some((ref) => ref.grade >= 3)
+);
 
 function escapeHtml(text: string): string {
   return text
@@ -325,7 +329,7 @@ function renderGlossaryPageInner(
   return `<header class="page-header">
     <div class="page-header-left">
       <span class="eyebrow">Bilingual English ↔ Spanish Math Glossary · Part ${chunkIndex + 1} of ${totalChunks}</span>
-      <h1 class="page-title">Illustrated Vocabulary Cards (${startNum}–${startNum + entries.length - 1} of ${MATH_GLOSSARY_ENTRIES.length})</h1>
+      <h1 class="page-title">Illustrated Vocabulary Cards (${startNum}–${startNum + entries.length - 1} of ${G3_TO_G5_GLOSSARY_ENTRIES.length})</h1>
       <p class="page-subtitle">Scan any card’s QR code to practice that concept live with sound, Read Aloud (EN/ES), and visual manipulatives.</p>
     </div>
     <span class="pill pill-teal-soft">70 Core Terms</span>
@@ -334,8 +338,9 @@ function renderGlossaryPageInner(
     <div class="glossary-grid">
       ${entries
         .map((entry) => {
-          const grades = Array.from(new Set(entry.unitRefs.map((r) => r.grade))).sort((a, b) => a - b);
-          const primaryPath = entry.unitRefs[0]?.studioPath ?? '/';
+          const g35Refs = entry.unitRefs.filter((r) => r.grade >= 3);
+          const grades = Array.from(new Set(g35Refs.map((r) => r.grade))).sort((a, b) => a - b);
+          const primaryPath = g35Refs[0]?.studioPath ?? '/';
           const primaryUrl = toFullUrl(primaryPath);
           return `<div class="glossary-card ${renderRoleAccentClass(entry.roleClass)}">
             <div>
@@ -733,8 +738,8 @@ export function buildFreeSamplerHtml(): string {
 
 export function buildFullBundleHtml(): string {
   const { g3, g4, g5 } = makeSpiralPackets();
-  const glossaryChunks = chunkGlossary(MATH_GLOSSARY_ENTRIES, 7);
-  const total = 1 + 1 + 1 + STRATEGY_ANCHOR_CHARTS.length + GRADE_LIST.length + glossaryChunks.length + 6 + 1;
+  const glossaryChunks = chunkGlossary(G3_TO_G5_GLOSSARY_ENTRIES, 7);
+  const total = 1 + 1 + 1 + STRATEGY_ANCHOR_CHARTS.length + G3_TO_G5_GRADE_LIST.length + glossaryChunks.length + 6 + 1;
   const pages: string[] = [];
   let p = 1;
 
@@ -749,7 +754,7 @@ export function buildFullBundleHtml(): string {
     pages.push(renderPage(renderAnchorChartInner(chart), p++, total));
   }
   // P9-P11: 3 Grade Roadmaps & QR Directories
-  for (const gradeDef of GRADE_LIST) {
+  for (const gradeDef of G3_TO_G5_GRADE_LIST) {
     pages.push(renderPage(renderGradeRoadmapInner(gradeDef), p++, total));
   }
   // P12-P21: 70-Term Bilingual Glossary (7 per page = 10 pages)
@@ -776,7 +781,7 @@ export function buildFullBundleHtml(): string {
 
 export function buildPreviewHtml(): string {
   const { g5 } = makeSpiralPackets();
-  const firstGlossaryChunk = MATH_GLOSSARY_ENTRIES.slice(0, 7);
+  const firstGlossaryChunk = G3_TO_G5_GLOSSARY_ENTRIES.slice(0, 7);
   const total = 6;
   const pages = [
     renderPage(renderCoverPageInner(false), 1, total, { watermark: true }),
@@ -879,7 +884,7 @@ export function buildCoverHtml(variant: CoverVariant): string {
       </div>
     </div>`;
   } else {
-    const sampleTerms = MATH_GLOSSARY_ENTRIES.slice(0, 4);
+    const sampleTerms = G3_TO_G5_GLOSSARY_ENTRIES.slice(0, 4);
     body = `<div class="canvas">
       <div>
         <div class="top-bar">
@@ -1713,7 +1718,7 @@ export function buildPinterestPinHtml(variant: PinterestPinVariant): string {
       </div>
     </div>`;
   } else {
-    const sampleTerms = MATH_GLOSSARY_ENTRIES.slice(0, 5);
+    const sampleTerms = G3_TO_G5_GLOSSARY_ENTRIES.slice(0, 5);
     const accentClasses = ['', 'v-amber', 'v-emerald', 'v-rose', 'v-indigo'];
     body = `<div class="pin-canvas">
       <div class="pin-top-stripe"></div>
