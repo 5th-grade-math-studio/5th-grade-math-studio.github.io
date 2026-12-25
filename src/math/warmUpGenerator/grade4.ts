@@ -298,17 +298,27 @@ const G4_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       };
     },
     (rng) => {
-      const bases = [
-        { n: 1, d: 2 },
-        { n: 1, d: 3 },
-        { n: 2, d: 3 },
-        { n: 1, d: 4 },
-        { n: 3, d: 4 },
-        { n: 2, d: 5 },
-        { n: 3, d: 5 },
+      const options = [
+        { n: 1, d: 2, scale: 2 },
+        { n: 1, d: 2, scale: 3 },
+        { n: 1, d: 2, scale: 4 },
+        { n: 1, d: 2, scale: 5 },
+        { n: 1, d: 2, scale: 6 },
+        { n: 1, d: 3, scale: 2 },
+        { n: 1, d: 3, scale: 4 },
+        { n: 2, d: 3, scale: 2 },
+        { n: 2, d: 3, scale: 4 },
+        { n: 1, d: 4, scale: 2 },
+        { n: 1, d: 4, scale: 3 },
+        { n: 3, d: 4, scale: 2 },
+        { n: 3, d: 4, scale: 3 },
+        { n: 2, d: 5, scale: 2 },
+        { n: 3, d: 5, scale: 2 },
+        { n: 1, d: 6, scale: 2 },
+        { n: 5, d: 6, scale: 2 },
       ] as const;
-      const b = pick(rng, bases);
-      const scale = pick(rng, [2, 3, 4].filter((s) => b.d * s <= 24));
+      const b = pick(rng, options);
+      const scale = b.scale;
       const targetDen = b.d * scale;
       const targetNum = b.n * scale;
       return {
@@ -336,15 +346,19 @@ const G4_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   'find-error': [
     (rng) => {
       const student = pick(rng, STUDENTS);
-      const bases = [
-        { n: 1, d: 2 },
-        { n: 1, d: 3 },
-        { n: 2, d: 3 },
-        { n: 3, d: 4 },
-        { n: 2, d: 5 },
+      const options = [
+        { n: 1, d: 2, k: 2 },
+        { n: 1, d: 2, k: 3 },
+        { n: 1, d: 2, k: 4 },
+        { n: 1, d: 3, k: 2 },
+        { n: 2, d: 3, k: 2 },
+        { n: 1, d: 4, k: 2 },
+        { n: 3, d: 4, k: 2 },
+        { n: 1, d: 6, k: 2 },
+        { n: 5, d: 6, k: 2 },
       ] as const;
-      const b = pick(rng, bases);
-      const k = randInt(rng, 2, 4);
+      const b = pick(rng, options);
+      const k = b.k;
       return {
         headline: `Add-vs.-Multiply Equivalence: ${b.n}/${b.d}`,
         stimulus: `${student} tried to find a fraction equivalent to ${b.n}/${b.d} by adding ${k} to top and bottom. Spot the error!`,
@@ -401,35 +415,38 @@ const G4_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   ],
   'notice-wonder': [
     (rng) => {
-      const bases = [
-        { n: 1, d: 3 },
-        { n: 2, d: 3 },
-        { n: 1, d: 4 },
-        { n: 3, d: 4 },
-        { n: 2, d: 5 },
+      const chains = [
+        { n: 1, d: 2, factors: [1, 2, 3, 6] as readonly number[] },
+        { n: 1, d: 4, factors: [1, 2, 3, 25] as readonly number[] },
+        { n: 3, d: 4, factors: [1, 2, 3, 25] as readonly number[] },
+        { n: 1, d: 3, factors: [1, 2, 4] as readonly number[] },
+        { n: 2, d: 3, factors: [1, 2, 4] as readonly number[] },
+        { n: 2, d: 5, factors: [1, 2, 20] as readonly number[] },
+        { n: 3, d: 5, factors: [1, 2, 20] as readonly number[] },
       ] as const;
-      const b = pick(rng, bases);
+      const c = pick(rng, chains);
+      const lastF = c.factors[c.factors.length - 1];
+      const rows = c.factors.map((f, idx) => [
+        `× ${f}`,
+        idx === c.factors.length - 1 ? '?' : `${c.n * f}/${c.d * f}`,
+        'Yes',
+      ]);
       return {
-        headline: `Equivalence Chain for ${b.n}/${b.d}`,
-        stimulus: `Study this equivalence chain for ${b.n}/${b.d}. What do you notice and wonder?`,
+        headline: `Equivalence Chain for ${c.n}/${c.d}`,
+        stimulus: `Study this equivalence chain for ${c.n}/${c.d}. What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
           headers: ['Multiplier', 'Fraction', 'Same Value?'],
-          rows: [
-            ['× 1', `${b.n}/${b.d}`, 'Yes'],
-            ['× 2', `${b.n * 2}/${b.d * 2}`, 'Yes'],
-            ['× 3', `${b.n * 3}/${b.d * 3}`, 'Yes'],
-            ['× 4', '?', 'Yes'],
-          ],
+          rows,
         },
         talkQuestions: [
           'What pattern do the numerators follow? What pattern do the denominators follow?',
-          'What fraction belongs in the × 4 row?',
+          `What fraction belongs in the × ${lastF} row?`,
         ],
-        revealAnswer: `${b.n * 4}/${b.d * 4}; every equivalent fraction multiplies numerator and denominator by the same factor.`,
+        revealAnswer: `${c.n * lastF}/${c.d * lastF}; every equivalent fraction multiplies numerator and denominator by the same factor.`,
         revealStrategies: [
-          `Multiply top and bottom by 4: ${b.n * 4}/${b.d * 4}.`,
-          `Each row scales both parts equally: ×1, ×2, ×3, ×4.`,
+          `Multiply top and bottom by ${lastF}: ${c.n * lastF}/${c.d * lastF}.`,
+          `Each row scales both parts equally: ${c.factors.map((f) => `×${f}`).join(', ')}.`,
         ],
       };
     },
@@ -501,20 +518,21 @@ const G4_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
     },
     (rng) => {
       const families = [
-        { bN: 2, bD: 3, oN: 5, oD: 8 },
-        { bN: 3, bD: 4, oN: 4, oD: 6 },
-        { bN: 3, bD: 5, oN: 5, oD: 8 },
-        { bN: 2, bD: 5, oN: 3, oD: 7 },
+        { bN: 1, bD: 3, s2: 2, s3: 4, oN: 3, oD: 8 },
+        { bN: 2, bD: 3, s2: 2, s3: 4, oN: 5, oD: 8 },
+        { bN: 3, bD: 4, s2: 2, s3: 3, oN: 4, oD: 6 },
+        { bN: 2, bD: 5, s2: 2, s3: 20, oN: 3, oD: 8 },
+        { bN: 3, bD: 5, s2: 2, s3: 20, oN: 5, oD: 8 },
       ] as const;
       const f = pick(rng, families);
       return {
         headline: `Fraction Cards Around ${f.bN}/${f.bD}`,
-        stimulus: `Compare ${f.bN}/${f.bD}, ${f.bN * 2}/${f.bD * 2}, ${f.oN}/${f.oD}, and ${f.bN * 3}/${f.bD * 3}. Which fraction card doesn’t belong?`,
+        stimulus: `Compare ${f.bN}/${f.bD}, ${f.bN * f.s2}/${f.bD * f.s2}, ${f.oN}/${f.oD}, and ${f.bN * f.s3}/${f.bD * f.s3}. Which fraction card doesn’t belong?`,
         wodbItems: [
-          { label: 'A', display: `${f.bN}/${f.bD}`, sublabel: 'Simplest', whyUnique: 'Only card written in simplest form.' },
-          { label: 'B', display: `${f.bN * 2}/${f.bD * 2}`, sublabel: 'Scaled ×2', whyUnique: `Only card with denominator ${f.bD * 2}.` },
+          { label: 'A', display: `${f.bN}/${f.bD}`, sublabel: 'Simplest', whyUnique: `Only card with denominator ${f.bD} (simplest form).` },
+          { label: 'B', display: `${f.bN * f.s2}/${f.bD * f.s2}`, sublabel: `Scaled ×${f.s2}`, whyUnique: `Only card with denominator ${f.bD * f.s2}.` },
           { label: 'C', display: `${f.oN}/${f.oD}`, sublabel: 'Check me!', whyUnique: `Only fraction NOT equivalent to ${f.bN}/${f.bD}.` },
-          { label: 'D', display: `${f.bN * 3}/${f.bD * 3}`, sublabel: 'Scaled ×3', whyUnique: `Only card with denominator ${f.bD * 3}.` },
+          { label: 'D', display: `${f.bN * f.s3}/${f.bD * f.s3}`, sublabel: `Scaled ×${f.s3}`, whyUnique: `Only card with denominator ${f.bD * f.s3}.` },
         ],
         talkQuestions: [
           `Which three cards are equivalent to ${f.bN}/${f.bD}?`,
@@ -522,10 +540,10 @@ const G4_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ],
         revealAnswer: 'Any of A, B, C, or D has a valid mathematical reason!',
         revealStrategies: [
-          'A: Only simplest form.',
-          `B: Only denominator ${f.bD * 2}.`,
+          `A: Only denominator ${f.bD} (simplest form).`,
+          `B: Only denominator ${f.bD * f.s2}.`,
           `C: Only non-equivalent fraction.`,
-          `D: Only denominator ${f.bD * 3}.`,
+          `D: Only denominator ${f.bD * f.s3}.`,
         ],
       };
     },

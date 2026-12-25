@@ -17,38 +17,44 @@ export function buildG1AddingWithin100Worksheet(): WorksheetSpec {
   const problems: WorksheetProblem[] = [];
   const usedKeys = new Set<string>();
 
-  // 4 Make-a-new-ten & add-within-100 base-ten chart problems (non-spoiling hideTotal: true)
+  // 4 Make-a-new-ten & add-within-100 base-ten chart problems (CCSS 1.NBT.C.4: 2-digit + 1-digit or 2-digit + multiple of 10; non-spoiling hideTotal: true)
   for (let i = 0; i < 4; i++) {
     let a = 28;
     let b = 5;
+    let mode: G1Add100Mode = 'add-within-100';
     for (let attempt = 0; attempt < 50; attempt++) {
-      if (i < 2) {
-        // 2-digit + 1-digit making a new ten
-        const ca = randInt(14, 79);
-        const minB = Math.max(1, 10 - (ca % 10));
-        const cb = minB <= 9 ? randInt(minB, 9) : randInt(1, 9);
+      if (i < 3) {
+        // 2-digit + 1-digit (first two bundle 10 ones into a new ten)
+        const ca = randInt(14, 88);
+        const minB = i < 2 ? Math.max(1, 10 - (ca % 10)) : 1;
+        const maxB = Math.min(9, 100 - ca);
+        if (minB > maxB) continue;
+        const cb = randInt(minB, maxB);
         if (ca + cb > 100) continue;
         const key = `add1d-${ca}+${cb}`;
         if (usedKeys.has(key)) continue;
         usedKeys.add(key);
         a = ca;
         b = cb;
+        mode = 'add-within-100';
         break;
       } else {
-        // 2-digit + 2-digit within 100
-        const ca = randInt(15, 58);
-        const cb = randInt(12, Math.min(42, 100 - ca));
-        if (i === 2 && (ca % 10) + (cb % 10) < 10) continue;
-        const key = `add2d-${ca}+${cb}`;
+        // 2-digit + multiple of 10 within 100
+        const ca = randInt(14, 79);
+        const maxTens = Math.floor((100 - ca) / 10);
+        if (maxTens < 1) continue;
+        const cb = randInt(1, maxTens) * 10;
+        const key = `add10m-${ca}+${cb}`;
         if (usedKeys.has(key)) continue;
         usedKeys.add(key);
         a = ca;
         b = cb;
+        mode = 'add-multiple-10';
         break;
       }
     }
 
-    const sol = solveAddingWithin100('add-within-100', a, b);
+    const sol = solveAddingWithin100(mode, a, b);
     const visual: K2WorksheetVisual = {
       kind: 'base-ten-chart',
       hundreds: 0,

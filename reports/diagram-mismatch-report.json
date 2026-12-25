@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "totalChecked": 16149,
+  "totalChecked": 16144,
   "totalFindings": 0,
   "uniqueFindings": 0,
   "surfaceSummaries": [
@@ -78,7 +78,7 @@
     },
     {
       "surface": "rendered-jsx",
-      "checkedItems": 2600,
+      "checkedItems": 2595,
       "findingCount": 0,
       "uniquePromptFindings": 0,
       "criticalCount": 0,

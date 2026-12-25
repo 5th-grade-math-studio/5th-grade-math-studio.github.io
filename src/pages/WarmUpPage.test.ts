@@ -351,10 +351,10 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
     expect(g4u4ErrHtml).toContain('First 10 by 10 grid with 40 shaded squares');
     expect(g4u4ErrHtml).toContain('Second 10 by 10 grid with 38 shaded squares');
 
-    // 3. g4-u2-mental-math-1: hides '12 of 20 parts shaded' when revealed=false and exposes it when revealed=true
+    // 3. g4-u2-mental-math-1: hides '8 of 12 parts shaded' when revealed=false and exposes it when revealed=true
     const g4u2HiddenHtml = renderWarmUp({ grade: '4', unit: '2', routine: 'mental-math', v: '1' });
-    expect(g4u2HiddenHtml).not.toContain('12 of 20 parts shaded');
-    expect(g4u2HiddenHtml).toContain('?/20: 20 equal parts (reveal to show shaded amount)');
+    expect(g4u2HiddenHtml).not.toContain('8 of 12 parts shaded');
+    expect(g4u2HiddenHtml).toContain('?/12: 12 equal parts (reveal to show shaded amount)');
 
     vi.resetModules();
     vi.doMock('react', async () => {
@@ -386,7 +386,7 @@ describe('WarmUpPage SSR projector UI, curtain, silent timer, and guardrails', (
         onNavigate: vi.fn(),
       })
     );
-    expect(g4u2RevealedHtml).toContain('12 of 20 parts shaded');
+    expect(g4u2RevealedHtml).toContain('8 of 12 parts shaded');
 
     // 4. g4-u7-mental-math-0: angle sketch SVG label uses non-clipping text-anchor="start" and clamped x inside [12, 308]
     const g4u7Html = renderWarmUp({ grade: '4', unit: '7', routine: 'mental-math', v: '0' });

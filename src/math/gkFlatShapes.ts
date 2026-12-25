@@ -98,7 +98,7 @@ export const GK_POSITION_SCENES: readonly GkPositionSceneSpec[] = [
     subjectLabel: 'Star',
     anchorLabel: 'Box',
     description: 'The Star is beside the Box.',
-    hint: 'Look right next to the side of the Box.',
+    hint: 'Look right at the left side of the Box.',
   },
   {
     id: 'cone-in-front-of-fence',

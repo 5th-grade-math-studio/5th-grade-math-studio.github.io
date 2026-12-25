@@ -20,7 +20,6 @@ import {
   getFlatShapeChoiceFeedback,
   getFlatShapeCountFeedback,
   getPositionFeedback,
-  getPuzzleCountFeedback,
 } from '../gkFlatShapes.ts';
 import {
   GK_STORY_ITEMS,
@@ -366,8 +365,14 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
 
   if (rng() < 0.55) {
     const scene = pick(rng, GK_POSITION_SCENES);
+    const excludedSideWord =
+      scene.positionWord === 'beside'
+        ? 'next to'
+        : scene.positionWord === 'next to'
+          ? 'beside'
+          : 'next to';
     const distractors = ['above', 'below', 'beside', 'behind', 'in front of', 'next to'].filter(
-      (w) => w !== scene.positionWord
+      (w) => w !== scene.positionWord && w !== excludedSideWord
     );
     const choices = [scene.positionWord, distractors[0], distractors[1], distractors[2]];
     if (rng() < 0.5) [choices[0], choices[1]] = [choices[1], choices[0]];
@@ -378,7 +383,7 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
       unitLabel: 'Kindergarten · Unit 3 · Position Words',
       standard: 'K.G.A.1',
       prompt: `Picture clue: "${scene.hint}" Which position word tells where the ${scene.subjectLabel} is compared to the ${scene.anchorLabel}?`,
-      hint: `Think about whether the ${scene.subjectLabel} is higher, lower, next to, or in back/front of the ${scene.anchorLabel}.`,
+      hint: `Think about whether the ${scene.subjectLabel} sits higher, lower, at the side, closer to you, or farther back than the ${scene.anchorLabel}.`,
       inputKind: 'choice',
       choices,
       expectedDisplay: scene.positionWord,
@@ -396,20 +401,50 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
   }
 
   const puzzle = pick(rng, GK_SHAPE_PUZZLES);
+  const puzzlePromptMap: Record<string, string> = {
+    '2-triangles-square':
+      'Shape puzzle: You fit 2 right triangles together along their slanted edge so all 4 outer sides are equal. Which flat shape is built?',
+    '2-squares-rectangle':
+      'Shape puzzle: You place 2 squares side by side so opposite outer sides match (2 long sides and 2 short sides). Which flat shape is built?',
+    '6-triangles-hexagon':
+      'Shape puzzle: You fit 6 small triangles around a center point to make 6 outer straight sides. Which flat shape is built?',
+    '2-triangles-big-triangle':
+      'Shape puzzle: You join 2 small right triangles edge-to-edge to make a bigger 3-sided shape. Which flat shape is built?',
+  };
+  const choices = ['Square', 'Rectangle', 'Hexagon', 'Triangle'];
+  if (rng() < 0.5) [choices[0], choices[1]] = [choices[1], choices[0]];
+  if (rng() < 0.5) [choices[2], choices[3]] = [choices[3], choices[2]];
+  if (rng() < 0.5) [choices[0], choices[2]] = [choices[2], choices[0]];
+
   return {
     id: `gku3-${idx}`,
     unitLabel: 'Kindergarten · Unit 3 · Compose Shapes',
     standard: 'K.G.B.6',
-    prompt: `Shape puzzle: You match ${puzzle.pieceName} edge-to-edge to build 1 ${puzzle.targetName} (${puzzle.description.replace(/^\D+\d+\s+/, '')}). How many smaller ${puzzle.pieceName} make this ${puzzle.targetName}?`,
-    hint: `Picture fitting the smaller ${puzzle.pieceName} edge-to-edge with no gaps inside the ${puzzle.targetName}.`,
-    inputKind: 'number',
-    placeholder: 'Pieces',
-    expectedDisplay: String(puzzle.pieceCount),
+    prompt:
+      puzzlePromptMap[puzzle.id] ??
+      'Shape puzzle: You fit 2 right triangles together along their slanted edge so all 4 outer sides are equal. Which flat shape is built?',
+    hint: 'Count the outer straight sides and check whether all sides are equal or form long and short pairs.',
+    inputKind: 'choice',
+    choices,
+    expectedDisplay: puzzle.targetName,
     checkAnswer: (raw) => {
-      const n = parseStrictWhole(raw);
-      if (n === null) return { ok: false, feedback: 'Please enter a whole number.' };
-      const fb = getPuzzleCountFeedback(String(n), puzzle);
-      return { ok: fb.ok, feedback: fb.message };
+      const matched = GK_FLAT_SHAPES.find((s) => s.name.toLowerCase() === raw.trim().toLowerCase());
+      if (!matched) return { ok: false, feedback: 'Pick one of the listed flat shape names.' };
+      if (matched.id === puzzle.targetShape) {
+        return { ok: true, feedback: `Nice job! ${puzzle.description}` };
+      }
+      const targetSpec = GK_FLAT_SHAPES.find((s) => s.id === puzzle.targetShape)!;
+      if (matched.straightSides === targetSpec.straightSides) {
+        return {
+          ok: false,
+          feedback:
+            'Both shapes have 4 straight sides — check whether all 4 outer sides are equal or come in 2 long and 2 short pairs.',
+        };
+      }
+      return {
+        ok: false,
+        feedback: `Check the outer straight sides: a ${matched.name} has ${matched.straightSides}, while this composed shape has ${targetSpec.straightSides}.`,
+      };
     },
   };
 }

@@ -384,7 +384,7 @@ const CURATED_ADD: Array<[string, string]> = [
   ['0.84', '0.47'],
   ['12.4', '3.56'],
   ['5.28', '1.9'],
-  ['0.325', '0.48'],
+  ['2.35', '0.48'],
 ];
 
 const CURATED_SUB: Array<[string, string]> = [

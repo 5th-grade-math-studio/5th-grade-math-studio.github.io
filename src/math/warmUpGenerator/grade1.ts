@@ -1057,23 +1057,31 @@ const G1_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
     },
     (rng) => {
       const base = pick(rng, [50, 60, 70] as const);
+      const isDoublesTens = base % 20 === 0;
+      const exprC = isDoublesTens ? `${base / 2} + ${base / 2}` : `10 + ${base - 10}`;
+      const sublabelC = isDoublesTens ? 'Doubles tens' : 'Start with 10';
+      const whyUniqueC = isDoublesTens
+        ? `Only doubles fact totaling ${base}.`
+        : 'Only expression starting with 10.';
       return {
         headline: `Four Decade Expressions Making ${base} or ${base - 10}`,
-        stimulus: `Compare ${base - 20} + 20, ${base + 10} − 10, ${base / 2} + ${base / 2}, and ${base + 20} − 30. Which one doesn’t belong?`,
+        stimulus: `Compare ${base - 20} + 20, ${base + 10} − 10, ${exprC}, and ${base + 20} − 30. Which one doesn’t belong?`,
         wodbItems: [
           { label: 'A', display: `${base - 20} + 20`, sublabel: `Equals ${base}`, whyUnique: `Only addition of ${base - 20} and 20.` },
           { label: 'B', display: `${base + 10} − 10`, sublabel: '10 less', whyUnique: 'Only expression subtracting 10.' },
-          { label: 'C', display: `${base / 2} + ${base / 2}`, sublabel: 'Doubles tens', whyUnique: `Only doubles fact totaling ${base}.` },
+          { label: 'C', display: exprC, sublabel: sublabelC, whyUnique: whyUniqueC },
           { label: 'D', display: `${base + 20} − 30`, sublabel: `Equals ${base - 10}`, whyUnique: `Only expression equal to ${base - 10} instead of ${base}.` },
         ],
         talkQuestions: [
           `Which three expressions all equal ${base}?`,
           'Which two expressions use subtraction?',
         ],
-        revealAnswer: 'Any choice A–D is unique by operation, doubles, or answer!',
+        revealAnswer: 'Any choice A–D is unique by addends, operation, or answer!',
         revealStrategies: [
           `D equals ${base - 10} while A, B, and C equal ${base}.`,
-          `C is a doubles fact while B and D use subtraction.`,
+          isDoublesTens
+            ? 'C is a doubles fact while B and D use subtraction.'
+            : 'C starts with 10 while B and D use subtraction.',
         ],
       };
     },

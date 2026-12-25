@@ -1,7 +1,7 @@
 # K–5 Question-to-Diagram Mismatch Audit Report
 
 - **Schema Version:** 1.0.0
-- **Total Items Checked:** 16,149
+- **Total Items Checked:** 16,144
 - **Total Finding Instances (across seeds/surfaces):** 0
 - **Unique Prompt-Level Mismatches:** 0
 
@@ -17,7 +17,7 @@
 | `store-kit-anchor` | 21 | 0 | 0 | 0 | 0 | none |
 | `store-kit-manifest` | 168 | 0 | 0 | 0 | 0 | none |
 | `server-pdf` | 324 | 0 | 0 | 0 | 0 | none |
-| `rendered-jsx` | 2600 | 0 | 0 | 0 | 0 | none |
+| `rendered-jsx` | 2595 | 0 | 0 | 0 | 0 | none |
 
 ## 2. Grouped Mismatch Inventory (by Grade & Surface)
 

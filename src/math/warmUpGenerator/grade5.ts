@@ -1445,26 +1445,26 @@ const G5_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       };
     },
     (rng) => {
-      const stepX = randInt(rng, 2, 4);
-      const stepY = randInt(rng, 5, 9);
-      const x4 = stepX * 4;
-      const y4 = stepY * 4;
+      const stepX = pick(rng, [1, 2, 3] as const);
+      const stepY = pick(rng, ([1, 2, 3] as const).filter((s) => s !== stepX));
+      const x3 = stepX * 3;
+      const y3 = stepY * 3;
       return {
         headline: `Two-Rule Pattern: +${stepX} and +${stepY}`,
-        stimulus: `Rule X starts at 0 and adds ${stepX}. Rule Y starts at 0 and adds ${stepY}. What is the 4th nonzero ordered pair (Step 4)?`,
+        stimulus: `Rule X starts at 0 and adds ${stepX}. Rule Y starts at 0 and adds ${stepY}. What is the 3rd nonzero ordered pair (Step 3)?`,
         visual: {
           kind: 'equation-card',
-          expression: `(0,0), (${stepX},${stepY}), (${2 * stepX},${2 * stepY}), (${3 * stepX},${3 * stepY}), ?`,
+          expression: `(0,0), (${stepX},${stepY}), (${2 * stepX},${2 * stepY}), ?`,
           note: `Add +${stepX} to x and +${stepY} to y`,
         },
         talkQuestions: [
-          `What is ${3 * stepX} + ${stepX}? What is ${3 * stepY} + ${stepY}?`,
+          `What is ${2 * stepX} + ${stepX}? What is ${2 * stepY} + ${stepY}?`,
           'How does each y-coordinate compare to its x-coordinate?',
         ],
-        revealAnswer: `(${x4}, ${y4})`,
+        revealAnswer: `(${x3}, ${y3})`,
         revealStrategies: [
-          `Add +${stepX} to ${3 * stepX} → ${x4}; add +${stepY} to ${3 * stepY} → ${y4} → (${x4}, ${y4}).`,
-          `Or multiply Step 4 directly by each rule: (4 × ${stepX}, 4 × ${stepY}) = (${x4}, ${y4}).`,
+          `Add +${stepX} to ${2 * stepX} → ${x3}; add +${stepY} to ${2 * stepY} → ${y3} → (${x3}, ${y3}).`,
+          `Or multiply Step 3 directly by each rule: (3 × ${stepX}, 3 × ${stepY}) = (${x3}, ${y3}).`,
         ],
       };
     },
@@ -1526,29 +1526,39 @@ const G5_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   ],
   'notice-wonder': [
     (rng) => {
-      const stepX = randInt(rng, 2, 4);
-      const mult = randInt(rng, 2, 5);
+      const specs = [
+        { stepX: 1, mult: 2, lastStep: 3 },
+        { stepX: 1, mult: 3, lastStep: 3 },
+        { stepX: 2, mult: 2, lastStep: 2 },
+        { stepX: 1, mult: 4, lastStep: 2 },
+        { stepX: 1, mult: 5, lastStep: 2 },
+      ] as const;
+      const sp = pick(rng, specs);
+      const stepX = sp.stepX;
+      const mult = sp.mult;
       const stepY = stepX * mult;
+      const rows: string[][] = [['Start', '0', '0', '(0, 0)']];
+      for (let k = 1; k < sp.lastStep; k += 1) {
+        rows.push([`Step ${k}`, String(k * stepX), String(k * stepY), `(${k * stepX}, ${k * stepY})`]);
+      }
+      const lastX = sp.lastStep * stepX;
+      const lastY = sp.lastStep * stepY;
+      rows.push([`Step ${sp.lastStep}`, String(lastX), '?', `(${lastX}, ?)`]);
       return {
         headline: `Rule A (+${stepX}) and Rule B (+${stepY}) Table`,
         stimulus: `Study this table of Rule A (add ${stepX}) and Rule B (add ${stepY}), both starting at 0.`,
         visual: {
           kind: 'data-table',
           headers: ['Step', 'Rule A (x)', 'Rule B (y)', 'Ordered Pair'],
-          rows: [
-            ['Start', '0', '0', '(0, 0)'],
-            ['Step 1', String(stepX), String(stepY), `(${stepX}, ${stepY})`],
-            ['Step 2', String(2 * stepX), String(2 * stepY), `(${2 * stepX}, ${2 * stepY})`],
-            ['Step 3', String(3 * stepX), '?', `(${3 * stepX}, ?)`],
-          ],
+          rows,
         },
         talkQuestions: [
           'How many times as large as x is y in every row?',
           'If you plot these pairs on a coordinate grid, what shape will they lie on?',
         ],
-        revealAnswer: `Step 3 is (${3 * stepX}, ${3 * stepY}); y is always ${mult} × x, forming a straight line.`,
+        revealAnswer: `Step ${sp.lastStep} is (${lastX}, ${lastY}); y is always ${mult} × x, forming a straight line.`,
         revealStrategies: [
-          `Rule B adds ${stepY}: ${2 * stepY} + ${stepY} = ${3 * stepY} (and ${mult} × ${3 * stepX} = ${3 * stepY}).`,
+          `Rule B adds ${stepY}: ${(sp.lastStep - 1) * stepY} + ${stepY} = ${lastY} (and ${mult} × ${lastX} = ${lastY}).`,
           'Constant ratio between x and y keeps every point on a straight ray from (0, 0).',
         ],
       };
@@ -1611,31 +1621,56 @@ const G5_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       };
     },
     (rng) => {
-      const m = pick(rng, [2, 3, 4, 5, 6] as const);
-      const evenMult = m === 2 ? 3 : 2;
+      const aSpec = pick(rng, [
+        {
+          disp: '(1, 3), (2, 6), (3, 9)',
+          sub: 'y = 3x',
+          unique: 'Only multiplicative pattern where y is triple x (y = 3x).',
+          strat: 'A: Only multiplicative pattern ×3 (y = 3x).',
+        },
+        {
+          disp: '(3, 1), (6, 2), (9, 3)',
+          sub: 'x = 3y',
+          unique: 'Only multiplicative pattern where x is triple y (x = 3y).',
+          strat: 'A: Only multiplicative pattern where x = 3y.',
+        },
+      ] as const);
+      const bDisp = pick(rng, ['(2, 4), (3, 6), (4, 8)', '(2, 4), (4, 8), (5, 10)'] as const);
+      const addK = pick(rng, [2, 3, 4, 5, 6] as const);
+      const dStep = pick(rng, [1, 2, 3] as const);
       return {
-        headline: `Four Coordinate Patterns (×${m} and +${m})`,
-        stimulus: `Compare these four coordinate patterns (y = ${m}x, y = ${evenMult}x, y = x + ${m}, and y = x). Which pattern doesn’t belong?`,
+        headline: `Four Coordinate Patterns (${aSpec.sub} & +${addK})`,
+        stimulus: `Compare these four coordinate patterns (${aSpec.sub}, y = 2x, y = x + ${addK}, and y = x). Which pattern doesn’t belong?`,
         wodbItems: [
-          { label: 'A', display: `(1, ${m}), (2, ${2 * m}), (3, ${3 * m})`, sublabel: `y = ${m}x`, whyUnique: `Only multiplicative pattern where y = ${m}x.` },
+          { label: 'A', display: aSpec.disp, sublabel: aSpec.sub, whyUnique: aSpec.unique },
           {
             label: 'B',
-            display: `(2, ${2 * evenMult}), (4, ${4 * evenMult}), (6, ${6 * evenMult})`,
-            sublabel: `y = ${evenMult}x`,
-            whyUnique: 'Only pattern where every x and y coordinate is even.',
+            display: bDisp,
+            sublabel: 'y = 2x',
+            whyUnique: 'Only multiplicative pattern where y is double x (y = 2x).',
           },
-          { label: 'C', display: `(1, ${m + 1}), (2, ${m + 2}), (3, ${m + 3})`, sublabel: `y = x + ${m}`, whyUnique: `Only additive pattern (y = x + ${m}).` },
-          { label: 'D', display: '(0, 0), (1, 1), (2, 2)', sublabel: 'y = x', whyUnique: 'Only pattern starting at the origin (0, 0) with x = y.' },
+          {
+            label: 'C',
+            display: `(1, ${1 + addK}), (2, ${2 + addK}), (3, ${3 + addK})`,
+            sublabel: `y = x + ${addK}`,
+            whyUnique: `Only additive pattern (y = x + ${addK}).`,
+          },
+          {
+            label: 'D',
+            display: `(0, 0), (${dStep}, ${dStep}), (${2 * dStep}, ${2 * dStep})`,
+            sublabel: 'y = x',
+            whyUnique: 'Only pattern starting at the origin (0, 0) with x = y.',
+          },
         ],
         talkQuestions: [
           'Test the rule connecting x to y in each pattern!',
-          `Which card adds ${m} to x instead of multiplying x?`,
+          `Which card adds ${addK} to x instead of multiplying x?`,
         ],
         revealAnswer: 'Any of A, B, C, or D can be justified!',
         revealStrategies: [
-          `A: Only multiplicative pattern ×${m}.`,
-          'B: Only pattern with exclusively even coordinates.',
-          `C: Only additive rule (x + ${m}).`,
+          aSpec.strat,
+          'B: Only multiplicative pattern ×2 (y = 2x).',
+          `C: Only additive rule (x + ${addK}).`,
           'D: Only pattern starting at (0, 0) with x = y.',
         ],
       };

@@ -361,7 +361,8 @@ export function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
 
   if (mode === 0) {
     if (idx < 3) {
-      const shape = pick(rng, SHAPE_PRESETS);
+      const solvableShapes = SHAPE_PRESETS.filter((s) => s.vertices.length === 4);
+      const shape = pick(rng, solvableShapes);
       const target = shape.vertices[shape.missingIndex];
       const given = shape.vertices
         .filter((_, i) => i !== shape.missingIndex)
@@ -468,9 +469,9 @@ export function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
     }
 
     const stepX = pick(rng, [1, 2]);
-    const stepY = randInt(rng, 2, 4);
+    const stepY = pick(rng, [2, 3]);
     const startX = randInt(rng, 0, 2);
-    const startY = randInt(rng, 0, 3);
+    const startY = randInt(rng, 0, 10 - 3 * stepY);
     const points = Array.from({ length: 4 }, (_, k) => ({
       x: startX + k * stepX,
       y: startY + k * stepY,

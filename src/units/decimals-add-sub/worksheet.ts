@@ -9,7 +9,7 @@ function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function makeDecimal(maxWhole: number, places: 1 | 2 | 3): string {
+function makeDecimal(maxWhole: number, places: 1 | 2): string {
   const whole = randInt(0, maxWhole);
   let frac = randInt(1, 10 ** places - 1);
   if (frac % 10 === 0) frac += 1;
@@ -28,8 +28,8 @@ export function buildDecimalsAddSubWorksheet(): WorksheetSpec {
     let chosen: { a: string; b: string } | null = null;
 
     for (let attempt = 0; attempt < 80; attempt++) {
-      const placesA: 1 | 2 | 3 = pick([1, 2, 2, 3]);
-      const placesB: 1 | 2 | 3 = attempt % 2 === 0 ? (placesA === 1 ? 2 : 1) : placesA;
+      const placesA: 1 | 2 = pick([1, 2, 2]);
+      const placesB: 1 | 2 = attempt % 2 === 0 ? (placesA === 1 ? 2 : 1) : placesA;
       let a = makeDecimal(14, placesA);
       let b = makeDecimal(14, placesB);
 

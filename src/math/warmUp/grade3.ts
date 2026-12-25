@@ -758,7 +758,7 @@ export const G3_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         revealAnswer: 'All three fractions are equivalent (1/2 = 2/4 = 3/6); each numerator is half its denominator.',
         revealStrategies: [
           '1/2, 2/4, and 3/6 cover the exact same length of the whole bar.',
-          '4/8 and 5/10 would match this exact same length.',
+          '4/8 would match this exact same length too.',
         ],
       },
       {
@@ -816,10 +816,10 @@ export const G3_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         headline: 'Four Equivalent? Check Carefully!',
         stimulus: 'Which fraction card doesn’t belong?',
         wodbItems: [
-          { label: 'A', display: '1/3', sublabel: 'Thirds', whyUnique: 'Only unit fraction.' },
-          { label: 'B', display: '2/6', sublabel: 'Sixths', whyUnique: 'Only fraction with denominator 6.' },
-          { label: 'C', display: '3/9', sublabel: 'Ninths', whyUnique: 'Only fraction with an odd denominator greater than 3.' },
-          { label: 'D', display: '2/3', sublabel: 'Thirds', whyUnique: 'Only fraction NOT equivalent to 1/3 (it equals 2/3 > 1/2).' },
+          { label: 'A', display: '1/2', sublabel: 'Halves', whyUnique: 'Only unit fraction (numerator = 1).' },
+          { label: 'B', display: '2/4', sublabel: 'Fourths', whyUnique: 'Only fraction with denominator 4.' },
+          { label: 'C', display: '4/8', sublabel: 'Eighths', whyUnique: 'Only fraction with denominator 8.' },
+          { label: 'D', display: '2/3', sublabel: 'Thirds', whyUnique: 'Only fraction NOT equivalent to 1/2 (and only odd denominator).' },
         ],
         talkQuestions: [
           'Which three fractions show the same location on a number line?',
@@ -827,10 +827,10 @@ export const G3_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
         revealAnswer: 'A, B, C, or D can each be defended!',
         revealStrategies: [
-          'A: Only unit fraction (numerator 1).',
-          'B: Only fraction with an even denominator (6).',
-          'C: Only fraction with denominator 9.',
-          'D: Only fraction NOT equivalent to 1/3.',
+          'A (1/2): Only unit fraction (numerator 1).',
+          'B (2/4): Only fraction with denominator 4.',
+          'C (4/8): Only fraction with denominator 8.',
+          'D (2/3): Only fraction NOT equivalent to 1/2 (and only odd denominator).',
         ],
       },
     ],

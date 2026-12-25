@@ -557,17 +557,17 @@ export function buildG1Unit5(rng: () => number, idx: number): ExitTicketQuestion
       };
     }
 
-    const oneDigitB = Math.floor(idx / 3) % 3 === 1;
+    const makeNewTen = Math.floor(idx / 3) % 3 === 1;
     let a: number;
     let b: number;
-    if (oneDigitB) {
-      a = randInt(rng, 15, 86);
-      const minB = Math.max(2, 10 - (a % 10));
-      const maxB = Math.min(9, 100 - a);
-      b = minB <= maxB ? randInt(rng, minB, maxB) : randInt(rng, 1, Math.max(1, maxB));
+    if (makeNewTen) {
+      const aTens = randInt(rng, 1, 8);
+      const aOnes = randInt(rng, 2, 9);
+      a = aTens * 10 + aOnes;
+      b = randInt(rng, 10 - aOnes, Math.min(9, 100 - a));
     } else {
-      a = randInt(rng, 16, 65);
-      b = randInt(rng, 13, Math.min(48, 100 - a));
+      a = randInt(rng, 15, 89);
+      b = randInt(rng, 1, Math.min(9, 100 - a));
     }
     const sol = solveAddingWithin100('add-within-100', a, b);
     return {

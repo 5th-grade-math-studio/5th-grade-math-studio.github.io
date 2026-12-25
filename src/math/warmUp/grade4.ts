@@ -172,7 +172,7 @@ export const G4_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     'mental-math': [
       {
         headline: 'Benchmark to 1/2',
-        stimulus: 'Compare 5/12 and 4/7 mentally using 1/2 as a benchmark.',
+        stimulus: 'Compare 5/12 and 3/5 mentally using 1/2 as a benchmark.',
         visual: {
           kind: 'number-line',
           min: 0,
@@ -186,31 +186,31 @@ export const G4_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         },
         talkQuestions: [
           'How many twelfths equal 1/2?',
-          'How many sevenths equal 1/2?',
+          'How many fifths equal 1/2?',
         ],
-        revealAnswer: '4/7 > 5/12 (because 5/12 < 1/2 and 4/7 > 1/2).',
+        revealAnswer: '3/5 > 5/12 (because 5/12 < 1/2 and 3/5 > 1/2).',
         revealStrategies: [
           'Half of 12 is 6, so 5/12 is less than 6/12 (1/2).',
-          'Half of 7 is 3.5, so 4/7 is greater than 1/2 → 4/7 > 5/12.',
+          'Half of 5 is 2.5, so 3/5 is greater than 1/2 → 3/5 > 5/12.',
         ],
       },
       {
         headline: 'Generate Equivalent Fractions',
-        stimulus: 'Find the missing numerator: 3/5 = ?/20.',
+        stimulus: 'Find the missing numerator: 2/3 = ?/12.',
         visual: {
           kind: 'fraction-bars',
           bars: [
-            { label: '3/5', num: 3, den: 5, tone: 'indigo' },
-            { label: '?/20', num: 12, den: 20, tone: 'teal', hideCountBeforeReveal: true },
+            { label: '2/3', num: 2, den: 3, tone: 'indigo' },
+            { label: '?/12', num: 8, den: 12, tone: 'teal', hideCountBeforeReveal: true },
           ],
         },
         talkQuestions: [
-          'Each fifth is partitioned into how many equal parts to make twentieths?',
+          'Each third is partitioned into how many equal parts to make twelfths?',
           'Why must you multiply both numerator and denominator by the same number?',
         ],
-        revealAnswer: '12 (so 3/5 = 12/20)',
+        revealAnswer: '8 (so 2/3 = 8/12)',
         revealStrategies: [
-          '5 × 4 = 20, so multiply 3 × 4 = 12 → 12/20.',
+          '3 × 4 = 12, so multiply 2 × 4 = 8 → 8/12.',
           'Multiplying by 4/4 equals multiplying by 1 whole, keeping the value unchanged.',
         ],
       },
@@ -257,26 +257,26 @@ export const G4_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     ],
     'notice-wonder': [
       {
-        headline: 'Equivalence Chain From 2/3',
+        headline: 'Equivalence Chain From 3/4',
         stimulus: 'Look at the pattern in these equivalent fractions. What do you notice and wonder?',
         visual: {
           kind: 'data-table',
-          headers: ['Fraction', 'Scale Factor from 2/3', 'Decimal / Benchmark'],
+          headers: ['Fraction', 'Scale Factor from 3/4', 'Decimal / Benchmark'],
           rows: [
-            ['2/3', '× 1', '> 1/2'],
-            ['4/6', '× 2', '> 1/2'],
-            ['6/9', '× 3', '> 1/2'],
-            ['?/15', '× 5', '> 1/2'],
+            ['3/4', '× 1', '> 1/2'],
+            ['6/8', '× 2', '> 1/2'],
+            ['9/12', '× 3', '> 1/2'],
+            ['?/100', '× 25', '> 1/2'],
           ],
         },
         talkQuestions: [
-          'How do all the numerators change as you move down the table?',
-          'What numerator matches denominator 15?',
+          'How do both the numerator and denominator scale from 3/4 in each row?',
+          'What numerator matches denominator 100?',
         ],
-        revealAnswer: '10/15 (2 × 5 = 10 and 3 × 5 = 15); every fraction stays greater than 1/2.',
+        revealAnswer: '75/100 (3 × 25 = 75 and 4 × 25 = 100); every fraction stays greater than 1/2.',
         revealStrategies: [
-          'Scale 2/3 by 5/5: (2×5)/(3×5) = 10/15.',
-          'Notice numerators increase by 2 each step while denominators increase by 3.',
+          'Scale 3/4 by 25/25: (3×25)/(4×25) = 75/100.',
+          'Each row multiplies the numerator and denominator of 3/4 by the same whole number.',
         ],
       },
       {

@@ -904,9 +904,9 @@ const G3_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       };
     },
     (rng) => {
-      const a = randInt(rng, 3, 8);
-      const q2 = randInt(rng, 2, 5);
-      const q = 10 + q2;
+      const a = randInt(rng, 3, 9);
+      const q2 = randInt(rng, 2, 4);
+      const q = 5 + q2;
       const dividend = a * q;
       const item = pick(rng, ['chairs', 'cones', 'books', 'tiles'] as const);
       return {
@@ -915,15 +915,15 @@ const G3_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         visual: {
           kind: 'equation-card',
           expression: `${dividend} ÷ ${a} = ?`,
-          note: `Try splitting ${dividend} into ${a * 10} + ${a * q2}!`,
+          note: `Try splitting ${dividend} into ${a * 5} + ${a * q2}!`,
         },
         talkQuestions: [
-          `How does knowing ${a} × 10 = ${a * 10} help with ${dividend} ÷ ${a}?`,
-          `What is left after putting 10 ${item} in each of the ${a} rows?`,
+          `How does knowing ${a} × 5 = ${a * 5} help with ${dividend} ÷ ${a}?`,
+          `What is left after putting 5 ${item} in each of the ${a} rows?`,
         ],
         revealAnswer: `${q} ${item} per row`,
         revealStrategies: [
-          `Split ${dividend} = ${a * 10} + ${a * q2}. ${a * 10} ÷ ${a} = 10 and ${a * q2} ÷ ${a} = ${q2} → ${q}.`,
+          `Split ${dividend} = ${a * 5} + ${a * q2}. ${a * 5} ÷ ${a} = 5 and ${a * q2} ÷ ${a} = ${q2} → ${q}.`,
           `Check: ${a} × ${q} = ${dividend}.`,
         ],
       };
@@ -1174,9 +1174,9 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       };
     },
     (rng) => {
-      const num = randInt(rng, 1, 3);
-      const d1 = randInt(rng, Math.max(3, num + 1), 5);
-      const d2 = pick(rng, [6, 8, 10, 12] as const);
+      const d1 = pick(rng, [2, 3, 4, 6] as const);
+      const d2 = pick(rng, ([3, 4, 6, 8] as const).filter((d) => d > d1));
+      const num = randInt(rng, 1, Math.min(3, d1 - 1));
       return {
         headline: `Same Numerator: ${num}/${d1} vs. ${num}/${d2}`,
         stimulus: `Which fraction is greater: ${num}/${d1} or ${num}/${d2}?`,
@@ -1200,11 +1200,12 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   'find-error': [
     (rng) => {
       const student = pick(rng, STUDENTS);
-      const den = pick(rng, [3, 4, 5, 6] as const);
+      const den = pick(rng, [2, 3] as const);
+      const wrongDen = den + 1;
       const num = randInt(rng, 1, den - 1);
       return {
         headline: `Ticks vs. Spaces on 0–1 (${denWord(den)})`,
-        stimulus: `${student} looked at the ? point on this number line and wrote ${num}/${den + 1}. Spot the mistake!`,
+        stimulus: `${student} looked at the ? point on this number line and wrote ${num}/${wrongDen}. Spot the mistake!`,
         visual: {
           kind: 'number-line',
           min: 0,
@@ -1220,7 +1221,7 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           'Should we count tick marks or equal spaces between 0 and 1?',
           `How many equal spaces are between 0 and 1?`,
         ],
-        revealAnswer: `${num}/${den}, not ${num}/${den + 1} (there are ${den} equal spaces between 0 and 1).`,
+        revealAnswer: `${num}/${den}, not ${num}/${wrongDen} (there are ${den} equal spaces between 0 and 1).`,
         revealStrategies: [
           `Count the ${den} equal jumps from 0 to 1; the point is ${num} jump${num === 1 ? '' : 's'} past 0 → ${num}/${den}.`,
           `${student} counted tick marks instead of spaces.`,
@@ -1229,8 +1230,8 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
     },
     (rng) => {
       const student = pick(rng, STUDENTS);
-      const d1 = pick(rng, [3, 4, 5] as const);
-      const d2 = pick(rng, [6, 8, 10, 12] as const);
+      const d1 = pick(rng, [2, 3, 4] as const);
+      const d2 = pick(rng, [6, 8] as const);
       return {
         headline: `Bigger Denominator Trap: 1/${d1} vs. 1/${d2}`,
         stimulus: `${student} compared 1/${d1} and 1/${d2} and claimed 1/${d2} is greater. Explain why that is backwards.`,
@@ -1254,32 +1255,74 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   ],
   'notice-wonder': [
     (rng) => {
-      const bases = [
-        { n: 1, d: 2 },
-        { n: 1, d: 3 },
-        { n: 2, d: 3 },
-        { n: 1, d: 4 },
-        { n: 3, d: 4 },
-      ] as const;
-      const b = pick(rng, bases);
-      return {
-        headline: `Equivalent Bars for ${b.n}/${b.d}`,
-        stimulus: `Study these three fraction bars starting from ${b.n}/${b.d}. What do you notice and wonder?`,
-        visual: {
-          kind: 'fraction-bars',
+      const barSets = [
+        {
+          base: '1/2',
+          label: 'Halves, Fourths, Sixths',
           bars: [
-            { label: `${b.n}/${b.d}`, num: b.n, den: b.d, tone: 'amber' },
-            { label: `${b.n * 2}/${b.d * 2}`, num: b.n * 2, den: b.d * 2, tone: 'indigo' },
-            { label: `${b.n * 3}/${b.d * 3}`, num: b.n * 3, den: b.d * 3, tone: 'teal' },
+            { label: '1/2', num: 1, den: 2, tone: 'amber' as const },
+            { label: '2/4', num: 2, den: 4, tone: 'indigo' as const },
+            { label: '3/6', num: 3, den: 6, tone: 'teal' as const },
           ],
         },
+        {
+          base: '1/2',
+          label: 'Halves, Fourths, Eighths',
+          bars: [
+            { label: '1/2', num: 1, den: 2, tone: 'amber' as const },
+            { label: '2/4', num: 2, den: 4, tone: 'indigo' as const },
+            { label: '4/8', num: 4, den: 8, tone: 'teal' as const },
+          ],
+        },
+        {
+          base: '1/3',
+          label: 'Thirds & Sixths',
+          bars: [
+            { label: '1/3', num: 1, den: 3, tone: 'amber' as const },
+            { label: '2/6', num: 2, den: 6, tone: 'teal' as const },
+          ],
+        },
+        {
+          base: '2/3',
+          label: 'Thirds & Sixths',
+          bars: [
+            { label: '2/3', num: 2, den: 3, tone: 'amber' as const },
+            { label: '4/6', num: 4, den: 6, tone: 'teal' as const },
+          ],
+        },
+        {
+          base: '1/4',
+          label: 'Fourths & Eighths',
+          bars: [
+            { label: '1/4', num: 1, den: 4, tone: 'amber' as const },
+            { label: '2/8', num: 2, den: 8, tone: 'teal' as const },
+          ],
+        },
+        {
+          base: '3/4',
+          label: 'Fourths & Eighths',
+          bars: [
+            { label: '3/4', num: 3, den: 4, tone: 'amber' as const },
+            { label: '6/8', num: 6, den: 8, tone: 'teal' as const },
+          ],
+        },
+      ] as const;
+      const set = pick(rng, barSets);
+      const eqChain = set.bars.map((b) => b.label).join(' = ');
+      return {
+        headline: `Equivalent Bars for ${set.base} (${set.label})`,
+        stimulus: `Study these fraction bars for ${set.base} (${set.label}). What do you notice and wonder?`,
+        visual: {
+          kind: 'fraction-bars',
+          bars: [...set.bars],
+        },
         talkQuestions: [
-          'Do the three shaded amounts end at the exact same spot?',
+          'Do the shaded amounts end at the exact same spot?',
           'How do the numerator and denominator change from bar to bar?',
         ],
-        revealAnswer: `All three bars show the exact same amount: ${b.n}/${b.d} = ${b.n * 2}/${b.d * 2} = ${b.n * 3}/${b.d * 3}.`,
+        revealAnswer: `All shown bars represent the exact same amount: ${eqChain}.`,
         revealStrategies: [
-          'Doubling or tripling the total parts also doubles or triples the shaded parts.',
+          'Scaling both the numerator and denominator by the same whole number keeps the shaded length unchanged.',
           'Equivalent fractions name the exact same point on a number line.',
         ],
       };
@@ -1318,8 +1361,8 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   wodb: [
     (rng) => {
       const dHalf = pick(rng, [4, 6, 8] as const);
-      const dWhole = pick(rng, [3, 4, 5, 6] as const);
-      const dUnit = pick(rng, [3, 5, 7].filter((d) => d !== dWhole));
+      const dWhole = pick(rng, [2, 3, 4, 6, 8] as const);
+      const dUnit = pick(rng, [3, 4, 6, 8].filter((d) => d !== dWhole));
       const dImp = pick(rng, [2, 3, 4] as const);
       return {
         headline: `Four Fractions Around 1/2 and 1 (${denWord(dHalf)} & ${denWord(dWhole)})`,
@@ -1365,51 +1408,51 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
     },
     (rng) => {
       const families = [
-        { bN: 1, bD: 2, oN: 2, oD: 3 },
-        { bN: 1, bD: 3, oN: 2, oD: 5 },
-        { bN: 1, bD: 4, oN: 3, oD: 5 },
-        { bN: 2, bD: 3, oN: 3, oD: 4 },
+        { a: '1/2', aSub: 'Simplest form', aWhy: 'Only unit fraction (numerator = 1).', b: '2/4', bDen: 4, d: '3/6', dDen: 6, o: '2/3' },
+        { a: '1/2', aSub: 'Simplest form', aWhy: 'Only unit fraction (numerator = 1).', b: '2/4', bDen: 4, d: '4/8', dDen: 8, o: '5/6' },
+        { a: '1/2', aSub: 'Simplest form', aWhy: 'Only unit fraction (numerator = 1).', b: '3/6', bDen: 6, d: '4/8', dDen: 8, o: '3/4' },
+        { a: '2/4', aSub: 'Fourths', aWhy: 'Only fraction with denominator 4.', b: '3/6', bDen: 6, d: '4/8', dDen: 8, o: '1/3' },
       ] as const;
       const f = pick(rng, families);
       return {
-        headline: `Equivalence Cards Around ${f.bN}/${f.bD}`,
-        stimulus: `Compare ${f.bN}/${f.bD}, ${f.bN * 2}/${f.bD * 2}, ${f.oN}/${f.oD}, and ${f.bN * 3}/${f.bD * 3}. Which fraction card doesn’t belong?`,
+        headline: `Equivalence Cards Around ${f.a} (with ${f.o})`,
+        stimulus: `Compare ${f.a}, ${f.b}, ${f.o}, and ${f.d}. Which fraction card doesn’t belong?`,
         wodbItems: [
           {
             label: 'A',
-            display: `${f.bN}/${f.bD}`,
-            sublabel: 'Simplest form',
-            whyUnique: 'Only equivalent card written in simplest form.',
+            display: f.a,
+            sublabel: f.aSub,
+            whyUnique: f.aWhy,
           },
           {
             label: 'B',
-            display: `${f.bN * 2}/${f.bD * 2}`,
-            sublabel: 'Scaled ×2',
-            whyUnique: `Only fraction with denominator ${f.bD * 2}.`,
+            display: f.b,
+            sublabel: denWord(f.bDen),
+            whyUnique: `Only fraction with denominator ${f.bDen}.`,
           },
           {
             label: 'C',
-            display: `${f.oN}/${f.oD}`,
+            display: f.o,
             sublabel: 'Check value!',
-            whyUnique: `Only fraction NOT equivalent to ${f.bN}/${f.bD}.`,
+            whyUnique: `Only fraction NOT equivalent to ${f.a}.`,
           },
           {
             label: 'D',
-            display: `${f.bN * 3}/${f.bD * 3}`,
-            sublabel: 'Scaled ×3',
-            whyUnique: `Only fraction with denominator ${f.bD * 3}.`,
+            display: f.d,
+            sublabel: denWord(f.dDen),
+            whyUnique: `Only fraction with denominator ${f.dDen}.`,
           },
         ],
         talkQuestions: [
-          `Which three fractions are equivalent to ${f.bN}/${f.bD}?`,
-          `How can you prove ${f.oN}/${f.oD} is not equal to ${f.bN}/${f.bD}?`,
+          `Which three fractions are equivalent to ${f.a}?`,
+          `How can you prove ${f.o} is not equal to ${f.a}?`,
         ],
         revealAnswer: 'Any of A, B, C, or D can be justified!',
         revealStrategies: [
-          `A: Only simplest-form fraction for ${f.bN}/${f.bD}.`,
-          `B: Only card with denominator ${f.bD * 2}.`,
-          `C: Only fraction not equal to ${f.bN}/${f.bD}.`,
-          `D: Only card with denominator ${f.bD * 3}.`,
+          `A (${f.a}): ${f.aWhy}`,
+          `B (${f.b}): Only card with denominator ${f.bDen}.`,
+          `C (${f.o}): Only fraction not equal to ${f.a}.`,
+          `D (${f.d}): Only card with denominator ${f.dDen}.`,
         ],
       };
     },

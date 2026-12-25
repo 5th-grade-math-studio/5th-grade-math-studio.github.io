@@ -70,7 +70,7 @@ export function buildG3MeasurementTimeWorksheet(): WorksheetSpec {
       stepsSummary:
         remAfterHour >= 0
           ? `Jump +${toHour} min to reach the hour mark, then +${remAfterHour} min to ${formatTime(endTime.hour, endTime.minute)}. Total = ${elapsed} min.`
-          : `Count forward from ${formatTime(startH, startM)} to ${formatTime(endTime.hour, endTime.minute)} = ${elapsed} min.`,
+          : `Count forward from ${formatTime(startH, startM)} to ${formatTime(endTime.hour, endTime.minute)}. Total = ${elapsed} min.`,
       visual: {
         kind: 'g3-measurement-time',
         variant: 'elapsed-line',

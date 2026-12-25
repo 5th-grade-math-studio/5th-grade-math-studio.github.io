@@ -1436,7 +1436,7 @@ const G2_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
   'notice-wonder': [
     (rng) => {
       const k1 = randInt(rng, 4, 7);
-      const k2 = randInt(rng, 8, 10);
+      const k2 = randInt(rng, 8, 9);
       return {
         headline: 'Doubles and Leftovers (Odd vs. Even)',
         stimulus: `Study how ${k1 * 2}, ${k1 * 2 + 1}, ${k2 * 2}, and ${k2 * 2 + 1} pair into equal groups. What do you notice and wonder?`,

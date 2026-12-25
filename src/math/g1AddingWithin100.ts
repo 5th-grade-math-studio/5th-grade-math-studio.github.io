@@ -666,19 +666,14 @@ export function generateG1Unit5SprintProblem(
       };
     }
 
-    // 'make-new-ten' tab: 2-digit + 1-digit or 2-digit + 2-digit within 100
-    const oneDigitSecond = rng() < 0.5;
-    let a = 28;
-    let b = 5;
-    if (oneDigitSecond) {
-      a = pickInt(14, 89, rng);
-      const minB = Math.max(1, 10 - (a % 10));
-      const maxB = Math.min(9, 100 - a);
-      b = minB <= maxB ? pickInt(minB, maxB, rng) : pickInt(1, Math.max(1, maxB), rng);
-    } else {
-      a = pickInt(14, 69, rng);
-      b = pickInt(12, Math.min(59, 100 - a), rng);
-    }
+    // 'make-new-ten' tab: CCSS 1.NBT.C.4 strictly uses 2-digit + 1-digit within 100
+    const aTens = pickInt(1, 8, rng);
+    const aOnes = pickInt(2, 9, rng);
+    const a = aTens * 10 + aOnes;
+    const makeNewTen = rng() < 0.75 || aOnes > 7;
+    const b = makeNewTen
+      ? pickInt(10 - aOnes, Math.min(9, 100 - a), rng)
+      : pickInt(1, 9 - aOnes, rng);
     const sol = solveAddingWithin100('add-within-100', a, b);
     const key = `u5-add100-${a}-${b}`;
     if (key === prevKey && attempt < 25) continue;

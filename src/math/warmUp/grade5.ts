@@ -90,7 +90,7 @@ export const G5_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
           'When only the length doubled, the volume doubled from 24 to 48. Does doubling all 3 sides just double volume?',
           'Predict the volume of 4 × 6 × 8 before multiplying!',
         ],
-        revealAnswer: '192 cubic units (8 times as large: 2 × 2 × 2 = 8 × 24 = 192).',
+        revealAnswer: '192 cubic units (8 times as large: 2 × 2 × 2 = 8, and 8 × 24 = 192).',
         revealStrategies: [
           '4 × 6 = 24, and 24 × 8 = 192 cubic units.',
           'Doubling all 3 dimensions multiplies volume by 2 × 2 × 2 = 8.',
@@ -1038,25 +1038,25 @@ export const G5_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     'notice-wonder': [
       {
         headline: 'Corresponding Pattern Pairs',
-        stimulus: 'Study this table of Rule A (add 2) and Rule B (add 8), both starting at 0.',
+        stimulus: 'Study this table of Rule A (add 1) and Rule B (add 3), both starting at 0.',
         visual: {
           kind: 'data-table',
           headers: ['Step', 'Rule A (x)', 'Rule B (y)', 'Ordered Pair'],
           rows: [
             ['Start', '0', '0', '(0, 0)'],
-            ['Step 1', '2', '8', '(2, 8)'],
-            ['Step 2', '4', '16', '(4, 16)'],
-            ['Step 3', '6', '?', '(6, ?)'],
+            ['Step 1', '1', '3', '(1, 3)'],
+            ['Step 2', '2', '6', '(2, 6)'],
+            ['Step 3', '3', '?', '(3, ?)'],
           ],
         },
         talkQuestions: [
           'How many times as large as x is y in every row?',
           'If you plot these points on a coordinate plane, what shape will they form?',
         ],
-        revealAnswer: 'Step 3 is (6, 24); y is always 4 × x, and the points form a straight line.',
+        revealAnswer: 'Step 3 is (3, 9); y is always 3 × x, and the points form a straight line.',
         revealStrategies: [
-          'Rule B adds 8: 16 + 8 = 24 (and 4 × 6 = 24).',
-          'Constant ratio (y = 4x) places every point along a straight ray from (0, 0).',
+          'Rule B adds 3: 6 + 3 = 9 (and 3 × 3 = 9).',
+          'Constant ratio (y = 3x) places every point along a straight ray from (0, 0).',
         ],
       },
       {
@@ -1108,7 +1108,7 @@ export const G5_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         stimulus: 'Which point pattern doesn’t belong?',
         wodbItems: [
           { label: 'A', display: '(1, 3), (2, 6), (3, 9)', sublabel: 'y = 3x', whyUnique: 'Only pattern where y is triple x.' },
-          { label: 'B', display: '(2, 4), (4, 8), (6, 12)', sublabel: 'y = 2x', whyUnique: 'Only pattern where all x and y values are even.' },
+          { label: 'B', display: '(2, 4), (3, 6), (4, 8)', sublabel: 'y = 2x', whyUnique: 'Only pattern where y is double x (y = 2x).' },
           { label: 'C', display: '(1, 4), (2, 5), (3, 6)', sublabel: 'y = x + 3', whyUnique: 'Only additive pattern (y = x + 3 instead of multiplicative).' },
           { label: 'D', display: '(0, 0), (1, 1), (2, 2)', sublabel: 'y = x', whyUnique: 'Only pattern starting at the origin (0, 0).' },
         ],
@@ -1119,7 +1119,7 @@ export const G5_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         revealAnswer: 'Every pattern A, B, C, or D stands out clearly!',
         revealStrategies: [
           'A: Only multiplicative pattern ×3.',
-          'B: Only pattern with exclusively even coordinates.',
+          'B: Only multiplicative pattern ×2 (y = 2x).',
           'C: Only additive rule (x + 3) rather than a ratio passing through (0, 0).',
           'D: Only pattern starting at (0, 0) with x = y.',
         ],
