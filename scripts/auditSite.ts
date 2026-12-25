@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GRADE_LIST, getCurriculumTotals } from '../src/data/curriculum.ts';
 import { runNarrationAudit } from '../src/math/narrationAudit.ts';
 import {
   buildPinterestSundayQueue,
@@ -63,6 +64,26 @@ function runNodeTool(
     stdout: res.stdout ?? '',
     stderr: `${res.stderr ?? ''}${res.error ? `\n${label}: ${res.error.message}` : ''}`.trim(),
   };
+}
+
+const REQUIRED_SUITE_PATTERN = /(?:audit|acceptance|regression|behavioral).*\.test\.ts$/i;
+
+function discoverRequiredSuites(rootRelDir: string, baseline: readonly string[]): string[] {
+  const discovered = new Set<string>(baseline);
+  const absRoot = path.join(REPO_ROOT, rootRelDir);
+  const walk = (dir: string) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules' || entry.name === 'dist') continue;
+        walk(path.join(dir, entry.name));
+      } else if (entry.isFile() && REQUIRED_SUITE_PATTERN.test(entry.name)) {
+        discovered.add(path.relative(REPO_ROOT, path.join(dir, entry.name)).replaceAll('\\', '/'));
+      }
+    }
+  };
+  walk(absRoot);
+  return [...discovered].sort();
 }
 
 function summarizeLines(text: string, maxLines = 10): string[] {
@@ -413,38 +434,18 @@ async function main() {
     ],
   });
 
-  // Pillar 3: 48-Studio Parity, Math Accuracy, Bilingual & SVG/PDF Suites (verified per-file via Vitest JSON reports)
-  const requiredClientSuites = [
+  const liveTotals = getCurriculumTotals(GRADE_LIST);
+
+  // Pillar 3: Dynamic Studio Parity, Math Accuracy, Bilingual & SVG/PDF Suites (verified per-file via Vitest JSON reports)
+  const requiredClientSuites = discoverRequiredSuites('src', [
     'src/security.test.ts',
     'src/visualParity.test.ts',
-    'src/math/narrationAudit.test.ts',
-    'src/units/studioParityAcceptance.test.ts',
-    'src/units/containerQueryRegression.test.ts',
-    'src/units/exploreRevealAcceptance.test.ts',
-    'src/units/worksheetAcceptance.test.ts',
-    'src/units/gradeKStudiosBehavioral.test.ts',
-    'src/units/grade1StudiosBehavioral.test.ts',
-    'src/units/grade2StudiosBehavioral.test.ts',
-    'src/units/grade3StudiosBehavioral.test.ts',
-    'src/units/grade4StudiosBehavioral.test.ts',
-    'src/units/grade5StudiosBehavioral.test.ts',
     'src/math/mathOracle.test.ts',
-    'src/math/mathOracleAudit.test.ts',
-    'src/math/ccssBoundsAudit.test.ts',
-    'src/math/choiceEquivalenceDiagnosticAudit.test.ts',
-    'src/math/arithmeticChainAudit.test.ts',
-    'src/math/wordProblemsAudit.test.ts',
-    'src/data/bilingualAccuracyAudit.test.ts',
-    'src/math/diagramAudit/svgLayoutAudit.test.ts',
-  ];
-  const requiredServerSuites = [
+  ]);
+  const requiredServerSuites = discoverRequiredSuites('server/src', [
     'server/src/app.test.ts',
-    'server/src/auditPdfWorkspaces.test.ts',
-  ];
-  const requiredStoreKitSuites = [
-    'store-kit/diagramAudit.test.ts',
-    'store-kit/mathAccuracyAudit.test.ts',
-  ];
+  ]);
+  const requiredStoreKitSuites = discoverRequiredSuites('store-kit', []);
   const totalRequiredSuites =
     requiredClientSuites.length + requiredServerSuites.length + requiredStoreKitSuites.length;
   const p3Details: string[] = [];
@@ -497,7 +498,7 @@ async function main() {
     p3VerifiedCount === totalRequiredSuites;
   pillars.push({
     id: 3,
-    name: '48-Studio Parity, Math Accuracy, Bilingual & SVG/PDF Suites',
+    name: `${liveTotals.studioCount}-Studio Parity, Math Accuracy, Bilingual & SVG/PDF Suites`,
     status: p3Ok ? 'PASS' : 'FAIL',
     durationMs: 0,
     summary: p3Ok
@@ -595,10 +596,18 @@ async function main() {
     const expectedJson = `${JSON.stringify(expectedManifest, null, 2)}\n`;
     const diskJson = fs.readFileSync(manifestPath, 'utf8').replace(/\r\n/g, '\n');
     const t = expectedManifest.totals;
-    if (sha256(expectedJson) !== sha256(diskJson) || t.gradeCount !== 6 || t.unitCount !== 42 || t.studioCount !== 48) {
-      p6Errors.push('k5-curriculum-manifest.json is stale — run npm.cmd run export:k5-manifest');
+    const totalsMatch =
+      t.gradeCount === liveTotals.gradeCount &&
+      t.unitCount === liveTotals.unitCount &&
+      t.studioCount === liveTotals.studioCount &&
+      t.gradeRangeLabel === liveTotals.gradeRangeLabel &&
+      t.gradeCount > 0 &&
+      t.unitCount > 0 &&
+      t.studioCount > 0;
+    if (sha256(expectedJson) !== sha256(diskJson) || !totalsMatch) {
+      p6Errors.push('k5-curriculum-manifest.json is stale or totals mismatch — run npm.cmd run export:k5-manifest');
     } else {
-      p6Checks.push(`PASS: k5-curriculum-manifest.json fresh (${t.gradeCount}G/${t.unitCount}U/${t.studioCount}S/${t.glossaryCount}T)`);
+      p6Checks.push(`PASS: k5-curriculum-manifest.json fresh (${t.gradeCount}G/${t.unitCount}U/${t.studioCount}S/${t.glossaryCount}T, ${t.gradeRangeLabel})`);
     }
   }
 

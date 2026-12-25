@@ -1,3 +1,4 @@
+import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
 import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import {
   DIVISION_PRESETS,
@@ -3364,6 +3365,22 @@ export function runArithmeticChainAudit(): ArithmeticChainAuditReport {
       },
     };
     auditor(ctx);
+  }
+
+  const routePathSet = new Set(STUDIO_ROUTE_LIST.map((r) => r.path));
+  for (const curr of Object.values(CURRICULUM_BY_GRADE)) {
+    for (const unit of curr.units) {
+      for (const studio of unit.studios) {
+        if (!routePathSet.has(studio.path)) {
+          failures.push({
+            studioId: studio.path,
+            caseId: 'registry',
+            category: 'step-chain-inconsistency',
+            message: `Studio "${studio.path}" in CURRICULUM_BY_GRADE is missing from STUDIO_ROUTE_LIST`,
+          });
+        }
+      }
+    }
   }
 
   return {

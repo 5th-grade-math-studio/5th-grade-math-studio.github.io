@@ -3,7 +3,14 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appSource from '../App.tsx?raw';
-import { getStudioRoute, STUDIO_ROUTES } from '../data/studioRoutes.ts';
+import { getStudioRoute, STUDIO_ROUTE_LIST, STUDIO_ROUTES } from '../data/studioRoutes.ts';
+import {
+  ALL_STUDIO_SPECS,
+  createStudioHarnessController,
+  getStudioSpecsForExtraGrades,
+  verifyStudioBehavioralContract,
+  type StudioComponent,
+} from './studioBehavioralHarness.ts';
 
 type GenericEl = ReactElement<{
   id?: string;
@@ -39,83 +46,50 @@ const nonTestSrcSources = import.meta.glob<string>(
   }
 );
 
-const G3_5_STUDIO_FILES = [
-  // Grade 3 (8)
-  './g3-equal-groups/EqualGroupsStudio.tsx',
-  './g3-scaled-graphs/ScaledGraphsStudio.tsx',
-  './g3-area-multiplication/AreaMultiplicationStudio.tsx',
-  './g3-add-sub-1000/AddSub1000Studio.tsx',
-  './g3-multiplication-division/MultiplicationDivisionStudio.tsx',
-  './g3-fractions-number-line/FractionsNumberLineStudio.tsx',
-  './g3-measurement-time/MeasurementTimeStudio.tsx',
-  './g3-shapes-perimeter/ShapesPerimeterStudio.tsx',
-  // Grade 4 (7)
-  './g4-factors-multiples/FactorsMultiplesStudio.tsx',
-  './g4-fraction-equivalence/FractionEquivalenceStudio.tsx',
-  './g4-fraction-operations/FractionOperationsStudio.tsx',
-  './g4-place-value-decimals/PlaceValueDecimalsStudio.tsx',
-  './g4-comparison-measurement/ComparisonMeasurementStudio.tsx',
-  './g4-multi-digit-ops/MultiDigitOpsStudio.tsx',
-  './g4-angles-shapes/AnglesShapesStudio.tsx',
-  // Grade 5 (12)
-  './box-division/BoxDivisionStudio.tsx',
-  './coordinate-plane/CoordinatePlaneStudio.tsx',
-  './decimals-add-sub/DecimalsAddSubStudio.tsx',
-  './decimals-divide/DecimalsDivideStudio.tsx',
-  './decimals-multiply/DecimalsMultiplyStudio.tsx',
-  './decimals-place-value/DecimalsPlaceValueStudio.tsx',
-  './fractions-division/FractionsDivisionStudio.tsx',
-  './fractions-ops/FractionsOpsStudio.tsx',
-  './fractions-unlike/FractionsUnlikeStudio.tsx',
-  './powers-of-ten/PowersOfTenStudio.tsx',
-  './volume/VolumeStudio.tsx',
-  './whole-multiply/WholeMultiplyStudio.tsx',
-] as const;
+const K2_STUDIO_SPECS = ALL_STUDIO_SPECS.filter((spec) => spec.grade <= 2);
+const G3_PLUS_STUDIO_SPECS = ALL_STUDIO_SPECS.filter((spec) => spec.grade >= 3);
+const K2_STUDIO_FILES = K2_STUDIO_SPECS.map((spec) => spec.modulePath);
+const G3_PLUS_STUDIO_FILES = G3_PLUS_STUDIO_SPECS.map((spec) => spec.modulePath);
+const G3_PLUS_UNIT_DIRS = new Set(G3_PLUS_STUDIO_FILES.map((file) => file.split('/')[1]));
+const G3_PLUS_SUBCOMPONENT_FILES = Object.keys(allUnitTsxSources)
+  .filter(
+    (file) =>
+      !file.endsWith('.test.tsx') &&
+      !file.endsWith('Studio.tsx') &&
+      G3_PLUS_UNIT_DIRS.has(file.split('/')[1])
+  )
+  .sort();
 
-const G3_5_SUBCOMPONENT_FILES = [
-  './box-division/MultiplesHelper.tsx',
-  './coordinate-plane/components/OrderedPairHelper.tsx',
-  './fractions-division/components/FractionShareHelper.tsx',
-  './fractions-ops/components/FractionOpsHelper.tsx',
-  './g3-multiplication-division/components/ShareGroupVisual.tsx',
-  './g3-multiplication-division/components/FactTriangleSvg.tsx',
-  './g3-shapes-perimeter/components/PerimeterPolygonSvg.tsx',
-  './g3-shapes-perimeter/components/QuadAttributeSvg.tsx',
-  './g4-comparison-measurement/components/ConversionEquivalenceView.tsx',
-  './g4-place-value-decimals/components/SixPlaceChart.tsx',
-  './decimals-place-value/components/ComparisonPlaceGrid.tsx',
-  './decimals-place-value/components/PlaceValueChart.tsx',
-  './fractions-unlike/components/FractionSplitterBarsSvg.tsx',
-  './powers-of-ten/components/PowersChartHelper.tsx',
-  './volume/components/LayerStackHelper.tsx',
-] as const;
-
-const K2_STUDIO_FILES = [
-  // Kindergarten (7)
-  './gk-counting-10/Counting10Studio.tsx',
-  './gk-compare-numbers/CompareNumbersStudio.tsx',
-  './gk-flat-shapes/FlatShapesStudio.tsx',
-  './gk-add-sub-stories/AddSubStoriesStudio.tsx',
-  './gk-make-10/Make10Studio.tsx',
-  './gk-teen-numbers/TeenNumbersStudio.tsx',
-  './gk-solid-shapes-measure/SolidShapesMeasureStudio.tsx',
-  // Grade 1 (7)
-  './g1-add-sub-data/AddSubDataStudio.tsx',
-  './g1-story-problems/StoryProblemsStudio.tsx',
-  './g1-within-20/Within20Studio.tsx',
-  './g1-numbers-to-99/NumbersTo99Studio.tsx',
-  './g1-adding-within-100/AddingWithin100Studio.tsx',
-  './g1-length-measurement/LengthMeasurementStudio.tsx',
-  './g1-geometry-time/GeometryTimeStudio.tsx',
-  // Grade 2 (7)
-  './g2-add-sub-data/AddSubDataStudio.tsx',
-  './g2-add-sub-100/AddSub100Studio.tsx',
-  './g2-measuring-length/MeasuringLengthStudio.tsx',
-  './g2-number-line-ops/NumberLineOpsStudio.tsx',
-  './g2-numbers-to-1000/NumbersTo1000Studio.tsx',
-  './g2-geometry-time-money/GeometryTimeMoneyStudio.tsx',
-  './g2-add-sub-1000-arrays/AddSub1000ArraysStudio.tsx',
-] as const;
+function extractRawDefaultModeFromUseStudioShell(src: string): 'explore' | 'guided' {
+  const start = src.search(/\buseStudioShell\s*(?:<[^>]*>)?\s*\(/);
+  if (start === -1) return 'explore';
+  const openIdx = src.indexOf('(', start);
+  let depth = 0;
+  let endIdx = -1;
+  for (let i = openIdx; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const q = ch;
+      i++;
+      while (i < src.length && src[i] !== q) {
+        if (src[i] === '\\') i++;
+        i++;
+      }
+      continue;
+    }
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth === 0) {
+        endIdx = i + 1;
+        break;
+      }
+    }
+  }
+  const block = endIdx === -1 ? src.slice(openIdx) : src.slice(openIdx, endIdx);
+  const match = /\bdefaultMode\s*:\s*(['"])(explore|guided)\1/.exec(block);
+  return match?.[2] === 'guided' ? 'guided' : 'explore';
+}
 
 const LEGACY_GRADE_5_ROUTES = [
   '/unit-1/volume',
@@ -376,11 +350,12 @@ afterEach(() => {
 });
 
 describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
-  it('R1: all 27 Grades 3–5 studios & subcomponents use @container + @min-[...] queries with zero md:/lg:/xl: or inner sm:grid-cols-* classes', () => {
-    expect(G3_5_STUDIO_FILES).toHaveLength(27);
-    expect(G3_5_SUBCOMPONENT_FILES).toHaveLength(15);
+  it('R1: all Grades 3+ studios & subcomponents use @container + @min-[...] queries with zero md:/lg:/xl: or inner sm:grid-cols-* classes', () => {
+    expect(ALL_STUDIO_SPECS.map((s) => s.path)).toEqual(STUDIO_ROUTE_LIST.map((r) => r.path));
+    expect(G3_PLUS_STUDIO_FILES.length).toBeGreaterThan(0);
+    expect(G3_PLUS_SUBCOMPONENT_FILES.length).toBeGreaterThan(0);
 
-    for (const file of G3_5_STUDIO_FILES) {
+    for (const file of G3_PLUS_STUDIO_FILES) {
       const src = allUnitStudioSources[file];
       expect(src, `${file} missing`).toBeDefined();
       expect(src, `${file} root <main>/<section> must include @container`).toMatch(
@@ -395,7 +370,7 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
       );
     }
 
-    for (const file of G3_5_SUBCOMPONENT_FILES) {
+    for (const file of G3_PLUS_SUBCOMPONENT_FILES) {
       const src = allUnitTsxSources[file];
       expect(src, `${file} missing`).toBeDefined();
       expect(src, `${file} must not use md:/lg:/xl: layout classes`).not.toMatch(
@@ -406,11 +381,11 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
       );
     }
 
-    // Also verify every remaining Grades 3–5 unit component obeys R1
-    const g35UnitFiles = Object.entries(allUnitTsxSources).filter(
-      ([file]) => !/^\.\/g[k12]-/.test(file)
+    // Also verify every remaining Grades 3+ unit component obeys R1
+    const g3PlusUnitFiles = Object.entries(allUnitTsxSources).filter(
+      ([file]) => !file.endsWith('.test.tsx') && G3_PLUS_UNIT_DIRS.has(file.split('/')[1])
     );
-    for (const [file, src] of g35UnitFiles) {
+    for (const [file, src] of g3PlusUnitFiles) {
       expect(src, `${file} must not use md:/lg:/xl: layout classes`).not.toMatch(
         /\b(?:md|lg|xl):[^\s"'`]+/
       );
@@ -447,7 +422,7 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
     expect(src).toMatch(/aria-label="Measured length"[\s\S]{0,160}min-h-\[48px\]/);
     expect(src).toMatch(/aria-label="Sprint answer"[\s\S]{0,160}min-h-\[48px\]/);
 
-    // All 21 K–2 studios include 48px+ primary targets (e.g. min-h-[48px], min-h-[52px], min-h-[56px])
+    // All K–2 studios include 48px+ primary targets (e.g. min-h-[48px], min-h-[52px], min-h-[56px])
     for (const file of K2_STUDIO_FILES) {
       expect(allUnitStudioSources[file], `${file} must include 48px+ touch target`).toMatch(
         /\bmin-h-\[(?:4[89]|[5-9]\d)px\]/
@@ -455,8 +430,9 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
     }
   });
 
-  it('R3: all 21 K–2 studios wire earlyReaderMode + EarlyReaderToggle + prominent SpeakButton + larger prompt text, with autoplay OFF by default', async () => {
-    expect(K2_STUDIO_FILES).toHaveLength(21);
+  it('R3: all K–2 studios wire earlyReaderMode + EarlyReaderToggle + prominent SpeakButton + larger prompt text, with autoplay OFF by default', async () => {
+    expect(K2_STUDIO_FILES.length).toBeGreaterThan(0);
+    expect(K2_STUDIO_FILES.length + G3_PLUS_STUDIO_FILES.length).toBe(STUDIO_ROUTE_LIST.length);
 
     for (const file of K2_STUDIO_FILES) {
       const src = allUnitStudioSources[file];
@@ -528,8 +504,9 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
     }
   });
 
-  it('R4: all 27 Grades 3–5 studios use useStudioShell without duplicated boilerplate and preserve all legacy Grade 5 routes', () => {
-    for (const file of G3_5_STUDIO_FILES) {
+  it('R4: all Grades 3+ studios use useStudioShell without duplicated boilerplate and preserve all legacy Grade 5 routes', () => {
+    for (const spec of G3_PLUS_STUDIO_SPECS) {
+      const file = spec.modulePath;
       const src = allUnitStudioSources[file];
       expect(src, `${file} must call useStudioShell`).toMatch(/\buseStudioShell\s*(?:<[^>]+>)?\s*\(/);
       expect(src, `${file} must not call useWorksheetPrint directly`).not.toContain('useWorksheetPrint');
@@ -544,8 +521,12 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
         file === './decimals-divide/DecimalsDivideStudio.tsx'
           ? 'guided'
           : 'explore';
-      expect(src, `${file} must preserve defaultMode: '${expectedDefaultMode}'`).toContain(
-        `defaultMode: '${expectedDefaultMode}'`
+      const rawDefaultMode = extractRawDefaultModeFromUseStudioShell(src);
+      expect(rawDefaultMode, `${file} must preserve defaultMode: '${expectedDefaultMode}'`).toBe(
+        expectedDefaultMode
+      );
+      expect(spec.defaultMode ?? 'explore', `${file} spec.defaultMode must match raw source`).toBe(
+        rawDefaultMode
       );
     }
 
@@ -556,6 +537,25 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
       expect(entry, `Missing legacy Grade 5 route ${routePath}`).toBeDefined();
       expect(entry?.grade).toBe(5);
       expect(STUDIO_ROUTES.has(routePath)).toBe(true);
+    }
+  });
+
+  it('extra grades (grade > 5): dynamically runs verifyStudioBehavioralContract for any extra-grade studios', async () => {
+    const extraSpecs = getStudioSpecsForExtraGrades();
+    if (extraSpecs.length === 0) return;
+
+    const controller = await createStudioHarnessController();
+    try {
+      for (const spec of extraSpecs) {
+        const mod = (await import(/* @vite-ignore */ spec.modulePath)) as Record<
+          string,
+          StudioComponent
+        >;
+        const session = controller.mount(mod[spec.exportName]);
+        verifyStudioBehavioralContract(session, spec);
+      }
+    } finally {
+      controller.teardown();
     }
   });
 

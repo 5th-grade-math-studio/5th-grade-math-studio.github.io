@@ -10,11 +10,15 @@ import {
 } from '../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWorksheetPdfRequest as buildPureWorksheetPdfRequest } from '../components/worksheet/worksheetPdfRequest.ts';
 import type { WorksheetVisual } from '../components/worksheet/types.ts';
-import type { GradeId } from '../data/curriculum.ts';
+import { CURRICULUM_BY_GRADE, type GradeId } from '../data/curriculum.ts';
+import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import {
   WORKSHEET_BUILDERS,
   buildPdfAuditRequests,
+  discoverWorksheetBuildersFromModules,
   evaluateQuestionDiagram,
+  loadParsedStudioRoutes,
+  parseStudioRoutesSource,
   runAppDiagramAudit,
   withSeededMathRandom,
   type MismatchFinding,
@@ -341,8 +345,13 @@ describe('diagramAudit black-box acceptance & regression suite', () => {
     expect(findings).toEqual([]);
   });
 
-  it('renders ProblemVisual & WorksheetPrintLayout across all 48 unit worksheets with zero inline styles, zero Page-1 leaks, and PrintWorksheetButton PDF parity', () => {
-    expect(WORKSHEET_BUILDERS).toHaveLength(48);
+  it('renders ProblemVisual & WorksheetPrintLayout across all auto-discovered unit worksheets with zero inline styles, zero Page-1 leaks, and PrintWorksheetButton PDF parity', () => {
+    const parsedRoutes = loadParsedStudioRoutes();
+    expect(parsedRoutes).toHaveLength(STUDIO_ROUTE_LIST.length);
+    expect(WORKSHEET_BUILDERS.map((b) => b.id).sort()).toEqual(
+      parsedRoutes.map((r) => r.unitDir).sort()
+    );
+    expect(WORKSHEET_BUILDERS).toHaveLength(STUDIO_ROUTE_LIST.length);
 
     for (const builder of WORKSHEET_BUILDERS) {
       const spec = withSeededMathRandom(101, () => builder.build());
@@ -411,8 +420,12 @@ describe('diagramAudit black-box acceptance & regression suite', () => {
     }
   });
 
-  it('renders ProblemVisual across all 48 exit ticket topics with zero inline styles and zero Page-1 answer leaks', () => {
-    expect(EXIT_TICKET_TOPICS).toHaveLength(48);
+  it('renders ProblemVisual across all registry-derived exit ticket topics with zero inline styles and zero Page-1 answer leaks', () => {
+    const expectedTopicIds = Object.values(CURRICULUM_BY_GRADE).flatMap((curr) => {
+      const prefix = curr.grade === 5 ? '' : curr.grade === 0 ? 'gk-' : `g${curr.grade}-`;
+      return [`${prefix}mixed`, ...curr.units.map((u) => `${prefix}${u.id}`)];
+    });
+    expect(EXIT_TICKET_TOPICS.map((t) => t.id).sort()).toEqual([...expectedTopicIds].sort());
 
     for (const topicMeta of EXIT_TICKET_TOPICS) {
       const questions = generateExitTicket(topicMeta.id, 6, 202605);
@@ -581,7 +594,7 @@ describe('diagramAudit black-box acceptance & regression suite', () => {
     }
   });
 
-  it('includes all 48 unit worksheets (including fractions-ops with ○ glyph) in buildPdfAuditRequests()', () => {
+  it('includes all auto-discovered unit worksheets (including fractions-ops with ○ glyph) in buildPdfAuditRequests()', () => {
     const requests = buildPdfAuditRequests();
     const unitGenerators = new Set(
       requests.filter((r) => r.surface === 'unit-worksheet').map((r) => r.generator)
@@ -589,6 +602,61 @@ describe('diagramAudit black-box acceptance & regression suite', () => {
     expect(unitGenerators.has('unit-worksheet:fractions-ops')).toBe(true);
     expect(unitGenerators.size).toBe(WORKSHEET_BUILDERS.length);
     expect(buildWorksheetPdfRequest).toBe(buildPureWorksheetPdfRequest);
+  });
+
+  it('auto-discovers worksheet builders cleanly and rejects malformed exports or unresolved studioRoutes entries', () => {
+    const parsed = parseStudioRoutesSource(`
+      const AStudio = retryableLazy(() => import('../units/gk-alpha/AlphaStudio.tsx').then((m) => ({ default: m.AlphaStudio })));
+      export const STUDIO_ROUTE_LIST: readonly StudioRouteEntry[] = [
+        { path: '/gk/unit-1/alpha', grade: 0, component: AStudio },
+        { path: '/g5/unit-1/beta', grade: 5, component: retryableLazy(() => import('../units/beta/BetaStudio.tsx').then(m => ({ default: m.BetaStudio }))) },
+      ];
+    `);
+    expect(parsed).toEqual([
+      { path: '/gk/unit-1/alpha', grade: 0, unitDir: 'gk-alpha', studioFile: 'AlphaStudio.tsx', exportName: 'AlphaStudio', routeIndex: 0 },
+      { path: '/g5/unit-1/beta', grade: 5, unitDir: 'beta', studioFile: 'BetaStudio.tsx', exportName: 'BetaStudio', routeIndex: 1 },
+    ]);
+
+    expect(() =>
+      parseStudioRoutesSource(`
+        export const STUDIO_ROUTE_LIST = [{ path: '/broken/route', grade: 3, component: MissingVar }];
+      `)
+    ).toThrow(/\/broken\/route/);
+
+    const sampleSpec = {
+      title: 'Sample',
+      subtitle: 'Kindergarten · K.CC.A.1',
+      directions: 'Solve.',
+      problems: [],
+    };
+    const discovered = discoverWorksheetBuildersFromModules(
+      {
+        '../../units/beta/worksheet.ts': { buildBetaWorksheet: () => sampleSpec },
+        './gk-alpha/worksheet.ts': { buildGkAlphaWorksheet: () => sampleSpec },
+        'src/units/g2-orphan/worksheet.ts': { buildG2OrphanWorksheet: () => sampleSpec },
+      },
+      parsed
+    );
+    expect(discovered.map((d) => ({ id: d.id, grade: d.grade, file: d.file }))).toEqual([
+      { id: 'gk-alpha', grade: 0, file: 'src/units/gk-alpha/worksheet.ts' },
+      { id: 'g2-orphan', grade: 2, file: 'src/units/g2-orphan/worksheet.ts' },
+      { id: 'beta', grade: 5, file: 'src/units/beta/worksheet.ts' },
+    ]);
+
+    expect(() =>
+      discoverWorksheetBuildersFromModules({
+        '../../units/empty-unit/worksheet.ts': { helperFn: () => 1 },
+      })
+    ).toThrow(/src\/units\/empty-unit\/worksheet\.ts/);
+
+    expect(() =>
+      discoverWorksheetBuildersFromModules({
+        '../../units/dup-unit/worksheet.ts': {
+          buildOneWorksheet: () => sampleSpec,
+          buildTwoWorksheet: () => sampleSpec,
+        },
+      })
+    ).toThrow(/src\/units\/dup-unit\/worksheet\.ts/);
   });
 
   it('audits rendered ProblemVisual (unit worksheets across seeds, exit tickets, review packets) and WarmUpVisualBoard (revealed=false/true) with zero findings', () => {

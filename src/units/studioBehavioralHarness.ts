@@ -1,7 +1,10 @@
+/// <reference types="vite/client" />
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, vi } from 'vitest';
 import type { GradeId } from '../data/curriculum.ts';
+import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
+import studioRoutesRaw from '../data/studioRoutes.ts?raw';
 
 export interface StudioBehavioralSpec {
   path: string;
@@ -12,363 +15,287 @@ export interface StudioBehavioralSpec {
   tabs?: readonly string[];
 }
 
-export const GRADE_K_STUDIO_SPECS: readonly StudioBehavioralSpec[] = [
-  {
-    path: '/gk/unit-1/counting-10',
-    grade: 0,
-    modulePath: './gk-counting-10/Counting10Studio.tsx',
-    exportName: 'Counting10Studio',
-    tabs: ['count-10', 'subitize-5-10'],
-  },
-  {
-    path: '/gk/unit-2/compare-numbers',
-    grade: 0,
-    modulePath: './gk-compare-numbers/CompareNumbersStudio.tsx',
-    exportName: 'CompareNumbersStudio',
-    tabs: ['compare-groups', 'compare-numerals'],
-  },
-  {
-    path: '/gk/unit-3/flat-shapes',
-    grade: 0,
-    modulePath: './gk-flat-shapes/FlatShapesStudio.tsx',
-    exportName: 'FlatShapesStudio',
-    tabs: ['flat-shapes', 'position-puzzles'],
-  },
-  {
-    path: '/gk/unit-4/add-sub-stories',
-    grade: 0,
-    modulePath: './gk-add-sub-stories/AddSubStoriesStudio.tsx',
-    exportName: 'AddSubStoriesStudio',
-    tabs: ['add-stories', 'sub-stories'],
-  },
-  {
-    path: '/gk/unit-5/make-10',
-    grade: 0,
-    modulePath: './gk-make-10/Make10Studio.tsx',
-    exportName: 'Make10Studio',
-    tabs: ['make-10', 'fluency-5'],
-  },
-  {
-    path: '/gk/unit-6/teen-numbers',
-    grade: 0,
-    modulePath: './gk-teen-numbers/TeenNumbersStudio.tsx',
-    exportName: 'TeenNumbersStudio',
-    tabs: ['compose-teens', 'count-to-20'],
-  },
-  {
-    path: '/gk/unit-7/solid-shapes-measure',
-    grade: 0,
-    modulePath: './gk-solid-shapes-measure/SolidShapesMeasureStudio.tsx',
-    exportName: 'SolidShapesMeasureStudio',
-    tabs: ['solid-shapes', 'compare-sort'],
-  },
-];
+const allUnitStudioSources = import.meta.glob<string>('./**/*Studio.tsx', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 
-export const GRADE_1_STUDIO_SPECS: readonly StudioBehavioralSpec[] = [
-  {
-    path: '/g1/unit-1/add-sub-data',
-    grade: 1,
-    modulePath: './g1-add-sub-data/AddSubDataStudio.tsx',
-    exportName: 'AddSubDataStudio',
-    tabs: ['within-10', 'data-charts'],
-  },
-  {
-    path: '/g1/unit-2/story-problems',
-    grade: 1,
-    modulePath: './g1-story-problems/StoryProblemsStudio.tsx',
-    exportName: 'StoryProblemsStudio',
-    tabs: ['number-bonds', 'equal-balance'],
-  },
-  {
-    path: '/g1/unit-3/within-20',
-    grade: 1,
-    modulePath: './g1-within-20/Within20Studio.tsx',
-    exportName: 'Within20Studio',
-    tabs: ['make-ten', 'take-from-20'],
-  },
-  {
-    path: '/g1/unit-4/numbers-to-99',
-    grade: 1,
-    modulePath: './g1-numbers-to-99/NumbersTo99Studio.tsx',
-    exportName: 'NumbersTo99Studio',
-    tabs: ['tens-ones', 'chart-120'],
-  },
-  {
-    path: '/g1/unit-5/adding-within-100',
-    grade: 1,
-    modulePath: './g1-adding-within-100/AddingWithin100Studio.tsx',
-    exportName: 'AddingWithin100Studio',
-    tabs: ['add-tens', 'make-new-ten'],
-  },
-  {
-    path: '/g1/unit-6/length-measurement',
-    grade: 1,
-    modulePath: './g1-length-measurement/LengthMeasurementStudio.tsx',
-    exportName: 'LengthMeasurementStudio',
-    tabs: ['order-three', 'unit-cubes'],
-  },
-  {
-    path: '/g1/unit-7/geometry-time',
-    grade: 1,
-    modulePath: './g1-geometry-time/GeometryTimeStudio.tsx',
-    exportName: 'GeometryTimeStudio',
-    tabs: ['shapes-shares', 'telling-time'],
-  },
-];
+function stripCommentsPreservingStrings(src: string): string {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      out += ch;
+      i++;
+      while (i < n) {
+        const c = src[i];
+        out += c;
+        if (c === '\\' && i + 1 < n) {
+          i++;
+          out += src[i];
+          i++;
+          continue;
+        }
+        i++;
+        if (c === quote) break;
+      }
+      continue;
+    }
+    if (ch === '/' && i + 1 < n && src[i + 1] === '/') {
+      i += 2;
+      while (i < n && src[i] !== '\n' && src[i] !== '\r') i++;
+      continue;
+    }
+    if (ch === '/' && i + 1 < n && src[i + 1] === '*') {
+      i += 2;
+      while (i + 1 < n && !(src[i] === '*' && src[i + 1] === '/')) i++;
+      i += 2;
+      out += ' ';
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
 
-export const GRADE_2_STUDIO_SPECS: readonly StudioBehavioralSpec[] = [
-  {
-    path: '/g2/unit-1/add-sub-data',
-    grade: 2,
-    modulePath: './g2-add-sub-data/AddSubDataStudio.tsx',
-    exportName: 'AddSubDataStudio',
-    tabs: ['within-20', 'graphs'],
-  },
-  {
-    path: '/g2/unit-2/add-sub-100',
-    grade: 2,
-    modulePath: './g2-add-sub-100/AddSub100Studio.tsx',
-    exportName: 'AddSub100Studio',
-    tabs: ['base-ten', 'stories'],
-  },
-  {
-    path: '/g2/unit-3/measuring-length',
-    grade: 2,
-    modulePath: './g2-measuring-length/MeasuringLengthStudio.tsx',
-    exportName: 'MeasuringLengthStudio',
-    tabs: ['ruler', 'compare', 'line-plot'],
-  },
-  {
-    path: '/g2/unit-4/number-line-ops',
-    grade: 2,
-    modulePath: './g2-number-line-ops/NumberLineOpsStudio.tsx',
-    exportName: 'NumberLineOpsStudio',
-    tabs: ['add-jumps', 'sub-jumps', 'missing-jump'],
-  },
-  {
-    path: '/g2/unit-5/numbers-to-1000',
-    grade: 2,
-    modulePath: './g2-numbers-to-1000/NumbersTo1000Studio.tsx',
-    exportName: 'NumbersTo1000Studio',
-    tabs: ['place-value', 'compare', 'skip-count'],
-  },
-  {
-    path: '/g2/unit-6/geometry-time-money',
-    grade: 2,
-    modulePath: './g2-geometry-time-money/GeometryTimeMoneyStudio.tsx',
-    exportName: 'GeometryTimeMoneyStudio',
-    tabs: ['shapes-shares', 'time', 'money'],
-  },
-  {
-    path: '/g2/unit-7/add-sub-1000-arrays',
-    grade: 2,
-    modulePath: './g2-add-sub-1000-arrays/AddSub1000ArraysStudio.tsx',
-    exportName: 'AddSub1000ArraysStudio',
-    tabs: ['add-sub-1000', 'odd-even', 'arrays'],
-  },
-];
+function extractBalancedBlock(
+  src: string,
+  openIndex: number,
+  openChar: string,
+  closeChar: string
+): string | null {
+  if (openIndex < 0 || src[openIndex] !== openChar) return null;
+  let depth = 0;
+  let i = openIndex;
+  const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      i++;
+      while (i < n) {
+        const c = src[i];
+        if (c === '\\' && i + 1 < n) {
+          i += 2;
+          continue;
+        }
+        i++;
+        if (c === quote) break;
+      }
+      continue;
+    }
+    if (ch === '/' && i + 1 < n && src[i + 1] === '/') {
+      i += 2;
+      while (i < n && src[i] !== '\n' && src[i] !== '\r') i++;
+      continue;
+    }
+    if (ch === '/' && i + 1 < n && src[i + 1] === '*') {
+      i += 2;
+      while (i + 1 < n && !(src[i] === '*' && src[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    if (ch === openChar) depth++;
+    else if (ch === closeChar) {
+      depth--;
+      if (depth === 0) {
+        return src.slice(openIndex, i + 1);
+      }
+    }
+    i++;
+  }
+  return null;
+}
 
-export const GRADE_3_STUDIO_SPECS: readonly StudioBehavioralSpec[] = [
-  {
-    path: '/g3/unit-1/equal-groups',
-    grade: 3,
-    modulePath: './g3-equal-groups/EqualGroupsStudio.tsx',
-    exportName: 'EqualGroupsStudio',
-  },
-  {
-    path: '/g3/unit-1/scaled-graphs',
-    grade: 3,
-    modulePath: './g3-scaled-graphs/ScaledGraphsStudio.tsx',
-    exportName: 'ScaledGraphsStudio',
-  },
-  {
-    path: '/g3/unit-2/area-multiplication',
-    grade: 3,
-    modulePath: './g3-area-multiplication/AreaMultiplicationStudio.tsx',
-    exportName: 'AreaMultiplicationStudio',
-    tabs: ['tiling', 'distributive', 'composite'],
-  },
-  {
-    path: '/g3/unit-3/add-sub-1000',
-    grade: 3,
-    modulePath: './g3-add-sub-1000/AddSub1000Studio.tsx',
-    exportName: 'AddSub1000Studio',
-    tabs: ['rounding', 'addition', 'subtraction'],
-  },
-  {
-    path: '/g3/unit-4/multiplication-division',
-    grade: 3,
-    modulePath: './g3-multiplication-division/MultiplicationDivisionStudio.tsx',
-    exportName: 'MultiplicationDivisionStudio',
-    tabs: ['share-group', 'fact-family', 'unknown-factor'],
-  },
-  {
-    path: '/g3/unit-5/fractions-number-line',
-    grade: 3,
-    modulePath: './g3-fractions-number-line/FractionsNumberLineStudio.tsx',
-    exportName: 'FractionsNumberLineStudio',
-    tabs: ['number-line', 'equivalence', 'compare'],
-  },
-  {
-    path: '/g3/unit-6/measurement-time',
-    grade: 3,
-    modulePath: './g3-measurement-time/MeasurementTimeStudio.tsx',
-    exportName: 'MeasurementTimeStudio',
-    tabs: ['ruler-plot', 'time', 'volume-mass'],
-  },
-  {
-    path: '/g3/unit-7/shapes-perimeter',
-    grade: 3,
-    modulePath: './g3-shapes-perimeter/ShapesPerimeterStudio.tsx',
-    exportName: 'ShapesPerimeterStudio',
-    tabs: ['classify', 'perimeter', 'area-perim'],
-  },
-];
+function extractDefaultModeFromSource(src: string): 'explore' | 'guided' {
+  const cleaned = stripCommentsPreservingStrings(src);
+  const callMatch = /\buseStudioShell\s*(?:<[^>]*>)?\s*\(/.exec(cleaned);
+  if (!callMatch) return 'explore';
+  const openParenIdx = callMatch.index + callMatch[0].length - 1;
+  const callBlock = extractBalancedBlock(cleaned, openParenIdx, '(', ')');
+  if (!callBlock) return 'explore';
+  const dmMatch = /\bdefaultMode\s*:\s*(['"])(explore|guided)\1/.exec(callBlock);
+  return dmMatch?.[2] === 'guided' ? 'guided' : 'explore';
+}
 
-export const GRADE_4_STUDIO_SPECS: readonly StudioBehavioralSpec[] = [
-  {
-    path: '/g4/unit-1/factors-multiples',
-    grade: 4,
-    modulePath: './g4-factors-multiples/FactorsMultiplesStudio.tsx',
-    exportName: 'FactorsMultiplesStudio',
-    tabs: ['factors', 'prime', 'multiples'],
-  },
-  {
-    path: '/g4/unit-2/fraction-equivalence',
-    grade: 4,
-    modulePath: './g4-fraction-equivalence/FractionEquivalenceStudio.tsx',
-    exportName: 'FractionEquivalenceStudio',
-    tabs: ['equivalent', 'benchmarks', 'compare'],
-  },
-  {
-    path: '/g4/unit-3/fraction-operations',
-    grade: 4,
-    modulePath: './g4-fraction-operations/FractionOperationsStudio.tsx',
-    exportName: 'FractionOperationsStudio',
-    tabs: ['add-sub', 'mixed', 'whole-times'],
-  },
-  {
-    path: '/g4/unit-4/place-value-decimals',
-    grade: 4,
-    modulePath: './g4-place-value-decimals/PlaceValueDecimalsStudio.tsx',
-    exportName: 'PlaceValueDecimalsStudio',
-    tabs: ['place-value', 'round-whole', 'decimals'],
-  },
-  {
-    path: '/g4/unit-5/comparison-measurement',
-    grade: 4,
-    modulePath: './g4-comparison-measurement/ComparisonMeasurementStudio.tsx',
-    exportName: 'ComparisonMeasurementStudio',
-    tabs: ['times-as-many', 'metric', 'customary'],
-  },
-  {
-    path: '/g4/unit-6/multi-digit-ops',
-    grade: 4,
-    modulePath: './g4-multi-digit-ops/MultiDigitOpsStudio.tsx',
-    exportName: 'MultiDigitOpsStudio',
-    tabs: ['multiply-1d', 'multiply-2d', 'divide-1d'],
-  },
-  {
-    path: '/g4/unit-7/angles-shapes',
-    grade: 4,
-    modulePath: './g4-angles-shapes/AnglesShapesStudio.tsx',
-    exportName: 'AnglesShapesStudio',
-    tabs: ['protractor', 'angle-sums', 'shapes-symmetry'],
-  },
-];
+function extractParseTabTabs(src: string): string[] | undefined {
+  const cleaned = stripCommentsPreservingStrings(src);
+  const declMatch = /(?:^|[\r\n;])\s*(?:export\s+)?(?:function\s+parseTab\b|const\s+parseTab\s*=)/.exec(
+    cleaned
+  );
+  if (!declMatch) return undefined;
 
-export const GRADE_5_STUDIO_SPECS: readonly StudioBehavioralSpec[] = [
-  {
-    path: '/unit-1/volume',
-    grade: 5,
-    modulePath: './volume/VolumeStudio.tsx',
-    exportName: 'VolumeStudio',
-    tabs: ['prism', 'composite'],
-  },
-  {
-    path: '/unit-2/fractions-division',
-    grade: 5,
-    modulePath: './fractions-division/FractionsDivisionStudio.tsx',
-    exportName: 'FractionsDivisionStudio',
-    tabs: ['fair-share', 'whole-frac'],
-  },
-  {
-    path: '/unit-3/fraction-ops',
-    grade: 5,
-    modulePath: './fractions-ops/FractionsOpsStudio.tsx',
-    exportName: 'FractionsOpsStudio',
-    tabs: ['area', 'scaling', 'unit-div'],
-  },
-  {
-    path: '/unit-4/multiply',
-    grade: 5,
-    modulePath: './whole-multiply/WholeMultiplyStudio.tsx',
-    exportName: 'WholeMultiplyStudio',
-  },
-  {
-    path: '/division',
-    grade: 5,
-    modulePath: './box-division/BoxDivisionStudio.tsx',
-    exportName: 'BoxDivisionStudio',
-    defaultMode: 'guided',
-  },
-  {
-    path: '/decimals/place-value',
-    grade: 5,
-    modulePath: './decimals-place-value/DecimalsPlaceValueStudio.tsx',
-    exportName: 'DecimalsPlaceValueStudio',
-    tabs: ['place-value', 'compare', 'round'],
-  },
-  {
-    path: '/decimals/add-subtract',
-    grade: 5,
-    modulePath: './decimals-add-sub/DecimalsAddSubStudio.tsx',
-    exportName: 'DecimalsAddSubStudio',
-  },
-  {
-    path: '/unit-6/unlike-fractions',
-    grade: 5,
-    modulePath: './fractions-unlike/FractionsUnlikeStudio.tsx',
-    exportName: 'FractionsUnlikeStudio',
-  },
-  {
-    path: '/unit-6/powers-of-10',
-    grade: 5,
-    modulePath: './powers-of-ten/PowersOfTenStudio.tsx',
-    exportName: 'PowersOfTenStudio',
-    tabs: ['exponents', 'metric'],
-  },
-  {
-    path: '/decimals/multiply',
-    grade: 5,
-    modulePath: './decimals-multiply/DecimalsMultiplyStudio.tsx',
-    exportName: 'DecimalsMultiplyStudio',
-    tabs: ['overlap', 'area'],
-  },
-  {
-    path: '/decimals/divide',
-    grade: 5,
-    modulePath: './decimals-divide/DecimalsDivideStudio.tsx',
-    exportName: 'DecimalsDivideStudio',
-    defaultMode: 'guided',
-  },
-  {
-    path: '/unit-7/coordinate-plane',
-    grade: 5,
-    modulePath: './coordinate-plane/CoordinatePlaneStudio.tsx',
-    exportName: 'CoordinatePlaneStudio',
-    tabs: ['plot', 'shapes', 'patterns'],
-  },
-];
+  let cursor = declMatch.index + declMatch[0].length;
+  // Advance past optional parameter list & return type to the function body `{` or `=>`
+  while (cursor < cleaned.length) {
+    const ch = cleaned[cursor];
+    if (ch === '(') {
+      const paren = extractBalancedBlock(cleaned, cursor, '(', ')');
+      if (!paren) return undefined;
+      cursor += paren.length;
+      continue;
+    }
+    if (ch === '=' && cleaned[cursor + 1] === '>') {
+      cursor += 2;
+      while (cursor < cleaned.length && /\s/.test(cleaned[cursor])) cursor++;
+      break;
+    }
+    if (ch === '{') break;
+    cursor++;
+  }
 
-export const ALL_48_STUDIO_SPECS: readonly StudioBehavioralSpec[] = [
-  ...GRADE_K_STUDIO_SPECS,
-  ...GRADE_1_STUDIO_SPECS,
-  ...GRADE_2_STUDIO_SPECS,
-  ...GRADE_3_STUDIO_SPECS,
-  ...GRADE_4_STUDIO_SPECS,
-  ...GRADE_5_STUDIO_SPECS,
-];
+  let body: string | null = null;
+  if (cleaned[cursor] === '{') {
+    body = extractBalancedBlock(cleaned, cursor, '{', '}');
+  } else {
+    // Expression-bodied arrow function
+    const endMatch = /[;\r\n]/.exec(cleaned.slice(cursor));
+    body = endMatch ? cleaned.slice(cursor, cursor + endMatch.index) : cleaned.slice(cursor);
+  }
+  if (!body) return undefined;
+
+  // Strip typeof type-guard comparisons so 'string' / 'undefined' are never misread as tab IDs
+  const withoutTypeGuards = body
+    .replace(
+      /\btypeof\s+[\w$.]+\s*(?:===?|!==?)\s*(['"])(?:string|undefined|number|boolean|object|function|symbol|bigint)\1/g,
+      ' '
+    )
+    .replace(
+      /(['"])(?:string|undefined|number|boolean|object|function|symbol|bigint)\1\s*(?:===?|!==?)\s*typeof\s+[\w$.]+/g,
+      ' '
+    );
+
+  const tabs: string[] = [];
+  const seen = new Set<string>();
+  const literalRe = /'([^'\\]+)'|"([^"\\]+)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = literalRe.exec(withoutTypeGuards)) !== null) {
+    const value = m[1] ?? m[2];
+    if (value && value !== 'undefined' && !seen.has(value)) {
+      seen.add(value);
+      tabs.push(value);
+    }
+  }
+
+  return tabs.length > 0 ? tabs : undefined;
+}
+
+function parseLazyImport(
+  expr: string
+): { modulePath: string; exportName: string } | null {
+  const match =
+    /retryableLazy\s*\(\s*\(\s*\)\s*=>\s*import\s*\(\s*(['"])([^'"]+)\1\s*\)\s*\.then\s*\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\(\s*\{\s*default\s*:\s*\3\.(\w+)\s*,?\s*\}\s*\)\s*\)\s*\)/.exec(
+      expr
+    );
+  if (!match) return null;
+  const rawImportPath = match[2];
+  const exportName = match[4];
+  const modulePath = rawImportPath.replace(/^\.\.\/units\//, './');
+  return { modulePath, exportName };
+}
+
+function buildDynamicStudioSpecs(): readonly StudioBehavioralSpec[] {
+  const cleanedRoutes = stripCommentsPreservingStrings(studioRoutesRaw);
+  const lazyBindings = new Map<string, { modulePath: string; exportName: string }>();
+  const constLazyAnchorRe = /\bconst\s+(\w+)\s*=\s*retryableLazy\s*\(/g;
+  let bindingMatch: RegExpExecArray | null;
+  while ((bindingMatch = constLazyAnchorRe.exec(cleanedRoutes)) !== null) {
+    const openParenIdx = bindingMatch.index + bindingMatch[0].length - 1;
+    const callArgs = extractBalancedBlock(cleanedRoutes, openParenIdx, '(', ')');
+    if (!callArgs) continue;
+    const parsed = parseLazyImport(`retryableLazy${callArgs}`);
+    if (parsed) {
+      lazyBindings.set(bindingMatch[1], parsed);
+    }
+  }
+
+  const listAnchor = /\bexport\s+const\s+STUDIO_ROUTE_LIST\b[^=]*=\s*\[/.exec(cleanedRoutes);
+  if (!listAnchor) {
+    throw new Error('Could not locate STUDIO_ROUTE_LIST in src/data/studioRoutes.ts');
+  }
+  const listStartIdx = listAnchor.index + listAnchor[0].length - 1;
+  const listBlock = extractBalancedBlock(cleanedRoutes, listStartIdx, '[', ']');
+  if (!listBlock) {
+    throw new Error('Could not extract STUDIO_ROUTE_LIST array literal from src/data/studioRoutes.ts');
+  }
+
+  const parsedRouteMap = new Map<string, { modulePath: string; exportName: string }>();
+  let idx = 1;
+  while (idx < listBlock.length - 1) {
+    if (listBlock[idx] === '{') {
+      const objText = extractBalancedBlock(listBlock, idx, '{', '}');
+      if (!objText) break;
+      idx += objText.length;
+
+      const pathMatch = /\bpath\s*:\s*(['"])([^'"]+)\1/.exec(objText);
+      const compAnchor = /\bcomponent\s*:\s*/.exec(objText);
+      if (pathMatch && compAnchor) {
+        const routePath = pathMatch[2];
+        const compExpr = objText
+          .slice(compAnchor.index + compAnchor[0].length, -1)
+          .replace(/,\s*$/, '')
+          .trim();
+        const resolved = lazyBindings.get(compExpr) ?? parseLazyImport(compExpr);
+        if (resolved) {
+          parsedRouteMap.set(routePath, resolved);
+        }
+      }
+      continue;
+    }
+    idx++;
+  }
+
+  return STUDIO_ROUTE_LIST.map((route) => {
+    const resolved = parsedRouteMap.get(route.path);
+    if (!resolved) {
+      throw new Error(
+        `studioBehavioralHarness: could not resolve studio module for STUDIO_ROUTE_LIST entry "${route.path}"`
+      );
+    }
+    const source = allUnitStudioSources[resolved.modulePath];
+    if (!source) {
+      throw new Error(
+        `studioBehavioralHarness: missing studio source "${resolved.modulePath}" for route "${route.path}"`
+      );
+    }
+
+    const defaultMode = extractDefaultModeFromSource(source);
+    const tabs = extractParseTabTabs(source);
+
+    return {
+      path: route.path,
+      grade: route.grade,
+      modulePath: resolved.modulePath,
+      exportName: resolved.exportName,
+      ...(defaultMode === 'guided' ? { defaultMode } : {}),
+      ...(tabs ? { tabs } : {}),
+    };
+  });
+}
+
+export const ALL_STUDIO_SPECS: readonly StudioBehavioralSpec[] = buildDynamicStudioSpecs();
+
+export const ALL_48_STUDIO_SPECS: readonly StudioBehavioralSpec[] = ALL_STUDIO_SPECS;
+
+export function getStudioSpecsForGrade(grade: GradeId): readonly StudioBehavioralSpec[] {
+  return ALL_STUDIO_SPECS.filter((spec) => spec.grade === grade);
+}
+
+export function getStudioSpecsForExtraGrades(): readonly StudioBehavioralSpec[] {
+  return ALL_STUDIO_SPECS.filter((spec) => spec.grade > 5);
+}
+
+export const GRADE_K_STUDIO_SPECS: readonly StudioBehavioralSpec[] = getStudioSpecsForGrade(0);
+export const GRADE_1_STUDIO_SPECS: readonly StudioBehavioralSpec[] = getStudioSpecsForGrade(1);
+export const GRADE_2_STUDIO_SPECS: readonly StudioBehavioralSpec[] = getStudioSpecsForGrade(2);
+export const GRADE_3_STUDIO_SPECS: readonly StudioBehavioralSpec[] = getStudioSpecsForGrade(3);
+export const GRADE_4_STUDIO_SPECS: readonly StudioBehavioralSpec[] = getStudioSpecsForGrade(4);
+export const GRADE_5_STUDIO_SPECS: readonly StudioBehavioralSpec[] = getStudioSpecsForGrade(5);
 
 export type GenericEl = ReactElement<{
   id?: string;

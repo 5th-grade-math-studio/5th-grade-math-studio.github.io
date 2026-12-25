@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import {
-  ALL_48_STUDIO_SPECS,
+  ALL_STUDIO_SPECS,
   createStudioHarnessController,
   GRADE_5_STUDIO_SPECS,
   verifyStudioBehavioralContract,
@@ -10,7 +10,7 @@ import {
   type StudioHarnessController,
 } from './studioBehavioralHarness.ts';
 
-describe('Grade 5 studios behavioral contract (12/12) & 48/48 route registry completeness', () => {
+describe('Grade 5 studios behavioral contract & route registry completeness', () => {
   let controller: StudioHarnessController;
 
   beforeAll(async () => {
@@ -21,11 +21,12 @@ describe('Grade 5 studios behavioral contract (12/12) & 48/48 route registry com
     controller.teardown();
   });
 
-  it('covers 100% (48/48) of STUDIO_ROUTE_LIST entries with zero missing or duplicate paths', () => {
+  it('covers 100% of STUDIO_ROUTE_LIST entries with zero missing or duplicate paths', () => {
     const registryPaths = STUDIO_ROUTE_LIST.map((r) => r.path).sort();
-    const specPaths = ALL_48_STUDIO_SPECS.map((s) => s.path).sort();
+    const specPaths = ALL_STUDIO_SPECS.map((s) => s.path).sort();
+    expect(specPaths.length).toBeGreaterThan(0);
     expect(new Set(specPaths).size).toBe(specPaths.length);
-    expect(specPaths).toHaveLength(48);
+    expect(specPaths).toHaveLength(STUDIO_ROUTE_LIST.length);
     expect(specPaths).toEqual(registryPaths);
   });
 

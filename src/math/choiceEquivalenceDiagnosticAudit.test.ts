@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRADE_LIST } from '../data/curriculum.ts';
+import { CURRICULUM_BY_GRADE, GRADE_LIST, getGradeRoutePrefix } from '../data/curriculum.ts';
 import {
   bigintAbs,
   evaluateArithmeticExpr,
@@ -20,6 +20,7 @@ import {
 import { EXIT_TICKET_TOPICS, generateExitTicket, type ExitTicketTopic } from './exitTicket.ts';
 import { generateReviewPacket, type ReviewUnitId } from './reviewPacket.ts';
 import {
+  WARM_UP_ROUTINES,
   getWarmUpPrompts,
   type WarmUpGrade,
   type WarmUpPrompt,
@@ -453,12 +454,40 @@ function assertNoDiagnosticsViolations(violations: string[]): void {
   expect(violations, violations.slice(0, 20).join('\n')).toEqual([]);
 }
 
+function assertExactSortedSetEquality(
+  actual: readonly string[],
+  expected: readonly string[],
+  context: string
+): void {
+  const actualSet = new Set(actual);
+  const expectedSet = new Set(expected);
+  const missing = expected.filter((item) => !actualSet.has(item)).sort();
+  const extra = actual.filter((item) => !expectedSet.has(item)).sort();
+  expect(
+    [...actual].sort(),
+    `${context} mismatch — missing: [${missing.join(', ')}], extra: [${extra.join(', ')}]`
+  ).toEqual([...expected].sort());
+}
+
+function deriveExpectedExitTicketTopicIds(): string[] {
+  return Object.values(CURRICULUM_BY_GRADE).flatMap((curr) => {
+    const routePrefix = getGradeRoutePrefix(curr.grade);
+    const topicPrefix = routePrefix ? `${routePrefix.slice(1)}-` : '';
+    return [`${topicPrefix}mixed`, ...curr.units.map((u) => `${topicPrefix}${u.id}`)];
+  });
+}
+
 // ---------------------------------------------------------------------------
 // R3 Pillar 1: Multiple-Choice Uniqueness (100-seed sweep)
 // ---------------------------------------------------------------------------
 
 describe('R3.1 Multiple-Choice Uniqueness (100-seed sweep)', () => {
   it('verifies all choice-based EXIT_TICKET_TOPICS across 100 seeds (choices >= 2, zero semantic duplicates, exactly 1 match)', () => {
+    assertExactSortedSetEquality(
+      EXIT_TICKET_TOPICS.map((t) => t.id),
+      deriveExpectedExitTicketTopicIds(),
+      'EXIT_TICKET_TOPICS vs CURRICULUM_BY_GRADE'
+    );
     const choiceTopicsSeen = new Set<ExitTicketTopic>();
 
     for (const meta of EXIT_TICKET_TOPICS) {
@@ -812,7 +841,7 @@ describe('R3.1 Multiple-Choice Uniqueness (100-seed sweep)', () => {
     }
   });
 
-  it('verifies all 336 curated Warm-Ups + 42 (grade × unit) WODB generators across 100 seeds', () => {
+  it('verifies all curated Warm-Ups + all (grade × unit) WODB generators across 100 seeds', () => {
     const checkWodbPrompt = (p: WarmUpPrompt, ctx: string) => {
       if (p.routine !== 'wodb') return;
       expect(p.wodbItems, `${ctx}: missing wodbItems`).toBeDefined();
@@ -853,14 +882,21 @@ describe('R3.1 Multiple-Choice Uniqueness (100-seed sweep)', () => {
       }
     };
 
-    // 1. All curated Warm-Ups across 6 grades × 7 units × 4 routines = 336 items
+    // 1. All curated Warm-Ups across every grade × unit × routine in CURRICULUM_BY_GRADE
+    const curriculumGrades = Object.values(CURRICULUM_BY_GRADE);
+    const totalCurriculumUnits = curriculumGrades.reduce((sum, curr) => sum + curr.units.length, 0);
     let curatedCount = 0;
-    for (const curr of GRADE_LIST) {
+
+    for (const curr of curriculumGrades) {
       const g = curr.grade as WarmUpGrade;
-      for (let u = 1; u <= 7; u++) {
-        const unit = u as WarmUpUnitNumber;
-        for (const routine of ['mental-math', 'find-error', 'notice-wonder', 'wodb'] as const) {
-          const list = getWarmUpPrompts(g, unit, routine);
+      for (const unitDef of curr.units) {
+        const unit = unitDef.unitNumber as WarmUpUnitNumber;
+        for (const routine of WARM_UP_ROUTINES) {
+          const list = getWarmUpPrompts(g, unit, routine.id);
+          expect(
+            list.length,
+            `Expected >= 2 curated warm-up prompts for grade=${g} unit=${unit} routine=${routine.id}`
+          ).toBeGreaterThanOrEqual(2);
           curatedCount += list.length;
           for (const p of list) {
             checkWodbPrompt(p, `Curated ${p.id}`);
@@ -868,13 +904,13 @@ describe('R3.1 Multiple-Choice Uniqueness (100-seed sweep)', () => {
         }
       }
     }
-    expect(curatedCount).toBe(336);
+    expect(curatedCount).toBeGreaterThanOrEqual(totalCurriculumUnits * WARM_UP_ROUTINES.length * 2);
 
-    // 2. 100-seed sweep across all 42 (grade × unit) WODB generators
-    for (const curr of GRADE_LIST) {
+    // 2. 100-seed sweep across all (grade × unit) WODB generators in CURRICULUM_BY_GRADE
+    for (const curr of curriculumGrades) {
       const g = curr.grade as WarmUpGrade;
-      for (let u = 1; u <= 7; u++) {
-        const unit = u as WarmUpUnitNumber;
+      for (const unitDef of curr.units) {
+        const unit = unitDef.unitNumber as WarmUpUnitNumber;
         for (const seed of HUNDRED_SEEDS) {
           const batch = generateWarmUpBatch(g, unit, 'wodb', seed);
           expect(batch.length).toBeGreaterThanOrEqual(2);
@@ -898,7 +934,12 @@ function promptRequiresCanonicalForm(prompt: string): boolean {
 }
 
 describe('R3.2 Equivalent Student-Input Acceptance Matrix (100-seed sweep)', () => {
-  it('verifies ExitTicket equivalence acceptance across all 48 topics × 100 seeds', () => {
+  it('verifies ExitTicket equivalence acceptance across all registry-derived topics × 100 seeds', () => {
+    assertExactSortedSetEquality(
+      EXIT_TICKET_TOPICS.map((t) => t.id),
+      deriveExpectedExitTicketTopicIds(),
+      'EXIT_TICKET_TOPICS vs CURRICULUM_BY_GRADE'
+    );
     for (const meta of EXIT_TICKET_TOPICS) {
       for (const seed of HUNDRED_SEEDS) {
         const qs = generateExitTicket(meta.id, 5, seed);
@@ -1141,7 +1182,12 @@ function isNeutralChoiceList(msg: string, choices: readonly string[]): boolean {
 }
 
 describe('R3.3 Wrong-Answer Diagnostic Truthfulness & Directionality (100-seed sweep)', () => {
-  it('audits all 48 EXIT_TICKET_TOPICS across 100 seeds for directional truthfulness, operation traps, swaps, and non-spoiler', () => {
+  it('audits all registry-derived EXIT_TICKET_TOPICS across 100 seeds for directional truthfulness, operation traps, swaps, and non-spoiler', () => {
+    assertExactSortedSetEquality(
+      EXIT_TICKET_TOPICS.map((t) => t.id),
+      deriveExpectedExitTicketTopicIds(),
+      'EXIT_TICKET_TOPICS vs CURRICULUM_BY_GRADE'
+    );
     const violations: string[] = [];
 
     for (const meta of EXIT_TICKET_TOPICS) {

@@ -1,66 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import type { WorksheetProblem, WorksheetSpec, WorksheetVisual } from '../components/worksheet/types.ts';
-import { GRADE_LIST, type GradeId } from '../data/curriculum.ts';
-
-// 48 Worksheet builders
-import { buildBoxDivisionWorksheet } from '../units/box-division/worksheet.ts';
-import { buildCoordinatePlaneWorksheet } from '../units/coordinate-plane/worksheet.ts';
-import { buildDecimalsAddSubWorksheet } from '../units/decimals-add-sub/worksheet.ts';
-import { buildDecimalsDivideWorksheet } from '../units/decimals-divide/worksheet.ts';
-import { buildDecimalsMultiplyWorksheet } from '../units/decimals-multiply/worksheet.ts';
-import { buildDecimalsPlaceValueWorksheet } from '../units/decimals-place-value/worksheet.ts';
-import { buildFractionsDivisionWorksheet } from '../units/fractions-division/worksheet.ts';
-import { buildFractionsOpsWorksheet } from '../units/fractions-ops/worksheet.ts';
-import { buildFractionsUnlikeWorksheet } from '../units/fractions-unlike/worksheet.ts';
-import { buildG1AddSubDataWorksheet } from '../units/g1-add-sub-data/worksheet.ts';
-import { buildG1AddingWithin100Worksheet } from '../units/g1-adding-within-100/worksheet.ts';
-import { buildG1GeometryTimeWorksheet } from '../units/g1-geometry-time/worksheet.ts';
-import { buildG1LengthMeasurementWorksheet } from '../units/g1-length-measurement/worksheet.ts';
-import { buildG1NumbersTo99Worksheet } from '../units/g1-numbers-to-99/worksheet.ts';
-import { buildG1StoryProblemsWorksheet } from '../units/g1-story-problems/worksheet.ts';
-import { buildG1Within20Worksheet } from '../units/g1-within-20/worksheet.ts';
-import { buildG2AddSub100Worksheet } from '../units/g2-add-sub-100/worksheet.ts';
-import { buildG2AddSub1000ArraysWorksheet } from '../units/g2-add-sub-1000-arrays/worksheet.ts';
-import { buildG2AddSubDataWorksheet } from '../units/g2-add-sub-data/worksheet.ts';
-import { buildG2GeometryTimeMoneyWorksheet } from '../units/g2-geometry-time-money/worksheet.ts';
-import { buildG2MeasuringLengthWorksheet } from '../units/g2-measuring-length/worksheet.ts';
-import { buildG2NumberLineOpsWorksheet } from '../units/g2-number-line-ops/worksheet.ts';
-import { buildG2NumbersTo1000Worksheet } from '../units/g2-numbers-to-1000/worksheet.ts';
-import { buildG3AddSub1000Worksheet } from '../units/g3-add-sub-1000/worksheet.ts';
-import { buildG3AreaMultiplicationWorksheet } from '../units/g3-area-multiplication/worksheet.ts';
-import { buildG3EqualGroupsWorksheet } from '../units/g3-equal-groups/worksheet.ts';
-import { buildG3FractionsNumberLineWorksheet } from '../units/g3-fractions-number-line/worksheet.ts';
-import { buildG3MeasurementTimeWorksheet } from '../units/g3-measurement-time/worksheet.ts';
-import { buildG3MultiplicationDivisionWorksheet } from '../units/g3-multiplication-division/worksheet.ts';
-import { buildG3ScaledGraphsWorksheet } from '../units/g3-scaled-graphs/worksheet.ts';
-import { buildG3ShapesPerimeterWorksheet } from '../units/g3-shapes-perimeter/worksheet.ts';
-import { buildG4AnglesShapesWorksheet } from '../units/g4-angles-shapes/worksheet.ts';
-import { buildG4ComparisonMeasurementWorksheet } from '../units/g4-comparison-measurement/worksheet.ts';
-import { buildG4FactorsMultiplesWorksheet } from '../units/g4-factors-multiples/worksheet.ts';
-import { buildG4FractionEquivalenceWorksheet } from '../units/g4-fraction-equivalence/worksheet.ts';
-import { buildG4FractionOperationsWorksheet } from '../units/g4-fraction-operations/worksheet.ts';
-import { buildG4MultiDigitOpsWorksheet } from '../units/g4-multi-digit-ops/worksheet.ts';
-import { buildG4PlaceValueDecimalsWorksheet } from '../units/g4-place-value-decimals/worksheet.ts';
-import { buildGkAddSubStoriesWorksheet } from '../units/gk-add-sub-stories/worksheet.ts';
-import { buildGkCompareNumbersWorksheet } from '../units/gk-compare-numbers/worksheet.ts';
-import { buildGkCounting10Worksheet } from '../units/gk-counting-10/worksheet.ts';
-import { buildGkFlatShapesWorksheet } from '../units/gk-flat-shapes/worksheet.ts';
-import { buildGkMake10Worksheet } from '../units/gk-make-10/worksheet.ts';
-import { buildGkSolidShapesMeasureWorksheet } from '../units/gk-solid-shapes-measure/worksheet.ts';
-import { buildGkTeenNumbersWorksheet } from '../units/gk-teen-numbers/worksheet.ts';
-import { buildPowersOfTenWorksheet } from '../units/powers-of-ten/worksheet.ts';
-import { buildVolumeWorksheet } from '../units/volume/worksheet.ts';
-import { buildWholeMultiplyWorksheet } from '../units/whole-multiply/worksheet.ts';
+import type { WorksheetProblem, WorksheetVisual } from '../components/worksheet/types.ts';
+import {
+  CURRICULUM_BY_GRADE,
+  GRADE_LIST,
+  getGradeRoutePrefix,
+  type GradeId,
+} from '../data/curriculum.ts';
+import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
+import { WORKSHEET_BUILDERS, loadParsedStudioRoutes } from './diagramAudit/auditor.ts';
 
 // Exit Ticket, Review Packet, Word Problems, Warm-Up
 import { EXIT_TICKET_TOPICS, generateExitTicket } from './exitTicket.ts';
 import { generateReviewPacket, type ReviewUnitId } from './reviewPacket.ts';
 import { buildWordProblem, type WordProblemSpec } from './wordProblems.ts';
 import {
+  WARM_UP_ROUTINES,
   getWarmUpPrompts,
   type WarmUpGrade,
   type WarmUpPrompt,
-  type WarmUpRoutine,
   type WarmUpUnitNumber,
 } from './warmUp.ts';
 import { generateWarmUpBatch } from './warmUpGenerator.ts';
@@ -992,66 +949,28 @@ function auditCcssItem(ctx: AuditContext, violations: string[]): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 48 Worksheet Builders Registry
-// ---------------------------------------------------------------------------
+function assertExactSortedSetEquality(
+  actual: readonly string[],
+  expected: readonly string[],
+  context: string
+): void {
+  const actualSet = new Set(actual);
+  const expectedSet = new Set(expected);
+  const missing = expected.filter((item) => !actualSet.has(item)).sort();
+  const extra = actual.filter((item) => !expectedSet.has(item)).sort();
+  expect(
+    [...actual].sort(),
+    `${context} mismatch — missing: [${missing.join(', ')}], extra: [${extra.join(', ')}]`
+  ).toEqual([...expected].sort());
+}
 
-const WORKSHEET_BUILDERS: Array<{ path: string; grade: GradeId; build: () => WorksheetSpec }> = [
-  // Grade K
-  { path: '/gk/unit-1/counting-10', grade: 0, build: buildGkCounting10Worksheet },
-  { path: '/gk/unit-2/compare-numbers', grade: 0, build: buildGkCompareNumbersWorksheet },
-  { path: '/gk/unit-3/flat-shapes', grade: 0, build: buildGkFlatShapesWorksheet },
-  { path: '/gk/unit-4/add-sub-stories', grade: 0, build: buildGkAddSubStoriesWorksheet },
-  { path: '/gk/unit-5/make-10', grade: 0, build: buildGkMake10Worksheet },
-  { path: '/gk/unit-6/teen-numbers', grade: 0, build: buildGkTeenNumbersWorksheet },
-  { path: '/gk/unit-7/solid-shapes-measure', grade: 0, build: buildGkSolidShapesMeasureWorksheet },
-  // Grade 1
-  { path: '/g1/unit-1/add-sub-data', grade: 1, build: buildG1AddSubDataWorksheet },
-  { path: '/g1/unit-2/story-problems', grade: 1, build: buildG1StoryProblemsWorksheet },
-  { path: '/g1/unit-3/within-20', grade: 1, build: buildG1Within20Worksheet },
-  { path: '/g1/unit-4/numbers-to-99', grade: 1, build: buildG1NumbersTo99Worksheet },
-  { path: '/g1/unit-5/adding-within-100', grade: 1, build: buildG1AddingWithin100Worksheet },
-  { path: '/g1/unit-6/length-measurement', grade: 1, build: buildG1LengthMeasurementWorksheet },
-  { path: '/g1/unit-7/geometry-time', grade: 1, build: buildG1GeometryTimeWorksheet },
-  // Grade 2
-  { path: '/g2/unit-1/add-sub-data', grade: 2, build: buildG2AddSubDataWorksheet },
-  { path: '/g2/unit-2/add-sub-100', grade: 2, build: buildG2AddSub100Worksheet },
-  { path: '/g2/unit-3/measuring-length', grade: 2, build: buildG2MeasuringLengthWorksheet },
-  { path: '/g2/unit-4/number-line-ops', grade: 2, build: buildG2NumberLineOpsWorksheet },
-  { path: '/g2/unit-5/numbers-to-1000', grade: 2, build: buildG2NumbersTo1000Worksheet },
-  { path: '/g2/unit-6/geometry-time-money', grade: 2, build: buildG2GeometryTimeMoneyWorksheet },
-  { path: '/g2/unit-7/add-sub-1000-arrays', grade: 2, build: buildG2AddSub1000ArraysWorksheet },
-  // Grade 3
-  { path: '/g3/unit-1/equal-groups', grade: 3, build: buildG3EqualGroupsWorksheet },
-  { path: '/g3/unit-1/scaled-graphs', grade: 3, build: buildG3ScaledGraphsWorksheet },
-  { path: '/g3/unit-2/area-multiplication', grade: 3, build: buildG3AreaMultiplicationWorksheet },
-  { path: '/g3/unit-3/add-sub-1000', grade: 3, build: buildG3AddSub1000Worksheet },
-  { path: '/g3/unit-4/multiplication-division', grade: 3, build: buildG3MultiplicationDivisionWorksheet },
-  { path: '/g3/unit-5/fractions-number-line', grade: 3, build: buildG3FractionsNumberLineWorksheet },
-  { path: '/g3/unit-6/measurement-time', grade: 3, build: buildG3MeasurementTimeWorksheet },
-  { path: '/g3/unit-7/shapes-perimeter', grade: 3, build: buildG3ShapesPerimeterWorksheet },
-  // Grade 4
-  { path: '/g4/unit-1/factors-multiples', grade: 4, build: buildG4FactorsMultiplesWorksheet },
-  { path: '/g4/unit-2/fraction-equivalence', grade: 4, build: buildG4FractionEquivalenceWorksheet },
-  { path: '/g4/unit-3/fraction-operations', grade: 4, build: buildG4FractionOperationsWorksheet },
-  { path: '/g4/unit-4/place-value-decimals', grade: 4, build: buildG4PlaceValueDecimalsWorksheet },
-  { path: '/g4/unit-5/comparison-measurement', grade: 4, build: buildG4ComparisonMeasurementWorksheet },
-  { path: '/g4/unit-6/multi-digit-ops', grade: 4, build: buildG4MultiDigitOpsWorksheet },
-  { path: '/g4/unit-7/angles-shapes', grade: 4, build: buildG4AnglesShapesWorksheet },
-  // Grade 5
-  { path: '/unit-1/volume', grade: 5, build: buildVolumeWorksheet },
-  { path: '/unit-2/fractions-division', grade: 5, build: buildFractionsDivisionWorksheet },
-  { path: '/unit-3/fraction-ops', grade: 5, build: buildFractionsOpsWorksheet },
-  { path: '/unit-4/multiply', grade: 5, build: buildWholeMultiplyWorksheet },
-  { path: '/division', grade: 5, build: buildBoxDivisionWorksheet },
-  { path: '/decimals/place-value', grade: 5, build: buildDecimalsPlaceValueWorksheet },
-  { path: '/decimals/add-subtract', grade: 5, build: buildDecimalsAddSubWorksheet },
-  { path: '/unit-6/unlike-fractions', grade: 5, build: buildFractionsUnlikeWorksheet },
-  { path: '/unit-6/powers-of-10', grade: 5, build: buildPowersOfTenWorksheet },
-  { path: '/decimals/multiply', grade: 5, build: buildDecimalsMultiplyWorksheet },
-  { path: '/decimals/divide', grade: 5, build: buildDecimalsDivideWorksheet },
-  { path: '/unit-7/coordinate-plane', grade: 5, build: buildCoordinatePlaneWorksheet },
-];
+function deriveExpectedExitTicketTopicIds(): string[] {
+  return Object.values(CURRICULUM_BY_GRADE).flatMap((curr) => {
+    const routePrefix = getGradeRoutePrefix(curr.grade);
+    const topicPrefix = routePrefix ? `${routePrefix.slice(1)}-` : '';
+    return [`${topicPrefix}mixed`, ...curr.units.map((u) => `${topicPrefix}${u.id}`)];
+  });
+}
 
 function getStudioStandardTag(path: string, subtitle: string): string {
   for (const g of GRADE_LIST) {
@@ -1086,19 +1005,37 @@ function getWorksheetProblemStandard(p: WorksheetProblem, fallbackStd: string): 
 // ---------------------------------------------------------------------------
 
 describe('Grade-Level CCSS Scope & Domain-Bounds Audit (Grades K–5)', () => {
-  it('1. Audits all 48 worksheet.ts builders × 5 runs each', () => {
-    expect(WORKSHEET_BUILDERS).toHaveLength(48);
+  it('1. Audits all auto-discovered worksheet.ts builders × 5 runs each', () => {
+    const parsedRoutes = loadParsedStudioRoutes();
+    const routeByUnitDir = new Map(parsedRoutes.map((r) => [r.unitDir, r]));
+    const unmappedBuilders = WORKSHEET_BUILDERS.filter((b) => !routeByUnitDir.has(b.id)).map((b) => b.id);
+    expect(unmappedBuilders, `Unmapped worksheet builders: [${unmappedBuilders.join(', ')}]`).toEqual([]);
+
+    const resolvedBuilders = WORKSHEET_BUILDERS.map((entry) => ({
+      entry,
+      routePath: routeByUnitDir.get(entry.id)!.path,
+    }));
+    const builderPaths = resolvedBuilders.map((r) => r.routePath);
+    const studioRoutePaths = STUDIO_ROUTE_LIST.map((r) => r.path);
+    const curriculumPaths = Object.values(CURRICULUM_BY_GRADE).flatMap((curr) =>
+      curr.units.flatMap((u) => u.studios.map((s) => s.path))
+    );
+
+    assertExactSortedSetEquality(builderPaths, studioRoutePaths, 'WORKSHEET_BUILDERS vs STUDIO_ROUTE_LIST');
+    assertExactSortedSetEquality(builderPaths, curriculumPaths, 'WORKSHEET_BUILDERS vs CURRICULUM_BY_GRADE');
+    assertExactSortedSetEquality(studioRoutePaths, curriculumPaths, 'STUDIO_ROUTE_LIST vs CURRICULUM_BY_GRADE');
+
     const violations: string[] = [];
 
-    for (const entry of WORKSHEET_BUILDERS) {
+    for (const { entry, routePath } of resolvedBuilders) {
       for (let run = 1; run <= 5; run++) {
         const sheet = entry.build();
-        const fallbackStd = getStudioStandardTag(entry.path, sheet.subtitle);
+        const fallbackStd = getStudioStandardTag(routePath, sheet.subtitle);
         for (const p of sheet.problems) {
           const std = getWorksheetProblemStandard(p, fallbackStd);
           auditCcssItem(
             {
-              source: `worksheet:${entry.path}`,
+              source: `worksheet:${routePath}`,
               grade: entry.grade,
               standard: std,
               seed: run,
@@ -1119,8 +1056,12 @@ describe('Grade-Level CCSS Scope & Domain-Bounds Audit (Grades K–5)', () => {
     ).toEqual([]);
   });
 
-  it('2. Audits all 48 Exit Ticket topics × 30 seeds (count = 5)', () => {
-    expect(EXIT_TICKET_TOPICS).toHaveLength(48);
+  it('2. Audits all registry-derived Exit Ticket topics × 30 seeds (count = 5)', () => {
+    assertExactSortedSetEquality(
+      EXIT_TICKET_TOPICS.map((t) => t.id),
+      deriveExpectedExitTicketTopicIds(),
+      'EXIT_TICKET_TOPICS vs CURRICULUM_BY_GRADE'
+    );
     const violations: string[] = [];
 
     for (const meta of EXIT_TICKET_TOPICS) {
@@ -1363,11 +1304,10 @@ describe('Grade-Level CCSS Scope & Domain-Bounds Audit (Grades K–5)', () => {
     ).toEqual([]);
   });
 
-  it('5. Audits all 336 curated warmUp prompts and generateWarmUpBatch (168 combos × 10 seeds)', () => {
-    const grades: readonly WarmUpGrade[] = [0, 1, 2, 3, 4, 5];
-    const units: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
-    const routines: readonly WarmUpRoutine[] = ['mental-math', 'find-error', 'notice-wonder', 'wodb'];
+  it('5. Audits all curated warmUp prompts and generateWarmUpBatch across all curriculum grades and units', () => {
     const violations: string[] = [];
+    const curriculumGrades = Object.values(CURRICULUM_BY_GRADE);
+    const totalCurriculumUnits = curriculumGrades.reduce((sum, curr) => sum + curr.units.length, 0);
 
     let curatedCount = 0;
 
@@ -1398,10 +1338,16 @@ describe('Grade-Level CCSS Scope & Domain-Bounds Audit (Grades K–5)', () => {
       );
     };
 
-    for (const g of grades) {
-      for (const u of units) {
-        for (const r of routines) {
-          const curated = getWarmUpPrompts(g, u, r);
+    for (const curr of curriculumGrades) {
+      const g = curr.grade as WarmUpGrade;
+      for (const unitDef of curr.units) {
+        const u = unitDef.unitNumber as WarmUpUnitNumber;
+        for (const r of WARM_UP_ROUTINES) {
+          const curated = getWarmUpPrompts(g, u, r.id);
+          expect(
+            curated.length,
+            `Expected >= 2 curated warm-up prompts for grade=${g} unit=${u} routine=${r.id}`
+          ).toBeGreaterThanOrEqual(2);
           curatedCount += curated.length;
           for (const p of curated) {
             auditWarmUpPrompt(p, `warmUp:curated:${p.id}`, 'curated');
@@ -1409,7 +1355,7 @@ describe('Grade-Level CCSS Scope & Domain-Bounds Audit (Grades K–5)', () => {
 
           for (let s = 1; s <= 10; s++) {
             const seed = 100000 + s * 7919;
-            const batch = generateWarmUpBatch(g, u, r, seed);
+            const batch = generateWarmUpBatch(g, u, r.id, seed);
             for (const p of batch) {
               auditWarmUpPrompt(p, `warmUpGenerator:${p.id}`, seed);
             }
@@ -1418,7 +1364,7 @@ describe('Grade-Level CCSS Scope & Domain-Bounds Audit (Grades K–5)', () => {
       }
     }
 
-    expect(curatedCount).toBe(336);
+    expect(curatedCount).toBeGreaterThanOrEqual(totalCurriculumUnits * WARM_UP_ROUTINES.length * 2);
     expect(
       violations,
       `Found ${violations.length} Warm-Up CCSS violation(s):\n${violations.slice(0, 50).join('\n')}`

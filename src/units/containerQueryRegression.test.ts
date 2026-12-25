@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
+import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
+import { ALL_STUDIO_SPECS } from './studioBehavioralHarness.ts';
 
 const allUnitTsxSources = import.meta.glob<string>(
   ['./**/*.tsx', '!./**/*.test.tsx'],
@@ -22,14 +24,21 @@ interface NodeProcessLike {
 }
 
 describe('R1 container query & Tailwind v4 compilation regression guards', () => {
-  it('forbids viewport breakpoints (md:/lg:/xl:/2xl:) and viewport structural sm: layout/visibility classes in Grades 3–5 studios and components', () => {
-    const g35Files = Object.entries(allUnitTsxSources).filter(
-      ([file]) => !/^\.\/g[k12]-/.test(file)
+  it('forbids viewport breakpoints (md:/lg:/xl:/2xl:) and viewport structural sm: layout/visibility classes in Grades 3+ studios and components', () => {
+    const g3PlusUnitDirs = new Set(
+      ALL_STUDIO_SPECS.filter((spec) => spec.grade >= 3).map(
+        (spec) => spec.modulePath.split('/')[1]
+      )
     );
-    expect(g35Files.length).toBeGreaterThanOrEqual(80);
+    expect(g3PlusUnitDirs.size).toBeGreaterThan(0);
+
+    const g3PlusFiles = Object.entries(allUnitTsxSources).filter(([file]) =>
+      g3PlusUnitDirs.has(file.split('/')[1])
+    );
+    expect(g3PlusFiles.length).toBeGreaterThanOrEqual(g3PlusUnitDirs.size);
 
     const violations: string[] = [];
-    for (const [file, src] of g35Files) {
+    for (const [file, src] of g3PlusFiles) {
       const vpMatches = src.match(/(?<![@\w-])(?:md|lg|xl|2xl):[^\s"'`<>}]+/g);
       if (vpMatches) {
         violations.push(`${file} -> viewport breakpoint(s): ${[...new Set(vpMatches)].join(', ')}`);
@@ -47,13 +56,16 @@ describe('R1 container query & Tailwind v4 compilation regression guards', () =>
 
     expect(
       violations,
-      'Grades 3–5 studio/component files must use @min-[...] container queries instead of viewport breakpoints/structural sm: classes that misfire when Scratch Pad is side-docked (1024–1280px)'
+      'Grades 3+ studio/component files must use @min-[...] container queries instead of viewport breakpoints/structural sm: classes that misfire when Scratch Pad is side-docked (1024–1280px)'
     ).toEqual([]);
   });
 
-  it('compiles every @min-[...] / @max-[...] / @[...] container class across all 48 studios into valid Tailwind v4 @container rules', async () => {
+  it('compiles every @min-[...] / @max-[...] / @[...] container class across all registered studios into valid Tailwind v4 @container rules', async () => {
     const studioEntries = Object.entries(allUnitStudioSources);
-    expect(studioEntries).toHaveLength(48);
+    expect(studioEntries).toHaveLength(STUDIO_ROUTE_LIST.length);
+    expect(studioEntries.map(([file]) => file).sort()).toEqual(
+      ALL_STUDIO_SPECS.map((spec) => spec.modulePath).sort()
+    );
 
     const candidates = new Set<string>();
     const malformed: string[] = [];

@@ -1,6 +1,10 @@
+/// <reference types="vite/client" />
 import { formatGradeLabel, GRADE_LIST, type GradeId } from '../../data/curriculum.ts';
 import type { WorksheetSpec } from '../../components/worksheet/types.ts';
-import { buildWorksheetPdfRequest } from '../../components/worksheet/worksheetPdfRequest.ts';
+import {
+  buildWorksheetPdfRequest,
+  resolveWorksheetGrade,
+} from '../../components/worksheet/worksheetPdfRequest.ts';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
@@ -12,61 +16,6 @@ import {
   worksheetVisualToPdfWorkspace,
 } from '../printWorkspace.ts';
 import { generateReviewPacket, type ReviewUnitId } from '../reviewPacket.ts';
-
-// All 48 Unit Worksheet builders (pure .ts)
-import { buildGkCounting10Worksheet } from '../../units/gk-counting-10/worksheet.ts';
-import { buildGkCompareNumbersWorksheet } from '../../units/gk-compare-numbers/worksheet.ts';
-import { buildGkFlatShapesWorksheet } from '../../units/gk-flat-shapes/worksheet.ts';
-import { buildGkAddSubStoriesWorksheet } from '../../units/gk-add-sub-stories/worksheet.ts';
-import { buildGkMake10Worksheet } from '../../units/gk-make-10/worksheet.ts';
-import { buildGkTeenNumbersWorksheet } from '../../units/gk-teen-numbers/worksheet.ts';
-import { buildGkSolidShapesMeasureWorksheet } from '../../units/gk-solid-shapes-measure/worksheet.ts';
-
-import { buildG1AddSubDataWorksheet } from '../../units/g1-add-sub-data/worksheet.ts';
-import { buildG1StoryProblemsWorksheet } from '../../units/g1-story-problems/worksheet.ts';
-import { buildG1Within20Worksheet } from '../../units/g1-within-20/worksheet.ts';
-import { buildG1NumbersTo99Worksheet } from '../../units/g1-numbers-to-99/worksheet.ts';
-import { buildG1AddingWithin100Worksheet } from '../../units/g1-adding-within-100/worksheet.ts';
-import { buildG1LengthMeasurementWorksheet } from '../../units/g1-length-measurement/worksheet.ts';
-import { buildG1GeometryTimeWorksheet } from '../../units/g1-geometry-time/worksheet.ts';
-
-import { buildG2AddSubDataWorksheet } from '../../units/g2-add-sub-data/worksheet.ts';
-import { buildG2AddSub100Worksheet } from '../../units/g2-add-sub-100/worksheet.ts';
-import { buildG2MeasuringLengthWorksheet } from '../../units/g2-measuring-length/worksheet.ts';
-import { buildG2NumberLineOpsWorksheet } from '../../units/g2-number-line-ops/worksheet.ts';
-import { buildG2NumbersTo1000Worksheet } from '../../units/g2-numbers-to-1000/worksheet.ts';
-import { buildG2GeometryTimeMoneyWorksheet } from '../../units/g2-geometry-time-money/worksheet.ts';
-import { buildG2AddSub1000ArraysWorksheet } from '../../units/g2-add-sub-1000-arrays/worksheet.ts';
-
-import { buildG3EqualGroupsWorksheet } from '../../units/g3-equal-groups/worksheet.ts';
-import { buildG3ScaledGraphsWorksheet } from '../../units/g3-scaled-graphs/worksheet.ts';
-import { buildG3AreaMultiplicationWorksheet } from '../../units/g3-area-multiplication/worksheet.ts';
-import { buildG3AddSub1000Worksheet } from '../../units/g3-add-sub-1000/worksheet.ts';
-import { buildG3MultiplicationDivisionWorksheet } from '../../units/g3-multiplication-division/worksheet.ts';
-import { buildG3FractionsNumberLineWorksheet } from '../../units/g3-fractions-number-line/worksheet.ts';
-import { buildG3MeasurementTimeWorksheet } from '../../units/g3-measurement-time/worksheet.ts';
-import { buildG3ShapesPerimeterWorksheet } from '../../units/g3-shapes-perimeter/worksheet.ts';
-
-import { buildG4FactorsMultiplesWorksheet } from '../../units/g4-factors-multiples/worksheet.ts';
-import { buildG4FractionEquivalenceWorksheet } from '../../units/g4-fraction-equivalence/worksheet.ts';
-import { buildG4FractionOperationsWorksheet } from '../../units/g4-fraction-operations/worksheet.ts';
-import { buildG4PlaceValueDecimalsWorksheet } from '../../units/g4-place-value-decimals/worksheet.ts';
-import { buildG4ComparisonMeasurementWorksheet } from '../../units/g4-comparison-measurement/worksheet.ts';
-import { buildG4MultiDigitOpsWorksheet } from '../../units/g4-multi-digit-ops/worksheet.ts';
-import { buildG4AnglesShapesWorksheet } from '../../units/g4-angles-shapes/worksheet.ts';
-
-import { buildVolumeWorksheet } from '../../units/volume/worksheet.ts';
-import { buildFractionsDivisionWorksheet } from '../../units/fractions-division/worksheet.ts';
-import { buildFractionsOpsWorksheet } from '../../units/fractions-ops/worksheet.ts';
-import { buildWholeMultiplyWorksheet } from '../../units/whole-multiply/worksheet.ts';
-import { buildBoxDivisionWorksheet } from '../../units/box-division/worksheet.ts';
-import { buildDecimalsPlaceValueWorksheet } from '../../units/decimals-place-value/worksheet.ts';
-import { buildDecimalsAddSubWorksheet } from '../../units/decimals-add-sub/worksheet.ts';
-import { buildFractionsUnlikeWorksheet } from '../../units/fractions-unlike/worksheet.ts';
-import { buildPowersOfTenWorksheet } from '../../units/powers-of-ten/worksheet.ts';
-import { buildDecimalsMultiplyWorksheet } from '../../units/decimals-multiply/worksheet.ts';
-import { buildDecimalsDivideWorksheet } from '../../units/decimals-divide/worksheet.ts';
-import { buildCoordinatePlaneWorksheet } from '../../units/coordinate-plane/worksheet.ts';
 
 import { evaluateQuestionDiagram, sortFindingsDeterministically } from './rules.ts';
 import type {
@@ -85,67 +34,357 @@ export interface WorksheetBuilderEntry {
   build: () => WorksheetSpec;
 }
 
-export const WORKSHEET_BUILDERS: readonly WorksheetBuilderEntry[] = [
-  // Kindergarten (7)
-  { id: 'gk-counting-10', grade: 0, file: 'src/units/gk-counting-10/worksheet.ts', build: buildGkCounting10Worksheet },
-  { id: 'gk-compare-numbers', grade: 0, file: 'src/units/gk-compare-numbers/worksheet.ts', build: buildGkCompareNumbersWorksheet },
-  { id: 'gk-flat-shapes', grade: 0, file: 'src/units/gk-flat-shapes/worksheet.ts', build: buildGkFlatShapesWorksheet },
-  { id: 'gk-add-sub-stories', grade: 0, file: 'src/units/gk-add-sub-stories/worksheet.ts', build: buildGkAddSubStoriesWorksheet },
-  { id: 'gk-make-10', grade: 0, file: 'src/units/gk-make-10/worksheet.ts', build: buildGkMake10Worksheet },
-  { id: 'gk-teen-numbers', grade: 0, file: 'src/units/gk-teen-numbers/worksheet.ts', build: buildGkTeenNumbersWorksheet },
-  { id: 'gk-solid-shapes-measure', grade: 0, file: 'src/units/gk-solid-shapes-measure/worksheet.ts', build: buildGkSolidShapesMeasureWorksheet },
+export interface ParsedStudioRoute {
+  path: string;
+  grade: GradeId;
+  unitDir: string;
+  studioFile: string;
+  exportName: string;
+  routeIndex: number;
+}
 
-  // Grade 1 (7)
-  { id: 'g1-add-sub-data', grade: 1, file: 'src/units/g1-add-sub-data/worksheet.ts', build: buildG1AddSubDataWorksheet },
-  { id: 'g1-story-problems', grade: 1, file: 'src/units/g1-story-problems/worksheet.ts', build: buildG1StoryProblemsWorksheet },
-  { id: 'g1-within-20', grade: 1, file: 'src/units/g1-within-20/worksheet.ts', build: buildG1Within20Worksheet },
-  { id: 'g1-numbers-to-99', grade: 1, file: 'src/units/g1-numbers-to-99/worksheet.ts', build: buildG1NumbersTo99Worksheet },
-  { id: 'g1-adding-within-100', grade: 1, file: 'src/units/g1-adding-within-100/worksheet.ts', build: buildG1AddingWithin100Worksheet },
-  { id: 'g1-length-measurement', grade: 1, file: 'src/units/g1-length-measurement/worksheet.ts', build: buildG1LengthMeasurementWorksheet },
-  { id: 'g1-geometry-time', grade: 1, file: 'src/units/g1-geometry-time/worksheet.ts', build: buildG1GeometryTimeWorksheet },
+interface NodeProcessLike {
+  cwd: () => string;
+  getBuiltinModule?: (id: string) => unknown;
+}
 
-  // Grade 2 (7)
-  { id: 'g2-add-sub-data', grade: 2, file: 'src/units/g2-add-sub-data/worksheet.ts', build: buildG2AddSubDataWorksheet },
-  { id: 'g2-add-sub-100', grade: 2, file: 'src/units/g2-add-sub-100/worksheet.ts', build: buildG2AddSub100Worksheet },
-  { id: 'g2-measuring-length', grade: 2, file: 'src/units/g2-measuring-length/worksheet.ts', build: buildG2MeasuringLengthWorksheet },
-  { id: 'g2-number-line-ops', grade: 2, file: 'src/units/g2-number-line-ops/worksheet.ts', build: buildG2NumberLineOpsWorksheet },
-  { id: 'g2-numbers-to-1000', grade: 2, file: 'src/units/g2-numbers-to-1000/worksheet.ts', build: buildG2NumbersTo1000Worksheet },
-  { id: 'g2-geometry-time-money', grade: 2, file: 'src/units/g2-geometry-time-money/worksheet.ts', build: buildG2GeometryTimeMoneyWorksheet },
-  { id: 'g2-add-sub-1000-arrays', grade: 2, file: 'src/units/g2-add-sub-1000-arrays/worksheet.ts', build: buildG2AddSub1000ArraysWorksheet },
+interface NodeFsLike {
+  existsSync: (filePath: string) => boolean;
+  readFileSync: (filePath: string, encoding: 'utf8') => string;
+  readdirSync: (
+    dirPath: string,
+    opts: { withFileTypes: true }
+  ) => Array<{ name: string; isDirectory: () => boolean; isSymbolicLink: () => boolean }>;
+  statSync: (filePath: string) => { isDirectory: () => boolean };
+}
 
-  // Grade 3 (8)
-  { id: 'g3-equal-groups', grade: 3, file: 'src/units/g3-equal-groups/worksheet.ts', build: buildG3EqualGroupsWorksheet },
-  { id: 'g3-scaled-graphs', grade: 3, file: 'src/units/g3-scaled-graphs/worksheet.ts', build: buildG3ScaledGraphsWorksheet },
-  { id: 'g3-area-multiplication', grade: 3, file: 'src/units/g3-area-multiplication/worksheet.ts', build: buildG3AreaMultiplicationWorksheet },
-  { id: 'g3-add-sub-1000', grade: 3, file: 'src/units/g3-add-sub-1000/worksheet.ts', build: buildG3AddSub1000Worksheet },
-  { id: 'g3-multiplication-division', grade: 3, file: 'src/units/g3-multiplication-division/worksheet.ts', build: buildG3MultiplicationDivisionWorksheet },
-  { id: 'g3-fractions-number-line', grade: 3, file: 'src/units/g3-fractions-number-line/worksheet.ts', build: buildG3FractionsNumberLineWorksheet },
-  { id: 'g3-measurement-time', grade: 3, file: 'src/units/g3-measurement-time/worksheet.ts', build: buildG3MeasurementTimeWorksheet },
-  { id: 'g3-shapes-perimeter', grade: 3, file: 'src/units/g3-shapes-perimeter/worksheet.ts', build: buildG3ShapesPerimeterWorksheet },
+interface NodePathLike {
+  dirname: (p: string) => string;
+  join: (...parts: string[]) => string;
+  resolve: (...parts: string[]) => string;
+}
 
-  // Grade 4 (7)
-  { id: 'g4-factors-multiples', grade: 4, file: 'src/units/g4-factors-multiples/worksheet.ts', build: buildG4FactorsMultiplesWorksheet },
-  { id: 'g4-fraction-equivalence', grade: 4, file: 'src/units/g4-fraction-equivalence/worksheet.ts', build: buildG4FractionEquivalenceWorksheet },
-  { id: 'g4-fraction-operations', grade: 4, file: 'src/units/g4-fraction-operations/worksheet.ts', build: buildG4FractionOperationsWorksheet },
-  { id: 'g4-place-value-decimals', grade: 4, file: 'src/units/g4-place-value-decimals/worksheet.ts', build: buildG4PlaceValueDecimalsWorksheet },
-  { id: 'g4-comparison-measurement', grade: 4, file: 'src/units/g4-comparison-measurement/worksheet.ts', build: buildG4ComparisonMeasurementWorksheet },
-  { id: 'g4-multi-digit-ops', grade: 4, file: 'src/units/g4-multi-digit-ops/worksheet.ts', build: buildG4MultiDigitOpsWorksheet },
-  { id: 'g4-angles-shapes', grade: 4, file: 'src/units/g4-angles-shapes/worksheet.ts', build: buildG4AnglesShapesWorksheet },
+interface NodeUrlLike {
+  fileURLToPath: (url: string | URL) => string;
+  pathToFileURL: (filePath: string) => URL;
+}
 
-  // Grade 5 (12)
-  { id: 'volume', grade: 5, file: 'src/units/volume/worksheet.ts', build: buildVolumeWorksheet },
-  { id: 'fractions-division', grade: 5, file: 'src/units/fractions-division/worksheet.ts', build: buildFractionsDivisionWorksheet },
-  { id: 'fractions-ops', grade: 5, file: 'src/units/fractions-ops/worksheet.ts', build: buildFractionsOpsWorksheet },
-  { id: 'whole-multiply', grade: 5, file: 'src/units/whole-multiply/worksheet.ts', build: buildWholeMultiplyWorksheet },
-  { id: 'box-division', grade: 5, file: 'src/units/box-division/worksheet.ts', build: buildBoxDivisionWorksheet },
-  { id: 'decimals-place-value', grade: 5, file: 'src/units/decimals-place-value/worksheet.ts', build: buildDecimalsPlaceValueWorksheet },
-  { id: 'decimals-add-sub', grade: 5, file: 'src/units/decimals-add-sub/worksheet.ts', build: buildDecimalsAddSubWorksheet },
-  { id: 'fractions-unlike', grade: 5, file: 'src/units/fractions-unlike/worksheet.ts', build: buildFractionsUnlikeWorksheet },
-  { id: 'powers-of-ten', grade: 5, file: 'src/units/powers-of-ten/worksheet.ts', build: buildPowersOfTenWorksheet },
-  { id: 'decimals-multiply', grade: 5, file: 'src/units/decimals-multiply/worksheet.ts', build: buildDecimalsMultiplyWorksheet },
-  { id: 'decimals-divide', grade: 5, file: 'src/units/decimals-divide/worksheet.ts', build: buildDecimalsDivideWorksheet },
-  { id: 'coordinate-plane', grade: 5, file: 'src/units/coordinate-plane/worksheet.ts', build: buildCoordinatePlaneWorksheet },
-] as const;
+function getNodeBuiltin<T>(id: string): T | undefined {
+  const proc = (globalThis as { process?: NodeProcessLike }).process;
+  return proc?.getBuiltinModule?.(id) as T | undefined;
+}
+
+function resolveSrcRootDir(): string {
+  const pathMod = getNodeBuiltin<NodePathLike>('node:path');
+  const urlMod = getNodeBuiltin<NodeUrlLike>('node:url');
+  const proc = (globalThis as { process?: NodeProcessLike }).process;
+  if (!pathMod) {
+    throw new Error('node:path builtin is required to discover unit files.');
+  }
+  if (urlMod && typeof import.meta.url === 'string' && import.meta.url.startsWith('file:')) {
+    const currentDir = pathMod.dirname(urlMod.fileURLToPath(import.meta.url));
+    return pathMod.resolve(currentDir, '..', '..');
+  }
+  if (proc) {
+    return pathMod.resolve(proc.cwd(), 'src');
+  }
+  throw new Error('Unable to resolve src directory without import.meta.url or process.cwd().');
+}
+
+function stripJsComments(source: string): string {
+  let out = '';
+  let i = 0;
+  let quote: "'" | '"' | '`' | null = null;
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < source.length) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      while (i < source.length && source[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function extractBalancedBlock(
+  source: string,
+  openIndex: number,
+  openChar: string,
+  closeChar: string
+): { content: string; endIndex: number } {
+  let depth = 0;
+  let quote: "'" | '"' | '`' | null = null;
+  for (let i = openIndex; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === '\\') {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === openChar) {
+      depth += 1;
+    } else if (ch === closeChar) {
+      depth -= 1;
+      if (depth === 0) {
+        return { content: source.slice(openIndex + 1, i), endIndex: i };
+      }
+    }
+  }
+  throw new Error(`Unclosed "${openChar}...${closeChar}" block while parsing studioRoutes.ts.`);
+}
+
+export function parseStudioRoutesSource(source: string): ParsedStudioRoute[] {
+  const clean = stripJsComments(source);
+  const lazyBindings = new Map<string, { unitDir: string; studioFile: string; exportName: string }>();
+
+  const bindingRegex =
+    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*retryableLazy\s*\(\s*\(\)\s*=>\s*import\s*\(\s*(['"])\.\.\/units\/([^/'"]+)\/([^/'"]+\.tsx)\2\s*\)\s*\.then\s*\(\s*\(?([A-Za-z_$][\w$]*)\)?\s*=>\s*\(\s*\{\s*default\s*:\s*\5\.([A-Za-z_$][\w$]*)\s*,?\s*\}\s*\)\s*\)\s*\)/g;
+
+  for (const m of clean.matchAll(bindingRegex)) {
+    lazyBindings.set(m[1], {
+      unitDir: m[3],
+      studioFile: m[4],
+      exportName: m[6],
+    });
+  }
+
+  const listDeclMatch = /\bexport\s+const\s+STUDIO_ROUTE_LIST\b[^=]*=/.exec(clean);
+  if (!listDeclMatch) {
+    throw new Error('Could not locate export const STUDIO_ROUTE_LIST in src/data/studioRoutes.ts.');
+  }
+  const arrayOpenIdx = clean.indexOf('[', listDeclMatch.index + listDeclMatch[0].length);
+  if (arrayOpenIdx < 0) {
+    throw new Error('Could not locate STUDIO_ROUTE_LIST array literal in src/data/studioRoutes.ts.');
+  }
+  const { content: listBody } = extractBalancedBlock(clean, arrayOpenIdx, '[', ']');
+
+  const routes: ParsedStudioRoute[] = [];
+  let quote: "'" | '"' | '`' | null = null;
+  for (let i = 0; i < listBody.length; i++) {
+    const ch = listBody[i];
+    if (quote) {
+      if (ch === '\\') {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch !== '{') continue;
+
+    const { content: entryBody, endIndex } = extractBalancedBlock(listBody, i, '{', '}');
+    i = endIndex;
+
+    const pathMatch = /\bpath\s*:\s*(['"])([^'"]+)\1/.exec(entryBody);
+    const routePath = pathMatch?.[2];
+    const gradeMatch = /\bgrade\s*:\s*(\d+)\b/.exec(entryBody);
+    const gradeNum = gradeMatch ? Number(gradeMatch[1]) : Number.NaN;
+
+    const inlineLazyMatch =
+      /\bcomponent\s*:\s*retryableLazy\s*\(\s*\(\)\s*=>\s*import\s*\(\s*(['"])\.\.\/units\/([^/'"]+)\/([^/'"]+\.tsx)\1\s*\)\s*\.then\s*\(\s*\(?([A-Za-z_$][\w$]*)\)?\s*=>\s*\(\s*\{\s*default\s*:\s*\4\.([A-Za-z_$][\w$]*)\s*,?\s*\}\s*\)\s*\)\s*\)/.exec(
+        entryBody
+      );
+
+    let resolved: { unitDir: string; studioFile: string; exportName: string } | undefined;
+    if (inlineLazyMatch) {
+      resolved = {
+        unitDir: inlineLazyMatch[2],
+        studioFile: inlineLazyMatch[3],
+        exportName: inlineLazyMatch[5],
+      };
+    } else {
+      const compMatch = /\bcomponent\s*:\s*([A-Za-z_$][\w$]*)\b/.exec(entryBody);
+      if (compMatch) {
+        resolved = lazyBindings.get(compMatch[1]);
+      }
+    }
+
+    if (!routePath || !Number.isInteger(gradeNum) || gradeNum < 0 || !resolved) {
+      throw new Error(
+        `Unresolved STUDIO_ROUTE_LIST entry for path "${routePath ?? '<unknown>'}" in src/data/studioRoutes.ts.`
+      );
+    }
+
+    routes.push({
+      path: routePath,
+      grade: gradeNum as GradeId,
+      unitDir: resolved.unitDir,
+      studioFile: resolved.studioFile,
+      exportName: resolved.exportName,
+      routeIndex: routes.length,
+    });
+  }
+
+  if (routes.length === 0) {
+    throw new Error('Parsed zero routes from STUDIO_ROUTE_LIST in src/data/studioRoutes.ts.');
+  }
+
+  return routes;
+}
+
+export function loadParsedStudioRoutes(): ParsedStudioRoute[] {
+  const fsMod = getNodeBuiltin<NodeFsLike>('node:fs');
+  const pathMod = getNodeBuiltin<NodePathLike>('node:path');
+  if (!fsMod || !pathMod) {
+    throw new Error('node:fs and node:path builtins are required to read src/data/studioRoutes.ts.');
+  }
+  const routesPath = pathMod.join(resolveSrcRootDir(), 'data', 'studioRoutes.ts');
+  const source = fsMod.readFileSync(routesPath, 'utf8');
+  return parseStudioRoutesSource(source);
+}
+
+function inferGradeFromSlug(slug: string): GradeId | undefined {
+  if (slug.startsWith('gk-')) return 0;
+  const m = /^g(\d+)-/.exec(slug);
+  if (m) return Number(m[1]) as GradeId;
+  return undefined;
+}
+
+export function discoverWorksheetBuildersFromModules(
+  modulesByPath: Record<string, Record<string, unknown>>,
+  parsedRoutes: readonly ParsedStudioRoute[] = []
+): WorksheetBuilderEntry[] {
+  const routeByUnitDir = new Map<string, ParsedStudioRoute>();
+  for (const r of parsedRoutes) {
+    if (!routeByUnitDir.has(r.unitDir)) {
+      routeByUnitDir.set(r.unitDir, r);
+    }
+  }
+
+  const entries: WorksheetBuilderEntry[] = [];
+  for (const [rawPath, mod] of Object.entries(modulesByPath)) {
+    const slugMatch = /(?:^|[\\/])(?:(?:\.\.[\\/])*units|\.)[\\/]([^\\/]+)[\\/]worksheet\.ts$/.exec(
+      rawPath
+    );
+    if (!slugMatch) {
+      throw new Error(`Unexpected worksheet module path "${rawPath}" during discovery.`);
+    }
+    const slug = slugMatch[1];
+    const normalizedFile = `src/units/${slug}/worksheet.ts`;
+
+    const buildKeys = Object.keys(mod).filter(
+      (key) => /^build.*Worksheet$/.test(key) && typeof mod[key] === 'function'
+    );
+    if (buildKeys.length !== 1) {
+      throw new Error(
+        `Expected exactly 1 exported build*Worksheet function in ${normalizedFile}, found ${buildKeys.length}${
+          buildKeys.length > 0 ? ` (${buildKeys.join(', ')})` : ''
+        }.`
+      );
+    }
+
+    const build = mod[buildKeys[0]] as () => WorksheetSpec;
+    const matchedRoute = routeByUnitDir.get(slug);
+    const grade =
+      matchedRoute !== undefined
+        ? matchedRoute.grade
+        : (inferGradeFromSlug(slug) ?? resolveWorksheetGrade(build()));
+
+    entries.push({
+      id: slug,
+      grade,
+      file: normalizedFile,
+      build,
+    });
+  }
+
+  entries.sort((a, b) => {
+    if (a.grade !== b.grade) return a.grade - b.grade;
+    const ra = routeByUnitDir.get(a.id)?.routeIndex;
+    const rb = routeByUnitDir.get(b.id)?.routeIndex;
+    if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
+    if (ra !== undefined && rb === undefined) return -1;
+    if (ra === undefined && rb !== undefined) return 1;
+    return a.id.localeCompare(b.id);
+  });
+
+  return entries;
+}
+
+async function loadWorksheetModules(): Promise<Record<string, Record<string, unknown>>> {
+  try {
+    // Vite/Vitest statically replaces literal import.meta.glob(...) calls at transform time.
+    // In plain Node v26 / tsx, import.meta.glob is undefined so calling it throws TypeError -> node:fs fallback.
+    return import.meta.glob<Record<string, unknown>>('../../units/*/worksheet.ts', { eager: true });
+  } catch {
+    const fsMod = getNodeBuiltin<NodeFsLike>('node:fs');
+    const pathMod = getNodeBuiltin<NodePathLike>('node:path');
+    const urlMod = getNodeBuiltin<NodeUrlLike>('node:url');
+    if (!fsMod || !pathMod || !urlMod) {
+      throw new Error(
+        'Cannot discover worksheet builders: neither Vite import.meta.glob nor Node builtins (fs/path/url) are available.'
+      );
+    }
+    const unitsDir = pathMod.join(resolveSrcRootDir(), 'units');
+    const dirEntries = fsMod.readdirSync(unitsDir, { withFileTypes: true });
+    const modulesByPath: Record<string, Record<string, unknown>> = {};
+    const sortedSlugs = dirEntries
+      .filter((entry) => {
+        if (entry.isDirectory()) return true;
+        if (entry.isSymbolicLink()) {
+          return fsMod.statSync(pathMod.join(unitsDir, entry.name)).isDirectory();
+        }
+        return false;
+      })
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+
+    for (const slug of sortedSlugs) {
+      const absWorksheetPath = pathMod.join(unitsDir, slug, 'worksheet.ts');
+      if (!fsMod.existsSync(absWorksheetPath)) continue;
+      const mod = (await import(/* @vite-ignore */ urlMod.pathToFileURL(absWorksheetPath).href)) as Record<
+        string,
+        unknown
+      >;
+      modulesByPath[`src/units/${slug}/worksheet.ts`] = mod;
+    }
+    return modulesByPath;
+  }
+}
+
+const parsedStudioRoutes = loadParsedStudioRoutes();
+const discoveredWorksheetModules = await loadWorksheetModules();
+
+export const WORKSHEET_BUILDERS: readonly WorksheetBuilderEntry[] =
+  discoverWorksheetBuildersFromModules(discoveredWorksheetModules, parsedStudioRoutes);
 
 export const UNIT_WORKSHEET_SEEDS = [
   101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212,
@@ -476,7 +715,7 @@ export function runAppDiagramAudit(): DiagramAuditReport {
 export function buildPdfAuditRequests(): PdfAuditInputItem[] {
   const requests: PdfAuditInputItem[] = [];
 
-  // 1. All 48 Unit Worksheets across all 6 grades x 3 seeds using real buildWorksheetPdfRequest()
+  // 1. All auto-discovered Unit Worksheets across all grades x 3 seeds using real buildWorksheetPdfRequest()
   for (const builder of WORKSHEET_BUILDERS) {
     for (const seed of [101, 202, 303] as const) {
       const spec = withSeededMathRandom(seed, () => builder.build());
@@ -488,7 +727,7 @@ export function buildPdfAuditRequests(): PdfAuditInputItem[] {
     }
   }
 
-  // 2. All 48 Exit Ticket topics across K-5 x 3 seeds
+  // 2. All Exit Ticket topics across all grades x 3 seeds
   for (const topicMeta of EXIT_TICKET_TOPICS) {
     const topic = topicMeta.id;
     const grade = topicMeta.grade;

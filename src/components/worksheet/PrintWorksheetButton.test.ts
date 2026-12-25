@@ -4,54 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClassroomProvider } from '../../context/ClassroomContext.tsx';
 import { GRADE_LIST, type GradeId } from '../../data/curriculum.ts';
+import { STUDIO_ROUTE_LIST } from '../../data/studioRoutes.ts';
+import studioRoutesSource from '../../data/studioRoutes.ts?raw';
+import {
+  discoverWorksheetBuildersFromModules,
+  parseStudioRoutesSource,
+} from '../../math/diagramAudit/auditor.ts';
 import { buildBoxDivisionWorksheet } from '../../units/box-division/worksheet.ts';
-import { buildCoordinatePlaneWorksheet } from '../../units/coordinate-plane/worksheet.ts';
-import { buildDecimalsAddSubWorksheet } from '../../units/decimals-add-sub/worksheet.ts';
-import { buildDecimalsDivideWorksheet } from '../../units/decimals-divide/worksheet.ts';
-import { buildDecimalsMultiplyWorksheet } from '../../units/decimals-multiply/worksheet.ts';
-import { buildDecimalsPlaceValueWorksheet } from '../../units/decimals-place-value/worksheet.ts';
-import { buildFractionsDivisionWorksheet } from '../../units/fractions-division/worksheet.ts';
-import { buildFractionsOpsWorksheet } from '../../units/fractions-ops/worksheet.ts';
-import { buildFractionsUnlikeWorksheet } from '../../units/fractions-unlike/worksheet.ts';
-import { buildGkCounting10Worksheet } from '../../units/gk-counting-10/worksheet.ts';
-import { buildGkCompareNumbersWorksheet } from '../../units/gk-compare-numbers/worksheet.ts';
-import { buildGkFlatShapesWorksheet } from '../../units/gk-flat-shapes/worksheet.ts';
-import { buildGkAddSubStoriesWorksheet } from '../../units/gk-add-sub-stories/worksheet.ts';
-import { buildGkMake10Worksheet } from '../../units/gk-make-10/worksheet.ts';
-import { buildGkTeenNumbersWorksheet } from '../../units/gk-teen-numbers/worksheet.ts';
-import { buildGkSolidShapesMeasureWorksheet } from '../../units/gk-solid-shapes-measure/worksheet.ts';
-import { buildG1AddSubDataWorksheet } from '../../units/g1-add-sub-data/worksheet.ts';
-import { buildG1StoryProblemsWorksheet } from '../../units/g1-story-problems/worksheet.ts';
-import { buildG1Within20Worksheet } from '../../units/g1-within-20/worksheet.ts';
-import { buildG1NumbersTo99Worksheet } from '../../units/g1-numbers-to-99/worksheet.ts';
-import { buildG1AddingWithin100Worksheet } from '../../units/g1-adding-within-100/worksheet.ts';
-import { buildG1LengthMeasurementWorksheet } from '../../units/g1-length-measurement/worksheet.ts';
-import { buildG1GeometryTimeWorksheet } from '../../units/g1-geometry-time/worksheet.ts';
-import { buildG2AddSubDataWorksheet } from '../../units/g2-add-sub-data/worksheet.ts';
-import { buildG2AddSub100Worksheet } from '../../units/g2-add-sub-100/worksheet.ts';
-import { buildG2MeasuringLengthWorksheet } from '../../units/g2-measuring-length/worksheet.ts';
-import { buildG2NumberLineOpsWorksheet } from '../../units/g2-number-line-ops/worksheet.ts';
-import { buildG2NumbersTo1000Worksheet } from '../../units/g2-numbers-to-1000/worksheet.ts';
-import { buildG2GeometryTimeMoneyWorksheet } from '../../units/g2-geometry-time-money/worksheet.ts';
-import { buildG2AddSub1000ArraysWorksheet } from '../../units/g2-add-sub-1000-arrays/worksheet.ts';
-import { buildG3AddSub1000Worksheet } from '../../units/g3-add-sub-1000/worksheet.ts';
-import { buildG3AreaMultiplicationWorksheet } from '../../units/g3-area-multiplication/worksheet.ts';
-import { buildG3EqualGroupsWorksheet } from '../../units/g3-equal-groups/worksheet.ts';
-import { buildG3FractionsNumberLineWorksheet } from '../../units/g3-fractions-number-line/worksheet.ts';
-import { buildG3MeasurementTimeWorksheet } from '../../units/g3-measurement-time/worksheet.ts';
-import { buildG3MultiplicationDivisionWorksheet } from '../../units/g3-multiplication-division/worksheet.ts';
-import { buildG3ScaledGraphsWorksheet } from '../../units/g3-scaled-graphs/worksheet.ts';
-import { buildG3ShapesPerimeterWorksheet } from '../../units/g3-shapes-perimeter/worksheet.ts';
-import { buildG4AnglesShapesWorksheet } from '../../units/g4-angles-shapes/worksheet.ts';
-import { buildG4ComparisonMeasurementWorksheet } from '../../units/g4-comparison-measurement/worksheet.ts';
-import { buildG4FactorsMultiplesWorksheet } from '../../units/g4-factors-multiples/worksheet.ts';
-import { buildG4FractionEquivalenceWorksheet } from '../../units/g4-fraction-equivalence/worksheet.ts';
-import { buildG4FractionOperationsWorksheet } from '../../units/g4-fraction-operations/worksheet.ts';
-import { buildG4MultiDigitOpsWorksheet } from '../../units/g4-multi-digit-ops/worksheet.ts';
-import { buildG4PlaceValueDecimalsWorksheet } from '../../units/g4-place-value-decimals/worksheet.ts';
-import { buildPowersOfTenWorksheet } from '../../units/powers-of-ten/worksheet.ts';
-import { buildVolumeWorksheet } from '../../units/volume/worksheet.ts';
-import { buildWholeMultiplyWorksheet } from '../../units/whole-multiply/worksheet.ts';
 import { ModeSwitcher } from '../ModeSwitcher.tsx';
 import {
   PDF_FALLBACK_NOTICE,
@@ -75,56 +34,20 @@ const studioSources = import.meta.glob<string>('../../units/**/*Studio.tsx', {
   eager: true,
 });
 
-const WORKSHEET_BUILDERS: Record<string, { grade: GradeId; build: () => WorksheetSpec }> = {
-  '/gk/unit-1/counting-10': { grade: 0, build: buildGkCounting10Worksheet },
-  '/gk/unit-2/compare-numbers': { grade: 0, build: buildGkCompareNumbersWorksheet },
-  '/gk/unit-3/flat-shapes': { grade: 0, build: buildGkFlatShapesWorksheet },
-  '/gk/unit-4/add-sub-stories': { grade: 0, build: buildGkAddSubStoriesWorksheet },
-  '/gk/unit-5/make-10': { grade: 0, build: buildGkMake10Worksheet },
-  '/gk/unit-6/teen-numbers': { grade: 0, build: buildGkTeenNumbersWorksheet },
-  '/gk/unit-7/solid-shapes-measure': { grade: 0, build: buildGkSolidShapesMeasureWorksheet },
-  '/g1/unit-1/add-sub-data': { grade: 1, build: buildG1AddSubDataWorksheet },
-  '/g1/unit-2/story-problems': { grade: 1, build: buildG1StoryProblemsWorksheet },
-  '/g1/unit-3/within-20': { grade: 1, build: buildG1Within20Worksheet },
-  '/g1/unit-4/numbers-to-99': { grade: 1, build: buildG1NumbersTo99Worksheet },
-  '/g1/unit-5/adding-within-100': { grade: 1, build: buildG1AddingWithin100Worksheet },
-  '/g1/unit-6/length-measurement': { grade: 1, build: buildG1LengthMeasurementWorksheet },
-  '/g1/unit-7/geometry-time': { grade: 1, build: buildG1GeometryTimeWorksheet },
-  '/g2/unit-1/add-sub-data': { grade: 2, build: buildG2AddSubDataWorksheet },
-  '/g2/unit-2/add-sub-100': { grade: 2, build: buildG2AddSub100Worksheet },
-  '/g2/unit-3/measuring-length': { grade: 2, build: buildG2MeasuringLengthWorksheet },
-  '/g2/unit-4/number-line-ops': { grade: 2, build: buildG2NumberLineOpsWorksheet },
-  '/g2/unit-5/numbers-to-1000': { grade: 2, build: buildG2NumbersTo1000Worksheet },
-  '/g2/unit-6/geometry-time-money': { grade: 2, build: buildG2GeometryTimeMoneyWorksheet },
-  '/g2/unit-7/add-sub-1000-arrays': { grade: 2, build: buildG2AddSub1000ArraysWorksheet },
-  '/division': { grade: 5, build: buildBoxDivisionWorksheet },
-  '/unit-4/multiply': { grade: 5, build: buildWholeMultiplyWorksheet },
-  '/unit-1/volume': { grade: 5, build: buildVolumeWorksheet },
-  '/unit-2/fractions-division': { grade: 5, build: buildFractionsDivisionWorksheet },
-  '/unit-3/fraction-ops': { grade: 5, build: buildFractionsOpsWorksheet },
-  '/unit-6/unlike-fractions': { grade: 5, build: buildFractionsUnlikeWorksheet },
-  '/decimals/place-value': { grade: 5, build: buildDecimalsPlaceValueWorksheet },
-  '/decimals/add-subtract': { grade: 5, build: buildDecimalsAddSubWorksheet },
-  '/unit-6/powers-of-10': { grade: 5, build: buildPowersOfTenWorksheet },
-  '/decimals/multiply': { grade: 5, build: buildDecimalsMultiplyWorksheet },
-  '/decimals/divide': { grade: 5, build: buildDecimalsDivideWorksheet },
-  '/unit-7/coordinate-plane': { grade: 5, build: buildCoordinatePlaneWorksheet },
-  '/g3/unit-1/equal-groups': { grade: 3, build: buildG3EqualGroupsWorksheet },
-  '/g3/unit-1/scaled-graphs': { grade: 3, build: buildG3ScaledGraphsWorksheet },
-  '/g3/unit-2/area-multiplication': { grade: 3, build: buildG3AreaMultiplicationWorksheet },
-  '/g3/unit-3/add-sub-1000': { grade: 3, build: buildG3AddSub1000Worksheet },
-  '/g3/unit-4/multiplication-division': { grade: 3, build: buildG3MultiplicationDivisionWorksheet },
-  '/g3/unit-5/fractions-number-line': { grade: 3, build: buildG3FractionsNumberLineWorksheet },
-  '/g3/unit-6/measurement-time': { grade: 3, build: buildG3MeasurementTimeWorksheet },
-  '/g3/unit-7/shapes-perimeter': { grade: 3, build: buildG3ShapesPerimeterWorksheet },
-  '/g4/unit-1/factors-multiples': { grade: 4, build: buildG4FactorsMultiplesWorksheet },
-  '/g4/unit-2/fraction-equivalence': { grade: 4, build: buildG4FractionEquivalenceWorksheet },
-  '/g4/unit-3/fraction-operations': { grade: 4, build: buildG4FractionOperationsWorksheet },
-  '/g4/unit-4/place-value-decimals': { grade: 4, build: buildG4PlaceValueDecimalsWorksheet },
-  '/g4/unit-5/comparison-measurement': { grade: 4, build: buildG4ComparisonMeasurementWorksheet },
-  '/g4/unit-6/multi-digit-ops': { grade: 4, build: buildG4MultiDigitOpsWorksheet },
-  '/g4/unit-7/angles-shapes': { grade: 4, build: buildG4AnglesShapesWorksheet },
-};
+const worksheetModules = import.meta.glob<Record<string, unknown>>('../../units/*/worksheet.ts', {
+  eager: true,
+});
+const parsedRoutes = parseStudioRoutesSource(studioRoutesSource);
+const discoveredBuilders = discoverWorksheetBuildersFromModules(worksheetModules, parsedRoutes);
+const builderByUnitDir = new Map(discoveredBuilders.map((b) => [b.id, b]));
+
+const WORKSHEET_BUILDERS: Record<string, { grade: GradeId; build: () => WorksheetSpec }> =
+  Object.fromEntries(
+    parsedRoutes.flatMap((route) => {
+      const found = builderByUnitDir.get(route.unitDir);
+      return found ? [[route.path, { grade: found.grade, build: found.build }]] : [];
+    })
+  );
 
 const ALL_STUDIOS = GRADE_LIST.flatMap((g) =>
   g.units.flatMap((u) =>
@@ -137,7 +60,17 @@ const ALL_STUDIOS = GRADE_LIST.flatMap((g) =>
   )
 );
 
-describe('PrintWorksheetButton PDF payload mapping across all 48 studios', () => {
+describe('PrintWorksheetButton PDF payload mapping across all studios', () => {
+  it('auto-discovers worksheet builders with exact set equality against STUDIO_ROUTE_LIST and GRADE_LIST', () => {
+    const curriculumPaths = ALL_STUDIOS.map((s) => s.path).sort();
+    const routePaths = STUDIO_ROUTE_LIST.map((r) => r.path).sort();
+    const builderPaths = Object.keys(WORKSHEET_BUILDERS).sort();
+    expect(routePaths).toEqual(curriculumPaths);
+    expect(builderPaths).toEqual(curriculumPaths);
+    expect(discoveredBuilders.map((b) => b.id).sort()).toEqual(
+      parsedRoutes.map((r) => r.unitDir).sort()
+    );
+  });
   it.each(ALL_STUDIOS)(
     '$path maps to a bounded, valid PdfWorksheetRequest with exact grade and punctuation-free standard',
     ({ grade, path, builder }) => {
@@ -780,9 +713,13 @@ describe('PrintWorksheetButton, ModeSwitcher, and PDF download orchestration', (
     });
   });
 
-  it('wires triggerDownloadPdf, pdfLoading, and pdfNotice to ModeSwitcher across all 48 studios', () => {
+  it('wires triggerDownloadPdf, pdfLoading, and pdfNotice to ModeSwitcher across all studios', () => {
     const entries = Object.entries(studioSources);
-    expect(entries).toHaveLength(48);
+    const expectedStudioFiles = parsedRoutes
+      .map((r) => `../../units/${r.unitDir}/${r.studioFile}`)
+      .sort();
+    expect(entries.map(([file]) => file).sort()).toEqual(expectedStudioFiles);
+    expect(entries).toHaveLength(STUDIO_ROUTE_LIST.length);
 
     for (const [file, src] of entries) {
       expect(src, `${file} must destructure triggerDownloadPdf`).toContain('triggerDownloadPdf');

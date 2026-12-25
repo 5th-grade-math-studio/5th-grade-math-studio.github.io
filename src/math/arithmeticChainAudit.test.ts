@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
+import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import {
   assertIntermediateNumbersInNarration,
   extractArithmeticEquationsAndVerify,
@@ -7,7 +9,22 @@ import {
   type ArithmeticChainFailure,
 } from './arithmeticChainAudit.ts';
 
-describe('Arithmetic-Chain Invariance Audit (R1 — All 48 Studios)', () => {
+function assertExactSortedSetEquality(
+  actual: readonly string[],
+  expected: readonly string[],
+  context: string
+): void {
+  const actualSet = new Set(actual);
+  const expectedSet = new Set(expected);
+  const missing = expected.filter((item) => !actualSet.has(item)).sort();
+  const extra = actual.filter((item) => !expectedSet.has(item)).sort();
+  expect(
+    [...actual].sort(),
+    `${context} mismatch — missing: [${missing.join(', ')}], extra: [${extra.join(', ')}]`
+  ).toEqual([...expected].sort());
+}
+
+describe('Arithmetic-Chain Invariance Audit (R1 — Registry-Driven All Studios)', () => {
   it('catches synthetic equation mismatches, missing intermediate tokens, and boundary bugs', () => {
     // 1. Mismatched equation in narration (e.g. stale carry or wrong partial product)
     const badPartial = extractArithmeticEquationsAndVerify(
@@ -49,9 +66,16 @@ describe('Arithmetic-Chain Invariance Audit (R1 — All 48 Studios)', () => {
     expect(failures[0].category).toBe('intermediate-number-missing');
   });
 
-  it('passes arithmetic-chain invariance across all 48 Grades K–5 studios', () => {
+  it('passes arithmetic-chain invariance across all Grades K–5 studios in STUDIO_ROUTE_LIST and CURRICULUM_BY_GRADE', () => {
     const report = runArithmeticChainAudit();
-    expect(report.studiosCovered).toBe(48);
+    const studioRoutePaths = STUDIO_ROUTE_LIST.map((r) => r.path);
+    const curriculumPaths = Object.values(CURRICULUM_BY_GRADE).flatMap((curr) =>
+      curr.units.flatMap((u) => u.studios.map((s) => s.path))
+    );
+
+    expect(report.studiosCovered).toBe(studioRoutePaths.length);
+    assertExactSortedSetEquality(report.studioIds, studioRoutePaths, 'report.studioIds vs STUDIO_ROUTE_LIST');
+    assertExactSortedSetEquality(report.studioIds, curriculumPaths, 'report.studioIds vs CURRICULUM_BY_GRADE');
     expect(report.casesChecked).toBeGreaterThan(400);
     expect(report.stepsChecked).toBeGreaterThan(1500);
     expect(report.failures).toEqual([]);

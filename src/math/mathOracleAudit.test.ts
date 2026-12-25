@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GRADE_LIST } from '../data/curriculum.ts';
+import { CURRICULUM_BY_GRADE, GRADE_LIST, getGradeRoutePrefix } from '../data/curriculum.ts';
+import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import {
+  loadParsedStudioRoutes,
   REVIEW_PACKET_SEEDS,
   REVIEW_PACKET_UNIT_SETS,
   WORKSHEET_BUILDERS,
@@ -841,9 +843,45 @@ function verifyWorksheetProblemWithOracle(
   return { matched: false, ok: false, reason: `Unrecognized worksheet prompt [${builderId}]: "${prompt}"` };
 }
 
+function assertExactSortedSetEquality(
+  actual: readonly string[],
+  expected: readonly string[],
+  context: string
+): void {
+  const actualSet = new Set(actual);
+  const expectedSet = new Set(expected);
+  const missing = expected.filter((item) => !actualSet.has(item)).sort();
+  const extra = actual.filter((item) => !expectedSet.has(item)).sort();
+  expect(
+    [...actual].sort(),
+    `${context} mismatch — missing: [${missing.join(', ')}], extra: [${extra.join(', ')}]`
+  ).toEqual([...expected].sort());
+}
+
+function deriveExpectedExitTicketTopicIds(): string[] {
+  return Object.values(CURRICULUM_BY_GRADE).flatMap((curr) => {
+    const routePrefix = getGradeRoutePrefix(curr.grade);
+    const topicPrefix = routePrefix ? `${routePrefix.slice(1)}-` : '';
+    return [`${topicPrefix}mixed`, ...curr.units.map((u) => `${topicPrefix}${u.id}`)];
+  });
+}
+
 describe('R1 Independent Math-Oracle Answer-Key Audit', () => {
-  it('audits all 48 worksheet.ts builders across 5 deterministic seeds (answer keys + stepsSummary equations)', () => {
-    expect(WORKSHEET_BUILDERS).toHaveLength(48);
+  it('audits all auto-discovered worksheet.ts builders across 5 deterministic seeds (answer keys + stepsSummary equations)', () => {
+    const parsedRoutes = loadParsedStudioRoutes();
+    const routeByUnitDir = new Map(parsedRoutes.map((r) => [r.unitDir, r]));
+    const unmappedBuilders = WORKSHEET_BUILDERS.filter((b) => !routeByUnitDir.has(b.id)).map((b) => b.id);
+    expect(unmappedBuilders, `Unmapped worksheet builders: [${unmappedBuilders.join(', ')}]`).toEqual([]);
+
+    const builderPaths = WORKSHEET_BUILDERS.map((b) => routeByUnitDir.get(b.id)!.path);
+    const studioRoutePaths = STUDIO_ROUTE_LIST.map((r) => r.path);
+    const curriculumPaths = Object.values(CURRICULUM_BY_GRADE).flatMap((curr) =>
+      curr.units.flatMap((u) => u.studios.map((s) => s.path))
+    );
+
+    assertExactSortedSetEquality(builderPaths, studioRoutePaths, 'WORKSHEET_BUILDERS vs STUDIO_ROUTE_LIST');
+    assertExactSortedSetEquality(builderPaths, curriculumPaths, 'WORKSHEET_BUILDERS vs CURRICULUM_BY_GRADE');
+    assertExactSortedSetEquality(studioRoutePaths, curriculumPaths, 'STUDIO_ROUTE_LIST vs CURRICULUM_BY_GRADE');
 
     const unmatched: string[] = [];
     const failures: string[] = [];
@@ -873,8 +911,12 @@ describe('R1 Independent Math-Oracle Answer-Key Audit', () => {
     expect(failures).toEqual([]);
   });
 
-  it('audits all 48 exitTicket topics across 20 seeds (4,800 text-self-contained questions)', () => {
-    expect(EXIT_TICKET_TOPICS).toHaveLength(48);
+  it('audits all registry-derived exitTicket topics across 20 seeds (text-self-contained questions)', () => {
+    assertExactSortedSetEquality(
+      EXIT_TICKET_TOPICS.map((t) => t.id),
+      deriveExpectedExitTicketTopicIds(),
+      'EXIT_TICKET_TOPICS vs CURRICULUM_BY_GRADE'
+    );
 
     const unmatched: string[] = [];
     const failures: string[] = [];
@@ -1067,10 +1109,8 @@ describe('R1 Independent Math-Oracle Answer-Key Audit', () => {
     expect(failures).toEqual([]);
   });
 
-  it('audits all 336 curated Warm-Ups and 168 × 5 seeded generated Warm-Ups', () => {
+  it('audits all curated Warm-Ups and seeded generated Warm-Ups across all curriculum grades and units', () => {
     const failures: string[] = [];
-    const grades: readonly WarmUpGrade[] = [0, 1, 2, 3, 4, 5];
-    const units: readonly WarmUpUnitNumber[] = [1, 2, 3, 4, 5, 6, 7];
 
     const checkWarmUpPrompt = (p: WarmUpPrompt, sourceTag: string) => {
       if (p.visual) {
@@ -1198,10 +1238,19 @@ describe('R1 Independent Math-Oracle Answer-Key Audit', () => {
     };
 
     let curatedCount = 0;
-    for (const g of grades) {
-      for (const u of units) {
+    const curriculumGrades = Object.values(CURRICULUM_BY_GRADE);
+    const totalCurriculumUnits = curriculumGrades.reduce((sum, curr) => sum + curr.units.length, 0);
+
+    for (const curr of curriculumGrades) {
+      const g = curr.grade as WarmUpGrade;
+      for (const unitDef of curr.units) {
+        const u = unitDef.unitNumber as WarmUpUnitNumber;
         for (const r of WARM_UP_ROUTINES) {
           const prompts = getWarmUpPrompts(g, u, r.id);
+          expect(
+            prompts.length,
+            `Expected >= 2 curated warm-up prompts for grade=${g} unit=${u} routine=${r.id}`
+          ).toBeGreaterThanOrEqual(2);
           curatedCount += prompts.length;
           for (const p of prompts) {
             checkWarmUpPrompt(p, 'curated');
@@ -1216,7 +1265,7 @@ describe('R1 Independent Math-Oracle Answer-Key Audit', () => {
       }
     }
 
-    expect(curatedCount).toBe(336);
+    expect(curatedCount).toBeGreaterThanOrEqual(totalCurriculumUnits * WARM_UP_ROUTINES.length * 2);
     expect(failures).toEqual([]);
   });
 });
