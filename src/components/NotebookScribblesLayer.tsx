@@ -5,6 +5,8 @@ import type { GradeId } from '../data/curriculum.ts';
 import {
   pickNextScribble,
   pickNextSlot,
+  RARE_COOLDOWN_SPAWNS,
+  RARE_MIN_INITIAL_SPAWNS,
   type ScribbleDef,
   type ScribbleSlotId,
 } from './notebookScribblesData.ts';
@@ -47,11 +49,12 @@ function readCanAnimateEnvironment(): boolean {
 }
 
 export function renderScribbleSvg(active: ActiveScribble, extraClassName: string) {
+  const rareClass = active.scribble.kind === 'rare' ? ' scribble-item-rare' : '';
   return (
     <svg
       key={active.instanceId}
       viewBox={active.scribble.viewBox}
-      className={`scribble-item ${extraClassName}`}
+      className={`scribble-item ${extraClassName}${rareClass}`}
       fill="none"
     >
       {active.scribble.strokes.map((stroke, idx) => (
@@ -81,6 +84,10 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
   const nextInstanceIdRef = useRef(1);
   const activeIdsRef = useRef<{ left: string | null; right: string | null }>({ left: null, right: null });
   const lastIdsRef = useRef<{ left: string | null; right: string | null }>({ left: null, right: null });
+  const totalSpawnsRef = useRef(0);
+  const spawnsSinceRareRef = useRef(RARE_COOLDOWN_SPAWNS);
+  const lastRareIdRef = useRef<string | null>(null);
+  const activeRareSidesRef = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
   const lastSlotsRef = useRef<{ left: ScribbleSlotId | null; right: ScribbleSlotId | null }>({
     left: null,
     right: null,
@@ -146,6 +153,7 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
   useEffect(() => {
     if (!isActive) {
       activeIdsRef.current = { left: null, right: null };
+      activeRareSidesRef.current = { left: false, right: false };
       setLeftActive(null);
       setRightActive(null);
       return;
@@ -166,8 +174,26 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
         const currentOther = activeIdsRef.current[otherSide];
         if (prevOwn) exclude.add(prevOwn);
         if (currentOther) exclude.add(currentOther);
+        if (lastRareIdRef.current) exclude.add(lastRareIdRef.current);
 
-        const scribble = pickNextScribble(gradeRef.current, exclude);
+        const spawnNumber = totalSpawnsRef.current++;
+        const canSpawnRare =
+          !activeRareSidesRef.current[otherSide] &&
+          spawnNumber >= RARE_MIN_INITIAL_SPAWNS &&
+          spawnsSinceRareRef.current >= RARE_COOLDOWN_SPAWNS;
+
+        const scribble = pickNextScribble(gradeRef.current, exclude, Math.random, {
+          allowRare: canSpawnRare,
+        });
+        const isRare = scribble.kind === 'rare';
+        activeRareSidesRef.current[side] = isRare;
+        if (isRare) {
+          spawnsSinceRareRef.current = 0;
+          lastRareIdRef.current = scribble.id;
+        } else {
+          spawnsSinceRareRef.current += 1;
+        }
+
         const slot =
           side === 'right' && layoutModeRef.current === 'side-margins' && keypadOpenRef.current
             ? 'tr'
@@ -183,6 +209,7 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
         const clearTimer = window.setTimeout(() => {
           if (cancelled) return;
           activeIdsRef.current[side] = null;
+          activeRareSidesRef.current[side] = false;
           setSlotState(null);
           scheduleSide(side, QUIET_PAUSE_MS);
         }, SCRIBBLE_LIFE_MS);
@@ -202,6 +229,7 @@ export function NotebookScribblesLayer({ grade }: NotebookScribblesLayerProps) {
         window.clearTimeout(id);
       }
       activeIdsRef.current = { left: null, right: null };
+      activeRareSidesRef.current = { left: false, right: false };
     };
   }, [isActive]);
 

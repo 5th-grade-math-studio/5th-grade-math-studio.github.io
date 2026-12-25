@@ -12,11 +12,16 @@ import {
 } from './NotebookScribblesLayer.tsx';
 import scribblesLayerSource from './NotebookScribblesLayer.tsx?raw';
 import {
+  getRareScribblePool,
   getScribblePool,
   LEFT_SCRIBBLE_SLOTS,
   NOTEBOOK_SCRIBBLES,
   pickNextScribble,
   pickNextSlot,
+  RARE_COOLDOWN_SPAWNS,
+  RARE_MIN_INITIAL_SPAWNS,
+  RARE_NOTEBOOK_SCRIBBLES,
+  RARE_SCRIBBLE_CHANCE,
   RIGHT_SCRIBBLE_SLOTS,
   type ScribbleDelay,
   type ScribbleInk,
@@ -257,6 +262,96 @@ describe('notebookScribblesData', () => {
       }
     }
   });
+
+  it('defines 3 valid rare Easter-egg doodles disjoint from grade pools with 5% rarity constants', () => {
+    expect(RARE_SCRIBBLE_CHANCE).toBe(0.05);
+    expect(RARE_MIN_INITIAL_SPAWNS).toBeGreaterThanOrEqual(1);
+    expect(RARE_COOLDOWN_SPAWNS).toBeGreaterThanOrEqual(1);
+
+    const expectedIds = ['rare-cool-s', 'rare-penrose-triangle', 'rare-paper-airplane'];
+    expect(RARE_NOTEBOOK_SCRIBBLES).toHaveLength(3);
+    expect(RARE_NOTEBOOK_SCRIBBLES.map((s) => s.id)).toEqual(expectedIds);
+
+    const regularIds = new Set(NOTEBOOK_SCRIBBLES.map((s) => s.id));
+    const spoilerEquationPattern = /\d+\s*[+\-×÷*/]\s*\d+\s*=\s*\d+|=\s*\d+/i;
+
+    for (const def of RARE_NOTEBOOK_SCRIBBLES) {
+      expect(regularIds.has(def.id)).toBe(false);
+      expect(def.grade).toBe('all');
+      expect(def.kind).toBe('rare');
+      expect(def.viewBox).toBe('0 0 140 110');
+      expect(def.label.trim().length).toBeGreaterThan(3);
+      expect(def.label).not.toMatch(/<text\b/i);
+      expect(def.label).not.toMatch(spoilerEquationPattern);
+      expect(def.strokes.length).toBeGreaterThanOrEqual(3);
+      expect(def.strokes.length).toBeLessThanOrEqual(10);
+
+      for (const stroke of def.strokes) {
+        expect(stroke.d.trim().length).toBeGreaterThan(4);
+        expect(stroke.d).not.toMatch(/<text\b/i);
+        expect(VALID_INKS.has(stroke.ink)).toBe(true);
+        expect(VALID_DELAYS.has(stroke.delay)).toBe(true);
+
+        const points = extractPathPoints(stroke.d);
+        expect(points.length).toBeGreaterThan(0);
+        for (const pt of points) {
+          expect(Number.isFinite(pt.x)).toBe(true);
+          expect(Number.isFinite(pt.y)).toBe(true);
+          expect(pt.x).toBeGreaterThanOrEqual(0);
+          expect(pt.x).toBeLessThanOrEqual(140);
+          expect(pt.y).toBeGreaterThanOrEqual(0);
+          expect(pt.y).toBeLessThanOrEqual(110);
+        }
+
+        if (stroke.dashed) {
+          const moveCommands = stroke.d.match(/M/g) ?? [];
+          expect(moveCommands.length).toBeGreaterThanOrEqual(2);
+        }
+      }
+    }
+
+    for (const grade of [0, 1, 2, 3, 4, 5, undefined] as const) {
+      expect(getRareScribblePool(grade)).toBe(RARE_NOTEBOOK_SCRIBBLES);
+    }
+  });
+
+  it('pickNextScribble gates rare doodles cleanly with allowRare, rareRng, and excludeIds', () => {
+    const rareIds = new Set(RARE_NOTEBOOK_SCRIBBLES.map((s) => s.id));
+    for (const grade of [0, 1, 2, 3, 4, 5, undefined] as const) {
+      const pickedRare = pickNextScribble(grade, new Set(), () => 0, {
+        allowRare: true,
+        rareRng: () => RARE_SCRIBBLE_CHANCE - 0.001,
+      });
+      expect(rareIds.has(pickedRare.id)).toBe(true);
+      expect(pickedRare.kind).toBe('rare');
+
+      const pickedNormal = pickNextScribble(grade, new Set(), () => 0, {
+        allowRare: true,
+        rareRng: () => RARE_SCRIBBLE_CHANCE,
+      });
+      expect(rareIds.has(pickedNormal.id)).toBe(false);
+      expect(pickedNormal.kind).not.toBe('rare');
+      if (grade !== undefined) {
+        expect(pickedNormal.grade).toBe(grade);
+      }
+
+      const defaultPicked = pickNextScribble(grade, new Set(), () => 0);
+      expect(defaultPicked.kind).not.toBe('rare');
+    }
+
+    const excludedFirstTwo = new Set<string>(['rare-cool-s', 'rare-penrose-triangle']);
+    const onlyRemaining = pickNextScribble(3, excludedFirstTwo, () => 0.5, {
+      allowRare: true,
+      rareRng: () => 0,
+    });
+    expect(onlyRemaining.id).toBe('rare-paper-airplane');
+
+    const fallbackRare = pickNextScribble(3, rareIds, () => 0.999999, {
+      allowRare: true,
+      rareRng: () => 0,
+    });
+    expect(rareIds.has(fallbackRare.id)).toBe(true);
+  });
 });
 
 describe('NotebookScribblesLayer SSR markup & responsive contracts', () => {
@@ -415,6 +510,21 @@ describe('NotebookScribblesLayer SSR markup & responsive contracts', () => {
     expect(sideHtml).toContain('class="scribble-stroke scribble-ink-teal scribble-d10 scribble-stroke-dashed"');
     expect(sideHtml.match(/pathLength="1"/g)).toHaveLength(2);
     expect(sideHtml).not.toMatch(/\sstyle\s*=/i);
+
+    for (const [idx, rareDef] of RARE_NOTEBOOK_SCRIBBLES.entries()) {
+      const rareActive: ActiveScribble = {
+        instanceId: 100 + idx,
+        scribble: rareDef,
+        slot: 'tl',
+      };
+      const rareHtml = renderToStaticMarkup(renderScribbleSvg(rareActive, 'scribble-slot-tl'));
+      expect(rareHtml).toContain('viewBox="0 0 140 110"');
+      expect(rareHtml).toContain('class="scribble-item scribble-slot-tl scribble-item-rare"');
+      expect(rareHtml.match(/pathLength="1"/g)).toHaveLength(rareDef.strokes.length);
+      expect(rareHtml).toMatch(/scribble-ink-(?:graphite|amber|emerald|indigo|teal|rose)/);
+      expect(rareHtml).toMatch(/scribble-d(?:[1-9]|10)/);
+      expect(rareHtml).not.toMatch(/\sstyle\s*=/i);
+    }
   });
 
   it.each([

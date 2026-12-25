@@ -3,7 +3,7 @@ import type { GradeId } from '../data/curriculum.ts';
 export type ScribbleInk = 'graphite' | 'amber' | 'emerald' | 'indigo' | 'teal' | 'rose';
 export type ScribbleDelay = 'd1' | 'd2' | 'd3' | 'd4' | 'd5' | 'd6' | 'd7' | 'd8' | 'd9' | 'd10';
 export type ScribbleSlotId = 'tl' | 'ml' | 'bl' | 'tr' | 'mr' | 'br';
-export type ScribbleKind = 'sketch' | 'handwriting';
+export type ScribbleKind = 'sketch' | 'handwriting' | 'rare';
 
 export interface ScribbleStroke {
   d: string;
@@ -14,12 +14,22 @@ export interface ScribbleStroke {
 
 export interface ScribbleDef {
   id: string;
-  grade: GradeId;
+  grade: GradeId | 'all';
   kind: ScribbleKind;
   label: string;
   viewBox: string;
   strokes: ScribbleStroke[];
 }
+
+export interface PickScribbleOptions {
+  allowRare?: boolean;
+  rareChance?: number;
+  rareRng?: () => number;
+}
+
+export const RARE_SCRIBBLE_CHANCE = 0.05;
+export const RARE_MIN_INITIAL_SPAWNS = 2;
+export const RARE_COOLDOWN_SPAWNS = 8;
 
 export const LEFT_SCRIBBLE_SLOTS: readonly ScribbleSlotId[] = ['tl', 'ml', 'bl'] as const;
 export const RIGHT_SCRIBBLE_SLOTS: readonly ScribbleSlotId[] = ['tr', 'mr', 'br'] as const;
@@ -1062,17 +1072,90 @@ export const NOTEBOOK_SCRIBBLES: readonly ScribbleDef[] = [
   },
 ];
 
+export const RARE_NOTEBOOK_SCRIBBLES: readonly ScribbleDef[] = [
+  {
+    id: 'rare-cool-s',
+    grade: 'all',
+    kind: 'rare',
+    label: 'Classic pointed notebook S doodle',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M46 28 L46 47 M70 28 L70 47 M94 28 L94 47', ink: 'graphite', delay: 'd1' },
+      { d: 'M46 63 L46 82 M70 63 L70 82 M94 63 L94 82', ink: 'graphite', delay: 'd2' },
+      { d: 'M46 47 L70 63 M70 47 L94 63', ink: 'graphite', delay: 'd3' },
+      { d: 'M94 47 L82 55 M46 63 L58 55', ink: 'graphite', delay: 'd4' },
+      { d: 'M46 28 L70 11 L94 28', ink: 'graphite', delay: 'd5' },
+      { d: 'M46 82 L70 99 L94 82', ink: 'graphite', delay: 'd6' },
+      { d: 'M26 24 L26 36 M20 30 L32 30 M114 74 L114 86 M108 80 L120 80', ink: 'amber', delay: 'd7' },
+      { d: 'M109 32 L115 32 M112 29 L112 35 M25 78 L31 78 M28 75 L28 81', ink: 'teal', delay: 'd8' },
+    ],
+  },
+  {
+    id: 'rare-penrose-triangle',
+    grade: 'all',
+    kind: 'rare',
+    label: 'Impossible Penrose triangle optical illusion',
+    viewBox: '0 0 140 110',
+    strokes: [
+      { d: 'M31 93 L109 93 L115.5 81.8', ink: 'graphite', delay: 'd1' },
+      { d: 'M115.5 81.8 L76.5 14.2 L63.5 14.2', ink: 'graphite', delay: 'd2' },
+      { d: 'M63.5 14.2 L24.5 81.8 L31 93', ink: 'graphite', delay: 'd3' },
+      { d: 'M115.5 81.8 L50.5 81.8 L70 48', ink: 'graphite', delay: 'd4' },
+      { d: 'M63.5 14.2 L96 70.5 L57 70.5', ink: 'graphite', delay: 'd5' },
+      { d: 'M31 93 L63.5 36.7 L83 70.5', ink: 'graphite', delay: 'd6' },
+      { d: 'M42 91 L47 83.5 M56 91 L61 83.5 M70 91 L75 83.5 M84 91 L89 83.5 M98 91 L103 83.5', ink: 'indigo', delay: 'd7', dashed: true },
+    ],
+  },
+  {
+    id: 'rare-paper-airplane',
+    grade: 'all',
+    kind: 'rare',
+    label: 'Folded paper airplane with loop-de-loop trail',
+    viewBox: '0 0 140 110',
+    strokes: [
+      {
+        d: 'M14 92 C21 89, 27 86, 33 82 M39 77 C44 72, 48 66, 48 59 M46 53 C43 48, 36 48, 32 52 M28 58 C27 64, 30 70, 36 72 M43 73 C49 72, 55 70, 61 67 M67 64 L73 61',
+        ink: 'teal',
+        delay: 'd1',
+        dashed: true,
+      },
+      { d: 'M64 41 L124 20 L104 68', ink: 'graphite', delay: 'd2' },
+      { d: 'M64 41 L82 53 L124 20', ink: 'graphite', delay: 'd3' },
+      { d: 'M104 68 L88 57 L124 20', ink: 'graphite', delay: 'd4' },
+      { d: 'M82 53 L84 68 L94 61', ink: 'amber', delay: 'd5' },
+      { d: 'M56 35 L66 32 M96 76 L106 72', ink: 'indigo', delay: 'd6' },
+    ],
+  },
+];
+
 export function getScribblePool(grade?: GradeId): readonly ScribbleDef[] {
   if (grade === undefined) return NOTEBOOK_SCRIBBLES;
   const matched = NOTEBOOK_SCRIBBLES.filter((item) => item.grade === grade);
   return matched.length > 0 ? matched : NOTEBOOK_SCRIBBLES;
 }
 
+export function getRareScribblePool(_grade?: GradeId): readonly ScribbleDef[] {
+  return RARE_NOTEBOOK_SCRIBBLES;
+}
+
 export function pickNextScribble(
   grade: GradeId | undefined,
   excludeIds: ReadonlySet<string>,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  options?: PickScribbleOptions
 ): ScribbleDef {
+  if (options?.allowRare) {
+    const rareChance = options.rareChance ?? RARE_SCRIBBLE_CHANCE;
+    const rareRoll = (options.rareRng ?? rng)();
+    const rarePool = getRareScribblePool(grade);
+    if (rarePool.length > 0 && rareRoll < rareChance) {
+      const rareCandidates = rarePool.filter((item) => !excludeIds.has(item.id));
+      const rareSource = rareCandidates.length > 0 ? rareCandidates : rarePool;
+      const rareIdx = Math.floor(rng() * rareSource.length);
+      return rareSource[Math.min(Math.max(rareIdx, 0), rareSource.length - 1)];
+    }
+  }
+
   const pool = getScribblePool(grade);
   const candidates = pool.filter((item) => !excludeIds.has(item.id));
   const source = candidates.length > 0 ? candidates : pool;

@@ -273,6 +273,14 @@
   opacity: 0.78;
 }
 
+.scribble-item-rare .scribble-stroke {
+  stroke-width: 2.15;
+}
+
+.scribble-item-rare .scribble-stroke-dashed {
+  stroke-width: 1.7;
+}
+
 /* Staggered stroke-by-stroke delays (sum fits cleanly inside draw window) */
 .scribble-d1 {
   animation-delay: 0s;
