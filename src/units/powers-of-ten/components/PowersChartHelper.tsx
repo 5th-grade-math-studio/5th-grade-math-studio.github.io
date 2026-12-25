@@ -57,7 +57,7 @@ export function PowersChartHelper({
 
       {tab === 'exponents' ? (
         <div className="space-y-2.5">
-          <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+          <div className="grid grid-cols-2 gap-1.5 @min-[1024px]:grid-cols-1">
             {EXPONENT_ROWS.map((e) => {
               const info = getPowerOfTenInfo(e);
               const rowKey = `pow-${e}`;
@@ -70,7 +70,7 @@ export function PowersChartHelper({
                   type="button"
                   disabled={!clickable || !onSelectPower}
                   onClick={() => onSelectPower?.(e, String(info.valueNum))}
-                  className={`tabular-nums flex min-h-[44px] w-full items-center justify-between rounded-xl border px-2.5 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 lg:text-sm ${
+                  className={`tabular-nums flex min-h-[44px] w-full items-center justify-between rounded-xl border px-2.5 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[1024px]:text-sm ${
                     isSpotlit
                       ? 'border-amber-500 bg-amber-200/80 text-amber-950 ring-2 ring-amber-300'
                       : isActiveExp
@@ -89,7 +89,7 @@ export function PowersChartHelper({
             <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-900/80">
               Shift Direction
             </div>
-            <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+            <div className="grid grid-cols-2 gap-1.5 @min-[1024px]:grid-cols-1">
               <button
                 type="button"
                 disabled={!clickable || !onSelectDirection}
@@ -133,7 +133,7 @@ export function PowersChartHelper({
         </div>
       ) : (
         <div className="space-y-2.5">
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+          <div className="grid grid-cols-1 gap-1.5 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-1">
             {METRIC_CHART_RULES.map((rule) => {
               const isSpotlit = spotlightKey === `rule-${rule.id}`;
               const sameFamily = rule.family === metricFamily;
@@ -145,7 +145,7 @@ export function PowersChartHelper({
                   type="button"
                   disabled={!clickable || !onSelectMetricRule}
                   onClick={() => onSelectMetricRule?.(rule.exponent, labelWithPow, rule.id)}
-                  className={`tabular-nums flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:text-xs ${
+                  className={`tabular-nums flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:text-xs ${
                     isSpotlit
                       ? 'border-amber-500 bg-amber-200/80 text-amber-950 ring-2 ring-amber-300'
                       : sameFamily
@@ -166,7 +166,7 @@ export function PowersChartHelper({
             <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-900/80">
               Power Factors
             </div>
-            <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-2">
+            <div className="grid grid-cols-3 gap-1 @min-[640px]:grid-cols-5 @min-[1024px]:grid-cols-2">
               {METRIC_FACTOR_EXPS.map((e) => {
                 const info = getPowerOfTenInfo(e);
                 const factorKey = `mfac-${e}`;

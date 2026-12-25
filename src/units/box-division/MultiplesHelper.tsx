@@ -26,7 +26,7 @@ export function MultiplesHelper({
   return (
     <aside
       aria-label={`Multiples of ${divisor}`}
-      className="flex flex-col rounded-2xl border-2 border-amber-300 bg-[#fffdf8] p-2.5 shadow-xs sm:p-3"
+      className="flex flex-col rounded-2xl border-2 border-amber-300 bg-[#fffdf8] p-2.5 shadow-xs @min-[640px]:p-3"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-extrabold text-amber-950">Multiples of {divisor}</h3>
@@ -41,8 +41,8 @@ export function MultiplesHelper({
         )}
       </div>
 
-      {/* Compact 3×3 grid on phones/tablets, classic 1-column sidebar on desktop */}
-      <div className="grid grid-cols-3 gap-1.5 lg:grid-cols-1">
+      {/* Compact 3×3 grid when narrow, classic 1-column sidebar when container is wide */}
+      <div className="grid grid-cols-3 gap-1.5 @min-[1024px]:grid-cols-1">
         {rows.map(({ factor, product }) => {
           const isBestFit = mode === 'guided' && largestFit !== null && largestFit === factor;
           const isTooBig =
@@ -56,7 +56,7 @@ export function MultiplesHelper({
               type="button"
               disabled={!clickable}
               onClick={() => onSelectRow?.(factor, product)}
-              className={`tabular-nums flex min-h-[44px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition lg:min-h-0 lg:flex-row lg:justify-between lg:px-3 lg:text-sm ${
+              className={`tabular-nums flex min-h-[44px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition @min-[1024px]:min-h-0 @min-[1024px]:flex-row @min-[1024px]:justify-between @min-[1024px]:px-3 @min-[1024px]:text-sm ${
                 isSpotlit
                   ? 'border-amber-500 bg-amber-200/80 text-amber-950 ring-2 ring-amber-300'
                   : isBestFit
@@ -66,13 +66,13 @@ export function MultiplesHelper({
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
               } ${clickable ? 'cursor-pointer hover:border-teal-500 hover:bg-teal-50/60' : 'cursor-default'}`}
             >
-              <span className="text-[11px] lg:text-sm">
-                <span className="lg:hidden">×{factor}</span>
-                <span className="hidden lg:inline">{divisor} × {factor}</span>
+              <span className="text-[11px] @min-[1024px]:text-sm">
+                <span className="@min-[1024px]:hidden">×{factor}</span>
+                <span className="hidden @min-[1024px]:inline">{divisor} × {factor}</span>
               </span>
-              <span className="font-black lg:font-extrabold">
-                <span className="lg:hidden">{product}</span>
-                <span className="hidden lg:inline">= {product}</span>
+              <span className="font-black @min-[1024px]:font-extrabold">
+                <span className="@min-[1024px]:hidden">{product}</span>
+                <span className="hidden @min-[1024px]:inline">= {product}</span>
               </span>
             </button>
           );

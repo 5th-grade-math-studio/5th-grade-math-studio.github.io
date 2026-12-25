@@ -27,7 +27,7 @@ export function QuadAttributeSvg({
   const pointsAttr = vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
   return (
-    <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-3 sm:p-4">
+    <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-3 @min-[640px]:p-4">
       {/* Toggle chips when interactive */}
       {(onToggleRightAngles || onToggleParallel || onToggleEqualTicks) && (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -77,7 +77,7 @@ export function QuadAttributeSvg({
       )}
 
       {/* SVG Polygon Stage */}
-      <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <div className="flex justify-start overflow-x-auto px-1 @min-[640px]:justify-center">
         <svg
           viewBox="0 0 240 180"
           className="h-auto w-full min-w-[220px] max-w-[340px]"
@@ -196,7 +196,7 @@ export function QuadAttributeSvg({
       </div>
 
       {/* Attribute Checklist */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 @min-[640px]:grid-cols-3">
         <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-[var(--ink)]">
           {quad.rightAngles === 4 ? (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />

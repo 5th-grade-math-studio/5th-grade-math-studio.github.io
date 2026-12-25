@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -226,6 +227,8 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -512,7 +515,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
             : `Count every X mark across the whole line plot.`;
 
   return (
-    <section className="mx-auto max-w-6xl space-y-4">
+    <section className="@container mx-auto max-w-6xl space-y-4">
       <div className="studio-card rounded-3xl p-4 sm:p-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -524,36 +527,46 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
             </h1>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Unit 3 focus tabs"
-            className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
-          >
-            {(
-              [
-                { id: 'ruler', label: 'Inches & Centimeters' },
-                { id: 'compare', label: 'Compare Lengths' },
-                { id: 'line-plot', label: 'Line Plots' },
-              ] as const
-            ).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTabChange(t.id)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
-                    active
-                      ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
-                      : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <EarlyReaderToggle
+              enabled={earlyReaderMode}
+              onToggle={() => {
+                playSound('click');
+                setEarlyReaderMode(!earlyReaderMode);
+              }}
+              accent="emerald"
+            />
+            <div
+              role="tablist"
+              aria-label="Unit 3 focus tabs"
+              className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'ruler', label: 'Inches & Centimeters' },
+                  { id: 'compare', label: 'Compare Lengths' },
+                  { id: 'line-plot', label: 'Line Plots' },
+                ] as const
+              ).map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTabChange(t.id)}
+                    className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      active
+                        ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
+                        : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -612,7 +625,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                       type="button"
                       onClick={() => handleUnitSwitch(u.id)}
                       aria-pressed={unit === u.id}
-                      className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                      className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
                         unit === u.id
                           ? 'border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800'
                           : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)]'
@@ -633,7 +646,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                       applyRulerState(unit, nextLen, nextStart);
                     }}
                     aria-pressed={startTick > 0}
-                    className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                    className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
                       startTick > 0
                         ? 'border-indigo-500 bg-indigo-50 text-indigo-950'
                         : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -675,14 +688,30 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
               {mode === 'explore' && (
                 <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-black text-emerald-950">
+                    <span
+                      className={`text-emerald-950 ${
+                        earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-sm font-black'
+                      }`}
+                    >
                       {objectLabel}: {formatUnitCount(safeLen, unit)}
                       {startTick > 0 ? ` (${startTick + safeLen} − ${startTick})` : ''}
                     </span>
-                    <SpeakButton text={`${objectLabel} measures ${formatUnitCount(safeLen, unit)}.`} />
+                    <SpeakButton
+                      text={`${objectLabel} measures ${formatUnitCount(safeLen, unit)}.`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
-                  <p className="text-xs font-bold text-[var(--ink-muted)]">
-                    Unit Sense: 1 inch is wider than 1 centimeter, so measuring in cm gives a larger number than measuring the same object in inches.
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-xs font-bold text-[var(--ink-muted)]'
+                    }
+                  >
+                    {earlyReaderMode
+                      ? '1 inch is bigger than 1 cm, so cm uses more units.'
+                      : 'Unit Sense: 1 inch is wider than 1 centimeter, so measuring in cm gives a larger number than measuring the same object in inches.'}
                   </p>
                 </div>
               )}
@@ -705,7 +734,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                           setCompareLabel(preset.compareLabel);
                           applyRulerState(preset.unit, preset.length, preset.startTick, preset.label.split(' (')[0]);
                         }}
-                        className="min-h-[44px] cursor-pointer rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-left transition hover:bg-emerald-50/40"
+                        className="min-h-[48px] cursor-pointer rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-left transition hover:bg-emerald-50/40"
                       >
                         <div className="text-xs font-black text-[var(--ink)]">{preset.label}</div>
                         <div className="text-[11px] font-medium text-[var(--ink-muted)]">{preset.note}</div>
@@ -721,11 +750,21 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Step {activeDemoStep.stepNumber} of {demoSteps.length}
                     </span>
-                    <SpeakButton text={`${activeDemoStep.title}. ${activeDemoStep.narration}`} />
+                    <SpeakButton
+                      text={`${activeDemoStep.title}. ${activeDemoStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeDemoStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {activeDemoStep.narration}
                     </p>
                   </div>
@@ -793,7 +832,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                           inputMode="numeric"
                           value={draftStart}
                           onChange={(e) => setDraftStart(e.target.value)}
-                          className="mt-1 block min-h-[44px] w-16 rounded-xl border border-slate-300 px-2 text-center text-sm font-black tabular-nums"
+                          className="mt-1 block min-h-[48px] w-16 rounded-xl border border-slate-300 px-2 text-center text-sm font-black tabular-nums"
                         />
                       </label>
                       <label className="text-[11px] font-bold">
@@ -803,13 +842,13 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                           inputMode="numeric"
                           value={draftLen}
                           onChange={(e) => setDraftLen(e.target.value)}
-                          className="mt-1 block min-h-[44px] w-16 rounded-xl border border-slate-300 px-2 text-center text-sm font-black tabular-nums"
+                          className="mt-1 block min-h-[48px] w-16 rounded-xl border border-slate-300 px-2 text-center text-sm font-black tabular-nums"
                         />
                       </label>
                       <button
                         type="button"
                         onClick={handleApplyCustom}
-                        className="mt-4 min-h-[44px] flex-1 cursor-pointer rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
+                        className="mt-4 min-h-[48px] flex-1 cursor-pointer rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
                       >
                         Load
                       </button>
@@ -829,10 +868,22 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Guided Ruler Check
                     </span>
-                    <SpeakButton text={guidedPrompt} />
+                    <SpeakButton
+                      text={guidedPrompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPrompt}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPrompt}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         ref={guidedInputRef}
@@ -846,14 +897,14 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         }}
                         aria-label="Measured length"
                         placeholder="?"
-                        className="min-h-[44px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
+                        className="min-h-[48px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
                       />
                       <span className="text-xs font-extrabold text-slate-700">{unit}</span>
                       <button
                         type="button"
                         onClick={handleGuidedCheck}
                         disabled={guidedDone}
-                        className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+                        className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         Check
@@ -867,7 +918,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         playSound('click');
                         setGuidedShowStep((v) => !v);
                       }}
-                      className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-3 text-xs font-extrabold text-amber-950"
+                      className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-3 text-xs font-extrabold text-amber-950"
                     >
                       <Lightbulb className="h-3.5 w-3.5" />
                       {guidedShowStep ? 'Hide Step' : 'Show Step'}
@@ -875,7 +926,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <button
                       type="button"
                       onClick={handleNextGuided}
-                      className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)]"
+                      className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)]"
                     >
                       <Dices className="h-3.5 w-3.5" />
                       New Object
@@ -889,13 +940,20 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -921,7 +979,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                       type="button"
                       onClick={() => handleUnitSwitch(u.id)}
                       aria-pressed={unit === u.id}
-                      className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                      className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
                         unit === u.id
                           ? 'border-emerald-700 bg-emerald-700 text-white'
                           : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)]'
@@ -987,9 +1045,15 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     </span>
                     <SpeakButton
                       text={`${objectLabel} is ${formatUnitCount(safeLen, unit)} and ${compareLabel} is ${formatUnitCount(safeCompareLen, unit)}.`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                     />
                   </div>
-                  <div className="rounded-xl border border-emerald-300 bg-white p-3 text-xs font-bold text-[var(--ink)]">
+                  <div
+                    className={`rounded-xl border border-emerald-300 bg-white p-3 text-[var(--ink)] ${
+                      earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-xs font-bold'
+                    }`}
+                  >
                     {Math.max(safeLen, safeCompareLen)} − {Math.min(safeLen, safeCompareLen)} ={' '}
                     <span className="font-black text-emerald-800">
                       {formatUnitCount(Math.abs(safeLen - safeCompareLen), unit)}
@@ -1003,7 +1067,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         type="button"
                         onClick={() => setLength((v) => Math.max(1, v - 1))}
                         aria-label={`Decrease ${objectLabel}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border bg-white"
+                        className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border bg-white"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -1011,7 +1075,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         type="button"
                         onClick={() => setLength((v) => Math.min(maxUnits, v + 1))}
                         aria-label={`Increase ${objectLabel}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border bg-white"
+                        className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border bg-white"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -1022,7 +1086,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         type="button"
                         onClick={() => setCompareLen((v) => Math.max(1, v - 1))}
                         aria-label={`Decrease ${compareLabel}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border bg-white"
+                        className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border bg-white"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -1030,7 +1094,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         type="button"
                         onClick={() => setCompareLen((v) => Math.min(maxUnits, v + 1))}
                         aria-label={`Increase ${compareLabel}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border bg-white"
+                        className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border bg-white"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -1045,11 +1109,21 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Step {activeDemoStep.stepNumber} of {demoSteps.length}
                     </span>
-                    <SpeakButton text={`${activeDemoStep.title}. ${activeDemoStep.narration}`} />
+                    <SpeakButton
+                      text={`${activeDemoStep.title}. ${activeDemoStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeDemoStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {activeDemoStep.narration}
                     </p>
                   </div>
@@ -1116,10 +1190,22 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Compare Difference
                     </span>
-                    <SpeakButton text={guidedPrompt} />
+                    <SpeakButton
+                      text={guidedPrompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPrompt}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPrompt}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         ref={guidedInputRef}
@@ -1133,14 +1219,14 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         }}
                         aria-label="Length difference"
                         placeholder="?"
-                        className="min-h-[44px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
+                        className="min-h-[48px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
                       />
                       <span className="text-xs font-extrabold text-slate-700">{unit}</span>
                       <button
                         type="button"
                         onClick={handleGuidedCheck}
                         disabled={guidedDone}
-                        className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+                        className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         Check
@@ -1154,7 +1240,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         playSound('click');
                         setGuidedShowStep((v) => !v);
                       }}
-                      className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-3 text-xs font-extrabold text-amber-950"
+                      className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-3 text-xs font-extrabold text-amber-950"
                     >
                       <Lightbulb className="h-3.5 w-3.5" />
                       {guidedShowStep ? 'Hide Step' : 'Show Step'}
@@ -1162,7 +1248,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <button
                       type="button"
                       onClick={handleNextGuided}
-                      className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)]"
+                      className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)]"
                     >
                       <Dices className="h-3.5 w-3.5" />
                       New Pair
@@ -1176,13 +1262,20 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1210,7 +1303,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                       resetGuidedState();
                     }}
                     aria-pressed={plotIdx === idx}
-                    className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
+                    className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
                       plotIdx === idx
                         ? 'border-emerald-700 bg-emerald-700 text-white'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)]'
@@ -1254,9 +1347,15 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     </span>
                     <SpeakButton
                       text={`Most common length is ${formatUnitCount(plotStats.mostCommon, activeDataset.unit)}. Range is ${formatUnitCount(plotStats.range, activeDataset.unit)}.`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                  <div
+                    className={`grid grid-cols-2 gap-2 ${
+                      earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-xs font-bold'
+                    }`}
+                  >
                     <div className="rounded-lg bg-slate-50 p-2">Shortest: {formatUnitCount(plotStats.min, activeDataset.unit)}</div>
                     <div className="rounded-lg bg-slate-50 p-2">Longest: {formatUnitCount(plotStats.max, activeDataset.unit)}</div>
                     <div className="rounded-lg bg-emerald-50 p-2">Most Common: {formatUnitCount(plotStats.mostCommon, activeDataset.unit)}</div>
@@ -1271,11 +1370,21 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Step {activeDemoStep.stepNumber} of {demoSteps.length}
                     </span>
-                    <SpeakButton text={`${activeDemoStep.title}. ${activeDemoStep.narration}`} />
+                    <SpeakButton
+                      text={`${activeDemoStep.title}. ${activeDemoStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeDemoStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {activeDemoStep.narration}
                     </p>
                   </div>
@@ -1342,7 +1451,11 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Guided Line Plot
                     </span>
-                    <SpeakButton text={guidedPrompt} />
+                    <SpeakButton
+                      text={guidedPrompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {(
@@ -1361,7 +1474,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                           resetGuidedState();
                         }}
                         aria-pressed={plotQuestionKind === qk.id}
-                        className={`min-h-[44px] flex-1 cursor-pointer rounded-xl border px-2 text-xs font-extrabold ${
+                        className={`min-h-[48px] flex-1 cursor-pointer rounded-xl border px-2 text-xs font-extrabold ${
                           plotQuestionKind === qk.id
                             ? 'border-emerald-700 bg-emerald-700 text-white'
                             : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)]'
@@ -1372,7 +1485,15 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     ))}
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPrompt}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPrompt}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         ref={guidedInputRef}
@@ -1386,13 +1507,13 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         }}
                         aria-label="Line plot answer"
                         placeholder="?"
-                        className="min-h-[44px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
+                        className="min-h-[48px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
                       />
                       <button
                         type="button"
                         onClick={handleGuidedCheck}
                         disabled={guidedDone}
-                        className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+                        className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         Check
@@ -1406,7 +1527,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                         playSound('click');
                         setGuidedShowStep((v) => !v);
                       }}
-                      className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-3 text-xs font-extrabold text-amber-950"
+                      className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-3 text-xs font-extrabold text-amber-950"
                     >
                       <Lightbulb className="h-3.5 w-3.5" />
                       {guidedShowStep ? 'Hide Step' : 'Show Step'}
@@ -1414,7 +1535,7 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     <button
                       type="button"
                       onClick={handleNextGuided}
-                      className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)]"
+                      className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)]"
                     >
                       <Dices className="h-3.5 w-3.5" />
                       New Plot
@@ -1428,13 +1549,20 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1539,8 +1667,20 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
 
               <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)]">{sprintProblem.prompt}</h2>
-                  <SpeakButton text={sprintProblem.prompt} />
+                  <h2
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-base font-black text-[var(--ink)]'
+                    }
+                  >
+                    {sprintProblem.prompt}
+                  </h2>
+                  <SpeakButton
+                    text={sprintProblem.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1556,13 +1696,13 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                     }}
                     aria-label="Sprint answer"
                     placeholder="?"
-                    className="min-h-[44px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
+                    className="min-h-[48px] w-24 rounded-xl border-2 border-dashed border-emerald-400/80 bg-emerald-50 px-3 text-center text-base font-black tabular-nums text-emerald-950"
                   />
                   <button
                     type="button"
                     onClick={handleSprintCheck}
                     disabled={sprintSolved}
-                    className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+                    className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     Check
@@ -1572,20 +1712,27 @@ export function MeasuringLengthStudio({ params, updateParams }: MeasuringLengthS
                 {sprintFeedback && (
                   <div
                     role="status"
-                    className={`rounded-xl border p-3 text-xs font-bold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                      earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                    } ${
                       sprintFeedback.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'
                     }`}
                   >
-                    {sprintFeedback.text}
+                    <span>{sprintFeedback.text}</span>
+                    <SpeakButton
+                      text={sprintFeedback.text}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                 )}
 
                 <button
                   type="button"
                   onClick={handleNextSprint}
-                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] hover:bg-emerald-50/50"
+                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] hover:bg-emerald-50/50"
                 >
                   <Dices className="h-4 w-4" />
                   Next Sprint Problem

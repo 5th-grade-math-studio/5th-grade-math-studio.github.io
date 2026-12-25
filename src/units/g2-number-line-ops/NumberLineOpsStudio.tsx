@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -203,6 +204,8 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -422,36 +425,46 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
             </h1>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Unit 4 focus tabs"
-            className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
-          >
-            {(
-              [
-                { id: 'add-jumps', label: 'Add Jumps (+)' },
-                { id: 'sub-jumps', label: 'Subtract Jumps (−)' },
-                { id: 'missing-jump', label: 'Missing Jump (?)' },
-              ] as const
-            ).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTabChange(t.id)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
-                    active
-                      ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
-                      : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <EarlyReaderToggle
+              enabled={earlyReaderMode}
+              onToggle={() => {
+                playSound('click');
+                setEarlyReaderMode(!earlyReaderMode);
+              }}
+              accent="emerald"
+            />
+            <div
+              role="tablist"
+              aria-label="Unit 4 focus tabs"
+              className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'add-jumps', label: 'Add Jumps (+)' },
+                  { id: 'sub-jumps', label: 'Subtract Jumps (−)' },
+                  { id: 'missing-jump', label: 'Missing Jump (?)' },
+                ] as const
+              ).map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTabChange(t.id)}
+                    className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      active
+                        ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
+                        : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -567,7 +580,11 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
               {mode === 'explore' && (
                 <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm font-black tabular-nums text-emerald-950">
+                    <div
+                      className={`tabular-nums text-emerald-950 ${
+                        earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-sm font-black'
+                      }`}
+                    >
                       {useManualExplore
                         ? `Custom Hops: ${start} ${exploreTotalJump >= 0 ? `+ ${exploreTotalJump}` : `− ${Math.abs(exploreTotalJump)}`} = ${exploreCurrentEnd} (${formatJumpWord(exploreJumps.length)})`
                         : `${sol.equationText} (${formatJumpWord(sol.jumps.length)})`}
@@ -586,9 +603,22 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                           Clear Hops
                         </button>
                       )}
-                      <SpeakButton text={sol.narration} />
+                      <SpeakButton
+                        text={sol.narration}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   </div>
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-xs font-bold text-[var(--ink-muted)]'
+                    }
+                  >
+                    {sol.narration}
+                  </p>
 
                   <div className="flex flex-wrap items-center gap-4">
                     <div className="flex items-center gap-1.5">
@@ -690,11 +720,21 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Step {activeDemoStep.stepNumber} of {sol.steps.length}
                     </span>
-                    <SpeakButton text={`${activeDemoStep.title}. ${activeDemoStep.narration}`} />
+                    <SpeakButton
+                      text={`${activeDemoStep.title}. ${activeDemoStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeDemoStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold leading-relaxed text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {activeDemoStep.narration}
                     </p>
                   </div>
@@ -795,10 +835,22 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Guided Jump Check
                     </span>
-                    <SpeakButton text={guidedPrompt} />
+                    <SpeakButton
+                      text={guidedPrompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPrompt}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPrompt}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         ref={guidedInputRef}
@@ -854,13 +906,20 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -941,8 +1000,20 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
 
               <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)]">{sprintProblem.prompt}</h2>
-                  <SpeakButton text={sprintProblem.prompt} />
+                  <h2
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-base font-black text-[var(--ink)]'
+                    }
+                  >
+                    {sprintProblem.prompt}
+                  </h2>
+                  <SpeakButton
+                    text={sprintProblem.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -974,13 +1045,20 @@ export function NumberLineOpsStudio({ params, updateParams }: NumberLineOpsStudi
                 {sprintFeedback && (
                   <div
                     role="status"
-                    className={`rounded-xl border p-3 text-xs font-bold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                      earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                    } ${
                       sprintFeedback.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'
                     }`}
                   >
-                    {sprintFeedback.text}
+                    <span>{sprintFeedback.text}</span>
+                    <SpeakButton
+                      text={sprintFeedback.text}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                 )}
 

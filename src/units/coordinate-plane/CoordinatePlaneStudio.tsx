@@ -17,11 +17,8 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
-import { DEMO_SPEED_MS, type DemoSpeed } from '../../hooks/useStudioShell.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
+import { useStudioShell, type DemoSpeed } from '../../hooks/useStudioShell.ts';
 import { buildCoordinatePlaneWorksheet } from './worksheet.ts';
 import {
   buildPatternNextSteps,
@@ -47,8 +44,8 @@ import { CoordinateGridSvg } from './components/CoordinateGridSvg.tsx';
 import { OrderedPairHelper } from './components/OrderedPairHelper.tsx';
 
 type SubTab = 'plot' | 'shapes' | 'patterns';
-type SpeedKey = DemoSpeed;
-const SPEED_MS: Record<SpeedKey, number> = DEMO_SPEED_MS;
+
+const VALID_MODES: ReadonlySet<string> = new Set(['explore', 'demo', 'guided', 'sprint']);
 
 const DEFAULT_PLOTTED: CoordPoint[] = [
   { x: 2, y: 3, label: 'A' },
@@ -58,11 +55,6 @@ const DEFAULT_PLOTTED: CoordPoint[] = [
 function parseTab(raw?: string): SubTab {
   if (raw === 'shapes' || raw === 'patterns' || raw === 'plot') return raw;
   return 'plot';
-}
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
 }
 
 const COLOR_KEY: ColorKeyItem[] = [
@@ -130,10 +122,12 @@ function buildTabParamsPatch(
 }
 
 export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildCoordinatePlaneWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const initialMode = useMemo(() => parseMode(params.mode), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const initialMode: StudioMode = useMemo(
+    () => (params.mode && VALID_MODES.has(params.mode) ? (params.mode as StudioMode) : 'explore'),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const initialTab = useMemo(() => parseTab(params.tab), []); // eslint-disable-line react-hooks/exhaustive-deps
   const initialPlotted = useMemo(() => {
     const decoded = decodePointsParam(params.pts);
@@ -146,8 +140,62 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   const initialShapeIdx = useMemo(() => findShapePresetIndex(params.shape), []); // eslint-disable-line react-hooks/exhaustive-deps
   const initialPatternIdx = useMemo(() => findPatternPresetIndex(params.pat), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [mode, setMode] = useState<StudioMode>(initialMode);
-  const [tab, setTab] = useState<SubTab>(initialTab);
+  // Shapes & Patterns presets
+  const [shapeIdx, setShapeIdx] = useState(initialShapeIdx);
+  const shapeIdxRef = useRef(shapeIdx);
+  shapeIdxRef.current = shapeIdx;
+  const [patternIdx, setPatternIdx] = useState(initialPatternIdx);
+  const patternIdxRef = useRef(patternIdx);
+  patternIdxRef.current = patternIdx;
+
+  const activeShape = SHAPE_PRESETS[shapeIdx];
+  const activePattern = PATTERN_PRESETS[patternIdx];
+
+  const currentModeFromParams: StudioMode =
+    params.mode && VALID_MODES.has(params.mode) ? (params.mode as StudioMode) : 'explore';
+  const currentTabFromParams = parseTab(params.tab);
+  const demoStepCount =
+    currentTabFromParams === 'patterns' ? Math.max(1, activePattern.points.length - 1) : 3;
+
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<SubTab>({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildCoordinatePlaneWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'plot',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      currentModeFromParams === 'guided' || currentModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const tabRef = useRef(tab);
@@ -168,17 +216,6 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   const [customY, setCustomY] = useState('');
   const [customError, setCustomError] = useState<string | null>(null);
 
-  // Shapes & Patterns presets + Explore reveal state
-  const [shapeIdx, setShapeIdx] = useState(initialShapeIdx);
-  const shapeIdxRef = useRef(shapeIdx);
-  shapeIdxRef.current = shapeIdx;
-  const [patternIdx, setPatternIdx] = useState(initialPatternIdx);
-  const patternIdxRef = useRef(patternIdx);
-  patternIdxRef.current = patternIdx;
-
-  const activeShape = SHAPE_PRESETS[shapeIdx];
-  const activePattern = PATTERN_PRESETS[patternIdx];
-
   const [shapeRevealedVerts, setShapeRevealedVerts] = useState<Set<number>>(
     () => new Set(SHAPE_PRESETS[initialShapeIdx].vertices.map((_, idx) => idx))
   );
@@ -197,11 +234,6 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   const [spotlightX, setSpotlightX] = useState<number | null>(null);
   const [spotlightY, setSpotlightY] = useState<number | null>(null);
   const [spotlightPoint, setSpotlightPoint] = useState<CoordPoint | null>(null);
-
-  // Demo step
-  const [demoStep, setDemoStep] = useState(0);
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
 
   // Guided / Sprint target point & multi-step state
   const [targetPt, setTargetPt] = useState<CoordPoint>(initialTargetPt);
@@ -267,7 +299,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   useEffect(() => {
     if (didInitSyncRef.current) return;
     didInitSyncRef.current = true;
-    const missingMode = parseMode(params.mode) !== params.mode;
+    const missingMode = !params.mode || !VALID_MODES.has(params.mode);
     const missingTab = parseTab(params.tab) !== params.tab;
     let missingProblem = false;
     if (initialTab === 'plot') {
@@ -295,29 +327,29 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Required multi-tab params.tab sync guard (never calls updateParams or playSound)
+  // Reset per-tab state when tab changes (internal or external)
+  const prevTabRef = useRef(tab);
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    tabRef.current = nextTab;
-    setTab(nextTab);
-    setDemoPlaying(false);
-    setDemoStep(0);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetDemo();
     resetChallengeState();
-  }, [params.tab, resetChallengeState]);
+  }, [tab, resetDemo, resetChallengeState]);
 
-  // External hashchange / Back-Forward params sync (never calls updateParams or playSound)
+  // Reset per-mode state when mode changes (internal or external)
+  const prevModeRef = useRef(mode);
   useEffect(() => {
-    const incomingMode = parseMode(params.mode);
-    const incomingTab = parseTab(params.tab);
+    if (prevModeRef.current === mode) return;
+    prevModeRef.current = mode;
+    resetDemo();
+    resetChallengeState();
+  }, [mode, resetDemo, resetChallengeState]);
 
-    if (incomingMode !== modeRef.current) {
-      modeRef.current = incomingMode;
-      setMode(incomingMode);
-      setDemoPlaying(false);
-      setDemoStep(0);
-      resetChallengeState();
-    }
+  // External hashchange / Back-Forward problem params sync (never calls updateParams or playSound)
+  useEffect(() => {
+    const incomingMode: StudioMode =
+      params.mode && VALID_MODES.has(params.mode) ? (params.mode as StudioMode) : 'explore';
+    const incomingTab = parseTab(params.tab);
 
     if (incomingTab === 'plot') {
       if (incomingMode === 'explore' && params.pts) {
@@ -347,8 +379,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         setShapeIdx(idx);
         setShapeRevealedVerts(new Set(SHAPE_PRESETS[idx].vertices.map((_, i) => i)));
         setShapeShowPoly(true);
-        setDemoPlaying(false);
-        setDemoStep(0);
+        resetDemo();
         resetChallengeState();
       }
     } else if (incomingTab === 'patterns' && params.pat) {
@@ -358,12 +389,11 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         setPatternIdx(idx);
         setPatternRevealedPts(new Set(PATTERN_PRESETS[idx].points.map((_, i) => i)));
         setPatternShowLine(true);
-        setDemoPlaying(false);
-        setDemoStep(0);
+        resetDemo();
         resetChallengeState();
       }
     }
-  }, [params, resetChallengeState]);
+  }, [params.mode, params.tab, params.pts, params.x, params.y, params.shape, params.pat, resetDemo, resetChallengeState]);
 
   const patternSplit = getPatternNextPoint(activePattern);
   const demoMaxStep = tab === 'patterns' ? Math.max(0, activePattern.points.length - 2) : 2;
@@ -386,48 +416,6 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   }, [tab, activeShape, activePattern, targetPt]);
 
   const currentStep = guidedSteps[Math.min(guidedStepIdx, guidedSteps.length - 1)];
-
-  // StrictMode-safe Demo timer
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStep >= demoMaxStep) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      const next = Math.min(demoMaxStep, demoStep + 1);
-      setDemoStep(next);
-      playSound(next >= demoMaxStep ? 'complete' : 'step');
-    }, SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStep, demoMaxStep, demoSpeed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const next = Math.min(demoMaxStep, demoStep + 1);
-        if (next !== demoStep) {
-          setDemoStep(next);
-          playSound(next >= demoMaxStep ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const prev = Math.max(0, demoStep - 1);
-        if (prev !== demoStep) {
-          setDemoStep(prev);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoMaxStep, playSound]);
 
   const plotStoryPt = mode === 'explore' ? plotted[plotted.length - 1] : targetPt;
   const showStoryCard =
@@ -641,25 +629,22 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   }, [solved, guidedStepIdx, playSound]);
 
   // Wire global On-Screen Keypad
-  useEffect(() => {
-    if ((mode === 'guided' || mode === 'sprint') && !solved) {
-      registerKeypadHandler((key: KeypadKey) => {
-        if (key === 'ENTER') handleCheckInputs();
-        else if (key === 'BACKSPACE') {
-          if (activeField === 'x') setGuessX((v) => v.slice(0, -1));
-          else setGuessY((v) => v.slice(0, -1));
-        } else if (key === 'CLEAR') {
-          if (activeField === 'x') setGuessX('');
-          else setGuessY('');
-        } else if (key !== '.') {
-          if (activeField === 'x') setGuessX((v) => (v.length < 2 ? v + key : v));
-          else setGuessY((v) => (v.length < 2 ? v + key : v));
+  keypadActionRef.current =
+    (mode === 'guided' || mode === 'sprint') && !solved
+      ? (key: KeypadKey) => {
+          if (key === 'ENTER') handleCheckInputs();
+          else if (key === 'BACKSPACE') {
+            if (activeField === 'x') setGuessX((v) => v.slice(0, -1));
+            else setGuessY((v) => v.slice(0, -1));
+          } else if (key === 'CLEAR') {
+            if (activeField === 'x') setGuessX('');
+            else setGuessY('');
+          } else if (key !== '.') {
+            if (activeField === 'x') setGuessX((v) => (v.length < 2 ? v + key : v));
+            else setGuessY((v) => (v.length < 2 ? v + key : v));
+          }
         }
-      });
-      return () => registerKeypadHandler(null);
-    }
-    registerKeypadHandler(null);
-  }, [mode, solved, activeField, handleCheckInputs, registerKeypadHandler]);
+      : null;
 
   // Explore handlers
   const handleAddCustomExplorePoint = useCallback(() => {
@@ -885,13 +870,6 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const xGuideOnly =
     (mode === 'guided' || mode === 'sprint') && !solved && guidedStepIdx === 1
       ? currentStep.target.x
@@ -906,7 +884,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
     mode === 'sprint' ? 'peek' : mode === 'guided' ? 'guided' : 'demo';
 
   const renderChallengeControls = () => (
-    <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 sm:p-4">
+    <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 @min-[640px]:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="text-xs font-extrabold uppercase tracking-wide text-teal-800">
@@ -1029,15 +1007,13 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
-          setMode(m);
-          setDemoPlaying(false);
-          setDemoStep(0);
+          resetDemo();
           resetChallengeState();
-          updateParams(buildTabParamsPatch(m, tab, plotted, targetPt, shapeIdx, patternIdx));
+          setMode(m, buildTabParamsPatch(m, tab, plotted, targetPt, shapeIdx, patternIdx));
         }}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
@@ -1047,7 +1023,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
       />
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
-        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5">
+        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5">
           {(
             [
               { id: 'plot', label: 'Plot & Read (x, y)', short: 'Plot (x, y)' },
@@ -1060,18 +1036,16 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               type="button"
               onClick={() => {
                 playSound('click');
-                setTab(item.id);
-                setDemoPlaying(false);
-                setDemoStep(0);
+                resetDemo();
                 resetChallengeState();
-                updateParams(buildTabParamsPatch(mode, item.id, plotted, targetPt, shapeIdx, patternIdx));
+                setTab(item.id, buildTabParamsPatch(mode, item.id, plotted, targetPt, shapeIdx, patternIdx));
               }}
-              className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold sm:px-3 sm:text-sm ${
+              className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold @min-[640px]:px-3 @min-[640px]:text-sm ${
                 tab === item.id ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20' : 'text-[var(--ink-muted)]'
               }`}
             >
-              <span className="sm:hidden">{item.short}</span>
-              <span className="hidden sm:inline">{item.label}</span>
+              <span className="@min-[640px]:hidden">{item.short}</span>
+              <span className="hidden @min-[640px]:inline">{item.label}</span>
             </button>
           ))}
         </div>
@@ -1128,8 +1102,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     setShapeIdx(i);
                     setShapeRevealedVerts(new Set(s.vertices.map((_, vi) => vi)));
                     setShapeShowPoly(true);
-                    setDemoPlaying(false);
-                    setDemoStep(0);
+                    resetDemo();
                     resetChallengeState();
                     updateParams(buildTabParamsPatch(mode, tab, plotted, targetPt, i, patternIdx));
                   }}
@@ -1151,8 +1124,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                     setPatternIdx(i);
                     setPatternRevealedPts(new Set(p.points.map((_, pi) => pi)));
                     setPatternShowLine(true);
-                    setDemoPlaying(false);
-                    setDemoStep(0);
+                    resetDemo();
                     resetChallengeState();
                     updateParams(buildTabParamsPatch(mode, tab, plotted, targetPt, shapeIdx, i));
                   }}
@@ -1211,10 +1183,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               <button
                 type="button"
                 disabled={demoStep === 0}
-                onClick={() => {
-                  setDemoPlaying(false);
-                  setDemoStep((p) => Math.max(0, p - 1));
-                }}
+                onClick={stepDemoPrev}
                 className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1223,12 +1192,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               <button
                 type="button"
                 disabled={demoStep >= demoMaxStep}
-                onClick={() => {
-                  setDemoPlaying(false);
-                  const next = Math.min(demoMaxStep, demoStep + 1);
-                  setDemoStep(next);
-                  playSound(next >= demoMaxStep ? 'complete' : 'step');
-                }}
+                onClick={stepDemoNext}
                 className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
               >
                 Next Step
@@ -1236,23 +1200,23 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
               </button>
               <button
                 type="button"
-                aria-pressed={demoPlaying}
+                aria-pressed={autoPlay}
                 onClick={() => {
-                  if (demoStep >= demoMaxStep) setDemoStep(0);
-                  setDemoPlaying((p) => !p);
+                  if (demoStep >= demoMaxStep) resetDemo();
+                  setAutoPlay((p) => !p);
                 }}
                 className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${
-                  demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
+                  autoPlay ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                 }`}
               >
-                {demoPlaying ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
-                {demoPlaying ? 'Pause' : 'Auto-Play'}
+                {autoPlay ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+                {autoPlay ? 'Pause' : 'Auto-Play'}
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setDemoPlaying(false);
-                  setDemoStep(0);
+                  resetDemo();
+                  playSound('click');
                 }}
                 aria-label="Reset demo steps"
                 className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
@@ -1263,14 +1227,14 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
-                {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                {(['slow', 'normal', 'fast'] as DemoSpeed[]).map((s) => (
                   <button
                     key={s}
                     type="button"
-                    aria-pressed={demoSpeed === s}
-                    onClick={() => setDemoSpeed(s)}
+                    aria-pressed={speed === s}
+                    onClick={() => setSpeed(s)}
                     className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${
-                      demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                      speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                     }`}
                   >
                     {s}
@@ -1284,11 +1248,11 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
           </div>
         )}
 
-        <div className={`grid gap-4 ${helperVisible ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+        <div className={`grid gap-4 ${helperVisible ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
           <div className="min-w-0">
             {/* TAB 1: PLOT & READ */}
             {tab === 'plot' && (
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_270px]">
+              <div className="grid gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_270px]">
                 <CoordinateGridSvg
                   points={
                     mode === 'explore'
@@ -1476,7 +1440,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
             {/* TAB 2: 2D SHAPES */}
             {tab === 'shapes' && (
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_270px]">
+              <div className="grid gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_270px]">
                 <CoordinateGridSvg
                   points={shapeVisibleVerts}
                   connectPolygon={
@@ -1501,7 +1465,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
                       <div className="text-lg font-black text-[var(--ink)]">{activeShape.name}</div>
                       <SpeakButton text={mode === 'demo' ? demoNarration : `${activeShape.name}: ${activeShape.properties}`} />
                     </div>
-                    <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+                    <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink-muted)] @min-[640px]:text-sm">
                       {mode === 'demo' ? demoNarration : activeShape.properties}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-1.5">
@@ -1534,7 +1498,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
             {/* TAB 3: NUMBER PATTERNS */}
             {tab === 'patterns' && (
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_270px]">
+              <div className="grid gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_270px]">
                 <CoordinateGridSvg
                   points={mode === 'explore' ? activePattern.points : patternTablePoints}
                   connectPolyline={mode === 'explore' ? patternShowLine : true}
@@ -1649,7 +1613,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
           <div
             role="status"
             aria-live="polite"
-            className={`mt-4 flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+            className={`mt-4 flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold @min-[640px]:text-sm ${
               feedback.kind === 'ok'
                 ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                 : feedback.kind === 'info'

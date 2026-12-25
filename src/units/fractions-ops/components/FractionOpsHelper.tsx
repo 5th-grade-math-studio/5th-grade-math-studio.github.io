@@ -59,7 +59,7 @@ export function FractionOpsHelper({
 
       {/* TAB: AREA */}
       {tab === 'area' && (
-        <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+        <div className="grid grid-cols-2 gap-1.5 @min-[1024px]:grid-cols-1">
           <button
             type="button"
             disabled={!clickable}
@@ -151,7 +151,7 @@ export function FractionOpsHelper({
           </button>
 
           {mode === 'demo' && (
-            <div className="tabular-nums col-span-2 flex min-h-[44px] items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-extrabold text-emerald-950 lg:col-span-1">
+            <div className="tabular-nums col-span-2 flex min-h-[44px] items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-extrabold text-emerald-950 @min-[1024px]:col-span-1">
               <span>Product</span>
               <span>
                 {areaSol.overlapSquares}/{areaSol.squaresPerWhole}
@@ -163,7 +163,7 @@ export function FractionOpsHelper({
           )}
 
           {mode === 'guided' && activeAreaPhase === 'simplify' && (
-            <div className="tabular-nums col-span-2 flex min-h-[44px] items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-950 lg:col-span-1">
+            <div className="tabular-nums col-span-2 flex min-h-[44px] items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-950 @min-[1024px]:col-span-1">
               <span>
                 Simplify {areaSol.overlapSquares}/{areaSol.squaresPerWhole}
               </span>
@@ -176,7 +176,7 @@ export function FractionOpsHelper({
           )}
 
           {mode === 'peek' && (
-            <div className="col-span-2 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-2 text-[11px] font-bold text-[var(--ink-muted)] lg:col-span-1">
+            <div className="col-span-2 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-2 text-[11px] font-bold text-[var(--ink-muted)] @min-[1024px]:col-span-1">
               Multiply straight across — never add numerators or denominators!
             </div>
           )}
@@ -234,7 +234,7 @@ export function FractionOpsHelper({
 
       {/* TAB: UNIT FRACTION DIVISION */}
       {tab === 'unit-div' && (
-        <div className={mode === 'peek' ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-2 gap-1.5 lg:grid-cols-1'}>
+        <div className={mode === 'peek' ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-2 gap-1.5 @min-[1024px]:grid-cols-1'}>
           {mode === 'peek' ? (
             <>
               <div className="tabular-nums rounded-xl border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-xs font-bold text-indigo-950">

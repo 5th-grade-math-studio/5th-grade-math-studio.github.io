@@ -16,11 +16,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { SprintScoreboard, INITIAL_SPRINT_STATS, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
-import { DEMO_SPEED_MS, type DemoSpeed } from '../../hooks/useStudioShell.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
+import { useStudioShell, type DemoSpeed } from '../../hooks/useStudioShell.ts';
 import {
   buildCompositeSteps,
   buildPrismSteps,
@@ -39,7 +37,6 @@ import {
   type CompositePreset,
   type PrismDims,
 } from '../../math/volume.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { IsometricPrismSvg } from './components/IsometricPrismSvg.tsx';
 import { LayerStackHelper } from './components/LayerStackHelper.tsx';
 import { buildVolumeWorksheet } from './worksheet.ts';
@@ -64,11 +61,6 @@ interface VolumeStudioProps {
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): VolTab {
   return raw === 'composite' ? 'composite' : 'prism';
 }
@@ -87,17 +79,13 @@ function parseInitialSprintQuestion(params: Record<string, string>, initialMode:
 }
 
 export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } =
-    useWorksheetPrint(buildVolumeWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const initialMode = useMemo(() => parseMode(params.mode), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [mode, setMode] = useState<StudioMode>(initialMode);
-  const [tab, setTab] = useState<VolTab>(() => parseTab(params.tab));
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
+  const currentModeFromParams: StudioMode =
+    params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint'
+      ? params.mode
+      : 'explore';
+  const currentTabFromParams = parseTab(params.tab);
 
   // Single prism dims + Explore state
   const initialDims = useMemo(
@@ -122,6 +110,50 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const [hiddenGroups, setHiddenGroups] = useState<Set<'A' | 'B'>>(() => new Set());
   const [spotlightGroup, setSpotlightGroup] = useState<'A' | 'B' | null>(null);
 
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<VolTab>({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildVolumeWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'prism',
+    parseTab,
+    demoStepCount: currentTabFromParams === 'prism' ? dims.h + 1 : 4,
+    keypadHandler:
+      currentModeFromParams === 'guided' || currentModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+
   // Live sidekick helper toggle
   const [showHelper, setShowHelper] = useState<boolean>(
     () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
@@ -132,12 +164,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const prismSteps = useMemo(() => buildPrismSteps(prismSol), [prismSol]);
   const compSteps = useMemo(() => buildCompositeSteps(compSol), [compSol]);
 
-  // Demo state (layers animate 1..h, or composite steps 0..3)
-  const [demoStep, setDemoStep] = useState(0);
-  const demoStepRef = useRef(demoStep);
-  demoStepRef.current = demoStep;
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<DemoSpeed>('normal');
+  // Demo max step (layers animate 0..h, or composite steps 0..3)
   const demoMax = tab === 'prism' ? dims.h : 3;
 
   // Guided state
@@ -151,7 +178,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
   const [sprintKind, setSprintKind] = useState<'mixed' | VolTab>('mixed');
   const [sprintQ, setSprintQ] = useState<SprintQuestion>(() =>
-    parseInitialSprintQuestion(params, initialMode)
+    parseInitialSprintQuestion(params, currentModeFromParams)
   );
   const sprintQRef = useRef(sprintQ);
   sprintQRef.current = sprintQ;
@@ -243,35 +270,33 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Dedicated params.tab sync (no updateParams, no playSound)
+  // Reset per-tab state when tab changes (internal or external)
+  const prevTabRef = useRef(tab);
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    tabRef.current = nextTab;
-    setTab(nextTab);
-    setDemoPlaying(false);
-    setDemoStep(0);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetDemo();
     setGStep(0);
     setGInput('');
     setGFeedback(null);
     setGSolved(false);
     setSpotlightLayer(null);
     setSpotlightGroup(null);
-  }, [params.tab]);
+  }, [tab, resetDemo]);
 
-  // External hash navigation sync (no updateParams, no playSound)
+  // Reset demo/spotlight when mode changes (internal or external)
+  const prevModeRef = useRef(mode);
   useEffect(() => {
-    const nextMode = parseMode(params.mode);
-    if (nextMode !== modeRef.current) {
-      modeRef.current = nextMode;
-      setMode(nextMode);
-      setDemoPlaying(false);
-      setDemoStep(0);
-      setSpotlightLayer(null);
-      setSpotlightGroup(null);
-    }
+    if (prevModeRef.current === mode) return;
+    prevModeRef.current = mode;
+    resetDemo();
+    setSpotlightLayer(null);
+    setSpotlightGroup(null);
+  }, [mode, resetDemo]);
 
-    if (nextMode === 'sprint') {
+  // External hash navigation sync for problem params (no updateParams, no playSound)
+  useEffect(() => {
+    if (params.mode === 'sprint') {
       const urlComp = findCompositePresetById(params.comp);
       const urlDims = parsePrismDimsParams(params.l, params.w, params.h);
       if (urlComp) {
@@ -318,8 +343,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
       setDimError(null);
       setVisibleLayers(urlDims.h);
       setSpotlightLayer(null);
-      setDemoPlaying(false);
-      setDemoStep(0);
+      resetDemo();
       setGStep(0);
       setGInput('');
       setGFeedback(null);
@@ -333,56 +357,13 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
       setSplitApart(false);
       setHiddenGroups(new Set());
       setSpotlightGroup(null);
-      setDemoPlaying(false);
-      setDemoStep(0);
+      resetDemo();
       setGStep(0);
       setGInput('');
       setGFeedback(null);
       setGSolved(false);
     }
-  }, [params]);
-
-  // StrictMode-safe Demo Auto-Play timer
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStep >= demoMax) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      const next = Math.min(demoMax, demoStep + 1);
-      setDemoStep(next);
-      playSound(next >= demoMax ? 'complete' : 'step');
-    }, DEMO_SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStep, demoMax, demoSpeed, playSound]);
-
-  // Demo ArrowLeft / ArrowRight keyboard navigation
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const next = Math.min(demoMax, demoStepRef.current + 1);
-        if (next !== demoStepRef.current) {
-          setDemoStep(next);
-          playSound(next >= demoMax ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const prev = Math.max(0, demoStepRef.current - 1);
-        if (prev !== demoStepRef.current) {
-          setDemoStep(prev);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mode, demoMax, playSound]);
+  }, [params.mode, params.l, params.w, params.h, params.comp, resetDemo]);
 
   const applyPrismDims = useCallback(
     (next: PrismDims, syncUrl = true) => {
@@ -394,8 +375,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
       setDimError(null);
       setVisibleLayers(next.h);
       setSpotlightLayer(null);
-      setDemoPlaying(false);
-      setDemoStep(0);
+      resetDemo();
       setGStep(0);
       setGInput('');
       setGFeedback(null);
@@ -409,7 +389,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         });
       }
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const applyCompPreset = useCallback(
@@ -419,8 +399,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
       setSplitApart(false);
       setHiddenGroups(new Set());
       setSpotlightGroup(null);
-      setDemoPlaying(false);
-      setDemoStep(0);
+      resetDemo();
       setGStep(0);
       setGInput('');
       setGFeedback(null);
@@ -434,44 +413,39 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         });
       }
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const handleModeChange = (nextMode: StudioMode) => {
     modeRef.current = nextMode;
-    setMode(nextMode);
-    setDemoPlaying(false);
-    setDemoStep(0);
+    resetDemo();
     setSpotlightLayer(null);
     setSpotlightGroup(null);
 
     if (nextMode === 'sprint') {
       const q = sprintQRef.current;
       if (q.kind === 'composite' && q.comp) {
-        updateParams({
-          mode: nextMode,
+        setMode(nextMode, {
           comp: q.comp.id,
           l: undefined,
           w: undefined,
           h: undefined,
         });
       } else if (q.dims) {
-        updateParams({
-          mode: nextMode,
+        setMode(nextMode, {
           l: String(q.dims.l),
           w: String(q.dims.w),
           h: String(q.dims.h),
           comp: undefined,
         });
       } else {
-        updateParams({ mode: nextMode });
+        setMode(nextMode);
       }
       return;
     }
 
     if (tabRef.current === 'composite') {
-      updateParams({
-        mode: nextMode,
+      setMode(nextMode, {
         tab: 'composite',
         comp: compPresetRef.current.id,
         l: undefined,
@@ -479,8 +453,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         h: undefined,
       });
     } else {
-      updateParams({
-        mode: nextMode,
+      setMode(nextMode, {
         tab: 'prism',
         l: String(dimsRef.current.l),
         w: String(dimsRef.current.w),
@@ -493,9 +466,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const handleTabChange = (nextTab: VolTab) => {
     playSound('click');
     tabRef.current = nextTab;
-    setTab(nextTab);
-    setDemoStep(0);
-    setDemoPlaying(false);
+    resetDemo();
     setGStep(0);
     setGInput('');
     setGFeedback(null);
@@ -504,16 +475,14 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
     setSpotlightGroup(null);
 
     if (nextTab === 'composite') {
-      updateParams({
-        tab: 'composite',
+      setTab('composite', {
         comp: compPresetRef.current.id,
         l: undefined,
         w: undefined,
         h: undefined,
       });
     } else {
-      updateParams({
-        tab: 'prism',
+      setTab('prism', {
         l: String(dimsRef.current.l),
         w: String(dimsRef.current.w),
         h: String(dimsRef.current.h),
@@ -854,27 +823,22 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
     }
   };
 
-  useEffect(() => {
-    if (mode === 'guided' && !gSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
-        if (key === 'ENTER') handleGuidedCheck();
-        else if (key === 'BACKSPACE') setGInput((v) => v.slice(0, -1));
-        else if (key === 'CLEAR') setGInput('');
-        else if (key !== '.') setGInput((v) => (v.length < 4 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
-    }
-    if (mode === 'sprint' && !sprintRevealed) {
-      registerKeypadHandler((key: KeypadKey) => {
-        if (key === 'ENTER') handleSprintCheck();
-        else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
-        else if (key === 'CLEAR') setSprintInput('');
-        else if (key !== '.') setSprintInput((v) => (v.length < 4 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
-    }
-    registerKeypadHandler(null);
-  }, [mode, gSolved, sprintRevealed, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+  keypadActionRef.current =
+    mode === 'guided' && !gSolved
+      ? (key: KeypadKey) => {
+          if (key === 'ENTER') handleGuidedCheck();
+          else if (key === 'BACKSPACE') setGInput((v) => v.slice(0, -1));
+          else if (key === 'CLEAR') setGInput('');
+          else if (key !== '.') setGInput((v) => (v.length < 4 ? v + key : v));
+        }
+      : mode === 'sprint' && !sprintRevealed
+        ? (key: KeypadKey) => {
+            if (key === 'ENTER') handleSprintCheck();
+            else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
+            else if (key === 'CLEAR') setSprintInput('');
+            else if (key !== '.') setSprintInput((v) => (v.length < 4 ? v + key : v));
+          }
+        : null;
 
   const demoNarration =
     mode === 'demo'
@@ -930,13 +894,6 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const renderTabs = () => (
     <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1">
       {(
@@ -950,7 +907,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
           type="button"
           aria-pressed={tab === item.id}
           onClick={() => handleTabChange(item.id)}
-          className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:flex-none sm:text-sm ${
+          className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:flex-none @min-[640px]:text-sm ${
             tab === item.id ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20' : 'text-[var(--ink-muted)]'
           }`}
         >
@@ -963,7 +920,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const helperLabel = tab === 'prism' ? 'Layer Helper' : 'Prism Helper';
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={handleModeChange}
@@ -1075,7 +1032,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         {/* ==================== EXPLORE ==================== */}
         {mode === 'explore' && tab === 'prism' && (
           <div className="space-y-4">
-            <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-3">
+            <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:grid-cols-3">
               {[
                 { key: 'l' as const, label: 'Length (l)', val: dims.l, draft: draftL },
                 { key: 'w' as const, label: 'Width (w)', val: dims.w, draft: draftW },
@@ -1182,9 +1139,9 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               </div>
             </div>
 
-            <div className={`grid gap-4 ${showHelper ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            <div className={`grid gap-4 ${showHelper ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0 space-y-3">
-                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                   <IsometricPrismSvg
                     cubes={prismSol.cubes}
                     visibleLayers={visibleLayers}
@@ -1234,7 +1191,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   </div>
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-2.5 @min-[640px]:grid-cols-2">
                   <div className="role-indigo rounded-2xl border px-4 py-3 text-center">
                     <div className="text-[10px] font-extrabold uppercase tracking-wider">Base Layer (B = l × w)</div>
                     <div className="tabular-nums text-lg font-black">
@@ -1272,7 +1229,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 sm:text-sm">
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 @min-[640px]:text-sm">
               <span>{exploreSummary}</span>
               <SpeakButton text={exploreSummary} />
             </div>
@@ -1282,7 +1239,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         {mode === 'explore' && tab === 'composite' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)] sm:text-sm">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)] @min-[640px]:text-sm">
                 <span>Tap Prism A or B on the figure to reveal or hide it, then add both volumes!</span>
                 <SpeakButton text={exploreSummary} />
               </div>
@@ -1339,9 +1296,9 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               </div>
             </div>
 
-            <div className={`grid gap-4 ${showHelper ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            <div className={`grid gap-4 ${showHelper ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0 space-y-3">
-                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                   <IsometricPrismSvg
                     cubes={compSol.cubes}
                     splitApart={splitApart}
@@ -1360,7 +1317,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   />
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="grid gap-2.5 @min-[640px]:grid-cols-3">
                   <div className="role-emerald rounded-2xl border px-3 py-2.5 text-center">
                     <div className="text-[10px] font-extrabold uppercase">Prism A</div>
                     <div className="tabular-nums text-base font-black">
@@ -1426,12 +1383,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const prev = Math.max(0, demoStep - 1);
-                    setDemoStep(prev);
-                    playSound('click');
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -1440,12 +1392,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                 <button
                   type="button"
                   disabled={demoStep >= demoMax}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const next = Math.min(demoMax, demoStep + 1);
-                    setDemoStep(next);
-                    playSound(next >= demoMax ? 'complete' : 'step');
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                 >
                   Next Step
@@ -1453,23 +1400,22 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                 </button>
                 <button
                   type="button"
-                  aria-pressed={demoPlaying}
+                  aria-pressed={autoPlay}
                   onClick={() => {
-                    if (demoStep >= demoMax) setDemoStep(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoStep >= demoMax) resetDemo();
+                    setAutoPlay((p) => !p);
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
-                    demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
+                    autoPlay ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStep(0);
+                    resetDemo();
                     playSound('click');
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold focus-visible:ring-3 focus-visible:ring-teal-700/45"
@@ -1484,10 +1430,10 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                     <button
                       key={s}
                       type="button"
-                      aria-pressed={demoSpeed === s}
-                      onClick={() => setDemoSpeed(s)}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
                       className={`min-h-[44px] rounded-md px-2.5 py-0.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
-                        demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                        speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
                       {s}
@@ -1517,8 +1463,8 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               <SpeakButton text={demoNarration} />
             </div>
 
-            <div className={`grid gap-4 ${showHelper ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+            <div className={`grid gap-4 ${showHelper ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                 {tab === 'prism' ? (
                   <IsometricPrismSvg
                     cubes={prismSol.cubes}
@@ -1614,9 +1560,9 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               </button>
             </div>
 
-            <div className={`grid gap-3 sm:gap-4 ${showHelper ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            <div className={`grid gap-3 @min-[640px]:gap-4 ${showHelper ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0 space-y-3">
-                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                   {tab === 'prism' ? (
                     <IsometricPrismSvg
                       cubes={prismSol.cubes}
@@ -1634,10 +1580,10 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
-                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:p-4">
+                  <div className="flex flex-col gap-2.5 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                      <div className="text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">
                         {guidedPromptText}
                       </div>
                       <SpeakButton text={guidedPromptText} />
@@ -1659,7 +1605,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                           <button
                             type="button"
                             onClick={handleGuidedCheck}
-                            className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-teal-800 focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:flex-none"
+                            className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-teal-800 focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:flex-none"
                           >
                             Check
                           </button>
@@ -1687,7 +1633,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -1796,9 +1742,9 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
               </div>
             </div>
 
-            <div className={`grid gap-4 ${sprintPeek ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
-              <div className="min-w-0 space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs font-extrabold text-teal-950 sm:text-sm">
+            <div className={`grid gap-4 ${sprintPeek ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+              <div className="min-w-0 space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs font-extrabold text-teal-950 @min-[640px]:text-sm">
                   <span className="tabular-nums">
                     Sprint: {guidedPromptText}
                   </span>
@@ -1872,7 +1818,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                       sprintStatus.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'

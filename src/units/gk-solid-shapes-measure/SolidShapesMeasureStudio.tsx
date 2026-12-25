@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -229,6 +230,8 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -563,35 +566,45 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
             </h1>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Unit 7 focus tabs"
-            className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
-          >
-            {(
-              [
-                { id: 'solid-shapes', label: 'Solid Shapes (3D)' },
-                { id: 'compare-sort', label: 'Compare & Sort' },
-              ] as const
-            ).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTabChange(t.id)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
-                    active
-                      ? 'bg-rose-700 text-white shadow-xs hover:bg-rose-800'
-                      : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <EarlyReaderToggle
+              enabled={earlyReaderMode}
+              onToggle={() => {
+                playSound('click');
+                setEarlyReaderMode(!earlyReaderMode);
+              }}
+              accent="rose"
+            />
+            <div
+              role="tablist"
+              aria-label="Unit 7 focus tabs"
+              className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'solid-shapes', label: 'Solid Shapes (3D)' },
+                  { id: 'compare-sort', label: 'Compare & Sort' },
+                ] as const
+              ).map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTabChange(t.id)}
+                    className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      active
+                        ? 'bg-rose-700 text-white shadow-xs hover:bg-rose-800'
+                        : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -666,6 +679,8 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                             : `Look closely at the 3D ${shapeSpec.name.toLowerCase()}.`
                           : `${shapeSpec.name}. ${shapeSpec.description}`
                       }
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                     />
                   </div>
 
@@ -784,6 +799,8 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                             ? `${activeSortSet.title}. ${sortCategories.map((c) => `${c.label}: ${c.count}`).join(', ')}.`
                             : activeMeasurePreset.summary
                       }
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                     />
                   </div>
 
@@ -813,6 +830,22 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                       )}
                     </div>
                   </div>
+
+                  {mode === 'explore' && (
+                    <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-3">
+                      <p
+                        className={
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-rose-950 sm:text-lg'
+                            : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                        }
+                      >
+                        {compareSubMode === 'sort'
+                          ? `${activeSortSet.title}: ${sortCategories.map((c) => `${c.label} (${c.count})`).join(', ')}.`
+                          : activeMeasurePreset.summary}
+                      </p>
+                    </div>
+                  )}
 
                   {mode === 'explore' && compareSubMode === 'measure' && activeMeasurePreset.measureKind === 'length' && (
                     <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50/50 p-3">
@@ -896,9 +929,17 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                   </h2>
 
                   {tab === 'solid-shapes' ? (
-                    <div className="rounded-xl border border-rose-200 bg-white p-3 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]">
+                    <div className="rounded-xl border border-rose-200 bg-white p-3">
                       <div className="text-sm font-black text-[var(--ink)]">{shapeSpec.name}</div>
-                      <p className="mt-1">{shapeSpec.description}</p>
+                      <p
+                        className={`mt-1 ${
+                          earlyReaderMode
+                            ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                            : 'text-xs font-semibold leading-relaxed text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {shapeSpec.description}
+                      </p>
                     </div>
                   ) : compareSubMode === 'measure' ? (
                     <div className="grid gap-2">
@@ -963,14 +1004,24 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                     <span className="text-xs font-black uppercase tracking-wide text-rose-900">
                       Step {currentDemoStep.stepNumber} of {demoSteps.length}
                     </span>
-                    <SpeakButton text={`${currentDemoStep.title}. ${currentDemoStep.narration}`} />
+                    <SpeakButton
+                      text={`${currentDemoStep.title}. ${currentDemoStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-rose-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">
                       {currentDemoStep.title}
                     </div>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold leading-relaxed text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {currentDemoStep.narration}
                     </p>
                   </div>
@@ -1078,11 +1129,23 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                     <span className="text-xs font-black uppercase tracking-wide text-rose-900">
                       Guided Practice
                     </span>
-                    <SpeakButton text={guidedPromptText} />
+                    <SpeakButton
+                      text={guidedPromptText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-rose-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPromptText}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-bold text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPromptText}
+                    </p>
 
                     <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-5">
                       {guidedTileChoices.map((n) => (
@@ -1163,13 +1226,20 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-black' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1251,8 +1321,20 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
 
               <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)]">{sprintProblem.prompt}</h2>
-                  <SpeakButton text={sprintProblem.prompt} />
+                  <h2
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-sm font-bold text-[var(--ink)]'
+                    }
+                  >
+                    {sprintProblem.prompt}
+                  </h2>
+                  <SpeakButton
+                    text={sprintProblem.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5">
@@ -1301,13 +1383,20 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                 {sprintFeedback && (
                   <div
                     role="status"
-                    className={`rounded-xl border p-3 text-xs font-bold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                      earlyReaderMode ? 'text-sm font-black' : 'text-xs font-bold'
+                    } ${
                       sprintFeedback.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'
                     }`}
                   >
-                    {sprintFeedback.text}
+                    <span>{sprintFeedback.text}</span>
+                    <SpeakButton
+                      text={sprintFeedback.text}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                 )}
 

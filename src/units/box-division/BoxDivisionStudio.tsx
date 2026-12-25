@@ -17,10 +17,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWordProblem } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import {
   DIVISION_PRESETS,
   formatInt,
@@ -31,7 +30,6 @@ import {
   validateDivisionProblem,
   type BoxDivisionSolution,
 } from '../../math/boxDivision.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { BoxAreaBoard, type BoxColumnVisibility } from './BoxAreaBoard.tsx';
 import { MultiplesHelper } from './MultiplesHelper.tsx';
 import { buildBoxDivisionWorksheet } from './worksheet.ts';
@@ -43,13 +41,6 @@ const DIVISION_COLOR_KEY: ColorKeyItem[] = [
   { label: 'Product', swatchClass: 'role-rose' },
   { label: 'Remainder', swatchClass: 'role-indigo' },
 ];
-
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2300,
-  normal: 1450,
-  fast: 800,
-};
 
 interface BoxDivisionStudioProps {
   params: Record<string, string>;
@@ -94,15 +85,8 @@ function parseInitialProblem(params: Record<string, string>): { dividend: number
   return { dividend: 768, divisor: 24 };
 }
 
-function parseInitialMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'guided';
-}
-
 export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildBoxDivisionWorksheet);
-  const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
+  const { setActiveSpeechText } = useClassroom();
 
   // Shared problem state for Explore / Demo / Guided
   const initialProb = useMemo(() => parseInitialProblem(params), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -121,6 +105,46 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   const solution = useMemo(() => solveBoxDivision(dividend, divisor), [dividend, divisor]);
 
+  const resolvedParamMode: StudioMode =
+    params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint'
+      ? params.mode
+      : 'guided';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildBoxDivisionWorksheet,
+    defaultMode: 'guided',
+    demoStepCount: solution.steps.length + 1,
+    keypadHandler:
+      resolvedParamMode === 'guided' || resolvedParamMode === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   // Mode 1: Sandbox / Explore state
   const [exploreVis, setExploreVis] = useState<BoxColumnVisibility[]>(() =>
     solution.boxes.map(() => ({
@@ -135,11 +159,6 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   );
   const [exploreSpotlightBox, setExploreSpotlightBox] = useState<number | null>(null);
   const [spotlightFactor, setSpotlightFactor] = useState<number | null>(null);
-
-  // Mode 2: Step-Through Demo state
-  const [demoStepIdx, setDemoStepIdx] = useState(0); // number of revealed steps (0..steps.length)
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
 
   // Mode 3: Guided Builder state
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
@@ -183,8 +202,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     );
     setExploreSpotlightBox(null);
     setSpotlightFactor(null);
-    setDemoStepIdx(0);
-    setIsAutoPlaying(false);
+    resetDemo();
     setGuidedStepIdx(0);
     setGuidedInput('');
     setGuidedFracNum('');
@@ -192,7 +210,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     setGuidedFracField('num');
     setGuidedFeedback(null);
     setGuidedFinalShown(false);
-  }, []);
+  }, [resetDemo]);
 
   const applyProblem = useCallback(
     (nextDividend: number, nextDivisor: number) => {
@@ -210,9 +228,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
-    setIsAutoPlaying(false);
     setSpotlightFactor(null);
-    updateParams({ mode: nextMode });
   };
 
   const handleBuildCustom = () => {
@@ -232,49 +248,6 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     const next = generateRandomDivisionProblem({ digits, remainderMode: remFilter });
     applyProblem(next.dividend, next.divisor);
   };
-
-  // --- Mode 2: Demo Auto-Play & Keyboard Arrows ---
-  useEffect(() => {
-    if (mode !== 'demo' || !isAutoPlaying) return;
-    if (demoStepIdx >= solution.steps.length) {
-      setIsAutoPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setDemoStepIdx((prev) => {
-        const next = Math.min(solution.steps.length, prev + 1);
-        playSound(next === solution.steps.length ? 'complete' : 'step');
-        return next;
-      });
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, isAutoPlaying, demoStepIdx, solution.steps.length, speed, playSound]);
-
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setIsAutoPlaying(false);
-        setDemoStepIdx((prev) => {
-          const next = Math.min(solution.steps.length, prev + 1);
-          if (next !== prev) playSound(next === solution.steps.length ? 'complete' : 'step');
-          return next;
-        });
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setIsAutoPlaying(false);
-        setDemoStepIdx((prev) => {
-          const next = Math.max(0, prev - 1);
-          if (next !== prev) playSound('click');
-          return next;
-        });
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, solution.steps.length, playSound]);
 
   // --- Mode 3: Guided Builder Logic ---
   const guidedComplete = guidedStepIdx >= solution.steps.length;
@@ -503,7 +476,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   // Wire global On-Screen Keypad to active Guided or Sprint input
   useEffect(() => {
     if (mode === 'guided' && activeGuidedStep?.phase === 'fractionRemainder') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           handleGuidedCheck();
         } else if (key === 'BACKSPACE') {
@@ -516,8 +489,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
           if (guidedFracField === 'num') setGuidedFracNum((v) => (v.length < 3 ? v + key : v));
           else setGuidedFracDen((v) => (v.length < 3 ? v + key : v));
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
     if (
@@ -526,7 +499,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       activeGuidedStep.phase !== 'bringUp' &&
       activeGuidedStep.phase !== 'check'
     ) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           handleGuidedCheck();
         } else if (key === 'BACKSPACE') {
@@ -536,12 +509,12 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         } else if (key !== '.') {
           setGuidedInput((v) => (v.length < 4 ? v + key : v));
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
     if (mode === 'sprint' && activeSprintStep && !sprintCompleted) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           handleSprintCheck();
         } else if (key === 'BACKSPACE') {
@@ -551,17 +524,17 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         } else if (key !== '.') {
           setSprintInput((v) => (v.length < 4 ? v + key : v));
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
-    registerKeypadHandler(null);
-  }, [mode, activeGuidedStep, activeSprintStep, sprintCompleted, guidedFracField, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+    keypadActionRef.current = null;
+  }, [mode, activeGuidedStep, activeSprintStep, sprintCompleted, guidedFracField, handleGuidedCheck, handleSprintCheck]);
 
   // Compute board props by mode
-  const demoVis = useMemo(() => buildVisibilityFromStep(solution, demoStepIdx), [solution, demoStepIdx]);
-  const demoActiveStep = demoStepIdx > 0 && demoStepIdx <= solution.steps.length ? solution.steps[demoStepIdx - 1] : null;
-  const demoCompleted = demoStepIdx >= solution.steps.length;
+  const demoVis = useMemo(() => buildVisibilityFromStep(solution, demoStep), [solution, demoStep]);
+  const demoActiveStep = demoStep > 0 && demoStep <= solution.steps.length ? solution.steps[demoStep - 1] : null;
+  const demoCompleted = demoStep >= solution.steps.length;
 
   const guidedVis = useMemo(() => buildVisibilityFromStep(solution, guidedStepIdx), [solution, guidedStepIdx]);
   const sprintVis = useMemo(
@@ -573,9 +546,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     mode === 'demo'
       ? demoCompleted
         ? `${solution.steps[solution.steps.length - 1].narration} Complete! Expanded sum: ${solution.expandedSumLabel}. Multiplication check: ${solution.multiplicationCheck}.`
-        : demoStepIdx === 0
+        : demoStep === 0
           ? `Ready to walk through ${formatInt(dividend)} ÷ ${divisor}. Click Next Step (or press →) to start in the ${solution.boxes[0].placeLabel} box.`
-          : solution.steps[demoStepIdx - 1].narration
+          : solution.steps[demoStep - 1].narration
       : null;
 
   const guidedPrompt =
@@ -608,13 +581,6 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   useEffect(() => {
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
-
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
 
   const toggleExploreCell = (
     boxIndex: number,
@@ -674,7 +640,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={handleModeChange}
@@ -817,7 +783,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5">
-              <div className="flex flex-wrap items-center gap-1.5 text-base font-black sm:text-lg">
+              <div className="flex flex-wrap items-center gap-1.5 text-base font-black @min-[640px]:text-lg">
                 <span className="role-slate tabular-nums rounded-lg border px-2.5 py-0.5">{formatInt(dividend)}</span>
                 <span className="text-[var(--ink-soft)]">÷</span>
                 <span className="role-amber tabular-nums rounded-lg border px-2.5 py-0.5">{divisor}</span>
@@ -849,8 +815,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
               </div>
             </div>
 
-            <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
+            <div className={`grid gap-4 ${showMultiples ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 @min-[640px]:p-6">
                 <BoxAreaBoard
                   solution={solution}
                   visibility={exploreVis}
@@ -965,12 +931,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={demoStepIdx === 0}
-                  onClick={() => {
-                    setIsAutoPlaying(false);
-                    playSound('click');
-                    setDemoStepIdx((p) => Math.max(0, p - 1));
-                  }}
+                  disabled={demoStep === 0}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -979,14 +941,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 <button
                   type="button"
                   disabled={demoCompleted}
-                  onClick={() => {
-                    setIsAutoPlaying(false);
-                    setDemoStepIdx((p) => {
-                      const n = Math.min(solution.steps.length, p + 1);
-                      playSound(n === solution.steps.length ? 'complete' : 'step');
-                      return n;
-                    });
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800 disabled:opacity-40"
                 >
                   Next Step
@@ -994,28 +949,28 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     if (demoCompleted) {
-                      setDemoStepIdx(0);
-                      setIsAutoPlaying(true);
+                      setDemoStep(0);
+                      setAutoPlay(true);
                     } else {
-                      setIsAutoPlaying((p) => !p);
+                      setAutoPlay((p) => !p);
                     }
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                    isAutoPlaying
+                    autoPlay
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
                   }`}
                 >
-                  {isAutoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {isAutoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setIsAutoPlaying(false);
-                    setDemoStepIdx(0);
+                    resetDemo();
                     playSound('click');
                   }}
                   aria-label="Reset demo"
@@ -1028,10 +983,11 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
-                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
                     <button
                       key={s}
                       type="button"
+                      aria-pressed={speed === s}
                       onClick={() => setSpeed(s)}
                       className={`min-h-[44px] rounded-md px-2 py-0.5 capitalize ${
                         speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
@@ -1042,9 +998,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   ))}
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
-                  Step {demoStepIdx} / {solution.steps.length}
+                  Step {demoStep} / {solution.steps.length}
                 </span>
-                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[768px]:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1064,16 +1020,16 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                     </span>
                   </div>
                 </div>
-              ) : demoStepIdx === 0 ? (
+              ) : demoStep === 0 ? (
                 <span>Ready to walk through {formatInt(dividend)} ÷ {divisor}. Click Next Step (or press →) to start in the {solution.boxes[0].placeLabel} box.</span>
               ) : (
-                <span>{solution.steps[demoStepIdx - 1].narration}</span>
+                <span>{solution.steps[demoStep - 1].narration}</span>
               )}
               <SpeakButton text={demoNarration} />
             </div>
 
-            <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
+            <div className={`grid gap-4 ${showMultiples ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 @min-[640px]:p-6">
                 <BoxAreaBoard
                   solution={solution}
                   visibility={demoVis}
@@ -1102,9 +1058,9 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
         {mode === 'guided' && (
           <div className="space-y-4">
             {/* Problem Setup Bar */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="hidden text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:inline">
+            <div className="flex flex-col gap-2 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:items-center @min-[640px]:justify-between @min-[640px]:gap-2.5">
+              <div className="flex items-center gap-1.5 @min-[640px]:gap-2">
+                <span className="hidden text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)] @min-[640px]:inline">
                   Problem:
                 </span>
                 <input
@@ -1114,7 +1070,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDividend(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Dividend (3 or 4 digits)"
-                  className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold sm:h-9"
+                  className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold @min-[640px]:h-9"
                 />
                 <span className="font-black text-[var(--ink-muted)]">÷</span>
                 <input
@@ -1124,7 +1080,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                   onChange={(e) => setDraftDivisor(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleBuildCustom()}
                   aria-label="Divisor (2 digits)"
-                  className="tabular-nums h-10 w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold sm:h-9"
+                  className="tabular-nums h-10 w-14 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-extrabold @min-[640px]:h-9"
                 />
                 <button
                   type="button"
@@ -1203,7 +1159,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
             {/* Equation + Step Pipeline Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5">
-              <div className="flex flex-wrap items-center gap-1.5 text-base font-black sm:text-lg">
+              <div className="flex flex-wrap items-center gap-1.5 text-base font-black @min-[640px]:text-lg">
                 <span className="role-slate tabular-nums rounded-lg border px-2.5 py-0.5">{formatInt(dividend)}</span>
                 <span className="text-[var(--ink-soft)]">÷</span>
                 <span className="role-amber tabular-nums rounded-lg border px-2.5 py-0.5">{divisor}</span>
@@ -1239,10 +1195,10 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
               </div>
             </div>
 
-            {/* Board + Prompt kept together on mobile; Easy Multiples sits right column on desktop, below Prompt on mobile */}
-            <div className={`grid gap-3 sm:gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            {/* Board + Prompt kept together when narrow; Easy Multiples sits right column when wide, below Prompt when narrow */}
+            <div className={`grid gap-3 @min-[640px]:gap-4 ${showMultiples ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0 space-y-3">
-                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 @min-[640px]:p-6">
                   <BoxAreaBoard
                     solution={solution}
                     visibility={guidedVis}
@@ -1253,10 +1209,10 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
                 {/* Interactive Prompt Bar directly under the board! */}
                 {!guidedComplete && activeGuidedStep && (
-                  <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:p-4">
+                    <div className="flex flex-col gap-2.5 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                       <div className="min-w-0">
-                        <div className="flex items-start gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                        <div className="flex items-start gap-2 text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">
                           <span>{activeGuidedStep.promptTitle}</span>
                           <SpeakButton text={guidedPrompt} />
                         </div>
@@ -1271,14 +1227,14 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                             <button
                               type="button"
                               onClick={() => handleGuidedCheckCompare(true)}
-                              className="tabular-nums min-h-[44px] flex-1 rounded-xl border-2 border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600 hover:bg-teal-50 sm:flex-none"
+                              className="tabular-nums min-h-[44px] flex-1 rounded-xl border-2 border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] shadow-xs transition hover:border-teal-600 hover:bg-teal-50 @min-[640px]:flex-none"
                             >
                               Yes, {activeGuidedStep.remainder} &lt; {activeGuidedStep.divisor}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleGuidedCheckCompare(false)}
-                              className="tabular-nums min-h-[44px] flex-1 rounded-xl border-2 border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] shadow-xs transition hover:border-rose-400 hover:bg-rose-50 sm:flex-none"
+                              className="tabular-nums min-h-[44px] flex-1 rounded-xl border-2 border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] shadow-xs transition hover:border-rose-400 hover:bg-rose-50 @min-[640px]:flex-none"
                             >
                               No, {activeGuidedStep.remainder} ≥ {activeGuidedStep.divisor}
                             </button>
@@ -1324,7 +1280,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                             <button
                               type="button"
                               onClick={handleGuidedCheck}
-                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800 sm:flex-none"
+                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800 @min-[640px]:flex-none"
                             >
                               Check
                             </button>
@@ -1340,7 +1296,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                           <button
                             type="button"
                             onClick={handleGuidedCheck}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-indigo-700 sm:w-auto"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-indigo-700 @min-[640px]:w-auto"
                           >
                             <CornerUpRight className="h-4 w-4" />
                             Bring Up {activeGuidedStep.remainder}
@@ -1367,7 +1323,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                             <button
                               type="button"
                               onClick={handleGuidedCheck}
-                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800 sm:flex-none"
+                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800 @min-[640px]:flex-none"
                             >
                               Check
                             </button>
@@ -1387,7 +1343,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                        className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                           guidedFeedback.kind === 'error'
                             ? 'border-rose-300 bg-rose-50 text-rose-900'
                             : guidedFeedback.kind === 'success'
@@ -1418,7 +1374,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
             {/* Guided Completion Bar — exact wording match! */}
             {guidedComplete && !guidedFinalShown && (
-              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50/80 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50/80 p-4 @min-[640px]:flex-row @min-[640px]:items-center">
                 <div>
                   <div className="text-base font-extrabold text-emerald-950">All place-value boxes complete!</div>
                   <div className="text-xs font-medium text-emerald-900">
@@ -1440,14 +1396,14 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
             )}
 
             {guidedComplete && guidedFinalShown && (
-              <div className="animate-step-pop rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="animate-step-pop rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 @min-[640px]:p-5">
+                <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                   <div>
                     <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-800">
                       <Sparkles className="h-4 w-4" />
                       Solved & Checked!
                     </div>
-                    <div className="tabular-nums mt-1 text-xl font-black text-emerald-950 sm:text-2xl">
+                    <div className="tabular-nums mt-1 text-xl font-black text-emerald-950 @min-[640px]:text-2xl">
                       {solution.expandedSumLabel}
                       {solution.isExact && (
                         <span className="ml-2 text-sm font-bold text-emerald-800">(Exact — no remainder!)</span>
@@ -1537,8 +1493,8 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
               </div>
             </div>
 
-            <div className={`grid gap-4 ${sprintShowPeek ? 'lg:grid-cols-[minmax(0,1fr)_210px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
+            <div className={`grid gap-4 ${sprintShowPeek ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_210px]' : ''}`}>
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 @min-[640px]:p-6">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="tabular-nums text-lg font-black text-[var(--ink)]">
                     {formatInt(sprintProblem.dividend)} ÷ {sprintProblem.divisor}

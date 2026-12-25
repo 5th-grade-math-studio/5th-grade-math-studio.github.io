@@ -15,11 +15,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import {
   buildComparisonDemoSteps,
   buildConversionDemoSteps,
@@ -55,18 +53,6 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Additive Trap', swatchClass: 'role-rose' },
   { label: 'Equal Groups', swatchClass: 'role-indigo' },
 ];
-
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2600,
-  normal: 1700,
-  fast: 950,
-};
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseTab(raw?: string): G4Unit5Tab {
   if (raw === 'times-as-many' || raw === 'metric' || raw === 'customary') return raw;
@@ -107,11 +93,7 @@ export function ComparisonMeasurementStudio({
   params,
   updateParams,
 }: ComparisonMeasurementStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4ComparisonMeasurementWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G4Unit5Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   // Tab 1 (Times As Many) shared parameters
   const [baseVal, setBaseVal] = useState<number>(() => parseClampedInt(params.base, 6, 2, 25));
@@ -125,10 +107,7 @@ export function ComparisonMeasurementStudio({
   const [majorAmt, setMajorAmt] = useState<number>(() => parseClampedInt(params.amt, 4, 1, 25));
   const [minorAmt, setMinorAmt] = useState<number>(() => parseClampedInt(params.min, 0, 0, 999));
 
-  // Demo state
-  const [demoStep, setDemoStep] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
+  // Custom Demo draft state
   const [demoBaseDraft, setDemoBaseDraft] = useState<string>(() => String(baseVal));
   const [demoTimesDraft, setDemoTimesDraft] = useState<string>(() => String(timesVal));
   const [demoMajorDraft, setDemoMajorDraft] = useState<string>(() => String(majorAmt));
@@ -196,6 +175,52 @@ export function ComparisonMeasurementStudio({
     () => buildConversionDemoSteps(convId, majorAmt, safeMinor),
     [convId, majorAmt, safeMinor]
   );
+
+  const currentTabFromParams = parseTab(params.tab);
+  const demoStepCount =
+    currentTabFromParams === 'times-as-many' ? cmpDemoSteps.length : convDemoSteps.length;
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G4Unit5Tab>({
+    grade: 4,
+    params,
+    updateParams,
+    buildWorksheet: buildG4ComparisonMeasurementWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'times-as-many',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const currentDemoSteps = tab === 'times-as-many' ? cmpDemoSteps : convDemoSteps;
   const currentDemoStepIdx = Math.min(demoStep, currentDemoSteps.length - 1);
 
@@ -208,11 +233,10 @@ export function ComparisonMeasurementStudio({
       setDemoBaseDraft(String(clampedB));
       setDemoTimesDraft(String(clampedT));
       setDemoCustomErr(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ base: String(clampedB), times: String(clampedT) });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const switchConversionParams = useCallback(
@@ -226,15 +250,14 @@ export function ComparisonMeasurementStudio({
       setDemoMajorDraft(String(clampedMajor));
       setDemoMinorDraft(String(clampedMinor));
       setDemoCustomErr(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({
         convId: spec.id,
         amt: String(clampedMajor),
         min: clampedMinor > 0 ? String(clampedMinor) : undefined,
       });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const handleApplyDemoCustom = useCallback(() => {
@@ -401,77 +424,36 @@ export function ComparisonMeasurementStudio({
     }
   }, [sprintSolved, sprintInput, sprintProblem, playSound]);
 
-  // Demo Auto-Play timer (StrictMode-safe: playSound runs outside state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= currentDemoSteps.length - 1) {
-      setAutoPlay(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const next = Math.min(demoStep + 1, currentDemoSteps.length - 1);
-      setDemoStep(next);
-      playSound(next >= currentDemoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, currentDemoSteps.length, speed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < currentDemoSteps.length - 1) {
-          const next = demoStep + 1;
-          setDemoStep(next);
-          playSound(next >= currentDemoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, currentDemoSteps.length, playSound]);
-
   // On-screen keypad wiring
   useEffect(() => {
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintSubmit();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 6 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'times-as-many' && !guidedCmpSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedCmp();
         else if (key === 'BACKSPACE') setGuidedCmpInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedCmpInput('');
         else if (key !== '.') setGuidedCmpInput((v) => (v.length < 6 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab !== 'times-as-many' && !guidedConvSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedConv();
         else if (key === 'BACKSPACE') setGuidedConvInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedConvInput('');
         else if (key !== '.') setGuidedConvInput((v) => (v.length < 6 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     tab,
@@ -481,7 +463,6 @@ export function ComparisonMeasurementStudio({
     handleSprintSubmit,
     handleCheckGuidedCmp,
     handleCheckGuidedConv,
-    registerKeypadHandler,
   ]);
 
   // Speech text sync
@@ -523,30 +504,22 @@ export function ComparisonMeasurementStudio({
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
+  const prevTabRef = useRef(tab);
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     if (nextMode === 'sprint') {
       nextSprintProblem(tab);
     } else if (nextMode === 'guided' && tab !== 'times-as-many') {
       nextGuidedConvProblem(tab);
     }
-    updateParams({ mode: nextMode });
   };
 
   const handleTabChange = (nextTab: G4Unit5Tab) => {
     playSound('click');
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    prevTabRef.current = nextTab;
+    resetDemo();
 
     if (nextTab === 'metric' || nextTab === 'customary') {
       const alignedConv = defaultConvForTab(nextTab, convId);
@@ -555,15 +528,15 @@ export function ComparisonMeasurementStudio({
         setConvId(spec.id);
         setMajorAmt(spec.defaultAmount);
         setMinorAmt(0);
-        updateParams({ tab: nextTab, convId: spec.id, amt: String(spec.defaultAmount), min: undefined });
+        setTab(nextTab, { convId: spec.id, amt: String(spec.defaultAmount), min: undefined });
       } else {
-        updateParams({ tab: nextTab });
+        setTab(nextTab);
       }
       if (mode === 'guided') {
         nextGuidedConvProblem(nextTab);
       }
     } else {
-      updateParams({ tab: nextTab });
+      setTab(nextTab);
     }
 
     if (mode === 'sprint') {
@@ -575,43 +548,33 @@ export function ComparisonMeasurementStudio({
   const activeDemoCmpStep = cmpDemoSteps[Math.min(demoStep, cmpDemoSteps.length - 1)];
   const activeDemoConvStep = convDemoSteps[Math.min(demoStep, convDemoSteps.length - 1)];
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   const convIdRef = useRef(convId);
   convIdRef.current = convId;
   const paramConvIdRef = useRef(params.convId);
   paramConvIdRef.current = params.convId;
-  const nextGuidedConvProblemRef = useRef(nextGuidedConvProblem);
-  nextGuidedConvProblemRef.current = nextGuidedConvProblem;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
 
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetDemo();
 
-    if (nextTab === 'metric' || nextTab === 'customary') {
-      const alignedConv = defaultConvForTab(nextTab, paramConvIdRef.current);
+    if (tab === 'metric' || tab === 'customary') {
+      const alignedConv = defaultConvForTab(tab, paramConvIdRef.current);
       if (alignedConv !== convIdRef.current) {
         const spec = getConversionSpec(alignedConv);
         setConvId(spec.id);
         setMajorAmt(spec.defaultAmount);
         setMinorAmt(0);
       }
-      if (modeRef.current === 'guided') {
-        nextGuidedConvProblemRef.current(nextTab);
+      if (mode === 'guided') {
+        nextGuidedConvProblem(tab);
       }
     }
 
-    if (modeRef.current === 'sprint') {
-      nextSprintProblemRef.current(nextTab);
+    if (mode === 'sprint') {
+      nextSprintProblem(tab);
     }
-  }, [params.tab]);
+  }, [tab, mode, resetDemo, nextGuidedConvProblem, nextSprintProblem]);
 
   const storySpec: WordProblemSpec = useMemo(() => {
     if (mode === 'sprint') {
@@ -688,7 +651,7 @@ export function ComparisonMeasurementStudio({
   ]);
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
@@ -739,7 +702,7 @@ export function ComparisonMeasurementStudio({
         <div
           role="tablist"
           aria-label="Multiplicative comparison and measurement tabs"
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5"
         >
           {(
             [
@@ -756,14 +719,14 @@ export function ComparisonMeasurementStudio({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition @min-[640px]:px-4 @min-[640px]:text-sm ${
                   active
                     ? 'bg-indigo-700 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-indigo-900'
                 }`}
               >
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="@min-[640px]:hidden">{item.short}</span>
+                <span className="hidden @min-[640px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -781,7 +744,7 @@ export function ComparisonMeasurementStudio({
               }}
             />
 
-            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-6">
+            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 @min-[640px]:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="role-indigo rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                   {sprintProblem.kind === 'comparison'
@@ -807,12 +770,12 @@ export function ComparisonMeasurementStudio({
                 </div>
               </div>
 
-              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] sm:text-2xl">
+              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] @min-[640px]:text-2xl">
                 {sprintProblem.prompt}
               </h2>
 
               {sprintRuleShown && (
-                <div className="role-indigo animate-step-pop mb-4 rounded-xl border px-3.5 py-2.5 text-xs font-bold sm:text-sm">
+                <div className="role-indigo animate-step-pop mb-4 rounded-xl border px-3.5 py-2.5 text-xs font-bold @min-[640px]:text-sm">
                   Step tip: <span className="tabular-nums font-black">{sprintProblem.stepHint}</span>
                 </div>
               )}
@@ -1027,7 +990,7 @@ export function ComparisonMeasurementStudio({
             )}
 
             {/* Narration Banner */}
-            <div className="role-indigo rounded-2xl border-2 p-3.5 sm:p-4">
+            <div className="role-indigo rounded-2xl border-2 p-3.5 @min-[640px]:p-4">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="tabular-nums text-xs font-black uppercase tracking-wide text-indigo-800">
                   Step {currentDemoSteps[currentDemoStepIdx].stepNumber} of {currentDemoSteps.length} ·{' '}
@@ -1037,7 +1000,7 @@ export function ComparisonMeasurementStudio({
                   text={`${currentDemoSteps[currentDemoStepIdx].title}. ${currentDemoSteps[currentDemoStepIdx].narration}`}
                 />
               </div>
-              <p className="text-sm font-bold leading-snug text-indigo-950 sm:text-base">
+              <p className="text-sm font-bold leading-snug text-indigo-950 @min-[640px]:text-base">
                 {currentDemoSteps[currentDemoStepIdx].narration}
               </p>
             </div>
@@ -1070,11 +1033,7 @@ export function ComparisonMeasurementStudio({
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep((s) => Math.max(0, s - 1));
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1083,14 +1042,7 @@ export function ComparisonMeasurementStudio({
                 <button
                   type="button"
                   disabled={demoStep >= currentDemoSteps.length - 1}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep < currentDemoSteps.length - 1) {
-                      const next = demoStep + 1;
-                      setDemoStep(next);
-                      playSound(next >= currentDemoSteps.length - 1 ? 'complete' : 'step');
-                    }
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
@@ -1121,8 +1073,7 @@ export function ComparisonMeasurementStudio({
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep(0);
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)]"
                 >
@@ -1152,7 +1103,7 @@ export function ComparisonMeasurementStudio({
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
                   Step {currentDemoStepIdx + 1} / {currentDemoSteps.length}
                 </span>
-                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[640px]:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1203,7 +1154,7 @@ export function ComparisonMeasurementStudio({
                 </button>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 @min-[640px]:grid-cols-2">
                 <label className="block rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-[var(--ink)]">
                     <span>Base Amount (1×)</span>
@@ -1291,7 +1242,7 @@ export function ComparisonMeasurementStudio({
                 showTotal={true}
               />
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 @min-[640px]:grid-cols-3">
                 <div className="role-emerald rounded-2xl border-2 p-3 text-center">
                   <div className="text-[11px] font-black uppercase tracking-wide">
                     Multiplicative Equation
@@ -1321,7 +1272,7 @@ export function ComparisonMeasurementStudio({
           ) : (
             /* TAB 1 GUIDED */
             <div className="space-y-4">
-              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-5">
+              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 @min-[640px]:p-5">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="role-indigo rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                     {guidedCmpProblem.unknown === 'total'
@@ -1358,7 +1309,7 @@ export function ComparisonMeasurementStudio({
                   </div>
                 </div>
 
-                <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] sm:text-xl">
+                <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] @min-[640px]:text-xl">
                   {guidedCmpProblem.storyPrompt}
                 </h2>
 
@@ -1456,7 +1407,7 @@ export function ComparisonMeasurementStudio({
             </div>
 
             {/* Major & Mixed-Unit controls */}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 @min-[640px]:grid-cols-2">
               <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-extrabold text-[var(--ink)]">
                   <span>Larger Unit ({activeConvSpec.fromPlural})</span>
@@ -1541,7 +1492,7 @@ export function ComparisonMeasurementStudio({
         ) : (
           /* TABS 2 & 3 GUIDED */
           <div className="space-y-4">
-            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-5">
+            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 @min-[640px]:p-5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="role-indigo rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                   {guidedConvProblem.minor > 0 ? 'Mixed-Unit Conversion' : 'Single-Unit Conversion'}
@@ -1574,7 +1525,7 @@ export function ComparisonMeasurementStudio({
                 </div>
               </div>
 
-              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] sm:text-xl">
+              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] @min-[640px]:text-xl">
                 {guidedConvProblem.prompt}
               </h2>
 

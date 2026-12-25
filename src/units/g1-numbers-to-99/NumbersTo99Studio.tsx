@@ -13,6 +13,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -290,6 +291,8 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -699,6 +702,14 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
             Numbers to 99 &amp; Place Value
           </h1>
         </div>
+        <EarlyReaderToggle
+          enabled={earlyReaderMode}
+          onToggle={() => {
+            playSound('click');
+            setEarlyReaderMode(!earlyReaderMode);
+          }}
+          accent="sky"
+        />
       </div>
 
       <ModeSwitcher
@@ -926,8 +937,23 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                     <span className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
                       Number Forms
                     </span>
-                    <SpeakButton text={speechText} label="Listen" />
+                    <SpeakButton
+                      text={speechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-slate-900 sm:text-lg'
+                        : 'text-xs font-bold text-[var(--ink-muted)]'
+                    }
+                  >
+                    {exploreHideTotal
+                      ? `${pvDecomp.unitForm}. What number is this?`
+                      : `${pvNumber} is ${pvDecomp.unitForm}.`}
+                  </p>
 
                   <div className="space-y-2">
                     <div className="rounded-xl border border-slate-300 bg-white p-2.5">
@@ -1008,7 +1034,11 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                       </button>
                     ))}
                   </div>
-                  <SpeakButton text={speechText} label="Listen" />
+                  <SpeakButton
+                    text={speechText}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="grid gap-3 @min-[768px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @min-[768px]:items-center">
@@ -1036,7 +1066,15 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                 </div>
 
                 <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-sky-300 bg-sky-50/70 p-3">
-                  <p className="text-xs font-bold text-sky-950 sm:text-sm">{cmpResult.explanation}</p>
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-sky-950 sm:text-lg'
+                        : 'text-xs font-bold text-sky-950 sm:text-sm'
+                    }
+                  >
+                    {cmpResult.explanation}
+                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="text"
@@ -1091,8 +1129,22 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                         </button>
                       ))}
                     </div>
-                    <SpeakButton text={speechText} label="Listen" />
+                    <SpeakButton
+                      text={speechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
+
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-base font-black leading-snug text-sky-950 sm:text-lg'
+                        : 'rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs font-bold text-sky-950'
+                    }
+                  >
+                    {chartNeighbor.explanation}
+                  </p>
 
                   <Chart120Grid
                     selected={chartNum}
@@ -1272,7 +1324,13 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                       ? activeCmpDemo.title
                       : activePvDemo.title}
                 </div>
-                <p className="mt-0.5 text-sm font-bold text-indigo-950">
+                <p
+                  className={
+                    earlyReaderMode
+                      ? 'mt-0.5 text-base font-black leading-snug text-indigo-950 sm:text-lg'
+                      : 'mt-0.5 text-sm font-bold text-indigo-950'
+                  }
+                >
                   {tab === 'chart-120' && activeChartDemo
                     ? activeChartDemo.narration
                     : unit4Sub === 'compare'
@@ -1280,7 +1338,11 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                       : activePvDemo.narration}
                 </p>
               </div>
-              <SpeakButton text={speechText} label="Listen" />
+              <SpeakButton
+                text={speechText}
+                prominent={earlyReaderMode}
+                label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+              />
             </div>
 
             {tab === 'tens-ones' && unit4Sub === 'build' && (
@@ -1473,7 +1535,13 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                 <div className="text-[11px] font-black uppercase tracking-wide text-sky-800">
                   Guided Builder
                 </div>
-                <p className="text-sm font-extrabold text-sky-950">
+                <p
+                  className={
+                    earlyReaderMode
+                      ? 'text-base font-black leading-snug text-sky-950 sm:text-lg'
+                      : 'text-sm font-extrabold text-sky-950'
+                  }
+                >
                   {tab === 'chart-120' &&
                     `Start at ${guidedChartCfg.from} on the 120-chart. What number is ${guidedChartCfg.move}?`}
                   {tab === 'tens-ones' &&
@@ -1501,7 +1569,11 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                   <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{guidedShowStep ? 'Hide Step' : 'Show Step'}</span>
                 </button>
-                <SpeakButton text={speechText} label="Listen" />
+                <SpeakButton
+                  text={speechText}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             </div>
 
@@ -1671,7 +1743,9 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center ${
+                  earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold sm:text-sm'
+                } ${
                   guidedFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-900'
@@ -1683,7 +1757,11 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                   )}
                   {guidedFeedback.text}
                 </span>
-                <SpeakButton text={guidedFeedback.text} />
+                <SpeakButton
+                  text={guidedFeedback.text}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             )}
           </div>
@@ -1717,11 +1795,23 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
                   </button>
                 ))}
               </div>
-              <SpeakButton text={sprintProblem.prompt} label="Listen" />
+              <SpeakButton
+                text={sprintProblem.prompt}
+                prominent={earlyReaderMode}
+                label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+              />
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-4 text-center">
-              <p className="text-base font-black text-slate-900 sm:text-lg">{sprintProblem.prompt}</p>
+              <p
+                className={
+                  earlyReaderMode
+                    ? 'text-base font-black leading-snug text-slate-900 sm:text-lg'
+                    : 'text-sm font-black text-slate-900 sm:text-base'
+                }
+              >
+                {sprintProblem.prompt}
+              </p>
             </div>
 
             {sprintProblem.kind === 'tens-ones' && (
@@ -1818,14 +1908,20 @@ export function NumbersTo99Studio({ params, updateParams }: NumbersTo99StudioPro
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center ${
+                  earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold sm:text-sm'
+                } ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 <span>{sprintFeedback.text}</span>
-                <SpeakButton text={sprintFeedback.text} />
+                <SpeakButton
+                  text={sprintFeedback.text}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             )}
           </div>

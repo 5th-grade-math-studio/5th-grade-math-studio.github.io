@@ -14,13 +14,13 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   COMPOSITE_PRESETS,
@@ -44,8 +44,6 @@ import {
   type G3Unit2SprintProblem,
   type G3Unit2Tab,
 } from '../../math/g3AreaMultiplication.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { AreaGridSvg } from './components/AreaGridSvg.tsx';
 import { buildG3AreaMultiplicationWorksheet } from './worksheet.ts';
 
@@ -54,14 +52,7 @@ interface AreaMultiplicationStudioProps {
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
 type GuidedStep = 1 | 2 | 3;
-
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2500,
-  normal: 1600,
-  fast: 900,
-};
 
 const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Side / Outer', swatchClass: 'role-slate' },
@@ -76,11 +67,6 @@ const TAB_ITEMS: Array<{ id: G3Unit2Tab; label: string }> = [
   { id: 'distributive', label: 'Distributive Split' },
   { id: 'composite', label: 'Composite L-Shapes' },
 ];
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseTab(raw?: string): G3Unit2Tab {
   if (raw === 'tiling' || raw === 'distributive' || raw === 'composite') return raw;
@@ -105,11 +91,7 @@ function createFullCellSet(rows: number, cols: number): Set<string> {
 }
 
 export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplicationStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3AreaMultiplicationWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G3Unit2Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   const initialRows = clampInt(params.r, 2, 9, 4);
   const initialCols = clampInt(params.c, 2, 9, 7);
@@ -137,7 +119,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     createFullCellSet(initialRows, initialCols)
   );
 
-  // Demo custom input drafts + playback
+  // Demo custom input drafts
   const [draftR, setDraftR] = useState(() => String(initialRows));
   const [draftC, setDraftC] = useState(() => String(initialCols));
   const [draftSplit, setDraftSplit] = useState(() => String(initialSplit));
@@ -146,9 +128,6 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
   const [draftCR, setDraftCR] = useState(() => String(initialCutRows));
   const [draftCC, setDraftCC] = useState(() => String(initialCutCols));
   const [demoError, setDemoError] = useState<string | null>(null);
-  const [demoStepIdx, setDemoStepIdx] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
 
   // Guided state
   const [guidedStep, setGuidedStep] = useState<GuidedStep>(1);
@@ -182,13 +161,61 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     [outerRows, outerCols, cutRows, cutCols]
   );
 
+  const tabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (tabFromParams === 'tiling') return buildTilingDemoSteps(tilingSol).length;
+    if (tabFromParams === 'distributive') return buildDistributiveDemoSteps(distSol).length;
+    return buildCompositeDemoSteps(compSol).length;
+  }, [tabFromParams, tilingSol, distSol, compSol]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G3Unit2Tab>({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3AreaMultiplicationWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'tiling',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const demoSteps = useMemo(() => {
     if (tab === 'tiling') return buildTilingDemoSteps(tilingSol);
     if (tab === 'distributive') return buildDistributiveDemoSteps(distSol);
     return buildCompositeDemoSteps(compSol);
   }, [tab, tilingSol, distSol, compSol]);
 
-  const currentDemoStep = demoSteps[demoStepIdx] ?? demoSteps[0];
+  const currentDemoStep = demoSteps[demoStep] ?? demoSteps[0];
 
   const sprintCompSol = useMemo(() => {
     if (sprintProblem.kind !== 'composite') return null;
@@ -207,33 +234,6 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     setGuidedDone(false);
   }, []);
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
-  const colsRef = useRef(cols);
-  colsRef.current = cols;
-
-  useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setAutoPlay(false);
-    setDemoStepIdx(0);
-    setDemoError(null);
-    if (nextTab === 'distributive' && colsRef.current < 3) {
-      const r = Math.max(2, Math.min(9, rowsRef.current));
-      setRows(r);
-      setCols(5);
-      setSplitCol(3);
-      setDraftR(String(r));
-      setDraftC('5');
-      setDraftSplit('3');
-      setTiledCells(createFullCellSet(r, 5));
-    }
-    resetGuided();
-  }, [params.tab, resetGuided]);
-
   const syncTilingDims = useCallback(
     (nextR: number, nextC: number, nextSplit?: number) => {
       const r = Math.max(2, Math.min(9, nextR));
@@ -248,11 +248,10 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
       setDraftSplit(String(s));
       setTiledCells(createFullCellSet(r, c));
       setDemoError(null);
-      setDemoStepIdx(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ r: String(r), c: String(c), s: String(s) });
     },
-    [splitCol, updateParams]
+    [splitCol, resetDemo, updateParams]
   );
 
   const syncCompositeDims = useCallback(
@@ -270,79 +269,41 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
       setDraftCR(String(cR));
       setDraftCC(String(cC));
       setDemoError(null);
-      setDemoStepIdx(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ or: String(oR), oc: String(oC), cr: String(cR), cc: String(cC) });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
-  const handleModeChange = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    setAutoPlay(false);
-    setDemoStepIdx(0);
+  const handleModeChange = (nextMode: typeof mode) => {
+    resetDemo();
     setDemoError(null);
     resetGuided();
     setSprintInput('');
     setSprintFeedback(null);
     setSprintSolved(false);
-    updateParams({ mode: nextMode, tab });
+    setMode(nextMode, { tab });
   };
 
   const handleTabChange = (nextTab: G3Unit2Tab) => {
     playSound('click');
-    setTab(nextTab);
-    setAutoPlay(false);
-    setDemoStepIdx(0);
+    resetDemo();
     setDemoError(null);
-    if (nextTab === 'distributive' && cols < 3) {
-      syncTilingDims(rows, 5, 3);
-    }
     resetGuided();
-    updateParams({ tab: nextTab });
-  };
-
-  // Demo Auto-Play timer (StrictMode-safe: playSound outside state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStepIdx >= demoSteps.length - 1) {
-      setAutoPlay(false);
+    if (nextTab === 'distributive' && cols < 3) {
+      const r = Math.max(2, Math.min(9, rows));
+      setRows(r);
+      setCols(5);
+      setSplitCol(3);
+      setDraftR(String(r));
+      setDraftC('5');
+      setDraftSplit('3');
+      setTiledCells(createFullCellSet(r, 5));
+      setTab(nextTab, { r: String(r), c: '5', s: '3' });
       return;
     }
-    const timer = window.setTimeout(() => {
-      const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-      setDemoStepIdx(next);
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStepIdx, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard shortcuts (ArrowLeft / ArrowRight)
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-        if (next !== demoStepIdx) {
-          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-          setDemoStepIdx(next);
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        const prev = Math.max(0, demoStepIdx - 1);
-        if (prev !== demoStepIdx) {
-          playSound('click');
-          setDemoStepIdx(prev);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStepIdx, demoSteps.length, playSound]);
+    setTab(nextTab);
+  };
 
   const applyCustomDemo = () => {
     if (tab === 'tiling') {
@@ -734,25 +695,25 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
   // On-screen keypad handler
   useEffect(() => {
     if (mode === 'guided' && !guidedDone) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedCheck();
         else if (key === 'BACKSPACE') setGuidedInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedInput('');
         else if (key !== '.') setGuidedInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintCheck();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
-  }, [mode, guidedDone, sprintSolved, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+    keypadActionRef.current = null;
+  }, [mode, guidedDone, sprintSolved, handleGuidedCheck, handleSprintCheck]);
 
   // Speech text
   const activeSpeechText = useMemo(() => {
@@ -792,13 +753,6 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const handleToggleCell = (r: number, c: number) => {
     playSound('click');
     const key = `${r}-${c}`;
@@ -815,7 +769,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     mode === 'demo' && currentDemoStep.cutMode ? currentDemoStep.cutMode : cutMode;
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide text-amber-900">
@@ -934,7 +888,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleTabChange(item.id)}
-                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                       active
                         ? 'bg-amber-700 text-white shadow-sm'
                         : 'text-[var(--ink-muted)] hover:bg-white/70 hover:text-[var(--ink)]'
@@ -982,7 +936,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
         </div>
 
         {/* Main workspace grid (controls/prompt + visual SVG board) */}
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+        <div className="grid min-w-0 gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
           {/* Left column: Mode-specific controls & prompts */}
           <div className="min-w-0 space-y-3">
             {mode === 'explore' && tab === 'tiling' && (
@@ -1125,7 +1079,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
 
             {mode === 'explore' && tab === 'distributive' && (
               <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3">
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-2.5 @min-[640px]:grid-cols-2">
                   <div className="rounded-xl border border-slate-300/80 bg-white p-2.5">
                     <div className="mb-1 flex items-center justify-between">
                       <span className="text-xs font-extrabold text-slate-800">Rows (2–9)</span>
@@ -1254,7 +1208,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
 
             {mode === 'explore' && tab === 'composite' && (
               <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3">
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-2.5 @min-[640px]:grid-cols-2">
                   <div className="rounded-xl border border-slate-300/80 bg-white p-2.5">
                     <div className="mb-1 flex items-center justify-between text-xs font-extrabold text-slate-800">
                       <span>Outer Height (4–9)</span>
@@ -1580,7 +1534,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                     <span className="text-xs font-black uppercase tracking-wide text-indigo-800">
                       Step {currentDemoStep.stepNumber} of {demoSteps.length}: {currentDemoStep.title}
                     </span>
-                    <span className="tabular-nums rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-black text-emerald-900 sm:text-sm">
+                    <span className="tabular-nums rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-black text-emerald-900 @min-[640px]:text-sm">
                       {currentDemoStep.equationDisplay}
                     </span>
                   </div>
@@ -1592,12 +1546,8 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={demoStepIdx === 0}
-                      onClick={() => {
-                        playSound('click');
-                        setAutoPlay(false);
-                        setDemoStepIdx((i) => Math.max(0, i - 1));
-                      }}
+                      disabled={demoStep === 0}
+                      onClick={stepDemoPrev}
                       className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
@@ -1605,13 +1555,8 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                     </button>
                     <button
                       type="button"
-                      disabled={demoStepIdx >= demoSteps.length - 1}
-                      onClick={() => {
-                        const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-                        playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-                        setAutoPlay(false);
-                        setDemoStepIdx(next);
-                      }}
+                      disabled={demoStep >= demoSteps.length - 1}
+                      onClick={stepDemoNext}
                       className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                     >
                       Next Step
@@ -1622,7 +1567,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                       aria-pressed={autoPlay}
                       onClick={() => {
                         playSound('click');
-                        if (demoStepIdx >= demoSteps.length - 1) setDemoStepIdx(0);
+                        if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                         setAutoPlay((v) => !v);
                       }}
                       className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
@@ -1638,8 +1583,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                       type="button"
                       onClick={() => {
                         playSound('click');
-                        setAutoPlay(false);
-                        setDemoStepIdx(0);
+                        resetDemo();
                       }}
                       className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-100"
                     >
@@ -1667,9 +1611,9 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                       ))}
                     </div>
                     <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                      Step {demoStepIdx + 1} / {demoSteps.length}
+                      Step {demoStep + 1} / {demoSteps.length}
                     </span>
-                    <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] sm:inline-flex">
+                    <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] @min-[640px]:inline-flex">
                       Keys: ← →
                     </span>
                   </div>
@@ -1706,7 +1650,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                   </button>
                 </div>
 
-                <div className="text-sm font-extrabold text-[var(--ink)] sm:text-base">{guidedPromptText}</div>
+                <div className="text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">{guidedPromptText}</div>
 
                 {!guidedDone && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -1745,7 +1689,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                       guidedFeedback.info
                         ? 'role-indigo'
                         : guidedFeedback.ok
@@ -1774,7 +1718,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                       : 'Composite L-Shape'}
                 </div>
 
-                <div className="text-base font-extrabold text-[var(--ink)] sm:text-lg">
+                <div className="text-base font-extrabold text-[var(--ink)] @min-[640px]:text-lg">
                   {sprintProblem.prompt}
                 </div>
 
@@ -1825,7 +1769,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                       sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >

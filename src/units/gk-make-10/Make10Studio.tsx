@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Shuffle,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -174,6 +175,8 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -462,35 +465,45 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
             </h1>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Unit 5 focus tabs"
-            className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
-          >
-            {(
-              [
-                { id: 'make-10', label: 'Make & Break 10' },
-                { id: 'fluency-5', label: 'Facts Within 5' },
-              ] as const
-            ).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTabChange(t.id)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
-                    active
-                      ? 'bg-rose-700 text-white shadow-xs hover:bg-rose-800'
-                      : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <EarlyReaderToggle
+              enabled={earlyReaderMode}
+              onToggle={() => {
+                playSound('click');
+                setEarlyReaderMode(!earlyReaderMode);
+              }}
+              accent="rose"
+            />
+            <div
+              role="tablist"
+              aria-label="Unit 5 focus tabs"
+              className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'make-10', label: 'Make & Break 10' },
+                  { id: 'fluency-5', label: 'Facts Within 5' },
+                ] as const
+              ).map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTabChange(t.id)}
+                    className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      active
+                        ? 'bg-rose-700 text-white shadow-xs hover:bg-rose-800'
+                        : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -605,10 +618,14 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
 
                 <SpeakButton
                   text={
-                    mode === 'guided'
-                      ? `Solve ${sol.questionEquationText}`
-                      : `${sol.equationText}. ${sol.pairSummary}`
+                    mode === 'demo'
+                      ? `${currentDemoStep.title}. ${currentDemoStep.narration}`
+                      : hideVisualAnswer
+                        ? `Solve ${sol.questionEquationText}`
+                        : `${sol.equationText}. ${sol.pairSummary}`
                   }
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                 />
               </div>
 
@@ -638,9 +655,19 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                     <div className="text-lg font-black tabular-nums text-rose-950">
                       {sol.equationText}
                     </div>
-                    <SpeakButton text={`${sol.equationText}. ${sol.pairSummary}`} />
+                    <SpeakButton
+                      text={`${sol.equationText}. ${sol.pairSummary}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
-                  <p className="text-xs font-bold text-[var(--ink-muted)] sm:text-sm">
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                    }
+                  >
                     {sol.pairSummary} Tap any box in the frame or use the + / − buttons below.
                   </p>
 
@@ -752,14 +779,24 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                     <span className="text-xs font-black uppercase tracking-wide text-rose-900">
                       Step {currentDemoStep.stepNumber} of {sol.steps.length}
                     </span>
-                    <SpeakButton text={`${currentDemoStep.title}. ${currentDemoStep.narration}`} />
+                    <SpeakButton
+                      text={`${currentDemoStep.title}. ${currentDemoStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-rose-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">
                       {currentDemoStep.title}
                     </div>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold leading-relaxed text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {currentDemoStep.narration}
                     </p>
                   </div>
@@ -866,14 +903,30 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                     <span className="text-xs font-black uppercase tracking-wide text-rose-900">
                       Guided Practice
                     </span>
-                    <SpeakButton text={`Solve ${sol.questionEquationText}. ${sol.guidedHint}`} />
+                    <SpeakButton
+                      text={`Solve ${sol.questionEquationText}. ${sol.guidedHint}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-rose-300 bg-white p-3">
-                    <p className="text-base font-black tabular-nums text-[var(--ink)]">
+                    <p
+                      className={`tabular-nums text-[var(--ink)] ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug sm:text-lg'
+                          : 'text-sm font-bold'
+                      }`}
+                    >
                       {sol.questionEquationText}
                     </p>
-                    <p className="mt-1 text-xs font-bold text-slate-600">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-slate-800 sm:text-lg'
+                          : 'text-xs font-bold text-slate-600'
+                      }`}
+                    >
                       {op === 'make-10'
                         ? `Count empty spots after ${formatGkCounterWord(sol.partA)}.`
                         : sol.guidedHint}
@@ -954,13 +1007,20 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-black' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1063,8 +1123,20 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
 
               <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)]">{sprintProblem.prompt}</h2>
-                  <SpeakButton text={sprintProblem.prompt} />
+                  <h2
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-sm font-bold text-[var(--ink)]'
+                    }
+                  >
+                    {sprintProblem.prompt}
+                  </h2>
+                  <SpeakButton
+                    text={sprintProblem.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
@@ -1113,13 +1185,20 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                 {sprintFeedback && (
                   <div
                     role="status"
-                    className={`rounded-xl border p-3 text-xs font-bold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                      earlyReaderMode ? 'text-sm font-black' : 'text-xs font-bold'
+                    } ${
                       sprintFeedback.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'
                     }`}
                   >
-                    {sprintFeedback.text}
+                    <span>{sprintFeedback.text}</span>
+                    <SpeakButton
+                      text={sprintFeedback.text}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                 )}
 

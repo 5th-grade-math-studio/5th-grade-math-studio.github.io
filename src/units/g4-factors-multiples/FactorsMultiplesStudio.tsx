@@ -18,11 +18,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import {
   buildFactorsDemoSteps,
   buildMultiplesDemoSteps,
@@ -40,6 +38,8 @@ import {
   isPrime,
   MULTIPLE_PAIR_PRESETS,
   PRIME_PRESETS,
+  validateCustomFactorTarget,
+  validateCustomMultiplePair,
   type FactorPair,
   type G4SprintProblem,
   type G4Unit1Tab,
@@ -59,13 +59,6 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Base B / Composite', swatchClass: 'role-indigo' },
 ];
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2600,
-  normal: 1700,
-  fast: 950,
-};
-
 const GUIDED_FACTOR_TARGETS = [12, 18, 16, 20, 24, 36];
 const GUIDED_PRIME_POOL = [9, 2, 15, 13, 21, 17, 25, 27, 11, 29];
 const GUIDED_MULT_PAIRS: Array<[number, number]> = [
@@ -75,11 +68,6 @@ const GUIDED_MULT_PAIRS: Array<[number, number]> = [
   [2, 5],
   [6, 8],
 ];
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseTab(raw?: string): G4Unit1Tab {
   if (raw === 'factors' || raw === 'prime' || raw === 'multiples') return raw;
@@ -213,7 +201,7 @@ function InteractiveTileRectSvg({ rows, cols, target }: InteractiveRectSvgProps)
   }
 
   return (
-    <div className="flex items-center justify-start overflow-x-auto px-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3 sm:justify-center">
+    <div className="flex items-center justify-start overflow-x-auto px-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3 @min-[640px]:justify-center">
       <svg
         width={totalW}
         height={totalH}
@@ -253,11 +241,7 @@ function InteractiveTileRectSvg({ rows, cols, target }: InteractiveRectSvgProps)
 const HUNDRED_CELLS = Array.from({ length: 100 }, (_, i) => i + 1);
 
 export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiplesStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4FactorsMultiplesWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G4Unit1Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   // Shared numeric parameters
   const [targetN, setTargetN] = useState<number>(() => parseClampedInt(params.n, 12, 2, 36));
@@ -288,10 +272,12 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   const [multFeedback, setMultFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [multSolved, setMultSolved] = useState(false);
 
-  // Demo state
-  const [demoStep, setDemoStep] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
+  // Custom Demo Loader state
+  const [demoTargetDraft, setDemoTargetDraft] = useState<string>(() => String(targetN));
+  const [demoPrimeDraft, setDemoPrimeDraft] = useState<string>(() => String(primeN));
+  const [demoBaseADraft, setDemoBaseADraft] = useState<string>(() => String(baseA));
+  const [demoBaseBDraft, setDemoBaseBDraft] = useState<string>(() => String(baseB ?? 6));
+  const [demoCustomErr, setDemoCustomErr] = useState<string | null>(null);
 
   // Sprint state
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
@@ -301,6 +287,54 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+
+  const currentTabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (currentTabFromParams === 'factors') return buildFactorsDemoSteps(targetN).length;
+    if (currentTabFromParams === 'prime') return buildFactorsDemoSteps(primeN).length;
+    return buildMultiplesDemoSteps(baseA, baseB ?? 6).length;
+  }, [currentTabFromParams, targetN, primeN, baseA, baseB]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G4Unit1Tab>({
+    grade: 4,
+    params,
+    updateParams,
+    buildWorksheet: buildG4FactorsMultiplesWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'factors',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
 
   // Derived math data
   const allFactorPairs = useMemo(() => getFactorPairs(targetN), [targetN]);
@@ -342,29 +376,31 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
     (nextN: number) => {
       const clamped = Math.max(2, Math.min(36, nextN));
       setTargetN(clamped);
+      setDemoTargetDraft(String(clamped));
+      setDemoCustomErr(null);
       setSavedPairs([]);
       setFactorCheckInput('');
       setFactorCheckResult(null);
       setRectRows(Math.min(rectRows, clamped));
       setRectCols(Math.min(rectCols, clamped));
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ n: String(clamped) });
     },
-    [rectRows, rectCols, updateParams]
+    [rectRows, rectCols, resetDemo, updateParams]
   );
 
   const switchPrimeN = useCallback(
     (nextP: number) => {
       const clamped = Math.max(2, Math.min(40, nextP));
       setPrimeN(clamped);
+      setDemoPrimeDraft(String(clamped));
+      setDemoCustomErr(null);
       setPrimeGuess(null);
       setPrimeFeedback(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ p: String(clamped) });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const switchMultiplesBases = useCallback(
@@ -373,15 +409,63 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
       const clampedB = nextB === null ? null : Math.max(2, Math.min(12, nextB));
       setBaseA(clampedA);
       setBaseB(clampedB);
+      setDemoBaseADraft(String(clampedA));
+      if (clampedB !== null) setDemoBaseBDraft(String(clampedB));
+      setDemoCustomErr(null);
       setMultInput('');
       setMultFeedback(null);
       setMultSolved(false);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ a: String(clampedA), b: clampedB === null ? 'none' : String(clampedB) });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
+
+  const handleApplyDemoCustom = useCallback(() => {
+    if (tab === 'factors') {
+      const res = validateCustomFactorTarget(demoTargetDraft, 2, 36);
+      if (!res.valid) {
+        playSound('nudge');
+        setDemoCustomErr(res.error);
+        return;
+      }
+      playSound('click');
+      setDemoCustomErr(null);
+      switchTargetN(res.value);
+      return;
+    }
+    if (tab === 'prime') {
+      const res = validateCustomFactorTarget(demoPrimeDraft, 2, 40);
+      if (!res.valid) {
+        playSound('nudge');
+        setDemoCustomErr(res.error);
+        return;
+      }
+      playSound('click');
+      setDemoCustomErr(null);
+      switchPrimeN(res.value);
+      return;
+    }
+    const res = validateCustomMultiplePair(demoBaseADraft, demoBaseBDraft, 2, 12);
+    if (!res.valid) {
+      playSound('nudge');
+      setDemoCustomErr(res.error);
+      return;
+    }
+    playSound('click');
+    setDemoCustomErr(null);
+    switchMultiplesBases(res.a, res.b);
+  }, [
+    tab,
+    demoTargetDraft,
+    demoPrimeDraft,
+    demoBaseADraft,
+    demoBaseBDraft,
+    playSound,
+    switchTargetN,
+    switchPrimeN,
+    switchMultiplesBases,
+  ]);
 
   const handleSavePair = useCallback(
     (pairToSave?: FactorPair) => {
@@ -593,77 +677,36 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
     [tab, sprintProblem]
   );
 
-  // Auto-play demo timer (StrictMode-safe: playSound runs outside state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= demoSteps.length - 1) {
-      setAutoPlay(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const next = Math.min(demoStep + 1, demoSteps.length - 1);
-      setDemoStep(next);
-      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < demoSteps.length - 1) {
-          const next = demoStep + 1;
-          setDemoStep(next);
-          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoSteps.length, playSound]);
-
   // On-screen keypad wiring
   useEffect(() => {
     if (mode === 'sprint' && !sprintSolved && sprintProblem.kind !== 'prime-check') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintSubmitNumeric();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'multiples' && !multSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckMultGuided();
         else if (key === 'BACKSPACE') setMultInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setMultInput('');
         else if (key !== '.') setMultInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'factors') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckFactorInput();
         else if (key === 'BACKSPACE') setFactorCheckInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setFactorCheckInput('');
         else if (key !== '.') setFactorCheckInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     tab,
@@ -673,7 +716,6 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
     handleSprintSubmitNumeric,
     handleCheckMultGuided,
     handleCheckFactorInput,
-    registerKeypadHandler,
   ]);
 
   // Read aloud speech text
@@ -740,41 +782,35 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
+  const prevTabRef = useRef(tab);
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setFactorCheckResult(null);
     setPrimeGuess(null);
     setPrimeFeedback(null);
     setMultFeedback(null);
     setMultSolved(false);
+    setDemoCustomErr(null);
     if (nextMode === 'sprint') {
       nextSprintProblem(tab);
     }
-    updateParams({ mode: nextMode });
   };
 
   const handleTabChange = (nextTab: G4Unit1Tab) => {
     playSound('click');
+    prevTabRef.current = nextTab;
     setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setPrimeGuess(null);
     setPrimeFeedback(null);
     setMultFeedback(null);
     setMultSolved(false);
+    setDemoCustomErr(null);
     if (mode === 'sprint') {
       nextSprintProblem(nextTab);
     }
-    updateParams({ tab: nextTab });
   };
 
   const demoShowA =
@@ -784,27 +820,19 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   const demoShowCommon =
     mode === 'demo' && tab === 'multiples' ? Boolean(currentDemoStep?.focusCommon) : baseB !== null;
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
-
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetDemo();
     setPrimeGuess(null);
     setPrimeFeedback(null);
     setMultFeedback(null);
     setMultSolved(false);
-    if (modeRef.current === 'sprint') {
-      nextSprintProblemRef.current(nextTab);
+    setDemoCustomErr(null);
+    if (mode === 'sprint') {
+      nextSprintProblem(tab);
     }
-  }, [params.tab]);
+  }, [tab, mode, resetDemo, nextSprintProblem]);
 
   const storySpec: WordProblemSpec = useMemo(() => {
     if (mode === 'sprint') {
@@ -839,7 +867,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   }, [mode, tab, sprintProblem, targetN, primeN, baseA, baseB]);
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <h1 className="sr-only">Grade 4 Unit 1: Factors, Primes &amp; Multiples Lab</h1>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
@@ -891,7 +919,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
         <div
           role="tablist"
           aria-label="Factors, primes, and multiples tabs"
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5"
         >
           {(
             [
@@ -908,14 +936,14 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition @min-[640px]:px-4 @min-[640px]:text-sm ${
                   active
                     ? 'bg-indigo-700 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-indigo-900'
                 }`}
               >
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="@min-[640px]:hidden">{item.short}</span>
+                <span className="hidden @min-[640px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -933,7 +961,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
               }}
             />
 
-            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-6">
+            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 @min-[640px]:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="role-indigo rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                   {sprintProblem.kind === 'factor-pair'
@@ -947,12 +975,12 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                 <SpeakButton text={sprintProblem.prompt} />
               </div>
 
-              <h2 className="tabular-nums mb-4 text-xl font-black text-[var(--ink)] sm:text-2xl">
+              <h2 className="tabular-nums mb-4 text-xl font-black text-[var(--ink)] @min-[640px]:text-2xl">
                 {sprintProblem.prompt}
               </h2>
 
               {sprintProblem.kind === 'prime-check' ? (
-                <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-md">
+                <div className="mb-4 grid grid-cols-2 gap-3 @min-[640px]:max-w-md">
                   <button
                     type="button"
                     disabled={sprintSolved}
@@ -1054,83 +1082,184 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
         ) : mode === 'demo' ? (
           /* DEMO MODE */
           <div className="space-y-4">
-            {/* Demo Presets */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
-                Presets:
-              </span>
-              {tab === 'factors' &&
-                FACTOR_PRESETS.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => {
-                      playSound('click');
-                      switchTargetN(n);
-                    }}
-                    className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
-                      targetN === n
-                        ? 'border-indigo-700 bg-indigo-700 text-white'
-                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              {tab === 'prime' &&
-                PRIME_PRESETS.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => {
-                      playSound('click');
-                      switchPrimeN(n);
-                    }}
-                    className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
-                      primeN === n
-                        ? 'border-indigo-700 bg-indigo-700 text-white'
-                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              {tab === 'multiples' &&
-                MULTIPLE_PAIR_PRESETS.map(([a, b]) => (
-                  <button
-                    key={`${a}-${b}`}
-                    type="button"
-                    onClick={() => {
-                      playSound('click');
-                      switchMultiplesBases(a, b);
-                    }}
-                    className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
-                      baseA === a && baseB === b
-                        ? 'border-indigo-700 bg-indigo-700 text-white'
-                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
-                    }`}
-                  >
-                    {a} &amp; {b}
-                  </button>
-                ))}
+            {/* Demo Presets & Custom Loader */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
+                  Presets:
+                </span>
+                {tab === 'factors' &&
+                  FACTOR_PRESETS.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        switchTargetN(n);
+                      }}
+                      className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        targetN === n
+                          ? 'border-indigo-700 bg-indigo-700 text-white'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                {tab === 'prime' &&
+                  PRIME_PRESETS.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        switchPrimeN(n);
+                      }}
+                      className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        primeN === n
+                          ? 'border-indigo-700 bg-indigo-700 text-white'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                {tab === 'multiples' &&
+                  MULTIPLE_PAIR_PRESETS.map(([a, b]) => (
+                    <button
+                      key={`${a}-${b}`}
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        switchMultiplesBases(a, b);
+                      }}
+                      className={`tabular-nums min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        baseA === a && baseB === b
+                          ? 'border-indigo-700 bg-indigo-700 text-white'
+                          : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:border-indigo-400'
+                      }`}
+                    >
+                      {a} &amp; {b}
+                    </button>
+                  ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-1.5">
+                <span className="text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
+                  Custom:
+                </span>
+                {tab === 'factors' && (
+                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink-muted)]">
+                    <span>N (2–36):</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={demoTargetDraft}
+                      onChange={(e) => {
+                        setDemoTargetDraft(e.target.value);
+                        setDemoCustomErr(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyDemoCustom();
+                      }}
+                      aria-label="Custom target number N (2 to 36)"
+                      placeholder="2–36"
+                      className="tabular-nums h-11 w-16 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black text-[var(--ink)]"
+                    />
+                  </label>
+                )}
+                {tab === 'prime' && (
+                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink-muted)]">
+                    <span>P (2–40):</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={demoPrimeDraft}
+                      onChange={(e) => {
+                        setDemoPrimeDraft(e.target.value);
+                        setDemoCustomErr(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyDemoCustom();
+                      }}
+                      aria-label="Custom number P (2 to 40)"
+                      placeholder="2–40"
+                      className="tabular-nums h-11 w-16 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black text-[var(--ink)]"
+                    />
+                  </label>
+                )}
+                {tab === 'multiples' && (
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink-muted)]">
+                    <span>A &amp; B (2–12):</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={demoBaseADraft}
+                      onChange={(e) => {
+                        setDemoBaseADraft(e.target.value);
+                        setDemoCustomErr(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyDemoCustom();
+                      }}
+                      aria-label="Custom first base A (2 to 12)"
+                      placeholder="A"
+                      className="tabular-nums h-11 w-14 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black text-[var(--ink)]"
+                    />
+                    <span className="font-black text-[var(--ink-soft)]">&amp;</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={demoBaseBDraft}
+                      onChange={(e) => {
+                        setDemoBaseBDraft(e.target.value);
+                        setDemoCustomErr(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyDemoCustom();
+                      }}
+                      aria-label="Custom second base B (2 to 12)"
+                      placeholder="B"
+                      className="tabular-nums h-11 w-14 rounded-xl border border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black text-[var(--ink)]"
+                    />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleApplyDemoCustom}
+                  className="min-h-[44px] rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-indigo-800"
+                >
+                  Load
+                </button>
+              </div>
             </div>
 
+            {demoCustomErr && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="role-rose rounded-xl border-2 px-3 py-2 text-xs font-bold"
+              >
+                {demoCustomErr}
+              </div>
+            )}
+
             {/* Narration Banner */}
-            <div className="role-indigo rounded-2xl border-2 p-3.5 sm:p-4">
+            <div className="role-indigo rounded-2xl border-2 p-3.5 @min-[640px]:p-4">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="tabular-nums text-xs font-black uppercase tracking-wide text-indigo-800">
                   Step {currentDemoStep.stepNumber} of {demoSteps.length} · {currentDemoStep.title}
                 </div>
                 <SpeakButton text={`${currentDemoStep.title}. ${currentDemoStep.narration}`} />
               </div>
-              <p className="text-sm font-bold leading-snug text-indigo-950 sm:text-base">
+              <p className="text-sm font-bold leading-snug text-indigo-950 @min-[640px]:text-base">
                 {currentDemoStep.narration}
               </p>
             </div>
 
             {/* Demo Visual Stage */}
             {tab === 'multiples' ? (
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3 sm:p-4">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3 @min-[640px]:p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-3 text-xs font-bold">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="role-amber h-3.5 w-3.5 rounded border" aria-hidden="true" />
@@ -1145,7 +1274,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     Common Multiples
                   </span>
                 </div>
-                <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
+                <div className="grid grid-cols-10 gap-1 @min-[640px]:gap-1.5">
                   {HUNDRED_CELLS.map((num) => {
                     const isA = demoShowA && multiplesASet.has(num);
                     const bVal = baseB ?? 6;
@@ -1163,7 +1292,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     return (
                       <div
                         key={num}
-                        className={`tabular-nums flex aspect-square items-center justify-center rounded-lg border text-[11px] sm:text-xs ${cls}`}
+                        className={`tabular-nums flex aspect-square items-center justify-center rounded-lg border text-[11px] @min-[640px]:text-xs ${cls}`}
                       >
                         {num}
                       </div>
@@ -1244,11 +1373,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep((s) => Math.max(0, s - 1));
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1257,14 +1382,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                 <button
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep < demoSteps.length - 1) {
-                      const next = demoStep + 1;
-                      setDemoStep(next);
-                      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-                    }
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
@@ -1291,8 +1409,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep(0);
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)]"
                 >
@@ -1320,7 +1437,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
                   Step {demoStep + 1} / {demoSteps.length}
                 </span>
-                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[640px]:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1411,17 +1528,17 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
               </div>
             )}
 
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <div className="grid gap-4 @min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               {/* Left: Interactive Tile Rectangle Builder */}
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 sm:p-4">
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 @min-[640px]:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-black text-[var(--ink)] sm:text-base">
+                  <h2 className="text-sm font-black text-[var(--ink)] @min-[640px]:text-base">
                     Tile Rectangle Builder
                   </h2>
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`tabular-nums rounded-full border-2 px-3 py-1 text-xs font-black sm:text-sm ${
+                    className={`tabular-nums rounded-full border-2 px-3 py-1 text-xs font-black @min-[640px]:text-sm ${
                       isRectMatch ? 'role-emerald' : currentArea < targetN ? 'role-amber' : 'role-rose'
                     }`}
                   >
@@ -1432,7 +1549,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
                 <InteractiveTileRectSvg rows={rectRows} cols={rectCols} target={targetN} />
 
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="mt-3 grid gap-3 @min-[640px]:grid-cols-2">
                   <label className="block rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-2.5">
                     <div className="mb-1 flex items-center justify-between text-xs font-extrabold text-[var(--ink)]">
                       <span>Rows</span>
@@ -1530,7 +1647,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
               {/* Right: Discovered Factor Pairs Gallery & Diagnostic Checker */}
               <div className="flex min-w-0 flex-col gap-3">
-                <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 sm:p-4">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 @min-[640px]:p-4">
                   <div className="mb-2.5 flex items-center justify-between gap-2">
                     <h3 className="text-sm font-black text-[var(--ink)]">
                       Discovered Factor Pairs
@@ -1550,7 +1667,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                       <span className="font-black text-[var(--ink)]">Save Factor Pair</span>!
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-2">
+                    <div className="grid grid-cols-2 gap-2.5 @min-[640px]:grid-cols-3 @min-[900px]:grid-cols-2">
                       {savedPairs.map((pair) => (
                         <div
                           key={pairKey(pair)}
@@ -1687,7 +1804,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
             {mode === 'guided' && (
               <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)] sm:text-lg">
+                  <h2 className="text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
                     Predict FIRST: Is <span className="tabular-nums text-indigo-800">{primeN}</span> prime or composite?
                   </h2>
                   <SpeakButton text={`Predict whether ${primeN} is prime or composite before revealing its rectangles.`} />
@@ -1741,7 +1858,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     </p>
                   </div>
                   <span
-                    className={`rounded-full border-2 px-3.5 py-1.5 text-xs font-black sm:text-sm ${
+                    className={`rounded-full border-2 px-3.5 py-1.5 text-xs font-black @min-[640px]:text-sm ${
                       primeIsPrime ? 'role-emerald' : 'role-indigo'
                     }`}
                   >
@@ -1751,7 +1868,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 @min-[640px]:grid-cols-3 @min-[768px]:grid-cols-4">
                   {primePairs.map((pair) => (
                     <div
                       key={pairKey(pair)}
@@ -1847,7 +1964,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
             </div>
 
             {mode === 'guided' && (
-              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 sm:p-4">
+              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 @min-[640px]:p-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -1933,7 +2050,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 flex items-start justify-between gap-2 rounded-xl border-2 p-2.5 text-xs font-bold sm:text-sm ${
+                    className={`animate-step-pop mt-3 flex items-start justify-between gap-2 rounded-xl border-2 p-2.5 text-xs font-bold @min-[640px]:text-sm ${
                       multFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
@@ -1945,7 +2062,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
             )}
 
             {/* Live Legend */}
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 @min-[640px]:grid-cols-3">
               <div className="role-amber rounded-xl border p-2.5 text-xs font-bold">
                 <div className="uppercase tracking-wide">Multiples of {baseA}</div>
                 <div className="tabular-nums mt-0.5 text-base font-black">{multiplesA.length} squares</div>
@@ -1971,8 +2088,8 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
             </div>
 
             {/* 1-100 Grid (zero inline styles) */}
-            <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-2.5 sm:p-4">
-              <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
+            <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-2.5 @min-[640px]:p-4">
+              <div className="grid grid-cols-10 gap-1 @min-[640px]:gap-1.5">
                 {HUNDRED_CELLS.map((num) => {
                   const hideHighlights = mode === 'guided' && !multSolved;
                   const isA = !hideHighlights && multiplesASet.has(num);
@@ -1998,7 +2115,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                           handleCheckMultGuided(num);
                         }}
                         aria-label={`Select ${num}`}
-                        className={`tabular-nums flex aspect-square min-h-[28px] items-center justify-center rounded-lg border text-[11px] transition sm:text-sm ${cellClass}`}
+                        className={`tabular-nums flex aspect-square min-h-[28px] items-center justify-center rounded-lg border text-[11px] transition @min-[640px]:text-sm ${cellClass}`}
                       >
                         {num}
                       </button>
@@ -2008,7 +2125,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                   return (
                     <div
                       key={num}
-                      className={`tabular-nums flex aspect-square min-h-[28px] items-center justify-center rounded-lg border text-[11px] sm:text-sm ${cellClass}`}
+                      className={`tabular-nums flex aspect-square min-h-[28px] items-center justify-center rounded-lg border text-[11px] @min-[640px]:text-sm ${cellClass}`}
                     >
                       {num}
                     </div>

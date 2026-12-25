@@ -158,7 +158,7 @@ export function ShareGroupVisual({
       {/* Containers grid */}
       <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-3">
         {kind === 'share' ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 @min-[640px]:grid-cols-3 @min-[768px]:grid-cols-4">
             {Array.from({ length: containerCount }, (_, idx) => {
               const countHere = getItemsInContainer(idx);
               const tokens = fullTokenPositions.slice(0, countHere);
@@ -231,7 +231,7 @@ export function ShareGroupVisual({
           </div>
         ) : (
           <div className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 @min-[640px]:grid-cols-3 @min-[768px]:grid-cols-4">
               {Array.from({ length: Math.max(1, displayedContainers) }, (_, idx) => {
                 const countHere = getItemsInContainer(idx);
                 const tokens = fullTokenPositions.slice(0, countHere);
@@ -308,7 +308,7 @@ export function ShareGroupVisual({
             </span>
           </div>
 
-          <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+          <div className="flex justify-start overflow-x-auto px-1 @min-[640px]:justify-center">
             <svg
               viewBox={`0 0 ${vbW} ${vbH}`}
               className="h-auto w-full min-w-[210px] max-w-[360px] shrink-0"

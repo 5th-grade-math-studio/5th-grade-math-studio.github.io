@@ -138,7 +138,7 @@ export function FractionShareHelper({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+        <div className="grid grid-cols-2 gap-1.5 @min-[1024px]:grid-cols-1">
           {Array.from({ length: rowCount }).map((_, idx) => {
             const count = idx + 1;
             const isTargetRow =
@@ -160,7 +160,7 @@ export function FractionShareHelper({
                 type="button"
                 disabled={!clickable}
                 onClick={() => onSelectRow?.(idx, count)}
-                className={`tabular-nums flex min-h-[44px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 lg:flex-row lg:justify-between lg:px-3 lg:text-sm ${
+                className={`tabular-nums flex min-h-[44px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[1024px]:flex-row @min-[1024px]:justify-between @min-[1024px]:px-3 @min-[1024px]:text-sm ${
                   isSpotlit
                     ? 'border-amber-500 bg-amber-200/80 text-amber-950 ring-2 ring-amber-300'
                     : isTargetRow
@@ -168,8 +168,8 @@ export function FractionShareHelper({
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
                 } ${clickable ? 'cursor-pointer hover:border-teal-500 hover:bg-teal-50/60' : 'cursor-default'}`}
               >
-                <span className="text-[11px] lg:text-xs">{leftLabel}</span>
-                <span className="font-black lg:font-extrabold">{rightLabel}</span>
+                <span className="text-[11px] @min-[1024px]:text-xs">{leftLabel}</span>
+                <span className="font-black @min-[1024px]:font-extrabold">{rightLabel}</span>
               </button>
             );
           })}
@@ -213,7 +213,7 @@ export function FractionShareHelper({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+      <div className="grid grid-cols-2 gap-1.5 @min-[1024px]:grid-cols-1">
         {Array.from({ length: whole }).map((_, idx) => {
           const k = idx + 1;
           const totalNum = k * frac.num;
@@ -234,7 +234,7 @@ export function FractionShareHelper({
               type="button"
               disabled={!clickable}
               onClick={() => onSelectRow?.(idx, fillVal)}
-              className={`tabular-nums flex min-h-[44px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 lg:flex-row lg:justify-between lg:px-3 lg:text-sm ${
+              className={`tabular-nums flex min-h-[44px] w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[1024px]:flex-row @min-[1024px]:justify-between @min-[1024px]:px-3 @min-[1024px]:text-sm ${
                 isSpotlit
                   ? 'border-amber-500 bg-amber-200/80 text-amber-950 ring-2 ring-amber-300'
                   : isTargetRow
@@ -242,8 +242,8 @@ export function FractionShareHelper({
                     : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
               } ${clickable ? 'cursor-pointer hover:border-teal-500 hover:bg-teal-50/60' : 'cursor-default'}`}
             >
-              <span className="text-[11px] lg:text-xs">{leftLabel}</span>
-              <span className="font-black lg:font-extrabold">{rightLabel}</span>
+              <span className="text-[11px] @min-[1024px]:text-xs">{leftLabel}</span>
+              <span className="font-black @min-[1024px]:font-extrabold">{rightLabel}</span>
             </button>
           );
         })}

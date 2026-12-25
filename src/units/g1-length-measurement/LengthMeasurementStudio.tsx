@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -219,6 +220,8 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -542,35 +545,45 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
             </h1>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Unit 6 focus tabs"
-            className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
-          >
-            {(
-              [
-                { id: 'order-three', label: 'Order 3 Objects' },
-                { id: 'unit-cubes', label: 'Measure With Cubes' },
-              ] as const
-            ).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTabChange(t.id)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
-                    active
-                      ? 'bg-sky-700 text-white shadow-xs hover:bg-sky-800'
-                      : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <EarlyReaderToggle
+              enabled={earlyReaderMode}
+              onToggle={() => {
+                playSound('click');
+                setEarlyReaderMode(!earlyReaderMode);
+              }}
+              accent="sky"
+            />
+            <div
+              role="tablist"
+              aria-label="Unit 6 focus tabs"
+              className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'order-three', label: 'Order 3 Objects' },
+                  { id: 'unit-cubes', label: 'Measure With Cubes' },
+                ] as const
+              ).map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTabChange(t.id)}
+                    className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      active
+                        ? 'bg-sky-700 text-white shadow-xs hover:bg-sky-800'
+                        : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -653,6 +666,8 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                       ? guidedPrompt
                       : orderResult.indirectComparison
                   }
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                 />
               </div>
 
@@ -676,7 +691,13 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                       .map((o) => `${o.label} (${formatCubesWord(o.lengthCubes)})`)
                       .join(' · ')}
                   </div>
-                  <p className="text-xs font-bold text-slate-800">
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-slate-900 sm:text-lg'
+                        : 'text-xs font-bold text-slate-800'
+                    }
+                  >
                     {orderResult.indirectComparison}
                   </p>
                 </div>
@@ -756,11 +777,21 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Step {activeOrderStep.stepNumber} of {demoSteps.length}
                     </span>
-                    <SpeakButton text={`${activeOrderStep.title}. ${activeOrderStep.narration}`} />
+                    <SpeakButton
+                      text={`${activeOrderStep.title}. ${activeOrderStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeOrderStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold text-[var(--ink-muted)]">
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'mt-1 text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'mt-1 text-xs font-semibold text-[var(--ink-muted)]'
+                      }
+                    >
                       {activeOrderStep.narration}
                     </p>
                   </div>
@@ -860,10 +891,22 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Guided Length Order
                     </span>
-                    <SpeakButton text={guidedPrompt} />
+                    <SpeakButton
+                      text={guidedPrompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPrompt}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPrompt}
+                    </p>
 
                     <div className="mt-2.5 grid grid-cols-3 gap-1.5">
                       {[0, 1, 2].map((slotIdx) => {
@@ -966,13 +1009,20 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span className="flex-1">{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1014,9 +1064,11 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className={`text-sm font-black ${
-                        cubeValidation.valid ? 'text-emerald-950' : 'text-rose-950'
-                      }`}
+                      className={`${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug sm:text-lg'
+                          : 'text-sm font-black'
+                      } ${cubeValidation.valid ? 'text-emerald-950' : 'text-rose-950'}`}
                     >
                       {cubeValidation.valid
                         ? `${objectLabel} = ${formatCubesWord(objectCubes)} (exact end-to-end fit!)`
@@ -1028,6 +1080,8 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                           ? `${objectLabel} is ${formatCubesWord(objectCubes)} long.`
                           : (cubeValidation.error ?? '')
                       }
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
                     />
                   </div>
                 </div>
@@ -1103,11 +1157,21 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Step {activeCubeStep.stepNumber} of {demoSteps.length}
                     </span>
-                    <SpeakButton text={`${activeCubeStep.title}. ${activeCubeStep.narration}`} />
+                    <SpeakButton
+                      text={`${activeCubeStep.title}. ${activeCubeStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeCubeStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold text-[var(--ink-muted)]">
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'mt-1 text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'mt-1 text-xs font-semibold text-[var(--ink-muted)]'
+                      }
+                    >
                       {activeCubeStep.narration}
                     </p>
                   </div>
@@ -1204,10 +1268,22 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Guided Cube Measure
                     </span>
-                    <SpeakButton text={guidedPrompt} />
+                    <SpeakButton
+                      text={guidedPrompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPrompt}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPrompt}
+                    </p>
                     {alignment !== 'aligned' && !guidedDone && (
                       <button
                         type="button"
@@ -1277,13 +1353,20 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span className="flex-1">{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1350,8 +1433,20 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
 
               <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)]">{sprintProblem.prompt}</h2>
-                  <SpeakButton text={sprintProblem.prompt} />
+                  <h2
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-sm font-black text-[var(--ink)] sm:text-base'
+                    }
+                  >
+                    {sprintProblem.prompt}
+                  </h2>
+                  <SpeakButton
+                    text={sprintProblem.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 {sprintProblem.kind === 'order-three' ? (
@@ -1457,13 +1552,20 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
                 {sprintFeedback && (
                   <div
                     role="status"
-                    className={`rounded-xl border p-3 text-xs font-bold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                      earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold'
+                    } ${
                       sprintFeedback.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'
                     }`}
                   >
-                    {sprintFeedback.text}
+                    <span className="flex-1">{sprintFeedback.text}</span>
+                    <SpeakButton
+                      text={sprintFeedback.text}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                 )}
 

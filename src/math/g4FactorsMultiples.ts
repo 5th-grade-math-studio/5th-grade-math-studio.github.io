@@ -509,3 +509,88 @@ export function generateG4Unit1SprintProblem(
   }
   return candidate;
 }
+
+export type CustomFactorTargetValidation =
+  | { valid: true; value: number }
+  | { valid: false; error: string };
+
+export type CustomMultiplePairValidation =
+  | { valid: true; a: number; b: number }
+  | { valid: false; error: string };
+
+export function validateCustomFactorTarget(
+  raw: string,
+  min = 2,
+  max = 36
+): CustomFactorTargetValidation {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return {
+      valid: false,
+      error: `Enter a whole number from ${min} to ${max}.`,
+    };
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return {
+      valid: false,
+      error: `Enter a whole number from ${min} to ${max} (no decimals, signs, or letters).`,
+    };
+  }
+  const value = Number.parseInt(trimmed, 10);
+  if (value < min || value > max) {
+    return {
+      valid: false,
+      error: `Choose a whole number between ${min} and ${max}.`,
+    };
+  }
+  return { valid: true, value };
+}
+
+export function validateCustomMultiplePair(
+  rawA: string,
+  rawB: string,
+  min = 2,
+  max = 12
+): CustomMultiplePairValidation {
+  const trimmedA = rawA.trim();
+  const trimmedB = rawB.trim();
+  if (!trimmedA || !trimmedB) {
+    return {
+      valid: false,
+      error: `Enter two whole numbers from ${min} to ${max}.`,
+    };
+  }
+  if (!/^\d+$/.test(trimmedA)) {
+    return {
+      valid: false,
+      error: `First number: enter a whole number from ${min} to ${max} (no decimals, signs, or letters).`,
+    };
+  }
+  if (!/^\d+$/.test(trimmedB)) {
+    return {
+      valid: false,
+      error: `Second number: enter a whole number from ${min} to ${max} (no decimals, signs, or letters).`,
+    };
+  }
+  const a = Number.parseInt(trimmedA, 10);
+  const b = Number.parseInt(trimmedB, 10);
+  if (a < min || a > max) {
+    return {
+      valid: false,
+      error: `First number must be between ${min} and ${max}.`,
+    };
+  }
+  if (b < min || b > max) {
+    return {
+      valid: false,
+      error: `Second number must be between ${min} and ${max}.`,
+    };
+  }
+  if (a === b) {
+    return {
+      valid: false,
+      error: 'Choose two different numbers so you can compare their multiples.',
+    };
+  }
+  return { valid: true, a, b };
+}

@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -233,6 +234,8 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -525,35 +528,45 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
             </h1>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Unit 2 focus tabs"
-            className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
-          >
-            {(
-              [
-                { id: 'number-bonds', label: 'Story Number Bonds' },
-                { id: 'equal-balance', label: 'True/False & Balance Scale' },
-              ] as const
-            ).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTabChange(t.id)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
-                    active
-                      ? 'bg-sky-700 text-white shadow-xs hover:bg-sky-800'
-                      : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <EarlyReaderToggle
+              enabled={earlyReaderMode}
+              onToggle={() => {
+                playSound('click');
+                setEarlyReaderMode(!earlyReaderMode);
+              }}
+              accent="sky"
+            />
+            <div
+              role="tablist"
+              aria-label="Unit 2 focus tabs"
+              className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'number-bonds', label: 'Story Number Bonds' },
+                  { id: 'equal-balance', label: 'True/False & Balance Scale' },
+                ] as const
+              ).map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTabChange(t.id)}
+                    className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      active
+                        ? 'bg-sky-700 text-white shadow-xs hover:bg-sky-800'
+                        : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -684,8 +697,21 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                     <div className="text-base font-black tabular-nums text-sky-950">
                       {bondSol.bondEquation}
                     </div>
-                    <SpeakButton text={bondSol.steps[2].narration} />
+                    <SpeakButton
+                      text={bondSol.steps[2].narration}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                    }
+                  >
+                    {bondSol.steps[2].narration}
+                  </p>
 
                   <div className="flex flex-wrap items-center gap-3">
                     {(bondKind === 'take-apart' || bondKind === 'unknown-addend') && (
@@ -855,12 +881,22 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Step {currentBondDemo.stepNumber} of {bondSol.steps.length}
                     </span>
-                    <SpeakButton text={`${currentBondDemo.title}. ${currentBondDemo.narration}`} />
+                    <SpeakButton
+                      text={`${currentBondDemo.title}. ${currentBondDemo.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{currentBondDemo.title}</div>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]">
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'mt-1 text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]'
+                      }
+                    >
                       {currentBondDemo.narration}
                     </p>
                   </div>
@@ -985,12 +1021,24 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Guided Number Bond
                     </span>
-                    <SpeakButton text={`Solve ${bondSol.questionEquationText}`} />
+                    <SpeakButton
+                      text={`Solve ${bondSol.questionEquationText}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">
-                      Solve: {bondSol.questionEquationText}
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {earlyReaderMode
+                        ? `Find the missing number: ${bondSol.questionEquationText}`
+                        : `Solve: ${bondSol.questionEquationText}`}
                     </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
@@ -1050,13 +1098,20 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span className="flex-1">{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1098,9 +1153,21 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                 <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-black text-sky-950">{balanceTarget.equationText}</span>
-                    <SpeakButton text={balanceTarget.narration} />
+                    <SpeakButton
+                      text={balanceTarget.narration}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
-                  <p className="text-xs font-bold text-[var(--ink-muted)]">{balanceTarget.narration}</p>
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-xs font-bold text-[var(--ink-muted)]'
+                    }
+                  >
+                    {balanceTarget.narration}
+                  </p>
                 </div>
               )}
             </div>
@@ -1137,11 +1204,21 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Step {currentBalanceDemo.stepNumber} of {balanceTarget.steps.length}
                     </span>
-                    <SpeakButton text={`${currentBalanceDemo.title}. ${currentBalanceDemo.narration}`} />
+                    <SpeakButton
+                      text={`${currentBalanceDemo.title}. ${currentBalanceDemo.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{currentBalanceDemo.title}</div>
-                    <p className="mt-1 text-xs font-semibold text-[var(--ink-muted)]">
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'mt-1 text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'mt-1 text-xs font-semibold text-[var(--ink-muted)]'
+                      }
+                    >
                       {currentBalanceDemo.narration}
                     </p>
                   </div>
@@ -1208,11 +1285,23 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Guided Balance Check
                     </span>
-                    <SpeakButton text={balanceTarget.promptTitle} />
+                    <SpeakButton
+                      text={balanceTarget.promptTitle}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{balanceTarget.promptTitle}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {balanceTarget.promptTitle}
+                    </p>
                     {balanceTarget.eqKind === 'true-false' ? (
                       <div className="mt-2.5 grid grid-cols-2 gap-2">
                         {(['true', 'false'] as const).map((choice) => (
@@ -1287,13 +1376,20 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span className="flex-1">{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1424,8 +1520,20 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
 
               <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)]">{sprintProblem.prompt}</h2>
-                  <SpeakButton text={sprintProblem.prompt} />
+                  <h2
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-sm font-black text-[var(--ink)] sm:text-base'
+                    }
+                  >
+                    {sprintProblem.prompt}
+                  </h2>
+                  <SpeakButton
+                    text={sprintProblem.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 {sprintProblem.kind === 'equal-balance' && sprintProblem.eqKind === 'true-false' ? (
@@ -1473,13 +1581,20 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                 {sprintFeedback && (
                   <div
                     role="status"
-                    className={`rounded-xl border p-3 text-xs font-bold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                      earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold'
+                    } ${
                       sprintFeedback.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'
                     }`}
                   >
-                    {sprintFeedback.text}
+                    <span className="flex-1">{sprintFeedback.text}</span>
+                    <SpeakButton
+                      text={sprintFeedback.text}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                 )}
 

@@ -8,6 +8,7 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -184,6 +185,8 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -543,6 +546,14 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
             Add &amp; Subtract Within 1,000 &amp; Equal Groups
           </h1>
         </div>
+        <EarlyReaderToggle
+          enabled={earlyReaderMode}
+          onToggle={() => {
+            playSound('click');
+            setEarlyReaderMode(!earlyReaderMode);
+          }}
+          accent="emerald"
+        />
       </div>
 
       <ModeSwitcher
@@ -646,7 +657,11 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                       </button>
                     ))}
                   </div>
-                  <SpeakButton text={activeSpeechText} label="Listen" />
+                  <SpeakButton
+                    text={activeSpeechText}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="grid gap-4 @min-[900px]:grid-cols-[minmax(0,1fr)_320px]">
@@ -718,7 +733,12 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
 
                     <div className="space-y-1.5">
                       {opSolution.steps.map((s) => (
-                        <div key={s.stepNumber} className="rounded-xl border border-slate-200 bg-white p-2 text-xs font-bold text-slate-700">
+                        <div
+                          key={s.stepNumber}
+                          className={`rounded-xl border border-slate-200 bg-white p-2 text-slate-700 ${
+                            earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                          }`}
+                        >
                           <span className="font-black text-indigo-800">{s.stepNumber}. {s.title}: </span>
                           {s.narration}
                         </div>
@@ -770,12 +790,24 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                     >
                       {oeNumber} is {oeAnalysis.isEven ? 'EVEN' : 'ODD'}
                     </span>
-                    <SpeakButton text={activeSpeechText} label="Listen" />
+                    <SpeakButton
+                      text={activeSpeechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-indigo-300 bg-white p-3">
                     <div className="text-[11px] font-bold uppercase text-indigo-800">Equal Pairs / Doubles</div>
                     <div className="tabular-nums text-xl font-black text-indigo-950">{oeAnalysis.doublesEquation}</div>
-                    <p className="mt-1 text-xs font-semibold text-slate-700">{oeAnalysis.explanation}</p>
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-slate-800 sm:text-lg'
+                          : 'text-xs font-semibold text-slate-700'
+                      }`}
+                    >
+                      {oeAnalysis.explanation}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -820,7 +852,11 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                 <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-extrabold uppercase text-slate-700">Repeated Addition</span>
-                    <SpeakButton text={activeSpeechText} label="Listen" />
+                    <SpeakButton
+                      text={activeSpeechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="space-y-2">
@@ -886,6 +922,15 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                     <div className="tabular-nums text-base font-black text-emerald-950">{arrSolution.rowAddition}</div>
                     <div className="text-[11px] font-bold uppercase text-indigo-800 pt-1">By Columns</div>
                     <div className="tabular-nums text-base font-black text-indigo-950">{arrSolution.colAddition}</div>
+                    <p
+                      className={`pt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-slate-800 sm:text-lg'
+                          : 'text-xs font-semibold text-slate-700'
+                      }`}
+                    >
+                      {arrSolution.narration}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -966,9 +1011,21 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                       ? activeOeDemoStep.title
                       : activeArrDemoStep.title}
                 </div>
-                <p className="mt-0.5 text-sm font-bold text-indigo-950">{activeSpeechText}</p>
+                <p
+                  className={`mt-0.5 ${
+                    earlyReaderMode
+                      ? 'text-base font-black leading-snug text-indigo-950 sm:text-lg'
+                      : 'text-sm font-bold text-indigo-950'
+                  }`}
+                >
+                  {activeSpeechText}
+                </p>
               </div>
-              <SpeakButton text={activeSpeechText} label="Listen" />
+              <SpeakButton
+                text={activeSpeechText}
+                prominent={earlyReaderMode}
+                label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+              />
             </div>
 
             {tab === 'add-sub-1000' && (
@@ -1027,7 +1084,13 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                 <div className="text-[11px] font-black uppercase tracking-wide text-emerald-800">
                   Guided Builder
                 </div>
-                <p className="text-sm font-extrabold text-emerald-950">
+                <p
+                  className={
+                    earlyReaderMode
+                      ? 'text-base font-black leading-snug text-emerald-950 sm:text-lg'
+                      : 'text-sm font-extrabold text-emerald-950'
+                  }
+                >
                   {tab === 'add-sub-1000' &&
                     (guidedOpSol.steps[guidedAddSubStep]?.promptTitle ?? guidedOpSol.equationLabel)}
                   {tab === 'odd-even' &&
@@ -1048,7 +1111,11 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                 >
                   {guidedShowStep ? 'Hide Step' : 'Show Step'}
                 </button>
-                <SpeakButton text={activeSpeechText} label="Listen" />
+                <SpeakButton
+                  text={activeSpeechText}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             </div>
 
@@ -1167,7 +1234,9 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center ${
+                  earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-xs font-bold sm:text-sm'
+                } ${
                   guidedFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : guidedFeedback.kind === 'info'
@@ -1181,7 +1250,11 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                   )}
                   {guidedFeedback.text}
                 </span>
-                <SpeakButton text={guidedFeedback.text} />
+                <SpeakButton
+                  text={guidedFeedback.text}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             )}
           </div>
@@ -1217,11 +1290,23 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
                   </button>
                 ))}
               </div>
-              <SpeakButton text={sprintProblem.prompt} label="Listen" />
+              <SpeakButton
+                text={sprintProblem.prompt}
+                prominent={earlyReaderMode}
+                label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+              />
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-4 text-center">
-              <p className="text-base font-black text-slate-900 sm:text-lg">{sprintProblem.prompt}</p>
+              <p
+                className={
+                  earlyReaderMode
+                    ? 'text-base font-black leading-snug text-slate-900 sm:text-lg'
+                    : 'text-base font-black text-slate-900 sm:text-lg'
+                }
+              >
+                {sprintProblem.prompt}
+              </p>
             </div>
 
             {sprintProblem.kind === 'add-sub-1000' && (
@@ -1305,14 +1390,20 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center ${
+                  earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-xs font-bold sm:text-sm'
+                } ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 <span>{sprintFeedback.text}</span>
-                <SpeakButton text={sprintFeedback.text} />
+                <SpeakButton
+                  text={sprintFeedback.text}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             )}
           </div>

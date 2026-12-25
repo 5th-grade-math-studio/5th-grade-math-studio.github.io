@@ -538,3 +538,126 @@ export function generateScaledGraphSprintItem(
   }
   return candidate;
 }
+
+export interface CustomGraphDemoInput {
+  rawCounts: readonly string[];
+  scale: GraphScale | number;
+  graphType: GraphViewMode | string;
+  kind: GraphQuestionKind | string;
+  catAIdx: number;
+  catBIdx?: number;
+  categoryLabels?: readonly string[];
+}
+
+export type CustomGraphDemoValidation =
+  | {
+      valid: true;
+      counts: [number, number, number, number];
+      scale: GraphScale;
+      graphType: GraphViewMode;
+      kind: GraphQuestionKind;
+      catAIdx: number;
+      catBIdx?: number;
+    }
+  | {
+      valid: false;
+      error: string;
+    };
+
+export function validateCustomGraphDemo(
+  input: CustomGraphDemoInput
+): CustomGraphDemoValidation {
+  if (!Array.isArray(input.rawCounts) || input.rawCounts.length !== 4) {
+    return {
+      valid: false,
+      error: 'Enter symbol counts for all 4 categories.',
+    };
+  }
+
+  const counts: number[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const label = input.categoryLabels?.[i] ?? `Category ${i + 1}`;
+    const trimmed = String(input.rawCounts[i] ?? '').trim();
+    if (!/^\d+$/.test(trimmed)) {
+      return {
+        valid: false,
+        error: `${label}: enter a whole number from 1 to 8 (no decimals, signs, or letters).`,
+      };
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    if (parsed < 1 || parsed > 8) {
+      return {
+        valid: false,
+        error: `${label}: symbol count must be between 1 and 8.`,
+      };
+    }
+    counts.push(parsed);
+  }
+
+  if (input.scale !== 2 && input.scale !== 5 && input.scale !== 10) {
+    return {
+      valid: false,
+      error: 'Choose a scale key of 2, 5, or 10.',
+    };
+  }
+
+  if (input.graphType !== 'picture' && input.graphType !== 'bar') {
+    return {
+      valid: false,
+      error: 'Choose either a picture graph or a bar graph.',
+    };
+  }
+
+  if (input.kind !== 'read' && input.kind !== 'compare' && input.kind !== 'total') {
+    return {
+      valid: false,
+      error: 'Choose a question kind: Read, Compare, or Total.',
+    };
+  }
+
+  if (!Number.isInteger(input.catAIdx) || input.catAIdx < 0 || input.catAIdx > 3) {
+    return {
+      valid: false,
+      error: 'Choose a valid target category.',
+    };
+  }
+
+  if (input.kind === 'compare') {
+    if (
+      input.catBIdx === undefined ||
+      !Number.isInteger(input.catBIdx) ||
+      input.catBIdx < 0 ||
+      input.catBIdx > 3
+    ) {
+      return {
+        valid: false,
+        error: 'Choose two categories to compare.',
+      };
+    }
+    if (input.catAIdx === input.catBIdx) {
+      return {
+        valid: false,
+        error: 'Pick two different categories to compare.',
+      };
+    }
+  } else if (
+    input.kind === 'total' &&
+    input.catBIdx !== undefined &&
+    (!Number.isInteger(input.catBIdx) || input.catBIdx < 0 || input.catBIdx > 3)
+  ) {
+    return {
+      valid: false,
+      error: 'Choose a valid second category.',
+    };
+  }
+
+  return {
+    valid: true,
+    counts: counts as [number, number, number, number],
+    scale: input.scale,
+    graphType: input.graphType,
+    kind: input.kind,
+    catAIdx: input.catAIdx,
+    catBIdx: input.kind === 'read' ? undefined : input.catBIdx,
+  };
+}

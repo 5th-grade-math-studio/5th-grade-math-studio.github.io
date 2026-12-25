@@ -13,7 +13,7 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import {
@@ -22,8 +22,8 @@ import {
   type SprintStats,
 } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
 import {
   FACT_FAMILY_PRESETS,
@@ -51,8 +51,6 @@ import {
   type SprintTopicFilter,
   type UnknownRole,
 } from '../../math/g3MultiplicationDivision.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { FactTriangleSvg } from './components/FactTriangleSvg.tsx';
 import { ShareGroupVisual } from './components/ShareGroupVisual.tsx';
 import { buildG3MultiplicationDivisionWorksheet } from './worksheet.ts';
@@ -62,14 +60,7 @@ interface MultiplicationDivisionStudioProps {
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
 type GuidedStep = 1 | 2 | 3;
-
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2500,
-  normal: 1600,
-  fast: 900,
-};
 
 const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Product / Total', swatchClass: 'role-emerald' },
@@ -91,11 +82,6 @@ const SPRINT_FILTERS: Array<{ id: SprintTopicFilter; label: string }> = [
   { id: 'share-group', label: 'Sharing & Grouping' },
   { id: 'unknown-factor', label: 'Unknown Factor' },
 ];
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseTab(raw?: string): G3Unit4Tab {
   if (raw === 'fact-family' || raw === 'share-group' || raw === 'unknown-factor') return raw;
@@ -120,11 +106,8 @@ export function MultiplicationDivisionStudio({
   params,
   updateParams,
 }: MultiplicationDivisionStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3MultiplicationDivisionWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G3Unit4Tab>(() => parseTab(params.tab));
   const [factorA, setFactorA] = useState<number>(() => parseFactorParam(params.a, 4));
   const [factorB, setFactorB] = useState<number>(() => parseFactorParam(params.b, 6));
   const [divKind, setDivKind] = useState<DivisionKind>(() => parseKind(params.kind));
@@ -137,10 +120,7 @@ export function MultiplicationDivisionStudio({
   const [exploreRevealUnknown, setExploreRevealUnknown] = useState<boolean>(false);
   const [showSkipBridge, setShowSkipBridge] = useState<boolean>(true);
 
-  // Demo state
-  const [demoStepIdx, setDemoStepIdx] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
+  // Demo custom input drafts
   const [draftA, setDraftA] = useState(() => String(parseFactorParam(params.a, 4)));
   const [draftB, setDraftB] = useState(() => String(parseFactorParam(params.b, 6)));
   const [draftProd, setDraftProd] = useState(() =>
@@ -183,6 +163,56 @@ export function MultiplicationDivisionStudio({
     [factorA, factorB, missingRole]
   );
 
+  const tabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (tabFromParams === 'fact-family') return buildFactFamilyDemoSteps(factorA, factorB).length;
+    if (tabFromParams === 'share-group') {
+      return buildShareGroupDemoSteps(product, shareGroupDivisor, divKind, themeId).length;
+    }
+    return buildUnknownFactorDemoSteps(factorA, factorB, missingRole).length;
+  }, [tabFromParams, factorA, factorB, product, shareGroupDivisor, divKind, themeId, missingRole]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G3Unit4Tab>({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3MultiplicationDivisionWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'fact-family',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   // Demo steps for current tab
   const demoSteps = useMemo(() => {
     if (tab === 'fact-family') return buildFactFamilyDemoSteps(factorA, factorB);
@@ -192,7 +222,7 @@ export function MultiplicationDivisionStudio({
     return buildUnknownFactorDemoSteps(factorA, factorB, missingRole);
   }, [tab, factorA, factorB, product, shareGroupDivisor, divKind, themeId, missingRole]);
 
-  const currentDemoStep = demoSteps[demoStepIdx] ?? demoSteps[0];
+  const currentDemoStep = demoSteps[demoStep] ?? demoSteps[0];
 
   const syncFactors = useCallback(
     (
@@ -214,8 +244,7 @@ export function MultiplicationDivisionStudio({
       setDraftProd(String(a * b));
       setDraftDiv(String(nextKind === 'share' ? a : b));
       setCustomError(null);
-      setDemoStepIdx(0);
-      setIsAutoPlaying(false);
+      resetDemo();
       setActiveEqIdx(null);
       updateParams({
         a: String(a),
@@ -225,7 +254,7 @@ export function MultiplicationDivisionStudio({
         ...(extra?.missing ? { missing: extra.missing } : {}),
       });
     },
-    [divKind, updateParams]
+    [divKind, resetDemo, updateParams]
   );
 
   const resetGuidedForCurrentProblem = useCallback(() => {
@@ -235,32 +264,14 @@ export function MultiplicationDivisionStudio({
     setGuidedDone(false);
   }, []);
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-
-  useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setIsAutoPlaying(false);
-    setDemoStepIdx(0);
-    setCustomError(null);
-    setActiveEqIdx(null);
-    setExploreRevealUnknown(false);
-    resetGuidedForCurrentProblem();
-  }, [params.tab, resetGuidedForCurrentProblem]);
-
-  const handleModeChange = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    setIsAutoPlaying(false);
-    setDemoStepIdx(0);
+  const handleModeChange = (nextMode: typeof mode) => {
+    resetDemo();
     setCustomError(null);
     resetGuidedForCurrentProblem();
     setSprintInput('');
     setSprintFeedback(null);
     setSprintSolved(false);
-    updateParams({
-      mode: nextMode,
+    setMode(nextMode, {
       tab,
       a: String(factorA),
       b: String(factorB),
@@ -271,56 +282,13 @@ export function MultiplicationDivisionStudio({
 
   const handleTabChange = (nextTab: G3Unit4Tab) => {
     playSound('click');
-    setTab(nextTab);
-    setIsAutoPlaying(false);
-    setDemoStepIdx(0);
+    resetDemo();
     setCustomError(null);
     setActiveEqIdx(null);
     setExploreRevealUnknown(false);
     resetGuidedForCurrentProblem();
-    updateParams({ tab: nextTab });
+    setTab(nextTab);
   };
-
-  // Auto-play timer in Demo mode
-  useEffect(() => {
-    if (mode !== 'demo' || !isAutoPlaying) return;
-    if (demoStepIdx >= demoSteps.length - 1) {
-      setIsAutoPlaying(false);
-      return;
-    }
-    const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-    const timer = window.setTimeout(() => {
-      setDemoStepIdx(next);
-      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, isAutoPlaying, demoStepIdx, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard shortcuts (ArrowLeft / ArrowRight)
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setIsAutoPlaying(false);
-        if (demoStepIdx < demoSteps.length - 1) {
-          const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-          setDemoStepIdx(next);
-          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setIsAutoPlaying(false);
-        if (demoStepIdx > 0) {
-          setDemoStepIdx(demoStepIdx - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStepIdx, demoSteps.length, playSound]);
 
   const applyCustomDemo = () => {
     if (tab === 'share-group') {
@@ -764,32 +732,30 @@ export function MultiplicationDivisionStudio({
   // On-screen keypad handler
   useEffect(() => {
     if (mode === 'guided' && guidedNeedsNumericInput) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedCheck();
         else if (key === 'BACKSPACE') setGuidedInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedInput('');
         else if (key !== '.') setGuidedInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintCheck();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
-    return () => registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     guidedNeedsNumericInput,
     sprintSolved,
     handleGuidedCheck,
     handleSprintCheck,
-    registerKeypadHandler,
   ]);
 
   // Speech text
@@ -847,13 +813,6 @@ export function MultiplicationDivisionStudio({
   useEffect(() => {
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
-
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
 
   // Guided prompt text helpers
   const guidedPromptText = useMemo(() => {
@@ -947,7 +906,7 @@ export function MultiplicationDivisionStudio({
   ]);
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       {/* Header */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -1170,14 +1129,14 @@ export function MultiplicationDivisionStudio({
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleTabChange(t.id)}
-                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                       active
                         ? 'bg-amber-700 text-white shadow-sm'
                         : 'text-[var(--ink-muted)] hover:bg-white/70 hover:text-[var(--ink)]'
                     }`}
                   >
-                    <span className="sm:hidden">{t.shortLabel}</span>
-                    <span className="hidden sm:inline">{t.label}</span>
+                    <span className="@min-[640px]:hidden">{t.shortLabel}</span>
+                    <span className="hidden @min-[640px]:inline">{t.label}</span>
                   </button>
                 );
               })}
@@ -1219,7 +1178,7 @@ export function MultiplicationDivisionStudio({
         {mode === 'explore' && (
           <div className="space-y-4">
             {/* Explore controls */}
-            <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]">
+            <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]">
               {/* Factor A slider */}
               <div className="min-w-0 rounded-xl border border-amber-300/80 bg-white p-2.5">
                 <div className="mb-1 flex items-center justify-between gap-2">
@@ -1462,7 +1421,7 @@ export function MultiplicationDivisionStudio({
 
             {/* Explore interactive stage */}
             {tab === 'fact-family' && (
-              <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+              <div className="grid min-w-0 gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-black uppercase tracking-wide text-amber-900">
@@ -1527,7 +1486,7 @@ export function MultiplicationDivisionStudio({
                     setShowArrayPreview((v) => !v);
                   }}
                 />
-                <div className="grid min-w-0 gap-2.5 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-2.5 @min-[640px]:grid-cols-2">
                   <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-3">
                     <div className="text-xs font-black uppercase tracking-wide text-amber-900">
                       Equal Sharing View
@@ -1552,7 +1511,7 @@ export function MultiplicationDivisionStudio({
             )}
 
             {tab === 'unknown-factor' && (
-              <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+              <div className="grid min-w-0 gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="text-xs font-black uppercase tracking-wide text-indigo-900">
@@ -1582,7 +1541,7 @@ export function MultiplicationDivisionStudio({
                     <div className="text-xs font-black uppercase tracking-wide text-indigo-900">
                       Linked Equations
                     </div>
-                    <div className="tabular-nums mt-2 grid gap-2 sm:grid-cols-2">
+                    <div className="tabular-nums mt-2 grid gap-2 @min-[640px]:grid-cols-2">
                       <div className="rounded-xl border border-indigo-300 bg-white p-2.5 text-center">
                         <div className="text-[10px] font-extrabold uppercase text-indigo-700">
                           Division Puzzle
@@ -1604,7 +1563,7 @@ export function MultiplicationDivisionStudio({
                         </div>
                       </div>
                     </div>
-                    <p className="mt-2.5 text-xs font-bold text-indigo-950 sm:text-sm">
+                    <p className="mt-2.5 text-xs font-bold text-indigo-950 @min-[640px]:text-sm">
                       {unknownProblem.thinkPrompt}
                     </p>
                   </div>
@@ -1823,14 +1782,8 @@ export function MultiplicationDivisionStudio({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsAutoPlaying(false);
-                      if (demoStepIdx > 0) {
-                        playSound('click');
-                        setDemoStepIdx(demoStepIdx - 1);
-                      }
-                    }}
-                    disabled={demoStepIdx === 0}
+                    onClick={stepDemoPrev}
+                    disabled={demoStep === 0}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -1838,15 +1791,8 @@ export function MultiplicationDivisionStudio({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsAutoPlaying(false);
-                      if (demoStepIdx < demoSteps.length - 1) {
-                        const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-                        setDemoStepIdx(next);
-                        playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-                      }
-                    }}
-                    disabled={demoStepIdx >= demoSteps.length - 1}
+                    onClick={stepDemoNext}
+                    disabled={demoStep >= demoSteps.length - 1}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                   >
                     Next Step
@@ -1854,23 +1800,22 @@ export function MultiplicationDivisionStudio({
                   </button>
                   <button
                     type="button"
-                    aria-pressed={isAutoPlaying}
+                    aria-pressed={autoPlay}
                     onClick={() => {
                       playSound('click');
-                      if (demoStepIdx >= demoSteps.length - 1) setDemoStepIdx(0);
-                      setIsAutoPlaying((v) => !v);
+                      if (demoStep >= demoSteps.length - 1) setDemoStep(0);
+                      setAutoPlay((v) => !v);
                     }}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-teal-800"
                   >
-                    {isAutoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                    {isAutoPlaying ? 'Pause' : 'Auto-Play'}
+                    {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                    {autoPlay ? 'Pause' : 'Auto-Play'}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       playSound('click');
-                      setIsAutoPlaying(false);
-                      setDemoStepIdx(0);
+                      resetDemo();
                     }}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-100"
                   >
@@ -1898,9 +1843,9 @@ export function MultiplicationDivisionStudio({
                     ))}
                   </div>
                   <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
-                    Step {demoStepIdx + 1} / {demoSteps.length}
+                    Step {demoStep + 1} / {demoSteps.length}
                   </span>
-                  <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                  <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[768px]:inline">
                     Keys: ← →
                   </span>
                 </div>
@@ -1950,7 +1895,7 @@ export function MultiplicationDivisionStudio({
             )}
 
             {tab === 'unknown-factor' && (
-              <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+              <div className="grid min-w-0 gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
                 <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <FactTriangleSvg
                     factorA={factorA}
@@ -2034,7 +1979,7 @@ export function MultiplicationDivisionStudio({
                 </button>
               </div>
 
-              <p className="mb-3 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+              <p className="mb-3 text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">
                 {guidedPromptText}
               </p>
 
@@ -2044,14 +1989,14 @@ export function MultiplicationDivisionStudio({
                   <button
                     type="button"
                     onClick={() => handleGuidedChoice('share')}
-                    className="min-h-[44px] rounded-xl border-2 border-amber-400 bg-white px-3 py-2 text-xs font-extrabold text-amber-950 hover:bg-amber-50 sm:text-sm"
+                    className="min-h-[44px] rounded-xl border-2 border-amber-400 bg-white px-3 py-2 text-xs font-extrabold text-amber-950 hover:bg-amber-50 @min-[640px]:text-sm"
                   >
                     {divisionInterp.divisor} equal {divisionInterp.theme.containerPlural} (Sharing)
                   </button>
                   <button
                     type="button"
                     onClick={() => handleGuidedChoice('group')}
-                    className="min-h-[44px] rounded-xl border-2 border-slate-400 bg-white px-3 py-2 text-xs font-extrabold text-slate-900 hover:bg-slate-100 sm:text-sm"
+                    className="min-h-[44px] rounded-xl border-2 border-slate-400 bg-white px-3 py-2 text-xs font-extrabold text-slate-900 hover:bg-slate-100 @min-[640px]:text-sm"
                   >
                     {divisionInterp.divisor} {divisionInterp.theme.plural} per{' '}
                     {divisionInterp.theme.containerSingular} (Grouping)
@@ -2072,14 +2017,14 @@ export function MultiplicationDivisionStudio({
                   <button
                     type="button"
                     onClick={() => handleGuidedChoice('bridge')}
-                    className="tabular-nums min-h-[44px] rounded-xl border-2 border-indigo-400 bg-white px-3 py-2 text-xs font-extrabold text-indigo-950 hover:bg-indigo-50 sm:text-sm"
+                    className="tabular-nums min-h-[44px] rounded-xl border-2 border-indigo-400 bg-white px-3 py-2 text-xs font-extrabold text-indigo-950 hover:bg-indigo-50 @min-[640px]:text-sm"
                   >
                     {unknownProblem.multiplicationEquation}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleGuidedChoice('trap')}
-                    className="tabular-nums min-h-[44px] rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-800 hover:bg-slate-100 sm:text-sm"
+                    className="tabular-nums min-h-[44px] rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-800 hover:bg-slate-100 @min-[640px]:text-sm"
                   >
                     {unknownProblem.missing === 'product'
                       ? `${factorA} + ${factorB} = ?`
@@ -2133,7 +2078,7 @@ export function MultiplicationDivisionStudio({
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                     guidedFeedback.kind === 'ok'
                       ? 'role-emerald'
                       : 'role-rose'
@@ -2187,7 +2132,7 @@ export function MultiplicationDivisionStudio({
                       ? 'Think Multiplication Sprint'
                       : 'Fact Family Sprint'}
               </div>
-              <div className="mb-3 text-base font-extrabold text-[var(--ink)] sm:text-lg">
+              <div className="mb-3 text-base font-extrabold text-[var(--ink)] @min-[640px]:text-lg">
                 {sprintProblem.prompt}
               </div>
 
@@ -2238,7 +2183,7 @@ export function MultiplicationDivisionStudio({
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                     sprintFeedback.kind === 'ok' ? 'role-emerald' : 'role-rose'
                   }`}
                 >

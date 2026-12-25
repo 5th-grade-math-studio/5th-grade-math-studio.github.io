@@ -14,16 +14,14 @@ import {
   RotateCcw,
   Ruler,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import {
   addMinutes,
   analyzeLinePlot,
@@ -66,19 +64,7 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Jumps / Liquid', swatchClass: 'role-indigo' },
 ];
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2500,
-  normal: 1600,
-  fast: 900,
-};
-
 type ActiveField = 'step1' | 'hour' | 'minute' | 'whole' | 'num' | 'den' | 'single';
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseTab(raw?: string): G3Unit6Tab {
   if (raw === 'time' || raw === 'ruler-plot' || raw === 'volume-mass') return raw;
@@ -98,11 +84,7 @@ function parseUnit(raw?: string): MeasureUnit {
 }
 
 export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3MeasurementTimeWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G3Unit6Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   // Tab 1: Time & Elapsed Time state
   const [startHour, setStartHour] = useState<number>(() => parseClampedInt(params.h, 2, 1, 12));
@@ -134,11 +116,6 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     return u === 'mL' || u === 'g' ? 250 : 3;
   });
   const [vmPresetIdx, setVmPresetIdx] = useState<number>(0);
-
-  // Demo state
-  const [demoStep, setDemoStep] = useState<number>(0);
-  const [autoPlay, setAutoPlay] = useState<boolean>(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
 
   // Guided Builder state
   const [guidedStep1Input, setGuidedStep1Input] = useState<string>('');
@@ -214,6 +191,54 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     ];
   }, [plotAnalysis, rulerQuarters, activePlotDataset.title]);
 
+  const tabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (tabFromParams === 'time') return timeSol.steps.length;
+    if (tabFromParams === 'ruler-plot') return rulerPlotDemoSteps.length;
+    return vmSteps.length;
+  }, [tabFromParams, timeSol.steps.length, rulerPlotDemoSteps.length, vmSteps.length]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G3Unit6Tab>({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3MeasurementTimeWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'time',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const demoSteps = useMemo(() => {
     if (tab === 'time') return timeSol.steps;
     if (tab === 'ruler-plot') return rulerPlotDemoSteps;
@@ -252,12 +277,11 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
       setCustomH(String(h));
       setCustomM(String(m).padStart(2, '0'));
       setCustomEl(String(el));
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       resetGuidedProgress('time');
       updateParams({ h: String(h), m: String(m), el: String(el) });
     },
-    [resetGuidedProgress, updateParams]
+    [resetDemo, resetGuidedProgress, updateParams]
   );
 
   const handleLoadCustomTime = () => {
@@ -628,47 +652,6 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     playSound,
   ]);
 
-  // Auto-play demo timer
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= demoSteps.length - 1) {
-      setAutoPlay(false);
-      return;
-    }
-    const next = Math.min(demoStep + 1, demoSteps.length - 1);
-    const timer = window.setTimeout(() => {
-      setDemoStep(next);
-      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard shortcuts (← / →)
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < demoSteps.length - 1) {
-          const next = Math.min(demoStep + 1, demoSteps.length - 1);
-          setDemoStep(next);
-          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoSteps.length, playSound]);
-
   // Touch Keypad wiring
   useEffect(() => {
     const appendDigit = (setter: React.Dispatch<React.SetStateAction<string>>, key: KeypadKey, maxLen = 4) => {
@@ -678,7 +661,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     };
 
     if (mode === 'guided' && !guidedSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           if (!guidedStep1Done) handleCheckGuidedStep1();
           else handleCheckGuidedStep2();
@@ -699,12 +682,12 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
         } else {
           appendDigit(setGuidedSingle, key, 4);
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           handleSprintSubmit();
           return;
@@ -719,11 +702,11 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
         } else {
           appendDigit(setSprintSingle, key, 4);
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     guidedSolved,
@@ -734,7 +717,6 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     handleCheckGuidedStep1,
     handleCheckGuidedStep2,
     handleSprintSubmit,
-    registerKeypadHandler,
   ]);
 
   // Speech sync
@@ -790,58 +772,25 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
-  const handleModeChange = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+  const handleModeChange = (nextMode: typeof mode) => {
+    resetDemo();
     resetGuidedProgress(tab);
     if (nextMode === 'sprint') {
       nextSprintProblem(sprintFilter);
     }
-    updateParams({ mode: nextMode });
+    setMode(nextMode);
   };
 
   const handleTabChange = (nextTab: G3Unit6Tab) => {
     playSound('click');
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     resetGuidedProgress(nextTab);
     if (mode === 'sprint') {
       setSprintFilter(nextTab);
       nextSprintProblem(nextTab);
     }
-    updateParams({ tab: nextTab });
-  };
-
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const resetGuidedProgressRef = useRef(resetGuidedProgress);
-  resetGuidedProgressRef.current = resetGuidedProgress;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
-
-  useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
     setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
-    resetGuidedProgressRef.current(nextTab);
-    if (modeRef.current === 'sprint') {
-      setSprintFilter(nextTab);
-      nextSprintProblemRef.current(nextTab);
-    }
-  }, [params.tab]);
+  };
 
   const showStoryCard = useMemo(() => {
     if (mode === 'sprint') {
@@ -1098,7 +1047,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
   const vmConfig = MEASURE_SCALES[measureUnit];
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-amber inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1171,7 +1120,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleTabChange(item.id)}
-                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:text-sm ${
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition @min-[640px]:text-sm ${
                       active
                         ? 'bg-amber-700 text-white shadow-sm'
                         : 'border border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:bg-amber-50 hover:text-amber-950'
@@ -1190,8 +1139,8 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
 
         {/* ======================= EXPLORE MODE ======================= */}
         {mode === 'explore' && tab === 'time' && (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-3 sm:p-4">
+          <div className="grid min-w-0 gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-3 @min-[640px]:p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-black text-[var(--ink)]">Clock &amp; Elapsed Controls</h2>
                 <button
@@ -1322,7 +1271,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
             </div>
 
             <div className="min-w-0 space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 @min-[640px]:grid-cols-2">
                 <div className="flex justify-center rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <AnalogClockSvg
                     hour={startHour}
@@ -1472,7 +1421,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     }
                   }}
                 />
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 @min-[640px]:grid-cols-3">
                   <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
                     <div className="text-[11px] font-bold uppercase text-amber-800">Mixed Number</div>
                     <div className="tabular-nums text-lg font-black text-amber-950">
@@ -1514,7 +1463,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     }
                   }}
                 />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 @min-[640px]:grid-cols-4">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                     <div className="text-[10px] font-bold uppercase text-slate-600">Total Items</div>
                     <div className="tabular-nums text-base font-black text-slate-900">
@@ -1548,8 +1497,8 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
         )}
 
         {mode === 'explore' && tab === 'volume-mass' && (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-3 sm:p-4">
+          <div className="grid min-w-0 gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-3 @min-[640px]:p-4">
               <div className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                 Choose Unit &amp; Instrument
               </div>
@@ -1775,7 +1724,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
             {/* Demo Visual Stage */}
             {tab === 'time' && (
               <div className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 @min-[640px]:grid-cols-2">
                   <div className="flex justify-center rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                     <AnalogClockSvg
                       hour={startHour}
@@ -1853,7 +1802,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
             )}
 
             {/* Demo Step Controls & Narration */}
-            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 sm:p-4">
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 @min-[640px]:p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="tabular-nums text-xs font-black uppercase tracking-wide text-indigo-900">
                   Step {Math.min(demoStep + 1, demoSteps.length)} of {demoSteps.length} — {currentDemoStep?.title}
@@ -1868,13 +1817,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                   <button
                     type="button"
                     disabled={demoStep === 0}
-                    onClick={() => {
-                      setAutoPlay(false);
-                      if (demoStep > 0) {
-                        playSound('click');
-                        setDemoStep(demoStep - 1);
-                      }
-                    }}
+                    onClick={stepDemoPrev}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold disabled:opacity-40"
                   >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1883,14 +1826,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                   <button
                     type="button"
                     disabled={demoStep >= demoSteps.length - 1}
-                    onClick={() => {
-                      setAutoPlay(false);
-                      if (demoStep < demoSteps.length - 1) {
-                        const next = Math.min(demoSteps.length - 1, demoStep + 1);
-                        setDemoStep(next);
-                        playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-                      }
-                    }}
+                    onClick={stepDemoNext}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                   >
                     <span>Next Step</span>
@@ -1913,8 +1849,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                     type="button"
                     onClick={() => {
                       playSound('click');
-                      setAutoPlay(false);
-                      setDemoStep(0);
+                      resetDemo();
                     }}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold text-[var(--ink-muted)]"
                   >
@@ -1944,7 +1879,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                   <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
                     Step {Math.min(demoStep + 1, demoSteps.length)} / {demoSteps.length}
                   </span>
-                  <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                  <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[768px]:inline">
                     Keys: ← →
                   </span>
                 </div>
@@ -1957,7 +1892,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
         {mode === 'guided' && (
           <div className="min-w-0 space-y-4">
             {/* Problem Prompt Banner */}
-            <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-3 sm:p-4">
+            <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-3 @min-[640px]:p-4">
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-black uppercase tracking-wide text-amber-900">
                   Guided Builder
@@ -1971,7 +1906,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                   <span>New Problem</span>
                 </button>
               </div>
-              <p className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
+              <p className="text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">
                 {tab === 'time' &&
                   `Start at ${formatTime(startHour, startMinute)} and add ${elapsedMinutes} minutes. What time does it end?`}
                 {tab === 'ruler-plot' &&
@@ -2045,7 +1980,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
             )}
 
             {/* Guided Step 1 */}
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-3 sm:p-4">
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-3 @min-[640px]:p-4">
               <div className="mb-2 text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
                 Step 1 Check-In
               </div>
@@ -2101,7 +2036,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
 
             {/* Guided Step 2 */}
             {guidedStep1Done && (
-              <div className="animate-step-pop rounded-2xl border border-emerald-300 bg-white p-3 sm:p-4">
+              <div className="animate-step-pop rounded-2xl border border-emerald-300 bg-white p-3 @min-[640px]:p-4">
                 <div className="mb-2 text-xs font-black uppercase tracking-wide text-emerald-900">
                   Step 2: Final Answer
                 </div>
@@ -2176,7 +2111,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                    className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                       guidedFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
@@ -2415,7 +2350,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                     sprintFeedback.ok ? 'role-emerald' : 'role-rose'
                   }`}
                 >

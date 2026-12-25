@@ -17,10 +17,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import {
   buildG4MultiplyAlgoSteps,
   buildMultiplyDemoSteps,
@@ -49,7 +48,6 @@ import {
   type G4Unit6SprintProblem,
   type G4Unit6Tab,
 } from '../../math/g4MultiDigitOps.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { MultiplesHelper } from '../box-division/MultiplesHelper.tsx';
 import { G4AreaModelBoard } from './components/G4AreaModelBoard.tsx';
 import { G4BoxDivisionBoard, type G4DivColumnVisibility } from './components/G4BoxDivisionBoard.tsx';
@@ -62,13 +60,6 @@ interface MultiDigitOpsStudioProps {
 }
 
 type ViewMode = 'both' | 'area' | 'standard';
-type SpeedKey = 'slow' | 'normal' | 'fast';
-
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2600,
-  normal: 1700,
-  fast: 950,
-};
 
 const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Dividend / Top Factor', swatchClass: 'role-slate' },
@@ -77,11 +68,6 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Subtracted Product', swatchClass: 'role-rose' },
   { label: 'Remainder / Carry', swatchClass: 'role-indigo' },
 ];
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseTab(raw?: string): G4Unit6Tab {
   if (raw === 'multiply-1d' || raw === 'multiply-2d' || raw === 'divide-1d') return raw;
@@ -218,11 +204,8 @@ function buildDivVisibility(
 }
 
 export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4MultiDigitOpsWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G4Unit6Tab>(() => parseTab(params.tab));
   const [view, setView] = useState<ViewMode>('both');
 
   // Tab 1: multiply-1d state
@@ -259,13 +242,69 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
   const [inputErr, setInputErr] = useState<string | null>(null);
 
+  const currentTabFromParams = parseTab(params.tab);
+  const divSolution = useMemo(() => solveDivide1d(dividend, divisor), [dividend, divisor]);
+  const mulSolutionForCount = useMemo(
+    () => (currentTabFromParams === 'multiply-2d' ? solveMultiply2d(m2A, m2B) : solveMultiply1d(m1A, m1B)),
+    [currentTabFromParams, m1A, m1B, m2A, m2B]
+  );
+  const mulAlgoPlanForCount = useMemo(() => buildG4MultiplyAlgoSteps(mulSolutionForCount), [mulSolutionForCount]);
+  const mulDemoStepsForCount = useMemo(() => buildMultiplyDemoSteps(mulSolutionForCount), [mulSolutionForCount]);
+  const isAlgoDrivenForCount = currentTabFromParams !== 'divide-1d' && view !== 'area';
+  const demoStepCount =
+    currentTabFromParams === 'divide-1d'
+      ? divSolution.steps.length + 1
+      : isAlgoDrivenForCount
+        ? mulAlgoPlanForCount.steps.length + 1
+        : mulDemoStepsForCount.length;
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G4Unit6Tab>({
+    grade: 4,
+    params,
+    updateParams,
+    buildWorksheet: buildG4MultiDigitOpsWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'multiply-1d',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   // Solutions
   const mulSolution = useMemo(
     () => (tab === 'multiply-2d' ? solveMultiply2d(m2A, m2B) : solveMultiply1d(m1A, m1B)),
     [tab, m1A, m1B, m2A, m2B]
   );
   const mulAlgoPlan = useMemo(() => buildG4MultiplyAlgoSteps(mulSolution), [mulSolution]);
-  const divSolution = useMemo(() => solveDivide1d(dividend, divisor), [dividend, divisor]);
   const mulDemoSteps = useMemo(() => buildMultiplyDemoSteps(mulSolution), [mulSolution]);
 
   const isAlgoDriven = tab !== 'divide-1d' && view !== 'area';
@@ -283,11 +322,6 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       showCarryOut: true,
     }))
   );
-
-  // Demo state
-  const [demoStep, setDemoStep] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
 
   // Guided state (Multiply)
   const [guidedMulStep, setGuidedMulStep] = useState(0); // area mode: 0..cells.length
@@ -342,8 +376,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
           showCarryOut: true,
         }))
       );
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       setGuidedMulStep(0);
       setGuidedMulAlgoStep(0);
       setGuidedMulInput('');
@@ -353,7 +386,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       setGuidedFeedback(null);
       setSpotlightFactor(null);
     },
-    [mulSolution.cells.length, divSolution.boxes.length]
+    [mulSolution.cells.length, divSolution.boxes.length, resetDemo]
   );
 
   const applyMultiply1d = useCallback(
@@ -452,10 +485,11 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     [tab, sprintProblem]
   );
 
+  const prevTabRef = useRef(tab);
+
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setGuidedMulStep(0);
     setGuidedMulAlgoStep(0);
     setGuidedMulInput('');
@@ -467,15 +501,14 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     if (nextMode === 'sprint') {
       nextSprintProblem(tab);
     }
-    updateParams({ mode: nextMode });
   };
 
   const handleTabChange = (nextTab: G4Unit6Tab) => {
     playSound('click');
+    prevTabRef.current = nextTab;
     setTab(nextTab);
     setInputErr(null);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setGuidedMulStep(0);
     setGuidedMulAlgoStep(0);
     setGuidedMulInput('');
@@ -494,15 +527,13 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       const sol = solveMultiply2d(m2A, m2B);
       setExploreMulCells(new Set(sol.cells.map((c) => c.index)));
     }
-    updateParams({ tab: nextTab });
   };
 
   const handleViewChange = (nextView: ViewMode) => {
     if (nextView === view) return;
     playSound('click');
     if ((view === 'area') !== (nextView === 'area')) {
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       setGuidedMulStep(0);
       setGuidedMulAlgoStep(0);
       setGuidedMulInput('');
@@ -511,47 +542,6 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     }
     setView(nextView);
   };
-
-  // Demo Auto-Play (StrictMode-safe: playSound outside React state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= demoMaxStep) {
-      setAutoPlay(false);
-      return;
-    }
-    const next = Math.min(demoMaxStep, demoStep + 1);
-    const timer = window.setTimeout(() => {
-      setDemoStep(next);
-      playSound(next === demoMaxStep ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoMaxStep, speed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < demoMaxStep) {
-          const next = Math.min(demoMaxStep, demoStep + 1);
-          setDemoStep(next);
-          playSound(next === demoMaxStep ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoMaxStep, playSound]);
 
   const currentGuidedAlgoStep = useMemo(
     () =>
@@ -834,7 +824,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   // Touch Keypad Handler Wiring
   useEffect(() => {
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           handleSprintCheck();
           return;
@@ -850,18 +840,18 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
         if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 6 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
     if (mode === 'guided' && tab !== 'divide-1d' && !guidedMulSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedMulCheck();
         else if (key === 'BACKSPACE') setGuidedMulInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedMulInput('');
         else if (key !== '.') setGuidedMulInput((v) => (v.length < 6 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
     if (
@@ -870,16 +860,16 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       activeGuidedDivStep &&
       activeGuidedDivStep.phase !== 'bringUp'
     ) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedDivCheck();
         else if (key === 'BACKSPACE') setGuidedDivInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedDivInput('');
         else if (key !== '.') setGuidedDivInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     tab,
@@ -891,7 +881,6 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     handleSprintCheck,
     handleGuidedMulCheck,
     handleGuidedDivCheck,
-    registerKeypadHandler,
   ]);
 
   // Derived Explore state for Standard Algorithm sync
@@ -1093,13 +1082,6 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const toggleExploreMulCell = (idx: number) => {
     playSound('click');
     setExploreMulCells((prev) => {
@@ -1144,10 +1126,6 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     }
   };
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   const m1ARef = useRef(m1A);
   m1ARef.current = m1A;
   const m1BRef = useRef(m1B);
@@ -1156,16 +1134,12 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   m2ARef.current = m2A;
   const m2BRef = useRef(m2B);
   m2BRef.current = m2B;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
 
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
     setInputErr(null);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setGuidedMulStep(0);
     setGuidedMulAlgoStep(0);
     setGuidedMulInput('');
@@ -1174,17 +1148,17 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     setGuidedDivInput('');
     setGuidedFeedback(null);
     setSpotlightFactor(null);
-    if (modeRef.current === 'sprint') {
-      nextSprintProblemRef.current(nextTab);
+    if (mode === 'sprint') {
+      nextSprintProblem(tab);
     }
-    if (nextTab === 'multiply-1d') {
+    if (tab === 'multiply-1d') {
       const sol = solveMultiply1d(m1ARef.current, m1BRef.current);
       setExploreMulCells(new Set(sol.cells.map((c) => c.index)));
-    } else if (nextTab === 'multiply-2d') {
+    } else if (tab === 'multiply-2d') {
       const sol = solveMultiply2d(m2ARef.current, m2BRef.current);
       setExploreMulCells(new Set(sol.cells.map((c) => c.index)));
     }
-  }, [params.tab]);
+  }, [tab, mode, resetDemo, nextSprintProblem]);
 
   const storySpec: WordProblemSpec = useMemo(() => {
     if (mode === 'sprint') {
@@ -1213,7 +1187,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   }, [mode, tab, sprintProblem, dividend, divisor, m1A, m1B, m2A, m2B]);
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide">
           <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1264,7 +1238,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
         <div
           role="tablist"
           aria-label="Multi-digit multiplication and division tabs"
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5"
         >
           {(
             [
@@ -1281,14 +1255,14 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition @min-[640px]:px-4 @min-[640px]:text-sm ${
                   active
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-indigo-900'
                 }`}
               >
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="@min-[640px]:hidden">{item.short}</span>
+                <span className="hidden @min-[640px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -1540,13 +1514,13 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
         {/* ==================== EXPLORE MODE ==================== */}
         {mode === 'explore' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs font-bold text-indigo-950 sm:text-sm">
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs font-bold text-indigo-950 @min-[640px]:text-sm">
               <span>{exploreSummary}</span>
               <SpeakButton text={exploreSummary} />
             </div>
 
             {tab === 'divide-1d' ? (
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                 <G4BoxDivisionBoard
                   solution={divSolution}
                   visibility={exploreDivVis}
@@ -1555,9 +1529,9 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 />
               </div>
             ) : (
-              <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
+              <div className={`grid gap-4 ${view === 'both' ? '@min-[900px]:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
                 {(view === 'both' || view === 'area') && (
-                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                     <G4AreaModelBoard
                       solution={mulSolution}
                       revealedCells={exploreMulCells}
@@ -1587,13 +1561,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep > 0) {
-                      playSound('click');
-                      setDemoStep(demoStep - 1);
-                    }
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1602,14 +1570,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 <button
                   type="button"
                   disabled={demoStep >= demoMaxStep}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep < demoMaxStep) {
-                      const next = Math.min(demoMaxStep, demoStep + 1);
-                      setDemoStep(next);
-                      playSound(next === demoMaxStep ? 'complete' : 'step');
-                    }
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-600 px-3.5 text-xs font-extrabold text-white hover:bg-indigo-700 disabled:opacity-40"
                 >
                   Next Step
@@ -1638,9 +1599,8 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 <button
                   type="button"
                   onClick={() => {
-                    setAutoPlay(false);
-                    setDemoStep(0);
                     playSound('click');
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold text-[var(--ink-muted)]"
                 >
@@ -1651,7 +1611,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-xs font-bold">
-                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -1674,7 +1634,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                       ? `Step ${demoStep} / ${mulAlgoPlan.steps.length}`
                       : `Step ${currentMulDemo.stepNumber} / ${mulDemoSteps.length}`}
                 </span>
-                <span className="hidden text-xs font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-xs font-semibold text-[var(--ink-soft)] @min-[640px]:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1686,7 +1646,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
             </div>
 
             {tab === 'divide-1d' ? (
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                 <G4BoxDivisionBoard
                   solution={divSolution}
                   visibility={demoDivVis}
@@ -1696,9 +1656,9 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 />
               </div>
             ) : isAlgoDriven ? (
-              <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
+              <div className={`grid gap-4 ${view === 'both' ? '@min-[900px]:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
                 {view === 'both' && (
-                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                     <G4AreaModelBoard
                       solution={mulSolution}
                       revealedCells={demoAlgoRevealState.revealedAreaCells}
@@ -1728,7 +1688,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 />
               </div>
             ) : (
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                 <G4AreaModelBoard
                   solution={mulSolution}
                   revealedCells={demoMulRevealed}
@@ -1742,10 +1702,10 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
         {/* ==================== GUIDED MODE ==================== */}
         {mode === 'guided' && (
-          <div className={tab === 'divide-1d' && showMultiples ? 'grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_228px]' : 'space-y-4'}>
+          <div className={tab === 'divide-1d' && showMultiples ? 'grid gap-3 @min-[640px]:gap-4 @min-[900px]:grid-cols-[minmax(0,1fr)_228px]' : 'space-y-4'}>
             <div className="min-w-0 space-y-4">
               {tab === 'divide-1d' ? (
-                <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                   <G4BoxDivisionBoard
                     solution={divSolution}
                     visibility={guidedDivVis}
@@ -1755,9 +1715,9 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   />
                 </div>
               ) : isAlgoDriven ? (
-                <div className={`grid gap-4 ${view === 'both' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
+                <div className={`grid gap-4 ${view === 'both' ? '@min-[900px]:grid-cols-[minmax(0,1fr)_minmax(340px,24rem)]' : ''}`}>
                   {view === 'both' && (
-                    <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                    <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                       <G4AreaModelBoard
                         solution={mulSolution}
                         revealedCells={guidedAlgoRevealState.revealedAreaCells}
@@ -1787,7 +1747,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   />
                 </div>
               ) : (
-                <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 sm:p-5">
+                <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-3 @min-[640px]:p-5">
                   <G4AreaModelBoard
                     solution={mulSolution}
                     revealedCells={guidedMulRevealed}
@@ -1801,10 +1761,10 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 </div>
               )}
 
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 sm:p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3.5 @min-[640px]:p-4">
+                <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">
                       {guidedStepBadge && (
                         <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-0.5 text-xs font-extrabold text-[var(--ink-soft)]">
                           {guidedStepBadge}
@@ -1916,7 +1876,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold sm:text-sm ${
+                    className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold @min-[640px]:text-sm ${
                       guidedFeedback.info
                         ? 'role-indigo'
                         : guidedFeedback.ok
@@ -1962,7 +1922,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
               }}
             />
 
-            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-6">
+            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 @min-[640px]:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="role-indigo rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide">
                   {sprintProblem.kind === 'multiply-1d'
@@ -1974,7 +1934,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
                 <SpeakButton text={sprintProblem.prompt} />
               </div>
 
-              <h2 className="tabular-nums mb-4 text-2xl font-black text-[var(--ink)] sm:text-3xl">
+              <h2 className="tabular-nums mb-4 text-2xl font-black text-[var(--ink)] @min-[640px]:text-3xl">
                 {sprintProblem.prompt}
               </h2>
 
@@ -2080,7 +2040,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
               )}
 
               {sprintSolved && (
-                <div className="mb-4 min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3 sm:p-4">
+                <div className="mb-4 min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3 @min-[640px]:p-4">
                   <div className="mb-2 text-xs font-black uppercase tracking-wide text-[var(--ink-soft)]">
                     Visual Proof
                   </div>

@@ -70,7 +70,7 @@ export function FactTriangleSvg({
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <div className="flex justify-start overflow-x-auto px-1 @min-[640px]:justify-center">
         <svg
           viewBox="0 0 280 218"
           className="h-auto w-full min-w-[230px] max-w-[300px] shrink-0 select-none"
@@ -267,7 +267,7 @@ export function FactTriangleSvg({
 
       {showEquations && (
         <div className="space-y-2">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2">
             {visibleEquations.map((eq) => {
               const fullIdx = family.equations.findIndex((item) => item.id === eq.id);
               const isHighlighted =
@@ -299,7 +299,7 @@ export function FactTriangleSvg({
                   >
                     {isMul ? 'Multiply' : 'Divide'}
                   </span>
-                  <span className="tabular-nums text-sm font-black tracking-tight sm:text-base">
+                  <span className="tabular-nums text-sm font-black tracking-tight @min-[640px]:text-base">
                     {display}
                   </span>
                 </button>

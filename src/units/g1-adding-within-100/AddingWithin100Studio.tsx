@@ -13,6 +13,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -235,6 +236,8 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -528,6 +531,14 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
             Adding Within 100
           </h1>
         </div>
+        <EarlyReaderToggle
+          enabled={earlyReaderMode}
+          onToggle={() => {
+            playSound('click');
+            setEarlyReaderMode(!earlyReaderMode);
+          }}
+          accent="sky"
+        />
       </div>
 
       <ModeSwitcher
@@ -675,11 +686,23 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
                   </button>
                 ))}
               </div>
-              <SpeakButton text={sprintProblem.prompt} label="Listen" />
+              <SpeakButton
+                text={sprintProblem.prompt}
+                prominent={earlyReaderMode}
+                label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+              />
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-4 text-center">
-              <p className="text-base font-black text-slate-900 sm:text-lg">{sprintProblem.prompt}</p>
+              <p
+                className={
+                  earlyReaderMode
+                    ? 'text-base font-black leading-snug text-slate-900 sm:text-lg'
+                    : 'text-sm font-black text-slate-900 sm:text-base'
+                }
+              >
+                {sprintProblem.prompt}
+              </p>
             </div>
 
             <div className="grid gap-4 @min-[900px]:grid-cols-2">
@@ -748,14 +771,20 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center ${
+                  earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold sm:text-sm'
+                } ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 <span>{sprintFeedback.text}</span>
-                <SpeakButton text={sprintFeedback.text} />
+                <SpeakButton
+                  text={sprintFeedback.text}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             )}
           </div>
@@ -822,7 +851,25 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
               </div>
 
               {mode === 'explore' && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
+                <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'flex-1 text-base font-black leading-snug text-sky-950 sm:text-lg'
+                          : 'flex-1 text-xs font-bold text-[var(--ink-muted)] sm:text-sm'
+                      }
+                    >
+                      {exploreHideTotal
+                        ? sol.questionText
+                        : `${sol.equationText} — ${formatG1TenOneWord(Math.floor(sol.answer / 10), 'ten')} and ${formatG1TenOneWord(sol.finalOnes, 'one')}.`}
+                    </p>
+                    <SpeakButton
+                      text={speechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
+                  </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-extrabold text-amber-900">Start:</span>
@@ -907,7 +954,6 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
                       </div>
                     )}
                   </div>
-                  <SpeakButton text={speechText} label="Listen" />
                 </div>
               )}
             </div>
@@ -950,12 +996,22 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Step {activeDemoStep.stepNumber} of {sol.steps.length}
                     </span>
-                    <SpeakButton text={speechText} />
+                    <SpeakButton
+                      text={speechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeDemoStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]">
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'mt-1 text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]'
+                      }
+                    >
                       {activeDemoStep.narration}
                     </p>
                   </div>
@@ -1065,11 +1121,23 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
                     <span className="text-xs font-black uppercase tracking-wide text-sky-900">
                       Step {guidedStepIdx + 1} of {sol.steps.length}
                     </span>
-                    <SpeakButton text={speechText} />
+                    <SpeakButton
+                      text={speechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-sky-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{activeGuidedStep.promptTitle}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {activeGuidedStep.promptTitle}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         ref={guidedInputRef}
@@ -1130,14 +1198,20 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`flex flex-wrap items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-black leading-snug sm:text-base' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
                       <span className="flex-1">{guidedFeedback.text}</span>
-                      <SpeakButton text={guidedFeedback.text} />
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>

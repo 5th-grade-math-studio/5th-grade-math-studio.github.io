@@ -33,7 +33,7 @@ export function ComparisonPlaceGrid({
   return (
     <div className="space-y-3">
       {/* Top Relation Summary */}
-      <div className="flex flex-wrap items-center justify-center gap-3 text-2xl font-black sm:text-3xl">
+      <div className="flex flex-wrap items-center justify-center gap-3 text-2xl font-black @min-[640px]:text-3xl">
         <span className="role-slate tabular-nums rounded-2xl border-2 px-4 py-1.5">
           {result.aRaw}
         </span>
@@ -53,29 +53,29 @@ export function ComparisonPlaceGrid({
 
       {/* Aligned Place-Value Table */}
       <div className="w-full">
-        <div className="mx-auto max-w-[600px] rounded-2xl border-2 border-[var(--border-warm)] bg-white p-2 sm:p-3">
-          <div className="grid grid-cols-[24px_repeat(3,minmax(0,1fr))_10px_repeat(3,minmax(0,1fr))] items-center gap-1 text-center sm:grid-cols-[64px_repeat(3,1fr)_18px_repeat(3,1fr)] sm:gap-1.5">
+        <div className="mx-auto max-w-[600px] rounded-2xl border-2 border-[var(--border-warm)] bg-white p-2 @min-[640px]:p-3">
+          <div className="grid grid-cols-[24px_repeat(3,minmax(0,1fr))_10px_repeat(3,minmax(0,1fr))] items-center gap-1 text-center @min-[640px]:grid-cols-[64px_repeat(3,1fr)_18px_repeat(3,1fr)] @min-[640px]:gap-1.5">
             {/* Header Row */}
-            <div className="text-[9px] font-extrabold uppercase text-[var(--ink-soft)] sm:text-[10px]">
-              <span className="hidden sm:inline">Place</span>
+            <div className="text-[9px] font-extrabold uppercase text-[var(--ink-soft)] @min-[640px]:text-[10px]">
+              <span className="hidden @min-[640px]:inline">Place</span>
             </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const isDecider = highlighted === meta.key;
               return (
                 <div key={meta.key} className="contents">
-                  {idx === 3 && <div className="text-base font-black text-slate-900 sm:text-lg">.</div>}
+                  {idx === 3 && <div className="text-base font-black text-slate-900 @min-[640px]:text-lg">.</div>}
                   <button
                     type="button"
                     disabled={!onSelectPlace}
                     onClick={() => onSelectPlace?.(meta.key)}
-                    className={`min-h-[44px] rounded-lg px-0.5 py-1 text-[10px] font-extrabold tracking-tight transition sm:px-1 ${
+                    className={`min-h-[44px] rounded-lg px-0.5 py-1 text-[10px] font-extrabold tracking-tight transition @min-[640px]:px-1 ${
                       isDecider
                         ? 'bg-indigo-600 text-white shadow-xs'
                         : 'text-[var(--ink-soft)] hover:bg-[var(--surface-strip)]'
                     } ${onSelectPlace ? 'cursor-pointer' : 'cursor-default'}`}
                   >
                     {meta.shortLabel}
-                    <span className="hidden sm:inline"> ({SHORT_LABEL_NAME[meta.key]})</span>
+                    <span className="hidden @min-[640px]:inline"> ({SHORT_LABEL_NAME[meta.key]})</span>
                   </button>
                 </div>
               );
@@ -83,8 +83,8 @@ export function ComparisonPlaceGrid({
 
             {/* Row A */}
             <div className="text-xs font-extrabold text-slate-600">
-              <span className="sm:hidden">A</span>
-              <span className="hidden sm:inline">Num A</span>
+              <span className="@min-[640px]:hidden">A</span>
+              <span className="hidden @min-[640px]:inline">Num A</span>
             </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const cell = result.alignedA[meta.key];
@@ -92,9 +92,9 @@ export function ComparisonPlaceGrid({
               const showDigit = cell.digit !== '' && (!cell.isAnnexed || annexZeros);
               return (
                 <div key={`a-${meta.key}`} className="contents">
-                  {idx === 3 && <div className="text-lg font-black text-slate-900 sm:text-xl">.</div>}
+                  {idx === 3 && <div className="text-lg font-black text-slate-900 @min-[640px]:text-xl">.</div>}
                   <div
-                    className={`tabular-nums flex h-10 items-center justify-center rounded-lg border-2 text-lg font-black transition sm:h-11 sm:rounded-xl sm:text-xl ${
+                    className={`tabular-nums flex h-10 items-center justify-center rounded-lg border-2 text-lg font-black transition @min-[640px]:h-11 @min-[640px]:rounded-xl @min-[640px]:text-xl ${
                       isDecider
                         ? 'border-indigo-500 bg-indigo-50 text-indigo-950'
                         : cell.isAnnexed && annexZeros
@@ -110,8 +110,8 @@ export function ComparisonPlaceGrid({
 
             {/* Row B */}
             <div className="text-xs font-extrabold text-slate-600">
-              <span className="sm:hidden">B</span>
-              <span className="hidden sm:inline">Num B</span>
+              <span className="@min-[640px]:hidden">B</span>
+              <span className="hidden @min-[640px]:inline">Num B</span>
             </div>
             {DECIMAL_PLACES.map((meta, idx) => {
               const cell = result.alignedB[meta.key];
@@ -119,9 +119,9 @@ export function ComparisonPlaceGrid({
               const showDigit = cell.digit !== '' && (!cell.isAnnexed || annexZeros);
               return (
                 <div key={`b-${meta.key}`} className="contents">
-                  {idx === 3 && <div className="text-lg font-black text-slate-900 sm:text-xl">.</div>}
+                  {idx === 3 && <div className="text-lg font-black text-slate-900 @min-[640px]:text-xl">.</div>}
                   <div
-                    className={`tabular-nums flex h-10 items-center justify-center rounded-lg border-2 text-lg font-black transition sm:h-11 sm:rounded-xl sm:text-xl ${
+                    className={`tabular-nums flex h-10 items-center justify-center rounded-lg border-2 text-lg font-black transition @min-[640px]:h-11 @min-[640px]:rounded-xl @min-[640px]:text-xl ${
                       isDecider
                         ? 'border-indigo-500 bg-indigo-50 text-indigo-950'
                         : cell.isAnnexed && annexZeros
@@ -147,7 +147,7 @@ export function ComparisonPlaceGrid({
       {/* Deciding place callout */}
       {revealRelation && (
         <div
-          className={`rounded-2xl border px-3.5 py-2.5 text-center text-xs font-bold sm:text-sm ${
+          className={`rounded-2xl border px-3.5 py-2.5 text-center text-xs font-bold @min-[640px]:text-sm ${
             result.isLengthTrap
               ? 'border-amber-300 bg-amber-50 text-amber-950'
               : 'border-teal-200 bg-teal-50/70 text-teal-950'

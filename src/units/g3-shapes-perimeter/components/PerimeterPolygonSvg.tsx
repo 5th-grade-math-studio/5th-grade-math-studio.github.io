@@ -32,7 +32,7 @@ export function PerimeterPolygonSvg({
   const displayPerim = knownPerimeter ?? (perimResult.valid ? perimResult.perimeter : '?');
 
   return (
-    <div className="min-w-0 space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-3 sm:p-4">
+    <div className="min-w-0 space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-3 @min-[640px]:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-wide text-amber-900">
           {template.name} ({sides.length} sides)
@@ -44,7 +44,7 @@ export function PerimeterPolygonSvg({
         )}
       </div>
 
-      <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <div className="flex justify-start overflow-x-auto px-1 @min-[640px]:justify-center">
         <svg
           viewBox="0 0 260 194"
           className="h-auto w-full min-w-[230px] max-w-[360px]"
@@ -244,7 +244,7 @@ function SingleRectGridCard({
         </div>
       </div>
 
-      <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <div className="flex justify-start overflow-x-auto px-1 @min-[640px]:justify-center">
         <svg
           viewBox={`0 0 ${svgW} ${svgH}`}
           className="h-auto max-h-[210px] w-auto max-w-full"
@@ -315,7 +315,7 @@ export function RectCompareGridSvg({
   revealMetricB = true,
 }: RectCompareGridSvgProps) {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 @min-[768px]:grid-cols-2">
       <SingleRectGridCard label="Rect A" rows={rowsA} cols={colsA} role="amber" />
       <SingleRectGridCard
         label="Rect B"

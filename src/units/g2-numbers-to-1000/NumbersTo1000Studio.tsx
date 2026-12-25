@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -205,6 +206,8 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -641,6 +644,14 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
             Place Value to 1,000
           </h1>
         </div>
+        <EarlyReaderToggle
+          enabled={earlyReaderMode}
+          onToggle={() => {
+            playSound('click');
+            setEarlyReaderMode(!earlyReaderMode);
+          }}
+          accent="emerald"
+        />
       </div>
 
       <ModeSwitcher
@@ -801,7 +812,11 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                     <span className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
                       Number Forms
                     </span>
-                    <SpeakButton text={activeSpeechText} label="Listen" />
+                    <SpeakButton
+                      text={activeSpeechText}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="space-y-2">
@@ -885,11 +900,24 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                       </button>
                     ))}
                   </div>
-                  <SpeakButton text={activeSpeechText} label="Listen" />
+                  <SpeakButton
+                    text={activeSpeechText}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="grid gap-4 @min-[1024px]:grid-cols-[minmax(0,1fr)_320px]">
                   <div className="min-w-0 space-y-3">
+                    <p
+                      className={`text-center ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-indigo-950 sm:text-lg'
+                          : 'text-xs font-bold text-[var(--ink-muted)]'
+                      }`}
+                    >
+                      {scSequence.narration}
+                    </p>
                     <div className="flex justify-center">
                       <OpenNumberLineSvg
                         range="0-1000"
@@ -1028,7 +1056,11 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                       </button>
                     ))}
                   </div>
-                  <SpeakButton text={activeSpeechText} label="Listen" />
+                  <SpeakButton
+                    text={activeSpeechText}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="grid gap-3 @min-[768px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @min-[768px]:items-center">
@@ -1058,7 +1090,15 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                 </div>
 
                 <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-3">
-                  <p className="text-xs font-bold text-emerald-950 sm:text-sm">{cmpResult.reason}</p>
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-emerald-950 sm:text-lg'
+                        : 'text-xs font-bold text-emerald-950 sm:text-sm'
+                    }
+                  >
+                    {cmpResult.reason}
+                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="text"
@@ -1168,7 +1208,13 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                       ? activeScDemo.title
                       : activeCmpDemo.title}
                 </div>
-                <p className="mt-0.5 text-sm font-bold text-indigo-950">
+                <p
+                  className={`mt-0.5 ${
+                    earlyReaderMode
+                      ? 'text-base font-black leading-snug text-indigo-950 sm:text-lg'
+                      : 'text-sm font-bold text-indigo-950'
+                  }`}
+                >
                   {tab === 'place-value'
                     ? activePvDemo.narration
                     : tab === 'skip-count'
@@ -1176,7 +1222,11 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                       : activeCmpDemo.narration}
                 </p>
               </div>
-              <SpeakButton text={activeSpeechText} label="Listen" />
+              <SpeakButton
+                text={activeSpeechText}
+                prominent={earlyReaderMode}
+                label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+              />
             </div>
 
             {/* Demo Visuals */}
@@ -1323,7 +1373,13 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                 <div className="text-[11px] font-black uppercase tracking-wide text-emerald-800">
                   Guided Builder
                 </div>
-                <p className="text-sm font-extrabold text-emerald-950">
+                <p
+                  className={
+                    earlyReaderMode
+                      ? 'text-base font-black leading-snug text-emerald-950 sm:text-lg'
+                      : 'text-sm font-extrabold text-emerald-950'
+                  }
+                >
                   {tab === 'place-value' &&
                     (guidedPvStep === 1
                       ? 'Step 1: How many hundreds flats are shown?'
@@ -1349,7 +1405,11 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                 >
                   {guidedShowStep ? 'Hide Step' : 'Show Step'}
                 </button>
-                <SpeakButton text={activeSpeechText} label="Listen" />
+                <SpeakButton
+                  text={activeSpeechText}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             </div>
 
@@ -1513,7 +1573,9 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center ${
+                  earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-xs font-bold sm:text-sm'
+                } ${
                   guidedFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : guidedFeedback.kind === 'info'
@@ -1527,7 +1589,11 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                   )}
                   {guidedFeedback.text}
                 </span>
-                <SpeakButton text={guidedFeedback.text} />
+                <SpeakButton
+                  text={guidedFeedback.text}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             )}
           </div>
@@ -1563,11 +1629,23 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                   </button>
                 ))}
               </div>
-              <SpeakButton text={sprintProblem.prompt} label="Listen" />
+              <SpeakButton
+                text={sprintProblem.prompt}
+                prominent={earlyReaderMode}
+                label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+              />
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-4 text-center">
-              <p className="text-base font-black text-slate-900 sm:text-lg">{sprintProblem.prompt}</p>
+              <p
+                className={
+                  earlyReaderMode
+                    ? 'text-base font-black leading-snug text-slate-900 sm:text-lg'
+                    : 'text-base font-black text-slate-900 sm:text-lg'
+                }
+              >
+                {sprintProblem.prompt}
+              </p>
             </div>
 
             {sprintProblem.kind === 'place-value' && (
@@ -1654,14 +1732,20 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 text-center ${
+                  earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-xs font-bold sm:text-sm'
+                } ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 <span>{sprintFeedback.text}</span>
-                <SpeakButton text={sprintFeedback.text} />
+                <SpeakButton
+                  text={sprintFeedback.text}
+                  prominent={earlyReaderMode}
+                  label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                />
               </div>
             )}
           </div>

@@ -27,9 +27,9 @@ export function ConversionEquivalenceView({
   const total = majorConverted + safeMinor;
 
   return (
-    <div className="grid min-w-0 gap-4 lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid min-w-0 gap-4 @min-[900px]:grid-cols-[1.15fr_1fr]">
       {/* Left: Two-Column Measurement Equivalence Table */}
-      <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 sm:p-4">
+      <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 @min-[640px]:p-4">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-black text-[var(--ink)]">
             Two-Column Equivalence Table
@@ -92,7 +92,7 @@ export function ConversionEquivalenceView({
         {/* Mixed-unit or pure equation summary */}
         <div className="mt-3 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-2.5 text-center">
           {safeMinor > 0 ? (
-            <div className="tabular-nums flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold sm:text-sm">
+            <div className="tabular-nums flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold @min-[640px]:text-sm">
               <span className="role-slate rounded-lg border px-2 py-0.5">
                 {safeMajor} {spec.fromUnit}
               </span>
@@ -122,7 +122,7 @@ export function ConversionEquivalenceView({
               )}
             </div>
           ) : (
-            <div className="tabular-nums flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold sm:text-sm">
+            <div className="tabular-nums flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold @min-[640px]:text-sm">
               <span className="role-slate rounded-lg border px-2 py-0.5">
                 {safeMajor} {spec.fromUnit}
               </span>
@@ -146,7 +146,7 @@ export function ConversionEquivalenceView({
       </div>
 
       {/* Right: SVG Conversion Ladder */}
-      <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 sm:p-4">
+      <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-white p-3.5 @min-[640px]:p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-black text-[var(--ink)]">Conversion Ladder</h3>
           <span className="role-indigo rounded-full border px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide">

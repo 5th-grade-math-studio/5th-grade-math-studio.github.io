@@ -13,16 +13,14 @@ import {
   RotateCcw,
   Shapes,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import {
   buildAreaPerimDemoSteps,
   buildClassifyDemoSteps,
@@ -68,13 +66,6 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Parallel / Rect B', swatchClass: 'role-indigo' },
 ];
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2600,
-  normal: 1700,
-  fast: 950,
-};
-
 const GUIDED_QUAD_POOL: readonly QuadId[] = [
   'square',
   'rectangle',
@@ -112,11 +103,6 @@ const GUIDED_CMP_POOL: ReadonlyArray<{
   { rowsA: 2, colsA: 8, rowsB: 4, colsB: 4, targetMetric: 'perimeter' },
 ];
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): G3Unit7Tab {
   if (raw === 'classify' || raw === 'perimeter' || raw === 'area-perim') return raw;
   return 'classify';
@@ -152,11 +138,7 @@ function parseClampedInt(raw: string | undefined, fallback: number, min: number,
 }
 
 export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3ShapesPerimeterWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G3Unit7Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   // Tab 1: Classify Quadrilaterals
   const [quadId, setQuadId] = useState<QuadId>(() => parseQuadId(params.shape));
@@ -203,11 +185,6 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   const [guidedCmpSolved, setGuidedCmpSolved] = useState(false);
   const [guidedCmpFeedback, setGuidedCmpFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
-  // Demo playback state
-  const [demoStep, setDemoStep] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
-
   // Sprint state (strictly in-memory)
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
   const [sprintProblem, setSprintProblem] = useState<G3Unit7SprintProblem>(() =>
@@ -216,6 +193,60 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+
+  const tabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (tabFromParams === 'classify') return buildClassifyDemoSteps(quadId).length;
+    if (tabFromParams === 'perimeter') {
+      return buildPerimeterDemoSteps(
+        polyKind,
+        sides,
+        demoUseMissing ? sides.length - 1 : undefined
+      ).length;
+    }
+    return buildAreaPerimDemoSteps(rowsA, colsA, rowsB, colsB).length;
+  }, [tabFromParams, quadId, polyKind, sides, demoUseMissing, rowsA, colsA, rowsB, colsB]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G3Unit7Tab>({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3ShapesPerimeterWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'classify',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
 
   // Derived data
   const activeGuidedQuadId = GUIDED_QUAD_POOL[guidedQuadIdx];
@@ -271,11 +302,10 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     (nextId: QuadId) => {
       playSound('click');
       setQuadId(nextId);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ shape: nextId });
     },
-    [playSound, updateParams]
+    [playSound, resetDemo, updateParams]
   );
 
   const switchPolygon = useCallback(
@@ -286,11 +316,10 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       setSides(targetSides);
       setCustomSidesText(targetSides.join(', '));
       setCustomSidesError(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ poly: nextKind, sides: targetSides.join(',') });
     },
-    [playSound, updateParams]
+    [playSound, resetDemo, updateParams]
   );
 
   const handleAdjustExploreSide = (idx: number, delta: number) => {
@@ -370,8 +399,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
       setDraftCA(String(cA));
       setDraftRB(String(rB));
       setDraftCB(String(cB));
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({
         ra: String(rA),
         ca: String(cA),
@@ -379,7 +407,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
         cb: String(cB),
       });
     },
-    [playSound, updateParams]
+    [playSound, resetDemo, updateParams]
   );
 
   // Guided Tab 1: Classify
@@ -635,77 +663,36 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     [sprintSolved, sprintProblem, playSound]
   );
 
-  // Auto-play Demo timer
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= demoSteps.length - 1) {
-      setAutoPlay(false);
-      return;
-    }
-    const next = Math.min(demoStep + 1, demoSteps.length - 1);
-    const timer = window.setTimeout(() => {
-      setDemoStep(next);
-      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < demoSteps.length - 1) {
-          const next = Math.min(demoStep + 1, demoSteps.length - 1);
-          setDemoStep(next);
-          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoSteps.length, playSound]);
-
   // On-screen Keypad wiring
   useEffect(() => {
     if (mode === 'sprint' && !sprintSolved && sprintProblem.kind !== 'quad-classify') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintNumericSubmit();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'perimeter' && !guidedPerimSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedPerim();
         else if (key === 'BACKSPACE') setGuidedPerimInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedPerimInput('');
         else if (key !== '.') setGuidedPerimInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'area-perim' && !guidedCmpSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedCmp();
         else if (key === 'BACKSPACE') setGuidedCmpInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedCmpInput('');
         else if (key !== '.') setGuidedCmpInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     tab,
@@ -716,7 +703,6 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     handleSprintNumericSubmit,
     handleCheckGuidedPerim,
     handleCheckGuidedCmp,
-    registerKeypadHandler,
   ]);
 
   // Speech text sync
@@ -781,17 +767,8 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
-  const handleModeChange = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+  const handleModeChange = (nextMode: typeof mode) => {
+    resetDemo();
     setGuidedQuadFeedback(null);
     setGuidedQuadSolved(false);
     setGuidedQuadOverlayHint(false);
@@ -807,46 +784,24 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     if (nextMode === 'sprint') {
       nextSprintProblem(tab);
     }
-    updateParams({ mode: nextMode });
+    setMode(nextMode);
   };
 
   const handleTabChange = (nextTab: G3Unit7Tab) => {
     playSound('click');
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setCustomSidesError(null);
     setRectDimError(null);
     if (mode === 'sprint') {
       nextSprintProblem(nextTab);
     }
-    updateParams({ tab: nextTab });
-  };
-
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
-
-  useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
     setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
-    setCustomSidesError(null);
-    setRectDimError(null);
-    if (modeRef.current === 'sprint') {
-      nextSprintProblemRef.current(nextTab);
-    }
-  }, [params.tab]);
+  };
 
   const showStoryCard = !(mode === 'guided' && tab === 'classify' && !guidedQuadSolved);
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-amber inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Shapes className="h-3.5 w-3.5" aria-hidden="true" />
@@ -969,7 +924,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
         <div
           role="tablist"
           aria-label="Shapes and perimeter studio tabs"
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-amber-200 bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-amber-200 bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5"
         >
           {(
             [
@@ -986,14 +941,14 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition @min-[640px]:px-4 @min-[640px]:text-sm ${
                   active
                     ? 'bg-amber-700 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-amber-900'
                 }`}
               >
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="@min-[640px]:hidden">{item.short}</span>
+                <span className="hidden @min-[640px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -1011,7 +966,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
               }}
             />
 
-            <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 sm:p-6">
+            <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 @min-[640px]:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
@@ -1043,11 +998,11 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                 <SpeakButton text={sprintProblem.prompt} />
               </div>
 
-              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] sm:text-2xl">
+              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] @min-[640px]:text-2xl">
                 {sprintProblem.prompt}
               </h2>
 
-              <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="mb-4 grid grid-cols-1 gap-4 @min-[1024px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   {sprintProblem.kind === 'quad-classify' ? (
                     <QuadAttributeSvg
@@ -1357,13 +1312,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep > 0) {
-                      playSound('click');
-                      setDemoStep(demoStep - 1);
-                    }
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1372,14 +1321,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                 <button
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep < demoSteps.length - 1) {
-                      const next = Math.min(demoSteps.length - 1, demoStep + 1);
-                      setDemoStep(next);
-                      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-                    }
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                 >
                   Next Step
@@ -1409,8 +1351,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep(0);
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink-muted)] hover:bg-amber-50"
                 >
@@ -1441,7 +1382,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
                   Step {demoStep + 1} / {demoSteps.length}
                 </span>
-                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[768px]:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1499,7 +1440,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
           /* GUIDED MODE */
           <div className="space-y-4">
             {tab === 'classify' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 @min-[1024px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <QuadAttributeSvg
                     quad={currentQuad}
@@ -1512,7 +1453,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
 
                 <div className="min-w-0 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-base font-black text-[var(--ink)] sm:text-lg">
+                    <h2 className="text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
                       Select ALL names that describe this quadrilateral:
                     </h2>
                     <SpeakButton
@@ -1520,7 +1461,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2">
                     {QUAD_CATEGORIES.map((cat) => {
                       const checked = guidedSelectedCats.includes(cat.id);
                       return (
@@ -1592,7 +1533,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
             )}
 
             {tab === 'perimeter' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 @min-[1024px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <PerimeterPolygonSvg
                     kind={activeGuidedPerim.kind}
@@ -1610,7 +1551,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
 
                 <div className="min-w-0 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="tabular-nums text-base font-black text-[var(--ink)] sm:text-lg">
+                    <h2 className="tabular-nums text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
                       {activeGuidedPerim.missingIndex !== undefined
                         ? `Perimeter = ${perimSolution.perimeter} units. Find the missing side (?).`
                         : `Find the total perimeter of this ${POLYGON_TEMPLATES[activeGuidedPerim.kind].name.toLowerCase()}.`}
@@ -1712,7 +1653,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
 
                 <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="tabular-nums text-base font-black text-[var(--ink)] sm:text-lg">
+                    <h2 className="tabular-nums text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
                       Compare Rect A ({activeGuidedCmp.rowsA}×{activeGuidedCmp.colsA}) and Rect B (
                       {activeGuidedCmp.rowsB}×{activeGuidedCmp.colsB}). Find the{' '}
                       <span className="uppercase text-indigo-800">{activeGuidedCmp.targetMetric}</span>{' '}
@@ -1794,7 +1735,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
           /* EXPLORE MODE */
           <div className="space-y-4">
             {tab === 'classify' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 @min-[1024px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <QuadAttributeSvg
                     quad={currentQuad}
@@ -1854,7 +1795,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
             )}
 
             {tab === 'perimeter' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 @min-[1024px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <PerimeterPolygonSvg
                     kind={polyKind}
@@ -1908,7 +1849,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                     <div className="mb-2 text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                       Adjust Side Lengths
                     </div>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-2 @min-[640px]:grid-cols-3">
                       {sides.map((val, idx) => (
                         <div
                           key={idx}
@@ -1996,7 +1937,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2">
                   <div className="rounded-2xl border border-amber-300 bg-amber-50/40 p-3">
                     <div className="mb-2 text-xs font-black uppercase tracking-wide text-amber-900">
                       Rect A Dimensions (Area ≤ 36)

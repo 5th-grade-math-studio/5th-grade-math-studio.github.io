@@ -17,6 +17,8 @@ import {
   isPrime,
   MULTIPLE_PAIR_PRESETS,
   PRIME_PRESETS,
+  validateCustomFactorTarget,
+  validateCustomMultiplePair,
 } from './g4FactorsMultiples.ts';
 
 function makeSeededRng(seed: number): () => number {
@@ -233,6 +235,63 @@ describe('g4FactorsMultiples math engine', () => {
         const nextById = generateG4Unit1SprintProblem(tab, rng, next.id);
         expect(getG4Unit1SprintKey(nextById)).not.toBe(getG4Unit1SprintKey(next));
         prev = nextById;
+      }
+    }
+  });
+
+  it('validateCustomFactorTarget validates trimmed integer bounds and rejects decimals/non-digits', () => {
+    expect(validateCustomFactorTarget('2')).toEqual({ valid: true, value: 2 });
+    expect(validateCustomFactorTarget('36')).toEqual({ valid: true, value: 36 });
+    expect(validateCustomFactorTarget(' 18 ')).toEqual({ valid: true, value: 18 });
+    expect(validateCustomFactorTarget('40', 2, 40)).toEqual({ valid: true, value: 40 });
+
+    const invalidCases: Array<{ raw: string; min?: number; max?: number; expectedMatch: RegExp }> = [
+      { raw: '', expectedMatch: /whole number from 2 to 36/i },
+      { raw: '   ', expectedMatch: /whole number from 2 to 36/i },
+      { raw: '12.5', expectedMatch: /no decimals, signs, or letters/i },
+      { raw: '4abc', expectedMatch: /no decimals, signs, or letters/i },
+      { raw: '+12', expectedMatch: /no decimals, signs, or letters/i },
+      { raw: '-6', expectedMatch: /no decimals, signs, or letters/i },
+      { raw: 'twelve', expectedMatch: /no decimals, signs, or letters/i },
+      { raw: '0', expectedMatch: /between 2 and 36/i },
+      { raw: '1', expectedMatch: /between 2 and 36/i },
+      { raw: '37', expectedMatch: /between 2 and 36/i },
+      { raw: '41', min: 2, max: 40, expectedMatch: /between 2 and 40/i },
+    ];
+
+    for (const c of invalidCases) {
+      const res = validateCustomFactorTarget(c.raw, c.min, c.max);
+      expect(res.valid, `Expected "${c.raw}" to be invalid`).toBe(false);
+      if (!res.valid) {
+        expect(res.error).toMatch(c.expectedMatch);
+      }
+    }
+  });
+
+  it('validateCustomMultiplePair validates distinct integer pairs and rejects invalid/equal inputs', () => {
+    expect(validateCustomMultiplePair('2', '12')).toEqual({ valid: true, a: 2, b: 12 });
+    expect(validateCustomMultiplePair(' 4 ', ' 6 ')).toEqual({ valid: true, a: 4, b: 6 });
+
+    const invalidCases: Array<{ a: string; b: string; expectedMatch: RegExp }> = [
+      { a: '', b: '6', expectedMatch: /two whole numbers from 2 to 12/i },
+      { a: '4', b: '   ', expectedMatch: /two whole numbers from 2 to 12/i },
+      { a: '4.5', b: '6', expectedMatch: /First number.*no decimals, signs, or letters/i },
+      { a: '4', b: '6.2', expectedMatch: /Second number.*no decimals, signs, or letters/i },
+      { a: '4abc', b: '6', expectedMatch: /First number.*no decimals, signs, or letters/i },
+      { a: '4', b: '6xyz', expectedMatch: /Second number.*no decimals, signs, or letters/i },
+      { a: '+4', b: '6', expectedMatch: /First number.*no decimals, signs, or letters/i },
+      { a: '4', b: '-6', expectedMatch: /Second number.*no decimals, signs, or letters/i },
+      { a: '1', b: '6', expectedMatch: /First number must be between 2 and 12/i },
+      { a: '4', b: '13', expectedMatch: /Second number must be between 2 and 12/i },
+      { a: '4', b: '4', expectedMatch: /two different numbers/i },
+      { a: ' 6 ', b: '6', expectedMatch: /two different numbers/i },
+    ];
+
+    for (const c of invalidCases) {
+      const res = validateCustomMultiplePair(c.a, c.b);
+      expect(res.valid, `Expected (${c.a}, ${c.b}) to be invalid`).toBe(false);
+      if (!res.valid) {
+        expect(res.error).toMatch(c.expectedMatch);
       }
     }
   });

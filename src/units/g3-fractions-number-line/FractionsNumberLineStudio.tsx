@@ -13,13 +13,13 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import { fractionsEqual } from '../../math/fractions.ts';
 import {
@@ -43,8 +43,6 @@ import {
   type G3Unit5SprintProblem,
   type G3Unit5Tab,
 } from '../../math/g3FractionsNumberLine.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { FractionNumberLineSvg } from './components/FractionNumberLineSvg.tsx';
 import { FractionStripCompareSvg } from './components/FractionStripCompareSvg.tsx';
 import { buildG3FractionsNumberLineWorksheet } from './worksheet.ts';
@@ -61,13 +59,6 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Compare Strip', swatchClass: 'role-slate' },
   { label: 'Watch Out Trap', swatchClass: 'role-rose' },
 ];
-
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2600,
-  normal: 1700,
-  fast: 950,
-};
 
 type ActiveField = 'step1' | 'num' | 'den';
 
@@ -112,11 +103,6 @@ const GUIDED_COMPARE_POOL: Array<{
   { numA: 4, denA: 8, numB: 1, denB: 2 },
 ];
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): G3Unit5Tab {
   if (raw === 'number-line' || raw === 'equivalence' || raw === 'compare') return raw;
   return 'number-line';
@@ -144,11 +130,7 @@ function parseClampedInt(raw: string | undefined, fallback: number, min: number,
 }
 
 export function FractionsNumberLineStudio({ params, updateParams }: FractionsNumberLineStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3FractionsNumberLineWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G3Unit5Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   // Shared parameters synced to URL hash
   const initialDenA = parseG3Den(params.d, 4, true);
@@ -171,10 +153,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     parseClampedInt(params.n2, 6, 0, initialMaxWhole * initialDenB)
   );
 
-  // Demo state + custom loader
-  const [demoStep, setDemoStep] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
+  // Demo custom loader drafts
   const [customNum, setCustomNum] = useState(() => String(numA));
   const [customDen, setCustomDen] = useState(() => String(denA));
   const [customMaxWhole, setCustomMaxWhole] = useState<G3MaxWhole>(maxWhole);
@@ -240,6 +219,61 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     [numA, denA, numB, denB]
   );
 
+  const tabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (tabFromParams === 'number-line') {
+      return buildNumberLineDemoSteps(numA, denA === 1 ? 4 : denA, maxWhole).length;
+    }
+    if (tabFromParams === 'equivalence') {
+      return buildEquivalenceDemoSteps(numA, denA, numB, denB).length;
+    }
+    return buildCompareDemoSteps(
+      { num: numA, den: denA === 1 ? 4 : denA },
+      { num: numB, den: denB === 1 ? 4 : denB }
+    ).length;
+  }, [tabFromParams, numA, denA, maxWhole, numB, denB]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G3Unit5Tab>({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3FractionsNumberLineWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'number-line',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const demoSteps = useMemo(() => {
     if (tab === 'number-line') {
       return buildNumberLineDemoSteps(numA, denA === 1 ? 4 : denA, maxWhole);
@@ -292,11 +326,10 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setCustomDen(String(safeD));
       setCustomMaxWhole(safeW);
       setCustomError(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ n: String(safeN), d: String(safeD), w: String(safeW) });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const syncEquivalence = useCallback(
@@ -311,8 +344,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setDenB(safeDB);
       setNumB(safeNB);
       setMaxWhole(safeW);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({
         n: String(safeNA),
         d: String(safeDA),
@@ -321,7 +353,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
         w: String(safeW),
       });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const syncCompare = useCallback(
@@ -335,8 +367,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setDenB(safeDB);
       setNumB(safeNB);
       setMaxWhole(1);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({
         n: String(safeNA),
         d: String(safeDA),
@@ -345,7 +376,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
         w: '1',
       });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   // Guided Number Line handlers
@@ -584,48 +615,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     [sprintSolved, sprintProblem, playSound]
   );
 
-  // Auto-play demo timer
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= demoSteps.length - 1) {
-      setAutoPlay(false);
-      return;
-    }
-    const next = Math.min(demoStep + 1, demoSteps.length - 1);
-    const timer = window.setTimeout(() => {
-      setDemoStep(next);
-      playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
-
-  // Demo Left/Right keyboard shortcuts
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < demoSteps.length - 1) {
-          const next = Math.min(demoStep + 1, demoSteps.length - 1);
-          setDemoStep(next);
-          playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoSteps.length, playSound]);
-
-  // Touch Keypad handler registration
+  // Touch Keypad handler wiring
   useEffect(() => {
     const applyKey = (setter: React.Dispatch<React.SetStateAction<string>>, key: KeypadKey) => {
       if (key === 'BACKSPACE') setter((v) => v.slice(0, -1));
@@ -635,7 +625,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
 
     if (mode === 'guided') {
       if (tab === 'number-line' && !guidedNlSolved) {
-        registerKeypadHandler((key: KeypadKey) => {
+        keypadActionRef.current = (key: KeypadKey) => {
           if (key === 'ENTER') {
             if (!guidedStep1Done) handleCheckGuidedNlStep1();
             else handleCheckGuidedNlStep2();
@@ -648,11 +638,11 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
           } else {
             applyKey(setGuidedNumInput, key);
           }
-        });
-        return () => registerKeypadHandler(null);
+        };
+        return;
       }
       if (tab === 'equivalence' && !guidedEqSolved) {
-        registerKeypadHandler((key: KeypadKey) => {
+        keypadActionRef.current = (key: KeypadKey) => {
           if (key === 'ENTER') {
             handleCheckGuidedEq();
             return;
@@ -662,13 +652,13 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
           } else {
             applyKey(setGuidedEqNumInput, key);
           }
-        });
-        return () => registerKeypadHandler(null);
+        };
+        return;
       }
     }
 
     if (mode === 'sprint' && !sprintSolved && sprintProblem.kind !== 'compare') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           handleSprintNumericCheck();
           return;
@@ -678,11 +668,11 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
         } else {
           applyKey(setSprintNumInput, key);
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     tab,
@@ -696,7 +686,6 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     handleCheckGuidedNlStep2,
     handleCheckGuidedEq,
     handleSprintNumericCheck,
-    registerKeypadHandler,
   ]);
 
   // Read-aloud speech sync
@@ -759,29 +748,18 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
-  const handleModeChange = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+  const handleModeChange = (nextMode: typeof mode) => {
+    resetDemo();
     resetGuidedStates();
     if (nextMode === 'sprint') {
       nextSprintProblem(sprintFilter);
     }
-    updateParams({ mode: nextMode });
+    setMode(nextMode);
   };
 
   const handleTabChange = (nextTab: G3Unit5Tab) => {
     playSound('click');
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     resetGuidedStates();
     if (nextTab === 'number-line' && denA === 1) {
       setDenA(4);
@@ -800,49 +778,8 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setSprintFilter(nextTab);
       nextSprintProblem(nextTab);
     }
-    updateParams({ tab: nextTab });
-  };
-
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const denARef = useRef(denA);
-  denARef.current = denA;
-  const denBRef = useRef(denB);
-  denBRef.current = denB;
-  const numARef = useRef(numA);
-  numARef.current = numA;
-  const numBRef = useRef(numB);
-  numBRef.current = numB;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
-
-  useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
     setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
-    resetGuidedStates();
-    if (nextTab === 'number-line' && denARef.current === 1) {
-      setDenA(4);
-      setNumA(3);
-    }
-    if (nextTab === 'compare') {
-      const nextDenA = denARef.current === 1 ? 4 : denARef.current;
-      const nextDenB = denBRef.current === 1 ? 8 : denBRef.current;
-      setMaxWhole(1);
-      if (denARef.current === 1) setDenA(nextDenA);
-      if (denBRef.current === 1) setDenB(nextDenB);
-      setNumA(Math.min(numARef.current, nextDenA));
-      setNumB(Math.min(numBRef.current, nextDenB));
-    }
-    if (modeRef.current === 'sprint') {
-      setSprintFilter(nextTab);
-      nextSprintProblemRef.current(nextTab);
-    }
-  }, [params.tab, resetGuidedStates]);
+  };
 
   const showStoryCard = !(
     (mode === 'guided' && tab === 'number-line' && !guidedNlSolved) ||
@@ -923,7 +860,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-amber-900">
           <GitCommitHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1024,7 +961,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
         <div
           role="tablist"
           aria-label="Grade 3 Fractions studio tabs"
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-amber-200/90 bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-amber-200/90 bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5"
         >
           {(
             [
@@ -1041,14 +978,14 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition @min-[640px]:px-4 @min-[640px]:text-sm ${
                   active
                     ? 'bg-amber-700 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-amber-900'
                 }`}
               >
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="@min-[640px]:hidden">{item.short}</span>
+                <span className="hidden @min-[640px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -1097,7 +1034,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
               ))}
             </div>
 
-            <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 sm:p-6">
+            <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 @min-[640px]:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="role-amber rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                   {sprintProblem.kind === 'number-line'
@@ -1111,7 +1048,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                 <SpeakButton text={sprintProblem.prompt} />
               </div>
 
-              <h2 className="tabular-nums mb-4 text-xl font-black text-[var(--ink)] sm:text-2xl">
+              <h2 className="tabular-nums mb-4 text-xl font-black text-[var(--ink)] @min-[640px]:text-2xl">
                 {sprintProblem.prompt}
               </h2>
 
@@ -1196,7 +1133,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
 
               {sprintProblem.kind === 'compare' && (
                 <div className="mb-4 space-y-4">
-                  <div className="grid grid-cols-3 gap-2.5 sm:max-w-md">
+                  <div className="grid grid-cols-3 gap-2.5 @min-[640px]:max-w-md">
                     {(['<', '=', '>'] as const).map((sym) => (
                       <button
                         key={sym}
@@ -1260,7 +1197,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
           <div className="space-y-4">
             {/* DEMO STEPPING BAR */}
             {mode === 'demo' && (
-              <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-3.5 sm:p-4">
+              <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-3.5 @min-[640px]:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs font-black uppercase tracking-wide text-amber-900">
@@ -1425,13 +1362,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                   <button
                     type="button"
                     disabled={demoStep === 0}
-                    onClick={() => {
-                      setAutoPlay(false);
-                      if (demoStep > 0) {
-                        playSound('click');
-                        setDemoStep(demoStep - 1);
-                      }
-                    }}
+                    onClick={stepDemoPrev}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-extrabold text-amber-950 transition hover:bg-amber-50 disabled:opacity-40"
                   >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1440,14 +1371,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                   <button
                     type="button"
                     disabled={demoStep >= demoSteps.length - 1}
-                    onClick={() => {
-                      setAutoPlay(false);
-                      if (demoStep < demoSteps.length - 1) {
-                        const next = Math.min(demoSteps.length - 1, demoStep + 1);
-                        setDemoStep(next);
-                        playSound(next === demoSteps.length - 1 ? 'complete' : 'step');
-                      }
-                    }}
+                    onClick={stepDemoNext}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-4 py-2 text-xs font-black text-white shadow-xs transition hover:bg-amber-800 disabled:opacity-40"
                   >
                     <span>Next Step</span>
@@ -1479,8 +1403,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     type="button"
                     onClick={() => {
                       playSound('click');
-                      setAutoPlay(false);
-                      setDemoStep(0);
+                      resetDemo();
                     }}
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-bold text-[var(--ink-muted)] hover:bg-[var(--surface-strip)]"
                   >
@@ -1491,7 +1414,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                     <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold text-[var(--ink)]">
                       Step {demoStep + 1} / {demoSteps.length}
                     </span>
-                    <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                    <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[768px]:inline">
                       Keys: ← →
                     </span>
                   </div>
@@ -1518,7 +1441,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
             {tab === 'number-line' && (
               <div className="space-y-4">
                 {mode === 'explore' && (
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-3 @min-[1024px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                     <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3.5">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-black uppercase tracking-wide text-amber-900">
@@ -1661,7 +1584,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                   </div>
                 ) : (
                   /* GUIDED NUMBER LINE */
-                  <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 sm:p-5">
+                  <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 @min-[640px]:p-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="role-amber rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                         Guided Builder · 0–{activeGuidedNl.maxWhole} Number Line
@@ -1813,7 +1736,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
             {tab === 'equivalence' && (
               <div className="space-y-4">
                 {mode === 'explore' && (
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-3 @min-[1024px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                     <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-black uppercase tracking-wide text-amber-900">
@@ -2022,7 +1945,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                   </div>
                 ) : (
                   /* GUIDED EQUIVALENCE */
-                  <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 sm:p-5">
+                  <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 @min-[640px]:p-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="role-amber rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                         Guided Builder · Equivalence &amp; Wholes
@@ -2151,7 +2074,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
             {tab === 'compare' && (
               <div className="space-y-4">
                 {mode === 'explore' && (
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-3 @min-[1024px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                     <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/70 p-3.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-black uppercase tracking-wide text-amber-900">
@@ -2310,7 +2233,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                   </div>
                 ) : (
                   /* GUIDED COMPARE */
-                  <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 sm:p-5">
+                  <div className="rounded-2xl border-2 border-amber-200 bg-[#fffdf8] p-4 @min-[640px]:p-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="role-amber rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                         Guided Builder · Compare Two Fractions
@@ -2332,7 +2255,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
                       </span>
                     </div>
 
-                    <div className="mb-4 grid grid-cols-3 gap-2.5 sm:max-w-md">
+                    <div className="mb-4 grid grid-cols-3 gap-2.5 @min-[640px]:max-w-md">
                       {(['<', '=', '>'] as const).map((sym) => (
                         <button
                           key={sym}

@@ -17,11 +17,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import {
   ANGLE_SUM_PRESETS,
   angleClassDisplayLabel,
@@ -65,13 +63,6 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Target / Part B', swatchClass: 'role-indigo' },
 ];
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2600,
-  normal: 1700,
-  fast: 950,
-};
-
 const GUIDED_PROTRACTOR_POOL = [40, 125, 55, 140, 90, 30, 150, 75] as const;
 
 const GUIDED_ANGLE_SUM_POOL: Array<{
@@ -99,11 +90,6 @@ const GUIDED_SHAPES_POOL: ShapeId[] = [
   'regular-hexagon',
 ];
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): G4Unit7Tab {
   if (raw === 'protractor' || raw === 'angle-sums' || raw === 'shapes-symmetry') return raw;
   return 'protractor';
@@ -127,11 +113,7 @@ function parseShapeId(raw?: string): ShapeId {
 }
 
 export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4AnglesShapesWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G4Unit7Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   // Tab 1: Protractor state
   const [deg, setDeg] = useState<number>(() => parseClampedInt(params.deg, 60, 0, 180));
@@ -163,11 +145,6 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   const [shapeFeedback, setShapeFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [shapeSolved, setShapeSolved] = useState(false);
 
-  // Demo state
-  const [demoStep, setDemoStep] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
-
   // Sprint state
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
   const [sprintProblem, setSprintProblem] = useState<G4Unit7SprintProblem>(() =>
@@ -176,6 +153,56 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+
+  const currentTabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (currentTabFromParams === 'protractor') return buildProtractorDemoSteps(deg).length;
+    if (currentTabFromParams === 'angle-sums') {
+      return buildAngleSumDemoSteps({ partA, partB, context: sumContext, unknown: 'partB' }).length;
+    }
+    return buildShapesDemoSteps(shapeId).length;
+  }, [currentTabFromParams, deg, partA, partB, sumContext, shapeId]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G4Unit7Tab>({
+    grade: 4,
+    params,
+    updateParams,
+    buildWorksheet: buildG4AnglesShapesWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'protractor',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
 
   // Derived data
   const activeGuidedProtDeg = GUIDED_PROTRACTOR_POOL[guidedProtIdx];
@@ -208,11 +235,10 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     (nextDeg: number) => {
       const clamped = clampDegree(nextDeg, 0, 180);
       setDeg(clamped);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ deg: String(clamped) });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const switchAngleSumValues = useCallback(
@@ -221,15 +247,14 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       setSumContext(nextCtx);
       setPartA(solved.partA);
       setPartB(solved.partB);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({
         ctx: nextCtx,
         partA: String(solved.partA),
         partB: String(solved.partB),
       });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const switchShape = useCallback(
@@ -237,11 +262,10 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       setShapeId(nextShapeId);
       setTestedFoldIds([]);
       setLastFoldResult(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       updateParams({ shape: nextShapeId });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   // Guided Tab 1 handlers
@@ -464,86 +488,45 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     [sprintSolved, sprintProblem, playSound]
   );
 
-  // Auto-play demo timer (StrictMode-safe: playSound runs outside state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= demoSteps.length - 1) {
-      setAutoPlay(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const next = Math.min(demoStep + 1, demoSteps.length - 1);
-      setDemoStep(next);
-      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < demoSteps.length - 1) {
-          const next = demoStep + 1;
-          setDemoStep(next);
-          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoSteps.length, playSound]);
-
   // On-screen keypad wiring
   useEffect(() => {
     if (mode === 'sprint' && !sprintSolved && sprintProblem.kind !== 'protractor-classify') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintSubmitNumeric();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'protractor' && !protMeasureDone) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedProtractor();
         else if (key === 'BACKSPACE') setProtMeasureInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setProtMeasureInput('');
         else if (key !== '.') setProtMeasureInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'angle-sums' && !sumSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedSum();
         else if (key === 'BACKSPACE') setSumInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSumInput('');
         else if (key !== '.') setSumInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'shapes-symmetry' && !shapeSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedShape();
         else if (key === 'BACKSPACE') setShapeSymInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setShapeSymInput('');
         else if (key !== '.') setShapeSymInput((v) => (v.length < 2 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     tab,
@@ -556,7 +539,6 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     handleCheckGuidedProtractor,
     handleCheckGuidedSum,
     handleCheckGuidedShape,
-    registerKeypadHandler,
   ]);
 
   // Active Speech text synchronization
@@ -616,17 +598,11 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
+  const prevTabRef = useRef(tab);
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setProtFeedback(null);
     setProtMeasureDone(false);
     setProtMeasureInput('');
@@ -642,14 +618,13 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     if (nextMode === 'sprint') {
       nextSprintProblem(tab);
     }
-    updateParams({ mode: nextMode });
   };
 
   const handleTabChange = (nextTab: G4Unit7Tab) => {
     playSound('click');
+    prevTabRef.current = nextTab;
     setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     setProtFeedback(null);
     setSumFeedback(null);
     setShapeFeedback(null);
@@ -658,31 +633,21 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     if (mode === 'sprint') {
       nextSprintProblem(nextTab);
     }
-    updateParams({ tab: nextTab });
   };
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
-
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetDemo();
     setProtFeedback(null);
     setSumFeedback(null);
     setShapeFeedback(null);
     setTestedFoldIds([]);
     setLastFoldResult(null);
-    if (modeRef.current === 'sprint') {
-      nextSprintProblemRef.current(nextTab);
+    if (mode === 'sprint') {
+      nextSprintProblem(tab);
     }
-  }, [params.tab]);
+  }, [tab, mode, resetDemo, nextSprintProblem]);
 
   const showStoryCard = !(
     (mode === 'guided' && tab === 'protractor' && !protMeasureDone) ||
@@ -754,7 +719,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   ]);
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Compass className="h-3.5 w-3.5" aria-hidden="true" />
@@ -805,7 +770,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
         <div
           role="tablist"
           aria-label="Angles and shapes studio tabs"
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5"
         >
           {(
             [
@@ -822,14 +787,14 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition @min-[640px]:px-4 @min-[640px]:text-sm ${
                   active
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-indigo-900'
                 }`}
               >
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="@min-[640px]:hidden">{item.short}</span>
+                <span className="hidden @min-[640px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -847,7 +812,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
               }}
             />
 
-            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-6">
+            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 @min-[640px]:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
@@ -861,12 +826,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                       key={topic.id}
                       type="button"
                       aria-pressed={tab === topic.id}
-                      onClick={() => {
-                        playSound('click');
-                        setTab(topic.id);
-                        updateParams({ tab: topic.id });
-                        nextSprintProblem(topic.id);
-                      }}
+                      onClick={() => handleTabChange(topic.id)}
                       className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                         tab === topic.id
                           ? 'border-indigo-600 bg-indigo-600 text-white'
@@ -880,11 +840,11 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                 <SpeakButton text={sprintProblem.prompt} />
               </div>
 
-              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] sm:text-2xl">
+              <h2 className="tabular-nums mb-4 text-lg font-black text-[var(--ink)] @min-[640px]:text-2xl">
                 {sprintProblem.prompt}
               </h2>
 
-              <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+              <div className="mb-4 grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   {sprintProblem.kind === 'protractor-measure' || sprintProblem.kind === 'protractor-classify' ? (
                     <ProtractorSvg
@@ -1057,21 +1017,21 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
             </div>
 
             {/* Narration Banner */}
-            <div className="role-indigo rounded-2xl border-2 p-3.5 sm:p-4">
+            <div className="role-indigo rounded-2xl border-2 p-3.5 @min-[640px]:p-4">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="tabular-nums text-xs font-black uppercase tracking-wide text-indigo-800">
                   Step {currentDemoStep.stepNumber} of {demoSteps.length} · {currentDemoStep.title}
                 </div>
                 <SpeakButton text={`${currentDemoStep.title}. ${currentDemoStep.narration}`} />
               </div>
-              <p className="text-sm font-bold leading-snug text-indigo-950 sm:text-base">
+              <p className="text-sm font-bold leading-snug text-indigo-950 @min-[640px]:text-base">
                 {currentDemoStep.narration}
               </p>
             </div>
 
             {/* Demo Visual Stage */}
             {tab === 'protractor' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <ProtractorSvg
                     deg={currentDemoStep.highlightDeg ?? deg}
@@ -1109,7 +1069,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
             )}
 
             {tab === 'angle-sums' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <AngleSumSvg
                     partA={currentAngleSum.partA}
@@ -1137,7 +1097,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
             )}
 
             {tab === 'shapes-symmetry' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <ShapeSymmetrySvg
                     shape={currentShape}
@@ -1170,11 +1130,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep((s) => Math.max(0, s - 1));
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1183,14 +1139,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                 <button
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep < demoSteps.length - 1) {
-                      const next = demoStep + 1;
-                      setDemoStep(next);
-                      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-                    }
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-indigo-700 disabled:opacity-40"
                 >
                   Next Step
@@ -1217,8 +1166,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep(0);
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)]"
                 >
@@ -1246,7 +1194,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
                   Step {demoStep + 1} / {demoSteps.length}
                 </span>
-                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[640px]:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1283,7 +1231,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                   <SpeakButton text={`Exploring ${deg} degrees. ${angleClassDisplayLabel(currentAngleClass)}. ${currentCircleTurn}.`} />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
                   <div className="min-w-0">
                     <ProtractorSvg deg={deg} showCircleTurn />
                   </div>
@@ -1387,7 +1335,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                   <div className="min-w-0">
                     <ProtractorSvg deg={activeGuidedProtDeg} hideAngleBadge={!protMeasureDone} showCircleTurn={protMeasureDone} />
                   </div>
@@ -1509,7 +1457,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                   <div className="min-w-0">
                     <AngleSumSvg
                       partA={currentAngleSum.partA}
@@ -1619,7 +1567,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                   <div className="min-w-0">
                     <AngleSumSvg
                       partA={currentAngleSum.partA}
@@ -1740,7 +1688,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <div className="min-w-0 space-y-3">
                 <ShapeSymmetrySvg
                   shape={currentShape}
@@ -1900,7 +1848,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-2 text-xs font-bold sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 text-xs font-bold @min-[640px]:grid-cols-2">
                   <div className="role-slate rounded-xl border p-2.5">
                     <div className="text-[10px] font-black uppercase">Sides</div>
                     <div className="mt-0.5">{currentShape.sideType}</div>

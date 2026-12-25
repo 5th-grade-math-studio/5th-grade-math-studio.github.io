@@ -14,13 +14,13 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   buildGraphDemoSteps,
@@ -36,14 +36,14 @@ import {
   getScaledGraphFeedback,
   GRAPH_SCALES,
   SCALED_GRAPH_DATASETS,
+  validateCustomGraphDemo,
   type CategoryRole,
+  type GraphQuestionKind,
   type GraphScale,
   type GraphViewMode,
   type ScaledGraphDataset,
   type ScaledGraphSprintItem,
 } from '../../math/g3ScaledGraphs.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { buildG3ScaledGraphsWorksheet } from './worksheet.ts';
 
 interface ScaledGraphsStudioProps {
@@ -81,18 +81,6 @@ const ROLE_BADGE_CLASS: Record<CategoryRole, string> = {
   emerald: 'role-emerald',
   indigo: 'role-indigo',
 };
-
-type DemoSpeed = 'slow' | 'normal' | 'fast';
-const DEMO_SPEED_MS: Record<DemoSpeed, number> = {
-  slow: 3600,
-  normal: 2400,
-  fast: 1400,
-};
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseView(raw?: string): GraphViewMode {
   return raw === 'bar' ? 'bar' : 'picture';
@@ -492,7 +480,7 @@ interface ScaleKeyBadgeProps {
 function ScaleKeyBadge({ scale, unitWord, graphType, highlight = false }: ScaleKeyBadgeProps) {
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-2 rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold transition sm:text-sm ${
+      className={`inline-flex flex-wrap items-center gap-2 rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold transition @min-[640px]:text-sm ${
         highlight
           ? 'border-amber-500 bg-amber-100 text-amber-950 ring-4 ring-amber-200/80 shadow-sm'
           : 'border-amber-400 bg-amber-50 text-amber-950 shadow-2xs'
@@ -517,10 +505,8 @@ function ScaleKeyBadge({ scale, unitWord, graphType, highlight = false }: ScaleK
 }
 
 export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3ScaledGraphsWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [graphType, setGraphType] = useState<GraphViewMode>(() => parseView(params.view));
   const [themeId, setThemeId] = useState<string>(() => getDatasetById(params.theme).id);
   const [scale, setScale] = useState<GraphScale>(() => {
@@ -534,11 +520,22 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     cloneDataset(getDatasetById(params.theme), parseScale(params.scale))
   );
 
-  // Demo state
+  // Demo state + custom graph loader
   const [demoIdx, setDemoIdx] = useState(0);
-  const [demoStepIdx, setDemoStepIdx] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<DemoSpeed>('normal');
+  const [customDemo, setCustomDemo] = useState<{
+    dataset: ScaledGraphDataset;
+    graphType: GraphViewMode;
+    kind: GraphQuestionKind;
+    catAIdx: number;
+    catBIdx?: number;
+  } | null>(null);
+  const [draftScale, setDraftScale] = useState<GraphScale>(5);
+  const [draftGraphType, setDraftGraphType] = useState<GraphViewMode>('picture');
+  const [draftKind, setDraftKind] = useState<GraphQuestionKind>('read');
+  const [draftCounts, setDraftCounts] = useState<[string, string, string, string]>(['6', '4', '7', '3']);
+  const [draftCatAIdx, setDraftCatAIdx] = useState<number>(0);
+  const [draftCatBIdx, setDraftCatBIdx] = useState<number>(1);
+  const [customDemoError, setCustomDemoError] = useState<string | null>(null);
 
   // Guided state (3-step scaffold: 1 = scale key, 2 = icon count, 3 = final scaled answer)
   const [guidedItem, setGuidedItem] = useState<ScaledGraphSprintItem>(() =>
@@ -571,33 +568,78 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
   // Active demo objects
   const activeDemo = CURATED_GRAPH_DEMOS[demoIdx % CURATED_GRAPH_DEMOS.length];
-  const demoDataset = useMemo(
-    () => cloneDataset(getDatasetById(activeDemo.datasetId), activeDemo.scale),
-    [activeDemo]
+  const customBaseDataset = useMemo(
+    () => getDatasetById(activeDemo.datasetId),
+    [activeDemo.datasetId]
   );
+  const demoDataset = useMemo(
+    () =>
+      customDemo
+        ? customDemo.dataset
+        : cloneDataset(getDatasetById(activeDemo.datasetId), activeDemo.scale),
+    [customDemo, activeDemo]
+  );
+  const demoGraphType: GraphViewMode = customDemo ? customDemo.graphType : activeDemo.graphType;
   const demoQuestion = useMemo(
-    () => buildGraphQuestion(demoDataset, activeDemo.kind, activeDemo.catAIdx, activeDemo.catBIdx),
-    [demoDataset, activeDemo]
+    () =>
+      customDemo
+        ? buildGraphQuestion(
+            demoDataset,
+            customDemo.kind,
+            customDemo.catAIdx,
+            customDemo.catBIdx
+          )
+        : buildGraphQuestion(demoDataset, activeDemo.kind, activeDemo.catAIdx, activeDemo.catBIdx),
+    [demoDataset, customDemo, activeDemo]
   );
   const demoSteps = useMemo(
-    () => buildGraphDemoSteps(demoDataset, demoQuestion, activeDemo.graphType),
-    [demoDataset, demoQuestion, activeDemo.graphType]
+    () => buildGraphDemoSteps(demoDataset, demoQuestion, demoGraphType),
+    [demoDataset, demoQuestion, demoGraphType]
   );
-  const currentDemoStep = demoSteps[Math.min(demoStepIdx, demoSteps.length - 1)];
 
-  // Stop speech when unmounting
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3ScaledGraphsWorksheet,
+    defaultMode: 'explore',
+    demoStepCount: demoSteps.length,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
+  const currentDemoStep = demoSteps[Math.min(demoStep, demoSteps.length - 1)];
 
   // Sync URL hash parameters
   const syncParams = useCallback(
-    (nextMode: StudioMode, nextView: GraphViewMode, nextScale: GraphScale, nextTheme: string) => {
+    (nextView: GraphViewMode, nextScale: GraphScale, nextTheme: string) => {
       updateParams({
-        mode: nextMode,
         view: nextView,
         scale: String(nextScale),
         theme: nextTheme,
@@ -606,17 +648,18 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     [updateParams]
   );
 
-  const handleModeChange = (nextMode: StudioMode) => {
-    stopSpeaking();
-    setAutoPlay(false);
-    setMode(nextMode);
-    syncParams(nextMode, graphType, scale, themeId);
+  const handleModeChange = (nextMode: typeof mode) => {
+    setMode(nextMode, {
+      view: graphType,
+      scale: String(scale),
+      theme: themeId,
+    });
   };
 
   const handleViewChange = (nextView: GraphViewMode) => {
     playSound('click');
     setGraphType(nextView);
-    syncParams(mode, nextView, scale, themeId);
+    syncParams(nextView, scale, themeId);
   };
 
   const handleThemeChange = (nextThemeId: string) => {
@@ -625,14 +668,14 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     setThemeId(template.id);
     setScale(template.scale);
     setExploreDataset(cloneDataset(template, template.scale));
-    syncParams(mode, graphType, template.scale, template.id);
+    syncParams(graphType, template.scale, template.id);
   };
 
   const handleScaleChange = (nextScale: GraphScale) => {
     playSound('click');
     setScale(nextScale);
     setExploreDataset((prev) => ({ ...prev, scale: nextScale }));
-    syncParams(mode, graphType, nextScale, themeId);
+    syncParams(graphType, nextScale, themeId);
   };
 
   const adjustExploreCategory = (catId: string, delta: number) => {
@@ -651,49 +694,40 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     setExploreDataset(cloneDataset(template, scale));
   };
 
-  // Demo controls & keyboard shortcuts (StrictMode-safe: playSound outside state updater)
-  const goDemoStep = useCallback(
-    (delta: number) => {
-      const next = Math.max(0, Math.min(demoSteps.length - 1, demoStepIdx + delta));
-      if (next !== demoStepIdx) {
-        playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-        setDemoStepIdx(next);
-      }
-    },
-    [demoStepIdx, demoSteps.length, playSound]
-  );
-
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        goDemoStep(1);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        goDemoStep(-1);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, goDemoStep]);
-
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStepIdx >= demoSteps.length - 1) {
-      setAutoPlay(false);
+  const handleLoadCustomDemo = () => {
+    const res = validateCustomGraphDemo({
+      rawCounts: draftCounts,
+      scale: draftScale,
+      graphType: draftGraphType,
+      kind: draftKind,
+      catAIdx: draftCatAIdx,
+      catBIdx: draftKind === 'compare' ? draftCatBIdx : undefined,
+      categoryLabels: customBaseDataset.categories.map((c) => c.label),
+    });
+    if (!res.valid) {
+      playSound('nudge');
+      setCustomDemoError(res.error);
       return;
     }
-    const timer = window.setTimeout(() => {
-      const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-      setDemoStepIdx(next);
-    }, DEMO_SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStepIdx, demoSpeed, demoSteps.length, playSound]);
+    playSound('click');
+    setCustomDemoError(null);
+    const nextDataset: ScaledGraphDataset = {
+      ...customBaseDataset,
+      scale: res.scale,
+      categories: customBaseDataset.categories.map((cat, idx) => ({
+        ...cat,
+        iconCount: res.counts[idx],
+      })),
+    };
+    setCustomDemo({
+      dataset: nextDataset,
+      graphType: res.graphType,
+      kind: res.kind,
+      catAIdx: res.catAIdx,
+      catBIdx: res.catBIdx,
+    });
+    resetDemo();
+  };
 
   // Guided handlers
   const loadNextGuided = useCallback(() => {
@@ -839,10 +873,10 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     }
   }, [sprintSolved, sprintInput, sprintItem, playSound]);
 
-  // Register on-screen keypad handler for Guided & Sprint inputs
+  // Wire on-screen keypad handler for Guided & Sprint inputs
   useEffect(() => {
     if (mode === 'guided' && !guidedSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         const updateField = (updater: (prev: string) => string) => {
           if (guidedStage === 1) setGuidedScaleInput(updater);
           else if (guidedStage === 2) setGuidedCountInput(updater);
@@ -857,12 +891,12 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
         } else if (key !== '.') {
           updateField((v) => (v.length < 4 ? v + key : v));
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') {
           checkSprintAnswer();
         } else if (key === 'BACKSPACE') {
@@ -872,12 +906,12 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
         } else if (key !== '.') {
           setSprintInput((v) => (v.length < 4 ? v + key : v));
         }
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
-    registerKeypadHandler(null);
-  }, [mode, guidedStage, guidedSolved, sprintSolved, registerKeypadHandler, checkGuidedStage, checkSprintAnswer]);
+    keypadActionRef.current = null;
+  }, [mode, guidedStage, guidedSolved, sprintSolved, checkGuidedStage, checkSprintAnswer]);
 
   // Keep Read Aloud active text updated
   useEffect(() => {
@@ -947,7 +981,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   }, [mode, demoDataset, demoQuestion.targetIds, guidedItem, sprintItem, exploreDataset]);
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100/90 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-900">
@@ -996,7 +1030,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* EXPLORE MODE */}
       {mode === 'explore' && (
-        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
           {/* Controls Row */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             {/* Theme Chips */}
@@ -1009,7 +1043,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleThemeChange(ds.id)}
-                    className={`min-h-[44px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                       active
                         ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:border-amber-400 hover:bg-amber-50 hover:text-amber-950'
@@ -1031,7 +1065,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 type="button"
                 aria-pressed={graphType === 'picture'}
                 onClick={() => handleViewChange('picture')}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                   graphType === 'picture'
                     ? 'bg-amber-700 text-white shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -1044,7 +1078,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 type="button"
                 aria-pressed={graphType === 'bar'}
                 onClick={() => handleViewChange('bar')}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                   graphType === 'bar'
                     ? 'bg-amber-700 text-white shadow-xs'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -1099,7 +1133,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
           </div>
 
           {/* SVG Graph */}
-          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 sm:p-3">
+          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 @min-[640px]:p-3">
             <ScaledGraphSvg
               dataset={exploreDataset}
               graphType={graphType}
@@ -1154,7 +1188,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
           {/* Total Banner */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3">
-            <div className="text-xs font-bold text-emerald-900 sm:text-sm">
+            <div className="text-xs font-bold text-emerald-900 @min-[640px]:text-sm">
               Graph Total:{' '}
               <span className="tabular-nums font-black">
                 {exploreIconSum} {exploreIconSum === 1 ? 'symbol' : 'symbols'} × {exploreDataset.scale} = {exploreTotal} {exploreDataset.unitWord}
@@ -1169,12 +1203,12 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* DEMO MODE */}
       {mode === 'demo' && (
-        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
           {/* Demo Presets */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Worked graph examples">
               {CURATED_GRAPH_DEMOS.map((d, idx) => {
-                const active = idx === demoIdx;
+                const active = !customDemo && idx === demoIdx;
                 return (
                   <button
                     key={d.id}
@@ -1182,11 +1216,12 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                     aria-pressed={active}
                     onClick={() => {
                       playSound('click');
-                      setAutoPlay(false);
+                      setCustomDemo(null);
+                      setCustomDemoError(null);
                       setDemoIdx(idx);
-                      setDemoStepIdx(0);
+                      resetDemo();
                     }}
-                    className={`min-h-[44px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                    className={`min-h-[44px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                       active
                         ? 'border-amber-700 bg-amber-700 text-white shadow-xs hover:bg-amber-800'
                         : 'border-[var(--border-warm)] bg-[var(--surface-strip)] text-[var(--ink-muted)] hover:border-amber-400 hover:bg-amber-50'
@@ -1201,24 +1236,219 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             <ScaleKeyBadge
               scale={demoDataset.scale}
               unitWord={demoDataset.unitWord}
-              graphType={activeDemo.graphType}
+              graphType={demoGraphType}
               highlight={currentDemoStep.focusKey}
             />
           </div>
 
+          {/* Custom Graph Demo Loader */}
+          <div className="mb-4 space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-wide text-amber-900">
+                Custom Graph Demo ({customBaseDataset.title})
+              </span>
+              {customDemo && (
+                <span className="role-emerald rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold">
+                  Custom Graph Active
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Scale */}
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Custom graph scale">
+                <span className="text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Scale:</span>
+                {GRAPH_SCALES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={draftScale === s}
+                    onClick={() => {
+                      playSound('click');
+                      setDraftScale(s);
+                    }}
+                    className={`min-h-[44px] min-w-[44px] tabular-nums rounded-lg border px-2.5 py-1 text-xs font-black transition ${
+                      draftScale === s
+                        ? 'border-amber-700 bg-amber-700 text-white'
+                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
+                    }`}
+                  >
+                    ×{s}
+                  </button>
+                ))}
+              </div>
+
+              {/* Graph Type */}
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Custom graph type">
+                <span className="text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Type:</span>
+                {(
+                  [
+                    { id: 'picture', label: 'Picture' },
+                    { id: 'bar', label: 'Bar' },
+                  ] as const
+                ).map((gt) => (
+                  <button
+                    key={gt.id}
+                    type="button"
+                    aria-pressed={draftGraphType === gt.id}
+                    onClick={() => {
+                      playSound('click');
+                      setDraftGraphType(gt.id);
+                    }}
+                    className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
+                      draftGraphType === gt.id
+                        ? 'border-amber-700 bg-amber-700 text-white'
+                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
+                    }`}
+                  >
+                    {gt.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Question Kind */}
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Custom question kind">
+                <span className="text-[11px] font-extrabold uppercase text-[var(--ink-soft)]">Question:</span>
+                {(
+                  [
+                    { id: 'read', label: 'Read' },
+                    { id: 'compare', label: 'Compare' },
+                    { id: 'total', label: 'Total' },
+                  ] as const
+                ).map((qk) => (
+                  <button
+                    key={qk.id}
+                    type="button"
+                    aria-pressed={draftKind === qk.id}
+                    onClick={() => {
+                      playSound('click');
+                      setDraftKind(qk.id);
+                    }}
+                    className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-extrabold transition ${
+                      draftKind === qk.id
+                        ? 'border-amber-700 bg-amber-700 text-white'
+                        : 'border-[var(--border-warm)] bg-white text-[var(--ink-muted)] hover:bg-amber-50'
+                    }`}
+                  >
+                    {qk.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 4 Category Count Inputs */}
+            <div className="grid gap-2 @min-[640px]:grid-cols-2 @min-[900px]:grid-cols-4">
+              {customBaseDataset.categories.map((cat, idx) => (
+                <label
+                  key={cat.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink)]"
+                >
+                  <span>{cat.label} (1–8)</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={draftCounts[idx]}
+                    aria-label={`${cat.label} symbol count`}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDraftCounts((prev) => {
+                        const next: [string, string, string, string] = [...prev] as [
+                          string,
+                          string,
+                          string,
+                          string,
+                        ];
+                        next[idx] = val;
+                        return next;
+                      });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleLoadCustomDemo();
+                    }}
+                    className="tabular-nums min-h-[44px] w-14 rounded-lg border border-amber-300 bg-white px-2 text-center text-sm font-black text-[var(--ink)]"
+                  />
+                </label>
+              ))}
+            </div>
+
+            {/* Target Category Pickers + Load Button */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {draftKind !== 'total' ? (
+                  <>
+                    <label className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink-muted)]">
+                      <span>{draftKind === 'compare' ? 'Category A:' : 'Target Category:'}</span>
+                      <select
+                        aria-label="Target category A"
+                        value={draftCatAIdx}
+                        onChange={(e) => setDraftCatAIdx(Number(e.target.value))}
+                        className="min-h-[44px] rounded-lg border border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                      >
+                        {customBaseDataset.categories.map((cat, idx) => (
+                          <option key={cat.id} value={idx}>
+                            {cat.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {draftKind === 'compare' && (
+                      <label className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink-muted)]">
+                        <span>Category B:</span>
+                        <select
+                          aria-label="Target category B"
+                          value={draftCatBIdx}
+                          onChange={(e) => setDraftCatBIdx(Number(e.target.value))}
+                          className="min-h-[44px] rounded-lg border border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                        >
+                          {customBaseDataset.categories.map((cat, idx) => (
+                            <option key={cat.id} value={idx}>
+                              {cat.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-xs font-bold text-[var(--ink-soft)]">
+                    Totals all 4 categories on the graph.
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLoadCustomDemo}
+                className="min-h-[44px] rounded-xl bg-amber-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-amber-800"
+              >
+                Load Custom Graph
+              </button>
+            </div>
+
+            {customDemoError && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="role-rose rounded-xl border px-3 py-2 text-xs font-bold"
+              >
+                {customDemoError}
+              </div>
+            )}
+          </div>
+
           {/* Question Header */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
-            <div className="text-sm font-black text-[var(--ink)] sm:text-base">
+            <div className="text-sm font-black text-[var(--ink)] @min-[640px]:text-base">
               {demoQuestion.prompt}
             </div>
             <SpeakButton text={`${demoQuestion.prompt} ${currentDemoStep.narration}`} />
           </div>
 
           {/* Graph Visual */}
-          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 sm:p-3">
+          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 @min-[640px]:p-3">
             <ScaledGraphSvg
               dataset={demoDataset}
-              graphType={activeDemo.graphType}
+              graphType={demoGraphType}
               focusIds={currentDemoStep.focusIds}
               showValues={currentDemoStep.showMultiply}
               showMultiplyBadge={currentDemoStep.showMultiply}
@@ -1228,7 +1458,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
           {/* Step Narration Banner */}
           <div
-            key={`${demoIdx}-${demoStepIdx}`}
+            key={`${customDemo ? 'custom' : demoIdx}-${demoStep}`}
             className="animate-step-pop mb-4 rounded-2xl border-2 border-amber-300 bg-[#fffdf7] p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1236,11 +1466,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 <span className="role-amber inline-flex h-7 w-7 items-center justify-center rounded-lg border text-sm font-black tabular-nums">
                   {currentDemoStep.stepNumber}
                 </span>
-                <span className="text-sm font-black text-[var(--ink)] sm:text-base">
+                <span className="text-sm font-black text-[var(--ink)] @min-[640px]:text-base">
                   {currentDemoStep.title}
                 </span>
               </div>
-              <span className="tabular-nums rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-900 sm:text-sm">
+              <span className="tabular-nums rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-900 @min-[640px]:text-sm">
                 {currentDemoStep.formulaText}
               </span>
             </div>
@@ -1254,11 +1484,8 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={demoStepIdx === 0}
-                onClick={() => {
-                  setAutoPlay(false);
-                  goDemoStep(-1);
-                }}
+                disabled={demoStep === 0}
+                onClick={stepDemoPrev}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-3.5 py-2 text-sm font-extrabold text-[var(--ink)] transition hover:bg-[var(--surface-strip)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1266,11 +1493,8 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               </button>
               <button
                 type="button"
-                disabled={demoStepIdx >= demoSteps.length - 1}
-                onClick={() => {
-                  setAutoPlay(false);
-                  goDemoStep(1);
-                }}
+                disabled={demoStep >= demoSteps.length - 1}
+                onClick={stepDemoNext}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>Next Step</span>
@@ -1280,10 +1504,9 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 type="button"
                 onClick={() => {
                   playSound('click');
-                  setAutoPlay(false);
-                  setDemoStepIdx(0);
+                  resetDemo();
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)] transition hover:bg-slate-200/70 sm:text-sm"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)] transition hover:bg-slate-200/70 @min-[640px]:text-sm"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 <span>Reset</span>
@@ -1296,10 +1519,10 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
                 aria-pressed={autoPlay}
                 onClick={() => {
                   playSound('click');
-                  if (demoStepIdx >= demoSteps.length - 1) setDemoStepIdx(0);
+                  if (demoStep >= demoSteps.length - 1) setDemoStep(0);
                   setAutoPlay((v) => !v);
                 }}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-extrabold transition sm:text-sm ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-extrabold transition @min-[640px]:text-sm ${
                   autoPlay
                     ? 'border-rose-400 bg-rose-50 text-rose-900'
                     : 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100'
@@ -1319,17 +1542,17 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               </button>
 
               <div className="inline-flex rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1">
-                {(['slow', 'normal', 'fast'] as DemoSpeed[]).map((spd) => (
+                {(['slow', 'normal', 'fast'] as const).map((spd) => (
                   <button
                     key={spd}
                     type="button"
-                    aria-pressed={demoSpeed === spd}
+                    aria-pressed={speed === spd}
                     onClick={() => {
                       playSound('click');
-                      setDemoSpeed(spd);
+                      setSpeed(spd);
                     }}
                     className={`min-h-[44px] rounded-lg px-2.5 py-1.5 text-xs font-extrabold capitalize transition ${
-                      demoSpeed === spd
+                      speed === spd
                         ? 'bg-slate-800 text-white'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                     }`}
@@ -1340,9 +1563,9 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
               </div>
 
               <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                Step {demoStepIdx + 1} / {demoSteps.length}
+                Step {demoStep + 1} / {demoSteps.length}
               </span>
-              <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] sm:inline-flex">
+              <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] @min-[640px]:inline-flex">
                 Keys: ← →
               </span>
             </div>
@@ -1356,7 +1579,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* GUIDED MODE */}
       {mode === 'guided' && (
-        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <ScaleKeyBadge
               scale={guidedItem.dataset.scale}
@@ -1372,11 +1595,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             </div>
           </div>
 
-          <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm font-black text-[var(--ink)] sm:text-base">
+          <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm font-black text-[var(--ink)] @min-[640px]:text-base">
             {guidedItem.question.prompt}
           </div>
 
-          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 sm:p-3">
+          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 @min-[640px]:p-3">
             <ScaledGraphSvg
               dataset={guidedItem.dataset}
               graphType={guidedItem.graphType}
@@ -1562,7 +1785,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
 
       {/* SPRINT MODE */}
       {mode === 'sprint' && (
-        <section className="studio-card min-w-0 rounded-3xl p-4 sm:p-5">
+        <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
           <SprintScoreboard
             stats={sprintStats}
             onReset={() => {
@@ -1585,11 +1808,11 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
             </div>
           </div>
 
-          <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm font-black text-[var(--ink)] sm:text-base">
+          <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm font-black text-[var(--ink)] @min-[640px]:text-base">
             {sprintItem.question.prompt}
           </div>
 
-          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 sm:p-3">
+          <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white p-2 @min-[640px]:p-3">
             <ScaledGraphSvg
               dataset={sprintItem.dataset}
               graphType={sprintItem.graphType}

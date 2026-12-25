@@ -53,8 +53,8 @@ export function SixPlaceChart({
     <div className="min-w-0 space-y-3">
       {/* 6-Column Place-Value Chart inside min-w-0 overflow-x-auto */}
       <div className="min-w-0 overflow-x-auto pb-1">
-        <div className="flex min-w-[460px] justify-start px-1 sm:justify-center">
-          <div className="grid w-full max-w-[680px] grid-cols-6 gap-1.5 sm:gap-2">
+        <div className="flex min-w-[460px] justify-start px-1 @min-[640px]:justify-center">
+          <div className="grid w-full max-w-[680px] grid-cols-6 gap-1.5 @min-[640px]:gap-2">
             {G4_WHOLE_PLACES.map((meta, idx) => {
               const digit = decomp.digits[meta.key];
               const cmpDigit = compareDecomp ? compareDecomp.digits[meta.key] : undefined;
@@ -64,16 +64,16 @@ export function SixPlaceChart({
               return (
                 <div
                   key={meta.key}
-                  className={`relative flex min-w-0 flex-col items-center rounded-2xl p-2 transition sm:p-2.5 ${
+                  className={`relative flex min-w-0 flex-col items-center rounded-2xl p-2 transition @min-[640px]:p-2.5 ${
                     isHighlighted
                       ? 'border-2 border-indigo-700 bg-indigo-50 ring-2 ring-indigo-300'
                       : ROLE_CARD_CLS[meta.roleClass]
                   } ${hasCommaAfter ? 'mr-0.5' : ''}`}
                 >
-                  <span className="text-[11px] font-black tracking-wide sm:text-xs">
+                  <span className="text-[11px] font-black tracking-wide @min-[640px]:text-xs">
                     {meta.shortLabel}
                   </span>
-                  <span className="mb-1 hidden text-center text-[10px] font-bold leading-tight text-[var(--ink-muted)] sm:block">
+                  <span className="mb-1 hidden text-center text-[10px] font-bold leading-tight text-[var(--ink-muted)] @min-[640px]:block">
                     {meta.label}
                   </span>
                   <span className="tabular-nums mb-1.5 text-[10px] font-bold text-[var(--ink-muted)]">
@@ -92,7 +92,7 @@ export function SixPlaceChart({
                   )}
 
                   <div
-                    className={`tabular-nums flex h-11 w-full items-center justify-center rounded-xl border text-xl font-black shadow-inner sm:h-13 sm:text-2xl ${
+                    className={`tabular-nums flex h-11 w-full items-center justify-center rounded-xl border text-xl font-black shadow-inner @min-[640px]:h-13 @min-[640px]:text-2xl ${
                       hideDigits
                         ? 'border-dashed border-indigo-300 bg-indigo-50/60 text-indigo-800'
                         : 'border-black/10 bg-white/95 text-[var(--ink)]'
@@ -103,7 +103,7 @@ export function SixPlaceChart({
 
                   {compareDecomp && (
                     <div
-                      className={`tabular-nums mt-1.5 flex h-10 w-full items-center justify-center rounded-xl border bg-white/95 text-lg font-black text-[var(--ink)] sm:h-11 sm:text-xl ${
+                      className={`tabular-nums mt-1.5 flex h-10 w-full items-center justify-center rounded-xl border bg-white/95 text-lg font-black text-[var(--ink)] @min-[640px]:h-11 @min-[640px]:text-xl ${
                         compareDecidingPlace === meta.key
                           ? 'border-indigo-600 ring-1 ring-indigo-300'
                           : 'border-black/10'
@@ -151,7 +151,7 @@ export function SixPlaceChart({
       )}
 
       {showForms && !compareDecomp && !hideDigits && (
-        <div className="grid gap-2.5 sm:grid-cols-3">
+        <div className="grid gap-2.5 @min-[640px]:grid-cols-3">
           <div className="rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3 py-2.5">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
               Standard Form
@@ -164,7 +164,7 @@ export function SixPlaceChart({
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
               Expanded Form
             </div>
-            <div className="tabular-nums mt-0.5 text-xs font-extrabold leading-snug text-[var(--ink)] sm:text-sm">
+            <div className="tabular-nums mt-0.5 text-xs font-extrabold leading-snug text-[var(--ink)] @min-[640px]:text-sm">
               {decomp.expandedForm}
             </div>
           </div>
@@ -172,7 +172,7 @@ export function SixPlaceChart({
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
               Word Form
             </div>
-            <div className="mt-0.5 text-xs font-bold capitalize leading-snug text-[var(--ink)] sm:text-sm">
+            <div className="mt-0.5 text-xs font-bold capitalize leading-snug text-[var(--ink)] @min-[640px]:text-sm">
               {decomp.wordForm}
             </div>
           </div>

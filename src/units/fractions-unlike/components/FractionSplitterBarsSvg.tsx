@@ -674,7 +674,7 @@ export function FractionSplitterBarsSvg({
 
       {interactive && (
         <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @min-[640px]:grid-cols-2">
             <label className="block space-y-1">
               <div className="flex items-center justify-between text-xs font-extrabold text-indigo-900">
                 <span>Split 1st Bar ({formatDenomName(a.den)})</span>

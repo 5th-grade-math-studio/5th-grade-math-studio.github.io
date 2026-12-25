@@ -17,11 +17,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildDecimalsDivideWorksheet } from './worksheet.ts';
 import {
   DECIMAL_DIV_PRESETS,
@@ -44,9 +42,6 @@ const DIV_COLOR_KEY: ColorKeyItem[] = [
   { label: 'Product', swatchClass: 'role-rose' },
   { label: 'Carry / Annex 0', swatchClass: 'role-indigo' },
 ];
-
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = { slow: 2300, normal: 1500, fast: 850 };
 
 interface DecimalsDivideStudioProps {
   params: Record<string, string>;
@@ -80,14 +75,8 @@ function isValidMode(raw?: string): raw is StudioMode {
   return raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint';
 }
 
-function parseMode(raw?: string): StudioMode {
-  return isValidMode(raw) ? raw : 'guided';
-}
-
 export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsDivideWorksheet);
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
+  const { setActiveSpeechText } = useClassroom();
 
   const initSol = useMemo(() => {
     if (params.a && params.b && validateDecimalDivision(params.a, params.b).valid) {
@@ -107,6 +96,43 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
   const solution = useMemo(() => solveDecimalDivision(dividendStr, divisorStr), [dividendStr, divisorStr]);
 
+  const resolvedParamMode: StudioMode = isValidMode(params.mode) ? params.mode : 'guided';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildDecimalsDivideWorksheet,
+    defaultMode: 'guided',
+    demoStepCount: solution.steps.length + 1,
+    keypadHandler:
+      resolvedParamMode === 'guided' || resolvedParamMode === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   // Explore state
   const [exploreVis, setExploreVis] = useState<DecBoxVis[]>(() =>
     solution.boxes.map(() => ({
@@ -119,11 +145,6 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   );
   const [spotlightFactor, setSpotlightFactor] = useState<number | null>(null);
 
-  // Demo state
-  const [demoStepIdx, setDemoStepIdx] = useState(0);
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
-
   // Guided state
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
   const [guidedInput, setGuidedInput] = useState('');
@@ -135,7 +156,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   const [sprintKind, setSprintKind] = useState<'mixed' | 'whole' | 'decimal'>('mixed');
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
   const [sprintProblem, setSprintProblem] = useState(() => {
-    if (parseMode(params.mode) === 'sprint' && initSol) {
+    if (resolvedParamMode === 'sprint' && initSol) {
       return {
         key: `${initSol.originalDividendStr}|${initSol.originalDivisorStr}`,
         dividend: initSol.originalDividendStr,
@@ -164,24 +185,26 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   divisorRef.current = divisorStr;
   sprintProblemRef.current = sprintProblem;
 
-  const resetProgress = useCallback((sol: DecimalDivisionSolution) => {
-    setExploreVis(
-      sol.boxes.map(() => ({
-        showQuotient: false,
-        showCarryIn: false,
-        showProduct: false,
-        showRemainder: false,
-        showCarryOutArrow: false,
-      }))
-    );
-    setSpotlightFactor(null);
-    setDemoStepIdx(0);
-    setDemoPlaying(false);
-    setGuidedStepIdx(0);
-    setGuidedInput('');
-    setGuidedFeedback(null);
-    setGuidedFinalShown(false);
-  }, []);
+  const resetProgress = useCallback(
+    (sol: DecimalDivisionSolution) => {
+      setExploreVis(
+        sol.boxes.map(() => ({
+          showQuotient: false,
+          showCarryIn: false,
+          showProduct: false,
+          showRemainder: false,
+          showCarryOutArrow: false,
+        }))
+      );
+      setSpotlightFactor(null);
+      resetDemo();
+      setGuidedStepIdx(0);
+      setGuidedInput('');
+      setGuidedFeedback(null);
+      setGuidedFinalShown(false);
+    },
+    [resetDemo]
+  );
 
   const applyProblem = useCallback(
     (a: string, b: string) => {
@@ -207,46 +230,11 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
     [playSound, resetProgress, updateParams]
   );
 
-  // Demo playback & keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStepIdx >= solution.steps.length) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      setDemoStepIdx((p) => {
-        const next = Math.min(solution.steps.length, p + 1);
-        playSound(next === solution.steps.length ? 'complete' : 'step');
-        return next;
-      });
-    }, SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStepIdx, solution.steps.length, demoSpeed, playSound]);
-
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.min(solution.steps.length, p + 1));
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.max(0, p - 1));
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mode, solution.steps.length]);
-
   const guidedComplete = guidedStepIdx >= solution.steps.length;
   const activeGuidedStep = !guidedComplete ? solution.steps[guidedStepIdx] : null;
   const demoActiveStep =
-    demoStepIdx > 0 && demoStepIdx < solution.steps.length ? solution.steps[demoStepIdx - 1] : null;
-  const demoAwaitingShift = solution.needsShift && demoStepIdx === 0;
+    demoStep > 0 && demoStep < solution.steps.length ? solution.steps[demoStep - 1] : null;
+  const demoAwaitingShift = solution.needsShift && demoStep === 0;
   const guidedAwaitingShift = solution.needsShift && activeGuidedStep?.phase === 'shift';
 
   const handleGuidedCheck = useCallback(
@@ -358,28 +346,28 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
   useEffect(() => {
     if (mode === 'guided' && activeGuidedStep && activeGuidedStep.phase !== 'shift' && activeGuidedStep.phase !== 'bringUp') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedCheck();
         else if (key === 'BACKSPACE') setGuidedInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedInput('');
         else if (key !== '.') setGuidedInput((v) => (v.length < 4 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'sprint' && !sprintRevealed) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintCheck();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key === '.') setSprintInput((v) => (v.includes('.') ? v : v + '.'));
         else setSprintInput((v) => (v.length < 7 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
-  }, [mode, activeGuidedStep, sprintRevealed, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+    keypadActionRef.current = null;
+  }, [mode, activeGuidedStep, sprintRevealed, handleGuidedCheck, handleSprintCheck]);
 
-  const demoVis = useMemo(() => buildVisibility(solution, demoStepIdx), [solution, demoStepIdx]);
+  const demoVis = useMemo(() => buildVisibility(solution, demoStep), [solution, demoStep]);
   const guidedVis = useMemo(() => buildVisibility(solution, guidedStepIdx), [solution, guidedStepIdx]);
   const allShownVis = useMemo(
     () =>
@@ -414,12 +402,8 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
   // Sync external URL hash parameter changes cleanly without calling updateParams or playSound
   useEffect(() => {
-    const nextMode = parseMode(params.mode);
-    if (nextMode !== modeRef.current) {
-      modeRef.current = nextMode;
-      setMode(nextMode);
-      setDemoPlaying(false);
-    }
+    const nextMode: StudioMode = isValidMode(params.mode) ? params.mode : 'guided';
+    modeRef.current = nextMode;
 
     const hasValidParams = Boolean(params.a && params.b && validateDecimalDivision(params.a, params.b).valid);
     if (nextMode === 'sprint') {
@@ -481,13 +465,13 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
     mode === 'guided' ? (guidedFeedback?.text ?? null) : mode === 'sprint' ? (sprintStatus?.text ?? null) : null;
   const demoNarration =
     mode === 'demo'
-      ? demoStepIdx >= solution.steps.length
+      ? demoStep >= solution.steps.length
         ? `Complete! Check: ${solution.multiplicationCheck}`
-        : demoStepIdx === 0
+        : demoStep === 0
           ? solution.needsShift
             ? `First we'll multiply both numbers by ${solution.shiftFactor} so the divisor is a whole number.`
             : `Float the decimal point straight up into the quotient! Click Next Step (or →) to start.`
-          : solution.steps[demoStepIdx - 1].narration
+          : solution.steps[demoStep - 1].narration
       : null;
   const guidedOrSprintPrompt =
     mode === 'guided'
@@ -516,17 +500,10 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const renderPresetsAndInputs = () => (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
+        <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] @min-[640px]:text-xs">
           Presets:
         </span>
         {DECIMAL_DIV_PRESETS.map((p) => {
@@ -554,8 +531,11 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
         })}
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex flex-col gap-2 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:items-center @min-[640px]:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5 @min-[640px]:gap-2">
+          <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] @min-[640px]:text-xs">
+            Custom Problem:
+          </span>
           <input
             type="text"
             inputMode="decimal"
@@ -563,7 +543,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             onChange={(e) => setDraftA(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB)}
             aria-label="Decimal dividend"
-            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black sm:h-9"
+            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black @min-[640px]:h-9"
           />
           <span className="font-black text-[var(--ink-soft)]">÷</span>
           <input
@@ -573,7 +553,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             onChange={(e) => setDraftB(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB)}
             aria-label="Whole or decimal divisor"
-            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black sm:h-9"
+            className="tabular-nums h-10 w-20 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black @min-[640px]:h-9"
           />
           <button
             type="button"
@@ -617,18 +597,16 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
           modeRef.current = m;
-          setMode(m);
-          setDemoPlaying(false);
           if (m === 'sprint') {
             const sp = sprintProblemRef.current;
-            updateParams({ mode: m, a: sp.dividend, b: sp.divisor });
+            setMode(m, { a: sp.dividend, b: sp.divisor });
           } else {
-            updateParams({ mode: m, a: dividendRef.current, b: divisorRef.current });
+            setMode(m, { a: dividendRef.current, b: divisorRef.current });
           }
         }}
         colorKey={DIV_COLOR_KEY}
@@ -713,8 +691,8 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               <SpeakButton text={exploreSummary} />
             </div>
 
-            <div className={`grid gap-4 ${showMultiples ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+            <div className={`grid gap-4 ${showMultiples ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 @min-[640px]:p-6">
                 <DecimalBoxBoard
                   solution={solution}
                   visibility={exploreVis}
@@ -756,11 +734,8 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={demoStepIdx === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.max(0, p - 1));
-                  }}
+                  disabled={demoStep === 0}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -768,12 +743,8 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 </button>
                 <button
                   type="button"
-                  disabled={demoStepIdx >= solution.steps.length}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.min(solution.steps.length, p + 1));
-                    playSound('step');
-                  }}
+                  disabled={demoStep >= solution.steps.length}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
@@ -781,22 +752,27 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
-                    if (demoStepIdx >= solution.steps.length) setDemoStepIdx(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoStep >= solution.steps.length) {
+                      setDemoStep(0);
+                      setAutoPlay(true);
+                    } else {
+                      setAutoPlay((p) => !p);
+                    }
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                    demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
+                    autoPlay ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx(0);
+                    resetDemo();
+                    playSound('click');
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold"
                 >
@@ -806,26 +782,27 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
-                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
                     <button
                       key={s}
                       type="button"
-                      onClick={() => setDemoSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
+                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>
                   ))}
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                  Step {demoStepIdx} / {solution.steps.length}
+                  Step {demoStep} / {solution.steps.length}
                 </span>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-semibold text-teal-950">
               <span>
-                {demoStepIdx >= solution.steps.length
+                {demoStep >= solution.steps.length
                   ? `Complete! Check: ${solution.multiplicationCheck} ✓`
                   : demoNarration}
               </span>
@@ -833,14 +810,14 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             </div>
 
             {solution.needsShift && (
-              <DivisorShiftBanner solution={solution} shifted={demoStepIdx >= 1} />
+              <DivisorShiftBanner solution={solution} shifted={demoStep >= 1} />
             )}
 
-            <div className={`grid gap-4 ${showMultiples && !demoAwaitingShift ? 'lg:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
-              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+            <div className={`grid gap-4 ${showMultiples && !demoAwaitingShift ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
+              <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 @min-[640px]:p-6">
                 {demoAwaitingShift ? (
                   <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 px-4 py-8 text-center">
-                    <div className="text-sm font-extrabold text-indigo-950 sm:text-base">
+                    <div className="text-sm font-extrabold text-indigo-950 @min-[640px]:text-base">
                       Shift both numbers first to make the divisor a whole number!
                     </div>
                     <p className="mt-1 text-xs font-medium text-indigo-900">
@@ -867,7 +844,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               )}
             </div>
 
-            {demoStepIdx >= solution.steps.length && solution.equalShareEligible && (
+            {demoStep >= solution.steps.length && solution.equalShareEligible && (
               <EqualShareGrid solution={solution} />
             )}
           </div>
@@ -885,12 +862,12 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               />
             )}
 
-            <div className={`grid gap-3 sm:gap-4 ${showMultiples && !guidedAwaitingShift ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            <div className={`grid gap-3 @min-[640px]:gap-4 ${showMultiples && !guidedAwaitingShift ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0 space-y-3">
-                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 sm:p-6">
+                <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-2.5 @min-[640px]:p-6">
                   {guidedAwaitingShift ? (
                     <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 px-4 py-8 text-center">
-                      <div className="text-sm font-extrabold text-indigo-950 sm:text-base">
+                      <div className="text-sm font-extrabold text-indigo-950 @min-[640px]:text-base">
                         First, multiply both numbers by 10 or 100 below!
                       </div>
                       <p className="mt-1 text-xs font-medium text-indigo-900">
@@ -908,10 +885,10 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                 </div>
 
                 {!guidedComplete && activeGuidedStep && (
-                  <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:p-4">
+                    <div className="flex flex-col gap-2.5 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                       <div>
-                        <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">
                           <span>{activeGuidedStep.promptTitle}</span>
                           <SpeakButton text={activeGuidedStep.promptTitle} />
                         </div>
@@ -923,14 +900,14 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                             <button
                               type="button"
                               onClick={() => handleGuidedCheck(10)}
-                              className="min-h-[44px] flex-1 rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50 sm:flex-none"
+                              className="min-h-[44px] flex-1 rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50 @min-[640px]:flex-none"
                             >
                               ×10 both
                             </button>
                             <button
                               type="button"
                               onClick={() => handleGuidedCheck(100)}
-                              className="min-h-[44px] flex-1 rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50 sm:flex-none"
+                              className="min-h-[44px] flex-1 rounded-xl border-2 border-indigo-500 bg-white px-4 py-2 text-sm font-black text-indigo-900 hover:bg-indigo-50 @min-[640px]:flex-none"
                             >
                               ×100 both
                             </button>
@@ -939,7 +916,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                           <button
                             type="button"
                             onClick={() => handleGuidedCheck()}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-indigo-700 sm:w-auto"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-indigo-700 @min-[640px]:w-auto"
                           >
                             <CornerUpRight className="h-4 w-4" />
                             {activeGuidedStep.remainder === 0
@@ -962,7 +939,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                             <button
                               type="button"
                               onClick={() => handleGuidedCheck()}
-                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white sm:flex-none"
+                              className="min-h-[44px] flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white @min-[640px]:flex-none"
                             >
                               Check
                             </button>
@@ -987,7 +964,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                        className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                           guidedFeedback.kind === 'error'
                             ? 'border-rose-300 bg-rose-50 text-rose-900'
                             : guidedFeedback.kind === 'success'
@@ -1016,7 +993,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             </div>
 
             {guidedComplete && !guidedFinalShown && (
-              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50/80 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50/80 p-4 @min-[640px]:flex-row @min-[640px]:items-center">
                 <div>
                   <div className="text-base font-extrabold text-emerald-950">All decimal boxes complete!</div>
                   <div className="text-xs font-medium text-emerald-900">
@@ -1039,7 +1016,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
             {guidedComplete && guidedFinalShown && (
               <div className="space-y-4">
-                <div className="animate-step-pop flex flex-col gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="animate-step-pop flex flex-col gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                   <div>
                     <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-800">
                       <Sparkles className="h-4 w-4" />
@@ -1122,13 +1099,13 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
               </div>
             </div>
 
-            <div className={`grid gap-4 ${sprintPeek ? 'lg:grid-cols-[minmax(0,1fr)_210px]' : ''}`}>
-              <div className="min-w-0 space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+            <div className={`grid gap-4 ${sprintPeek ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_210px]' : ''}`}>
+              <div className="min-w-0 space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 @min-[640px]:p-6">
                 <div className="text-center">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
                     {sprintSol.needsShift ? 'Decimal ÷ Decimal' : 'Decimal ÷ Whole'}
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-3xl font-black text-[var(--ink)] sm:text-4xl">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-3xl font-black text-[var(--ink)] @min-[640px]:text-4xl">
                     <span className="tabular-nums">
                       {sprintSol.originalDividendStr} ÷ {sprintSol.originalDivisorStr} = ?
                     </span>
@@ -1179,7 +1156,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                       sprintStatus.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'

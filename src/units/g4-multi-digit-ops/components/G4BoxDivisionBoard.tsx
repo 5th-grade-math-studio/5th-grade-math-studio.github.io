@@ -53,7 +53,7 @@ export function G4BoxDivisionBoard({
   return (
     <div className="min-w-0 space-y-3">
       {/* Mobile Divisor Pill */}
-      <div className="flex justify-center sm:hidden">
+      <div className="flex justify-center @min-[640px]:hidden">
         <div className="role-amber inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1 shadow-xs">
           <span className="text-xs font-extrabold uppercase tracking-wider">Divisor</span>
           <span className="tabular-nums text-lg font-black leading-none">{solution.divisor}</span>
@@ -61,9 +61,9 @@ export function G4BoxDivisionBoard({
       </div>
 
       <div className="min-w-0 w-full overflow-x-auto px-1 pb-1">
-        <div className="flex w-full items-start justify-start gap-2.5 sm:justify-center sm:gap-3">
+        <div className="flex w-full items-start justify-start gap-2.5 @min-[640px]:justify-center @min-[640px]:gap-3">
           {/* Desktop Left Divisor Card */}
-          <div className="hidden shrink-0 flex-col items-center pt-10 sm:flex">
+          <div className="hidden shrink-0 flex-col items-center pt-10 @min-[640px]:flex">
             <div className="role-amber flex min-w-[78px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 shadow-xs">
               <span className="text-xs font-extrabold uppercase tracking-wider">Divisor</span>
               <span className="tabular-nums text-3xl font-black leading-tight">
@@ -73,7 +73,7 @@ export function G4BoxDivisionBoard({
           </div>
 
           {/* Place-Value Columns Grid */}
-          <div className={`grid min-w-[290px] flex-1 max-w-[640px] gap-2.5 sm:gap-5 ${gridClass}`}>
+          <div className={`grid min-w-[290px] flex-1 max-w-[640px] gap-2.5 @min-[640px]:gap-5 ${gridClass}`}>
             {solution.boxes.map((box, idx) => {
               const vis = getVis(idx);
               const isActive = activeBoxIndex === idx;
@@ -94,7 +94,7 @@ export function G4BoxDivisionBoard({
                     disabled={!interactive}
                     onClick={() => onToggleCell?.(idx, 'quotient')}
                     aria-label={`${box.placeLabel} quotient ${vis.showQuotient ? box.quotientDigit : 'hidden'}`}
-                    className={`tabular-nums mb-2 flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-xl font-black transition sm:min-h-[48px] sm:text-2xl ${
+                    className={`tabular-nums mb-2 flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-xl font-black transition @min-[640px]:min-h-[48px] @min-[640px]:text-2xl ${
                       vis.showQuotient
                         ? 'role-emerald animate-step-pop shadow-xs'
                         : isActive && activePhase === 'divide'
@@ -107,7 +107,7 @@ export function G4BoxDivisionBoard({
 
                   {/* Place-Value Column Card */}
                   <div
-                    className={`flex w-full flex-col rounded-2xl border-2 bg-white p-2 transition-all sm:p-2.5 ${
+                    className={`flex w-full flex-col rounded-2xl border-2 bg-white p-2 transition-all @min-[640px]:p-2.5 ${
                       isActive
                         ? 'border-indigo-600 shadow-[0_0_0_3px_rgba(79,70,229,0.16)]'
                         : 'border-[var(--border-warm)] shadow-xs'
@@ -116,8 +116,8 @@ export function G4BoxDivisionBoard({
                     {/* Header: properly spaced place name + phase/carry badge */}
                     <div className="mb-1.5 flex min-h-[24px] flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
-                        <span className="sm:hidden">{box.shortLabel}</span>
-                        <span className="hidden sm:inline">{box.placeLabel}</span>
+                        <span className="@min-[640px]:hidden">{box.shortLabel}</span>
+                        <span className="hidden @min-[640px]:inline">{box.placeLabel}</span>
                       </span>
                       {phaseInfo ? (
                         <span
@@ -138,12 +138,12 @@ export function G4BoxDivisionBoard({
                       disabled={!interactive}
                       onClick={() => onToggleCell?.(idx, 'carry')}
                       aria-label={`${box.placeLabel} working value ${showCarryIn ? box.workingValue : box.originalDigit}`}
-                      className={`role-slate tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-lg font-black transition sm:min-h-[48px] sm:text-2xl ${
+                      className={`role-slate tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 text-lg font-black transition @min-[640px]:min-h-[48px] @min-[640px]:text-2xl ${
                         isActive && activePhase === 'divide' ? 'ring-2 ring-indigo-500/70' : ''
                       } ${interactive ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
                       {showCarryIn && (
-                        <span className="role-indigo animate-carry-in mr-0.5 rounded-md border px-1 text-base font-black sm:text-xl">
+                        <span className="role-indigo animate-carry-in mr-0.5 rounded-md border px-1 text-base font-black @min-[640px]:text-xl">
                           {box.carriedIn}
                         </span>
                       )}
@@ -157,7 +157,7 @@ export function G4BoxDivisionBoard({
                         disabled={!interactive}
                         onClick={() => onToggleCell?.(idx, 'product')}
                         aria-label={`${box.placeLabel} product ${vis.showProduct ? box.product : 'hidden'}`}
-                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition sm:text-lg ${
+                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 text-sm font-extrabold transition @min-[640px]:text-lg ${
                           vis.showProduct
                             ? 'role-rose animate-step-pop'
                             : isActive && activePhase === 'multiply'
@@ -176,7 +176,7 @@ export function G4BoxDivisionBoard({
                         disabled={!interactive}
                         onClick={() => onToggleCell?.(idx, 'remainder')}
                         aria-label={`${box.placeLabel} remainder ${vis.showRemainder ? box.remainder : 'hidden'}`}
-                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg border-2 text-sm font-black transition sm:text-lg ${
+                        className={`tabular-nums flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg border-2 text-sm font-black transition @min-[640px]:text-lg ${
                           vis.showRemainder
                             ? 'role-indigo animate-step-pop'
                             : isActive && activePhase === 'subtract'
@@ -207,8 +207,8 @@ export function G4BoxDivisionBoard({
                         aria-label={`${box.placeLabel} check ${box.remainder} less than ${solution.divisor} verified`}
                         className="tabular-nums animate-step-pop mt-1.5 flex w-full items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-1.5 py-1 text-xs font-extrabold text-emerald-900"
                       >
-                        <span className="sm:hidden">{box.remainder}&lt;{solution.divisor} ✓</span>
-                        <span className="hidden sm:inline">{box.remainder} &lt; {solution.divisor} ✓</span>
+                        <span className="@min-[640px]:hidden">{box.remainder}&lt;{solution.divisor} ✓</span>
+                        <span className="hidden @min-[640px]:inline">{box.remainder} &lt; {solution.divisor} ✓</span>
                       </div>
                     )}
 
@@ -223,7 +223,7 @@ export function G4BoxDivisionBoard({
                   {showArrow && (
                     <svg
                       viewBox="0 0 84 36"
-                      className="pointer-events-none absolute -right-6 top-[120px] z-10 h-6 w-12 sm:-right-9 sm:top-[132px] sm:h-8 sm:w-[74px]"
+                      className="pointer-events-none absolute -right-6 top-[120px] z-10 h-6 w-12 @min-[640px]:-right-9 @min-[640px]:top-[132px] @min-[640px]:h-8 @min-[640px]:w-[74px]"
                       fill="none"
                       aria-hidden="true"
                     >
@@ -252,7 +252,7 @@ export function G4BoxDivisionBoard({
 
       {/* Answer & Multiplication Check Strip */}
       {showAnswerSummary && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5 text-xs font-bold sm:text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5 text-xs font-bold @min-[640px]:text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[var(--ink-soft)]">Quotient:</span>
             <span className="role-emerald tabular-nums rounded-lg border px-2.5 py-0.5 font-black">

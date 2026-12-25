@@ -16,11 +16,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { gcd } from '../../math/fractions.ts';
 import {
   BENCHMARK_PRESETS,
@@ -61,13 +59,6 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Whole / Reference', swatchClass: 'role-slate' },
 ];
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2600,
-  normal: 1700,
-  fast: 950,
-};
-
 const GUIDED_EQUIV_POOL: Array<{ n: number; d: number; k: number }> = [
   { n: 2, d: 3, k: 4 },
   { n: 1, d: 2, k: 3 },
@@ -97,11 +88,6 @@ const GUIDED_COMPARE_POOL: Array<{ n1: number; d1: number; n2: number; d2: numbe
   { n1: 1, d1: 4, n2: 1, d2: 6 },
 ];
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): G4Unit2Tab {
   if (raw === 'equivalent' || raw === 'benchmarks' || raw === 'compare') return raw;
   return 'equivalent';
@@ -115,11 +101,7 @@ function parseClampedInt(raw: string | undefined, fallback: number, min: number,
 }
 
 export function FractionEquivalenceStudio({ params, updateParams }: FractionEquivalenceStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG4FractionEquivalenceWorksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G4Unit2Tab>(() => parseTab(params.tab));
+  const { setActiveSpeechText } = useClassroom();
 
   // Shared URL-synced parameters
   const [denA, setDenA] = useState<number>(() => parseClampedInt(params.d, 3, 2, 12));
@@ -162,10 +144,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
   const [guidedCompareFeedback, setGuidedCompareFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [guidedCompareHintStep, setGuidedCompareHintStep] = useState(0);
 
-  // Demo state
-  const [demoStep, setDemoStep] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
+  // Custom Demo draft state
   const [draftNumA, setDraftNumA] = useState(() => String(numA));
   const [draftDenA, setDraftDenA] = useState(() => String(denA));
   const [draftScaleK, setDraftScaleK] = useState(() => String(scaleK));
@@ -185,6 +164,58 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
 
   const maxScaleForDenA = Math.max(1, Math.floor(24 / denA));
   const clampedScaleK = Math.max(1, Math.min(maxScaleForDenA, scaleK));
+
+  const currentTabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (currentTabFromParams === 'equivalent') {
+      return buildEquivalenceDemoSteps(numA, denA, clampedScaleK).length;
+    }
+    if (currentTabFromParams === 'benchmarks') {
+      return buildBenchmarkDemoSteps(numA, denA).length;
+    }
+    return buildCompareDemoSteps({ num: numA, den: denA }, { num: numB, den: denB }).length;
+  }, [currentTabFromParams, numA, denA, clampedScaleK, numB, denB]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G4Unit2Tab>({
+    grade: 4,
+    params,
+    updateParams,
+    buildWorksheet: buildG4FractionEquivalenceWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'equivalent',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
 
   const equivBuild = useMemo(
     () => buildEquivalentFraction(numA, denA, clampedScaleK),
@@ -243,8 +274,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
       setDraftScaleK(String(safeK));
       setDemoErr(null);
       setSimplifyDivisor(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       resetGuidedStates();
       updateParams({
         n: String(safeN),
@@ -252,7 +282,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
         k: String(safeK),
       });
     },
-    [clampedScaleK, resetGuidedStates, updateParams]
+    [clampedScaleK, resetDemo, resetGuidedStates, updateParams]
   );
 
   const updateFractionB = useCallback(
@@ -264,15 +294,14 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
       setDraftNumB(String(safeN2));
       setDraftDenB(String(safeD2));
       setDemoErr(null);
-      setDemoStep(0);
-      setAutoPlay(false);
+      resetDemo();
       resetGuidedStates();
       updateParams({
         n2: String(safeN2),
         d2: String(safeD2),
       });
     },
-    [resetGuidedStates, updateParams]
+    [resetDemo, resetGuidedStates, updateParams]
   );
 
   const applyCustomDemo = useCallback(() => {
@@ -472,68 +501,27 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
     [sprintSolved, sprintProblem, playSound]
   );
 
-  // Auto-play demo timer (StrictMode-safe: playSound outside updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !autoPlay) return;
-    if (demoStep >= demoSteps.length - 1) {
-      setAutoPlay(false);
-      return;
-    }
-    const next = Math.min(demoStep + 1, demoSteps.length - 1);
-    const timer = window.setTimeout(() => {
-      setDemoStep(next);
-      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, autoPlay, demoStep, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep < demoSteps.length - 1) {
-          const next = demoStep + 1;
-          setDemoStep(next);
-          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setAutoPlay(false);
-        if (demoStep > 0) {
-          setDemoStep(demoStep - 1);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, demoSteps.length, playSound]);
-
   // On-screen Touch Keypad wiring
   useEffect(() => {
     if (mode === 'sprint' && !sprintSolved && sprintProblem.kind === 'equivalent-missing') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintSubmitNumeric();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 2 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'guided' && tab === 'equivalent' && !guidedEquivSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleCheckGuidedEquiv();
         else if (key === 'BACKSPACE') setGuidedEquivInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedEquivInput('');
         else if (key !== '.') setGuidedEquivInput((v) => (v.length < 2 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
+    keypadActionRef.current = null;
   }, [
     mode,
     tab,
@@ -542,7 +530,6 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
     guidedEquivSolved,
     handleSprintSubmitNumeric,
     handleCheckGuidedEquiv,
-    registerKeypadHandler,
   ]);
 
   // Speech text
@@ -599,35 +586,27 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
+  const prevTabRef = useRef(tab);
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     resetGuidedStates();
     if (nextMode === 'sprint') {
       nextSprintProblem(sprintFilter);
     }
-    updateParams({ mode: nextMode });
   };
 
   const handleTabChange = (nextTab: G4Unit2Tab) => {
     playSound('click');
+    prevTabRef.current = nextTab;
     setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
+    resetDemo();
     resetGuidedStates();
     if (mode === 'sprint') {
       setSprintFilter(nextTab);
       nextSprintProblem(nextTab);
     }
-    updateParams({ tab: nextTab });
   };
 
   const availableFactors = useMemo(() => {
@@ -638,27 +617,16 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
     return out;
   }, [maxScaleForDenA]);
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const resetGuidedStatesRef = useRef(resetGuidedStates);
-  resetGuidedStatesRef.current = resetGuidedStates;
-  const nextSprintProblemRef = useRef(nextSprintProblem);
-  nextSprintProblemRef.current = nextSprintProblem;
-
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoStep(0);
-    setAutoPlay(false);
-    resetGuidedStatesRef.current();
-    if (modeRef.current === 'sprint') {
-      setSprintFilter(nextTab);
-      nextSprintProblemRef.current(nextTab);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetDemo();
+    resetGuidedStates();
+    if (mode === 'sprint') {
+      setSprintFilter(tab);
+      nextSprintProblem(tab);
     }
-  }, [params.tab]);
+  }, [tab, mode, resetDemo, resetGuidedStates, nextSprintProblem]);
 
   const storySpec: WordProblemSpec = useMemo(() => {
     if (mode === 'sprint') {
@@ -722,7 +690,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
   ]);
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Scale className="h-3.5 w-3.5" aria-hidden="true" />
@@ -773,7 +741,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
         <div
           role="tablist"
           aria-label="Fraction equivalence and comparison tabs"
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-indigo-200/80 bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5"
         >
           {(
             [
@@ -790,14 +758,14 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold transition @min-[640px]:px-4 @min-[640px]:text-sm ${
                   active
                     ? 'bg-indigo-700 text-white shadow-sm'
                     : 'text-[var(--ink-muted)] hover:bg-white hover:text-indigo-900'
                 }`}
               >
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="@min-[640px]:hidden">{item.short}</span>
+                <span className="hidden @min-[640px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -847,7 +815,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
               ))}
             </div>
 
-            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 sm:p-6">
+            <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-4 @min-[640px]:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="role-indigo rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
                   {sprintProblem.kind === 'equivalent-missing'
@@ -859,7 +827,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                 <SpeakButton text={sprintProblem.prompt} />
               </div>
 
-              <h2 className="tabular-nums mb-4 text-xl font-black text-[var(--ink)] sm:text-2xl">
+              <h2 className="tabular-nums mb-4 text-xl font-black text-[var(--ink)] @min-[640px]:text-2xl">
                 {sprintProblem.prompt}
               </h2>
 
@@ -891,7 +859,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                   </button>
                 </div>
               ) : (
-                <div className="mb-4 grid grid-cols-3 gap-2.5 sm:max-w-md">
+                <div className="mb-4 grid grid-cols-3 gap-2.5 @min-[640px]:max-w-md">
                   {(['<', '=', '>'] as const).map((sym) => (
                     <button
                       key={sym}
@@ -1154,20 +1122,20 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
             )}
 
             {/* Narration Banner */}
-            <div className="role-indigo rounded-2xl border-2 p-3.5 sm:p-4">
+            <div className="role-indigo rounded-2xl border-2 p-3.5 @min-[640px]:p-4">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="tabular-nums text-xs font-black uppercase tracking-wide text-indigo-800">
                   Step {currentDemoStep.stepNumber} of {demoSteps.length} · {currentDemoStep.title}
                 </div>
                 <SpeakButton text={`${currentDemoStep.title}. ${currentDemoStep.narration}`} />
               </div>
-              <p className="text-sm font-bold leading-snug text-indigo-950 sm:text-base">
+              <p className="text-sm font-bold leading-snug text-indigo-950 @min-[640px]:text-base">
                 {currentDemoStep.narration}
               </p>
             </div>
 
             {/* Demo Visual Stage */}
-            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 sm:p-4">
+            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 @min-[640px]:p-4">
               {tab === 'equivalent' && (
                 <>
                   <DualFractionStripsSvg
@@ -1193,7 +1161,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                     bottomTone="emerald"
                   />
                   {currentDemoStep.showResult && (
-                    <div className="role-emerald animate-step-pop rounded-xl border-2 p-3 text-center text-sm font-black sm:text-base">
+                    <div className="role-emerald animate-step-pop rounded-xl border-2 p-3 text-center text-sm font-black @min-[640px]:text-base">
                       <span className="tabular-nums">{equivBuild.equationLabel}</span>
                     </div>
                   )}
@@ -1216,7 +1184,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                     />
                   )}
                   {currentDemoStep.showResult && (
-                    <div className="role-amber animate-step-pop rounded-xl border-2 p-3 text-center text-sm font-black sm:text-base">
+                    <div className="role-amber animate-step-pop rounded-xl border-2 p-3 text-center text-sm font-black @min-[640px]:text-base">
                       <span className="tabular-nums">
                         {numA}/{denA} {benchmarkSymA} 1/2
                       </span>{' '}
@@ -1241,7 +1209,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                     showHalfBenchmark={Boolean(currentDemoStep.showBenchmarkHalf)}
                   />
                   {currentDemoStep.showResult && (
-                    <div className="role-emerald animate-step-pop rounded-xl border-2 p-3 text-center text-sm font-black sm:text-base">
+                    <div className="role-emerald animate-step-pop rounded-xl border-2 p-3 text-center text-sm font-black @min-[640px]:text-base">
                       <span className="tabular-nums">{compareSummary.explanation}</span>
                     </div>
                   )}
@@ -1255,11 +1223,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep((s) => Math.max(0, s - 1));
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1268,14 +1232,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                 <button
                   type="button"
                   disabled={demoStep >= demoSteps.length - 1}
-                  onClick={() => {
-                    setAutoPlay(false);
-                    if (demoStep < demoSteps.length - 1) {
-                      const next = demoStep + 1;
-                      setDemoStep(next);
-                      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-                    }
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
@@ -1302,8 +1259,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    setAutoPlay(false);
-                    setDemoStep(0);
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink-muted)]"
                 >
@@ -1331,7 +1287,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
                   Step {demoStep + 1} / {demoSteps.length}
                 </span>
-                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] md:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--ink-soft)] @min-[640px]:inline">
                   Keys: ← →
                 </span>
               </div>
@@ -1386,7 +1342,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
             </div>
 
             {mode === 'explore' ? (
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 @min-[640px]:grid-cols-3">
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <div className="mb-2 text-xs font-black uppercase tracking-wide text-indigo-900">
                     Top Numerator
@@ -1477,9 +1433,9 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
               </div>
             ) : (
               /* GUIDED TAB 1 */
-              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 sm:p-4">
+              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 @min-[640px]:p-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-sm font-black text-[var(--ink)] sm:text-base">
+                  <div className="text-sm font-black text-[var(--ink)] @min-[640px]:text-base">
                     Find the missing numerator:{' '}
                     <span className="tabular-nums text-indigo-800">
                       {numA}/{denA} = ?/{equivBuild.scaled.den}
@@ -1549,7 +1505,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-2.5 text-xs font-bold sm:text-sm ${
+                    className={`animate-step-pop mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-2.5 text-xs font-bold @min-[640px]:text-sm ${
                       guidedEquivFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
@@ -1561,10 +1517,10 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
             )}
 
             {/* Dual Strips + Number Line */}
-            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 sm:p-4">
+            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 @min-[640px]:p-4">
               {mode === 'explore' ? (
                 <>
-                  <div className="role-emerald flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs font-bold sm:text-sm">
+                  <div className="role-emerald flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs font-bold @min-[640px]:text-sm">
                     <span className="tabular-nums font-black">
                       {simplifyDivisor
                         ? `${numA}/${denA} = (${numA} ÷ ${simplifyDivisor})/(${denA} ÷ ${simplifyDivisor}) = ${activeBottomFraction.num}/${activeBottomFraction.den}`
@@ -1677,7 +1633,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
             </div>
 
             {mode === 'explore' ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 @min-[640px]:grid-cols-2">
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-white p-3">
                   <div className="mb-2 text-xs font-black uppercase tracking-wide text-indigo-900">
                     Numerator (Shaded Parts)
@@ -1725,9 +1681,9 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
               </div>
             ) : (
               /* GUIDED TAB 2 */
-              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 sm:p-4">
+              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 @min-[640px]:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)] sm:text-lg">
+                  <h2 className="text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
                     Compare FIRST: Where does <span className="tabular-nums text-indigo-800">{numA}/{denA}</span> land against{' '}
                     <span className="tabular-nums text-amber-800">1/2</span>?
                   </h2>
@@ -1753,7 +1709,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2.5 @min-[640px]:grid-cols-3">
                   {(
                     [
                       { sym: '<', label: `Less than 1/2 (< 1/2)` },
@@ -1778,7 +1734,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-xs font-bold sm:text-sm ${
+                    className={`animate-step-pop mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-xs font-bold @min-[640px]:text-sm ${
                       guidedBenchFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
@@ -1790,7 +1746,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
             )}
 
             {/* Visual Stage */}
-            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 sm:p-4">
+            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 @min-[640px]:p-4">
               {mode === 'explore' || guidedBenchGuess !== null ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1820,7 +1776,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                     showSubdivisionTicks={denA}
                     pendingSlotA={`? · ${numA}/${denA}`}
                   />
-                  <div className="rounded-xl border border-dashed border-indigo-300 bg-[var(--surface-strip)]/60 p-4 text-center text-xs font-bold text-[var(--ink-muted)] sm:text-sm">
+                  <div className="rounded-xl border border-dashed border-indigo-300 bg-[var(--surface-strip)]/60 p-4 text-center text-xs font-bold text-[var(--ink-muted)] @min-[640px]:text-sm">
                     Predict whether <span className="tabular-nums font-black text-indigo-800">{numA}/{denA}</span> is less than, equal to, or greater than{' '}
                     <span className="tabular-nums font-black text-amber-800">1/2</span> to plot it on the line!
                   </div>
@@ -1879,7 +1835,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
             </div>
 
             {mode === 'explore' ? (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-3 @min-[768px]:grid-cols-2">
                 {/* Fraction A controls */}
                 <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3">
                   <div className="mb-2 text-xs font-black uppercase tracking-wide text-indigo-900">
@@ -1966,9 +1922,9 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
               </div>
             ) : (
               /* GUIDED TAB 3 */
-              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 sm:p-4">
+              <div className="rounded-2xl border-2 border-indigo-200 bg-[#fafaff] p-3.5 @min-[640px]:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="tabular-nums text-base font-black text-[var(--ink)] sm:text-lg">
+                  <h2 className="tabular-nums text-base font-black text-[var(--ink)] @min-[640px]:text-lg">
                     Compare: <span className="text-indigo-800">{numA}/{denA}</span> [ ? ]{' '}
                     <span className="text-emerald-800">{numB}/{denB}</span>
                   </h2>
@@ -2000,7 +1956,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                   </div>
                 )}
 
-                <div className="grid grid-cols-3 gap-2.5 sm:max-w-md">
+                <div className="grid grid-cols-3 gap-2.5 @min-[640px]:max-w-md">
                   {(['<', '=', '>'] as const).map((sym) => (
                     <button
                       key={sym}
@@ -2020,7 +1976,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`animate-step-pop mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-xs font-bold sm:text-sm ${
+                    className={`animate-step-pop mt-3 flex items-center justify-between gap-2 rounded-xl border-2 p-3 text-xs font-bold @min-[640px]:text-sm ${
                       guidedCompareFeedback.ok ? 'role-emerald' : 'role-rose'
                     }`}
                   >
@@ -2032,7 +1988,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
             )}
 
             {/* Comparison Visual Stage */}
-            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 sm:p-4">
+            <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-white p-3 @min-[640px]:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="tabular-nums text-sm font-black text-[var(--ink)]">
                   {mode === 'explore' ? (
@@ -2089,7 +2045,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
                     pendingSlotA={`? · ${numA}/${denA}`}
                     pendingSlotB={`? · ${numB}/${denB}`}
                   />
-                  <div className="rounded-xl border border-dashed border-indigo-300 bg-[var(--surface-strip)]/60 p-4 text-center text-xs font-bold text-[var(--ink-muted)] sm:text-sm">
+                  <div className="rounded-xl border border-dashed border-indigo-300 bg-[var(--surface-strip)]/60 p-4 text-center text-xs font-bold text-[var(--ink-muted)] @min-[640px]:text-sm">
                     Choose <span className="font-black text-indigo-800">&lt;</span>,{' '}
                     <span className="font-black text-indigo-800">=</span>, or{' '}
                     <span className="font-black text-indigo-800">&gt;</span> above to reveal the aligned comparison strips for{' '}
@@ -2100,7 +2056,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
               )}
 
               {mode === 'explore' && (
-                <div className="role-slate rounded-xl border p-2.5 text-xs font-bold sm:text-sm">
+                <div className="role-slate rounded-xl border p-2.5 text-xs font-bold @min-[640px]:text-sm">
                   <span className="tabular-nums font-black">{compareSummary.explanation}</span>{' '}
                   <span className="text-[var(--ink-muted)]">{compareSummary.benchmarkHint}</span>
                 </div>

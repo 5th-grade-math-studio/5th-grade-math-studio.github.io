@@ -16,9 +16,8 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
-import { DEMO_SPEED_MS, type DemoSpeed } from '../../hooks/useStudioShell.ts';
+import { useStudioShell, type DemoSpeed } from '../../hooks/useStudioShell.ts';
 import type { Fraction } from '../../math/fractions.ts';
 import {
   AREA_FRAC_PRESETS,
@@ -43,8 +42,6 @@ import {
   validateUnitDivInput,
 } from '../../math/fractionsOps.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { FractionAreaGridSvg, type AreaGridPart } from './components/FractionAreaGridSvg.tsx';
 import { FractionOpsHelper } from './components/FractionOpsHelper.tsx';
 import { ScalingNumberLineSvg, type ScalingSvgPart } from './components/ScalingNumberLineSvg.tsx';
@@ -56,11 +53,6 @@ type SubTab = 'area' | 'scaling' | 'unit-div';
 function parseTab(raw?: string): SubTab {
   if (raw === 'scaling' || raw === 'unit-div' || raw === 'area') return raw;
   return 'area';
-}
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
 }
 
 const COLOR_KEY: ColorKeyItem[] = [
@@ -159,12 +151,54 @@ function buildTabParamsPatch(
 }
 
 export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } =
-    useWorksheetPrint(buildFractionsOpsWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
+  const currentModeFromParams: StudioMode =
+    params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint'
+      ? params.mode
+      : 'explore';
+  const currentTabFromParams = parseTab(params.tab);
+
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<SubTab>({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildFractionsOpsWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'area',
+    parseTab,
+    demoStepCount: currentTabFromParams === 'area' ? 4 : 3,
+    keypadHandler:
+      (currentModeFromParams === 'guided' || currentModeFromParams === 'sprint') &&
+      currentTabFromParams !== 'scaling'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const tabRef = useRef(tab);
@@ -226,11 +260,8 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
   const [exploreDivSlices, setExploreDivSlices] = useState(true);
   const [exploreDivAnswer, setExploreDivAnswer] = useState(true);
 
-  // Demo step (0..demoMax)
+  // Demo max step (0..demoMax)
   const demoMax = tab === 'area' ? 3 : 2;
-  const [demoStep, setDemoStep] = useState(0);
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<DemoSpeed>('normal');
 
   // Multi-step Guided & Sprint state
   const areaSteps = useMemo(() => buildAreaOpsSteps(areaSol), [areaSol]);
@@ -248,8 +279,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
   const stepInputRef = useRef<HTMLInputElement | null>(null);
 
   const resetInteractionState = useCallback(() => {
-    setDemoPlaying(false);
-    setDemoStep(0);
+    resetDemo();
     setStepIdx(0);
     setAnsInput('');
     setGuidedChoice(null);
@@ -257,7 +287,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     setSolved(false);
     setSpotlightKey(null);
     setCustomError(null);
-  }, []);
+  }, [resetDemo]);
 
   // Mount-once URL initialization so Copy Link immediately includes active mode, tab, and problem params
   const didInitSyncRef = useRef(false);
@@ -274,36 +304,29 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sync params.tab cleanly without calling updateParams or playSound
+  // Reset per-tab state when tab changes (internal or external)
+  const prevTabRef = useRef(tab);
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoPlaying(false);
-    setDemoStep(0);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetInteractionState();
+  }, [tab, resetInteractionState]);
+
+  // Reset per-mode state when mode changes (internal or external)
+  const prevModeRef = useRef(mode);
+  useEffect(() => {
+    if (prevModeRef.current === mode) return;
+    prevModeRef.current = mode;
+    resetDemo();
     setStepIdx(0);
     setAnsInput('');
     setGuidedChoice(null);
     setFeedback(null);
     setSolved(false);
-    setSpotlightKey(null);
-    setCustomError(null);
-  }, [params.tab]);
+  }, [mode, resetDemo]);
 
-  // Sync external hash changes (Back/Forward/paste link) with normalized comparison, never calling updateParams
+  // Sync external hash problem params with normalized comparison, never calling updateParams or playSound
   useEffect(() => {
-    const nextMode = parseMode(params.mode);
-    if (nextMode !== modeRef.current) {
-      setMode(nextMode);
-      setDemoPlaying(false);
-      setDemoStep(0);
-      setStepIdx(0);
-      setAnsInput('');
-      setGuidedChoice(null);
-      setFeedback(null);
-      setSolved(false);
-    }
-
     const incomingTab = parseTab(params.tab);
     if (incomingTab === 'area') {
       const check = validateAreaFractions(params.an ?? '', params.ad ?? '', params.bn ?? '', params.bd ?? '');
@@ -361,7 +384,6 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
       }
     }
   }, [
-    params.mode,
     params.tab,
     params.an,
     params.ad,
@@ -375,48 +397,6 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     params.dd,
     resetInteractionState,
   ]);
-
-  // StrictMode-safe Demo Auto-Play timer
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStep >= demoMax) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      const next = Math.min(demoMax, demoStep + 1);
-      setDemoStep(next);
-      playSound(next === demoMax ? 'complete' : 'step');
-    }, DEMO_SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStep, demoMax, demoSpeed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const next = Math.min(demoMax, demoStep + 1);
-        if (next !== demoStep) {
-          setDemoStep(next);
-          playSound(next === demoMax ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const prev = Math.max(0, demoStep - 1);
-        if (prev !== demoStep) {
-          setDemoStep(prev);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoMax, demoStep, playSound]);
 
   const applyAreaProblem = useCallback(
     (nextA: Fraction, nextB: Fraction) => {
@@ -672,18 +652,15 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
   };
 
   // Global On-Screen Keypad binding
-  useEffect(() => {
-    if ((mode === 'guided' || mode === 'sprint') && !solved && tab !== 'scaling') {
-      registerKeypadHandler((key: KeypadKey) => {
-        if (key === 'ENTER') handleCheckText();
-        else if (key === 'BACKSPACE') setAnsInput((v) => v.slice(0, -1));
-        else if (key === 'CLEAR') setAnsInput('');
-        else if (key !== '.') setAnsInput((v) => (v.length < 7 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
-    }
-    registerKeypadHandler(null);
-  }, [mode, solved, tab, handleCheckText, registerKeypadHandler]);
+  keypadActionRef.current =
+    (mode === 'guided' || mode === 'sprint') && !solved && tab !== 'scaling'
+      ? (key: KeypadKey) => {
+          if (key === 'ENTER') handleCheckText();
+          else if (key === 'BACKSPACE') setAnsInput((v) => v.slice(0, -1));
+          else if (key === 'CLEAR') setAnsInput('');
+          else if (key !== '.') setAnsInput((v) => (v.length < 7 ? v + key : v));
+        }
+      : null;
 
   // Explore Reveal All / Hide All
   const setAllExploreVisible = (visible: boolean) => {
@@ -802,13 +779,6 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   // SVG caption overrides for Area Guided/Sprint so unreached steps never spoil squaresPerWhole or mixedLabel
   const areaCaptionOverride =
     mode === 'guided' || mode === 'sprint'
@@ -826,13 +796,12 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     mode === 'sprint' ? 'peek' : mode === 'guided' ? 'guided' : 'demo';
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
-          setMode(m);
           resetInteractionState();
-          updateParams({ mode: m, ...buildTabParamsPatch(tab, areaRef.current, scaleRef.current, divRef.current) });
+          setMode(m, buildTabParamsPatch(tab, areaRef.current, scaleRef.current, divRef.current));
         }}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
@@ -843,7 +812,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
 
       <section className="studio-card min-w-0 rounded-3xl p-3 sm:p-5">
         {/* Sub-topic tabs */}
-        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1 sm:flex sm:flex-wrap sm:gap-1.5">
+        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1 @min-[640px]:flex @min-[640px]:flex-wrap @min-[640px]:gap-1.5">
           {(
             [
               { id: 'area', label: 'Area Multiply', short: 'Area ×' },
@@ -857,18 +826,17 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
               aria-pressed={tab === item.id}
               onClick={() => {
                 playSound('click');
-                setTab(item.id);
                 resetInteractionState();
-                updateParams(buildTabParamsPatch(item.id, areaRef.current, scaleRef.current, divRef.current));
+                setTab(item.id, buildTabParamsPatch(item.id, areaRef.current, scaleRef.current, divRef.current));
               }}
-              className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:px-3 sm:text-sm ${
+              className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:px-3 @min-[640px]:text-sm ${
                 tab === item.id
                   ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20'
                   : 'text-[var(--ink-muted)]'
               }`}
             >
-              <span className="sm:hidden">{item.short}</span>
-              <span className="hidden sm:inline">{item.label}</span>
+              <span className="@min-[640px]:hidden">{item.short}</span>
+              <span className="hidden @min-[640px]:inline">{item.label}</span>
             </button>
           ))}
         </div>
@@ -1261,12 +1229,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const prev = Math.max(0, demoStep - 1);
-                    setDemoStep(prev);
-                    playSound('click');
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1275,12 +1238,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 <button
                   type="button"
                   disabled={demoStep >= demoMax}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const next = Math.min(demoMax, demoStep + 1);
-                    setDemoStep(next);
-                    playSound(next === demoMax ? 'complete' : 'step');
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
@@ -1288,29 +1246,28 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 </button>
                 <button
                   type="button"
-                  aria-pressed={demoPlaying}
+                  aria-pressed={autoPlay}
                   onClick={() => {
-                    if (demoStep >= demoMax) setDemoStep(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoStep >= demoMax) resetDemo();
+                    setAutoPlay((p) => !p);
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${
-                    demoPlaying
+                    autoPlay
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
-                  {demoPlaying ? (
+                  {autoPlay ? (
                     <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStep(0);
+                    resetDemo();
                     playSound('click');
                   }}
                   aria-label="Reset demo steps"
@@ -1326,10 +1283,10 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                     <button
                       key={s}
                       type="button"
-                      aria-pressed={demoSpeed === s}
-                      onClick={() => setDemoSpeed(s)}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
                       className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${
-                        demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                        speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
                       {s}
@@ -1341,19 +1298,19 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 </span>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 sm:text-sm">
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-950 @min-[640px]:text-sm">
               <span>{demoNarration}</span>
               <SpeakButton text={demoNarration} />
             </div>
           </div>
         )}
 
-        <div className={`grid gap-4 ${helperVisible ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+        <div className={`grid gap-4 ${helperVisible ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
           <div className="min-w-0 space-y-4">
             {/* TAB 1: AREA MULTIPLY */}
             {tab === 'area' && (
               <div className="space-y-4">
-                <div className="tabular-nums flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
+                <div className="tabular-nums flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] @min-[640px]:text-3xl">
                   <span>
                     {areaSol.aLabel} × {areaSol.bLabel} ={' '}
                     <span className="text-emerald-700">
@@ -1389,7 +1346,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
 
                 {mode === 'explore' && (
                   <div className="space-y-2.5">
-                    <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-2">
+                    <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:grid-cols-2">
                       <div>
                         <div className="mb-1 flex justify-between text-xs font-extrabold">
                           <span>Columns (Factor A)</span>
@@ -1455,7 +1412,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 @min-[640px]:text-sm">
                       <span>
                         {exploreAreaCols && exploreAreaRows && exploreAreaOverlap
                           ? areaSol.narration
@@ -1467,10 +1424,10 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 )}
 
                 {(mode === 'guided' || mode === 'sprint') && !solved && activeAreaStep && (
-                  <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
+                  <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-extrabold text-[var(--ink)] sm:text-sm">
+                        <div className="text-xs font-extrabold text-[var(--ink)] @min-[640px]:text-sm">
                           {activeAreaStep.promptTitle}
                         </div>
                         <div className="mt-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
@@ -1535,7 +1492,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
             {/* TAB 2: SCALING */}
             {tab === 'scaling' && (
               <div className="space-y-4">
-                <div className="tabular-nums flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
+                <div className="tabular-nums flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] @min-[640px]:text-3xl">
                   <span>
                     Compare <span className="text-teal-800">{scaleSol.startValue} × {scaleSol.factorLabel}</span> to{' '}
                     <span className="text-slate-700">{scaleSol.startValue}</span>
@@ -1565,7 +1522,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
 
                 {mode === 'explore' && (
                   <div className="space-y-2.5">
-                    <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-2">
+                    <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:grid-cols-2">
                       <div>
                         <div className="mb-1 flex justify-between text-xs font-extrabold">
                           <span>Scaling Numerator</span>
@@ -1601,7 +1558,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                         />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 @min-[640px]:text-sm">
                       <span>
                         {exploreScaleResult
                           ? scaleSol.explanation
@@ -1613,10 +1570,10 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 )}
 
                 {(mode === 'guided' || mode === 'sprint') && !solved && activeScaleStep && (
-                  <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
+                  <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-extrabold text-[var(--ink)] sm:text-sm">
+                        <div className="text-xs font-extrabold text-[var(--ink)] @min-[640px]:text-sm">
                           {activeScaleStep.promptTitle}
                         </div>
                         <div className="mt-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
@@ -1628,7 +1585,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 sm:mx-auto sm:max-w-md">
+                    <div className="grid grid-cols-3 gap-2 @min-[640px]:mx-auto @min-[640px]:max-w-md">
                       {(
                         activeScaleStep.phase === 'compareOne'
                           ? ([
@@ -1656,7 +1613,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                                 setGuidedChoice(opt.id);
                               }
                             }}
-                            className={`min-h-[48px] rounded-2xl border-2 px-2 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:text-sm ${
+                            className={`min-h-[48px] rounded-2xl border-2 px-2 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:text-sm ${
                               selected
                                 ? 'border-teal-700 bg-teal-700 text-white'
                                 : 'border-teal-600 bg-white text-teal-900 hover:bg-teal-50'
@@ -1695,7 +1652,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
             {/* TAB 3: UNIT FRACTION DIVISION */}
             {tab === 'unit-div' && (
               <div className="space-y-4">
-                <div className="tabular-nums flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] sm:text-3xl">
+                <div className="tabular-nums flex flex-wrap items-center justify-center gap-2 text-center text-2xl font-black text-[var(--ink)] @min-[640px]:text-3xl">
                   <span>
                     {divSol.kind === 'whole-by-unit'
                       ? `${divSol.whole} ÷ 1/${divSol.unitDen} = `
@@ -1734,7 +1691,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 {mode === 'explore' && (
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3">
-                      <div className="flex w-full flex-col gap-2 text-xs font-extrabold sm:flex-row sm:flex-1 sm:items-center sm:gap-4">
+                      <div className="flex w-full flex-col gap-2 text-xs font-extrabold @min-[640px]:flex-row @min-[640px]:flex-1 @min-[640px]:items-center @min-[640px]:gap-4">
                         <label className="tabular-nums flex flex-1 items-center gap-2">
                           Whole: {divWhole}{' '}
                           <input
@@ -1763,7 +1720,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                         </label>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 sm:text-sm">
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-bold text-teal-950 @min-[640px]:text-sm">
                       <span>
                         {exploreDivSlices && exploreDivAnswer
                           ? divSol.narration
@@ -1775,10 +1732,10 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
                 )}
 
                 {(mode === 'guided' || mode === 'sprint') && !solved && activeDivStep && (
-                  <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
+                  <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-extrabold text-[var(--ink)] sm:text-sm">
+                        <div className="text-xs font-extrabold text-[var(--ink)] @min-[640px]:text-sm">
                           {activeDivStep.promptTitle}
                         </div>
                         <div className="mt-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
@@ -1851,7 +1808,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
               <div
                 role="status"
                 aria-live="polite"
-                className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                   feedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : feedback.kind === 'info'

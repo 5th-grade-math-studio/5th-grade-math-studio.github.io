@@ -15,10 +15,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell, type DemoSpeed } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
 import { fractionsEqual, type Fraction } from '../../math/fractions.ts';
 import {
   generateRandomUnlikeProblem,
@@ -32,12 +31,8 @@ import {
   type UnlikeOp,
   type UnlikeWordProblem,
 } from '../../math/fractionsUnlike.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { FractionSplitterBarsSvg } from './components/FractionSplitterBarsSvg.tsx';
 import { buildFractionsUnlikeWorksheet } from './worksheet.ts';
-
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = { slow: 2400, normal: 1500, fast: 850 };
 
 const COLOR_KEY: ColorKeyItem[] = [
   { label: '1st Fraction', swatchClass: 'role-slate' },
@@ -54,10 +49,6 @@ interface FractionsUnlikeStudioProps {
 
 function isValidMode(raw?: string): raw is StudioMode {
   return raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint';
-}
-
-function parseMode(raw?: string): StudioMode {
-  return isValidMode(raw) ? raw : 'explore';
 }
 
 const DEFAULT_UNLIKE_OP: UnlikeOp = 'add';
@@ -178,11 +169,10 @@ function parseMixedFields(
 }
 
 export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildFractionsUnlikeWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
   const initial = useMemo(() => parseUnlikeFromParams(params), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
+  const currentModeFromParams: StudioMode = isValidMode(params.mode) ? params.mode : 'explore';
 
   const [op, setOp] = useState<UnlikeOp>(initial.op);
   const [a, setA] = useState<MixedOperand>(initial.a);
@@ -201,14 +191,44 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
   const solution = useMemo(() => solveUnlikeFractions(op, a, b), [op, a, b]);
 
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    demoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildFractionsUnlikeWorksheet,
+    defaultMode: 'explore',
+    demoStepCount: solution.steps.length + 1,
+    keypadHandler:
+      currentModeFromParams === 'guided' || currentModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   // Explore interactive split state
   const [splitA, setSplitA] = useState(1);
   const [splitB, setSplitB] = useState(1);
-
-  // Demo state
-  const [demoStep, setDemoStep] = useState(0); // 0 = unsplit start, 1..solution.steps.length
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
 
   // Guided state
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
@@ -223,7 +243,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   // Sprint state
   const [sprintFilter, setSprintFilter] = useState<'all' | 'proper' | 'mixed'>('all');
   const [sprintProblem, setSprintProblem] = useState(() => {
-    if (parseMode(params.mode) === 'sprint' && initial.hasExplicitProblem) {
+    if (currentModeFromParams === 'sprint' && initial.hasExplicitProblem) {
       return {
         key: makeUnlikeProblemKey(initial.op, initial.a, initial.b),
         op: initial.op,
@@ -261,8 +281,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   const resetInteractiveProgress = useCallback(() => {
     setSplitA(1);
     setSplitB(1);
-    setDemoStep(0);
-    setDemoPlaying(false);
+    resetDemo();
     setGuidedStepIdx(0);
     setStepInput('');
     setWholeIn('');
@@ -271,7 +290,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
     setActiveField('num');
     setGFeedback(null);
     setGSolved(false);
-  }, []);
+  }, [resetDemo]);
 
   const applyProblem = useCallback(
     (
@@ -335,42 +354,6 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
       playSound('click');
     }
   };
-
-  // Demo Auto-Play
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStep >= solution.steps.length) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      setDemoStep((prev) => {
-        const next = Math.min(solution.steps.length, prev + 1);
-        playSound(next === solution.steps.length ? 'complete' : 'step');
-        return next;
-      });
-    }, SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStep, solution.steps.length, demoSpeed, playSound]);
-
-  // Demo keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStep((p) => Math.min(solution.steps.length, p + 1));
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStep((p) => Math.max(0, p - 1));
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, solution.steps.length]);
 
   const currentGuidedStep = solution.steps[Math.min(guidedStepIdx, solution.steps.length - 1)];
 
@@ -559,19 +542,20 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Reset per-mode feedback when mode changes (internal or external)
+  const prevModeRef = useRef(mode);
+  useEffect(() => {
+    if (prevModeRef.current === mode) return;
+    prevModeRef.current = mode;
+    resetDemo();
+    setGFeedback(null);
+    setSprintFeedback(null);
+  }, [mode, resetDemo]);
+
   // Sync external URL hash parameter changes cleanly without calling updateParams or playSound
   useEffect(() => {
-    const nextMode = parseMode(params.mode);
-    if (nextMode !== modeRef.current) {
-      modeRef.current = nextMode;
-      setMode(nextMode);
-      setDemoPlaying(false);
-      setGFeedback(null);
-      setSprintFeedback(null);
-    }
-
     const parsed = parseUnlikeFromParams(params);
-    if (nextMode === 'sprint') {
+    if (modeRef.current === 'sprint') {
       if (parsed.hasExplicitProblem) {
         const nextKey = makeUnlikeProblemKey(parsed.op, parsed.a, parsed.b);
         if (nextKey !== sprintProblemRef.current.key) {
@@ -627,7 +611,6 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
       resetInteractiveProgress();
     }
   }, [
-    params.mode,
     params.op,
     params.w1,
     params.n1,
@@ -640,60 +623,44 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   ]);
 
   // Register floating Touch Keypad handler for Guided and Sprint
-  useEffect(() => {
-    if (mode === 'guided' && !gSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
-        if (key === 'ENTER') {
-          handleCheckGuidedStep();
-          return;
+  keypadActionRef.current =
+    mode === 'guided' && !gSolved
+      ? (key: KeypadKey) => {
+          if (key === 'ENTER') {
+            handleCheckGuidedStep();
+            return;
+          }
+          if (currentGuidedStep.phase !== 'combine') {
+            if (key === 'BACKSPACE') setStepInput((v) => v.slice(0, -1));
+            else if (key === 'CLEAR') setStepInput('');
+            else if (key !== '.') setStepInput((v) => (v.length < 3 ? v + key : v));
+            return;
+          }
+          const updateTarget = (setter: (fn: (v: string) => string) => void) => {
+            if (key === 'BACKSPACE') setter((v) => v.slice(0, -1));
+            else if (key === 'CLEAR') setter(() => '');
+            else if (key !== '.') setter((v) => (v.length < 3 ? v + key : v));
+          };
+          if (activeField === 'whole') updateTarget(setWholeIn);
+          else if (activeField === 'num') updateTarget(setNumIn);
+          else updateTarget(setDenIn);
         }
-        if (currentGuidedStep.phase !== 'combine') {
-          if (key === 'BACKSPACE') setStepInput((v) => v.slice(0, -1));
-          else if (key === 'CLEAR') setStepInput('');
-          else if (key !== '.') setStepInput((v) => (v.length < 3 ? v + key : v));
-          return;
-        }
-        const updateTarget = (setter: (fn: (v: string) => string) => void) => {
-          if (key === 'BACKSPACE') setter((v) => v.slice(0, -1));
-          else if (key === 'CLEAR') setter(() => '');
-          else if (key !== '.') setter((v) => (v.length < 3 ? v + key : v));
-        };
-        if (activeField === 'whole') updateTarget(setWholeIn);
-        else if (activeField === 'num') updateTarget(setNumIn);
-        else updateTarget(setDenIn);
-      });
-      return () => registerKeypadHandler(null);
-    }
-
-    if (mode === 'sprint' && !sprintRevealed) {
-      registerKeypadHandler((key: KeypadKey) => {
-        if (key === 'ENTER') {
-          handleCheckSprint();
-          return;
-        }
-        const updateTarget = (setter: (fn: (v: string) => string) => void) => {
-          if (key === 'BACKSPACE') setter((v) => v.slice(0, -1));
-          else if (key === 'CLEAR') setter(() => '');
-          else if (key !== '.') setter((v) => (v.length < 3 ? v + key : v));
-        };
-        if (activeField === 'whole') updateTarget(setSprintWholeIn);
-        else if (activeField === 'num') updateTarget(setSprintNumIn);
-        else updateTarget(setSprintDenIn);
-      });
-      return () => registerKeypadHandler(null);
-    }
-
-    registerKeypadHandler(null);
-  }, [
-    mode,
-    gSolved,
-    sprintRevealed,
-    currentGuidedStep.phase,
-    activeField,
-    handleCheckGuidedStep,
-    handleCheckSprint,
-    registerKeypadHandler,
-  ]);
+      : mode === 'sprint' && !sprintRevealed
+        ? (key: KeypadKey) => {
+            if (key === 'ENTER') {
+              handleCheckSprint();
+              return;
+            }
+            const updateTarget = (setter: (fn: (v: string) => string) => void) => {
+              if (key === 'BACKSPACE') setter((v) => v.slice(0, -1));
+              else if (key === 'CLEAR') setter(() => '');
+              else if (key !== '.') setter((v) => (v.length < 3 ? v + key : v));
+            };
+            if (activeField === 'whole') updateTarget(setSprintWholeIn);
+            else if (activeField === 'num') updateTarget(setSprintNumIn);
+            else updateTarget(setSprintDenIn);
+          }
+        : null;
 
   // Speech text synthesis registration (strict priority)
   const exploreSummary = activeWordProblem
@@ -721,13 +688,6 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   useEffect(() => {
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
-
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
 
   // Demo visual props derived from demoStep
   const demoConvertAIndex = solution.steps.findIndex((s) => s.phase === 'convertA') + 1;
@@ -928,19 +888,17 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
           modeRef.current = m;
-          setMode(m);
-          setDemoPlaying(false);
+          resetDemo();
           setGFeedback(null);
           setSprintFeedback(null);
           if (m === 'sprint') {
             const sp = sprintProblemRef.current;
-            updateParams({
-              mode: m,
+            setMode(m, {
               op: sp.op,
               w1: String(sp.a.whole),
               n1: String(sp.a.num),
@@ -951,8 +909,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               wp: undefined,
             });
           } else {
-            updateParams({
-              mode: m,
+            setMode(m, {
               op: opRef.current,
               w1: String(aRef.current.whole),
               n1: String(aRef.current.num),
@@ -1084,7 +1041,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
         {/* Active Word Problem Story Banner */}
         {mode !== 'sprint' && activeWordProblem && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-semibold text-indigo-950 sm:text-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-semibold text-indigo-950 @min-[640px]:text-sm">
             <div className="min-w-0 flex-1">
               <span className="mr-1.5 font-black text-indigo-800">{activeWordProblem.title}:</span>
               {activeWordProblem.story}
@@ -1098,7 +1055,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
           <div className="space-y-4">
             {renderProblemBuilderBar()}
 
-            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
+            <div className="grid min-w-0 grid-cols-1 gap-4 @min-[1024px]:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
               <div className="min-w-0">
                 <FractionSplitterBarsSvg
                   solution={solution}
@@ -1125,7 +1082,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                   </div>
                   <div className="tabular-nums rounded-xl border border-[var(--border-warm)] bg-white p-3 text-center">
                     <div className="text-sm font-bold text-[var(--ink-soft)]">{solution.equationLabel}</div>
-                    <div className="mt-1 text-lg font-black text-[var(--ink)] sm:text-xl">
+                    <div className="mt-1 text-lg font-black text-[var(--ink)] @min-[640px]:text-xl">
                       {solution.a.whole > 0 ? `${solution.a.whole} ` : ''}
                       <span className="text-indigo-700">
                         {solution.aEquivNum}/{solution.lcd}
@@ -1170,7 +1127,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                   </div>
                 </div>
 
-                <div className="flex items-start justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-950 sm:text-sm">
+                <div className="flex items-start justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-950 @min-[640px]:text-sm">
                   <span>{exploreSummary}</span>
                   <SpeakButton text={exploreSummary} />
                 </div>
@@ -1189,10 +1146,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStep((p) => Math.max(0, p - 1));
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -1201,10 +1155,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 <button
                   type="button"
                   disabled={demoStep >= solution.steps.length}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStep((p) => Math.min(solution.steps.length, p + 1));
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next
@@ -1212,21 +1163,26 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
-                    if (demoStep >= solution.steps.length) setDemoStep(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoStep >= solution.steps.length) resetDemo();
+                    setAutoPlay((p) => !p);
                   }}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold"
+                  className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold ${
+                    autoPlay
+                      ? 'border-amber-500 bg-amber-100 text-amber-950'
+                      : 'border-[var(--border-warm)] bg-white'
+                  }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   aria-label="Reset demo steps"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStep(0);
+                    resetDemo();
+                    playSound('click');
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold"
                 >
@@ -1236,13 +1192,14 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-xl border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
-                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((spd) => (
+                  {(['slow', 'normal', 'fast'] as DemoSpeed[]).map((spd) => (
                     <button
                       key={spd}
                       type="button"
-                      onClick={() => setDemoSpeed(spd)}
+                      aria-pressed={speed === spd}
+                      onClick={() => setSpeed(spd)}
                       className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
-                        demoSpeed === spd ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                        speed === spd ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
                       {spd}
@@ -1255,7 +1212,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               </div>
             </div>
 
-            <div className="flex items-start justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-semibold text-teal-950 sm:text-sm">
+            <div className="flex items-start justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-semibold text-teal-950 @min-[640px]:text-sm">
               <span>{demoNarration}</span>
               <SpeakButton text={demoNarration} />
             </div>
@@ -1279,7 +1236,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 Step {Math.min(guidedStepIdx + 1, solution.steps.length)} of {solution.steps.length} ·{' '}
                 {currentGuidedStep.label}
               </div>
-              <div className="tabular-nums mt-1 text-3xl font-black text-[var(--ink)] sm:text-4xl">
+              <div className="tabular-nums mt-1 text-3xl font-black text-[var(--ink)] @min-[640px]:text-4xl">
                 {solution.equationLabel} ={' '}
                 <span className="text-emerald-700">{gSolved ? solution.formattedAnswer : '?'}</span>
               </div>
@@ -1389,7 +1346,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex items-start justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                className={`flex items-start justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                   gFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : gFeedback.kind === 'info'
@@ -1441,7 +1398,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
                 <span>Solve with a common denominator</span>
                 <SpeakButton text={sprintPrompt} />
               </div>
-              <div className="tabular-nums mt-1 text-3xl font-black text-[var(--ink)] sm:text-4xl">
+              <div className="tabular-nums mt-1 text-3xl font-black text-[var(--ink)] @min-[640px]:text-4xl">
                 {sprintSol.equationLabel} ={' '}
                 <span className="text-emerald-700">{sprintRevealed ? sprintSol.formattedAnswer : '?'}</span>
               </div>
@@ -1493,7 +1450,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex items-start justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                className={`flex items-start justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-900'

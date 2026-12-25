@@ -66,14 +66,14 @@ export function LayerStackHelper({
           ).map((guide) => (
             <div
               key={guide}
-              className="rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-2 text-xs font-bold text-[var(--ink)] lg:px-3"
+              className="rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-2 text-xs font-bold text-[var(--ink)] @min-[1024px]:px-3"
             >
               {guide}
             </div>
           ))}
         </div>
       ) : tab === 'prism' ? (
-        <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+        <div className="grid grid-cols-2 gap-1.5 @min-[1024px]:grid-cols-1">
           {rows.map(({ layers, cubes }) => {
             const isGuidedLocked = mode === 'guided' && !solved && activeStep === 0 && layers > 1;
             const isExploreHidden =
@@ -93,7 +93,7 @@ export function LayerStackHelper({
                 type="button"
                 disabled={!clickable}
                 onClick={() => onSelectLayer?.(layers, cubes)}
-                className={`tabular-nums flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 lg:px-3 lg:text-sm ${
+                className={`tabular-nums flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[1024px]:px-3 @min-[1024px]:text-sm ${
                   isSpotlit
                     ? 'border-indigo-500 bg-indigo-100 text-indigo-950 ring-2 ring-indigo-300'
                     : isTargetRow
@@ -161,7 +161,7 @@ export function LayerStackHelper({
                 type="button"
                 disabled={!clickable}
                 onClick={() => onSelectGroup?.(item.key, item.value)}
-                className={`tabular-nums flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 lg:px-3 lg:text-sm ${
+                className={`tabular-nums flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[1024px]:px-3 @min-[1024px]:text-sm ${
                   isSpotlit
                     ? item.key === 'B'
                       ? 'border-amber-500 bg-amber-100 text-amber-950 ring-2 ring-amber-300'

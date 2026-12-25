@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { EarlyReaderToggle } from '../../components/EarlyReaderToggle.tsx';
 import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
@@ -215,6 +216,8 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
     stepDemoPrev,
     stepDemoNext,
     resetDemo,
+    earlyReaderMode,
+    setEarlyReaderMode,
     triggerPrint,
     triggerDownloadPdf,
     pdfLoading,
@@ -518,35 +521,45 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
             </h1>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Unit 2 focus tabs"
-            className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
-          >
-            {(
-              [
-                { id: 'base-ten', label: 'Base-Ten Regrouping' },
-                { id: 'stories', label: 'Story Number Bonds' },
-              ] as const
-            ).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTabChange(t.id)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
-                    active
-                      ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
-                      : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <EarlyReaderToggle
+              enabled={earlyReaderMode}
+              onToggle={() => {
+                playSound('click');
+                setEarlyReaderMode(!earlyReaderMode);
+              }}
+              accent="emerald"
+            />
+            <div
+              role="tablist"
+              aria-label="Unit 2 focus tabs"
+              className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-1"
+            >
+              {(
+                [
+                  { id: 'base-ten', label: 'Base-Ten Regrouping' },
+                  { id: 'stories', label: 'Story Number Bonds' },
+                ] as const
+              ).map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTabChange(t.id)}
+                    className={`min-h-[44px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                      active
+                        ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
+                        : 'text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -657,11 +670,19 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
               {mode === 'explore' && (
                 <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm font-black tabular-nums text-emerald-950">
+                    <div
+                      className={`tabular-nums text-emerald-950 ${
+                        earlyReaderMode ? 'text-base font-black leading-snug sm:text-lg' : 'text-sm font-black'
+                      }`}
+                    >
                       {baseTenSol.aTens}T {baseTenSol.aOnes}O {op === 'add' ? '+' : '−'} {baseTenSol.bTens}T{' '}
                       {baseTenSol.bOnes}O = {baseTenSol.answer}
                     </div>
-                    <SpeakButton text={baseTenSol.steps[2].narration} />
+                    <SpeakButton
+                      text={baseTenSol.steps[2].narration}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4">
@@ -764,12 +785,22 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Step {activeDemoStep.stepNumber} of {baseTenSol.steps.length}
                     </span>
-                    <SpeakButton text={`${activeDemoStep.title}. ${activeDemoStep.narration}`} />
+                    <SpeakButton
+                      text={`${activeDemoStep.title}. ${activeDemoStep.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeDemoStep.title}</div>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold leading-relaxed text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {activeDemoStep.narration}
                     </p>
                   </div>
@@ -873,11 +904,23 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Step {guidedStepIdx + 1} of {baseTenSol.steps.length}
                     </span>
-                    <SpeakButton text={guidedPrompt} />
+                    <SpeakButton
+                      text={guidedPrompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
-                    <p className="text-sm font-black text-[var(--ink)]">{guidedPrompt}</p>
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-sm font-black text-[var(--ink)]'
+                      }
+                    >
+                      {guidedPrompt}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         ref={guidedInputRef}
@@ -936,13 +979,20 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -988,8 +1038,20 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
 
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-black text-[var(--ink)]">{activeStory.prompt}</p>
-                  <SpeakButton text={activeStory.prompt} />
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-sm font-black text-[var(--ink)]'
+                    }
+                  >
+                    {activeStory.prompt}
+                  </p>
+                  <SpeakButton
+                    text={activeStory.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
               </div>
 
@@ -1026,10 +1088,23 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
             <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-3.5 sm:p-4">
               {mode === 'explore' && (
                 <div className="space-y-2 rounded-xl border border-emerald-300 bg-white p-3">
-                  <div className="text-xs font-black uppercase tracking-wide text-emerald-900">
-                    Number Bond Connection
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-black uppercase tracking-wide text-emerald-900">
+                      Number Bond Connection
+                    </div>
+                    <SpeakButton
+                      text={`${activeStory.equationHint}. Answer: ${activeStory.answer}.`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
-                  <p className="text-xs font-bold text-[var(--ink-muted)]">
+                  <p
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-xs font-bold text-[var(--ink-muted)]'
+                    }
+                  >
                     Equation: <span className="text-slate-900">{activeStory.equationHint}</span>
                   </p>
                   <p className="text-sm font-black text-emerald-800">
@@ -1044,11 +1119,21 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Step {activeStoryDemo.stepNumber} of {storyDemoSteps.length}
                     </span>
-                    <SpeakButton text={`${activeStoryDemo.title}. ${activeStoryDemo.narration}`} />
+                    <SpeakButton
+                      text={`${activeStoryDemo.title}. ${activeStoryDemo.narration}`}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
                     <div className="text-sm font-black text-[var(--ink)]">{activeStoryDemo.title}</div>
-                    <p className="mt-1 text-xs font-semibold text-[var(--ink-muted)]">
+                    <p
+                      className={`mt-1 ${
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-semibold text-[var(--ink-muted)]'
+                      }`}
+                    >
                       {activeStoryDemo.narration}
                     </p>
                   </div>
@@ -1115,10 +1200,20 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-900">
                       Solve the Story
                     </span>
-                    <SpeakButton text={activeStory.prompt} />
+                    <SpeakButton
+                      text={activeStory.prompt}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                   <div className="rounded-xl border border-emerald-300 bg-white p-3">
-                    <p className="text-xs font-bold text-[var(--ink-muted)]">
+                    <p
+                      className={
+                        earlyReaderMode
+                          ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                          : 'text-xs font-bold text-[var(--ink-muted)]'
+                      }
+                    >
                       Use the Number Bond to find the missing value.
                     </p>
                     <div className="mt-2 flex items-center gap-2">
@@ -1176,13 +1271,20 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
                   {guidedFeedback && (
                     <div
                       role="status"
-                      className={`rounded-xl border p-3 text-xs font-bold ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                      } ${
                         guidedFeedback.kind === 'ok'
                           ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                           : 'border-rose-300 bg-rose-50 text-rose-900'
                       }`}
                     >
-                      {guidedFeedback.text}
+                      <span>{guidedFeedback.text}</span>
+                      <SpeakButton
+                        text={guidedFeedback.text}
+                        prominent={earlyReaderMode}
+                        label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                      />
                     </div>
                   )}
                 </div>
@@ -1278,8 +1380,20 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
 
               <div className="min-w-0 space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/75 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-black text-[var(--ink)]">{sprintProblem.prompt}</h2>
-                  <SpeakButton text={sprintProblem.prompt} />
+                  <h2
+                    className={
+                      earlyReaderMode
+                        ? 'text-base font-black leading-snug text-[var(--ink)] sm:text-lg'
+                        : 'text-base font-black text-[var(--ink)]'
+                    }
+                  >
+                    {sprintProblem.prompt}
+                  </h2>
+                  <SpeakButton
+                    text={sprintProblem.prompt}
+                    prominent={earlyReaderMode}
+                    label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                  />
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1311,13 +1425,20 @@ export function AddSub100Studio({ params, updateParams }: AddSub100StudioProps) 
                 {sprintFeedback && (
                   <div
                     role="status"
-                    className={`rounded-xl border p-3 text-xs font-bold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                      earlyReaderMode ? 'text-sm font-extrabold leading-snug' : 'text-xs font-bold'
+                    } ${
                       sprintFeedback.kind === 'ok'
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                         : 'border-rose-300 bg-rose-50 text-rose-900'
                     }`}
                   >
-                    {sprintFeedback.text}
+                    <span>{sprintFeedback.text}</span>
+                    <SpeakButton
+                      text={sprintFeedback.text}
+                      prominent={earlyReaderMode}
+                      label={earlyReaderMode ? 'Read to Me' : 'Listen'}
+                    />
                   </div>
                 )}
 

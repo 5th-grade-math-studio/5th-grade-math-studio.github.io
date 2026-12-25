@@ -7,6 +7,7 @@ import {
   getCategoryValue,
   getScaledGraphFeedback,
   SCALED_GRAPH_DATASETS,
+  validateCustomGraphDemo,
   type GraphScale,
 } from './g3ScaledGraphs.ts';
 
@@ -161,5 +162,159 @@ describe('g3ScaledGraphs engine', () => {
 
     const cmpBarSteps = buildGraphDemoSteps(pets, cmpPets, 'bar');
     expect(cmpBarSteps[1].formulaText).toBe('7 − 2 = 5 more steps');
+  });
+
+  it('validateCustomGraphDemo accepts valid inputs and rejects decimals, non-digits, out-of-range counts, invalid options, and identical compare categories', () => {
+    const readValid = validateCustomGraphDemo({
+      rawCounts: [' 1 ', '4', '8', '5'],
+      scale: 5,
+      graphType: 'picture',
+      kind: 'read',
+      catAIdx: 2,
+      catBIdx: 1,
+      categoryLabels: ['Apples', 'Bananas', 'Grapes', 'Oranges'],
+    });
+    expect(readValid).toEqual({
+      valid: true,
+      counts: [1, 4, 8, 5],
+      scale: 5,
+      graphType: 'picture',
+      kind: 'read',
+      catAIdx: 2,
+      catBIdx: undefined,
+    });
+
+    const compareValid = validateCustomGraphDemo({
+      rawCounts: ['2', '6', '3', '7'],
+      scale: 10,
+      graphType: 'bar',
+      kind: 'compare',
+      catAIdx: 0,
+      catBIdx: 3,
+    });
+    expect(compareValid).toEqual({
+      valid: true,
+      counts: [2, 6, 3, 7],
+      scale: 10,
+      graphType: 'bar',
+      kind: 'compare',
+      catAIdx: 0,
+      catBIdx: 3,
+    });
+
+    const totalValid = validateCustomGraphDemo({
+      rawCounts: ['3', '3', '4', '5'],
+      scale: 2,
+      graphType: 'picture',
+      kind: 'total',
+      catAIdx: 0,
+    });
+    expect(totalValid).toEqual({
+      valid: true,
+      counts: [3, 3, 4, 5],
+      scale: 2,
+      graphType: 'picture',
+      kind: 'total',
+      catAIdx: 0,
+      catBIdx: undefined,
+    });
+
+    const invalidCountCases: Array<{ rawCounts: string[]; label?: string; expectedMatch: RegExp }> = [
+      { rawCounts: ['1', '2', '3'], expectedMatch: /4 categories/i },
+      { rawCounts: ['2.5', '4', '3', '5'], label: 'Apples', expectedMatch: /Apples.*whole number from 1 to 8/i },
+      { rawCounts: ['4', '3abc', '2', '5'], label: 'Bananas', expectedMatch: /Bananas.*whole number from 1 to 8/i },
+      { rawCounts: ['4', '2', '-3', '5'], label: 'Grapes', expectedMatch: /Grapes.*whole number from 1 to 8/i },
+      { rawCounts: ['4', '2', '5', '+1'], expectedMatch: /Category 4.*whole number from 1 to 8/i },
+      { rawCounts: ['', '2', '5', '3'], label: 'Apples', expectedMatch: /Apples.*whole number from 1 to 8/i },
+      { rawCounts: ['0', '2', '5', '3'], label: 'Apples', expectedMatch: /Apples.*between 1 and 8/i },
+      { rawCounts: ['4', '9', '5', '3'], label: 'Bananas', expectedMatch: /Bananas.*between 1 and 8/i },
+    ];
+
+    for (const c of invalidCountCases) {
+      const res = validateCustomGraphDemo({
+        rawCounts: c.rawCounts,
+        scale: 5,
+        graphType: 'picture',
+        kind: 'read',
+        catAIdx: 0,
+        categoryLabels: c.label ? ['Apples', 'Bananas', 'Grapes', 'Oranges'] : undefined,
+      });
+      expect(res.valid).toBe(false);
+      if (!res.valid) {
+        expect(res.error).toMatch(c.expectedMatch);
+      }
+    }
+
+    const badScale = validateCustomGraphDemo({
+      rawCounts: ['2', '4', '6', '3'],
+      scale: 3,
+      graphType: 'picture',
+      kind: 'read',
+      catAIdx: 0,
+    });
+    expect(badScale).toMatchObject({ valid: false });
+    if (!badScale.valid) expect(badScale.error).toMatch(/2, 5, or 10/i);
+
+    const badType = validateCustomGraphDemo({
+      rawCounts: ['2', '4', '6', '3'],
+      scale: 5,
+      graphType: 'line',
+      kind: 'read',
+      catAIdx: 0,
+    });
+    expect(badType).toMatchObject({ valid: false });
+    if (!badType.valid) expect(badType.error).toMatch(/picture graph or a bar graph/i);
+
+    const badKind = validateCustomGraphDemo({
+      rawCounts: ['2', '4', '6', '3'],
+      scale: 5,
+      graphType: 'bar',
+      kind: 'median',
+      catAIdx: 0,
+    });
+    expect(badKind).toMatchObject({ valid: false });
+    if (!badKind.valid) expect(badKind.error).toMatch(/Read, Compare, or Total/i);
+
+    const badCatA = validateCustomGraphDemo({
+      rawCounts: ['2', '4', '6', '3'],
+      scale: 5,
+      graphType: 'bar',
+      kind: 'read',
+      catAIdx: 4,
+    });
+    expect(badCatA).toMatchObject({ valid: false });
+    if (!badCatA.valid) expect(badCatA.error).toMatch(/target category/i);
+
+    const compareMissingB = validateCustomGraphDemo({
+      rawCounts: ['2', '4', '6', '3'],
+      scale: 5,
+      graphType: 'bar',
+      kind: 'compare',
+      catAIdx: 1,
+    });
+    expect(compareMissingB).toMatchObject({ valid: false });
+    if (!compareMissingB.valid) expect(compareMissingB.error).toMatch(/two categories to compare/i);
+
+    const compareSame = validateCustomGraphDemo({
+      rawCounts: ['2', '4', '6', '3'],
+      scale: 5,
+      graphType: 'bar',
+      kind: 'compare',
+      catAIdx: 2,
+      catBIdx: 2,
+    });
+    expect(compareSame).toMatchObject({ valid: false });
+    if (!compareSame.valid) expect(compareSame.error).toMatch(/two different categories/i);
+
+    const totalBadB = validateCustomGraphDemo({
+      rawCounts: ['2', '4', '6', '3'],
+      scale: 5,
+      graphType: 'bar',
+      kind: 'total',
+      catAIdx: 0,
+      catBIdx: -1,
+    });
+    expect(totalBadB).toMatchObject({ valid: false });
+    if (!totalBadB.valid) expect(totalBadB.error).toMatch(/second category/i);
   });
 });

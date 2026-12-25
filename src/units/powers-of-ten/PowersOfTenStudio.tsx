@@ -16,11 +16,8 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
-import { DEMO_SPEED_MS, type DemoSpeed } from '../../hooks/useStudioShell.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
+import { useStudioShell, type DemoSpeed } from '../../hooks/useStudioShell.ts';
 import { buildPowersOfTenWorksheet } from './worksheet.ts';
 import {
   ALL_METRIC_UNITS,
@@ -60,11 +57,6 @@ interface PowersOfTenStudioProps {
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): SubTab {
   return raw === 'metric' ? 'metric' : 'exponents';
 }
@@ -97,12 +89,52 @@ function parseInitialMetricProblem(params: Record<string, string>): MetricConver
 }
 
 export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } =
-    useWorksheetPrint(buildPowersOfTenWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
+  const currentModeFromParams: StudioMode =
+    params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint'
+      ? params.mode
+      : 'explore';
+
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<SubTab>({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildPowersOfTenWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'exponents',
+    parseTab,
+    demoStepCount: 4,
+    keypadHandler:
+      currentModeFromParams === 'guided' || currentModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const tabRef = useRef(tab);
@@ -158,11 +190,6 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
   );
   const [spotlightKey, setSpotlightKey] = useState<string | null>(null);
 
-  // Demo (0..3 steps with Auto-Play & Slow/Normal/Fast speed)
-  const [demoStep, setDemoStep] = useState(0);
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [speed, setSpeed] = useState<DemoSpeed>('normal');
-
   // Guided multi-step state
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
   const [ansInput, setAnsInput] = useState('');
@@ -194,15 +221,23 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     setSpotlightKey(null);
   }, []);
 
-  // Dedicated params.tab sync (never calls updateParams or playSound)
+  // Reset per-tab state when tab changes (internal or external)
+  const prevTabRef = useRef(tab);
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoPlaying(false);
-    setDemoStep(0);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
+    resetDemo();
     resetProgress();
-  }, [params.tab, resetProgress]);
+  }, [tab, resetDemo, resetProgress]);
+
+  // Reset per-mode state when mode changes (internal or external)
+  const prevModeRef = useRef(mode);
+  useEffect(() => {
+    if (prevModeRef.current === mode) return;
+    prevModeRef.current = mode;
+    resetDemo();
+    resetProgress();
+  }, [mode, resetDemo, resetProgress]);
 
   // Mount-once initialization check: ensure bare URLs populate active problem params for Copy Link
   const didInitSyncRef = useRef(false);
@@ -244,16 +279,8 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // External hashchange / Back-Forward synchronization (never calls updateParams)
+  // External hashchange / Back-Forward synchronization for problem params (never calls updateParams or playSound)
   useEffect(() => {
-    const incomingMode = parseMode(params.mode);
-    if (incomingMode !== modeRef.current) {
-      setMode(incomingMode);
-      setDemoPlaying(false);
-      setDemoStep(0);
-      resetProgress();
-    }
-
     const incomingTab = parseTab(params.tab);
     if (
       incomingTab === 'exponents' &&
@@ -275,8 +302,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         setNumDraftErr(null);
         setOp(nextOp);
         setExp(nextExp);
-        setDemoPlaying(false);
-        setDemoStep(0);
+        resetDemo();
         resetProgress();
       }
     } else if (incomingTab === 'metric' && params.mv && params.from && params.to) {
@@ -293,13 +319,12 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
           setMetricFromUnit(custom.preset.fromUnit);
           setMetricToUnit(custom.preset.toUnit);
           setMetricDraftErr(null);
-          setDemoPlaying(false);
-          setDemoStep(0);
+          resetDemo();
           resetProgress();
         }
       }
     }
-  }, [params, resetProgress]);
+  }, [params.tab, params.v, params.op, params.exp, params.mv, params.from, params.to, resetDemo, resetProgress]);
 
   const applyExponentProblem = useCallback(
     (nextInput: string, nextOp: 'mul' | 'div', nextExp: number) => {
@@ -308,8 +333,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
       setNumDraftErr(null);
       setOp(nextOp);
       setExp(nextExp);
-      setDemoPlaying(false);
-      setDemoStep(0);
+      resetDemo();
       resetProgress();
       updateParams({
         tab: 'exponents',
@@ -321,7 +345,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         to: undefined,
       });
     },
-    [resetProgress, updateParams]
+    [resetDemo, resetProgress, updateParams]
   );
 
   const applyMetricProblem = useCallback(
@@ -331,8 +355,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
       setMetricFromUnit(preset.fromUnit);
       setMetricToUnit(preset.toUnit);
       setMetricDraftErr(null);
-      setDemoPlaying(false);
-      setDemoStep(0);
+      resetDemo();
       resetProgress();
       updateParams({
         tab: 'metric',
@@ -344,7 +367,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         exp: undefined,
       });
     },
-    [resetProgress, updateParams]
+    [resetDemo, resetProgress, updateParams]
   );
 
   const applyCustomNum = () => {
@@ -368,48 +391,6 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     playSound('click');
     applyMetricProblem(res.preset);
   };
-
-  // StrictMode-safe Demo Auto-Play timer (playSound outside state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStep >= 3) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      const next = Math.min(3, demoStep + 1);
-      setDemoStep(next);
-      playSound(next >= 3 ? 'complete' : 'step');
-    }, DEMO_SPEED_MS[speed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStep, speed, playSound]);
-
-  // Demo keyboard navigation
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const next = Math.min(3, demoStep + 1);
-        if (next !== demoStep) {
-          setDemoStep(next);
-          playSound(next >= 3 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const prev = Math.max(0, demoStep - 1);
-        if (prev !== demoStep) {
-          setDemoStep(prev);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, playSound]);
 
   // Guided step check
   const activeGuidedPowerStep =
@@ -716,19 +697,15 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     else if (mode === 'sprint') handleSprintCheckResult();
   }, [mode, handleGuidedCheck, handleSprintCheckResult]);
 
-  useEffect(() => {
-    if (keypadActive) {
-      registerKeypadHandler((key: KeypadKey) => {
+  keypadActionRef.current = keypadActive
+    ? (key: KeypadKey) => {
         if (key === 'ENTER') submitActiveText();
         else if (key === 'BACKSPACE') setAnsInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setAnsInput('');
         else if (key === '.') setAnsInput((v) => (v.includes('.') ? v : v + '.'));
         else setAnsInput((v) => (v.length < 11 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
-    }
-    registerKeypadHandler(null);
-  }, [keypadActive, submitActiveText, registerKeypadHandler]);
+      }
+    : null;
 
   // Helper click handlers
   const handleHelperSelectPower = (selectedExp: number, valueStr: string) => {
@@ -847,13 +824,6 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const storyProblem = useMemo(
     () =>
       buildWordProblem(
@@ -909,15 +879,13 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
       : null;
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
-          setMode(m);
-          setDemoPlaying(false);
-          setDemoStep(0);
+          resetDemo();
           resetProgress();
-          updateParams({ mode: m });
+          setMode(m);
         }}
         colorKey={COLOR_KEY}
         onPrintWorksheet={triggerPrint}
@@ -939,13 +907,10 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
               type="button"
               onClick={() => {
                 playSound('click');
-                setTab(item.id);
-                setDemoPlaying(false);
-                setDemoStep(0);
+                resetDemo();
                 resetProgress();
                 if (item.id === 'exponents') {
-                  updateParams({
-                    tab: 'exponents',
+                  setTab('exponents', {
                     v: numVal,
                     op,
                     exp: String(exp),
@@ -954,8 +919,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                     to: undefined,
                   });
                 } else {
-                  updateParams({
-                    tab: 'metric',
+                  setTab('metric', {
                     mv: metricPreset.value,
                     from: metricPreset.fromUnit,
                     to: metricPreset.toUnit,
@@ -965,7 +929,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                   });
                 }
               }}
-              className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:flex-none sm:text-sm ${
+              className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:flex-none @min-[640px]:text-sm ${
                 tab === item.id
                   ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20'
                   : 'text-[var(--ink-muted)]'
@@ -1290,12 +1254,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const prev = Math.max(0, demoStep - 1);
-                    setDemoStep(prev);
-                    playSound('click');
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -1304,12 +1263,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                 <button
                   type="button"
                   disabled={demoStep >= 3}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const next = Math.min(3, demoStep + 1);
-                    setDemoStep(next);
-                    playSound(next >= 3 ? 'complete' : 'step');
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                 >
                   Next
@@ -1317,25 +1271,24 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                 </button>
                 <button
                   type="button"
-                  aria-pressed={demoPlaying}
+                  aria-pressed={autoPlay}
                   onClick={() => {
-                    if (demoStep >= 3) setDemoStep(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoStep >= 3) resetDemo();
+                    setAutoPlay((p) => !p);
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
-                    demoPlaying
+                    autoPlay
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
                   }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStep(0);
+                    resetDemo();
                     playSound('click');
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 text-xs font-bold focus-visible:ring-3 focus-visible:ring-teal-700/45"
@@ -1434,7 +1387,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         )}
 
         {mode === 'explore' && exploreSummary && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-muted)] sm:text-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-muted)] @min-[640px]:text-sm">
             <span className="tabular-nums">{exploreSummary}</span>
             <SpeakButton text={exploreSummary} />
           </div>
@@ -1448,7 +1401,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         )}
 
         {/* Main Visual + Live Sidekick Helper Grid */}
-        <div className={`grid gap-4 ${helperVisible ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+        <div className={`grid gap-4 ${helperVisible ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
           <div className="min-w-0 space-y-4">
             {tab === 'exponents' ? (
               <ExponentShiftBoard
@@ -1517,7 +1470,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                         playSound('click');
                         setGuidedDirection('left');
                       }}
-                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 px-3.5 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:text-sm ${
+                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 px-3.5 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:text-sm ${
                         guidedDirection === 'left'
                           ? 'border-amber-600 bg-amber-100 text-amber-950'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
@@ -1533,7 +1486,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                         playSound('click');
                         setGuidedDirection('right');
                       }}
-                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 px-3.5 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:text-sm ${
+                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 px-3.5 text-xs font-extrabold transition focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:text-sm ${
                         guidedDirection === 'right'
                           ? 'border-indigo-600 bg-indigo-100 text-indigo-950'
                           : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
@@ -1653,7 +1606,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                       <button
                         type="button"
                         onClick={() => handleSprintPickDirection('left')}
-                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 border-amber-400 bg-white px-4 text-xs font-extrabold text-amber-950 hover:bg-amber-50 focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:text-sm"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 border-amber-400 bg-white px-4 text-xs font-extrabold text-amber-950 hover:bg-amber-50 focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:text-sm"
                       >
                         <ArrowLeft className="h-4 w-4" />
                         Shift LEFT (×)
@@ -1661,7 +1614,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
                       <button
                         type="button"
                         onClick={() => handleSprintPickDirection('right')}
-                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 border-indigo-400 bg-white px-4 text-xs font-extrabold text-indigo-950 hover:bg-indigo-50 focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:text-sm"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 border-indigo-400 bg-white px-4 text-xs font-extrabold text-indigo-950 hover:bg-indigo-50 focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:text-sm"
                       >
                         Shift RIGHT (÷)
                         <ArrowRight className="h-4 w-4" />
@@ -1753,7 +1706,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                   feedback.kind === 'ok'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                     : feedback.kind === 'info'

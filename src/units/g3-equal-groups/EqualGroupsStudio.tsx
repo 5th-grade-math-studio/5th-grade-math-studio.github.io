@@ -12,13 +12,13 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   EQUAL_GROUPS_PRESETS,
@@ -33,19 +33,10 @@ import {
   type EqualGroupsSprintProblem,
   type EqualGroupsTheme,
 } from '../../math/g3EqualGroups.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { buildG3EqualGroupsWorksheet } from './worksheet.ts';
 
 type ViewMode = 'groups' | 'array' | 'both';
-type SpeedKey = 'slow' | 'normal' | 'fast';
 type GuidedStep = 1 | 2 | 3;
-
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2500,
-  normal: 1600,
-  fast: 900,
-};
 
 const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Groups / Rows', swatchClass: 'role-amber' },
@@ -57,11 +48,6 @@ const COLOR_KEY: ColorKeyItem[] = [
 interface EqualGroupsStudioProps {
   params: Record<string, string>;
   updateParams: (patch: Record<string, string | undefined>) => void;
-}
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
 }
 
 function parseView(raw?: string): ViewMode {
@@ -140,7 +126,7 @@ function EqualGroupsCards({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 @min-[640px]:grid-cols-3 @min-[768px]:grid-cols-4">
         {Array.from({ length: problem.groups }, (_, idx) => {
           const groupNum = idx + 1;
           const isHighlighted = groupNum <= highlightedGroups;
@@ -289,7 +275,7 @@ function TileArrayBoard({
         </button>
       </div>
 
-      <div className="flex justify-start overflow-x-auto rounded-xl border border-[var(--border-warm)] bg-white px-1 py-2 sm:justify-center">
+      <div className="flex justify-start overflow-x-auto rounded-xl border border-[var(--border-warm)] bg-white px-1 py-2 @min-[640px]:justify-center">
         <svg
           viewBox={`0 0 ${vbW} ${vbH}`}
           className="h-auto w-full min-w-[260px] max-w-[440px] shrink-0 select-none"
@@ -440,10 +426,8 @@ function TileArrayBoard({
 }
 
 export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3EqualGroupsWorksheet);
+  const { setActiveSpeechText } = useClassroom();
 
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
   const [view, setView] = useState<ViewMode>(() => parseView(params.view));
   const [groups, setGroups] = useState(() => parseFactor(params.g, 3));
   const [size, setSize] = useState(() => parseFactor(params.s, 4));
@@ -453,10 +437,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
   // Explore interactive highlight count (0..groups)
   const [exploreHighlight, setExploreHighlight] = useState(0);
 
-  // Demo state
-  const [demoStepIdx, setDemoStepIdx] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const [speed, setSpeed] = useState<SpeedKey>('normal');
+  // Demo custom drafts
   const [draftG, setDraftG] = useState(() => String(parseFactor(params.g, 3)));
   const [draftS, setDraftS] = useState(() => String(parseFactor(params.s, 4)));
   const [demoError, setDemoError] = useState<string | null>(null);
@@ -482,7 +463,45 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
 
   const baseProblem = useMemo(() => buildEqualGroupsProblem(groups, size, theme), [groups, size, theme]);
   const demoSteps = useMemo(() => buildEqualGroupsDemoSteps(baseProblem), [baseProblem]);
-  const currentDemoStep = demoSteps[demoStepIdx] ?? demoSteps[0];
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3EqualGroupsWorksheet,
+    defaultMode: 'explore',
+    demoStepCount: demoSteps.length,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
+  const currentDemoStep = demoSteps[demoStep] ?? demoSteps[0];
 
   const activeSprintBase = useMemo(
     () => (sprintFlipped ? flipProblem(sprintProblem) : sprintProblem),
@@ -537,15 +556,14 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
       setDraftS(String(clampedS));
       setDemoError(null);
       setExploreHighlight(0);
-      setDemoStepIdx(0);
-      setIsAutoPlaying(false);
+      resetDemo();
       updateParams({
         g: String(clampedG),
         s: String(clampedS),
         ...(nextView ? { view: nextView } : {}),
       });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const handleFlip = useCallback(() => {
@@ -574,10 +592,8 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     [mode, playSound]
   );
 
-  const handleModeChange = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    setIsAutoPlaying(false);
-    setDemoStepIdx(0);
+  const handleModeChange = (nextMode: typeof mode) => {
+    resetDemo();
     setDemoError(null);
     setGuidedStep(1);
     setGuidedInput('');
@@ -588,7 +604,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     setSprintFeedback(null);
     setSprintSolved(false);
     setSprintFlipped(false);
-    updateParams({ mode: nextMode, g: String(groups), s: String(size), view });
+    setMode(nextMode, { g: String(groups), s: String(size), view });
   };
 
   const handleViewChange = (nextView: ViewMode) => {
@@ -596,48 +612,6 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     setView(nextView);
     updateParams({ view: nextView });
   };
-
-  // Demo Auto-Play timer (StrictMode-safe: playSound outside state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !isAutoPlaying) return;
-    if (demoStepIdx >= demoSteps.length - 1) {
-      setIsAutoPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-      playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-      setDemoStepIdx(next);
-    }, SPEED_MS[speed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, isAutoPlaying, demoStepIdx, demoSteps.length, speed, playSound]);
-
-  // Demo keyboard shortcuts (ArrowLeft / ArrowRight)
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setIsAutoPlaying(false);
-        const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-        if (next !== demoStepIdx) {
-          playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-          setDemoStepIdx(next);
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setIsAutoPlaying(false);
-        const prev = Math.max(0, demoStepIdx - 1);
-        if (prev !== demoStepIdx) {
-          playSound('click');
-          setDemoStepIdx(prev);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStepIdx, demoSteps.length, playSound]);
 
   const handleGuidedCheck = useCallback(() => {
     if (guidedDone) return;
@@ -760,28 +734,28 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     window.setTimeout(() => sprintInputRef.current?.focus(), 0);
   };
 
-  // Register on-screen keypad handler
+  // Wire on-screen keypad handler
   useEffect(() => {
     if (mode === 'guided' && !guidedDone) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedCheck();
         else if (key === 'BACKSPACE') setGuidedInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedInput('');
         else if (key !== '.') setGuidedInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintCheck();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 3 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
-  }, [mode, guidedDone, sprintSolved, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+    keypadActionRef.current = null;
+  }, [mode, guidedDone, sprintSolved, handleGuidedCheck, handleSprintCheck]);
 
   // Speech text management
   const activeSpeechText = useMemo(() => {
@@ -806,13 +780,6 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const applyCustomDemo = () => {
     const trimmedG = draftG.trim();
     const trimmedS = draftS.trim();
@@ -835,7 +802,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide text-amber-900">
@@ -924,7 +891,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
                 type="button"
                 aria-pressed={view === opt.id}
                 onClick={() => handleViewChange(opt.id)}
-                className={`min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-extrabold transition sm:px-3.5 ${
+                className={`min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:px-3.5 ${
                   view === opt.id
                     ? 'bg-slate-800 text-white shadow-2xs'
                     : 'text-[var(--ink-muted)] hover:bg-white/70 hover:text-[var(--ink)]'
@@ -940,7 +907,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
 
         {/* Mode-specific controls & prompts */}
         {mode === 'explore' && (
-          <div className="mb-4 grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 lg:grid-cols-3">
+          <div className="mb-4 grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 @min-[1024px]:grid-cols-3">
             {/* Groups stepper + slider */}
             <div className="min-w-0 rounded-xl border border-amber-300/80 bg-white p-2.5">
               <div className="mb-1 flex items-center justify-between">
@@ -1157,12 +1124,8 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    playSound('click');
-                    setIsAutoPlaying(false);
-                    setDemoStepIdx((i) => Math.max(0, i - 1));
-                  }}
-                  disabled={demoStepIdx === 0}
+                  onClick={stepDemoPrev}
+                  disabled={demoStep === 0}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-slate-100 disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -1170,13 +1133,8 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const next = Math.min(demoSteps.length - 1, demoStepIdx + 1);
-                    playSound(next >= demoSteps.length - 1 ? 'complete' : 'step');
-                    setIsAutoPlaying(false);
-                    setDemoStepIdx(next);
-                  }}
-                  disabled={demoStepIdx >= demoSteps.length - 1}
+                  onClick={stepDemoNext}
+                  disabled={demoStep >= demoSteps.length - 1}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                 >
                   Next
@@ -1184,27 +1142,26 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
                 </button>
                 <button
                   type="button"
-                  aria-pressed={isAutoPlaying}
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     playSound('click');
-                    if (demoStepIdx >= demoSteps.length - 1) setDemoStepIdx(0);
-                    setIsAutoPlaying((v) => !v);
+                    if (demoStep >= demoSteps.length - 1) setDemoStep(0);
+                    setAutoPlay((v) => !v);
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-extrabold ${
-                    isAutoPlaying
+                    autoPlay
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-amber-700 bg-amber-700 text-white hover:bg-amber-800'
                   }`}
                 >
-                  {isAutoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {isAutoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    setIsAutoPlaying(false);
-                    setDemoStepIdx(0);
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--ink-muted)] hover:bg-slate-100"
                 >
@@ -1232,9 +1189,9 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
                   ))}
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                  Step {demoStepIdx + 1} / {demoSteps.length}
+                  Step {demoStep + 1} / {demoSteps.length}
                 </span>
-                <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] sm:inline-flex">
+                <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] @min-[640px]:inline-flex">
                   Keys: ← →
                 </span>
               </div>
@@ -1332,7 +1289,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
               <div
                 role="status"
                 aria-live="polite"
-                className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                   guidedFeedback.kind === 'ok'
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-950'
@@ -1359,7 +1316,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
                   ? 'Array Fluency'
                   : 'Equal Groups Fluency'}
             </div>
-            <div className="mb-3 text-base font-extrabold text-[var(--ink)] sm:text-lg">
+            <div className="mb-3 text-base font-extrabold text-[var(--ink)] @min-[640px]:text-lg">
               {sprintProblem.questionKind === 'story'
                 ? sprintProblem.storyPrompt
                 : sprintProblem.questionKind === 'array'
@@ -1407,7 +1364,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
               <div
                 role="status"
                 aria-live="polite"
-                className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                   sprintFeedback.kind === 'ok'
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                     : 'border-rose-300 bg-rose-50 text-rose-950'
@@ -1485,7 +1442,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
         {/* Visual boards */}
         <div
           className={`grid min-w-0 gap-3 ${
-            view === 'both' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
+            view === 'both' ? 'grid-cols-1 @min-[1024px]:grid-cols-2' : 'grid-cols-1'
           }`}
         >
           {(view === 'groups' || view === 'both') && (

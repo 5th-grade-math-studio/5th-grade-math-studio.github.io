@@ -43,9 +43,9 @@ export interface UseStudioShellOptions<TTab extends string = string> {
 
 export interface UseStudioShellReturn<TTab extends string = string> {
   mode: StudioMode;
-  setMode: (nextMode: StudioMode) => void;
+  setMode: (nextMode: StudioMode, extraParams?: Record<string, string | undefined>) => void;
   tab: TTab;
-  setTab: (nextTab: TTab) => void;
+  setTab: (nextTab: TTab, extraParams?: Record<string, string | undefined>) => void;
   demoStep: number;
   setDemoStep: (step: number | ((prev: number) => number)) => void;
   autoPlay: boolean;
@@ -146,22 +146,22 @@ export function useStudioShell<TTab extends string = string>(
   }, [maxStep]);
 
   const setMode = useCallback(
-    (nextMode: StudioMode) => {
+    (nextMode: StudioMode, extraParams?: Record<string, string | undefined>) => {
       modeRef.current = nextMode;
       setModeState(nextMode);
       if (nextMode !== 'demo') {
         setAutoPlay(false);
       }
-      updateParams({ mode: nextMode });
+      updateParams(extraParams ? { ...extraParams, mode: nextMode } : { mode: nextMode });
     },
     [updateParams]
   );
 
   const setTab = useCallback(
-    (nextTab: TTab) => {
+    (nextTab: TTab, extraParams?: Record<string, string | undefined>) => {
       tabRef.current = nextTab;
       setTabState(nextTab);
-      updateParams({ tab: nextTab });
+      updateParams(extraParams ? { ...extraParams, tab: nextTab } : { tab: nextTab });
     },
     [updateParams]
   );

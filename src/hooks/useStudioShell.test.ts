@@ -356,6 +356,50 @@ describe('useStudioShell', () => {
     harness.unmount();
   });
 
+  it('merges extraParams in setMode(nextMode, extraParams) and setTab(nextTab, extraParams) with mode/tab taking precedence', async () => {
+    const updateParams = vi.fn();
+    type MyTab = 'build' | 'compare';
+    const parseTab = (raw?: string): MyTab => (raw === 'compare' ? 'compare' : 'build');
+
+    const harness = await mountHookHarness<MyTab>({
+      grade: 5,
+      params: { mode: 'explore', tab: 'build' },
+      updateParams,
+      buildWorksheet: makeWorksheetSpec,
+      defaultMode: 'explore',
+      defaultTab: 'build',
+      parseTab,
+      demoStepCount: 3,
+    });
+
+    harness.result.setMode('demo', { a: '12', b: '4', mode: 'explore' });
+    harness.render();
+    expect(harness.result.mode).toBe('demo');
+    expect(updateParams).toHaveBeenCalledTimes(1);
+    expect(updateParams).toHaveBeenLastCalledWith({ a: '12', b: '4', mode: 'demo' });
+
+    harness.result.setAutoPlay(true);
+    harness.render();
+    expect(harness.result.autoPlay).toBe(true);
+
+    updateParams.mockClear();
+    harness.result.setMode('guided', { clearMe: undefined });
+    harness.render();
+    expect(harness.result.mode).toBe('guided');
+    expect(harness.result.autoPlay).toBe(false);
+    expect(updateParams).toHaveBeenCalledTimes(1);
+    expect(updateParams).toHaveBeenLastCalledWith({ clearMe: undefined, mode: 'guided' });
+
+    updateParams.mockClear();
+    harness.result.setTab('compare', { n: '5.5', op: undefined, tab: 'build' });
+    harness.render();
+    expect(harness.result.tab).toBe('compare');
+    expect(updateParams).toHaveBeenCalledTimes(1);
+    expect(updateParams).toHaveBeenLastCalledWith({ n: '5.5', op: undefined, tab: 'compare' });
+
+    harness.unmount();
+  });
+
   it('advances Auto-Play via setTimeout at DEMO_SPEED_MS, calls playSound outside state updaters, and auto-stops at demoStepCount - 1', async () => {
     const onDemoStepChange = vi.fn();
     const harness = await mountHookHarness({

@@ -149,7 +149,7 @@ export function OrderedPairHelper({
           <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
             Plotted Pairs
           </div>
-          <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+          <div className="grid grid-cols-2 gap-1 @min-[1024px]:grid-cols-1">
             {plotted.map((pt, idx) => {
               const revealed = revealedIndices ? revealedIndices.has(idx) : true;
               const isSpot =
@@ -184,7 +184,7 @@ export function OrderedPairHelper({
           <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
             {activeShape.name} Vertices
           </div>
-          <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+          <div className="grid grid-cols-2 gap-1 @min-[1024px]:grid-cols-1">
             {activeShape.vertices.map((v, idx) => {
               const isMissingInChallenge =
                 (mode === 'guided' || mode === 'peek') && !solved && idx === activeShape.missingIndex;
@@ -226,7 +226,7 @@ export function OrderedPairHelper({
           <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
             Pattern Pairs
           </div>
-          <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+          <div className="grid grid-cols-2 gap-1 @min-[1024px]:grid-cols-1">
             {activePattern.points.map((pt, idx) => {
               const isTargetInChallenge =
                 (mode === 'guided' || mode === 'peek') &&

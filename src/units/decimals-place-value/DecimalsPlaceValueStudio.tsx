@@ -14,11 +14,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem, type WordProblemSpec } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { buildDecimalsPlaceValueWorksheet } from './worksheet.ts';
 import {
   compareDecimals,
@@ -42,13 +40,6 @@ import { RoundingNumberLine } from './components/RoundingNumberLine.tsx';
 
 type SubTopic = 'place-value' | 'compare' | 'round';
 type SprintTopic = 'mixed' | SubTopic;
-type SpeedKey = 'slow' | 'normal' | 'fast';
-
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2500,
-  normal: 1600,
-  fast: 900,
-};
 
 const DECIMAL_COLOR_KEY: ColorKeyItem[] = [
   { label: 'Whole', swatchClass: 'role-slate' },
@@ -235,23 +226,76 @@ const DEMO_PRESETS: DemoSlide[] = [
   },
 ];
 
-function parseInitialMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): SubTopic {
   if (raw === 'place-value' || raw === 'compare' || raw === 'round') return raw;
   return 'place-value';
 }
 
 export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlaceValueStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsPlaceValueWorksheet);
-  const [mode, setMode] = useState<StudioMode>(() => parseInitialMode(params.mode));
-  const [tab, setTab] = useState<SubTopic>(() => parseTab(params.tab));
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
+  const { setActiveSpeechText } = useClassroom();
+
+  // ---------- MODE 2: STEP-THROUGH DEMO STATE (needed before useStudioShell for demoStepCount) ----------
+  const [demoPresetIdx, setDemoPresetIdx] = useState(0);
+  const [customDemo, setCustomDemo] = useState<DemoSlide | null>(null);
+  const [customTopic, setCustomTopic] = useState<SubTopic>('place-value');
+  const [customShiftVal, setCustomShiftVal] = useState('0.47');
+  const [customShiftFactor, setCustomShiftFactor] = useState<-2 | -1 | 1 | 2>(1);
+  const [customCmpA, setCustomCmpA] = useState('3.4');
+  const [customCmpB, setCustomCmpB] = useState('3.38');
+  const [customRoundVal, setCustomRoundVal] = useState('4.672');
+  const [customRoundTarget, setCustomRoundTarget] = useState<RoundingTarget>('tenths');
+  const [customDemoErr, setCustomDemoErr] = useState<string | null>(null);
+  const [customDemoShiftMeta, setCustomDemoShiftMeta] = useState<{
+    input: string;
+    factorLabel: string;
+    shift: number;
+  } | null>(null);
+
+  const activeDemo = customDemo ?? DEMO_PRESETS[demoPresetIdx];
+
+  const resolvedParamMode: StudioMode =
+    params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint'
+      ? params.mode
+      : 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<SubTopic>({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildDecimalsPlaceValueWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'place-value',
+    parseTab,
+    demoStepCount: activeDemo.steps.length,
+    keypadHandler:
+      resolvedParamMode === 'guided' || resolvedParamMode === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
 
   // ---------- MODE 1: SANDBOX / EXPLORE ----------
   const initialN = useMemo(() => {
@@ -305,49 +349,181 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
     updateParams({ n: res.result });
   };
 
-  // ---------- MODE 2: STEP-THROUGH DEMO ----------
-  const [demoPresetIdx, setDemoPresetIdx] = useState(0);
-  const [demoStepIdx, setDemoStepIdx] = useState(0);
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
+  const activeSlide = activeDemo.steps[Math.min(demoStep, activeDemo.steps.length - 1)] ?? activeDemo.steps[0];
+  const demoAtEnd = demoStep >= activeDemo.steps.length - 1;
 
-  const activeDemo = DEMO_PRESETS[demoPresetIdx];
-  const activeSlide = activeDemo.steps[demoStepIdx];
-  const demoAtEnd = demoStepIdx >= activeDemo.steps.length - 1;
-
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoAtEnd) {
-      setDemoPlaying(false);
+  const handleLoadCustomDemo = () => {
+    if (customTopic === 'place-value') {
+      const parsed = parseDecimal(customShiftVal);
+      if (!parsed.valid) {
+        playSound('nudge');
+        setCustomDemoErr(parsed.error ?? 'Enter a valid decimal.');
+        return;
+      }
+      const shifted = shiftDecimalPowerOf10(parsed.canonical, customShiftFactor);
+      if (!shifted.valid) {
+        playSound('nudge');
+        setCustomDemoErr(shifted.error ?? 'Result is out of chart range.');
+        return;
+      }
+      const dirWord = customShiftFactor > 0 ? 'LEFT' : 'RIGHT';
+      const places = Math.abs(customShiftFactor);
+      const slide: DemoSlide = {
+        id: `custom-shift-${shifted.original}-${customShiftFactor}`,
+        label: `${shifted.original} ${shifted.factorLabel}`,
+        tag: 'Custom',
+        topic: 'place-value',
+        steps: [
+          {
+            narration: `Start with ${shifted.original} on the place-value chart.`,
+            shiftVal: shifted.original,
+            shiftDir: null,
+            highlightPlace: null,
+          },
+          {
+            narration: `The decimal point is anchored! ${shifted.factorLabel} shifts every digit ${places} place${places === 1 ? '' : 's'} ${dirWord}.`,
+            shiftVal: shifted.original,
+            shiftDir: null,
+            highlightPlace: customShiftFactor > 0 ? 'ones' : 'tenths',
+          },
+          {
+            narration: `Result: ${shifted.original} ${shifted.factorLabel} = ${shifted.result}. (${shifted.directionLabel})`,
+            shiftVal: shifted.result,
+            shiftDir: customShiftFactor > 0 ? 'left' : 'right',
+            highlightPlace: null,
+          },
+        ],
+      };
+      playSound('step');
+      setCustomDemoShiftMeta({ input: shifted.original, factorLabel: shifted.factorLabel, shift: customShiftFactor });
+      setCustomDemo(slide);
+      setCustomDemoErr(null);
+      resetDemo();
       return;
     }
-    const timer = window.setTimeout(() => {
-      setDemoStepIdx((p) => {
-        const next = Math.min(activeDemo.steps.length - 1, p + 1);
-        playSound(next === activeDemo.steps.length - 1 ? 'complete' : 'step');
-        return next;
-      });
-    }, SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, demoPlaying, demoAtEnd, activeDemo.steps.length, demoSpeed, playSound]);
 
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.min(activeDemo.steps.length - 1, p + 1));
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.max(0, p - 1));
+    if (customTopic === 'compare') {
+      const pa = parseDecimal(customCmpA);
+      if (!pa.valid) {
+        playSound('nudge');
+        setCustomDemoErr(pa.error ?? 'Enter a valid first decimal.');
+        return;
       }
+      const pb = parseDecimal(customCmpB);
+      if (!pb.valid) {
+        playSound('nudge');
+        setCustomDemoErr(pb.error ?? 'Enter a valid second decimal.');
+        return;
+      }
+      const res = compareDecimals(pa.rawNormalized, pb.rawNormalized);
+      const slide: DemoSlide = {
+        id: `custom-compare-${res.aRaw}-${res.bRaw}`,
+        label: `${res.aRaw} vs ${res.bRaw}`,
+        tag: 'Custom',
+        topic: 'compare',
+        steps: [
+          {
+            narration: `Compare ${res.aRaw} and ${res.bRaw}. First place both decimals on the aligned grid.`,
+            compareA: res.aRaw,
+            compareB: res.bRaw,
+            annexZeros: false,
+            activeCol: null,
+            revealRelation: false,
+          },
+          {
+            narration: `Step 1: Line up the decimal points and annex trailing zeros so both numbers reach the same place value.`,
+            compareA: res.aRaw,
+            compareB: res.bRaw,
+            annexZeros: true,
+            activeCol: null,
+            revealRelation: false,
+          },
+          {
+            narration:
+              res.decidingPlace && res.decidingPlaceLabel
+                ? `Step 2: Compare left to right — look at the ${res.decidingPlaceLabel} column first!`
+                : `Step 2: Check every place from left to right — every column matches!`,
+            compareA: res.aRaw,
+            compareB: res.bRaw,
+            annexZeros: true,
+            activeCol: res.decidingPlace,
+            revealRelation: false,
+          },
+          {
+            narration: res.explanation,
+            compareA: res.aRaw,
+            compareB: res.bRaw,
+            annexZeros: true,
+            activeCol: res.decidingPlace,
+            revealRelation: true,
+          },
+        ],
+      };
+      playSound('step');
+      setCustomDemoShiftMeta(null);
+      setCustomDemo(slide);
+      setCustomDemoErr(null);
+      resetDemo();
+      return;
+    }
+
+    const p = parseDecimal(customRoundVal);
+    if (!p.valid) {
+      playSound('nudge');
+      setCustomDemoErr(p.error ?? 'Enter a valid decimal to round.');
+      return;
+    }
+    const res = roundDecimal(p.rawNormalized, customRoundTarget);
+    const slide: DemoSlide = {
+      id: `custom-round-${res.input}-${customRoundTarget}`,
+      label: `Round ${res.input}`,
+      tag: 'Custom',
+      topic: 'round',
+      steps: [
+        {
+          narration: `Round ${res.input} to the nearest ${res.targetLabel}. It sits between ${res.lowerBound} and ${res.upperBound}.`,
+          roundVal: res.input,
+          roundTarget: customRoundTarget,
+          revealBounds: true,
+          revealMidpoint: false,
+          revealMarker: false,
+          revealAnswer: false,
+        },
+        {
+          narration: `Add the midpoint halfway between ${res.lowerBound} and ${res.upperBound}: ${res.midpoint}.`,
+          roundVal: res.input,
+          roundTarget: customRoundTarget,
+          revealBounds: true,
+          revealMidpoint: true,
+          revealMarker: false,
+          revealAnswer: false,
+        },
+        {
+          narration: `Plot ${res.input} on the line. The ${res.deciderLabel} decider digit is ${res.deciderDigit}.`,
+          roundVal: res.input,
+          roundTarget: customRoundTarget,
+          revealBounds: true,
+          revealMidpoint: true,
+          revealMarker: true,
+          revealAnswer: false,
+        },
+        {
+          narration: res.explanation,
+          roundVal: res.input,
+          roundTarget: customRoundTarget,
+          revealBounds: true,
+          revealMidpoint: true,
+          revealMarker: true,
+          revealAnswer: true,
+        },
+      ],
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, activeDemo.steps.length]);
+    playSound('step');
+    setCustomDemoShiftMeta(null);
+    setCustomDemo(slide);
+    setCustomDemoErr(null);
+    resetDemo();
+  };
 
   // ---------- MODE 3: GUIDED BUILDER ----------
   const [gShiftQ, setGShiftQ] = useState(() => generateShiftQuestion());
@@ -562,45 +738,42 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
   // Wire On-Screen Keypad to active Guided / Sprint input
   useEffect(() => {
     if (mode === 'guided' && !gSolved && (tab === 'place-value' || tab === 'round')) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedCheck();
         else if (key === 'BACKSPACE') setGInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGInput('');
         else if (key === '.') setGInput((v) => (v.includes('.') ? v : v + '.'));
         else setGInput((v) => (v.length < 7 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
     if (mode === 'sprint' && !sprintRevealed && sprintQ.kind !== 'compare') {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintSubmit();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key === '.') setSprintInput((v) => (v.includes('.') ? v : v + '.'));
         else setSprintInput((v) => (v.length < 7 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
 
-    registerKeypadHandler(null);
-  }, [mode, gSolved, tab, sprintRevealed, sprintQ.kind, handleGuidedCheck, handleSprintSubmit, registerKeypadHandler]);
+    keypadActionRef.current = null;
+  }, [mode, gSolved, tab, sprintRevealed, sprintQ.kind, handleGuidedCheck, handleSprintSubmit]);
 
+  const prevTabRef = useRef(tab);
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoPlaying(false);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
     setGStep(0);
     setGInput('');
     setGFeedback(null);
     setGSolved(false);
-  }, [params.tab]);
+  }, [tab]);
 
   const handleModeChange = (nextMode: StudioMode) => {
     setMode(nextMode);
-    setDemoPlaying(false);
-    updateParams({ mode: nextMode });
   };
 
   const handleTabChange = (nextTab: SubTopic) => {
@@ -610,7 +783,6 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
     setGInput('');
     setGFeedback(null);
     setGSolved(false);
-    updateParams({ tab: nextTab });
   };
 
   const renderSubTopicTabs = () => (
@@ -626,7 +798,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
             key={item.id}
             type="button"
             onClick={() => handleTabChange(item.id)}
-            className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:flex-none sm:text-sm ${
+            className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold transition @min-[640px]:flex-none @min-[640px]:text-sm ${
               active
                 ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20'
                 : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -694,16 +866,18 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const storySpec: WordProblemSpec = useMemo(() => {
     if (mode === 'demo') {
       if (activeDemo.topic === 'place-value') {
+        if (customDemo && customDemoShiftMeta) {
+          return {
+            kind: 'decimals-place-value',
+            sub: 'shift',
+            input: customDemoShiftMeta.input,
+            factorLabel: customDemoShiftMeta.factorLabel,
+            shift: customDemoShiftMeta.shift,
+          };
+        }
         return { kind: 'decimals-place-value', sub: 'shift', input: '0.47', factorLabel: '× 10', shift: 1 };
       }
       if (activeDemo.topic === 'compare') {
@@ -790,6 +964,8 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
     mode,
     tab,
     activeDemo.topic,
+    customDemo,
+    customDemoShiftMeta,
     activeSlide.compareA,
     activeSlide.compareB,
     activeSlide.roundVal,
@@ -807,7 +983,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
   ]);
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={handleModeChange}
@@ -1137,20 +1313,22 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
         {mode === 'demo' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
+              <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] @min-[640px]:text-xs">
                 Worked:
               </span>
               {DEMO_PRESETS.map((preset, idx) => {
-                const active = idx === demoPresetIdx;
+                const active = !customDemo && idx === demoPresetIdx;
                 return (
                   <button
                     key={preset.id}
                     type="button"
                     onClick={() => {
                       playSound('click');
-                      setDemoPlaying(false);
+                      setCustomDemo(null);
+                      setCustomDemoShiftMeta(null);
+                      setCustomDemoErr(null);
                       setDemoPresetIdx(idx);
-                      setDemoStepIdx(0);
+                      resetDemo();
                     }}
                     className={`min-h-[44px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition ${
                       active
@@ -1167,15 +1345,166 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
               })}
             </div>
 
+            {/* R5: Freeform Custom Problem Loader */}
+            <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3">
+              <div className="flex flex-col gap-2 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:items-center @min-[640px]:justify-between">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] @min-[640px]:text-xs">
+                    Custom Problem:
+                  </span>
+                  {(
+                    [
+                      { id: 'place-value', label: '×10 / ÷10 Shift' },
+                      { id: 'compare', label: 'Compare' },
+                      { id: 'round', label: 'Round' },
+                    ] as Array<{ id: SubTopic; label: string }>
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={customTopic === item.id}
+                      onClick={() => {
+                        playSound('click');
+                        setCustomTopic(item.id);
+                        setCustomDemoErr(null);
+                      }}
+                      className={`min-h-[44px] rounded-xl border px-3 py-1 text-xs font-extrabold transition ${
+                        customTopic === item.id
+                          ? 'border-teal-700 bg-white text-teal-900 shadow-xs'
+                          : 'border-transparent bg-transparent text-[var(--ink-muted)] hover:bg-white/60'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                {customTopic === 'place-value' && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={customShiftVal}
+                      onChange={(e) => {
+                        setCustomShiftVal(e.target.value);
+                        if (customDemoErr) setCustomDemoErr(null);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomDemo()}
+                      aria-label="Custom decimal to shift"
+                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                    />
+                    <select
+                      value={String(customShiftFactor)}
+                      onChange={(e) => {
+                        setCustomShiftFactor(Number(e.target.value) as -2 | -1 | 1 | 2);
+                        if (customDemoErr) setCustomDemoErr(null);
+                      }}
+                      aria-label="Power of 10 shift factor"
+                      className="min-h-[44px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                    >
+                      <option value="1">× 10</option>
+                      <option value="2">× 100</option>
+                      <option value="-1">÷ 10</option>
+                      <option value="-2">÷ 100</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleLoadCustomDemo}
+                      className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                    >
+                      Load
+                    </button>
+                  </div>
+                )}
+
+                {customTopic === 'compare' && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={customCmpA}
+                      onChange={(e) => {
+                        setCustomCmpA(e.target.value);
+                        if (customDemoErr) setCustomDemoErr(null);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomDemo()}
+                      aria-label="Custom first decimal to compare"
+                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                    />
+                    <span className="text-xs font-extrabold text-[var(--ink-soft)]">vs</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={customCmpB}
+                      onChange={(e) => {
+                        setCustomCmpB(e.target.value);
+                        if (customDemoErr) setCustomDemoErr(null);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomDemo()}
+                      aria-label="Custom second decimal to compare"
+                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleLoadCustomDemo}
+                      className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                    >
+                      Load
+                    </button>
+                  </div>
+                )}
+
+                {customTopic === 'round' && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={customRoundVal}
+                      onChange={(e) => {
+                        setCustomRoundVal(e.target.value);
+                        if (customDemoErr) setCustomDemoErr(null);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && handleLoadCustomDemo()}
+                      aria-label="Custom decimal to round"
+                      className="tabular-nums h-10 w-24 rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2 text-center text-sm font-black"
+                    />
+                    <select
+                      value={customRoundTarget}
+                      onChange={(e) => {
+                        setCustomRoundTarget(e.target.value as RoundingTarget);
+                        if (customDemoErr) setCustomDemoErr(null);
+                      }}
+                      aria-label="Custom rounding target place"
+                      className="min-h-[44px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                    >
+                      <option value="ones">Nearest ones</option>
+                      <option value="tenths">Nearest tenths</option>
+                      <option value="hundredths">Nearest hundredths</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleLoadCustomDemo}
+                      className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                    >
+                      Load
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {customDemoErr && (
+                <div role="status" aria-live="polite" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+                  {customDemoErr}
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={demoStepIdx === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.max(0, p - 1));
-                  }}
+                  disabled={demoStep === 0}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -1184,11 +1513,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 <button
                   type="button"
                   disabled={demoAtEnd}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.min(activeDemo.steps.length - 1, p + 1));
-                    playSound('step');
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
@@ -1196,22 +1521,27 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
-                    if (demoAtEnd) setDemoStepIdx(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoAtEnd) {
+                      setDemoStep(0);
+                      setAutoPlay(true);
+                    } else {
+                      setAutoPlay((p) => !p);
+                    }
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                    demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
+                    autoPlay ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx(0);
+                    resetDemo();
+                    playSound('click');
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
                 >
@@ -1222,13 +1552,14 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
               <div className="flex items-center gap-2">
                 <div className="flex rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
-                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
                     <button
                       key={s}
                       type="button"
-                      onClick={() => setDemoSpeed(s)}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
                       className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${
-                        demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                        speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
                       {s}
@@ -1236,7 +1567,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   ))}
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                  Step {demoStepIdx + 1} / {activeDemo.steps.length}
+                  Step {demoStep + 1} / {activeDemo.steps.length}
                 </span>
               </div>
             </div>
@@ -1246,13 +1577,13 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
               <SpeakButton text={activeSlide.narration} />
             </div>
 
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 @min-[640px]:p-6">
               {activeDemo.topic === 'place-value' && activeSlide.shiftVal && (
                 <PlaceValueChart
                   value={activeSlide.shiftVal}
                   shiftDirection={activeSlide.shiftDir ?? null}
                   highlightPlace={activeSlide.highlightPlace ?? null}
-                  animationKey={`${activeDemo.id}-${demoStepIdx}`}
+                  animationKey={`${activeDemo.id}-${demoStep}`}
                 />
               )}
 
@@ -1294,7 +1625,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   showForms={false}
                 />
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
                         <span>
@@ -1358,7 +1689,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -1383,7 +1714,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 />
 
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
                         <span>
@@ -1439,7 +1770,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -1467,7 +1798,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 />
 
                 <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
                         <span>
@@ -1547,7 +1878,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                     <div
                       role="status"
                       aria-live="polite"
-                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                         gFeedback.kind === 'error'
                           ? 'border-rose-300 bg-rose-50 text-rose-900'
                           : gFeedback.kind === 'success'
@@ -1611,13 +1942,13 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
               </button>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 @min-[640px]:p-6">
               {sprintQ.kind === 'shift' && (
                 <div className="space-y-4 text-center">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
                     Powers of 10 Shift
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-3xl font-black text-[var(--ink)] sm:text-4xl">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-3xl font-black text-[var(--ink)] @min-[640px]:text-4xl">
                     <span className="tabular-nums">
                       {sprintQ.data.number} {sprintQ.data.factorLabel} = ?
                     </span>
@@ -1656,7 +1987,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   <div className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
                     Identify Place Value Digit
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-black text-[var(--ink)] sm:text-2xl">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-black text-[var(--ink)] @min-[640px]:text-2xl">
                     <span>
                       Which digit is in the{' '}
                       <span className="rounded-lg bg-indigo-100 px-2 py-0.5 text-indigo-900">
@@ -1742,7 +2073,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                   <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
                     Round Decimal
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-2xl font-black text-[var(--ink)] sm:text-3xl">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-2xl font-black text-[var(--ink)] @min-[640px]:text-3xl">
                     <span>
                       Round <span className="tabular-nums text-teal-800">{sprintQ.data.value}</span> to the nearest{' '}
                       <span className="underline decoration-amber-400 decoration-4">{sprintQ.data.result.targetLabel}</span>
@@ -1780,7 +2111,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                  className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                     sprintStatus.kind === 'ok'
                       ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                       : 'border-rose-300 bg-rose-50 text-rose-900'

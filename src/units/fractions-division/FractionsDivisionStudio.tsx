@@ -16,9 +16,8 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
-import { DEMO_SPEED_MS, type DemoSpeed } from '../../hooks/useStudioShell.ts';
+import { useStudioShell, type DemoSpeed } from '../../hooks/useStudioShell.ts';
 import { toMixedNumber, type Fraction } from '../../math/fractions.ts';
 import {
   buildFairShareSteps,
@@ -37,8 +36,6 @@ import {
   type WholeFracStep,
 } from '../../math/fractionsDivision.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { EqualShareBarsSvg } from './components/EqualShareBarsSvg.tsx';
 import { FractionShareHelper } from './components/FractionShareHelper.tsx';
 import { buildFractionsDivisionWorksheet } from './worksheet.ts';
@@ -66,11 +63,6 @@ interface FractionsDivisionStudioProps {
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 function parseTab(raw?: string): SubTab {
   return raw === 'whole-frac' ? 'whole-frac' : 'fair-share';
 }
@@ -92,16 +84,54 @@ function parseInitialWholeFrac(params: Record<string, string>): { w: number; n: 
 }
 
 export function FractionsDivisionStudio({ params, updateParams }: FractionsDivisionStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(
-    buildFractionsDivisionWorksheet
-  );
+  const { setActiveSpeechText } = useClassroom();
 
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
+  const currentModeFromParams: StudioMode =
+    params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint'
+      ? params.mode
+      : 'explore';
+
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<SubTab>({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildFractionsDivisionWorksheet,
+    defaultMode: 'explore',
+    defaultTab: 'fair-share',
+    parseTab,
+    demoStepCount: 3,
+    keypadHandler:
+      currentModeFromParams === 'guided' || currentModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   const modeRef = useRef(mode);
   modeRef.current = mode;
-
-  const [tab, setTab] = useState<SubTab>(() => parseTab(params.tab));
   const tabRef = useRef(tab);
   tabRef.current = tab;
 
@@ -153,11 +183,6 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   const fairShareSteps = useMemo(() => buildFairShareSteps(fsSol), [fsSol]);
   const wholeFracSteps = useMemo(() => buildWholeFracSteps(wfSol), [wfSol]);
 
-  // Demo state
-  const [demoStep, setDemoStep] = useState(0);
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<DemoSpeed>('normal');
-
   // Guided / Sprint step state
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
   const [stepInput, setStepInput] = useState('');
@@ -188,11 +213,10 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
     setGFeedback(null);
     setGuidedStepIdx(0);
     setSprintStepIdx(0);
-    setDemoPlaying(false);
-    setDemoStep(0);
+    resetDemo();
     setSpotlightIndex(null);
     setCustomError(null);
-  }, [clearStepInputs]);
+  }, [clearStepInputs, resetDemo]);
 
   // Mount-once initialization check: ensure active problem params are reflected in URL hash if missing
   const didInitSyncRef = useRef(false);
@@ -231,30 +255,29 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sync params.tab cleanly without calling updateParams or playSound
+  // Reset per-tab state when tab changes (internal or external)
+  const prevTabRef = useRef(tab);
   useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    tabRef.current = nextTab;
-    setTab(nextTab);
+    if (prevTabRef.current === tab) return;
+    prevTabRef.current = tab;
     resetProgressForTabChange();
-  }, [params.tab, resetProgressForTabChange]);
+  }, [tab, resetProgressForTabChange]);
 
-  // Sync external hash changes (mode + normalized problem params) without calling updateParams or playSound
+  // Reset per-mode state when mode changes (internal or external)
+  const prevModeRef = useRef(mode);
   useEffect(() => {
-    const incomingMode = parseMode(params.mode);
-    if (incomingMode !== modeRef.current) {
-      modeRef.current = incomingMode;
-      setMode(incomingMode);
-      setDemoPlaying(false);
-      setDemoStep(0);
-      setSpotlightIndex(null);
-      setGFeedback(null);
-      clearStepInputs();
-      if (incomingMode === 'guided') setGuidedStepIdx(0);
-      if (incomingMode === 'sprint') setSprintStepIdx(0);
-    }
+    if (prevModeRef.current === mode) return;
+    prevModeRef.current = mode;
+    resetDemo();
+    setSpotlightIndex(null);
+    setGFeedback(null);
+    clearStepInputs();
+    if (mode === 'guided') setGuidedStepIdx(0);
+    if (mode === 'sprint') setSprintStepIdx(0);
+  }, [mode, resetDemo, clearStepInputs]);
 
+  // Sync external hash problem params without calling updateParams or playSound
+  useEffect(() => {
     const activeTab = parseTab(params.tab);
     if (activeTab === 'fair-share') {
       const fsCheck = validateFairShare(params.a ?? '', params.b ?? '');
@@ -298,49 +321,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
         resetProgressForTabChange();
       }
     }
-  }, [params.mode, params.tab, params.a, params.b, params.w, params.n, params.d, clearStepInputs, resetProgressForTabChange]);
-
-  // StrictMode-safe Demo Auto-Play timer using DEMO_SPEED_MS
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStep >= 2) {
-      setDemoPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const next = Math.min(2, demoStep + 1);
-      setDemoStep(next);
-      playSound(next >= 2 ? 'complete' : 'step');
-    }, DEMO_SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(timer);
-  }, [mode, demoPlaying, demoStep, demoSpeed, playSound]);
-
-  // Demo keyboard shortcuts (← / →)
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const next = Math.min(2, demoStep + 1);
-        if (next !== demoStep) {
-          setDemoStep(next);
-          playSound(next >= 2 ? 'complete' : 'step');
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const prev = Math.max(0, demoStep - 1);
-        if (prev !== demoStep) {
-          setDemoStep(prev);
-          playSound('click');
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStep, playSound]);
+  }, [params.tab, params.a, params.b, params.w, params.n, params.d, resetProgressForTabChange]);
 
   const applyFairShareProblem = useCallback(
     (nextA: number, nextB: number) => {
@@ -621,55 +602,39 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   };
 
   // Wire global On-Screen Keypad to active Guided / Sprint input
-  useEffect(() => {
-    if ((mode !== 'guided' && mode !== 'sprint') || isStepComplete || !activeStep) {
-      registerKeypadHandler(null);
-      return;
-    }
+  keypadActionRef.current =
+    (mode === 'guided' || mode === 'sprint') && !isStepComplete && activeStep
+      ? (key: KeypadKey) => {
+          const isSprint = mode === 'sprint';
+          const singleBox = activeStep.phase !== 'simplify' || isWholeSimplify;
+          if (key === 'ENTER') {
+            handleCheck(isSprint);
+            return;
+          }
+          if (singleBox) {
+            if (key === 'BACKSPACE') setStepInput((v) => v.slice(0, -1));
+            else if (key === 'CLEAR') setStepInput('');
+            else if (key !== '.') setStepInput((v) => (v.length < 3 ? v + key : v));
+            return;
+          }
 
-    const isSprint = mode === 'sprint';
-    const singleBox = activeStep.phase !== 'simplify' || isWholeSimplify;
-
-    registerKeypadHandler((key: KeypadKey) => {
-      if (key === 'ENTER') {
-        handleCheck(isSprint);
-        return;
-      }
-      if (singleBox) {
-        if (key === 'BACKSPACE') setStepInput((v) => v.slice(0, -1));
-        else if (key === 'CLEAR') setStepInput('');
-        else if (key !== '.') setStepInput((v) => (v.length < 3 ? v + key : v));
-        return;
-      }
-
-      const targetField =
-        isProperSimplify && activeSimplifyField === 'whole' ? 'num' : activeSimplifyField;
-      if (key === 'BACKSPACE') {
-        if (targetField === 'whole') setSimpWholeIn((v) => v.slice(0, -1));
-        else if (targetField === 'num') setSimpNumIn((v) => v.slice(0, -1));
-        else setSimpDenIn((v) => v.slice(0, -1));
-      } else if (key === 'CLEAR') {
-        if (targetField === 'whole') setSimpWholeIn('');
-        else if (targetField === 'num') setSimpNumIn('');
-        else setSimpDenIn('');
-      } else if (key !== '.') {
-        if (targetField === 'whole') setSimpWholeIn((v) => (v.length < 2 ? v + key : v));
-        else if (targetField === 'num') setSimpNumIn((v) => (v.length < 3 ? v + key : v));
-        else setSimpDenIn((v) => (v.length < 3 ? v + key : v));
-      }
-    });
-
-    return () => registerKeypadHandler(null);
-  }, [
-    mode,
-    isStepComplete,
-    activeStep,
-    isWholeSimplify,
-    isProperSimplify,
-    activeSimplifyField,
-    handleCheck,
-    registerKeypadHandler,
-  ]);
+          const targetField =
+            isProperSimplify && activeSimplifyField === 'whole' ? 'num' : activeSimplifyField;
+          if (key === 'BACKSPACE') {
+            if (targetField === 'whole') setSimpWholeIn((v) => v.slice(0, -1));
+            else if (targetField === 'num') setSimpNumIn((v) => v.slice(0, -1));
+            else setSimpDenIn((v) => v.slice(0, -1));
+          } else if (key === 'CLEAR') {
+            if (targetField === 'whole') setSimpWholeIn('');
+            else if (targetField === 'num') setSimpNumIn('');
+            else setSimpDenIn('');
+          } else if (key !== '.') {
+            if (targetField === 'whole') setSimpWholeIn((v) => (v.length < 2 ? v + key : v));
+            else if (targetField === 'num') setSimpNumIn((v) => (v.length < 3 ? v + key : v));
+            else setSimpDenIn((v) => (v.length < 3 ? v + key : v));
+          }
+        }
+      : null;
 
   // Explore click-to-reveal handlers
   const handleToggleExploreBar = (idx: number) => {
@@ -762,13 +727,6 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   useEffect(() => {
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
-
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
 
   // Guided / Sprint SVG configuration (non-spoiling for future steps!)
   const getGuidedOrSprintSvgProps = () => {
@@ -1009,7 +967,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
             ? `${a}/${b}`
             : '?';
       return (
-        <div className="flex flex-wrap items-center gap-1.5 text-base font-black sm:text-lg">
+        <div className="flex flex-wrap items-center gap-1.5 text-base font-black @min-[640px]:text-lg">
           <span className="role-slate tabular-nums rounded-lg border px-2.5 py-0.5">{a}</span>
           <span className="text-[var(--ink-soft)]">÷</span>
           <span className="role-amber tabular-nums rounded-lg border px-2.5 py-0.5">{b}</span>
@@ -1025,7 +983,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
         ? `${wfW * wfN}/${wfD}${wfSol.mixedLabel !== `${wfW * wfN}/${wfD}` ? ` = ${wfSol.mixedLabel}` : ''}`
         : '?';
     return (
-      <div className="flex flex-wrap items-center gap-1.5 text-base font-black sm:text-lg">
+      <div className="flex flex-wrap items-center gap-1.5 text-base font-black @min-[640px]:text-lg">
         <span className="role-amber tabular-nums rounded-lg border px-2.5 py-0.5">{wfW}</span>
         <span className="text-[var(--ink-soft)]">×</span>
         <span className="role-slate tabular-nums rounded-lg border px-2.5 py-0.5">
@@ -1038,22 +996,19 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {
           modeRef.current = m;
-          setMode(m);
-          setDemoPlaying(false);
-          setDemoStep(0);
+          resetDemo();
           setGFeedback(null);
           setGuidedStepIdx(0);
           setSprintStepIdx(0);
           setSpotlightIndex(null);
           clearStepInputs();
           if (tab === 'fair-share') {
-            updateParams({
-              mode: m,
+            setMode(m, {
               tab: 'fair-share',
               a: String(a),
               b: String(b),
@@ -1062,8 +1017,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               d: undefined,
             });
           } else {
-            updateParams({
-              mode: m,
+            setMode(m, {
               tab: 'whole-frac',
               w: String(wfW),
               n: String(wfN),
@@ -1095,11 +1049,9 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               onClick={() => {
                 playSound('click');
                 tabRef.current = item.id;
-                setTab(item.id);
                 resetProgressForTabChange();
                 if (item.id === 'fair-share') {
-                  updateParams({
-                    tab: 'fair-share',
+                  setTab('fair-share', {
                     a: String(a),
                     b: String(b),
                     w: undefined,
@@ -1107,8 +1059,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                     d: undefined,
                   });
                 } else {
-                  updateParams({
-                    tab: 'whole-frac',
+                  setTab('whole-frac', {
                     w: String(wfW),
                     n: String(wfN),
                     d: String(wfD),
@@ -1117,7 +1068,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                   });
                 }
               }}
-              className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45 sm:flex-none sm:text-sm ${
+              className={`min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-extrabold focus-visible:ring-3 focus-visible:ring-teal-700/45 @min-[640px]:flex-none @min-[640px]:text-sm ${
                 tab === item.id
                   ? 'bg-white text-teal-900 shadow-xs ring-1 ring-teal-600/20'
                   : 'text-[var(--ink-muted)]'
@@ -1252,7 +1203,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
 
             {tab === 'fair-share' ? (
               <>
-                <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-2">
+                <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:grid-cols-2">
                   <div>
                     <div className="mb-1 flex justify-between text-xs font-extrabold">
                       <span>Sandwiches (a)</span>
@@ -1325,7 +1276,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               </>
             ) : (
               <>
-                <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:grid-cols-3">
+                <div className="grid gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:grid-cols-3">
                   <div>
                     <div className="mb-1 flex justify-between text-xs font-extrabold">
                       <span>Whole (w)</span>
@@ -1392,7 +1343,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               </>
             )}
 
-            <div className={`grid gap-4 ${showHelper ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            <div className={`grid gap-4 ${showHelper ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0 space-y-3">
                 {tab === 'fair-share' ? (
                   <EqualShareBarsSvg
@@ -1465,14 +1416,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                 <button
                   type="button"
                   disabled={demoStep === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const prev = Math.max(0, demoStep - 1);
-                    if (prev !== demoStep) {
-                      setDemoStep(prev);
-                      playSound('click');
-                    }
-                  }}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 text-xs font-bold disabled:opacity-40 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -1481,14 +1425,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                 <button
                   type="button"
                   disabled={demoStep >= 2}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    const next = Math.min(2, demoStep + 1);
-                    if (next !== demoStep) {
-                      setDemoStep(next);
-                      playSound(next >= 2 ? 'complete' : 'step');
-                    }
-                  }}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-extrabold text-white disabled:opacity-40 focus-visible:ring-3 focus-visible:ring-teal-700/45"
                 >
                   Next
@@ -1496,29 +1433,28 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                 </button>
                 <button
                   type="button"
-                  aria-pressed={demoPlaying}
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     if (demoStep >= 2) {
-                      setDemoStep(0);
-                      setDemoPlaying(true);
+                      resetDemo();
+                      setAutoPlay(true);
                     } else {
-                      setDemoPlaying((p) => !p);
+                      setAutoPlay((p) => !p);
                     }
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
-                    demoPlaying
+                    autoPlay
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-[var(--border-warm)] bg-white text-[var(--ink)]'
                   }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStep(0);
+                    resetDemo();
                     playSound('click');
                   }}
                   aria-label="Reset demo steps"
@@ -1534,10 +1470,10 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                     <button
                       key={s}
                       type="button"
-                      aria-pressed={demoSpeed === s}
-                      onClick={() => setDemoSpeed(s)}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
                       className={`min-h-[44px] rounded-md px-2.5 py-0.5 capitalize focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
-                        demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                        speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
                       {s}
@@ -1555,7 +1491,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               <SpeakButton text={demoNarration} />
             </div>
 
-            <div className={`grid gap-4 ${showHelper ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+            <div className={`grid gap-4 ${showHelper ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
               <div className="min-w-0">
                 {tab === 'fair-share' ? (
                   <EqualShareBarsSvg
@@ -1640,7 +1576,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
 
             {/* Problem Headline + Step Pills */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] px-3.5 py-2.5">
-              <div className="tabular-nums text-xl font-black text-[var(--ink)] sm:text-2xl">
+              <div className="tabular-nums text-xl font-black text-[var(--ink)] @min-[640px]:text-2xl">
                 {tab === 'fair-share' ? `${a} ÷ ${b}` : `${wfW} × ${wfN}/${wfD}`}
                 {' = '}
                 <span className="role-emerald rounded-lg border px-2 py-0.5 text-lg">
@@ -1689,7 +1625,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
               const svgProps = getGuidedOrSprintSvgProps();
 
               return (
-                <div className={`grid gap-4 ${showRightHelper ? 'lg:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+                <div className={`grid gap-4 ${showRightHelper ? '@min-[1024px]:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
                   <div className="min-w-0 space-y-3">
                     {tab === 'fair-share' ? (
                       <EqualShareBarsSvg
@@ -1711,13 +1647,13 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
 
                     {/* Active Step Prompt Bar */}
                     {!isStepComplete && activeStep ? (
-                      <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 sm:p-4">
+                      <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-3 @min-[640px]:p-4">
                         <div className="text-center">
                           <div className="flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-wider text-teal-800">
                             <span>{activeStep.promptTitle}</span>
                             <SpeakButton text={guidedPrompt} />
                           </div>
-                          <div className="mt-1 text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
+                          <div className="mt-1 text-xs font-medium text-[var(--ink-muted)] @min-[640px]:text-sm">
                             {activeStep.promptTip}
                           </div>
                         </div>
@@ -1750,7 +1686,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
                       <div
                         role="status"
                         aria-live="polite"
-                        className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                        className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                           gFeedback.kind === 'ok'
                             ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                             : gFeedback.kind === 'info'

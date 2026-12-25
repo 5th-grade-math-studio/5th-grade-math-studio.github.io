@@ -13,11 +13,9 @@ import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildDecimalsAddSubWorksheet } from './worksheet.ts';
 import {
   ADD_SUB_PRESETS,
@@ -28,7 +26,7 @@ import {
   type AddSubOp,
   type AddSubPlaceKey,
 } from '../../math/decimalsAddSub.ts';
-import { decimalsEqual } from '../../math/decimalsPlaceValue.ts';
+import { decimalsEqual, parseDecimal } from '../../math/decimalsPlaceValue.ts';
 import { AlignedColumnGrid } from './components/AlignedColumnGrid.tsx';
 import { HundredthsAddSubGrid } from './components/HundredthsAddSubGrid.tsx';
 
@@ -40,23 +38,13 @@ const ADD_SUB_COLOR_KEY: ColorKeyItem[] = [
   { label: 'Regroup / 0', swatchClass: 'role-indigo' },
 ];
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = { slow: 2300, normal: 1500, fast: 850 };
-
 interface DecimalsAddSubStudioProps {
   params: Record<string, string>;
   updateParams: (patch: Record<string, string | undefined>) => void;
 }
 
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
-
 export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildDecimalsAddSubWorksheet);
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
+  const { setActiveSpeechText } = useClassroom();
 
   const [aStr, setAStr] = useState(params.a && validateAddSub(params.a, params.b ?? '0', params.op === 'sub' ? 'sub' : 'add').valid ? params.a : '0.45');
   const [bStr, setBStr] = useState(params.b && validateAddSub(params.a ?? '0.45', params.b, params.op === 'sub' ? 'sub' : 'add').valid ? params.b : '0.38');
@@ -67,16 +55,51 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
   const solution = useMemo(() => solveDecimalAddSub(aStr, bStr, op), [aStr, bStr, op]);
 
+  const resolvedParamMode: StudioMode =
+    params.mode === 'explore' || params.mode === 'demo' || params.mode === 'guided' || params.mode === 'sprint'
+      ? params.mode
+      : 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell({
+    grade: 5,
+    params,
+    updateParams,
+    buildWorksheet: buildDecimalsAddSubWorksheet,
+    defaultMode: 'explore',
+    demoStepCount: solution.steps.length + 1,
+    keypadHandler:
+      resolvedParamMode === 'guided' || resolvedParamMode === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
+
   // Sandbox toggles
   const [annexZeros, setAnnexZeros] = useState(true);
   const [showRegrouping, setShowRegrouping] = useState(true);
   const [revealExplore, setRevealExplore] = useState(true);
   const [showGridModel, setShowGridModel] = useState(true);
-
-  // Demo state
-  const [demoStepIdx, setDemoStepIdx] = useState(0); // 0 = aligned start, 1..steps.length
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
 
   // Guided state
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
@@ -108,51 +131,15 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
       setDraftA(nextA);
       setDraftB(nextB);
       setDraftErr(null);
-      setDemoStepIdx(0);
-      setDemoPlaying(false);
+      resetDemo();
       setGuidedStepIdx(0);
       setGuidedAnnexed(false);
       setGuidedInput('');
       setGuidedFeedback(null);
       updateParams({ a: nextA, b: nextB, op: nextOp });
     },
-    [playSound, updateParams]
+    [playSound, resetDemo, updateParams]
   );
-
-  // Demo Auto-play & keyboard arrows
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStepIdx >= solution.steps.length) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      setDemoStepIdx((p) => {
-        const next = Math.min(solution.steps.length, p + 1);
-        playSound(next === solution.steps.length ? 'complete' : 'step');
-        return next;
-      });
-    }, SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStepIdx, solution.steps.length, demoSpeed, playSound]);
-
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.min(solution.steps.length, p + 1));
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        setDemoStepIdx((p) => Math.max(0, p - 1));
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mode, solution.steps.length]);
 
   const computeSets = (count: number) => {
     const revealedPlaces = new Set<AddSubPlaceKey>();
@@ -172,7 +159,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
     return { revealedPlaces, revealedCarries, revealedBorrows };
   };
 
-  const demoSets = useMemo(() => computeSets(demoStepIdx), [demoStepIdx, solution]); // eslint-disable-line react-hooks/exhaustive-deps
+  const demoSets = useMemo(() => computeSets(demoStep), [demoStep, solution]); // eslint-disable-line react-hooks/exhaustive-deps
   const guidedSets = useMemo(() => computeSets(guidedStepIdx), [guidedStepIdx, solution]); // eslint-disable-line react-hooks/exhaustive-deps
   const guidedDone = guidedStepIdx >= solution.steps.length;
   const activeGuidedStep = !guidedDone ? solution.steps[guidedStepIdx] : null;
@@ -211,9 +198,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
   const demoOverrideTops = useMemo(() => {
     if (solution.op !== 'sub') return undefined;
-    if (demoStepIdx === 0) return {};
-    return solution.steps[demoStepIdx - 1]?.topSnapshotAfterStep;
-  }, [solution, demoStepIdx]);
+    if (demoStep === 0) return {};
+    return solution.steps[demoStep - 1]?.topSnapshotAfterStep;
+  }, [solution, demoStep]);
 
   const handleGuidedCheck = useCallback(() => {
     if (!activeGuidedStep || !guidedInput.trim()) return;
@@ -263,31 +250,29 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
   useEffect(() => {
     if (mode === 'guided' && !guidedDone && !needsAnnexStep) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedCheck();
         else if (key === 'BACKSPACE') setGuidedInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedInput('');
         else if (key !== '.') setGuidedInput(key);
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'sprint' && !sprintRevealed) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintCheck();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key === '.') setSprintInput((v) => (v.includes('.') ? v : v + '.'));
         else setSprintInput((v) => (v.length < 7 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
-  }, [mode, guidedDone, needsAnnexStep, sprintRevealed, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+    keypadActionRef.current = null;
+  }, [mode, guidedDone, needsAnnexStep, sprintRevealed, handleGuidedCheck, handleSprintCheck]);
 
   const handleModeChange = (m: StudioMode) => {
     setMode(m);
-    setDemoPlaying(false);
-    updateParams({ mode: m });
   };
 
   // Read Aloud speech registration (priority: feedback > demoNarration > guidedPrompt > exploreSummary)
@@ -295,9 +280,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
     mode === 'guided' ? (guidedFeedback?.text ?? null) : mode === 'sprint' ? (sprintStatus?.text ?? null) : null;
   const demoNarration =
     mode === 'demo'
-      ? demoStepIdx === 0
+      ? demoStep === 0
         ? `Line up the decimal points${solution.isRagged ? ' and annex trailing zeros' : ''}. Press Next Step (or →) to start in the rightmost column.`
-        : solution.steps[demoStepIdx - 1].narration
+        : solution.steps[demoStep - 1].narration
       : null;
   const guidedOrSprintPrompt =
     mode === 'guided'
@@ -324,24 +309,25 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
   const renderProblemControls = (compact = false) => (
-    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-      <div className="flex items-center gap-1.5">
+    <div className="flex flex-col gap-2 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:items-center @min-[640px]:justify-between">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] @min-[640px]:text-xs">
+          Custom Problem:
+        </span>
         <div className="flex shrink-0 rounded-xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-0.5 text-xs font-bold">
           {(['add', 'sub'] as AddSubOp[]).map((k) => (
             <button
               key={k}
               type="button"
+              aria-pressed={op === k}
               onClick={() => {
-                const candidateA = k === 'sub' && Number(draftA) < Number(draftB) ? draftB : draftA;
-                const candidateB = k === 'sub' && Number(draftA) < Number(draftB) ? draftA : draftB;
+                const pa = parseDecimal(draftA);
+                const pb = parseDecimal(draftB);
+                const shouldSwap =
+                  k === 'sub' && pa.valid && pb.valid && pa.scaledThousandths < pb.scaledThousandths;
+                const candidateA = shouldSwap ? draftB : draftA;
+                const candidateB = shouldSwap ? draftA : draftB;
                 applyProblem(candidateA, candidateB, k);
               }}
               className={`min-h-[44px] rounded-lg px-2.5 py-1 ${
@@ -360,7 +346,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
           onChange={(e) => setDraftA(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB, op)}
           aria-label="First decimal"
-          className="tabular-nums h-10 w-[68px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-1.5 text-center text-sm font-black sm:h-9 sm:w-20"
+          className="tabular-nums h-10 w-[68px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-1.5 text-center text-sm font-black @min-[640px]:h-9 @min-[640px]:w-20"
         />
         <span className="font-black text-amber-700">{op === 'add' ? '+' : '−'}</span>
         <input
@@ -370,7 +356,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
           onChange={(e) => setDraftB(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyProblem(draftA, draftB, op)}
           aria-label="Second decimal"
-          className="tabular-nums h-10 w-[68px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-1.5 text-center text-sm font-black sm:h-9 sm:w-20"
+          className="tabular-nums h-10 w-[68px] rounded-xl border-[1.5px] border-[var(--border-warm)] bg-white px-1.5 text-center text-sm font-black @min-[640px]:h-9 @min-[640px]:w-20"
         />
         <button
           type="button"
@@ -400,7 +386,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <ModeSwitcher
         mode={mode}
         onChange={handleModeChange}
@@ -448,7 +434,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
         {/* Preset strip for Explore / Demo / Guided */}
         {mode !== 'sprint' && (
           <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] sm:text-xs">
+            <span className="mr-0.5 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)] @min-[640px]:text-xs">
               Presets:
             </span>
             {ADD_SUB_PRESETS.map((p) => {
@@ -563,11 +549,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={demoStepIdx === 0}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.max(0, p - 1));
-                  }}
+                  disabled={demoStep === 0}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -575,12 +558,8 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                 </button>
                 <button
                   type="button"
-                  disabled={demoStepIdx >= solution.steps.length}
-                  onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.min(solution.steps.length, p + 1));
-                    playSound('step');
-                  }}
+                  disabled={demoStep >= solution.steps.length}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Next Step
@@ -588,22 +567,27 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoPlay}
                   onClick={() => {
-                    if (demoStepIdx >= solution.steps.length) setDemoStepIdx(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoStep >= solution.steps.length) {
+                      setDemoStep(0);
+                      setAutoPlay(true);
+                    } else {
+                      setAutoPlay((p) => !p);
+                    }
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                    demoPlaying ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
+                    autoPlay ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-[var(--border-warm)] bg-white'
                   }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setDemoPlaying(false);
-                    setDemoStepIdx(0);
+                    resetDemo();
+                    playSound('click');
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
                 >
@@ -613,19 +597,20 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex rounded-lg border border-[var(--border-warm)] bg-white p-0.5 text-[11px] font-bold">
-                  {(['slow', 'normal', 'fast'] as SpeedKey[]).map((s) => (
+                  {(['slow', 'normal', 'fast'] as const).map((s) => (
                     <button
                       key={s}
                       type="button"
-                      onClick={() => setDemoSpeed(s)}
-                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
+                      className={`min-h-[44px] rounded-md px-2.5 py-1 capitalize ${speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'}`}
                     >
                       {s}
                     </button>
                   ))}
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                  Step {demoStepIdx} / {solution.steps.length}
+                  Step {demoStep} / {solution.steps.length}
                 </span>
               </div>
             </div>
@@ -643,10 +628,10 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               revealedCarries={demoSets.revealedCarries}
               revealedBorrows={demoSets.revealedBorrows}
               overrideTops={demoOverrideTops}
-              activePlace={demoStepIdx > 0 ? solution.steps[demoStepIdx - 1].place : null}
+              activePlace={demoStep > 0 ? solution.steps[demoStep - 1].place : null}
             />
 
-            {demoStepIdx >= solution.steps.length && solution.hundredthsGridEligible && (
+            {demoStep >= solution.steps.length && solution.hundredthsGridEligible && (
               <HundredthsAddSubGrid solution={solution} />
             )}
           </div>
@@ -674,7 +659,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
             />
 
             {needsAnnexStep && (
-              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-indigo-200 bg-indigo-50/80 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-indigo-200 bg-indigo-50/80 p-4 @min-[640px]:flex-row @min-[640px]:items-center">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-indigo-950">
                     <span>Step 0: Line up place values by annexing trailing zeros!</span>
@@ -700,7 +685,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
             {!needsAnnexStep && activeGuidedStep && (
               <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:items-center @min-[640px]:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-base font-extrabold text-[var(--ink)]">
                       <span>{activeGuidedStep.promptTitle}</span>
@@ -747,7 +732,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                    className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                       guidedFeedback.kind === 'error'
                         ? 'border-rose-300 bg-rose-50 text-rose-900'
                         : guidedFeedback.kind === 'success'
@@ -764,7 +749,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
             {guidedDone && (
               <div className="space-y-4">
-                <div className="animate-step-pop flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 sm:flex-row sm:items-center">
+                <div className="animate-step-pop flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 @min-[640px]:flex-row @min-[640px]:items-center">
                   <div>
                     <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Complete!</div>
                     <div className="tabular-nums text-2xl font-black text-emerald-950">{solution.equationLabel}</div>
@@ -828,7 +813,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
               </button>
             </div>
 
-            <div className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 sm:p-6">
+            <div className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[#fffdf9] p-4 @min-[640px]:p-6">
               <div className="flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-wider text-teal-800">
                 <span className="tabular-nums">Solve: {sprintSol.aRaw} {sprintSol.op === 'add' ? '+' : '−'} {sprintSol.bRaw}</span>
                 <SpeakButton text={`${sprintSol.aRaw} ${sprintSol.op === 'add' ? '+' : '−'} ${sprintSol.bRaw} = ?`} />
@@ -868,7 +853,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold @min-[640px]:text-sm ${
                     sprintStatus.kind === 'ok'
                       ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
                       : 'border-rose-300 bg-rose-50 text-rose-900'

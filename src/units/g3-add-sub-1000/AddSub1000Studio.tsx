@@ -10,13 +10,13 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
-import { ModeSwitcher, type ColorKeyItem, type StudioMode } from '../../components/ModeSwitcher.tsx';
+import { ModeSwitcher, type ColorKeyItem } from '../../components/ModeSwitcher.tsx';
 import { QuickTipCard } from '../../components/QuickTipCard.tsx';
 import { SpeakButton } from '../../components/SpeakButton.tsx';
 import { INITIAL_SPRINT_STATS, SprintScoreboard, type SprintStats } from '../../components/SprintScoreboard.tsx';
 import { StoryContextCard } from '../../components/StoryContextCard.tsx';
-import { useWorksheetPrint } from '../../components/worksheet/PrintWorksheetButton.tsx';
 import { useClassroom, type KeypadKey } from '../../context/ClassroomContext.tsx';
+import { useStudioShell } from '../../hooks/useStudioShell.ts';
 import { buildWordProblem } from '../../math/wordProblems.ts';
 import {
   ADD_PRESETS,
@@ -40,8 +40,6 @@ import {
   type PlaceKey,
   type RoundTarget,
 } from '../../math/g3AddSub1000.ts';
-import { isEditableEventTarget } from '../../utils/keyboard.ts';
-import { stopSpeaking } from '../../utils/speech.ts';
 import { PlaceValueVerticalBoard } from './components/PlaceValueVerticalBoard.tsx';
 import { RoundingNumberLineSvg } from './components/RoundingNumberLineSvg.tsx';
 import { buildG3AddSub1000Worksheet } from './worksheet.ts';
@@ -59,19 +57,7 @@ const COLOR_KEY: ColorKeyItem[] = [
   { label: 'Carry / Borrow / Mid', swatchClass: 'role-indigo' },
 ];
 
-type SpeedKey = 'slow' | 'normal' | 'fast';
-const SPEED_MS: Record<SpeedKey, number> = {
-  slow: 2500,
-  normal: 1600,
-  fast: 900,
-};
-
 type SprintFilter = 'mixed' | G3Unit3Tab;
-
-function parseMode(raw?: string): StudioMode {
-  if (raw === 'explore' || raw === 'demo' || raw === 'guided' || raw === 'sprint') return raw;
-  return 'explore';
-}
 
 function parseTab(raw?: string): G3Unit3Tab {
   if (raw === 'rounding' || raw === 'addition' || raw === 'subtraction') return raw;
@@ -108,35 +94,7 @@ const GUIDED_SUB_POOL: Array<[number, number]> = [
 ];
 
 export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps) {
-  const { playSound, registerKeypadHandler, setActiveSpeechText } = useClassroom();
-  const { triggerPrint, triggerDownloadPdf, pdfLoading, pdfNotice, printOverlay } = useWorksheetPrint(buildG3AddSub1000Worksheet);
-
-  const [mode, setMode] = useState<StudioMode>(() => parseMode(params.mode));
-  const [tab, setTab] = useState<G3Unit3Tab>(() => parseTab(params.tab));
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-
-  useEffect(() => {
-    const nextTab = parseTab(params.tab);
-    if (nextTab === tabRef.current) return;
-    setTab(nextTab);
-    setDemoPlaying(false);
-    setDemoStepIdx(0);
-    setGuidedRoundStep(0);
-    setGuidedStepIdx(0);
-    setGuidedInput('');
-    setGuidedFeedback(null);
-    setGuidedDone(false);
-    if (modeRef.current === 'sprint') {
-      setSprintFilter(nextTab);
-      setSprintProblem((prev) => generateG3Unit3SprintProblem(nextTab, Math.random, prev.key));
-      setSprintInput('');
-      setSprintFeedback(null);
-      setSprintSolved(false);
-    }
-  }, [params.tab]);
+  const { setActiveSpeechText } = useClassroom();
 
   // Tab 1: Rounding state (1..999)
   const [roundN, setRoundN] = useState<number>(() => {
@@ -183,11 +141,6 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     () => new Set<PlaceKey>(['th', 'h', 't', 'o'])
   );
 
-  // Demo state
-  const [demoStepIdx, setDemoStepIdx] = useState<number>(0);
-  const [demoPlaying, setDemoPlaying] = useState<boolean>(false);
-  const [demoSpeed, setDemoSpeed] = useState<SpeedKey>('normal');
-
   // Guided state
   const [guidedRoundStep, setGuidedRoundStep] = useState<0 | 1>(0);
   const [guidedStepIdx, setGuidedStepIdx] = useState<number>(0);
@@ -212,6 +165,54 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   const roundDemoSteps = useMemo(() => buildRoundingDemoSteps(roundN, roundNearest), [roundN, roundNearest]);
   const addSolution = useMemo(() => solveAddWithin1000(addA, addB), [addA, addB]);
   const subSolution = useMemo(() => solveSubtractWithin1000(subA, subB), [subA, subB]);
+
+  const tabFromParams = parseTab(params.tab);
+  const demoStepCount = useMemo(() => {
+    if (tabFromParams === 'rounding') return roundDemoSteps.length;
+    if (tabFromParams === 'addition') return addSolution.steps.length + 1;
+    return subSolution.steps.length + 1;
+  }, [tabFromParams, roundDemoSteps.length, addSolution.steps.length, subSolution.steps.length]);
+
+  const activeModeFromParams = params.mode ?? 'explore';
+  const keypadActionRef = useRef<((key: KeypadKey) => void) | null>(null);
+  const stableKeypadHandler = useCallback((key: KeypadKey) => {
+    keypadActionRef.current?.(key);
+  }, []);
+
+  const {
+    mode,
+    setMode,
+    tab,
+    setTab,
+    demoStep,
+    setDemoStep,
+    autoPlay,
+    setAutoPlay,
+    speed,
+    setSpeed,
+    stepDemoPrev,
+    stepDemoNext,
+    resetDemo,
+    triggerPrint,
+    triggerDownloadPdf,
+    pdfLoading,
+    pdfNotice,
+    printOverlay,
+    playSound,
+  } = useStudioShell<G3Unit3Tab>({
+    grade: 3,
+    params,
+    updateParams,
+    buildWorksheet: buildG3AddSub1000Worksheet,
+    defaultMode: 'explore',
+    defaultTab: 'rounding',
+    parseTab,
+    demoStepCount,
+    keypadHandler:
+      activeModeFromParams === 'guided' || activeModeFromParams === 'sprint'
+        ? stableKeypadHandler
+        : null,
+  });
 
   const activeVerticalSol = tab === 'addition' ? addSolution : subSolution;
 
@@ -241,15 +242,14 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       setRoundNearest(nextNearest);
       setRoundDraft(String(clamped));
       setRoundErr(null);
-      setDemoStepIdx(0);
-      setDemoPlaying(false);
+      resetDemo();
       setGuidedRoundStep(0);
       setGuidedInput('');
       setGuidedFeedback(null);
       setGuidedDone(false);
       updateParams({ n: String(clamped), nearest: String(nextNearest) });
     },
-    [updateParams]
+    [resetDemo, updateParams]
   );
 
   const applyAddition = useCallback(
@@ -266,15 +266,14 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       setAddDraftB(String(nextB));
       setAddErr(null);
       setExploreRevealedPlaces(new Set<PlaceKey>(['th', 'h', 't', 'o']));
-      setDemoStepIdx(0);
-      setDemoPlaying(false);
+      resetDemo();
       setGuidedStepIdx(0);
       setGuidedInput('');
       setGuidedFeedback(null);
       setGuidedDone(false);
       updateParams({ a: String(nextA), b: String(nextB) });
     },
-    [playSound, updateParams]
+    [playSound, resetDemo, updateParams]
   );
 
   const applySubtraction = useCallback(
@@ -291,15 +290,14 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       setSubDraftB(String(nextB));
       setSubErr(null);
       setExploreRevealedPlaces(new Set<PlaceKey>(['th', 'h', 't', 'o']));
-      setDemoStepIdx(0);
-      setDemoPlaying(false);
+      resetDemo();
       setGuidedStepIdx(0);
       setGuidedInput('');
       setGuidedFeedback(null);
       setGuidedDone(false);
       updateParams({ sa: String(nextA), sb: String(nextB) });
     },
-    [playSound, updateParams]
+    [playSound, resetDemo, updateParams]
   );
 
   const handleLoadCustomRound = () => {
@@ -388,15 +386,15 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     return s;
   }, [subSolution]);
 
-  const demoBoardSets = useMemo(() => computeBoardSets(demoStepIdx), [computeBoardSets, demoStepIdx]);
+  const demoBoardSets = useMemo(() => computeBoardSets(demoStep), [computeBoardSets, demoStep]);
   const guidedBoardSets = useMemo(() => computeBoardSets(guidedStepIdx), [computeBoardSets, guidedStepIdx]);
 
   const demoOverrideTops = useMemo(() => {
     if (tab !== 'subtraction') return undefined;
-    if (demoStepIdx === 0) return {};
-    const idx = Math.min(demoStepIdx - 1, subSolution.steps.length - 1);
+    if (demoStep === 0) return {};
+    const idx = Math.min(demoStep - 1, subSolution.steps.length - 1);
     return subSolution.steps[idx]?.topSnapshotAfter;
-  }, [tab, demoStepIdx, subSolution.steps]);
+  }, [tab, demoStep, subSolution.steps]);
 
   const guidedOverrideTops = useMemo(() => {
     if (tab !== 'subtraction') return undefined;
@@ -406,10 +404,10 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   }, [tab, guidedStepIdx, subSolution.steps]);
 
   const demoCrossedIntermediates = useMemo(() => {
-    if (tab !== 'subtraction' || demoStepIdx === 0) return undefined;
-    const idx = Math.min(demoStepIdx - 1, subSolution.steps.length - 1);
+    if (tab !== 'subtraction' || demoStep === 0) return undefined;
+    const idx = Math.min(demoStep - 1, subSolution.steps.length - 1);
     return subSolution.steps[idx]?.crossedIntermediate;
-  }, [tab, demoStepIdx, subSolution.steps]);
+  }, [tab, demoStep, subSolution.steps]);
 
   const guidedCrossedIntermediates = useMemo(() => {
     if (tab !== 'subtraction' || guidedStepIdx === 0) return undefined;
@@ -418,7 +416,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   }, [tab, guidedStepIdx, subSolution.steps]);
 
   const activeDemoVerticalStep =
-    tab !== 'rounding' && demoStepIdx > 0 ? activeVerticalSol.steps[demoStepIdx - 1] ?? null : null;
+    tab !== 'rounding' && demoStep > 0 ? activeVerticalSol.steps[demoStep - 1] ?? null : null;
 
   const activeGuidedVerticalStep =
     tab !== 'rounding' && !guidedDone ? activeVerticalSol.steps[guidedStepIdx] ?? null : null;
@@ -448,47 +446,6 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     }
     return null;
   }, [activeGuidedVerticalStep]);
-
-  // Demo Auto-play & keyboard arrows (StrictMode-safe: playSound outside state updater)
-  useEffect(() => {
-    if (mode !== 'demo' || !demoPlaying) return;
-    if (demoStepIdx >= maxDemoIdx) {
-      setDemoPlaying(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      const next = Math.min(maxDemoIdx, demoStepIdx + 1);
-      playSound(next === maxDemoIdx ? 'complete' : 'step');
-      setDemoStepIdx(next);
-    }, SPEED_MS[demoSpeed]);
-    return () => window.clearTimeout(t);
-  }, [mode, demoPlaying, demoStepIdx, maxDemoIdx, demoSpeed, playSound]);
-
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e)) return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const next = Math.min(maxDemoIdx, demoStepIdx + 1);
-        if (next !== demoStepIdx) {
-          playSound(next === maxDemoIdx ? 'complete' : 'step');
-          setDemoStepIdx(next);
-        }
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setDemoPlaying(false);
-        const prev = Math.max(0, demoStepIdx - 1);
-        if (prev !== demoStepIdx) {
-          playSound('click');
-          setDemoStepIdx(prev);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, demoStepIdx, maxDemoIdx, playSound]);
 
   // Guided check & show step handlers
   const handleGuidedCheck = useCallback(() => {
@@ -676,38 +633,38 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   // Keypad integration
   useEffect(() => {
     if (mode === 'guided' && !guidedDone) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleGuidedCheck();
         else if (key === 'BACKSPACE') setGuidedInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setGuidedInput('');
         else if (key !== '.') setGuidedInput((v) => (v.length < 4 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
     if (mode === 'sprint' && !sprintSolved) {
-      registerKeypadHandler((key: KeypadKey) => {
+      keypadActionRef.current = (key: KeypadKey) => {
         if (key === 'ENTER') handleSprintCheck();
         else if (key === 'BACKSPACE') setSprintInput((v) => v.slice(0, -1));
         else if (key === 'CLEAR') setSprintInput('');
         else if (key !== '.') setSprintInput((v) => (v.length < 4 ? v + key : v));
-      });
-      return () => registerKeypadHandler(null);
+      };
+      return;
     }
-    registerKeypadHandler(null);
-  }, [mode, guidedDone, sprintSolved, handleGuidedCheck, handleSprintCheck, registerKeypadHandler]);
+    keypadActionRef.current = null;
+  }, [mode, guidedDone, sprintSolved, handleGuidedCheck, handleSprintCheck]);
 
   // Narration & speech text
   const demoNarration = useMemo(() => {
     if (tab === 'rounding') {
-      const st = roundDemoSteps[Math.min(demoStepIdx, roundDemoSteps.length - 1)];
+      const st = roundDemoSteps[Math.min(demoStep, roundDemoSteps.length - 1)];
       return st ? `Step ${st.stepNumber}: ${st.title}. ${st.narration}` : '';
     }
-    if (demoStepIdx === 0) {
+    if (demoStep === 0) {
       return `Line up ${activeVerticalSol.hasThousands ? 'Th | H | T | O' : 'H | T | O'} columns cleanly. Press Next Step (or →) to start in the Ones column.`;
     }
-    const st = activeVerticalSol.steps[Math.min(demoStepIdx - 1, activeVerticalSol.steps.length - 1)];
+    const st = activeVerticalSol.steps[Math.min(demoStep - 1, activeVerticalSol.steps.length - 1)];
     return st ? `Step ${st.stepNumber}: ${st.title}. ${st.narration}` : '';
-  }, [tab, roundDemoSteps, demoStepIdx, activeVerticalSol]);
+  }, [tab, roundDemoSteps, demoStep, activeVerticalSol]);
 
   const activeSpeechText = useMemo(() => {
     if (mode === 'sprint') return sprintFeedback?.text ?? sprintProblem.prompt;
@@ -745,17 +702,8 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     setActiveSpeechText(activeSpeechText);
   }, [activeSpeechText, setActiveSpeechText]);
 
-  useEffect(() => {
-    return () => {
-      setActiveSpeechText(null);
-      stopSpeaking();
-    };
-  }, [setActiveSpeechText]);
-
-  const handleModeChange = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    setDemoPlaying(false);
-    setDemoStepIdx(0);
+  const handleModeChange = (nextMode: typeof mode) => {
+    resetDemo();
     setGuidedRoundStep(0);
     setGuidedStepIdx(0);
     setGuidedInput('');
@@ -768,14 +716,12 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       setSprintFeedback(null);
       setSprintSolved(false);
     }
-    updateParams({ mode: nextMode, tab });
+    setMode(nextMode, { tab });
   };
 
   const handleTabChange = (nextTab: G3Unit3Tab) => {
     playSound('click');
-    setTab(nextTab);
-    setDemoPlaying(false);
-    setDemoStepIdx(0);
+    resetDemo();
     setGuidedRoundStep(0);
     setGuidedStepIdx(0);
     setGuidedInput('');
@@ -788,7 +734,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
       setSprintFeedback(null);
       setSprintSolved(false);
     }
-    updateParams({ tab: nextTab });
+    setTab(nextTab);
   };
 
   const renderProblemControls = () => {
@@ -1036,7 +982,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+    <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide text-amber-900">
@@ -1134,7 +1080,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   role="tab"
                   aria-selected={active}
                   onClick={() => handleTabChange(item.id)}
-                  className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:text-sm ${
+                  className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition @min-[640px]:text-sm ${
                     active
                       ? 'bg-amber-700 text-white shadow-sm'
                       : 'text-[var(--ink-muted)] hover:bg-white/80 hover:text-[var(--ink)]'
@@ -1155,9 +1101,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
             {renderProblemControls()}
 
             {tab === 'rounding' ? (
-              <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 sm:p-4">
+              <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 @min-[640px]:p-4">
                 <RoundingNumberLineSvg result={roundResult} />
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-bold text-emerald-950 sm:text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-bold text-emerald-950 @min-[640px]:text-sm">
                   <span className="tabular-nums">{roundResult.explanation}</span>
                   <SpeakButton text={roundResult.explanation} />
                 </div>
@@ -1204,8 +1150,8 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   </span>
                 </div>
 
-                <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 sm:p-4">
+                <div className="grid min-w-0 gap-4 @min-[1024px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                  <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 @min-[640px]:p-4">
                     <PlaceValueVerticalBoard
                       solution={activeVerticalSol}
                       showRegrouping={exploreShowRegrouping}
@@ -1227,7 +1173,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     />
                   </div>
 
-                  <div className="min-w-0 space-y-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/65 p-3 sm:p-4">
+                  <div className="min-w-0 space-y-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/65 p-3 @min-[640px]:p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black uppercase tracking-wide text-amber-900">
                         Step-by-Step Breakdown
@@ -1263,12 +1209,8 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={demoStepIdx === 0}
-                  onClick={() => {
-                    playSound('click');
-                    setDemoPlaying(false);
-                    setDemoStepIdx((p) => Math.max(0, p - 1));
-                  }}
+                  disabled={demoStep === 0}
+                  onClick={stepDemoPrev}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -1276,13 +1218,8 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 </button>
                 <button
                   type="button"
-                  disabled={demoStepIdx >= maxDemoIdx}
-                  onClick={() => {
-                    const next = Math.min(maxDemoIdx, demoStepIdx + 1);
-                    playSound(next === maxDemoIdx ? 'complete' : 'step');
-                    setDemoPlaying(false);
-                    setDemoStepIdx(next);
-                  }}
+                  disabled={demoStep >= maxDemoIdx}
+                  onClick={stepDemoNext}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-40"
                 >
                   Next Step
@@ -1290,27 +1227,26 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 </button>
                 <button
                   type="button"
-                  aria-pressed={demoPlaying}
+                  aria-pressed={autoPlay}
                   onClick={() => {
                     playSound('click');
-                    if (demoStepIdx >= maxDemoIdx) setDemoStepIdx(0);
-                    setDemoPlaying((p) => !p);
+                    if (demoStep >= maxDemoIdx) setDemoStep(0);
+                    setAutoPlay((p) => !p);
                   }}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-extrabold ${
-                    demoPlaying
+                    autoPlay
                       ? 'border-amber-500 bg-amber-100 text-amber-950'
                       : 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800'
                   }`}
                 >
-                  {demoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {demoPlaying ? 'Pause' : 'Auto-Play'}
+                  {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {autoPlay ? 'Pause' : 'Auto-Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    setDemoPlaying(false);
-                    setDemoStepIdx(0);
+                    resetDemo();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-xs font-bold text-[var(--ink-muted)]"
                 >
@@ -1325,10 +1261,10 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                     <button
                       key={s}
                       type="button"
-                      aria-pressed={demoSpeed === s}
-                      onClick={() => setDemoSpeed(s)}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
                       className={`min-h-[44px] rounded-lg px-2.5 py-1 capitalize ${
-                        demoSpeed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
+                        speed === s ? 'bg-slate-800 text-white' : 'text-[var(--ink-soft)]'
                       }`}
                     >
                       {s}
@@ -1336,9 +1272,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   ))}
                 </div>
                 <span className="tabular-nums rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-extrabold">
-                  {tab === 'rounding' ? `Step ${demoStepIdx + 1} / ${totalDemoSteps}` : `Step ${demoStepIdx} / ${maxDemoIdx}`}
+                  {tab === 'rounding' ? `Step ${demoStep + 1} / ${totalDemoSteps}` : `Step ${demoStep} / ${maxDemoIdx}`}
                 </span>
-                <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] sm:inline-flex">
+                <span className="hidden rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink-soft)] @min-[640px]:inline-flex">
                   Keys: ← →
                 </span>
               </div>
@@ -1350,9 +1286,9 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
             </div>
 
             {tab === 'rounding' ? (
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 sm:p-4">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 @min-[640px]:p-4">
                 {(() => {
-                  const st = roundDemoSteps[Math.min(demoStepIdx, roundDemoSteps.length - 1)];
+                  const st = roundDemoSteps[Math.min(demoStep, roundDemoSteps.length - 1)];
                   return (
                     <RoundingNumberLineSvg
                       result={roundResult}
@@ -1366,7 +1302,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 })()}
               </div>
             ) : (
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 sm:p-4">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 @min-[640px]:p-4">
                 <PlaceValueVerticalBoard
                   solution={activeVerticalSol}
                   showRegrouping={true}
@@ -1377,7 +1313,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                   crossedIntermediates={demoCrossedIntermediates}
                   activePlace={activeDemoVerticalStep?.place ?? null}
                   activeRegroupPlace={demoActiveRegroupPlace}
-                  revealAllResult={demoStepIdx >= maxDemoIdx}
+                  revealAllResult={demoStep >= maxDemoIdx}
                 />
               </div>
             )}
@@ -1389,7 +1325,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
           <div className="space-y-4">
             {renderProblemControls()}
 
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 sm:p-4">
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 @min-[640px]:p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-black uppercase tracking-wide text-amber-900">
                   {tab === 'rounding'
@@ -1408,7 +1344,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 </button>
               </div>
 
-              <div className="mb-3 text-sm font-extrabold text-[var(--ink)] sm:text-base">
+              <div className="mb-3 text-sm font-extrabold text-[var(--ink)] @min-[640px]:text-base">
                 {guidedDone
                   ? tab === 'rounding'
                     ? `Complete! ${roundResult.value} rounded to the nearest ${roundResult.nearest} is ${roundResult.rounded}.`
@@ -1460,7 +1396,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                     guidedFeedback.kind === 'ok'
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                       : guidedFeedback.kind === 'err'
@@ -1480,7 +1416,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
             </div>
 
             {tab === 'rounding' ? (
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 sm:p-4">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 @min-[640px]:p-4">
                 <RoundingNumberLineSvg
                   result={roundResult}
                   revealBounds={true}
@@ -1491,7 +1427,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 />
               </div>
             ) : (
-              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 sm:p-4">
+              <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 @min-[640px]:p-4">
                 <PlaceValueVerticalBoard
                   solution={activeVerticalSol}
                   showRegrouping={true}
@@ -1551,7 +1487,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
               </button>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 sm:p-4">
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/80 p-3 @min-[640px]:p-4">
               <div className="mb-1 text-[11px] font-black uppercase tracking-wide text-amber-900">
                 {sprintProblem.kind === 'round'
                   ? `Nearest ${sprintProblem.nearest} Fluency`
@@ -1561,7 +1497,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                       ? 'Subtraction Across Zeros'
                       : 'Subtraction Within 1,000'}
               </div>
-              <div className="tabular-nums mb-3 text-lg font-black text-[var(--ink)] sm:text-xl">
+              <div className="tabular-nums mb-3 text-lg font-black text-[var(--ink)] @min-[640px]:text-xl">
                 {sprintProblem.prompt}
               </div>
 
@@ -1603,7 +1539,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold sm:text-sm ${
+                  className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold @min-[640px]:text-sm ${
                     sprintFeedback.kind === 'ok'
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                       : 'border-rose-300 bg-rose-50 text-rose-950'
@@ -1620,7 +1556,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
               )}
             </div>
 
-            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 sm:p-4">
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/45 p-3 @min-[640px]:p-4">
               {sprintProblem.kind === 'round' ? (
                 <RoundingNumberLineSvg
                   result={sprintProblem.roundingResult}

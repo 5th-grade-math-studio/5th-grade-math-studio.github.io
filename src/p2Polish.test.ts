@@ -5,6 +5,7 @@ import { renderHighlightedScenario, renderHighlightedSegments } from './componen
 import { formatMixed, parseFractionInput, toMixedNumber } from './math/fractions.ts';
 import exitTicketPageSource from './pages/ExitTicketPage.tsx?raw';
 import wordProblemStudioPageSource from './pages/WordProblemStudioPage.tsx?raw';
+import useStudioShellSource from './hooks/useStudioShell.ts?raw';
 
 const studioSources = import.meta.glob<string>('./units/**/*Studio.tsx', {
   query: '?raw',
@@ -113,45 +114,27 @@ describe('P2 Polish acceptance and regression checks', () => {
     }
   });
 
-  it('R2: all 48 studios provide Demo Auto-Play/Pause, speed-enabled studios provide Slow/Normal/Fast + SPEED_MS or useStudioShell, and FractionsOpsStudio/CoordinatePlaneStudio include aria-pressed and StrictMode-safe timer sound', () => {
+  it('R2: all 48 studios use useStudioShell, provide Demo Auto-Play/Pause + Slow/Normal/Fast + aria-pressed + min-h-[44px], and useStudioShell enforces DEMO_SPEED_MS & StrictMode-safe timer sound', () => {
     const entries = Object.entries(studioSources);
     expect(entries).toHaveLength(48);
 
-    const fixedDelayStudios = new Set<string>([]);
-    const shellHandledStudios = new Set<string>(SHELL_MULTI_TAB_STUDIOS);
-    const legacyHeightStudios = new Set<string>([]);
+    // Enforce StrictMode-safe Auto-Play & DEMO_SPEED_MS inside shared useStudioShell
+    expect(useStudioShellSource).toContain('DEMO_SPEED_MS');
+    expect(useStudioShellSource).not.toMatch(
+      /setDemoStepState\s*\(\s*\([^)]*\)\s*=>\s*\{[\s\S]*?\bplaySound\b/
+    );
+    expect(useStudioShellSource).toMatch(
+      /window\.setTimeout\s*\([\s\S]*?setDemoStepState\s*\(\s*next\s*\)[\s\S]*?playSound\s*\(/
+    );
 
     for (const [file, src] of entries) {
+      expect(src, `${file} must call useStudioShell`).toMatch(/\buseStudioShell\s*(?:<[^>]+>)?\s*\(/);
       expect(src, `${file} must provide Auto-Play control`).toContain('Auto-Play');
       expect(src, `${file} must provide Pause control`).toContain('Pause');
-      if (legacyHeightStudios.has(file)) {
-        expect(src, `${file} uses legacy Demo button height`).toContain('min-h-[36px]');
-      } else {
-        expect(src, `${file} must enforce min-h-[44px] touch targets`).toContain('min-h-[44px]');
-      }
-
-      if (shellHandledStudios.has(file)) {
-        expect(src, `${file} must use useStudioShell`).toContain('useStudioShell');
-        expect(src, `${file} must provide Slow speed control`).toMatch(/\bslow\b/i);
-        expect(src, `${file} must provide Normal speed control`).toMatch(/\bnormal\b/i);
-        expect(src, `${file} must provide Fast speed control`).toMatch(/\bfast\b/i);
-      } else if (!fixedDelayStudios.has(file)) {
-        expect(src, `${file} must define SPEED_MS`).toContain('SPEED_MS');
-        expect(src, `${file} must provide Slow speed control`).toMatch(/\bslow\b/i);
-        expect(src, `${file} must provide Normal speed control`).toMatch(/\bnormal\b/i);
-        expect(src, `${file} must provide Fast speed control`).toMatch(/\bfast\b/i);
-      }
-    }
-
-    for (const file of [
-      './units/fractions-division/FractionsDivisionStudio.tsx',
-      './units/powers-of-ten/PowersOfTenStudio.tsx',
-      './units/fractions-ops/FractionsOpsStudio.tsx',
-      './units/coordinate-plane/CoordinatePlaneStudio.tsx',
-    ]) {
-      const src = studioSources[file];
-      expect(src, `${file} missing from studioSources`).toBeDefined();
-      expect(src, `${file} must define SPEED_MS`).toContain('SPEED_MS');
+      expect(src, `${file} must enforce min-h-[44px] touch targets`).toContain('min-h-[44px]');
+      expect(src, `${file} must provide Slow speed control`).toMatch(/\bslow\b/i);
+      expect(src, `${file} must provide Normal speed control`).toMatch(/\bnormal\b/i);
+      expect(src, `${file} must provide Fast speed control`).toMatch(/\bfast\b/i);
 
       const buttons = src.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
       const autoPlayBtn = buttons.find((b) => b.includes('Auto-Play') && b.includes('Pause'));
@@ -164,45 +147,32 @@ describe('P2 Polish acceptance and regression checks', () => {
       const speedBtn = buttons.find((b) => /aria-pressed=\{[^}]*(?:demoSpeed|speed)\s*===/i.test(b));
       expect(speedBtn, `${file} speed buttons must include aria-pressed`).toBeDefined();
       expect(speedBtn!, `${file} speed buttons must include min-h-[44px]`).toContain('min-h-[44px]');
-
-      // StrictMode-safe timer: playSound must be called directly in setTimeout callback, never inside setDemoStep((prev) => ...)
-      expect(src, `${file} must not call playSound inside setDemoStep updater`).not.toMatch(
-        /setDemoStep\s*\(\s*\([^)]*\)\s*=>\s*\{[\s\S]*?\bplaySound\b/
-      );
-      expect(src, `${file} must call setDemoStep(next) and playSound inside setTimeout`).toMatch(
-        /window\.setTimeout\s*\([\s\S]*?setDemoStep\s*\(\s*next\s*\)[\s\S]*?playSound\s*\(/
-      );
     }
   });
 
-  it('R3: all 20 legacy multi-tab studios and 21 useStudioShell K–2 multi-tab studios define parseTab and sync params.tab', () => {
+  it('R3: all 41 multi-tab studios define parseTab + pass it to useStudioShell, useStudioShell syncs params.tab via tabRef.current, and all 7 single-tab studios avoid params.tab', () => {
     expect(MULTI_TAB_STUDIOS).toHaveLength(20);
     expect(SHELL_MULTI_TAB_STUDIOS).toHaveLength(21);
     expect(SINGLE_TAB_STUDIOS).toHaveLength(7);
 
-    for (const file of MULTI_TAB_STUDIOS) {
-      const src = studioSources[file];
-      expect(src, `${file} missing from studioSources`).toBeDefined();
-      expect(src, `${file} must define parseTab`).toMatch(/\b(?:function|const)\s+parseTab\b/);
-      expect(src, `${file} must call parseTab(params.tab)`).toContain('parseTab(params.tab)');
-      expect(src, `${file} must have useEffect depending on params.tab`).toMatch(
-        /\},\s*\[[^\]]*\bparams\.tab\b[^\]]*\]\s*\)/
-      );
-      expect(src, `${file} must use useRef for tab sync`).toMatch(/\buseRef\b/);
-      expect(src, `${file} must read a tab ref (.current) during sync`).toMatch(/\b\w*tab\w*Ref\.current\b/i);
-    }
+    // Verify shared tab sync contract inside useStudioShell.ts
+    expect(useStudioShellSource).toContain('parseTab(params.tab)');
+    expect(useStudioShellSource).toMatch(/\},\s*\[[^\]]*\bparams\.tab\b[^\]]*\]\s*\)/);
+    expect(useStudioShellSource).toMatch(/\buseRef\b/);
+    expect(useStudioShellSource).toMatch(/\btabRef\.current\b/);
 
-    for (const file of SHELL_MULTI_TAB_STUDIOS) {
+    for (const file of [...MULTI_TAB_STUDIOS, ...SHELL_MULTI_TAB_STUDIOS]) {
       const src = studioSources[file];
       expect(src, `${file} missing from studioSources`).toBeDefined();
       expect(src, `${file} must define parseTab`).toMatch(/\b(?:function|const)\s+parseTab\b/);
-      expect(src, `${file} must use useStudioShell`).toContain('useStudioShell');
+      expect(src, `${file} must call useStudioShell`).toMatch(/\buseStudioShell\s*(?:<[^>]+>)?\s*\(/);
       expect(src, `${file} must pass parseTab to useStudioShell`).toContain('parseTab');
     }
 
     for (const file of SINGLE_TAB_STUDIOS) {
       const src = studioSources[file];
       expect(src, `${file} missing from studioSources`).toBeDefined();
+      expect(src, `${file} must call useStudioShell`).toMatch(/\buseStudioShell\s*(?:<[^>]+>)?\s*\(/);
       expect(src, `${file} is single-tab and should not reference params.tab`).not.toContain('params.tab');
     }
   });
