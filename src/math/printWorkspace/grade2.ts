@@ -174,7 +174,7 @@ function deriveG2Unit3(prompt: string): WorksheetVisual | undefined {
     };
   }
 
-  const cmpMatch = prompt.match(/is (\d+) (?:inch|inches|cm) long and a [a-z]+ is (\d+) (?:inch|inches|cm) long/i);
+  const cmpMatch = prompt.match(/is (\d+) (?:inch|inches|cm) long and an? [a-z]+ is (\d+) (?:inch|inches|cm) long/i);
   if (cmpMatch) {
     const a = Number(cmpMatch[1]);
     const b = Number(cmpMatch[2]);

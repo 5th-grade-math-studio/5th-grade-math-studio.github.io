@@ -1,5 +1,13 @@
 import { gcd } from './fractions.ts';
 
+function withIndefiniteArticle(noun: string, capitalize = false): string {
+  const trimmed = noun.trim();
+  const useAn =
+    /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
+  if (capitalize) return useAn ? 'An' : 'A';
+  return useAn ? 'an' : 'a';
+}
+
 export type G4Unit7Tab = 'protractor' | 'angle-sums' | 'shapes-symmetry';
 
 export type AngleClass = 'zero' | 'acute' | 'right' | 'obtuse' | 'straight' | 'reflex' | 'full';
@@ -224,7 +232,7 @@ export function getAngleMeasureFeedback(actualDeg: number, guessDeg: number): An
     return {
       ok: true,
       kind: 'correct',
-      message: `Exact! The ray points to ${actual}°, which is a ${cls} angle (${circleTurnLabel(actual)}).`,
+      message: `Exact! The ray points to ${actual}°, which is ${withIndefiniteArticle(cls)} ${cls} angle (${circleTurnLabel(actual)}).`,
     };
   }
   if (guessDeg === 180 - actual && actual !== 90) {
@@ -823,7 +831,7 @@ export const G4_SHAPES: readonly G4ShapeSpec[] = [
         y2: 152,
         label: 'Vertical fold',
         isSymmetry: false,
-        reason: 'Because the parallelogram leans to the right, folding vertically leaves corners sticking out!',
+        reason: 'The parallelogram slants to the right side, so a vertical fold leaves corners sticking out.',
       },
       {
         id: 'par-h',
@@ -1023,7 +1031,7 @@ export function getShapeSymmetryFeedback(shapeId: ShapeId, guessCount: number): 
     return {
       ok: true,
       kind: 'correct',
-      message: `Correct! A ${shape.name} has ${shape.symmetryCount} ${shape.symmetryCount === 1 ? 'line' : 'lines'} of symmetry. ${shape.summary}`,
+      message: `Correct! ${withIndefiniteArticle(shape.name, true)} ${shape.name} has ${shape.symmetryCount} ${shape.symmetryCount === 1 ? 'line' : 'lines'} of symmetry. ${shape.summary}`,
     };
   }
   if (shape.id === 'rectangle' && guessCount === 4) {
@@ -1050,7 +1058,7 @@ export function getShapeSymmetryFeedback(shapeId: ShapeId, guessCount: number): 
   return {
     ok: false,
     kind: 'wrong',
-    message: `Not quite — ${guessCount} does not match the fold lines for a ${shape.name}. Test folding along midlines and diagonals to count which folds align corner-to-corner.`,
+    message: `Not quite — ${guessCount} does not match the fold lines for ${withIndefiniteArticle(shape.name)} ${shape.name}. Test folding along midlines and diagonals to count which folds align corner-to-corner.`,
   };
 }
 
@@ -1188,7 +1196,7 @@ export function buildShapesDemoSteps(shapeId: ShapeId): AnglesShapesDemoStep[] {
         ? `Folding along "${firstTrueLine.label}" places every corner and edge directly onto its twin! ${
             firstFalseLine ? `Watch out: "${firstFalseLine.label}" does NOT match.` : ''
           }`
-        : `Even if we try folding along "${firstFalseLine?.label ?? 'a midline'}", ${firstFalseLine?.reason ?? 'the two halves do not match!'}`,
+        : `Try folding along "${firstFalseLine?.label ?? 'a midline'}". ${firstFalseLine?.reason ?? 'The two halves do not match!'}`,
       showProperties: true,
       revealSymmetryLines: true,
       focusFoldLineId: firstTrueLine?.id ?? firstFalseLine?.id,
@@ -1312,7 +1320,7 @@ function generateG4Unit7SprintCandidate(
     tab: 'shapes-symmetry',
     shapeId: shape.id,
     shapeName: shape.name,
-    prompt: `How many lines of symmetry does a ${shape.name} have?`,
+    prompt: `How many lines of symmetry does ${withIndefiniteArticle(shape.name)} ${shape.name} have?`,
     answer: shape.symmetryCount,
     explanation: shape.summary,
   };

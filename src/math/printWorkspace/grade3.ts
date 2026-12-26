@@ -205,7 +205,7 @@ function deriveG3Unit4(prompt: string): WorksheetVisual | undefined {
 
 function deriveG3Unit5(prompt: string): WorksheetVisual | undefined {
   const nlMatch = prompt.match(
-    /number line from 0 to (\d+) is split into (\d+) equal parts.*?make (\d+) jumps? of 1\/\d+/i
+    /(?:from|mark) 0 to (\d+)[^.]*?(\d+) equal (?:parts|spaces).*?(?:make|hop|take) (\d+) jumps? of 1\/\d+/i
   );
   if (nlMatch) {
     const rawMax = Number(nlMatch[1]);

@@ -53,6 +53,10 @@ function sanitizeNonSpoilingFeedback(feedback: string, expectedDisplay: string, 
   return feedback;
 }
 
+function formatGkCompareClause(questionWord: string): string {
+  return questionWord.startsWith('holds ') ? questionWord : `is ${questionWord}`;
+}
+
 const GK_NAMES = ['Maya', 'Leo', 'Priya', 'Noah', 'Elena', 'Sam', 'Tessa', 'Owen'] as const;
 
 export function buildGkUnit1(rng: () => number, idx: number): ExitTicketQuestion {
@@ -804,13 +808,20 @@ export function buildGkUnit7(rng: () => number, idx: number): ExitTicketQuestion
 
     const unitWord = (v: number) =>
       v === 1 && preset.unitLabel.endsWith('s') ? preset.unitLabel.slice(0, -1) : preset.unitLabel;
+    const compareClause = formatGkCompareClause(preset.questionWord);
+    const hint =
+      preset.measureKind === 'length'
+        ? `Look at both objects lined up at 0 and count the units from end to end to find the ${preset.questionWord} one.`
+        : preset.measureKind === 'weight'
+          ? `Think about a balance scale: look at the block counts and pick the object with the ${preset.questionWord === 'lighter' ? 'smaller' : 'greater'} number of blocks.`
+          : `Think about filling each container with scoops: count which container takes the ${preset.questionWord === 'holds less' ? 'smaller' : 'greater'} amount to fill.`;
 
     return {
       id: `gku7-${idx}`,
       unitLabel: 'Kindergarten · Unit 7 · Compare Size & Weight',
       standard: 'K.MD.A.2',
-      prompt: `Compare ${preset.labelA} (${preset.valA} ${unitWord(preset.valA)}) and ${preset.labelB} (${preset.valB} ${unitWord(preset.valB)}). Which one is ${preset.questionWord}?`,
-      hint: `Compare ${preset.valA} ${unitWord(preset.valA)} and ${preset.valB} ${unitWord(preset.valB)} directly to see which is ${preset.questionWord}.`,
+      prompt: `Compare ${preset.labelA} (${preset.valA} ${unitWord(preset.valA)}) and ${preset.labelB} (${preset.valB} ${unitWord(preset.valB)}). Which one ${compareClause}?`,
+      hint,
       inputKind: 'choice',
       choices,
       expectedDisplay: winner,
@@ -818,7 +829,7 @@ export function buildGkUnit7(rng: () => number, idx: number): ExitTicketQuestion
         const fb = getGkChoiceFeedback(
           raw.trim(),
           winner,
-          `Compare ${preset.labelA} (${preset.valA}) and ${preset.labelB} (${preset.valB}) for which is ${preset.questionWord}.`,
+          `Compare ${preset.labelA} (${preset.valA}) and ${preset.labelB} (${preset.valB}) to find which one ${compareClause}.`,
           'size-weight-trap'
         );
         return { ok: fb.ok, feedback: fb.message };

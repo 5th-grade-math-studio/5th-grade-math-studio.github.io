@@ -9,6 +9,13 @@ function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+function withIndefiniteArticle(noun: string, capitalize = false): string {
+  const trimmed = noun.trim();
+  const useAn = /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
+  const article = useAn ? 'an' : 'a';
+  return capitalize ? article[0].toUpperCase() + article.slice(1) : article;
+}
+
 const CUBE_OBJECTS = [
   'Paperclip Chain',
   'Wax Crayon',
@@ -78,7 +85,7 @@ export function buildG1LengthMeasurementWorksheet(): WorksheetSpec {
     const diff = randInt(2, 6);
     const longer = shorter + diff;
 
-    const prompt = `A ${pair.b.toLowerCase()} is ${formatCubesWord(shorter)} long. A ${pair.a.toLowerCase()} is ${formatCubesWord(diff)} longer. How many cubes long is the ${pair.a.toLowerCase()}?`;
+    const prompt = `${withIndefiniteArticle(pair.b, true)} ${pair.b.toLowerCase()} is ${formatCubesWord(shorter)} long. ${withIndefiniteArticle(pair.a, true)} ${pair.a.toLowerCase()} is ${formatCubesWord(diff)} longer. How many cubes long is the ${pair.a.toLowerCase()}?`;
     if (usedPrompts.has(prompt)) continue;
     usedPrompts.add(prompt);
 

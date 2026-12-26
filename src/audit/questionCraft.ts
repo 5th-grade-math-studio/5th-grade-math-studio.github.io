@@ -1,0 +1,1129 @@
+import type { AppDomain } from '../data/appRegistry.ts';
+
+export type QuestionCraftSurface =
+  | 'exit-ticket'
+  | 'warm-up'
+  | 'worksheet'
+  | 'word-problem'
+  | 'demo-narration'
+  | 'studio-engine';
+
+export interface QuestionCraftInputItem {
+  id: string;
+  domain: AppDomain;
+  surface: QuestionCraftSurface;
+  grade?: number; // 0 = Kindergarten, 1..5 = Grade 1..5, undefined = multi-grade/unassigned
+  unitId?: string;
+  unitLabel?: string;
+  setId: string; // groups items belonging to the same worksheet, batch, or studio preset
+  prompt: string;
+  hint?: string;
+  hintRole?: 'student-hint' | 'steps-summary' | 'reveal-answer';
+  choices?: readonly string[];
+  expectedDisplay?: string;
+  inputKind?: string;
+  singleBlank?: boolean; // true for single-answer blanks; false for open WODB/Notice&Wonder or multi-part cards
+  isOpenRoutine?: boolean; // true for WODB / Notice & Wonder / open exploration
+  allowRichCardBuffer?: boolean; // true for multi-sentence Find-the-Error / Anchor / Glossary cards
+  sourcePath?: string;
+}
+
+export interface QuestionCraftFinding {
+  rule: string;
+  severity: 'fail' | 'warn';
+  axis: 'reading' | 'phrasing' | 'variety' | 'hint';
+  deduction: number;
+  message: string;
+}
+
+export interface QuestionCraftItemResult {
+  item: QuestionCraftInputItem;
+  score: number; // 0..100
+  subscores: { reading: number; phrasing: number; variety: number; hint: number };
+  metrics: {
+    wordCount: number;
+    proseWordCount: number;
+    sentenceCount: number;
+    maxSentenceWords: number;
+    fleschKincaid: number;
+    clausesPerSentence: number;
+    genuineQuestionCount: number;
+    hintWordCount: number;
+    hintOverlapRatio: number;
+  };
+  hardDefects: QuestionCraftFinding[];
+  warnings: QuestionCraftFinding[];
+}
+
+export interface QuestionCraftBucketSummary {
+  checked: number;
+  avgScore: number;
+  hardDefects: number;
+  warnings: number;
+}
+
+export interface QuestionCraftAuditReport {
+  generatedAt: string;
+  checkedCount: number;
+  setCount: number;
+  hardDefectCount: number;
+  warningItemCount: number;
+  averageScore: number;
+  bySurface: Record<string, QuestionCraftBucketSummary>;
+  byGrade: Record<string, QuestionCraftBucketSummary>;
+  items: QuestionCraftItemResult[];
+  topToPolish: QuestionCraftItemResult[];
+}
+
+interface GradeReadingBounds {
+  targetMaxWords: number;
+  hardMaxWords: number;
+  targetMaxSentWords: number;
+  targetMaxFk: number;
+  maxClausesPerSent: number;
+}
+
+const GRADE_BOUNDS: Record<number, GradeReadingBounds> = {
+  0: {
+    targetMaxWords: 28,
+    hardMaxWords: 65,
+    targetMaxSentWords: 20,
+    targetMaxFk: 5.0,
+    maxClausesPerSent: 3,
+  },
+  1: {
+    targetMaxWords: 30,
+    hardMaxWords: 68,
+    targetMaxSentWords: 22,
+    targetMaxFk: 5.8,
+    maxClausesPerSent: 3,
+  },
+  2: {
+    targetMaxWords: 32,
+    hardMaxWords: 72,
+    targetMaxSentWords: 24,
+    targetMaxFk: 6.5,
+    maxClausesPerSent: 3,
+  },
+  3: {
+    targetMaxWords: 38,
+    hardMaxWords: 85,
+    targetMaxSentWords: 26,
+    targetMaxFk: 7.5,
+    maxClausesPerSent: 4,
+  },
+  4: {
+    targetMaxWords: 42,
+    hardMaxWords: 95,
+    targetMaxSentWords: 28,
+    targetMaxFk: 8.5,
+    maxClausesPerSent: 4,
+  },
+  5: {
+    targetMaxWords: 45,
+    hardMaxWords: 100,
+    targetMaxSentWords: 30,
+    targetMaxFk: 9.2,
+    maxClausesPerSent: 4,
+  },
+};
+
+const DEFAULT_GRADE_BOUNDS: GradeReadingBounds = GRADE_BOUNDS[5];
+
+const ROUTINE_PREFIX_PATTERNS: readonly RegExp[] = [
+  /^5-MINUTE WARM-UP\s*\([^)]+\)\s*:?\s*/i,
+  /^WHICH ONE DOESN['’]T BELONG\??(?:\s*\/\s*[^:\n]+)?\s*:?\s*/i,
+  /^NOTICE\s*(?:&|AND)\s*WONDER(?:\s*\/\s*[^:\n]+)?\s*:?\s*/i,
+  /^FIND[- ]THE[- ]ERROR(?:\s*\/\s*[^:\n]+)?\s*:?\s*/i,
+  /^Mental Math Warm-Up\s*:?\s*/i,
+  /^ANCHOR\s*\/\s*ANCLA[^:\n]*:\s*/i,
+  /^BILINGUAL GLOSSARY[^:\n]*:\s*/i,
+  /^TIER\s+\d+[^:\n]*:\s*/i,
+  /^[A-Z][a-z]+'s story:\s*/,
+];
+
+const OPEN_ROUTINE_DETECT_REGEX = /which one doesn['’]t belong|notice\s*(?:&|and)\s*wonder/i;
+
+const CHARACTER_NAMES: readonly string[] = [
+  'Maya',
+  'Owen',
+  'Elena',
+  'Noah',
+  'Liam',
+  'Sofia',
+  'Leo',
+  'Ava',
+  'Mia',
+  'Eli',
+  'Sam',
+  'Jordan',
+  'Zoe',
+  'Devon',
+];
+
+const CHARACTER_NAME_REGEX = new RegExp(`\\b(${CHARACTER_NAMES.join('|')})\\b`);
+
+const SCAFFOLDING_VERBS_REGEX =
+  /\b(?:start|try|count|think|line|break|split|check|look|compare|multiply|divide|add|subtract|use|remember|notice|find|draw|plot|round|measure|convert|rewrite|ask|group|skip|share|place|fold|shade|keep|move|shift|match|read|write|trade|regroup|estimate)\b/i;
+
+const VOWEL_CONSONANT_EXCEPTIONS =
+  /^(?:unit\w*|use\w*|usual\w*|one\w*|once|unicorn\w*|uniform\w*|unique\w*|euro\w*|utensil\w*|ukulele\w*)$/i;
+
+const SINGULAR_PLURAL_NOUNS_REGEX =
+  /\b(?<![.+\u2212\d/:-])1\s+(?:layers|places|groups|rows|cols|columns|sides|corners|faces|jumps|steps|marks|symbols|counters|apples|pears|cubes|blocks|land(?!\s+mark\b)|hours|minutes|seconds|days|weeks|months|years|inches|feet|yards|miles|meters|centimeters|millimeters|kilometers|grams|kilograms|liters|milliliters|cups|pints|quarts|gallons|ounces|pounds|coins|quarters|dimes|nickels|pennies|books|boxes|bags|plates|cookies|stickers|markers|ducks|frogs|stars|dots|tiles|squares|angles|degrees|items|problems|questions|parts|pieces|shares|tenths|hundredths|thousandths)\b/i;
+
+const SINGULAR_PLURAL_UNITS_REGEX =
+  /\b(?<![.+\u2212\d/:-])1\s+(?:units|tens|ones|hundreds)\b(?!\s+(?:digit|place|column|rod|rods|flat|flats|cube|cubes|block|blocks|chart|box|value|bar|frame|grid))/i;
+
+const PLACEHOLDER_PLURAL_REGEX =
+  /\b(?:place|unit|group|row|col|column|jump|step|digit|counter|apple|pear|layer|ten|one|hundred|side|corner|face|mark|symbol|cube|block|bag|hour|minute|inch|cup|item|part|card|coin|tile|square)\(s\)|\bbox\(es\)/i;
+
+const BROKEN_INTERPOLATION_REGEX =
+  /\bundefined\b|\bNaN\b|\[object Object\]|\[(?:TODO|educator draft|verify|4\/6\/8)\]/i;
+
+const STOPWORDS = new Set<string>([
+  'the',
+  'a',
+  'an',
+  'and',
+  'or',
+  'in',
+  'on',
+  'at',
+  'to',
+  'of',
+  'for',
+  'with',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'by',
+  'as',
+  'it',
+  'its',
+  'this',
+  'that',
+  'these',
+  'those',
+  'from',
+  'into',
+  'how',
+  'what',
+  'which',
+  'when',
+  'where',
+  'who',
+  'many',
+  'much',
+  'does',
+  'do',
+  'did',
+  'can',
+  'each',
+  'all',
+  'your',
+  'you',
+  'they',
+  'them',
+  'their',
+  'she',
+  'he',
+  'her',
+  'his',
+  'has',
+  'have',
+  'had',
+]);
+
+function formatGradeDisplay(grade: number | undefined): string {
+  if (grade === undefined) return 'Unassigned';
+  if (grade === 0) return 'Kindergarten';
+  return `Grade ${grade}`;
+}
+
+function getGradeBounds(grade: number | undefined): GradeReadingBounds {
+  if (grade !== undefined && grade in GRADE_BOUNDS) {
+    return GRADE_BOUNDS[grade];
+  }
+  return DEFAULT_GRADE_BOUNDS;
+}
+
+export function splitBilingualPrompt(raw: string): { english: string; spanish?: string } {
+  const match = /(?:\r?\n|\|\s*)ES:\s*([\s\S]*)$/i.exec(raw);
+  if (!match) {
+    return { english: raw.trim() };
+  }
+  const english = raw.slice(0, match.index).trim();
+  const spanish = match[1].trim();
+  return { english, spanish };
+}
+
+export function stripRoutinePrefixes(text: string): string {
+  let current = text.trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const pat of ROUTINE_PREFIX_PATTERNS) {
+      const next = current.replace(pat, '').trim();
+      if (next !== current) {
+        current = next;
+        changed = true;
+      }
+    }
+  }
+  return current;
+}
+
+function countSyllables(word: string): number {
+  const clean = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean) return 0;
+  if (clean.length <= 3) return 1;
+  const trimmed = clean
+    .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '')
+    .replace(/^y/, '');
+  const matches = trimmed.match(/[aeiouy]{1,2}/g);
+  return Math.max(1, matches ? matches.length : 1);
+}
+
+function computeReadingMetrics(englishPrompt: string, bodyPrompt: string): {
+  wordCount: number;
+  proseWordCount: number;
+  sentenceCount: number;
+  maxSentenceWords: number;
+  fleschKincaid: number;
+  clausesPerSentence: number;
+  genuineQuestionCount: number;
+} {
+  const rawTokens = englishPrompt.trim().split(/\s+/).filter(Boolean);
+  const wordCount = rawTokens.length;
+
+  // Protect decimal numbers (e.g. 4.67) and ellipsis before sentence splitting
+  const sentenceSafe = englishPrompt
+    .replace(/(\d)\.(\d)/g, '$1_DOT_$2')
+    .replace(/\.\.\./g, ' ');
+  const sentences = sentenceSafe
+    .split(/[.!?]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && /[a-zA-Z0-9]/.test(s));
+
+  const sentenceCount = Math.max(1, sentences.length);
+  let maxSentenceWords = 0;
+  let totalClauseMarkers = 0;
+  for (const s of sentences) {
+    const sWords = s.split(/\s+/).filter(Boolean).length;
+    if (sWords > maxSentenceWords) maxSentenceWords = sWords;
+    const commaCount = (s.match(/[,;—]/g) ?? []).length;
+    const subCount = (s.match(/\b(?:because|although|since|while|when|if|unless|whereas)\b/gi) ?? [])
+      .length;
+    totalClauseMarkers += 1 + commaCount + subCount;
+  }
+  const clausesPerSentence = Number((totalClauseMarkers / sentenceCount).toFixed(2));
+
+  // Math-aware prose extraction for syllables & Flesch-Kincaid
+  const proseClean = englishPrompt
+    .replace(/\d[\d,./:-]*/g, ' ')
+    .replace(/[+\-\u2212×÷=<>°%$?]/g, ' ')
+    .replace(/_{2,}/g, ' ');
+  const proseWords = proseClean
+    .split(/\s+/)
+    .map((t) => t.replace(/[^a-zA-Z'-]/g, ''))
+    .filter((t) => /[a-zA-Z]/.test(t));
+
+  const proseWordCount = proseWords.length;
+  let fleschKincaid = 0;
+  if (proseWordCount > 0) {
+    const totalSyllables = proseWords.reduce((sum, w) => sum + countSyllables(w), 0);
+    const fk = 0.39 * (proseWordCount / sentenceCount) + 11.8 * (totalSyllables / proseWordCount) - 15.59;
+    fleschKincaid = Number(Math.max(0, fk).toFixed(2));
+  }
+
+  // Genuine question count on routine-stripped body
+  const qCleaned = bodyPrompt
+    .replace(/\([^)]*\?[^)]*\)/g, ' ')
+    .replace(/(?:[+\-\u2212×÷=<>]|^|\s)\?(?:\s|[+\-\u2212×÷=<>.,)]|$)/g, ' ');
+  const qMatches = qCleaned.match(/[a-zA-Z0-9"')]\?/g) ?? [];
+  const genuineQuestionCount = qMatches.length;
+
+  return {
+    wordCount,
+    proseWordCount,
+    sentenceCount,
+    maxSentenceWords,
+    fleschKincaid,
+    clausesPerSentence,
+    genuineQuestionCount,
+  };
+}
+
+function normalizeForComparison(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s./-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractContentTokens(text: string): string[] {
+  return normalizeForComparison(text)
+    .split(/\s+/)
+    .filter((t) => t.length > 0 && !STOPWORDS.has(t));
+}
+
+function computeHintOverlap(promptEnglish: string, hintText: string): {
+  hintWordCount: number;
+  hintOverlapRatio: number;
+  newNonNumericWords: number;
+} {
+  const hintTokensRaw = hintText.trim().split(/\s+/).filter(Boolean);
+  const hintWordCount = hintTokensRaw.length;
+  if (hintWordCount === 0) {
+    return { hintWordCount: 0, hintOverlapRatio: 0, newNonNumericWords: 0 };
+  }
+
+  const promptContent = new Set(extractContentTokens(promptEnglish));
+  const hintContent = extractContentTokens(hintText);
+  if (hintContent.length === 0) {
+    return { hintWordCount, hintOverlapRatio: 0, newNonNumericWords: 0 };
+  }
+
+  let shared = 0;
+  let newNonNumericWords = 0;
+  for (const tok of hintContent) {
+    if (promptContent.has(tok)) {
+      shared += 1;
+    } else if (/[a-z]/.test(tok)) {
+      newNonNumericWords += 1;
+    }
+  }
+  const hintOverlapRatio = Number((shared / hintContent.length).toFixed(2));
+  return { hintWordCount, hintOverlapRatio, newNonNumericWords };
+}
+
+function hasVowelArticleSlip(english: string): string | undefined {
+  // Check lowercase `a <vowel-word>` or sentence-initial `A <vowel-word>` while skipping `Bus A arrives`
+  const regex = /(?:^|(?<=\s)|(?<=[.!?]\s))[aA]\s+([a-zA-Z]{2,})/g;
+  for (const m of english.matchAll(regex)) {
+    const rawArticle = m[0].slice(0, 1);
+    const nextWord = m[1];
+    // Only flag lowercase 'a' or sentence-start 'A'
+    if (rawArticle === 'A') {
+      const prefixBefore = english.slice(0, m.index ?? 0).trimEnd();
+      if (prefixBefore.length > 0 && !/[.!?]$/.test(prefixBefore)) {
+        continue;
+      }
+    }
+    if (/^[aeiou]/i.test(nextWord) && !VOWEL_CONSONANT_EXCEPTIONS.test(nextWord)) {
+      return `${rawArticle} ${nextWord}`;
+    }
+  }
+  return undefined;
+}
+
+function hasAmbiguousDirectionalWording(english: string): string | undefined {
+  const cleaned = english
+    .replace(/\bleft\s+over\b/gi, ' ')
+    .replace(/\bright\s+angles?\b/gi, ' ')
+    .replace(/\bright\s+triangles?\b/gi, ' ')
+    .replace(/\bwhich\s+one\s+(?:doesn['’]t|does\s+not)\s+belong\b/gi, ' ');
+
+  if (/\bmove it\b/i.test(cleaned)) {
+    return 'Vague "move it" direction without object or spatial anchor';
+  }
+
+  const dirMatch = /\b(left|right|above|below|beside)\b/i.exec(cleaned);
+  if (dirMatch) {
+    const anchorRegex =
+      /\b(?:axis|x-axis|y-axis|grid|chart|line|number line|row|column|from|than|of|decimal|place|digit|tenths|hundredths|thousandths|clock|hand|side|corner|top|bottom|edge|end|box|card|shape|number|model|ten|hundred|one)\b/i;
+    if (!anchorRegex.test(cleaned)) {
+      return `Directional word "${dirMatch[1]}" lacks a spatial anchor`;
+    }
+  }
+
+  return undefined;
+}
+
+function hasStackedParentheticals(english: string): boolean {
+  if (/\([^()]*\([^)]*\)/.test(english)) {
+    return true;
+  }
+  const parens = english.match(/\([^)]*\)/g) ?? [];
+  let proseParenCount = 0;
+  for (const p of parens) {
+    const proseWords = p.match(/\b[a-zA-Z]+\b/g) ?? [];
+    if (proseWords.length >= 3) {
+      proseParenCount += 1;
+    }
+  }
+  return proseParenCount >= 2;
+}
+
+export function evaluateQuestionCraftItem(
+  item: QuestionCraftInputItem,
+  varietyPenalty?: { hardDefect?: QuestionCraftFinding; warnings?: QuestionCraftFinding[] }
+): QuestionCraftItemResult {
+  const { english, spanish } = splitBilingualPrompt(item.prompt);
+  const bodyPrompt = stripRoutinePrefixes(english);
+  const effectiveIsOpenRoutine =
+    item.isOpenRoutine === true || OPEN_ROUTINE_DETECT_REGEX.test(item.prompt);
+
+  const baseMetrics = computeReadingMetrics(english, bodyPrompt);
+  const hintRaw = item.hint ?? '';
+  const hintTrimmed = hintRaw.trim();
+  const { hintWordCount, hintOverlapRatio, newNonNumericWords } = computeHintOverlap(
+    english,
+    hintTrimmed
+  );
+
+  const hardDefects: QuestionCraftFinding[] = [];
+  const warnings: QuestionCraftFinding[] = [];
+
+  // 1. Reading Load (0..30)
+  let readingScore = 30;
+  const baseBounds = getGradeBounds(item.grade);
+  const bounds: GradeReadingBounds = item.allowRichCardBuffer
+    ? {
+        ...baseBounds,
+        targetMaxWords: baseBounds.targetMaxWords + 20,
+        hardMaxWords: baseBounds.hardMaxWords + 15,
+      }
+    : baseBounds;
+
+  if (baseMetrics.wordCount > bounds.hardMaxWords) {
+    readingScore = 0;
+    hardDefects.push({
+      rule: 'extreme-grade-overload',
+      severity: 'fail',
+      axis: 'reading',
+      deduction: 30,
+      message: `${formatGradeDisplay(item.grade)} prompt has ${baseMetrics.wordCount} words (hard max ${bounds.hardMaxWords}).`,
+    });
+  } else {
+    if (baseMetrics.wordCount > bounds.targetMaxWords) {
+      const ded = Math.min(12, Math.ceil((baseMetrics.wordCount - bounds.targetMaxWords) / 2));
+      readingScore -= ded;
+      warnings.push({
+        rule: 'word-count-above-grade-target',
+        severity: 'warn',
+        axis: 'reading',
+        deduction: ded,
+        message: `${baseMetrics.wordCount} words exceeds ${formatGradeDisplay(item.grade)} target (${bounds.targetMaxWords}).`,
+      });
+    }
+    if (baseMetrics.maxSentenceWords > bounds.targetMaxSentWords) {
+      const ded = Math.min(
+        8,
+        Math.ceil((baseMetrics.maxSentenceWords - bounds.targetMaxSentWords) / 2)
+      );
+      readingScore -= ded;
+      warnings.push({
+        rule: 'long-sentence-for-grade',
+        severity: 'warn',
+        axis: 'reading',
+        deduction: ded,
+        message: `Longest sentence has ${baseMetrics.maxSentenceWords} words (target max ${bounds.targetMaxSentWords}).`,
+      });
+    }
+    if (baseMetrics.proseWordCount >= 8 && baseMetrics.fleschKincaid > bounds.targetMaxFk) {
+      const ded = Math.min(
+        8,
+        Math.ceil((baseMetrics.fleschKincaid - bounds.targetMaxFk) * 3)
+      );
+      readingScore -= ded;
+      warnings.push({
+        rule: 'reading-level-above-grade',
+        severity: 'warn',
+        axis: 'reading',
+        deduction: ded,
+        message: `Flesch-Kincaid grade ${baseMetrics.fleschKincaid} exceeds ${formatGradeDisplay(item.grade)} target (${bounds.targetMaxFk}).`,
+      });
+    }
+    if (baseMetrics.clausesPerSentence > bounds.maxClausesPerSent) {
+      readingScore -= 4;
+      warnings.push({
+        rule: 'dense-clause-structure',
+        severity: 'warn',
+        axis: 'reading',
+        deduction: 4,
+        message: `Average ${baseMetrics.clausesPerSentence} clauses/sentence exceeds target (${bounds.maxClausesPerSent}).`,
+      });
+    }
+  }
+  readingScore = Math.max(0, Math.min(30, readingScore));
+
+  // 2. Natural Phrasing & Template Craft (0..30)
+  let phrasingScore = 30;
+  let phrasingHardFail = false;
+
+  const isEmpty = english.length < 3;
+  const hasBrokenEnglish = BROKEN_INTERPOLATION_REGEX.test(english);
+  const hasBrokenSpanish =
+    spanish !== undefined && (spanish.length === 0 || BROKEN_INTERPOLATION_REGEX.test(spanish));
+
+  if (isEmpty || hasBrokenEnglish || hasBrokenSpanish) {
+    phrasingHardFail = true;
+    hardDefects.push({
+      rule: 'broken-interpolation-or-empty',
+      severity: 'fail',
+      axis: 'phrasing',
+      deduction: 30,
+      message: isEmpty
+        ? 'Prompt text is empty or shorter than 3 characters.'
+        : 'Prompt contains unresolved interpolation or placeholder marker (undefined/NaN/TODO).',
+    });
+  }
+
+  const spMatch =
+    SINGULAR_PLURAL_NOUNS_REGEX.exec(english) ??
+    SINGULAR_PLURAL_UNITS_REGEX.exec(english) ??
+    PLACEHOLDER_PLURAL_REGEX.exec(english);
+  if (spMatch && !/\b1\s+land\s+mark\b/i.test(spMatch[0])) {
+    phrasingHardFail = true;
+    hardDefects.push({
+      rule: 'broken-singular-plural-agreement',
+      severity: 'fail',
+      axis: 'phrasing',
+      deduction: 30,
+      message: `Broken singular/plural agreement: "${spMatch[0]}".`,
+    });
+  }
+
+  if (baseMetrics.genuineQuestionCount >= 2 && item.singleBlank === true && !effectiveIsOpenRoutine) {
+    phrasingHardFail = true;
+    hardDefects.push({
+      rule: 'multi-question-single-blank',
+      severity: 'fail',
+      axis: 'phrasing',
+      deduction: 30,
+      message: `Prompt asks ${baseMetrics.genuineQuestionCount} distinct questions for a single answer blank.`,
+    });
+  }
+
+  if (phrasingHardFail) {
+    phrasingScore = 0;
+  } else {
+    const verbSlipMatch = /\b(?:is|are)\s+(?:holds|weighs|measures|makes|equals|contains|shows|needs|wants|uses|gets|has)\b/i.exec(
+      english
+    );
+    const articleSlip = hasVowelArticleSlip(english);
+    const dupWordMatch = /\b(the|a|an|and|or|in|on|to|of|for|with|is|are)\s+\1\b/i.exec(english);
+
+    if (verbSlipMatch || articleSlip || dupWordMatch) {
+      phrasingScore -= 20;
+      const slipDetail = verbSlipMatch
+        ? `"${verbSlipMatch[0]}"`
+        : articleSlip
+          ? `"${articleSlip}"`
+          : `"${dupWordMatch?.[0]}"`;
+      warnings.push({
+        rule: 'grammar-article-or-verb-slip',
+        severity: 'warn',
+        axis: 'phrasing',
+        deduction: 20,
+        message: `Possible grammar, article, or verb-agreement slip: ${slipDetail}.`,
+      });
+    }
+
+    if (hasStackedParentheticals(english)) {
+      phrasingScore -= 8;
+      warnings.push({
+        rule: 'stacked-parentheticals',
+        severity: 'warn',
+        axis: 'phrasing',
+        deduction: 8,
+        message: 'Prompt uses nested or multiple prose parentheticals.',
+      });
+    }
+
+    const dirIssue = hasAmbiguousDirectionalWording(english);
+    if (dirIssue) {
+      phrasingScore -= 8;
+      warnings.push({
+        rule: 'ambiguous-directional-wording',
+        severity: 'warn',
+        axis: 'phrasing',
+        deduction: 8,
+        message: dirIssue,
+      });
+    }
+
+    const isStiffK2 =
+      item.grade !== undefined &&
+      item.grade <= 2 &&
+      /\b(?:compute|evaluate|determine|express)\b/i.test(english);
+    const isBareExplain =
+      /\bExplain!\s*$/i.test(english) && !/\b(?:why|how|what)\b/i.test(english);
+    const isAwkwardNeeded = /\bis needed altogether\b/i.test(english);
+    if (isStiffK2 || isBareExplain || isAwkwardNeeded) {
+      phrasingScore -= 6;
+      warnings.push({
+        rule: 'robotic-template-phrasing',
+        severity: 'warn',
+        axis: 'phrasing',
+        deduction: 6,
+        message: isStiffK2
+          ? 'Formal verb (compute/evaluate/determine/express) is heavy for K–2.'
+          : isBareExplain
+            ? 'Bare "Explain!" prompt could invite reasoning with "why" or "how".'
+            : 'Awkward passive phrasing ("is needed altogether").',
+      });
+    }
+
+    if (
+      baseMetrics.genuineQuestionCount >= 2 &&
+      item.singleBlank !== true &&
+      !effectiveIsOpenRoutine
+    ) {
+      phrasingScore -= 10;
+      warnings.push({
+        rule: 'multi-part-question-density',
+        severity: 'warn',
+        axis: 'phrasing',
+        deduction: 10,
+        message: `Card asks ${baseMetrics.genuineQuestionCount} questions; consider splitting into (a)/(b) or separate cards.`,
+      });
+    }
+  }
+  phrasingScore = Math.max(0, Math.min(30, phrasingScore));
+
+  // 3. Set Variety & Flow (0..20)
+  let varietyScore = 20;
+  if (varietyPenalty?.hardDefect) {
+    varietyScore = 0;
+    hardDefects.push(varietyPenalty.hardDefect);
+  } else if (varietyPenalty?.warnings && varietyPenalty.warnings.length > 0) {
+    for (const w of varietyPenalty.warnings) {
+      varietyScore -= w.deduction;
+      warnings.push(w);
+    }
+  }
+  varietyScore = Math.max(0, Math.min(20, varietyScore));
+
+  // 4. Hint Warmth & Scaffolding Quality (0..20)
+  let hintScore = 20;
+  if (item.hintRole === 'student-hint' && item.hint !== undefined && hintTrimmed.length === 0) {
+    hintScore -= 12;
+    warnings.push({
+      rule: 'empty-student-hint',
+      severity: 'warn',
+      axis: 'hint',
+      deduction: 12,
+      message: 'Student hint is blank.',
+    });
+  } else if (item.hint !== undefined && hintTrimmed.length > 0) {
+    const normPrompt = normalizeForComparison(english);
+    const normHint = normalizeForComparison(hintTrimmed);
+    const isExactEcho = normPrompt.length > 0 && normPrompt === normHint;
+    const isContainedEcho =
+      normPrompt.length > 0 &&
+      normHint.length > 0 &&
+      normPrompt.includes(normHint) &&
+      hintWordCount >= 4 &&
+      hintOverlapRatio >= 0.85 &&
+      newNonNumericWords <= 2;
+    const hasBrokenHint = BROKEN_INTERPOLATION_REGEX.test(hintTrimmed);
+
+    if (isExactEcho || isContainedEcho || hasBrokenHint) {
+      hintScore = 0;
+      hardDefects.push({
+        rule: 'verbatim-echo-hint',
+        severity: 'fail',
+        axis: 'hint',
+        deduction: 20,
+        message: hasBrokenHint
+          ? 'Hint contains unresolved interpolation marker (undefined/NaN).'
+          : 'Hint repeats the prompt verbatim instead of scaffolding the next step.',
+      });
+    } else if (item.hintRole === 'student-hint') {
+      if (hintWordCount < 5) {
+        hintScore -= 10;
+        warnings.push({
+          rule: 'cryptic-short-hint',
+          severity: 'warn',
+          axis: 'hint',
+          deduction: 10,
+          message: `Student hint is only ${hintWordCount} word(s); add supportive guidance.`,
+        });
+      }
+      if (hintWordCount > 30) {
+        hintScore -= 6;
+        warnings.push({
+          rule: 'overlong-hint',
+          severity: 'warn',
+          axis: 'hint',
+          deduction: 6,
+          message: `Student hint is ${hintWordCount} words (> 30); trim for quick student reading.`,
+        });
+      }
+      const lacksScaffoldVerb = !SCAFFOLDING_VERBS_REGEX.test(hintTrimmed);
+      if (hintOverlapRatio >= 0.65 || lacksScaffoldVerb) {
+        hintScore -= 6;
+        warnings.push({
+          rule: 'cold-or-echo-heavy-hint',
+          severity: 'warn',
+          axis: 'hint',
+          deduction: 6,
+          message:
+            hintOverlapRatio >= 0.65
+              ? `Hint shares ${Math.round(hintOverlapRatio * 100)}% content words with prompt.`
+              : 'Hint lacks an encouraging or actionable scaffolding verb.',
+        });
+      }
+    }
+  }
+  hintScore = Math.max(0, Math.min(20, hintScore));
+
+  const score = Math.max(0, Math.min(100, readingScore + phrasingScore + varietyScore + hintScore));
+
+  return {
+    item,
+    score,
+    subscores: {
+      reading: readingScore,
+      phrasing: phrasingScore,
+      variety: varietyScore,
+      hint: hintScore,
+    },
+    metrics: {
+      ...baseMetrics,
+      hintWordCount,
+      hintOverlapRatio,
+    },
+    hardDefects,
+    warnings,
+  };
+}
+
+function getThreeWordOpener(englishPrompt: string): string {
+  const body = stripRoutinePrefixes(englishPrompt);
+  const words = body
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length < 3) return '';
+  return `${words[0]} ${words[1]} ${words[2]}`;
+}
+
+function getLeadingScenarioNoun(englishPrompt: string): string {
+  const m = /^(?:A|An|The)\s+([a-z]{3,})\b/i.exec(stripRoutinePrefixes(englishPrompt));
+  return m ? m[1].toLowerCase() : '';
+}
+
+export function evaluateQuestionCraftSet(
+  setItems: readonly QuestionCraftInputItem[]
+): Map<string, { hardDefect?: QuestionCraftFinding; warnings: QuestionCraftFinding[] }> {
+  const penalties = new Map<
+    string,
+    { hardDefect?: QuestionCraftFinding; warnings: QuestionCraftFinding[] }
+  >();
+  if (setItems.length < 2) return penalties;
+
+  const ensureEntry = (id: string) => {
+    let entry = penalties.get(id);
+    if (!entry) {
+      entry = { warnings: [] };
+      penalties.set(id, entry);
+    }
+    return entry;
+  };
+
+  // Duplicate prompts inside the same setId (demo-narration excluded)
+  const seenPrompts = new Map<string, string[]>();
+  for (const item of setItems) {
+    if (item.surface === 'demo-narration') continue;
+    const { english } = splitBilingualPrompt(item.prompt);
+    const norm = english.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!norm) continue;
+    const ids = seenPrompts.get(norm) ?? [];
+    ids.push(item.id);
+    seenPrompts.set(norm, ids);
+  }
+  for (const ids of seenPrompts.values()) {
+    if (ids.length >= 2) {
+      for (const id of ids) {
+        ensureEntry(id).hardDefect = {
+          rule: 'duplicate-set-prompts',
+          severity: 'fail',
+          axis: 'variety',
+          deduction: 20,
+          message: `Exact duplicate prompt appears ${ids.length} times in set.`,
+        };
+      }
+    }
+  }
+
+  // Question/set surfaces variety checks (skip demo-narration step sequences)
+  const isQuestionSet = setItems.some((it) => it.surface !== 'demo-narration');
+  if (!isQuestionSet) return penalties;
+
+  // Repetitive set stems (>= 4 items)
+  if (setItems.length >= 4) {
+    const openers = setItems.map((it) => getThreeWordOpener(splitBilingualPrompt(it.prompt).english));
+    const openerCounts = new Map<string, number[]>();
+    openers.forEach((op, idx) => {
+      if (!op) return;
+      const list = openerCounts.get(op) ?? [];
+      list.push(idx);
+      openerCounts.set(op, list);
+    });
+
+    const flaggedIndices = new Set<number>();
+    for (const [, indices] of openerCounts.entries()) {
+      if (indices.length >= 4 && indices.length / setItems.length >= 0.6) {
+        for (const idx of indices) flaggedIndices.add(idx);
+      }
+    }
+    // Check >= 3 consecutive identical openers
+    for (let i = 0; i <= openers.length - 3; i++) {
+      if (openers[i] && openers[i] === openers[i + 1] && openers[i] === openers[i + 2]) {
+        flaggedIndices.add(i);
+        flaggedIndices.add(i + 1);
+        flaggedIndices.add(i + 2);
+      }
+    }
+
+    for (const idx of flaggedIndices) {
+      const target = setItems[idx];
+      const entry = ensureEntry(target.id);
+      if (!entry.warnings.some((w) => w.rule === 'repetitive-set-stems')) {
+        entry.warnings.push({
+          rule: 'repetitive-set-stems',
+          severity: 'warn',
+          axis: 'variety',
+          deduction: 15,
+          message: `Repeated 3-word opener ("${openers[idx]}") reduces variety in this set.`,
+        });
+      }
+    }
+  }
+
+  // Back-to-back character name or leading scenario noun
+  for (let i = 1; i < setItems.length; i++) {
+    const prevEnglish = splitBilingualPrompt(setItems[i - 1].prompt).english;
+    const currEnglish = splitBilingualPrompt(setItems[i].prompt).english;
+
+    const prevName = CHARACTER_NAME_REGEX.exec(prevEnglish)?.[1];
+    const currName = CHARACTER_NAME_REGEX.exec(currEnglish)?.[1];
+    if (prevName && currName && prevName.toLowerCase() === currName.toLowerCase()) {
+      ensureEntry(setItems[i].id).warnings.push({
+        rule: 'back-to-back-name-or-scenario',
+        severity: 'warn',
+        axis: 'variety',
+        deduction: 6,
+        message: `Back-to-back character name "${currName}" in consecutive items.`,
+      });
+      continue;
+    }
+
+    const prevNoun = getLeadingScenarioNoun(prevEnglish);
+    const currNoun = getLeadingScenarioNoun(currEnglish);
+    if (prevNoun && currNoun && prevNoun === currNoun) {
+      ensureEntry(setItems[i].id).warnings.push({
+        rule: 'back-to-back-name-or-scenario',
+        severity: 'warn',
+        axis: 'variety',
+        deduction: 6,
+        message: `Consecutive items both open with "A/The ${currNoun}".`,
+      });
+    }
+  }
+
+  return penalties;
+}
+
+export function runQuestionCraftEvaluation(
+  items: readonly QuestionCraftInputItem[]
+): QuestionCraftAuditReport {
+  const bySet = new Map<string, QuestionCraftInputItem[]>();
+  for (const item of items) {
+    const list = bySet.get(item.setId) ?? [];
+    list.push(item);
+    bySet.set(item.setId, list);
+  }
+
+  const allPenalties = new Map<
+    string,
+    { hardDefect?: QuestionCraftFinding; warnings: QuestionCraftFinding[] }
+  >();
+  for (const setItems of bySet.values()) {
+    const setPenalties = evaluateQuestionCraftSet(setItems);
+    for (const [id, pen] of setPenalties.entries()) {
+      allPenalties.set(id, pen);
+    }
+  }
+
+  const results: QuestionCraftItemResult[] = items.map((item) =>
+    evaluateQuestionCraftItem(item, allPenalties.get(item.id))
+  );
+
+  // Deterministic sort: hard defects first, then ascending score, then id
+  results.sort((a, b) => {
+    const aHard = a.hardDefects.length > 0 ? 0 : 1;
+    const bHard = b.hardDefects.length > 0 ? 0 : 1;
+    if (aHard !== bHard) return aHard - bHard;
+    if (a.score !== b.score) return a.score - b.score;
+    return a.item.id.localeCompare(b.item.id);
+  });
+
+  const bySurface: Record<string, QuestionCraftBucketSummary> = {};
+  const byGrade: Record<string, QuestionCraftBucketSummary> = {};
+  const surfaceScores = new Map<string, number>();
+  const gradeScores = new Map<string, number>();
+
+  let hardDefectCount = 0;
+  let warningItemCount = 0;
+  let totalScore = 0;
+
+  for (const res of results) {
+    totalScore += res.score;
+    hardDefectCount += res.hardDefects.length;
+    if (res.warnings.length > 0) warningItemCount += 1;
+
+    const surfKey = res.item.surface;
+    const surfBucket = bySurface[surfKey] ?? {
+      checked: 0,
+      avgScore: 0,
+      hardDefects: 0,
+      warnings: 0,
+    };
+    surfBucket.checked += 1;
+    surfBucket.hardDefects += res.hardDefects.length;
+    surfBucket.warnings += res.warnings.length;
+    bySurface[surfKey] = surfBucket;
+    surfaceScores.set(surfKey, (surfaceScores.get(surfKey) ?? 0) + res.score);
+
+    const gradeKey = formatGradeDisplay(res.item.grade);
+    const gradeBucket = byGrade[gradeKey] ?? {
+      checked: 0,
+      avgScore: 0,
+      hardDefects: 0,
+      warnings: 0,
+    };
+    gradeBucket.checked += 1;
+    gradeBucket.hardDefects += res.hardDefects.length;
+    gradeBucket.warnings += res.warnings.length;
+    byGrade[gradeKey] = gradeBucket;
+    gradeScores.set(gradeKey, (gradeScores.get(gradeKey) ?? 0) + res.score);
+  }
+
+  for (const [k, b] of Object.entries(bySurface)) {
+    b.avgScore = b.checked > 0 ? Number(((surfaceScores.get(k) ?? 0) / b.checked).toFixed(1)) : 0;
+  }
+  for (const [k, b] of Object.entries(byGrade)) {
+    b.avgScore = b.checked > 0 ? Number(((gradeScores.get(k) ?? 0) / b.checked).toFixed(1)) : 0;
+  }
+
+  const topToPolish = results.filter(
+    (r) => r.hardDefects.length > 0 || r.warnings.length > 0 || r.score < 95
+  );
+
+  return {
+    generatedAt: new Date().toISOString(),
+    checkedCount: results.length,
+    setCount: bySet.size,
+    hardDefectCount,
+    warningItemCount,
+    averageScore: results.length > 0 ? Number((totalScore / results.length).toFixed(1)) : 100,
+    bySurface,
+    byGrade,
+    items: results,
+    topToPolish,
+  };
+}
+
+function escapeMdCell(text: string): string {
+  return text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+}
+
+export function renderTopQuestionsToPolishMarkdown(
+  report: QuestionCraftAuditReport,
+  topLimit = 50
+): string {
+  const lines: string[] = [
+    '# Top Questions to Polish — Question Craft Audit',
+    '',
+    `- **Generated:** ${report.generatedAt}`,
+    `- **Total Items Audited:** ${report.checkedCount}`,
+    `- **Sets Audited:** ${report.setCount}`,
+    `- **Average Craft Score:** ${report.averageScore} / 100`,
+    `- **Hard Defects (FAIL):** ${report.hardDefectCount}`,
+    `- **Polish Candidates (WARN / < 95):** ${report.topToPolish.length}`,
+    '',
+    '## Summary by Surface',
+    '',
+    '| Surface | Checked | Avg Score | Hard Defects | Warnings |',
+    '| --- | ---: | ---: | ---: | ---: |',
+  ];
+
+  for (const surface of Object.keys(report.bySurface).sort()) {
+    const b = report.bySurface[surface];
+    lines.push(`| ${surface} | ${b.checked} | ${b.avgScore} | ${b.hardDefects} | ${b.warnings} |`);
+  }
+
+  lines.push('', '## Summary by Grade', '', '| Grade | Checked | Avg Score | Hard Defects | Warnings |', '| --- | ---: | ---: | ---: | ---: |');
+  const gradeOrder = ['Kindergarten', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Unassigned'];
+  const gradeKeys = Object.keys(report.byGrade).sort((a, b) => {
+    const ia = gradeOrder.indexOf(a);
+    const ib = gradeOrder.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    return a.localeCompare(b);
+  });
+  for (const gKey of gradeKeys) {
+    const b = report.byGrade[gKey];
+    lines.push(`| ${gKey} | ${b.checked} | ${b.avgScore} | ${b.hardDefects} | ${b.warnings} |`);
+  }
+
+  lines.push('', '## Hard Craft Defects (`FAIL`)', '');
+  const hardItems = report.items.filter((r) => r.hardDefects.length > 0);
+  if (hardItems.length === 0) {
+    lines.push('None (0 hard defects).');
+  } else {
+    for (const res of hardItems.slice(0, topLimit)) {
+      const rules = res.hardDefects.map((d) => `${d.rule}: ${d.message}`).join('; ');
+      lines.push(
+        `- **${res.item.id}** (${formatGradeDisplay(res.item.grade)} · ${res.item.surface} · ${res.score}/100): ${rules}`
+      );
+      lines.push(`  - Prompt: ${escapeMdCell(res.item.prompt).slice(0, 220)}`);
+      if (res.item.sourcePath) {
+        lines.push(`  - Source: \`${res.item.sourcePath}\``);
+      }
+    }
+  }
+
+  lines.push('', `## Top Questions to Polish (Ranked Lowest Score First, Top ${topLimit})`, '');
+  const polishSlice = report.topToPolish.slice(0, topLimit);
+  if (polishSlice.length === 0) {
+    lines.push('All audited items scored >= 95 with 0 warnings.');
+  } else {
+    lines.push(
+      '| Rank | ID | Grade | Surface | Score | Breakdown (R/P/V/H) | Triggered Rules |',
+      '| ---: | --- | --- | --- | ---: | --- | --- |'
+    );
+    polishSlice.forEach((res, idx) => {
+      const rules = [...res.hardDefects, ...res.warnings].map((f) => f.rule).join(', ') || 'low-score';
+      const sub = `${res.subscores.reading}/${res.subscores.phrasing}/${res.subscores.variety}/${res.subscores.hint}`;
+      lines.push(
+        `| ${idx + 1} | \`${escapeMdCell(res.item.id)}\` | ${formatGradeDisplay(res.item.grade)} | ${res.item.surface} | ${res.score} | ${sub} | ${escapeMdCell(rules)} |`
+      );
+    });
+
+    lines.push('', '### Polish Excerpts', '');
+    polishSlice.forEach((res, idx) => {
+      const findings = [...res.hardDefects, ...res.warnings]
+        .map((f) => `[${f.severity.toUpperCase()}] ${f.rule}: ${f.message}`)
+        .join(' | ');
+      lines.push(
+        `${idx + 1}. **\`${res.item.id}\`** (${formatGradeDisplay(res.item.grade)} · ${res.item.surface} · **${res.score}/100**)`
+      );
+      lines.push(`   - Findings: ${findings}`);
+      lines.push(`   - Prompt: ${escapeMdCell(res.item.prompt).slice(0, 260)}`);
+      if (res.item.hint) {
+        lines.push(`   - Hint: ${escapeMdCell(res.item.hint).slice(0, 200)}`);
+      }
+    });
+  }
+
+  return `${lines.join('\n')}\n`;
+}

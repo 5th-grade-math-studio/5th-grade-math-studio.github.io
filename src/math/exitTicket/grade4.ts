@@ -58,6 +58,14 @@ import {
 import type { ExitTicketQuestion, SingleExitTicketTopic } from './types.ts';
 import { parseStrictWhole, pick, randInt } from './helpers.ts';
 
+function withIndefiniteArticle(noun: string, capitalize = false): string {
+  const trimmed = noun.trim();
+  const useAn =
+    /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
+  if (capitalize) return useAn ? 'An' : 'A';
+  return useAn ? 'an' : 'a';
+}
+
 export function buildG4Unit1(rng: () => number, idx: number): ExitTicketQuestion {
   const mode = idx % 3;
   if (mode === 0) {
@@ -900,7 +908,7 @@ export function buildG4Unit7(rng: () => number, idx: number): ExitTicketQuestion
     id: `g4u7-${idx}`,
     unitLabel: 'Grade 4 · Unit 7 · Lines of Symmetry',
     standard: '4.G.A.3',
-    prompt: `How many lines of symmetry does a ${shape.name} have?`,
+    prompt: `How many lines of symmetry does ${withIndefiniteArticle(shape.name)} ${shape.name} have?`,
     hint: `Imagine folding the ${shape.name.toLowerCase()} in half so both sides match corner-to-corner and edge-to-edge. Watch out for diagonals on non-square rectangles!`,
     inputKind: 'number',
     placeholder: 'lines',
@@ -935,7 +943,7 @@ export function buildG4Unit7(rng: () => number, idx: number): ExitTicketQuestion
       }
       return {
         ok: false,
-        feedback: `Count how many fold lines make both halves of a ${shape.name.toLowerCase()} match edge-to-edge.`,
+        feedback: `Count how many fold lines make both halves of ${withIndefiniteArticle(shape.name)} ${shape.name.toLowerCase()} match edge-to-edge.`,
       };
     },
   };

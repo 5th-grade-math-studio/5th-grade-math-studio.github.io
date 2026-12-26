@@ -11,11 +11,21 @@ export function buildUnit1(rng: () => number, idx: number): ExitTicketQuestion {
   const w = randInt(rng, 2, 5);
   const h = randInt(rng, 2, 5);
   const vol = l * w * h;
+  const prompts = [
+    `A rectangular prism is ${l} units long, ${w} units wide, and ${h} units tall. What is its volume in cubic units?`,
+    `Find the volume of a box that is ${l} units long, ${w} units wide, and ${h} units tall.`,
+    `How many unit cubes fill a crate measuring ${l} units long, ${w} units wide, and ${h} units tall?`,
+    `A storage bin measures ${l} units long, ${w} units wide, and ${h} units tall. Find its volume in cubic units.`,
+    `Calculate the volume of a wooden block ${l} units long, ${w} units wide, and ${h} units tall.`,
+    `Packed with 1-unit cubes, a carton is ${l} units long, ${w} units wide, and ${h} units tall. What is its volume?`,
+    `Determine the volume of a gift box ${l} units long, ${w} units wide, and ${h} units tall.`,
+    `One shipping container is ${l} units long, ${w} units wide, and ${h} units tall. How many cubic units is its volume?`,
+  ];
   return {
     id: `u1-${idx}`,
     unitLabel: 'Unit 1 · Volume',
     standard: '5.MD.C.5',
-    prompt: `A rectangular prism is ${l} units long, ${w} units wide, and ${h} units tall. What is its volume in cubic units?`,
+    prompt: prompts[((idx % prompts.length) + prompts.length) % prompts.length],
     hint: `Multiply base area (${l} × ${w} = ${l * w}) by height (${h}).`,
     inputKind: 'number',
     placeholder: 'cubic units',

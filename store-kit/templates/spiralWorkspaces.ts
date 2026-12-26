@@ -512,7 +512,7 @@ export function renderSpiralWorkspaceHtml(
   }
 
   // 10. Fraction number line (G3 #5)
-  const nlMatch = text.match(/number line from\s*(\d+)\s*to\s*(\d+)\s*is split into\s*(\d+)\s*equal parts/i);
+  const nlMatch = text.match(/(?:from|mark)\s*(\d+)\s*to\s*(\d+)[^.]*?\b(\d+)\s*equal\s*(?:parts|spaces)/i);
   if (nlMatch) {
     return renderNumberLineWorkspace(Number(nlMatch[1]), Number(nlMatch[2]), Number(nlMatch[3]));
   }

@@ -338,7 +338,7 @@ function deriveG4Unit7(prompt: string): WorksheetVisual | undefined {
     };
   }
 
-  const symMatch = prompt.match(/How many lines of symmetry does a (.+?) have\?/i);
+  const symMatch = prompt.match(/How many lines of symmetry does an? (.+?) have\?/i);
   if (symMatch) {
     const rawName = symMatch[1].trim().toLowerCase();
     const shape = G4_SHAPES.find((s) => s.name.toLowerCase() === rawName);

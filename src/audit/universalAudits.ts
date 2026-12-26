@@ -1,3 +1,8 @@
+import {
+  renderTopQuestionsToPolishMarkdown,
+  runQuestionCraftEvaluation,
+} from './questionCraft.ts';
+import { collectQuestionCraftItems } from './questionCraftCollector.ts';
 import type {
   AuditCheckContext,
   AuditCheckOutcome,
@@ -7,6 +12,11 @@ import type {
   NodePathLike,
   NodeProcessLike,
 } from './types.ts';
+
+interface ExtendedNodeFsLike extends NodeFsLike {
+  mkdirSync: (dirPath: string, opts?: { recursive?: boolean }) => void;
+  writeFileSync: (filePath: string, data: string, encoding: 'utf8') => void;
+}
 
 export const UNIVERSAL_CORE_SUITES = [
   'src/security.test.ts',
@@ -264,6 +274,80 @@ export function runUniversalCopyAudit(ctx: AuditCheckContext): AuditCheckOutcome
       totalFindings === 0
         ? `${fileCount} source files scanned across ${ctx.modules.length} registered modules · 0 findings`
         : `${totalFindings} universal hygiene finding(s) across ${fileCount} source files`,
+    details: details.length > 0 ? details : undefined,
+  };
+}
+
+export async function runUniversalQuestionCraftAudit(
+  ctx: AuditCheckContext,
+  options?: { writeReports?: boolean; reportDir?: string }
+): Promise<AuditCheckOutcome> {
+  const start = Date.now();
+  const fsMod = getNodeBuiltin<ExtendedNodeFsLike>('node:fs');
+  const pathMod = getNodeBuiltin<NodePathLike>('node:path');
+
+  const items = await collectQuestionCraftItems(ctx);
+  const report = runQuestionCraftEvaluation(items);
+
+  const writeReports = options?.writeReports !== false;
+  const reportDir = options?.reportDir ?? pathMod.join(ctx.repoRoot, 'reports');
+  if (writeReports) {
+    fsMod.mkdirSync(reportDir, { recursive: true });
+    fsMod.writeFileSync(
+      pathMod.join(reportDir, 'top-questions-to-polish.md'),
+      renderTopQuestionsToPolishMarkdown(report),
+      'utf8'
+    );
+    fsMod.writeFileSync(
+      pathMod.join(reportDir, 'question-craft-report.json'),
+      `${JSON.stringify(report, null, 2)}\n`,
+      'utf8'
+    );
+  }
+
+  const ok = report.hardDefectCount === 0 && report.checkedCount > 0;
+  const hardItems = report.items.filter((r) => r.hardDefects.length > 0);
+  const details: string[] = [];
+  if (report.checkedCount === 0) {
+    details.push('No question craft items were collected from active modules or providers.');
+  } else if (hardItems.length > 0) {
+    for (const res of hardItems.slice(0, 25)) {
+      const gradeLabel =
+        res.item.grade === undefined
+          ? 'Unassigned'
+          : res.item.grade === 0
+            ? 'Kindergarten'
+            : `Grade ${res.item.grade}`;
+      const rules = res.hardDefects.map((d) => `[${d.rule}] ${d.message}`).join('; ');
+      details.push(`${res.item.id} (${gradeLabel} · ${res.item.surface}): ${rules}`);
+    }
+  } else if (report.topToPolish.length > 0) {
+    for (const res of report.topToPolish.slice(0, 10)) {
+      const gradeLabel =
+        res.item.grade === undefined
+          ? 'Unassigned'
+          : res.item.grade === 0
+            ? 'Kindergarten'
+            : `Grade ${res.item.grade}`;
+      const rules = res.warnings.map((w) => w.rule).join(', ') || 'low-score';
+      details.push(
+        `WARN: ${res.item.id} (${gradeLabel} · ${res.item.surface} · ${res.score}/100): ${rules}`
+      );
+    }
+  }
+
+  return {
+    id: 'universal-question-craft',
+    name: 'Universal Question Craft & Readability Audit',
+    layer: 'universal',
+    status: ok ? 'PASS' : 'FAIL',
+    durationMs: Date.now() - start,
+    checkedCount: report.checkedCount,
+    findingCount: report.hardDefectCount,
+    summary:
+      report.checkedCount === 0
+        ? '0 items collected (FAIL)'
+        : `${report.checkedCount} items across ${report.setCount} sets · avg ${report.averageScore}/100 · ${report.hardDefectCount} hard defect(s) · ${report.topToPolish.length} polish WARN(s)`,
     details: details.length > 0 ? details : undefined,
   };
 }

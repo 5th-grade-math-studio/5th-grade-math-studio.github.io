@@ -428,12 +428,22 @@ export function buildG3Unit5(rng: () => number, idx: number): ExitTicketQuestion
     const maxWhole: 1 | 2 = rng() < 0.6 ? 1 : 2;
     const num = randInt(rng, 1, maxWhole * den);
     const expectedDisplay = `${num}/${den}`;
+    const jumpWord = num === 1 ? 'jump' : 'jumps';
+    const variant = Math.floor(idx / 3) % 4;
+    const prompt =
+      variant === 0
+        ? `A number line from 0 to ${maxWhole} is split into ${den} equal parts per whole. Starting at 0, you make ${num} ${jumpWord} of 1/${den}. What fraction do you land on?`
+        : variant === 1
+          ? `Mark 0 to ${maxWhole} into ${den} equal parts per whole on a number line. From 0, make ${num} ${jumpWord} of 1/${den}. Where do you land?`
+          : variant === 2
+            ? `Split each whole from 0 to ${maxWhole} into ${den} equal spaces on a number line. Hop ${num} ${jumpWord} of 1/${den} starting at 0. What fraction is at that tick?`
+            : `On a number line from 0 to ${maxWhole}, each whole has ${den} equal parts. Take ${num} ${jumpWord} of 1/${den} starting from 0. Which fraction marks that spot?`;
     return {
       id: `g3u5-${idx}`,
       unitLabel: 'Grade 3 · Unit 5 · Fractions on a Number Line',
       standard: '3.NF.A.2',
-      prompt: `A number line from 0 to ${maxWhole} is split into ${den} equal parts per whole. Starting at 0, you make ${num} ${num === 1 ? 'jump' : 'jumps'} of 1/${den}. What fraction do you land on?`,
-      hint: `The denominator (${den}) tells how many equal spaces make 1 whole. The numerator counts how many unit jumps you made from 0.`,
+      prompt,
+      hint: 'Start at 0 and count each equal space between whole numbers for the denominator, then count the unit jumps to write the numerator.',
       inputKind: 'fraction',
       placeholder: 'a/b',
       expectedDisplay,

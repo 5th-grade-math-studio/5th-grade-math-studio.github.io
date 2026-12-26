@@ -664,7 +664,7 @@ function verifyWorksheetProblemWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) + Number.parseInt(m[2], 10))),
       };
     }
-    m = /How many lines of symmetry does a (.+?) have\?/i.exec(prompt) ??
+    m = /How many lines of symmetry does an? (.+?) have\?/i.exec(prompt) ??
       /How many lines of symmetry does this (.+?) have\?/i.exec(prompt);
     if (m) {
       const key = m[1].trim().toLowerCase();

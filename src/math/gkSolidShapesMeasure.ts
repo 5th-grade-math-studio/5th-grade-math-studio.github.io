@@ -249,10 +249,15 @@ export function buildGkSolidShapeSteps(id: GkSolidShapeId): GkSolidStep[] {
   ];
 }
 
+function formatGkCompareClause(questionWord: string): string {
+  return questionWord.startsWith('holds ') ? questionWord : `is ${questionWord}`;
+}
+
 export function buildGkCompareSteps(
   preset: GkMeasureComparePreset,
   aligned = true
 ): GkSolidStep[] {
+  const compareClause = formatGkCompareClause(preset.questionWord);
   const winnerLabel =
     preset.questionWord === 'shorter'
       ? preset.valA <= preset.valB
@@ -292,8 +297,8 @@ export function buildGkCompareSteps(
     },
     {
       stepNumber: 3,
-      title: `Name which is ${preset.questionWord}`,
-      narration: `${winnerLabel} is ${preset.questionWord}! ${preset.summary}`,
+      title: `Name which one ${compareClause}`,
+      narration: `${winnerLabel} ${compareClause}! ${preset.summary}`,
       highlightFaces: true,
       revealAnswer: true,
     },

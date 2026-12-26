@@ -183,7 +183,7 @@ function detectSpiralWorkspaceMismatches(prompt: string, wsHtml: string): string
 
   // Fraction number line parity + anti-spoiler
   if (wsHtml.includes('Draw jumps of 1/')) {
-    const nlM = prompt.match(/number line from\s*(\d+)\s*to\s*(\d+)\s*is split into\s*(\d+)\s*equal parts/i);
+    const nlM = prompt.match(/(?:from|mark)\s*(\d+)\s*to\s*(\d+)[^.]*?\b(\d+)\s*equal\s*(?:parts|spaces)/i);
     if (nlM) {
       const min = Number(nlM[1]);
       const max = Number(nlM[2]);
@@ -193,7 +193,7 @@ function detectSpiralWorkspaceMismatches(prompt: string, wsHtml: string): string
       if (!wsHtml.includes(`Draw jumps of 1/${denom} starting at 0`) || tickCount !== expectedTicks) {
         issues.push(`value-mismatch: number-line ticks (${tickCount}) != ${expectedTicks}`);
       }
-      const jumpM = prompt.match(/make\s*(\d+)\s*jumps?\s*of\s*1\/(\d+)/i);
+      const jumpM = prompt.match(/(?:make|hop|take)\s*(\d+)\s*jumps?\s*of\s*1\/(\d+)/i);
       if (jumpM && (stripTags(wsHtml).includes(`${jumpM[1]}/${jumpM[2]}`) || wsHtml.includes('<circle'))) {
         issues.push(`answer-leak: number-line leaks ${jumpM[1]}/${jumpM[2]}`);
       }

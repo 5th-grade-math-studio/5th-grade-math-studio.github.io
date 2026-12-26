@@ -157,6 +157,13 @@ function fmtInt(n: number): string {
   return Math.round(n).toLocaleString('en-US');
 }
 
+function withIndefiniteArticle(noun: string, capitalize = false): string {
+  const trimmed = noun.trim();
+  const useAn = /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
+  const article = useAn ? 'an' : 'a';
+  return capitalize ? article[0].toUpperCase() + article.slice(1) : article;
+}
+
 function pluralize(valStr: string, singular: string, plural: string): string {
   const trimmed = valStr.trim();
   if (trimmed === '1') return singular;
@@ -2181,7 +2188,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '2.MD.A.1',
           operationSummary: clampSummary(`Measure ${lenAStr} ${spec.unit}`),
           requiredNumbers: uniqueTokens([lenAStr, '0']),
-          scenario: `A ${item} stretches from 0 to ${lenAStr} ${unitWordA} on ${rulerPhrase}. Count the equal unit spaces from 0 to check the ${lenAStr}-${spec.unit} length.`,
+          scenario: `${withIndefiniteArticle(item, true)} ${item} stretches from 0 to ${lenAStr} ${unitWordA} on ${rulerPhrase}. Count the equal unit spaces from 0 to check the ${lenAStr}-${spec.unit} length.`,
           cluePhrases: [`from 0 to ${lenAStr} ${unitWordA}`, rulerClue],
           clueReason: `Line up the left end at 0 (not the edge of the ruler) and count each ${unitSingular} space to the right end.`,
         };
@@ -2196,7 +2203,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         standard: '2.MD.A.4',
         operationSummary: clampSummary(`Compare ${lenAStr} ${spec.unit} and ${lenBStr} ${spec.unit}`),
         requiredNumbers: uniqueTokens([lenAStr, lenBStr]),
-        scenario: `A ${item} is ${lenAStr} ${unitWordA} long and a marker is ${lenBStr} ${unitWordB} long. How many ${unitPlural} ${cmpWord} is the ${item} than the marker?`,
+        scenario: `${withIndefiniteArticle(item, true)} ${item} is ${lenAStr} ${unitWordA} long and a marker is ${lenBStr} ${unitWordB} long. How many ${unitPlural} ${cmpWord} is the ${item} than the marker?`,
         cluePhrases: [`${lenAStr} ${unitWordA}`, `${lenBStr} ${unitWordB}`, cmpWord],
         clueReason: `To compare two lengths measured in ${unitPlural}, subtract the shorter length from the longer length.`,
       };
@@ -2670,6 +2677,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         };
       }
       const attr = (spec.attribute ?? 'longer').trim() || 'longer';
+      const compareClause = attr.toLowerCase().startsWith('holds ') ? attr : `is ${attr}`;
       const cntStr = spec.countA !== undefined ? fmtInt(spec.countA) : undefined;
       return {
         category: 'Compare Length & Size',
@@ -2678,8 +2686,8 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         operationSummary: clampSummary(`Compare ${label} (${attr})`),
         requiredNumbers: cntStr ? uniqueTokens([cntStr]) : [],
         scenario: cntStr
-          ? `A ${label.toLowerCase()} measures ${cntStr} units when lined up at 0. Compare it side by side with another object to tell which is ${attr}.`
-          : `Line up the ${label.toLowerCase()} at the exact same starting mark (0) as a second object to compare which one is ${attr}.`,
+          ? `A ${label.toLowerCase()} measures ${cntStr} units when lined up at 0. Compare it side by side with another object to tell which ${compareClause}.`
+          : `Line up the ${label.toLowerCase()} at the exact same starting mark (0) as a second object to compare which one ${compareClause}.`,
         cluePhrases: [label.toLowerCase(), attr],
         clueReason: `Always start both objects at the same zero mark (or place both on a balance scale) before comparing "${attr}".`,
       };

@@ -402,7 +402,7 @@ function deriveGkUnit7(prompt: string): WorksheetVisual | undefined {
   }
 
   const cmpMeasureMatch = prompt.match(
-    /Compare\s+(.+?)\s*\((\d+)\s+([^)]+)\)\s+and\s+(.+?)\s*\((\d+)\s+([^)]+)\)\.\s*Which one is\s+(longer|shorter|heavier|lighter|holds more|holds less)\??/i
+    /Compare\s+(.+?)\s*\((\d+)\s+([^)]+)\)\s+and\s+(.+?)\s*\((\d+)\s+([^)]+)\)\.\s*Which one (?:is\s+)?(longer|shorter|heavier|lighter|holds more|holds less)\??/i
   );
   if (cmpMeasureMatch) {
     const labelA = cmpMeasureMatch[1].trim();

@@ -7,6 +7,13 @@ import {
   type AngleSumContext,
 } from '../../math/g4AnglesShapes.ts';
 
+function withIndefiniteArticle(noun: string, capitalize = false): string {
+  const trimmed = noun.trim();
+  const useAn = /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
+  const article = useAn ? 'an' : 'a';
+  return capitalize ? article[0].toUpperCase() + article.slice(1) : article;
+}
+
 function pickUnique<T>(pool: readonly T[], count: number, keyOf: (item: T) => string, used: Set<string>): T[] {
   const shuffled = [...pool].sort(() => Math.random() - 0.5);
   const picked: T[] = [];
@@ -65,7 +72,7 @@ export function buildG4AnglesShapesWorksheet(): WorksheetSpec {
       id: problems.length + 1,
       prompt: `Read the protractor to measure the angle (${item.deg < 90 ? 'acute' : item.deg === 90 ? 'right' : 'obtuse'} opening) and name its angle type.`,
       answer: `${item.deg}° (${label})`,
-      stepsSummary: `Follow the 0° scale from the right base ray to ${item.deg}°. Since ${circleTurnLabel(item.deg)}, it is a ${cls} angle.`,
+      stepsSummary: `Follow the 0° scale from the right base ray to ${item.deg}°. Since ${circleTurnLabel(item.deg)}, it is ${withIndefiniteArticle(cls)} ${cls} angle.`,
       visual: {
         kind: 'g4-angles-shapes',
         variant: 'protractor',

@@ -1383,8 +1383,8 @@ export function verifyTextPromptWithOracle(
             : 'Cylinder';
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
     }
-    if (/Compare .+ \(\d+ [^)]+\) and .+ \(\d+ [^)]+\)\. Which one is/i.test(prompt)) {
-      const cm = /Compare\s+(.+?)\s+\((\d+)\s+[^)]+\)\s+and\s+(.+?)\s+\((\d+)\s+[^)]+\)\.\s+Which one is\s+(.+)\?/i.exec(
+    if (/Compare .+ \(\d+ [^)]+\) and .+ \(\d+ [^)]+\)\. Which one (?:is )?/i.test(prompt)) {
+      const cm = /Compare\s+(.+?)\s+\((\d+)\s+[^)]+\)\s+and\s+(.+?)\s+\((\d+)\s+[^)]+\)\.\s+Which one (?:is\s+)?(.+)\?/i.exec(
         prompt
       );
       if (cm) {
@@ -1642,7 +1642,7 @@ export function verifyTextPromptWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[2], 10) - Number.parseInt(m[1], 10))),
       };
     }
-    m = /is (\d+) (?:inches|inch|in|cm) long and a \w+ is (\d+) (?:inches|inch|in|cm) long\. How many \w+ longer/i.exec(prompt);
+    m = /is (\d+) (?:inches|inch|in|cm) long and an? \w+ is (\d+) (?:inches|inch|in|cm) long\. How many \w+ longer/i.exec(prompt);
     if (m) {
       return {
         matched: true,
@@ -1748,7 +1748,7 @@ export function verifyTextPromptWithOracle(
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(nums[0] / nums[1])) };
       }
     }
-    m = /make (\d+) jumps? of 1\/(\d+)\./i.exec(prompt);
+    m = /(?:make|hop|take) (\d+) jumps? of 1\/(\d+)\b/i.exec(prompt);
     if (m) {
       return {
         matched: true,
@@ -1953,7 +1953,7 @@ export function verifyTextPromptWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10))),
       };
     }
-    m = /How many lines of symmetry does a (.+?) have\?/i.exec(prompt);
+    m = /How many lines of symmetry does an? (.+?) have\?/i.exec(prompt);
     if (m) {
       const exp = G4_SYMMETRY_ORACLE[m[1].trim().toLowerCase()];
       if (exp !== undefined) {
@@ -1964,7 +1964,7 @@ export function verifyTextPromptWithOracle(
 
   // G5 Unit 1..7
   {
-    let m = /rectangular prism is (\d+) units long, (\d+) units wide, and (\d+) units tall/i.exec(prompt);
+    let m = /(\d+) units long, (\d+) units wide, and (\d+) units tall/i.exec(prompt);
     if (m) {
       const vol =
         Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10) * Number.parseInt(m[3], 10);

@@ -1,6 +1,18 @@
 import type { WorksheetProblem, WorksheetSpec } from '../../components/worksheet/types.ts';
 import { generateRandomWholeMultiply, solveWholeMultiply } from '../../math/wholeMultiply.ts';
 
+function formatWholeMultiplyPrompt(idx: number, a: number, b: number): string {
+  const templates = [
+    `Multiply ${a} × ${b} with the area model.`,
+    `Find the product: ${a} × ${b}.`,
+    `Use partial products to solve ${a} × ${b}.`,
+    `Compute ${a} × ${b} using the box and algorithm.`,
+    `Solve ${a} × ${b} by breaking apart tens and ones.`,
+    `Work out ${a} × ${b} in the area boxes.`,
+  ];
+  return templates[idx % templates.length];
+}
+
 export function buildWholeMultiplyWorksheet(): WorksheetSpec {
   const problems: WorksheetProblem[] = [];
   const seenPrompts = new Set<string>();
@@ -17,10 +29,10 @@ export function buildWholeMultiplyWorksheet(): WorksheetSpec {
 
   kinds.forEach((kind, idx) => {
     let pair = fallbacks[idx];
-    let prompt = `Multiply using the area model and standard algorithm: ${pair.a} × ${pair.b}`;
+    let prompt = formatWholeMultiplyPrompt(idx, pair.a, pair.b);
     for (let attempt = 0; attempt < 50; attempt++) {
       const cand = generateRandomWholeMultiply(kind);
-      const candPrompt = `Multiply using the area model and standard algorithm: ${cand.a} × ${cand.b}`;
+      const candPrompt = formatWholeMultiplyPrompt(idx, cand.a, cand.b);
       if (cand.a % 10 !== 0 && cand.b % 10 !== 0 && !seenPrompts.has(candPrompt)) {
         pair = cand;
         prompt = candPrompt;

@@ -15,6 +15,7 @@
     "audit:site": "node scripts/auditSite.ts",
     "audit:site:full": "node scripts/auditSite.ts --full",
     "audit:site:live": "node scripts/auditSite.ts --full --live",
+    "audit:feel": "node scripts/auditFeel.ts",
     "scaffold:module": "node scripts/scaffoldModule.ts"
   },
   "dependencies": {

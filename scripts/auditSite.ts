@@ -14,6 +14,7 @@ import {
   collectPluginRequiredSuites,
   discoverRequiredSuites,
   runUniversalCopyAudit,
+  runUniversalQuestionCraftAudit,
   verifyDistArtifacts,
 } from '../src/audit/universalAudits.ts';
 import {
@@ -100,6 +101,7 @@ function renderMarkdownReport(report: SiteAuditReport): string {
     `- **CI Mode:** \`${report.ciMode ? 'enabled' : 'disabled'}\``,
     `- **Active Domains:** ${report.activeDomains.map((d) => `\`${d}\``).join(', ')}`,
     `- **Registered Modules:** ${report.moduleCount}`,
+    `- **Question Craft Report:** [\`reports/top-questions-to-polish.md\`](./top-questions-to-polish.md)`,
     `- **Overall Status:** **${report.overallStatus}**`,
     `- **Total Duration:** ${(report.totalDurationMs / 1000).toFixed(1)}s`,
     '',
@@ -403,6 +405,18 @@ async function main() {
     details: universalCopy.details,
   });
 
+  // Layer A, Pillar 5: Universal Question Craft & Readability Audit
+  const universalQuestionCraft = await runUniversalQuestionCraftAudit(auditCtx);
+  pillars.push({
+    id: nextPillarId++,
+    name: universalQuestionCraft.name,
+    layer: 'universal',
+    status: universalQuestionCraft.status,
+    durationMs: universalQuestionCraft.durationMs,
+    summary: universalQuestionCraft.summary,
+    details: universalQuestionCraft.details,
+  });
+
   // Layer A, Pillar 5: Production HTTPS Build & dist/ Artifact Verification (+ Cloud API origin build check)
   const p5Start = Date.now();
   let buildOk = true;
@@ -612,6 +626,7 @@ async function main() {
       }
     }
     console.log(`Report saved: ${path.relative(REPO_ROOT, REPORT_MD_PATH).replaceAll('\\', '/')}`);
+    console.log('Question Craft report: reports/top-questions-to-polish.md');
   }
 
   process.exit(overallStatus === 'PASS' ? 0 : 1);
