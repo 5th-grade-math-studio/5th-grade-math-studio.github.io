@@ -258,15 +258,21 @@ export function DialScaleSvg({
           );
         })}
 
-        {/* Pointer needle */}
+        {/* Pointer needle (stops inside number ring with outer tick marker dot) */}
         <line
           x1={cx}
           y1={cy}
-          x2={cx + (r - 14) * Math.cos(rad)}
-          y2={cy + (r - 14) * Math.sin(rad)}
+          x2={cx + (r - 36) * Math.cos(rad)}
+          y2={cy + (r - 36) * Math.sin(rad)}
           stroke="#b45309"
           strokeWidth="3.5"
           strokeLinecap="round"
+        />
+        <circle
+          cx={cx + (r - 7) * Math.cos(rad)}
+          cy={cy + (r - 7) * Math.sin(rad)}
+          r="3.2"
+          fill="#b45309"
         />
         <circle cx={cx} cy={cy} r="5.5" fill="#1e293b" stroke="#ffffff" strokeWidth="1.5" />
 

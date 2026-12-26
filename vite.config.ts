@@ -100,8 +100,33 @@ export default defineConfig({
         entryFileNames: 'assets/[name]-v2-[hash].js',
         chunkFileNames: 'assets/[name]-v2-[hash].js',
         assetFileNames: 'assets/[name]-v2-[hash][extname]',
-        manualChunks: {
-          'react-vendor': ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'],
+        manualChunks(id: string) {
+          const normId = id.replace(/\\/g, '/');
+          if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(normId)) {
+            return 'react-vendor';
+          }
+          if (/\/src\/math\/warmUp\/grade(?:K|1|2)\.ts$/.test(normId)) {
+            return 'warm-up-prompts-k2';
+          }
+          if (/\/src\/math\/warmUp\/grade(?:3|4|5)\.ts$/.test(normId)) {
+            return 'warm-up-prompts-35';
+          }
+          if (/\/src\/math\/warmUpGenerator\/grade(?:K|1|2)\.ts$/.test(normId)) {
+            return 'warm-up-gen-k2';
+          }
+          if (/\/src\/math\/warmUpGenerator\/grade(?:3|4|5)\.ts$/.test(normId)) {
+            return 'warm-up-gen-35';
+          }
+          if (/\/src\/math\/exitTicket\/grade(?:K|1|2)\.ts$/.test(normId)) {
+            return 'exit-ticket-k2';
+          }
+          if (/\/src\/math\/exitTicket\/grade(?:3|4|5)\.ts$/.test(normId)) {
+            return 'exit-ticket-35';
+          }
+          if (/\/src\/math\/printWorkspace\//.test(normId)) {
+            return 'print-workspace';
+          }
+          return undefined;
         },
       },
     },

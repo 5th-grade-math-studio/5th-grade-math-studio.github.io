@@ -106,9 +106,32 @@ jobs:
             cat reports/canary-report.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  cross-browser-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: VITE_ENFORCE_HTTPS=true npm run build
+      - run: npx playwright install --with-deps firefox webkit
+      - name: Run cross-browser audit (Firefox & WebKit)
+        run: npm run audit:cross-browser -- --report=reports/cross-browser-report.md
+      - name: Publish cross-browser summary
+        if: always()
+        run: |
+          if [ -f reports/cross-browser-report.md ]; then
+            cat reports/cross-browser-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   notify-on-failure:
-    needs: [full-site-audit, organic-fresh-seed, live-production-canary]
-    if: always() && (needs.full-site-audit.result == 'failure' || needs.organic-fresh-seed.result == 'failure' || needs.live-production-canary.result == 'failure')
+    needs: [full-site-audit, organic-fresh-seed, live-production-canary, cross-browser-audit]
+    if: always() && (needs.full-site-audit.result == 'failure' || needs.organic-fresh-seed.result == 'failure' || needs.live-production-canary.result == 'failure' || needs.cross-browser-audit.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -124,6 +147,7 @@ jobs:
           FULL_AUDIT_RESULT: ${{ needs.full-site-audit.result }}
           ORGANIC_RESULT: ${{ needs.organic-fresh-seed.result }}
           CANARY_RESULT: ${{ needs.live-production-canary.result }}
+          CROSS_BROWSER_RESULT: ${{ needs.cross-browser-audit.result }}
         run: |
           set -euo pipefail
           gh label create audit-failure \
@@ -147,6 +171,7 @@ jobs:
           | \`full-site-audit\` | **${FULL_AUDIT_RESULT}** |
           | \`organic-fresh-seed\` | **${ORGANIC_RESULT}** |
           | \`live-production-canary\` | **${CANARY_RESULT}** |
+          | \`cross-browser-audit\` | **${CROSS_BROWSER_RESULT}** |
 
           Inspect the workflow run summary and artifacts above, fix the failing check(s), and close this issue once green.
           EOF

@@ -23,6 +23,10 @@ export function QuarterInchRulerSvg({
   const rulerY = 66;
   const rulerH = 66;
   const barW = clampedQ * qStep;
+  const barLabel = hideMeasurementLabel
+    ? `${itemLabel} (? in)`
+    : `${itemLabel} (${formatQuarterInches(clampedQ)} in)`;
+  const labelFitsInside = barW >= barLabel.length * 7.8 + 18;
 
   return (
     <div className="min-w-0 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-3">
@@ -66,14 +70,14 @@ export function QuarterInchRulerSvg({
                 strokeWidth="2.2"
               />
               <text
-                x={startX + barW / 2}
+                x={labelFitsInside ? startX + barW / 2 : startX + barW + 10}
                 y={36}
-                textAnchor="middle"
+                textAnchor={labelFitsInside ? 'middle' : 'start'}
                 fontSize="12"
                 fontWeight="800"
                 fill="#78350f"
               >
-                {hideMeasurementLabel ? `${itemLabel} (? in)` : `${itemLabel} (${formatQuarterInches(clampedQ)} in)`}
+                {barLabel}
               </text>
               {/* Alignment dashed drop line */}
               <line

@@ -37,7 +37,9 @@ export interface RuntimeIssue {
     | 'probe-fail'
     | 'a11y-violation'
     | 'focus-order'
-    | 'print-page-count';
+    | 'print-page-count'
+    | 'perf-budget'
+    | 'memory-leak';
   route: string;
   viewport: string;
   message: string;
@@ -4760,6 +4762,174 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       },
       '/cloud-fallback-probe',
       '1280x800'
+    );
+
+    // R3 Probe 5: Chromebook 4x-CPU performance budget & 20-route memory-leak audit
+    let perfLeakOk = true;
+    const perfLeakDetails: string[] = [];
+    let max4xCpuMs = 0;
+    let heapDeltaMB = 0;
+    let nodeDelta = 0;
+    let listenerDelta = 0;
+
+    const readPerfMetrics = async (): Promise<{
+      heapBytes: number;
+      nodes: number;
+      listeners: number;
+    }> => {
+      const res = (await cdp!.send('Performance.getMetrics')) as {
+        metrics?: Array<{ name?: string; value?: number }>;
+      };
+      const map = new Map<string, number>();
+      for (const m of res.metrics ?? []) {
+        if (typeof m.name === 'string' && typeof m.value === 'number') {
+          map.set(m.name, m.value);
+        }
+      }
+      return {
+        heapBytes: map.get('JSHeapUsedSize') ?? 0,
+        nodes: map.get('Nodes') ?? 0,
+        listeners: map.get('JSEventListeners') ?? 0,
+      };
+    };
+
+    const forceGc = async (): Promise<void> => {
+      try {
+        await cdp!.send('HeapProfiler.collectGarbage');
+      } catch {
+        // HeapProfiler may be unavailable on some builds
+      }
+      await sleep(150);
+    };
+
+    try {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1366,
+        height: 768,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+
+      const cpuRoutes = [
+        '/',
+        '/division?mode=guided',
+        '/warm-up?grade=5&unit=1',
+        '/exit-ticket?topic=unit-2',
+        '/gk/unit-1/counting-10',
+      ];
+      const routeTimings: string[] = [];
+
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      try {
+        for (const r of cpuRoutes) {
+          const t0 = Date.now();
+          await coldNavigateUrl(`${baseUrl}/#${r}`);
+          const elapsed = Date.now() - t0;
+          if (elapsed > max4xCpuMs) max4xCpuMs = elapsed;
+          routeTimings.push(`${r}=${elapsed}ms`);
+          if (elapsed > 4000) {
+            perfLeakOk = false;
+            perfLeakDetails.push(`4x-CPU route load ${r} took ${elapsed}ms (> 4000ms)`);
+            issues.push({
+              severity: 'P1',
+              kind: 'perf-budget',
+              route: r,
+              viewport: '1366x768-4x-cpu',
+              message: `Route load took ${elapsed}ms under 4x CPU throttling (budget: <= 4000ms).`,
+            });
+          }
+        }
+      } finally {
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      }
+
+      await cdp.send('Performance.enable');
+      await coldNavigateUrl(`${baseUrl}/#/`);
+      await waitForDomSettle();
+      await forceGc();
+      const baselineMetrics = await readPerfMetrics();
+
+      const leakCycleRoutes = [
+        '/gk/unit-1/counting-10',
+        '/g1/unit-2/story-problems',
+        '/g2/unit-6/geometry-time-money',
+        '/g3/unit-5/fractions-number-line',
+        '/g4/unit-7/angles-shapes',
+        '/division?mode=guided',
+        '/warm-up?grade=5&unit=1',
+        '/exit-ticket?topic=unit-2',
+        '/review-packet?grade=4',
+        '/word-problems',
+      ];
+      for (let cycle = 0; cycle < 2; cycle++) {
+        for (const r of leakCycleRoutes) {
+          await cdp.eval(`window.location.hash = ${JSON.stringify(`#${r}`)}`);
+          await waitForDomSettle();
+        }
+      }
+      await cdp.eval(`window.location.hash = '#/'`);
+      await waitForDomSettle();
+      await forceGc();
+      await sleep(50);
+      const endMetrics = await readPerfMetrics();
+
+      heapDeltaMB = (endMetrics.heapBytes - baselineMetrics.heapBytes) / (1024 * 1024);
+      nodeDelta = endMetrics.nodes - baselineMetrics.nodes;
+      listenerDelta = endMetrics.listeners - baselineMetrics.listeners;
+
+      if (heapDeltaMB >= 25) {
+        perfLeakOk = false;
+        perfLeakDetails.push(`Heap grew ${heapDeltaMB.toFixed(1)} MB (>= 25 MB)`);
+        issues.push({
+          severity: 'P1',
+          kind: 'memory-leak',
+          route: '/memory-leak-probe',
+          viewport: '1366x768',
+          message: `JS heap grew by ${heapDeltaMB.toFixed(1)} MB across 20 route transitions (budget: < 25 MB).`,
+        });
+      }
+      if (nodeDelta >= 1500) {
+        perfLeakOk = false;
+        perfLeakDetails.push(`DOM Nodes grew ${nodeDelta} (>= 1500)`);
+        issues.push({
+          severity: 'P1',
+          kind: 'memory-leak',
+          route: '/memory-leak-probe',
+          viewport: '1366x768',
+          message: `DOM Nodes grew by ${nodeDelta} across 20 route transitions (budget: < 1500).`,
+        });
+      }
+      if (listenerDelta >= 300) {
+        perfLeakOk = false;
+        perfLeakDetails.push(`Event listeners grew ${listenerDelta} (>= 300)`);
+        issues.push({
+          severity: 'P1',
+          kind: 'memory-leak',
+          route: '/memory-leak-probe',
+          viewport: '1366x768',
+          message: `JS event listeners grew by ${listenerDelta} across 20 route transitions (budget: < 300).`,
+        });
+      }
+
+      if (perfLeakOk) {
+        perfLeakDetails.push(
+          `max 4x-CPU load ${max4xCpuMs}ms (<= 4000ms) [${routeTimings.join(', ')}] · 20-route deltas: heap=${heapDeltaMB >= 0 ? '+' : ''}${heapDeltaMB.toFixed(2)}MB, nodes=${nodeDelta >= 0 ? '+' : ''}${nodeDelta}, listeners=${listenerDelta >= 0 ? '+' : ''}${listenerDelta}`
+        );
+      }
+    } catch (err) {
+      perfLeakOk = false;
+      const msg = err instanceof Error ? err.message : String(err);
+      perfLeakDetails.push(msg);
+    }
+
+    recordProbe(
+      {
+        name: 'R3 Probe 5: Chromebook 4x-CPU perf budget & 20-route memory-leak audit',
+        ok: perfLeakOk,
+        detail: perfLeakDetails.join(' | '),
+      },
+      '/perf-memory-probe',
+      '1366x768'
     );
   } finally {
     if (cdp) cdp.close();

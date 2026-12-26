@@ -386,6 +386,11 @@ export interface VerifyDistOptions {
   enforceHttps?: boolean;
 }
 
+export const BUNDLE_BUDGET_MAX_ENTRY_JS_KB = 275;
+export const BUNDLE_BUDGET_MAX_SINGLE_CHUNK_KB = 300;
+export const BUNDLE_BUDGET_MAX_CSS_KB = 180;
+export const BUNDLE_BUDGET_MAX_INITIAL_PAYLOAD_KB = 650;
+
 export function verifyDistArtifacts(
   repoRoot: string,
   options?: VerifyDistOptions
@@ -490,6 +495,7 @@ export function verifyDistArtifacts(
       `${labelPrefix}/index.html declares both script and link ./assets/ tags`
     );
 
+    let initialPayloadBytes = 0;
     for (const tag of assetTags) {
       const cleanRel = tag.relPath.replace(/^\.?\//, '');
       const assetPath = pathMod.join(distDir, ...cleanRel.split('/'));
@@ -499,18 +505,60 @@ export function verifyDistArtifacts(
         );
         continue;
       }
+      const assetBytes = fsMod.readFileSync(assetPath);
+      initialPayloadBytes += assetBytes.length;
+      const assetKb = assetBytes.length / 1024;
       const integrityMatch = tag.fullTag.match(/\bintegrity=["'](sha384-[^"']+)["']/i);
       if (!integrityMatch) {
         errors.push(`FAIL: ${labelPrefix}/${cleanRel} missing sha384 integrity attribute`);
         continue;
       }
-      const actualDigest = sha384Base64(fsMod.readFileSync(assetPath));
+      const actualDigest = sha384Base64(assetBytes);
       if (integrityMatch[1] !== actualDigest) {
         errors.push(
           `FAIL: ${labelPrefix}/${cleanRel} SRI mismatch (index=${integrityMatch[1]}, actual=${actualDigest})`
         );
       } else {
         checks.push(`PASS: ${labelPrefix}/${cleanRel} SHA-384 SRI verified`);
+      }
+
+      if (tag.kind === 'script') {
+        requireCheck(
+          assetKb <= BUNDLE_BUDGET_MAX_ENTRY_JS_KB,
+          `${labelPrefix}/${cleanRel} entry JS budget (${assetKb.toFixed(1)} KB <= ${BUNDLE_BUDGET_MAX_ENTRY_JS_KB} KB)`
+        );
+      } else if (/\.css$/i.test(cleanRel)) {
+        requireCheck(
+          assetKb <= BUNDLE_BUDGET_MAX_CSS_KB,
+          `${labelPrefix}/${cleanRel} CSS budget (${assetKb.toFixed(1)} KB <= ${BUNDLE_BUDGET_MAX_CSS_KB} KB)`
+        );
+      }
+    }
+
+    const initialPayloadKb = initialPayloadBytes / 1024;
+    requireCheck(
+      initialPayloadKb <= BUNDLE_BUDGET_MAX_INITIAL_PAYLOAD_KB,
+      `${labelPrefix}/index.html initial payload budget (${initialPayloadKb.toFixed(1)} KB <= ${BUNDLE_BUDGET_MAX_INITIAL_PAYLOAD_KB} KB)`
+    );
+
+    const assetsDir = pathMod.join(distDir, 'assets');
+    if (fsMod.existsSync(assetsDir)) {
+      let maxChunkName = '';
+      let maxChunkBytes = 0;
+      for (const entry of fsMod.readdirSync(assetsDir, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.js')) continue;
+        const size = fsMod.statSync(pathMod.join(assetsDir, entry.name)).size;
+        if (size > maxChunkBytes) {
+          maxChunkBytes = size;
+          maxChunkName = entry.name;
+        }
+      }
+      if (maxChunkName) {
+        const maxChunkKb = maxChunkBytes / 1024;
+        requireCheck(
+          maxChunkKb <= BUNDLE_BUDGET_MAX_SINGLE_CHUNK_KB,
+          `${labelPrefix}/assets/${maxChunkName} max single JS chunk budget (${maxChunkKb.toFixed(1)} KB <= ${BUNDLE_BUDGET_MAX_SINGLE_CHUNK_KB} KB)`
+        );
       }
     }
   }

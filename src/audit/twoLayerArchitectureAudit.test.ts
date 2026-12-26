@@ -665,13 +665,14 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
           expect(content).toContain('full-site-audit:');
           expect(content).toContain('organic-fresh-seed:');
           expect(content).toContain('live-production-canary:');
+          expect(content).toContain('cross-browser-audit:');
           const notifyIdx = content.indexOf('notify-on-failure:');
           expect(notifyIdx).toBeGreaterThan(-1);
           const parallelJobsBlock = content.slice(0, notifyIdx);
           const notifyBlock = content.slice(notifyIdx);
           expect(parallelJobsBlock).not.toMatch(/^\s*needs:/m);
           expect(notifyBlock).toContain(
-            'needs: [full-site-audit, organic-fresh-seed, live-production-canary]'
+            'needs: [full-site-audit, organic-fresh-seed, live-production-canary, cross-browser-audit]'
           );
           expect(notifyBlock).toMatch(/issues:\s*write/);
           expect(notifyBlock).toContain('audit-failure');
@@ -681,6 +682,7 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
           expect(content).toMatch(/CI:\s*['"]true['"]/);
           expect(content).toContain('npm run audit:organic');
           expect(content).toContain('npm run audit:canary');
+          expect(content).toContain('npm run audit:cross-browser');
         } else {
           expect(content).not.toContain('audit:site:full');
         }
