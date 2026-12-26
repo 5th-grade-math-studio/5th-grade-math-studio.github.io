@@ -1295,8 +1295,8 @@ function PrintG3MeasurementTime({
     const ratio = clamped / maxVal;
     const deg = -225 + ratio * 270;
     const rad = (deg * Math.PI) / 180;
-    const cy = 48;
-    const r = 36;
+    const cy = 50;
+    const r = 40;
     return (
       <g key={cx}>
         {tag && (
@@ -1324,10 +1324,10 @@ function PrintG3MeasurementTime({
               />
               {isMajor && (
                 <text
-                  x={cx + (r - 12.5) * Math.cos(tRad)}
-                  y={cy + (r - 12.5) * Math.sin(tRad) + 2.2}
+                  x={cx + (r - 14.5) * Math.cos(tRad)}
+                  y={cy + (r - 14.5) * Math.sin(tRad) + 2.2}
                   textAnchor="middle"
-                  fontSize="6.5"
+                  fontSize="6.2"
                   fontWeight="800"
                   fill="#334155"
                 >
@@ -1347,24 +1347,24 @@ function PrintG3MeasurementTime({
           strokeLinecap="round"
         />
         <circle cx={cx} cy={cy} r="2.5" fill="#0f172a" />
-        <text x={cx} y={cy + 26} textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#1e293b">
+        <text x={cx} y={cy + 14} textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#1e293b">
           {unit}
         </text>
       </g>
     );
   };
 
-  const dialSvgW = vals.length === 2 ? 186 : 96;
+  const dialSvgW = vals.length === 2 ? 214 : 112;
   return (
     <div className="mt-1.5 flex items-center gap-3">
-      <svg viewBox={`0 0 ${dialSvgW} 90`} className="h-22 w-auto shrink-0 print-swatch" role="img" aria-label={`Dial scale in ${unit}`}>
+      <svg viewBox={`0 0 ${dialSvgW} 100`} className="h-24 w-auto shrink-0 print-swatch" role="img" aria-label={`Dial scale in ${unit}`}>
         {vals.length === 2 ? (
           <>
-            {renderDial(vals[0], 42, 'A')}
-            {renderDial(vals[1], 124, 'B')}
+            {renderDial(vals[0], 50, 'A')}
+            {renderDial(vals[1], 152, 'B')}
           </>
         ) : (
-          renderDial(vals[0], 45)
+          renderDial(vals[0], 54)
         )}
       </svg>
       <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">

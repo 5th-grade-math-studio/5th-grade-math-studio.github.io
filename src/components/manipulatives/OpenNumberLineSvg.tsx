@@ -143,74 +143,102 @@ export function OpenNumberLineSvg({
           );
         })}
 
-        {/* Jump arcs */}
-        {arcs.map((arc) => {
-          const x1 = toX(arc.from);
-          const x2 = toX(arc.to);
-          const midX = (x1 + x2) / 2;
-          const arcLift = Math.abs(arc.delta) >= 10 ? 58 : 38;
-          const ctrlY = axisY - arcLift;
-          const palette = TONE_COLORS[arc.tone];
-          const isLast = arc.idx === arcs.length - 1;
-          const isBackward = arc.delta < 0;
-          const landingLabel = isLast && hideTarget ? '?' : String(arc.to);
-          const tipY = axisY - 5;
-          const arrowDir = isBackward ? -1 : 1;
-          const arrowPts = `${x2},${tipY} ${x2 - arrowDir * 7},${tipY - 7} ${x2 - arrowDir * 1.5},${tipY - 8.5}`;
+        {/* Jump arcs pass (drawn first so arcs never cut through label pills) */}
+        {(() => {
+          const arcLayouts = arcs.map((arc, i) => {
+            const x1 = toX(arc.from);
+            const x2 = toX(arc.to);
+            const midX = (x1 + x2) / 2;
+            const lo = Math.min(x1, x2);
+            const hi = Math.max(x1, x2);
+            const isBackward = arc.delta < 0;
+            const overlapsPrior = arcs.slice(0, i).some((prev) => {
+              const pLo = Math.min(toX(prev.from), toX(prev.to));
+              const pHi = Math.max(toX(prev.from), toX(prev.to));
+              return lo < pHi && hi > pLo;
+            });
+            const baseLift = Math.abs(arc.delta) >= 10 ? 58 : 38;
+            const ctrlY = axisY - (overlapsPrior && isBackward ? baseLift - 8 : overlapsPrior ? baseLift + 18 : baseLift);
+            return { arc, x1, x2, midX, ctrlY, isBackward };
+          });
 
           return (
-            <g key={arc.idx}>
-              <path
-                d={`M ${x1} ${axisY - 4} Q ${midX} ${ctrlY} ${x2} ${axisY - 4}`}
-                fill="none"
-                stroke={palette.stroke}
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                strokeDasharray={isBackward ? '5 3' : undefined}
-              />
-              <polygon
-                points={arrowPts}
-                fill={isBackward ? '#ffffff' : palette.stroke}
-                stroke={palette.stroke}
-                strokeWidth="1.6"
-                strokeLinejoin="round"
-              />
-              <rect
-                x={midX - 22}
-                y={ctrlY - 14}
-                width="44"
-                height="22"
-                rx="6"
-                fill={palette.bg}
-                stroke={palette.stroke}
-                strokeWidth="1.6"
-                strokeDasharray={isBackward ? '3 2' : undefined}
-              />
-              <text x={midX} y={ctrlY + 2} textAnchor="middle" fontSize="13.5" fontWeight="800" fill={palette.ink}>
-                {arc.label}
-              </text>
-              <circle
-                cx={x2}
-                cy={axisY}
-                r="6"
-                fill={isLast && hideTarget ? '#ecfdf5' : isBackward ? '#ffffff' : palette.stroke}
-                stroke={palette.stroke}
-                strokeWidth="2.2"
-                strokeDasharray={isLast && hideTarget ? '3 2' : undefined}
-              />
-              <text
-                x={x2}
-                y={axisY + 42}
-                textAnchor="middle"
-                fontSize="14"
-                fontWeight="800"
-                fill={palette.ink}
-              >
-                {landingLabel}
-              </text>
-            </g>
+            <>
+              <g>
+                {arcLayouts.map(({ arc, x1, x2, midX, ctrlY, isBackward }) => {
+                  const palette = TONE_COLORS[arc.tone];
+                  const isLast = arc.idx === arcs.length - 1;
+                  const landingLabel = isLast && hideTarget ? '?' : String(arc.to);
+                  const tipY = axisY - 5;
+                  const arrowDir = isBackward ? -1 : 1;
+                  const arrowPts = `${x2},${tipY} ${x2 - arrowDir * 7},${tipY - 7} ${x2 - arrowDir * 1.5},${tipY - 8.5}`;
+                  return (
+                    <g key={`arc-${arc.idx}`}>
+                      <path
+                        d={`M ${x1} ${axisY - 4} Q ${midX} ${ctrlY} ${x2} ${axisY - 4}`}
+                        fill="none"
+                        stroke={palette.stroke}
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                        strokeDasharray={isBackward ? '5 3' : undefined}
+                      />
+                      <polygon
+                        points={arrowPts}
+                        fill={isBackward ? '#ffffff' : palette.stroke}
+                        stroke={palette.stroke}
+                        strokeWidth="1.6"
+                        strokeLinejoin="round"
+                      />
+                      <circle
+                        cx={x2}
+                        cy={axisY}
+                        r="6"
+                        fill={isLast && hideTarget ? '#ecfdf5' : isBackward ? '#ffffff' : palette.stroke}
+                        stroke={palette.stroke}
+                        strokeWidth="2.2"
+                        strokeDasharray={isLast && hideTarget ? '3 2' : undefined}
+                      />
+                      <text
+                        x={x2}
+                        y={axisY + 42}
+                        textAnchor="middle"
+                        fontSize="14"
+                        fontWeight="800"
+                        fill={palette.ink}
+                      >
+                        {landingLabel}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+              <g>
+                {arcLayouts.map(({ arc, midX, ctrlY, isBackward }) => {
+                  const palette = TONE_COLORS[arc.tone];
+                  const badgeY = Math.max(16, ctrlY - 14);
+                  return (
+                    <g key={`lbl-${arc.idx}`}>
+                      <rect
+                        x={midX - 22}
+                        y={badgeY}
+                        width="44"
+                        height="22"
+                        rx="6"
+                        fill={palette.bg}
+                        stroke={palette.stroke}
+                        strokeWidth="1.6"
+                        strokeDasharray={isBackward ? '3 2' : undefined}
+                      />
+                      <text x={midX} y={badgeY + 16} textAnchor="middle" fontSize="13.5" fontWeight="800" fill={palette.ink}>
+                        {arc.label}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            </>
           );
-        })}
+        })()}
 
         {/* Start dot & badge */}
         <circle cx={toX(start)} cy={axisY} r="7" fill="#fef3c7" stroke="#92400e" strokeWidth="2.5" />

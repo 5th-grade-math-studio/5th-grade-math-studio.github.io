@@ -435,11 +435,19 @@ async function captureContactSheetScreenshots(htmlPath: string): Promise<string[
     await cdp('Page.navigate', { url: `http://127.0.0.1:${httpPort}/index.html` });
     await new Promise((r) => setTimeout(r, 900));
 
-    const { result: heightResult } = await cdp<{ result?: { value?: number } }>('Runtime.evaluate', {
-      expression: 'Math.min(Math.max(document.documentElement.scrollHeight, 1000), 6000)',
+    // Remove any stale tile PNGs from prior runs
+    for (const name of fs.readdirSync(OUT_DIR)) {
+      if (/^tile-\d+\.png$/i.test(name)) {
+        fs.rmSync(path.join(OUT_DIR, name), { force: true });
+      }
+    }
+
+    const { result: fullHeightResult } = await cdp<{ result?: { value?: number } }>('Runtime.evaluate', {
+      expression: 'Math.max(document.documentElement.scrollHeight, 1000)',
       returnByValue: true,
     });
-    const clipHeight = Number(heightResult?.value) || 4800;
+    const fullHeight = Number(fullHeightResult?.value) || 4800;
+    const clipHeight = Math.min(fullHeight, 6000);
 
     // Capture overview in Color-vs-BW comparison (capped <=6000px for PNG viewer limits)
     const colorShot = (await cdp<{ data: string }>('Page.captureScreenshot', {
@@ -451,7 +459,58 @@ async function captureContactSheetScreenshots(htmlPath: string): Promise<string[
     fs.writeFileSync(colorPath, Buffer.from(colorShot.data, 'base64'));
     captured.push(colorPath);
 
-    // Toggle full-page B&W simulation mode for dedicated monochrome snapshot
+    // Capture card-boundary-aligned vertical bands covering 100% of all cards (Color + B&W side-by-side)
+    const { result: bandsResult } = await cdp<{ result?: { value?: Array<{ y: number; height: number }> } }>(
+      'Runtime.evaluate',
+      {
+        expression: `(() => {
+          const maxBand = 2800;
+          const docH = Math.max(document.documentElement.scrollHeight, 1000);
+          const blocks = Array.from(document.querySelectorAll('.cs-header, .cs-section > h2, .cs-card'))
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+            })
+            .filter((b) => b.bottom > b.top);
+          if (blocks.length === 0) return [{ y: 0, height: Math.min(docH, maxBand) }];
+          const bands = [];
+          let bandStart = Math.max(0, Math.floor(blocks[0].top - 16));
+          let bandEnd = Math.min(docH, Math.ceil(blocks[0].bottom + 16));
+          for (let i = 1; i < blocks.length; i++) {
+            const b = blocks[i];
+            const nextEnd = Math.min(docH, Math.ceil(b.bottom + 16));
+            if (nextEnd - bandStart > maxBand && bandEnd > bandStart) {
+              bands.push({ y: bandStart, height: bandEnd - bandStart });
+              bandStart = Math.max(0, Math.floor(b.top - 16));
+              bandEnd = Math.min(docH, Math.ceil(b.bottom + 16));
+            } else {
+              bandEnd = Math.max(bandEnd, nextEnd);
+            }
+          }
+          if (bandEnd > bandStart) {
+            bands.push({ y: bandStart, height: Math.min(docH - bandStart, bandEnd - bandStart) });
+          }
+          return bands;
+        })()`,
+        returnByValue: true,
+      }
+    );
+    const bands = bandsResult?.value ?? [{ y: 0, height: clipHeight }];
+    let tileIdx = 1;
+    for (const band of bands) {
+      const tileShot = (await cdp<{ data: string }>('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: true,
+        clip: { x: 0, y: band.y, width: 1400, height: band.height, scale: 1 },
+      })) as { data: string };
+      const tileName = `tile-${String(tileIdx).padStart(2, '0')}.png`;
+      const tilePath = path.join(OUT_DIR, tileName);
+      fs.writeFileSync(tilePath, Buffer.from(tileShot.data, 'base64'));
+      captured.push(tilePath);
+      tileIdx += 1;
+    }
+
+    // Full-page B&W simulation overview snapshot
     await cdp('Runtime.evaluate', {
       expression: "document.body.classList.add('full-bw-mode');",
     });

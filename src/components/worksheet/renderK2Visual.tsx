@@ -39,9 +39,9 @@ function PrintTenFrame({
                 </g>
               ) : isB ? (
                 <g>
-                  <circle cx="10" cy="10" r="7" fill="#fb7185" stroke="#881337" strokeWidth="1.5" />
-                  <circle cx="10" cy="10" r="5.2" fill="none" stroke="#fff1f2" strokeWidth="0.8" strokeDasharray="2 1.5" />
-                  <path d="M7.2 10h5.6M10 7.2v5.6" stroke="#fff1f2" strokeWidth="1.4" strokeLinecap="round" />
+                  <circle cx="10" cy="10" r="7" fill="#fff1f2" stroke="#881337" strokeWidth="1.9" />
+                  <circle cx="10" cy="10" r="5.1" fill="none" stroke="#9f1239" strokeWidth="0.7" strokeDasharray="2 1.5" />
+                  <path d="M6.8 10h6.4M10 6.8v6.4" stroke="#881337" strokeWidth="1.7" strokeLinecap="round" />
                 </g>
               ) : (
                 <circle
@@ -419,20 +419,22 @@ function PrintOpenNumberLine({
   const inBounds = (b: Box): boolean =>
     b.left >= 2 && b.right <= svgW - 2 && b.top >= 2 && b.bottom <= svgH - 2;
 
-  // Above-axis jump label placement (prevents overlaps on tight multi-hop jumps)
+  // Above-axis jump label placement (prevents overlaps on tight multi-hop jumps, staggers reversals)
   const placedTopBoxes: Box[] = [];
-  const arcLayouts = arcs.map((arc) => {
+  const arcLayouts = arcs.map((arc, arcIdx) => {
     const x1 = toX(arc.from);
     const x2 = toX(arc.to);
     const midX = (x1 + x2) / 2;
     const label = arc.delta >= 0 ? `+${arc.delta}` : String(arc.delta);
-    const defaultRow = Math.abs(arc.delta) >= 10 ? 0 : 1;
+    const prevDelta = arcIdx > 0 ? arcs[arcIdx - 1].delta : 0;
+    const isReversal = prevDelta * arc.delta < 0;
+    const defaultRow = Math.abs(arc.delta) >= 10 ? 0 : isReversal ? 2 : 1;
     const yCandidates = [10, 20, 30];
     const orderedRows = [
       yCandidates[defaultRow],
       ...yCandidates.filter((_, i) => i !== defaultRow),
     ];
-    const xOffsets = [0, 12, -12, 24, -24, 36, -36];
+    const xOffsets = isReversal ? [10, -10, 22, -22, 0, 34, -34] : [0, 12, -12, 24, -24, 36, -36];
     let chosenX = midX;
     let chosenY = orderedRows[0];
     let placed = false;
@@ -884,7 +886,7 @@ function PrintK2Compare({
     ) => (
       <div className={`rounded-lg border-2 ${borderCls} bg-white p-1.5 print-swatch`}>
         <div className="mb-1 text-center text-[9px] font-extrabold text-slate-800">{label}</div>
-        <div className="grid grid-cols-5 gap-1">
+        <div className="mx-auto grid w-fit grid-cols-5 gap-1">
           {Array.from({ length: 10 }, (_, idx) => {
             const filled = idx < count;
             return (
@@ -894,14 +896,17 @@ function PrintK2Compare({
               >
                 <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
                   {filled ? (
-                    <g>
-                      <circle cx="10" cy="10" r="6.8" fill={dotFill} stroke={dotStroke} strokeWidth="1.5" />
-                      {isGroupB ? (
-                        <path d="M7.5 10h5M10 7.5v5" stroke="#ffffff" strokeWidth="1.3" strokeLinecap="round" />
-                      ) : (
+                    isGroupB ? (
+                      <g>
+                        <circle cx="10" cy="10" r="6.8" fill="#eef2ff" stroke="#312e81" strokeWidth="1.9" />
+                        <path d="M6.8 10h6.4M10 6.8v6.4" stroke="#312e81" strokeWidth="1.7" strokeLinecap="round" />
+                      </g>
+                    ) : (
+                      <g>
+                        <circle cx="10" cy="10" r="6.8" fill={dotFill} stroke={dotStroke} strokeWidth="1.5" />
                         <circle cx="10" cy="10" r="2.1" fill="#fef3c7" stroke={dotStroke} strokeWidth="0.6" />
-                      )}
-                    </g>
+                      </g>
+                    )
                   ) : (
                     <circle
                       cx="10"
@@ -1202,9 +1207,9 @@ function PrintK2Compare({
     <div className="mt-1.5 space-y-1.5">
       <div className="grid grid-cols-2 gap-2">
         <div className="flex flex-col items-center rounded-lg border-2 border-amber-600 bg-amber-50/50 p-1.5 print-swatch">
-          <svg viewBox="0 0 80 34" className="h-8 w-18" aria-hidden="true">
-            <path d="M12 18 Q40 32 68 18 Z" fill="#fef3c7" stroke="#92400e" strokeWidth="1.4" />
-            <line x1="10" y1="18" x2="70" y2="18" stroke="#78350f" strokeWidth="1.6" strokeLinecap="round" />
+          <svg viewBox="0 0 80 34" className="mx-auto h-8 w-20 shrink-0" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <path d="M12 18 Q40 32 68 18 Z" fill="#fef3c7" stroke="#92400e" strokeWidth="1.6" />
+            <line x1="10" y1="18" x2="70" y2="18" stroke="#78350f" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
           <div className="text-center text-[9px] font-extrabold text-slate-900">{labelA}</div>
           <div className="tabular-nums text-[9px] font-bold text-amber-900">
@@ -1213,9 +1218,9 @@ function PrintK2Compare({
           </div>
         </div>
         <div className="flex flex-col items-center rounded-lg border-2 border-dashed border-indigo-600 bg-indigo-50/50 p-1.5 print-swatch">
-          <svg viewBox="0 0 80 34" className="h-8 w-18" aria-hidden="true">
-            <path d="M12 18 Q40 32 68 18 Z" fill="#e0e7ff" stroke="#3730a3" strokeWidth="1.4" strokeDasharray="3 1.5" />
-            <line x1="10" y1="18" x2="70" y2="18" stroke="#312e81" strokeWidth="1.6" strokeLinecap="round" />
+          <svg viewBox="0 0 80 34" className="mx-auto h-8 w-20 shrink-0" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <path d="M12 18 Q40 32 68 18 Z" fill="#e0e7ff" stroke="#3730a3" strokeWidth="1.6" strokeDasharray="3 1.5" />
+            <line x1="10" y1="18" x2="70" y2="18" stroke="#312e81" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
           <div className="text-center text-[9px] font-extrabold text-slate-900">{labelB}</div>
           <div className="tabular-nums text-[9px] font-bold text-indigo-900">

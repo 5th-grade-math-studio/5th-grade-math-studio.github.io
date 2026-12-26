@@ -73,8 +73,8 @@ function PrintG4FactorsMultiples({
                 y1="0"
                 x2={(c + 1) * 10}
                 y2="40"
-                stroke="#cbd5e1"
-                strokeWidth="0.6"
+                stroke="#94a3b8"
+                strokeWidth="0.7"
               />
             ))}
             {Array.from({ length: 3 }, (_, r) => (
@@ -84,8 +84,8 @@ function PrintG4FactorsMultiples({
                 y1={(r + 1) * 10}
                 x2="180"
                 y2={(r + 1) * 10}
-                stroke="#cbd5e1"
-                strokeWidth="0.6"
+                stroke="#94a3b8"
+                strokeWidth="0.7"
               />
             ))}
           </svg>
@@ -438,7 +438,7 @@ function PrintHundredthsSvg({
       <defs>
         <pattern id={patId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={`rotate(${patternAngle})`}>
           <rect width="6" height="6" fill={fillColor} />
-          <line x1="0" y1="0" x2="0" y2="6" stroke={stripeColor} strokeWidth="1.2" opacity="0.35" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke={stripeColor} strokeWidth="1.5" opacity="0.72" />
         </pattern>
       </defs>
       <rect x="2" y="2" width="100" height="100" fill="#ffffff" stroke="#1e293b" strokeWidth="1.5" />

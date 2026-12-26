@@ -215,33 +215,50 @@ export function BaseTenBlocksSvg({
                 strokeDasharray="5 4"
               />
             ) : (
-              Array.from({ length: safeO }, (_, i) => {
-                const col = i % 5;
-                const row = Math.floor(i / 5);
-                const x = 8 + col * 21;
-                const y = 4 + row * 18;
-                const inBundle =
-                  showRegroupCue &&
-                  canBundle &&
-                  (isUnbundleCue ? i >= safeO - 10 : i < 10);
-                return (
-                  <g key={i}>
-                    <rect
-                      x={x}
-                      y={y}
-                      width="15"
-                      height="14"
-                      rx="3"
-                      fill={inBundle ? '#6366f1' : '#10b981'}
-                      stroke={inBundle ? '#312e81' : '#065f46'}
-                      strokeWidth="1.5"
-                    />
-                    {inBundle && (
-                      <circle cx={x + 7.5} cy={y + 7} r="2.6" fill="#eef2ff" />
-                    )}
-                  </g>
-                );
-              })
+              <>
+                {showRegroupCue && canBundle && (
+                  <rect
+                    x="3"
+                    y="1"
+                    width="112"
+                    height="38"
+                    rx="5"
+                    fill="#eef2ff"
+                    stroke="#312e81"
+                    strokeWidth="1.4"
+                    strokeDasharray="4 2.5"
+                  />
+                )}
+                {Array.from({ length: safeO }, (_, i) => {
+                  const col = i % 5;
+                  const row = Math.floor(i / 5);
+                  const x = 8 + col * 21;
+                  const y = 4 + row * 18;
+                  const inBundle =
+                    showRegroupCue &&
+                    canBundle &&
+                    (isUnbundleCue ? i >= safeO - 10 : i < 10);
+                  return (
+                    <g key={i}>
+                      <rect
+                        x={x}
+                        y={y}
+                        width="15"
+                        height="14"
+                        rx="3"
+                        fill={inBundle ? '#6366f1' : '#ffffff'}
+                        stroke={inBundle ? '#312e81' : '#065f46'}
+                        strokeWidth={inBundle ? '1.6' : '2'}
+                      />
+                      {inBundle ? (
+                        <circle cx={x + 7.5} cy={y + 7} r="2.6" fill="#eef2ff" />
+                      ) : (
+                        <rect x={x + 4} y={y + 3.5} width="7" height="7" rx="1" fill="#10b981" />
+                      )}
+                    </g>
+                  );
+                })}
+              </>
             )}
           </svg>
         </div>

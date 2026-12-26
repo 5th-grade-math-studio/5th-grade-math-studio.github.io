@@ -1098,16 +1098,16 @@ function PrintCoordinatePlane({
                 y1={padT}
                 x2={x}
                 y2={padT + size + (i > 0 ? 2.5 : 0)}
-                stroke={i === 0 ? '#0f172a' : '#cbd5e1'}
-                strokeWidth={i === 0 ? '1.4' : '0.6'}
+                stroke={i === 0 ? '#0f172a' : '#94a3b8'}
+                strokeWidth={i === 0 ? '1.4' : '0.65'}
               />
               <line
                 x1={padL - (i > 0 ? 2.5 : 0)}
                 y1={y}
                 x2={padL + size}
                 y2={y}
-                stroke={i === 0 ? '#0f172a' : '#cbd5e1'}
-                strokeWidth={i === 0 ? '1.4' : '0.6'}
+                stroke={i === 0 ? '#0f172a' : '#94a3b8'}
+                strokeWidth={i === 0 ? '1.4' : '0.65'}
               />
               <text x={x} y={padT + size + 10.5} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#334155">
                 {i}

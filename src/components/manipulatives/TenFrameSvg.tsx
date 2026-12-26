@@ -43,17 +43,17 @@ function renderSingleFrame(
             )}
             {isB && (
               <g>
-                <circle cx="22" cy="22" r="17" fill="#fb7185" stroke="#881337" strokeWidth="2.6" />
+                <circle cx="22" cy="22" r="17" fill="#fff1f2" stroke="#881337" strokeWidth="3.2" />
                 <circle
                   cx="22"
                   cy="22"
                   r="13"
                   fill="none"
-                  stroke="#fff1f2"
-                  strokeWidth="1.4"
+                  stroke="#9f1239"
+                  strokeWidth="1.2"
                   strokeDasharray="3 2"
                 />
-                <path d="M16 22h12M22 16v12" stroke="#fff1f2" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M15.5 22h13M22 15.5v13" stroke="#881337" strokeWidth="2.8" strokeLinecap="round" />
               </g>
             )}
             {!isA && !isB && (

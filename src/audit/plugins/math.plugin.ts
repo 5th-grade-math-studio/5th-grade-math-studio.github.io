@@ -150,6 +150,89 @@ function runMathNarrationCheck(ctx: AuditCheckContext): AuditCheckOutcome {
   };
 }
 
+function runVisualContactSheetCheck(ctx: AuditCheckContext): AuditCheckOutcome {
+  const start = Date.now();
+  const pathMod = getNodeBuiltin<NodePathLike>('node:path');
+  const cpMod = getNodeBuiltin<NodeChildProcessLike>('node:child_process');
+  const execPath = getProcessExecPath();
+
+  const res = cpMod.spawnSync(
+    execPath,
+    [pathMod.join(ctx.repoRoot, 'scripts', 'generateVisualContactSheet.ts')],
+    {
+      cwd: ctx.repoRoot,
+      encoding: 'utf8',
+    }
+  );
+  const durationMs = Date.now() - start;
+
+  if (res.status !== 0) {
+    return {
+      id: 'math-visual-contact-sheet',
+      name: 'Visual Contact Sheet & B&W Pattern Integrity',
+      layer: 'domain',
+      domain: 'math',
+      status: 'FAIL',
+      durationMs,
+      summary: `Contact sheet audit exited with code ${res.status ?? 'null'}`,
+      details: [(res.stderr || res.stdout || '').trim().slice(0, 600)],
+    };
+  }
+
+  let parsed: {
+    ok: boolean;
+    studiosDiscovered: number;
+    visualKindsCovered: number;
+    expectedVisualKinds: number;
+    cardsRendered: number;
+    totalSvgsAudited: number;
+    duplicatePatternIds: string[];
+    svgLayoutViolations: Array<{ entry: string; kind: string; message: string }>;
+  };
+  try {
+    const stdout = (res.stdout || '').trim();
+    const jsonStart = stdout.lastIndexOf('\n{');
+    const jsonStr = jsonStart >= 0 ? stdout.slice(jsonStart + 1) : stdout.slice(stdout.indexOf('{'));
+    parsed = JSON.parse(jsonStr);
+  } catch (err) {
+    return {
+      id: 'math-visual-contact-sheet',
+      name: 'Visual Contact Sheet & B&W Pattern Integrity',
+      layer: 'domain',
+      domain: 'math',
+      status: 'FAIL',
+      durationMs,
+      summary: 'Failed to parse JSON summary from generateVisualContactSheet.ts',
+      details: [err instanceof Error ? err.message : String(err)],
+    };
+  }
+
+  const coverageOk = parsed.visualKindsCovered === parsed.expectedVisualKinds;
+  const dupOk = parsed.duplicatePatternIds.length === 0;
+  const layoutOk = parsed.svgLayoutViolations.length === 0;
+  const ok = Boolean(parsed.ok) && coverageOk && dupOk && layoutOk;
+
+  const details: string[] = [
+    ...parsed.duplicatePatternIds.map((id) => `[dup-pattern-id] ${id}`),
+    ...parsed.svgLayoutViolations
+      .slice(0, 15)
+      .map((v) => `[${v.kind}] ${v.entry}: ${v.message}`),
+  ];
+
+  return {
+    id: 'math-visual-contact-sheet',
+    name: 'Visual Contact Sheet & B&W Pattern Integrity',
+    layer: 'domain',
+    domain: 'math',
+    status: ok ? 'PASS' : 'FAIL',
+    durationMs,
+    checkedCount: parsed.totalSvgsAudited,
+    findingCount: parsed.duplicatePatternIds.length + parsed.svgLayoutViolations.length + (coverageOk ? 0 : 1),
+    summary: `${parsed.studiosDiscovered} studios · ${parsed.visualKindsCovered}/${parsed.expectedVisualKinds} kinds · ${parsed.cardsRendered} cards · ${parsed.totalSvgsAudited} SVGs · ${parsed.svgLayoutViolations.length} violations`,
+    details: details.length > 0 ? details : undefined,
+  };
+}
+
 function runNineSurfaceDiagramCheck(ctx: AuditCheckContext): AuditCheckOutcome {
   const start = Date.now();
   const fsMod = getNodeBuiltin<NodeFsLike>('node:fs');
@@ -578,6 +661,7 @@ export const domainPlugin: DomainAuditPlugin = {
     return [
       runMathNarrationCheck(ctx),
       runNineSurfaceDiagramCheck(ctx),
+      runVisualContactSheetCheck(ctx),
       runServerPdfRoundTripCheck(ctx),
       await runStoreKitManifestCheck(ctx),
       runArithmeticChainOracleCheck(),

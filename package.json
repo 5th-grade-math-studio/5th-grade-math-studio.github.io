@@ -17,6 +17,7 @@
     "audit:site:live": "node scripts/auditSite.ts --full --live",
     "audit:feel": "node scripts/auditFeel.ts",
     "audit:organic": "node scripts/auditOrganicSanity.ts",
+    "audit:visuals": "node scripts/generateVisualContactSheet.ts",
     "audit:canary": "node scripts/auditProductionCanary.ts",
     "scaffold:module": "node scripts/scaffoldModule.ts"
   },

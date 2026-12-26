@@ -50,7 +50,7 @@ export function buildG3EqualGroupsWorksheet(): WorksheetSpec {
       variant,
       groups: p.groups,
       size: p.size,
-      itemLabel: p.itemLabel,
+      itemLabel: variant === 'array' ? 'tiles' : p.itemLabel,
     };
 
     problems.push({
