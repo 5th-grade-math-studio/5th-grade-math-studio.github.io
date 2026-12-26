@@ -602,6 +602,14 @@ async function main() {
       console.log(
         `  [${p.status}] P${p.id} (${p.layer}${p.domain ? `/${p.domain}` : ''}) ${p.name} — ${p.summary}`
       );
+      if (p.status === 'FAIL' && p.details && p.details.length > 0) {
+        for (const d of p.details.slice(0, 40)) {
+          console.log(`    - ${d}`);
+        }
+        if (p.details.length > 40) {
+          console.log(`    - ... (${p.details.length - 40} more lines in report)`);
+        }
+      }
     }
     console.log(`Report saved: ${path.relative(REPO_ROOT, REPORT_MD_PATH).replaceAll('\\', '/')}`);
   }

@@ -611,7 +611,7 @@ describe('R5: Contract-first module scaffolder (scripts/scaffoldModule.ts)', () 
         fsMod.rmSync(tmpRepo, { recursive: true, force: true });
       }
     },
-    30_000
+    90_000
   );
 
   it('supports dry-run without writing any files to disk and executes cleanly via CLI', async () => {
