@@ -1,3 +1,4 @@
+import { articlePhrase, withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { WarmUpRoutine, WarmUpUnitNumber } from '../warmUp.ts';
 import {
   STUDENTS,
@@ -1100,7 +1101,7 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const [short, mid, long] = pick(rng, sets);
       return {
         headline: `Order Three: ${short}, ${mid}, ${long}`,
-        stimulus: `A ${long} is longer than a ${mid}, and the ${mid} is longer than a ${short}. Order them from shortest to longest!`,
+        stimulus: `${articlePhrase(long, true)} is longer than ${articlePhrase(mid)}, and the ${mid} is longer than ${articlePhrase(short)}. Order them from shortest to longest!`,
         visual: {
           kind: 'equation-card',
           expression: `${long} > ${mid}   and   ${mid} > ${short}`,
@@ -1124,7 +1125,7 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const item = pick(rng, ['crayon', 'craft stick', 'pencil', 'paintbrush', 'marker'] as const);
       return {
         headline: `End-to-End Cubes: ${partA} + ${partB} Aligned`,
-        stimulus: `You line up ${pluralize(partA, 'red unit cube')} and ${pluralize(partB, 'blue unit cube')} end-to-end along a ${item} with zero gaps or overlaps. How many cubes long is it?`,
+        stimulus: `You line up ${pluralize(partA, 'red unit cube')} and ${pluralize(partB, 'blue unit cube')} end-to-end along ${articlePhrase(item)} with zero gaps or overlaps. How many cubes long is it?`,
         visual: {
           kind: 'number-line',
           min: 0,
@@ -1156,7 +1157,7 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const gappedCount = trueLen - 2;
       return {
         headline: `Gapped Cubes Trap: ${gappedCount} vs. ${trueLen} Cubes`,
-        stimulus: `${student} measured a ${trueLen}-cube strip with ${gappedCount} cubes by leaving spaces between them. Fix the measurement!`,
+        stimulus: `${student} measured ${withIndefiniteArticle(trueLen)} ${trueLen}-cube strip with ${gappedCount} cubes by leaving spaces between them. Fix the measurement!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1180,7 +1181,7 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const overlappedCount = trueLen + 2;
       return {
         headline: `Overlapping Cubes Trap: ${overlappedCount} vs. ${trueLen} Cubes`,
-        stimulus: `${student} overlapped ${overlappedCount} unit cubes along a ${trueLen}-cube crayon and wrote "${overlappedCount} cubes." Explain the error!`,
+        stimulus: `${student} overlapped ${overlappedCount} unit cubes along ${withIndefiniteArticle(trueLen)} ${trueLen}-cube crayon and wrote "${overlappedCount} cubes." Explain the error!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1232,7 +1233,7 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const gapped = trueLen - 2;
       return {
         headline: `Same Strip, Two Cube Counts (${trueLen} vs. ${gapped})`,
-        stimulus: `Compare measuring a ${trueLen}-cube strip end-to-end vs. with spaces between cubes. What do you notice and wonder?`,
+        stimulus: `Compare measuring ${withIndefiniteArticle(trueLen)} ${trueLen}-cube strip end-to-end vs. with spaces between cubes. What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
           headers: ['Method', 'Cube Placement', 'Count'],
@@ -1333,15 +1334,15 @@ const G1_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const parts = pick(rng, [2, 4] as const);
       const name = parts === 2 ? 'halves' : 'fourths (or quarters)';
       return {
-        headline: `Equal Shares: ${parts} Parts of a ${shape}`,
-        stimulus: `A ${shape} is cut into ${parts} equal shares. What do we call those equal shares?`,
+        headline: `Equal Shares: ${parts} Parts of ${articlePhrase(shape)}`,
+        stimulus: `${articlePhrase(shape, true)} is cut into ${parts} equal shares. What do we call those equal shares?`,
         visual: {
           kind: 'equation-card',
           expression: `1 whole ${shape} = ${parts} equal shares`,
           note: 'All pieces have the exact same size!',
         },
         talkQuestions: [
-          `If a ${shape} has ${parts} equal shares, how many shares make 1 whole?`,
+          `If ${articlePhrase(shape)} has ${parts} equal shares, how many shares make 1 whole?`,
           'Are halves bigger or smaller than fourths of the same whole?',
         ],
         revealAnswer: `${name}`,
@@ -1386,20 +1387,20 @@ const G1_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const sides = shape === 'Triangle' ? 3 : 4;
       return {
         headline: `Tilted ${color} ${shape} Check`,
-        stimulus: `${student} said a tilted ${color} ${shape.toLowerCase()} is NOT a ${shape.toLowerCase()} because it is turned sideways. Explain why!`,
+        stimulus: `${student} said ${withIndefiniteArticle(color)} ${color} tilted ${shape.toLowerCase()} is NOT ${articlePhrase(shape.toLowerCase())} because it is turned sideways. Explain why!`,
         visual: {
           kind: 'student-work',
           studentName: student,
-          claim: `Not a ${shape.toLowerCase()}`,
+          claim: `Not ${articlePhrase(shape.toLowerCase())}`,
           steps: [`Color is ${color}`, 'Turned sideways', 'Looks tilted'],
         },
         talkQuestions: [
           'Does turning or coloring a shape change its straight sides or corners?',
-          `How many straight sides and corners make a ${shape.toLowerCase()}?`,
+          `How many straight sides and corners make ${articlePhrase(shape.toLowerCase())}?`,
         ],
-        revealAnswer: `It IS a ${shape.toLowerCase()} (${sides} straight sides and ${sides} corners)`,
+        revealAnswer: `It IS ${articlePhrase(shape.toLowerCase())} (${sides} straight sides and ${sides} corners)`,
         revealStrategies: [
-          `Closed shape + ${sides} straight sides + ${sides} corners define a ${shape.toLowerCase()}, no matter its color or tilt.`,
+          `Closed shape + ${sides} straight sides + ${sides} corners define ${articlePhrase(shape.toLowerCase())}, no matter its color or tilt.`,
           `Color (${color}) and orientation are non-defining attributes.`,
         ],
       };
@@ -1450,11 +1451,11 @@ const G1_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         },
         talkQuestions: [
           'What separates flat 2D shapes from solid 3D shapes?',
-          `What flat 2D shapes appear on the faces of a ${solid.name.toLowerCase()}?`,
+          `What flat 2D shapes appear on the faces of ${articlePhrase(solid.name.toLowerCase())}?`,
         ],
         revealAnswer: `Triangle and Trapezoid are 2D; ${solid.name} is 3D`,
         revealStrategies: [
-          `2D shapes have sides and corners; 3D solids like a ${solid.name.toLowerCase()} have faces or curved surfaces.`,
+          `2D shapes have sides and corners; 3D solids like ${articlePhrase(solid.name.toLowerCase())} have faces or curved surfaces.`,
           `Triangle and Trapezoid are flat while ${solid.name} takes up 3D space.`,
         ],
       };

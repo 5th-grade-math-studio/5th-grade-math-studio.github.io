@@ -1,3 +1,4 @@
+import { articlePhrase, withIndefiniteArticle } from '../../utils/grammar.ts';
 import { shiftByPowerOfTen, getPowerOfTenInfo } from '../powersOfTen.ts';
 import type { WarmUpRoutine, WarmUpUnitNumber } from '../warmUp.ts';
 import {
@@ -78,7 +79,7 @@ const G5_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const vol = l * w * h;
       return {
         headline: `Volume Formula Check: ${l} × ${w} × ${h}`,
-        stimulus: `${student} found the volume of a ${l} × ${w} × ${h} prism and wrote "${sum} cubic units." Spot the mistake!`,
+        stimulus: `${student} found the volume of ${withIndefiniteArticle(l)} ${l} × ${w} × ${h} prism and wrote "${sum} cubic units." Spot the mistake!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -124,8 +125,8 @@ const G5_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const h = randInt(rng, 2, 4);
       const v = l * w * h;
       return {
-        headline: `Doubling Dimensions of a ${l} × ${w} × ${h} Prism`,
-        stimulus: `Look at what happens to volume when we double 1 side vs. all 3 sides of a ${l} × ${w} × ${h} prism.`,
+        headline: `Doubling Dimensions of ${withIndefiniteArticle(l)} ${l} × ${w} × ${h} Prism`,
+        stimulus: `Look at what happens to volume when we double 1 side vs. all 3 sides of ${withIndefiniteArticle(l)} ${l} × ${w} × ${h} prism.`,
         visual: {
           kind: 'data-table',
           headers: ['Prism Dimensions', 'Change', 'Volume'],
@@ -157,7 +158,7 @@ const G5_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const v2 = l2 * w2 * h2;
       return {
         headline: `Composite Figure: (${l1}×${w1}×${h1}) + (${l2}×${w2}×${h2})`,
-        stimulus: `A composite figure joins a ${l1}×${w1}×${h1} prism and a ${l2}×${w2}×${h2} prism. Find the total volume.`,
+        stimulus: `A composite figure joins ${withIndefiniteArticle(l1)} ${l1}×${w1}×${h1} prism and ${withIndefiniteArticle(l2)} ${l2}×${w2}×${h2} prism. Find the total volume.`,
         visual: {
           kind: 'equation-card',
           expression: `(${l1} × ${w1} × ${h1}) + (${l2} × ${w2} × ${h2}) = ?`,
@@ -184,7 +185,7 @@ const G5_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         headline: `Four Prisms Around Volume ${vol}`,
         stimulus: `Compare these four rectangular prisms (${k}×${k}×4, 1×${k}×${4 * k}, 2×${k}×${2 * k}, and ${k}×${k + 1}×4). Which prism doesn’t belong?`,
         wodbItems: [
-          { label: 'A', display: `${k} × ${k} × 4`, sublabel: `Vol = ${vol}`, whyUnique: `Only prism with a ${k} × ${k} square base.` },
+          { label: 'A', display: `${k} × ${k} × 4`, sublabel: `Vol = ${vol}`, whyUnique: `Only prism with ${withIndefiniteArticle(k)} ${k} × ${k} square base.` },
           { label: 'B', display: `1 × ${k} × ${4 * k}`, sublabel: `Vol = ${vol}`, whyUnique: 'Only prism with a 1-unit edge.' },
           { label: 'C', display: `2 × ${k} × ${2 * k}`, sublabel: `Vol = ${vol}`, whyUnique: `Only prism with 3 distinct edge lengths equal to ${vol}.` },
           { label: 'D', display: `${k} × ${k + 1} × 4`, sublabel: `Vol = ${offVol}`, whyUnique: `Only prism whose volume is ${offVol} instead of ${vol}.` },
@@ -210,7 +211,7 @@ const G5_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const perim = 2 * (l + w);
       return {
         headline: `Volume vs. Base Perimeter (${l} × ${w} × ${h})`,
-        stimulus: `Compare these four expressions for a ${l} × ${w} × ${h} prism. Which expression doesn’t belong?`,
+        stimulus: `Compare these four expressions for ${withIndefiniteArticle(l)} ${l} × ${w} × ${h} prism. Which expression doesn’t belong?`,
         wodbItems: [
           { label: 'A', display: `${l} × ${w} × ${h}`, sublabel: '3 factors', whyUnique: `Only expression multiplying all 3 dimensions (volume = ${vol}).` },
           { label: 'B', display: `${l * w} × ${h}`, sublabel: 'Base × height', whyUnique: `Only expression using base area ${l * w} × height ${h}.` },
@@ -268,7 +269,7 @@ const G5_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           `If 1 ${f.singular} is shared among ${p.b} friends, each gets 1/${p.b}. What if ${p.a} ${f.plural} are shared?`,
           `Is each share less than or greater than 1 whole ${f.singular}?`,
         ],
-        revealAnswer: `${p.a}/${p.b} of a ${f.singular}`,
+        revealAnswer: `${p.a}/${p.b} of ${articlePhrase(f.singular)}`,
         revealStrategies: [
           `Each whole splits into ${denWord(p.b)}, and ${p.a} wholes give ${p.a} × 1/${p.b} = ${p.a}/${p.b}.`,
           `Connect division directly to fractions: ${p.a} ÷ ${p.b} = ${p.a}/${p.b}.`,
@@ -1502,7 +1503,7 @@ const G5_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const wrongX = x0 + 1;
       const trueY = y0 + h;
       return {
-        headline: `Missing Corner of a ${w} × ${h} Rectangle`,
+        headline: `Missing Corner of ${withIndefiniteArticle(w)} ${w} × ${h} Rectangle`,
         stimulus: `Three corners of a rectangle are (${x0}, ${y0}), (${x0 + w}, ${y0}), and (${x0 + w}, ${trueY}). ${student} guessed (${wrongX}, ${trueY}). Fix it!`,
         visual: {
           kind: 'coordinate-mini',

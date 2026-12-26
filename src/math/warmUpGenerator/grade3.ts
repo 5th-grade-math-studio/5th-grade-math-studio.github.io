@@ -1,3 +1,4 @@
+import { articlePhrase, withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { WarmUpRoutine, WarmUpUnitNumber } from '../warmUp.ts';
 import {
   STUDENTS,
@@ -58,7 +59,7 @@ const G3_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const prod = rows * cols;
       return {
         headline: `Array Flip: ${rows} Rows of ${cols}`,
-        stimulus: `A ${ctx.place} has ${rows} rows of ${cols} ${ctx.unit}. How many ${ctx.unit} are there in all?`,
+        stimulus: `${articlePhrase(ctx.place, true)} has ${rows} rows of ${cols} ${ctx.unit}. How many ${ctx.unit} are there in all?`,
         visual: { kind: 'array', rows, cols, caption: `${rows} rows of ${cols} ${ctx.unit}` },
         talkQuestions: [
           `If you rotate the array to ${cols} rows of ${rows}, does the total change?`,
@@ -308,7 +309,7 @@ const G3_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const place = pick(rng, places);
       return {
         headline: `Rectangle Area Split: ${rows} × ${cols}`,
-        stimulus: `Find the area of a ${rows} ft by ${cols} ft ${place} without paper.`,
+        stimulus: `Find the area of ${withIndefiniteArticle(rows)} ${rows} ft by ${cols} ft ${place} without paper.`,
         visual: {
           kind: 'array',
           rows,
@@ -364,7 +365,7 @@ const G3_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const perim = 2 * (w + l);
       return {
         headline: `Area vs. Perimeter: ${w} cm × ${l} cm`,
-        stimulus: `${student} found the area of a ${w} cm by ${l} cm sticker card. Find what ${student} computed instead.`,
+        stimulus: `${student} found the area of ${withIndefiniteArticle(w)} ${w} cm by ${l} cm sticker card. Find what ${student} computed instead.`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1554,7 +1555,7 @@ const G3_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const obj = pick(rng, ['crayon', 'leaf', 'marker', 'pencil'] as const);
       return {
         headline: `Broken Ruler Check: 1 to ${endTick} Inches`,
-        stimulus: `${student} lined up a ${obj} from the 1-inch mark to the ${endTick}-inch mark and wrote "${endTick} inches." Fix it!`,
+        stimulus: `${student} lined up ${articlePhrase(obj)} from the 1-inch mark to the ${endTick}-inch mark and wrote "${endTick} inches." Fix it!`,
         visual: {
           kind: 'number-line',
           min: 0,
@@ -1744,7 +1745,7 @@ const G3_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const perim = 2 * (w + l);
       return {
         headline: `Rectangle Perimeter: ${w} × ${l}`,
-        stimulus: `Find the perimeter of a ${w} ft by ${l} ft rectangular garden.`,
+        stimulus: `Find the perimeter of ${withIndefiniteArticle(w)} ${w} ft by ${l} ft rectangular garden.`,
         visual: {
           kind: 'equation-card',
           expression: `${w} + ${l} + ${w} + ${l} = ?`,
@@ -1795,7 +1796,7 @@ const G3_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const full = 2 * half;
       return {
         headline: `Half-Perimeter Trap: ${w} × ${l} Garden`,
-        stimulus: `${student} found the perimeter of a ${w} ft by ${l} ft rectangular garden and wrote "${half} feet." What went wrong?`,
+        stimulus: `${student} found the perimeter of ${withIndefiniteArticle(w)} ${w} ft by ${l} ft rectangular garden and wrote "${half} feet." What went wrong?`,
         visual: {
           kind: 'student-work',
           studentName: student,

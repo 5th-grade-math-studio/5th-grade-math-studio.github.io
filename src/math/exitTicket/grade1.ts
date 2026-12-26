@@ -1,3 +1,4 @@
+import { articlePhrase } from '../../utils/grammar.ts';
 import {
   G1_DATA_DATASETS,
   buildG1DataQuestion,
@@ -725,7 +726,7 @@ export function buildG1Unit6(rng: () => number, idx: number): ExitTicketQuestion
     id: `g1u6-${idx}`,
     unitLabel: 'Grade 1 · Unit 6 · Measure With Unit Cubes',
     standard: '1.MD.A.2',
-    prompt: `You lay ${formatCubesWord(firstPart)} and then ${formatCubesWord(secondPart)} more end-to-end along a ${obj.toLowerCase()} with no gaps or overlaps. How many unit cubes long is the ${obj.toLowerCase()}?`,
+    prompt: `You lay ${formatCubesWord(firstPart)} and then ${formatCubesWord(secondPart)} more end-to-end along ${articlePhrase(obj.toLowerCase())} with no gaps or overlaps. How many unit cubes long is the ${obj.toLowerCase()}?`,
     hint: 'Count every same-size unit cube placed end-to-end from start to finish.',
     inputKind: 'number',
     placeholder: 'Cubes',
@@ -784,7 +785,7 @@ export function buildG1Unit7(rng: () => number, idx: number): ExitTicketQuestion
       id: `g1u7-${idx}`,
       unitLabel: 'Grade 1 · Unit 7 · Halves & Fourths',
       standard: '1.G.A.3',
-      prompt: `A ${shapeWord} is partitioned into ${parts} equal shares. What are these equal shares called?`,
+      prompt: `${articlePhrase(shapeWord, true)} is partitioned into ${parts} equal shares. What are these equal shares called?`,
       hint: 'Count how many equal shares make the whole shape.',
       inputKind: 'choice',
       choices: ['Halves', 'Fourths'],
@@ -822,7 +823,7 @@ export function buildG1Unit7(rng: () => number, idx: number): ExitTicketQuestion
         if (trimmed === target.name) {
           return {
             ok: true,
-            feedback: `Correct! A ${target.name} has ${target.definingAttributes.slice(1).join(' and ').toLowerCase()}.`,
+            feedback: `Correct! ${articlePhrase(target.name, true)} has ${target.definingAttributes.slice(1).join(' and ').toLowerCase()}.`,
           };
         }
         return {
@@ -878,7 +879,7 @@ export function buildG1Unit7(rng: () => number, idx: number): ExitTicketQuestion
       if (trimmed === target3D.name) {
         return {
           ok: true,
-          feedback: `Great job! A ${target3D.name} has ${target3D.definingAttributes[0].toLowerCase()}.`,
+          feedback: `Great job! ${articlePhrase(target3D.name, true)} has ${target3D.definingAttributes[0].toLowerCase()}.`,
         };
       }
       return {

@@ -1,3 +1,5 @@
+import { articlePhrase } from '../utils/grammar.ts';
+
 export type G2Unit3Tab = 'ruler' | 'compare' | 'line-plot';
 export type LengthUnit = 'in' | 'cm';
 
@@ -531,7 +533,7 @@ export function generateG2Unit3SprintProblem(
       if (key === prevKey && attempt < 25) continue;
       const longer = Math.max(lenA, lenB);
       const shorter = Math.min(lenA, lenB);
-      const prompt = `A ${labelA.toLowerCase()} is ${formatUnitCount(longer, unit)} long and a ${labelB.toLowerCase()} is ${formatUnitCount(shorter, unit)} long. How many ${unit} longer is the ${labelA.toLowerCase()}?`;
+      const prompt = `${articlePhrase(labelA.toLowerCase(), true)} is ${formatUnitCount(longer, unit)} long and ${articlePhrase(labelB.toLowerCase())} is ${formatUnitCount(shorter, unit)} long. How many ${unit} longer is the ${labelA.toLowerCase()}?`;
       return {
         kind: 'compare',
         key,

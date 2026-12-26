@@ -1,3 +1,4 @@
+import { articlePhrase } from '../../utils/grammar.ts';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -163,7 +164,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
       if (guidedShareKind === 'shares') {
         return `This ${guidedSharesItem.shape} is cut into ${guidedSharesItem.parts} equal shares. What are the equal shares called?`;
       }
-      return `How many straight sides does a ${guidedAttr2D.name.toLowerCase()} have?`;
+      return `How many straight sides does ${articlePhrase(guidedAttr2D.name.toLowerCase())} have?`;
     }
     if (currentModeFromParams === 'sprint') {
       return sprintFeedback?.text ?? sprintProblem.prompt;
@@ -378,7 +379,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
         setGuidedDone(true);
         setGuidedFeedback({
           kind: 'ok',
-          text: `Yes! A ${guidedAttr2D.name.toLowerCase()} always has ${formatG1AttributeWord(
+          text: `Yes! ${articlePhrase(guidedAttr2D.name.toLowerCase(), true)} always has ${formatG1AttributeWord(
             guidedAttr2D.straightSides,
             'straight side'
           )}.`,

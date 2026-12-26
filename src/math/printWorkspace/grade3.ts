@@ -82,7 +82,7 @@ function deriveG3Unit2(prompt: string): WorksheetVisual | undefined {
   }
 
   const lMatch = prompt.match(
-    /L-shaped .*?(\d+)\s*[×x]\s*(\d+) rectangle with a (\d+)\s*[×x]\s*(\d+) corner cut out/i
+    /L-shaped .*?(\d+)\s*[×x]\s*(\d+) rectangle with an? (\d+)\s*[×x]\s*(\d+) corner cut out/i
   );
   if (lMatch) {
     return {

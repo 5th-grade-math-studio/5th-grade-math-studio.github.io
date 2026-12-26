@@ -5,15 +5,15 @@ const SILENT_H_PREFIX = /^(?:hour\w*|honest\w*|honor\w*|heir\w*)$/i;
 
 const VOWEL_SOUND_LETTER_PREFIX = /^(?:[FHLMNRSX])(?:-|$|\s)/i;
 
-const VOWEL_SOUND_LEADING_INT = /^(?:8|11|18|8\d)(?!\d)/;
+const VOWEL_SOUND_LEADING_INT = /^(?:8|11(?![0-9])|18(?![0-9]))/;
 
 /**
  * Returns the appropriate English indefinite article ("a" / "an", or capitalized "A" / "An")
  * for a dynamically interpolated phrase. Handles silent-h words, consonant-sound "u" words
- * (unit, one), vowel-sound letters ("L-shaped", "x-axis"), and leading integers (8, 11, 18, 80-89).
+ * (unit, one), vowel-sound letters ("L-shaped", "x-axis"), and leading integers (8, 8.x, 80, 800, 11, 18).
  */
-export function withIndefiniteArticle(phrase: string, capitalize = false): string {
-  const trimmed = phrase.trim();
+export function withIndefiniteArticle(phrase: string | number, capitalize = false): string {
+  const trimmed = String(phrase).trim();
   if (!trimmed) return capitalize ? 'A' : 'a';
 
   // Strip leading quotes or punctuation
@@ -40,8 +40,8 @@ export function withIndefiniteArticle(phrase: string, capitalize = false): strin
 /**
  * Formats `${withIndefiniteArticle(phrase)} ${phrase}` with trimmed whitespace.
  */
-export function articlePhrase(phrase: string, capitalize = false): string {
-  const trimmed = phrase.trim();
+export function articlePhrase(phrase: string | number, capitalize = false): string {
+  const trimmed = String(phrase).trim();
   return `${withIndefiniteArticle(trimmed, capitalize)} ${trimmed}`;
 }
 

@@ -151,7 +151,7 @@ function deriveGkUnit3(prompt: string): WorksheetVisual | undefined {
   }
 
   const flatAttrMatch = prompt.match(
-    /How many (?:straight sides|corners) does a (circle|triangle|square|rectangle|hexagon) \((sitting flat|turned 45°|turned upside down)\)/i
+    /How many (?:straight sides|corners) does an? (circle|triangle|square|rectangle|hexagon) \((sitting flat|turned 45°|turned upside down)\)/i
   );
   if (flatAttrMatch) {
     const shapeId = flatAttrMatch[1].toLowerCase() as

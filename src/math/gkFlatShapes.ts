@@ -1,3 +1,5 @@
+import { articlePhrase } from '../utils/grammar.ts';
+
 export type GkUnit3Tab = 'flat-shapes' | 'position-puzzles';
 export type GkFlatShapeId = 'circle' | 'triangle' | 'square' | 'rectangle' | 'hexagon';
 export type GkPositionWord = 'above' | 'below' | 'beside' | 'in front of' | 'behind' | 'next to';
@@ -208,7 +210,7 @@ export function buildGkShapeSteps(shape: GkFlatShapeSpec, rotationDeg: number): 
     },
     {
       stepNumber: 3,
-      title: `It is a ${shape.name}!`,
+      title: `It is ${articlePhrase(shape.name)}!`,
       narration: `${shape.name}: ${shape.definingNote}`,
       revealAnswer: true,
     },
@@ -279,7 +281,7 @@ export function getFlatShapeChoiceFeedback(
     return {
       ok: true,
       kind: 'correct',
-      message: `Yes! That is a ${expected.name} (${expected.definingNote})`,
+      message: `Yes! That is ${articlePhrase(expected.name)} (${expected.definingNote})`,
     };
   }
   if (expected.id === 'square' && rotationDeg !== 0 && matched.id !== 'square') {
@@ -299,7 +301,7 @@ export function getFlatShapeChoiceFeedback(
   return {
     ok: false,
     kind: 'wrong',
-    message: `Count the straight sides: a ${matched.name} has ${matched.straightSides}, while this shape has ${expected.straightSides}.`,
+    message: `Count the straight sides: ${articlePhrase(matched.name)} has ${matched.straightSides}, while this shape has ${expected.straightSides}.`,
   };
 }
 
@@ -322,7 +324,7 @@ export function getFlatShapeCountFeedback(
     return {
       ok: true,
       kind: 'correct',
-      message: `Great counting! A ${expectedShape.name} has ${
+      message: `Great counting! ${articlePhrase(expectedShape.name, true)} has ${
         attribute === 'sides' ? formatSideWord(expected) : formatCornerWord(expected)
       }.`,
     };

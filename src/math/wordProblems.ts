@@ -1,3 +1,4 @@
+import { articlePhrase, withIndefiniteArticle } from '../utils/grammar.ts';
 import { ratCmp, ratFromMixedOrFrac } from './mathOracle.ts';
 
 export interface WordProblemContext {
@@ -155,13 +156,6 @@ const NUMBER_TOKEN_REGEX = /^[\d,./()-]{1,20}$/;
 
 function fmtInt(n: number): string {
   return Math.round(n).toLocaleString('en-US');
-}
-
-function withIndefiniteArticle(noun: string, capitalize = false): string {
-  const trimmed = noun.trim();
-  const useAn = /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
-  const article = useAn ? 'an' : 'a';
-  return capitalize ? article[0].toUpperCase() + article.slice(1) : article;
 }
 
 function pluralize(valStr: string, singular: string, plural: string): string {
@@ -409,7 +403,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             standard: '5.NBT.A.2',
             operationSummary: clampSummary(`${spec.input} × ${spec.powerSymbol} (${expVal})`),
             requiredNumbers: uniqueTokens([spec.input, expVal]),
-            scenario: `A science museum display enlarges a ${spec.input} millimeter fossil model by a factor of ${spec.powerSymbol} (${expVal}). How many millimeters long is the enlarged model?`,
+            scenario: `A science museum display enlarges ${withIndefiniteArticle(spec.input)} ${spec.input} millimeter fossil model by a factor of ${spec.powerSymbol} (${expVal}). How many millimeters long is the enlarged model?`,
             cluePhrases: [`${spec.input} millimeter`, `enlarges`, `factor of ${spec.powerSymbol}`],
             clueReason: `Enlarging by ${spec.powerSymbol} means multiply by 10${SUPERSCRIPTS[clampedExp]} (${expVal}) — shift every digit ${clampedExp} place${clampedExp === 1 ? '' : 's'} LEFT.`,
           };
@@ -466,9 +460,9 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           category: 'Park Design',
           grade: 5,
           standard: '5.G.A.2',
-          operationSummary: clampSummary(`Locate vertex ${spec.missingLabel} of a ${spec.shapeName.toLowerCase()}`),
+          operationSummary: clampSummary(`Locate vertex ${spec.missingLabel} of ${articlePhrase(spec.shapeName.toLowerCase())}`),
           requiredNumbers: [],
-          scenario: `An architect is laying out a ${spec.shapeName.toLowerCase()}-shaped flower bed on a coordinate grid, and marker ${spec.missingLabel} got lost. Use the other corners to find the exact spot for vertex ${spec.missingLabel}.`,
+          scenario: `An architect is laying out ${withIndefiniteArticle(spec.shapeName)} ${spec.shapeName.toLowerCase()}-shaped flower bed on a coordinate grid, and marker ${spec.missingLabel} got lost. Use the other corners to find the exact spot for vertex ${spec.missingLabel}.`,
           cluePhrases: [`${spec.shapeName.toLowerCase()}-shaped`, `vertex ${spec.missingLabel}`],
           clueReason: `Use the opposite/matching side lengths and alignment of the ${spec.shapeName.toLowerCase()} to locate corner ${spec.missingLabel}.`,
         };
@@ -568,7 +562,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         standard: '5.NBT.B.7',
         operationSummary: clampSummary(`${subA} - ${subB}`),
         requiredNumbers: uniqueTokens([subA, subB]),
-        scenario: `A ${containerFull} held ${subA} ${literA} before lunch. Students drank ${subB} ${literB}. How many liters remain in the ${containerShort}?`,
+        scenario: `${articlePhrase(containerFull, true)} held ${subA} ${literA} before lunch. Students drank ${subB} ${literB}. How many liters remain in the ${containerShort}?`,
         cluePhrases: [`${subA} ${literA}`, `drank ${subB} ${literB}`, 'remain'],
         clueReason: `Line up the decimal points (add placeholder zeros if needed) and SUBTRACT to find what remains.`,
       };
@@ -654,7 +648,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '5.NBT.A.1',
           operationSummary: clampSummary(`${spec.input} ${spec.factorLabel}`),
           requiredNumbers: uniqueTokens([spec.input, '1']),
-          scenario: `A science tray holds a ${spec.input} ${gramWord} mineral sample scaled by 1 (no shift). What value does the scale show?`,
+          scenario: `A science tray holds ${withIndefiniteArticle(spec.input)} ${spec.input} ${gramWord} mineral sample scaled by 1 (no shift). What value does the scale show?`,
           cluePhrases: [`${spec.input} ${gramWord}`, 'scaled by 1'],
           clueReason: `Multiplying by 1 keeps every digit in its exact starting place-value column.`,
         };
@@ -808,7 +802,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           String(spec.cutRows),
           String(spec.cutCols),
         ]),
-        scenario: `An L-shaped hallway starts as a ${spec.outerRows} by ${spec.outerCols} rectangle with a ${spec.cutRows} by ${spec.cutCols} corner removed. What is the area of the remaining L-shape?`,
+        scenario: `An L-shaped hallway starts as ${withIndefiniteArticle(spec.outerRows)} ${spec.outerRows} by ${spec.outerCols} rectangle with ${withIndefiniteArticle(spec.cutRows)} ${spec.cutRows} by ${spec.cutCols} corner removed. What is the area of the remaining L-shape?`,
         cluePhrases: [`${spec.outerRows} by ${spec.outerCols}`, `${spec.cutRows} by ${spec.cutCols}`, 'remaining L-shape'],
         clueReason: `Split the L-shape into two rectangles and ADD their areas, or subtract the ${spec.cutRows} × ${spec.cutCols} cutout from ${spec.outerRows} × ${spec.outerCols}.`,
       };
@@ -1102,7 +1096,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '3.G.A.1',
           operationSummary: clampSummary(`Classify ${spec.shapeName}`),
           requiredNumbers: [],
-          scenario: `A geometry card shows a ${shapeLower}. Inspect its side lengths, parallel pairs, and right angles to list every category it belongs to.`,
+          scenario: `A geometry card shows ${articlePhrase(shapeLower)}. Inspect its side lengths, parallel pairs, and right angles to list every category it belongs to.`,
           cluePhrases: [shapeLower, 'side lengths', 'right angles'],
           clueReason: `Compare shared attributes (4 sides, parallel opposite sides, equal side lengths, and 90° right angles) to classify the ${shapeLower}.`,
         };
@@ -1116,7 +1110,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '3.MD.D.8',
           operationSummary: clampSummary(`Total P = ${pStr}; known: ${spec.knownSidesLabel}`),
           requiredNumbers: uniqueTokens([pStr, ...extractNumberTokens(spec.knownSidesLabel)]),
-          scenario: `A ${shapeLower} garden fence has a total perimeter of ${pStr} units. The known sides measure ${spec.knownSidesLabel} units, and one side is ?. Find the missing side length.`,
+          scenario: `${articlePhrase(shapeLower, true)} garden fence has a total perimeter of ${pStr} units. The known sides measure ${spec.knownSidesLabel} units, and one side is ?. Find the missing side length.`,
           cluePhrases: [`total perimeter of ${pStr} units`, spec.knownSidesLabel, 'missing side'],
           clueReason: `Add the known sides (${spec.knownSidesLabel}) first, then subtract that sum from the total perimeter (${pStr}).`,
         };
@@ -1129,7 +1123,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '3.MD.D.8',
           operationSummary: clampSummary(`Perimeter of ${spec.shapeName}: ${spec.sidesLabel}`),
           requiredNumbers: uniqueTokens(extractNumberTokens(spec.sidesLabel)),
-          scenario: `A ${shapeLower} sign has outside edges measuring ${spec.sidesLabel} units. What is the total perimeter around the sign?`,
+          scenario: `${articlePhrase(shapeLower, true)} sign has outside edges measuring ${spec.sidesLabel} units. What is the total perimeter around the sign?`,
           cluePhrases: [shapeLower, spec.sidesLabel, 'total perimeter'],
           clueReason: `Perimeter is the distance around the outside — ADD all the side lengths (${spec.sidesLabel}).`,
         };
@@ -1540,7 +1534,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             standard: '4.MD.C.7',
             operationSummary: clampSummary(`${spec.partA}° + ? = ${spec.total}°`),
             requiredNumbers: uniqueTokens([String(spec.total), String(spec.partA)]),
-            scenario: `Two adjacent angles combine to form a ${spec.total}° angle. If one angle measures ${spec.partA}°, what is the measure of the other angle?`,
+            scenario: `Two adjacent angles combine to form ${withIndefiniteArticle(spec.total)} ${spec.total}° angle. If one angle measures ${spec.partA}°, what is the measure of the other angle?`,
             cluePhrases: [`${spec.total}°`, `${spec.partA}°`, 'other angle'],
             clueReason: `Adjacent non-overlapping angles add up to the total, so subtract the known part (${spec.total}° − ${spec.partA}°).`,
           };
@@ -1552,7 +1546,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             standard: '4.MD.C.7',
             operationSummary: clampSummary(`? + ${spec.partB}° = ${spec.total}°`),
             requiredNumbers: uniqueTokens([String(spec.total), String(spec.partB)]),
-            scenario: `Two adjacent angles combine to form a ${spec.total}° angle. If the second angle measures ${spec.partB}°, what is the measure of the first angle?`,
+            scenario: `Two adjacent angles combine to form ${withIndefiniteArticle(spec.total)} ${spec.total}° angle. If the second angle measures ${spec.partB}°, what is the measure of the first angle?`,
             cluePhrases: [`${spec.total}°`, `${spec.partB}°`, 'first angle'],
             clueReason: `Adjacent non-overlapping angles add up to the total, so subtract the known part (${spec.total}° − ${spec.partB}°).`,
           };
@@ -1575,7 +1569,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '4.MD.C.7',
           operationSummary: clampSummary(`${spec.partA}° + ${spec.partB}° = ${spec.total}°`),
           requiredNumbers: uniqueTokens([String(spec.partA), String(spec.partB), String(spec.total)]),
-          scenario: `Two adjacent angles measuring ${spec.partA}° and ${spec.partB}° combine without overlapping to form a ${spec.total}° angle.`,
+          scenario: `Two adjacent angles measuring ${spec.partA}° and ${spec.partB}° combine without overlapping to form ${withIndefiniteArticle(spec.total)} ${spec.total}° angle.`,
           cluePhrases: [`${spec.partA}°`, `${spec.partB}°`, `${spec.total}°`],
           clueReason: `Non-overlapping adjacent angles satisfy Part A + Part B = Total, so a missing part equals Total − Known Part.`,
         };
@@ -1589,7 +1583,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         requiredNumbers: [],
         scenario: `An art student folds a paper ${shapeLower} to test which fold lines match both halves evenly. Inspect its parallel sides, perpendicular corners, and lines of symmetry.`,
         cluePhrases: [shapeLower, 'fold lines', 'lines of symmetry'],
-        clueReason: `A line of symmetry folds a ${shapeLower} so both halves match edge-to-edge with no overhanging corners.`,
+        clueReason: `A line of symmetry folds ${articlePhrase(shapeLower)} so both halves match edge-to-edge with no overhanging corners.`,
       };
     }
 
@@ -1967,7 +1961,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         standard: '1.MD.A.2',
         operationSummary: clampSummary(`Measure ${item} (${lenAStr} cubes)`),
         requiredNumbers: uniqueTokens([lenAStr]),
-        scenario: `A ${item} stretches across ${lenAStr} same-size ${cubeA} laid end-to-end with zero gaps and zero overlaps. How many unit cubes long is the ${item}?`,
+        scenario: `${articlePhrase(item, true)} stretches across ${lenAStr} same-size ${cubeA} laid end-to-end with zero gaps and zero overlaps. How many unit cubes long is the ${item}?`,
         cluePhrases: [`${lenAStr} same-size ${cubeA}`, 'end-to-end', 'zero gaps'],
         clueReason: `Count every same-size unit cube from the left end to the right end without leaving gaps or overlaps.`,
       };
@@ -1998,7 +1992,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '1.G.A.1 / 1.G.A.2',
           operationSummary: clampSummary(`Inspect ${shapeLower} (${aStr})`),
           requiredNumbers: uniqueTokens([aStr]),
-          scenario: `An attribute card describes a ${shapeLower} with ${aStr} defining ${sideWord} or faces. Check its defining attributes regardless of color or size.`,
+          scenario: `An attribute card describes ${articlePhrase(shapeLower)} with ${aStr} defining ${sideWord} or faces. Check its defining attributes regardless of color or size.`,
           cluePhrases: [shapeLower, `${aStr} defining`],
           clueReason: `Defining attributes stay unchanged when you turn a shape or change its color or size.`,
         };
@@ -2016,7 +2010,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             standard: '1.G.A.3',
             operationSummary: clampSummary(`${spec.valueB} of ${parts} equal shares (${shareName})`),
             requiredNumbers: uniqueTokens([String(parts), String(spec.valueB)]),
-            scenario: `Two friends cut a ${shapeWord} waffle into ${parts} ${partWord} (${shareName}) and shade ${spec.valueB} ${shadedWord}. Name the equal shares of the whole ${shapeWord}.`,
+            scenario: `Two friends cut ${withIndefiniteArticle(shapeWord)} ${shapeWord} waffle into ${parts} ${partWord} (${shareName}) and shade ${spec.valueB} ${shadedWord}. Name the equal shares of the whole ${shapeWord}.`,
             cluePhrases: [shapeWord, `${parts} ${partWord}`, shareName],
             clueReason: `Equal shares must be the exact same size: 2 equal shares make halves and 4 equal shares make fourths (quarters).`,
           };
@@ -2027,9 +2021,9 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '1.G.A.3',
           operationSummary: clampSummary(`Partition ${shapeWord} into ${parts} ${shareName}`),
           requiredNumbers: uniqueTokens([String(parts)]),
-          scenario: `A student folds a ${shapeWord} paper into ${parts} ${partWord} called ${shareName}. Check that every share is the exact same size.`,
+          scenario: `A student folds ${withIndefiniteArticle(shapeWord)} ${shapeWord} paper into ${parts} ${partWord} called ${shareName}. Check that every share is the exact same size.`,
           cluePhrases: [shapeWord, `${parts} ${partWord}`, shareName],
-          clueReason: `Cutting a ${shapeWord} into more equal shares makes smaller pieces: fourths are smaller than halves of the same whole.`,
+          clueReason: `Cutting ${articlePhrase(shapeWord)} into more equal shares makes smaller pieces: fourths are smaller than halves of the same whole.`,
         };
       }
       const minute = Math.max(0, Math.min(59, Math.round(spec.valueB ?? 0)));
@@ -2333,7 +2327,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
             standard: '2.MD.C.8',
             operationSummary: clampSummary(`${aStr}¢ + ${bStr}¢`),
             requiredNumbers: uniqueTokens([aStr, bStr]),
-            scenario: `Ava has ${aStr} ${centA} in her pocket and finds ${bStr} ${centB} more to buy a ${itemName}. How many cents does Ava have altogether?`,
+            scenario: `Ava has ${aStr} ${centA} in her pocket and finds ${bStr} ${centB} more to buy ${articlePhrase(itemName)}. How many cents does Ava have altogether?`,
             cluePhrases: [`${aStr} ${centA}`, `${bStr} ${centB}`, 'altogether'],
             clueReason: `Combine both amounts by adding the coin values (quarters 25¢, dimes 10¢, nickels 5¢, pennies 1¢).`,
           };
@@ -2344,7 +2338,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '2.MD.C.8',
           operationSummary: clampSummary(`Make ${aStr}¢ with coins`),
           requiredNumbers: uniqueTokens([aStr]),
-          scenario: `A ${itemName} at the class store costs ${aStr} ${centA}. Build ${aStr}¢ using quarters, dimes, nickels, and pennies.`,
+          scenario: `${articlePhrase(itemName, true)} at the class store costs ${aStr} ${centA}. Build ${aStr}¢ using quarters, dimes, nickels, and pennies.`,
           cluePhrases: [`${aStr} ${centA}`, 'quarters, dimes, nickels, and pennies'],
           clueReason: `Start with the largest-value coins first (25¢ quarters, 10¢ dimes, 5¢ nickels, 1¢ pennies) and skip-count up to ${aStr}¢.`,
         };
@@ -2361,7 +2355,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: '2.G.A.3',
           operationSummary: clampSummary(`${spec.valueB} of ${parts} equal shares (${shareName})`),
           requiredNumbers: uniqueTokens([String(parts), String(spec.valueB)]),
-          scenario: `A chef cuts a ${shapeWord} pizza into ${parts} ${partWord} (${shareName}) and tops ${spec.valueB} ${shadedWord}. Name the equal shares of the whole ${shapeWord}.`,
+          scenario: `A chef cuts ${withIndefiniteArticle(shapeWord)} ${shapeWord} pizza into ${parts} ${partWord} (${shareName}) and tops ${spec.valueB} ${shadedWord}. Name the equal shares of the whole ${shapeWord}.`,
           cluePhrases: [shapeWord, `${parts} ${partWord}`, shareName],
           clueReason: `Equal shares must all be the exact same size: 2 shares make halves, 3 make thirds, and 4 make fourths.`,
         };
@@ -2372,9 +2366,9 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         standard: '2.G.A.3',
         operationSummary: clampSummary(`Partition ${shapeWord} into ${parts} ${shareName}`),
         requiredNumbers: uniqueTokens([String(parts)]),
-        scenario: `A student folds a ${shapeWord} paper into ${parts} ${partWord} called ${shareName}. Check that every piece is the exact same size.`,
+        scenario: `A student folds ${withIndefiniteArticle(shapeWord)} ${shapeWord} paper into ${parts} ${partWord} called ${shareName}. Check that every piece is the exact same size.`,
         cluePhrases: [shapeWord, `${parts} ${partWord}`, shareName],
-        clueReason: `Partitioning a ${shapeWord} into ${parts} equal parts makes ${shareName} — different shapes of parts can still have equal area.`,
+        clueReason: `Partitioning ${articlePhrase(shapeWord)} into ${parts} equal parts makes ${shareName} — different shapes of parts can still have equal area.`,
       };
     }
 
@@ -2519,7 +2513,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: 'K.G.A.1',
           operationSummary: clampSummary(`Describe ${shapeLower} ${pos} anchor`),
           requiredNumbers: [],
-          scenario: `On the classroom mat, a ${shapeLower} sits ${pos} the picture box. Use position words to tell where the ${shapeLower} is located.`,
+          scenario: `On the classroom mat, ${articlePhrase(shapeLower)} sits ${pos} the picture box. Use position words to tell where the ${shapeLower} is located.`,
           cluePhrases: [shapeLower, pos, 'located'],
           clueReason: `Position words like "${pos}" tell where an object sits without changing its shape.`,
         };
@@ -2585,7 +2579,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
           standard: 'K.OA.A.4',
           operationSummary: clampSummary(`${partAStr} + ? = ${wholeStr}`),
           requiredNumbers: uniqueTokens([partAStr, wholeStr]),
-          scenario: `Sam puts ${partAStr} ${counterWord} into a ${wholeStr}-frame. How many more counters fill the rest of the frame to make ${wholeStr}?`,
+          scenario: `Sam puts ${partAStr} ${counterWord} into ${withIndefiniteArticle(wholeStr)} ${wholeStr}-frame. How many more counters fill the rest of the frame to make ${wholeStr}?`,
           cluePhrases: [`${partAStr} ${counterWord}`, `make ${wholeStr}`],
           clueReason: `Count the empty squares on the ${wholeStr}-frame to find the partner that completes ${partAStr} + ? = ${wholeStr}.`,
         };
@@ -2686,7 +2680,7 @@ export function buildWordProblem(spec: WordProblemSpec): WordProblemContext {
         operationSummary: clampSummary(`Compare ${label} (${attr})`),
         requiredNumbers: cntStr ? uniqueTokens([cntStr]) : [],
         scenario: cntStr
-          ? `A ${label.toLowerCase()} measures ${cntStr} units when lined up at 0. Compare it side by side with another object to tell which ${compareClause}.`
+          ? `${articlePhrase(label.toLowerCase(), true)} measures ${cntStr} units when lined up at 0. Compare it side by side with another object to tell which ${compareClause}.`
           : `Line up the ${label.toLowerCase()} at the exact same starting mark (0) as a second object to compare which one ${compareClause}.`,
         cluePhrases: [label.toLowerCase(), attr],
         clueReason: `Always start both objects at the same zero mark (or place both on a balance scale) before comparing "${attr}".`,

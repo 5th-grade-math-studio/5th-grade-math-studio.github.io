@@ -1,5 +1,9 @@
 import { runArithmeticChainAudit } from '../../math/arithmeticChainAudit.ts';
-import { runNarrationAudit } from '../../math/narrationAudit.ts';
+import {
+  runNarrationAudit,
+  runSpeechHygieneAudit,
+  scanUnsafeArticleInterpolations,
+} from '../../math/narrationAudit.ts';
 import type {
   AuditCheckContext,
   AuditCheckOutcome,
@@ -84,24 +88,65 @@ interface ExportManifestModuleLike {
   };
 }
 
-function runMathNarrationCheck(): AuditCheckOutcome {
+function collectNonTestTsSources(
+  fsMod: NodeFsLike,
+  pathMod: NodePathLike,
+  rootDir: string,
+  relBase: string
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (dir: string) => {
+    if (!fsMod.existsSync(dir)) return;
+    for (const name of fsMod.readdirSync(dir)) {
+      if (name === 'node_modules' || name === 'dist' || name === 'out') continue;
+      const full = pathMod.join(dir, name);
+      if (fsMod.statSync(full).isDirectory()) {
+        walk(full);
+      } else if ((name.endsWith('.ts') || name.endsWith('.tsx')) && !/\.test\.tsx?$/.test(name)) {
+        const rel = pathMod.relative(relBase, full).replace(/\\/g, '/');
+        out[rel] = fsMod.readFileSync(full, 'utf8');
+      }
+    }
+  };
+  walk(rootDir);
+  return out;
+}
+
+function runMathNarrationCheck(ctx: AuditCheckContext): AuditCheckOutcome {
   const start = Date.now();
+  const fsMod = getNodeBuiltin<NodeFsLike>('node:fs');
+  const pathMod = getNodeBuiltin<NodePathLike>('node:path');
   const narration = runNarrationAudit();
-  const ok = narration.findings.length === 0 && narration.checked > 0;
+  const speech = runSpeechHygieneAudit();
+  const sources = {
+    ...collectNonTestTsSources(fsMod, pathMod, pathMod.join(ctx.repoRoot, 'src'), ctx.repoRoot),
+    ...collectNonTestTsSources(fsMod, pathMod, pathMod.join(ctx.repoRoot, 'server', 'src'), ctx.repoRoot),
+    ...collectNonTestTsSources(fsMod, pathMod, pathMod.join(ctx.repoRoot, 'store-kit'), ctx.repoRoot),
+  };
+  const articleLeaks = scanUnsafeArticleInterpolations(sources);
+  const totalFindings =
+    narration.findings.length + speech.findings.length + articleLeaks.length;
+  const ok =
+    totalFindings === 0 &&
+    narration.checked > 0 &&
+    speech.checked > 0 &&
+    Object.keys(sources).length > 0;
+  const details: string[] = [
+    ...narration.findings.slice(0, 10).map((f) => `[${f.rule}] ${f.source}: ${f.excerpt}`),
+    ...speech.findings.slice(0, 5).map((f) => `[speech:${f.leak}] ${f.source}: ${f.spoken}`),
+    ...articleLeaks.slice(0, 10).map((f) => `[unsafe-article-template] ${f.file}:${f.line}: ${f.excerpt}`),
+  ];
   return {
     id: 'math-narration-audit',
-    name: 'Math Narration, Grammar & Copy Hygiene',
+    name: 'Math Narration, Grammar, Speech & Template Hygiene',
     layer: 'domain',
     domain: 'math',
     status: ok ? 'PASS' : 'FAIL',
     durationMs: Date.now() - start,
-    checkedCount: narration.checked,
-    findingCount: narration.findings.length,
-    summary: `${narration.checked} text items checked · ${narration.findings.length} findings`,
-    details:
-      narration.findings.length > 0
-        ? narration.findings.slice(0, 20).map((f) => `[${f.rule}] ${f.source}: ${f.excerpt}`)
-        : undefined,
+    checkedCount: narration.checked + speech.checked + Object.keys(sources).length,
+    findingCount: totalFindings,
+    summary: `${narration.checked} text · ${speech.checked} speech · ${Object.keys(sources).length} template files · ${totalFindings} findings`,
+    details: details.length > 0 ? details : undefined,
   };
 }
 
@@ -531,7 +576,7 @@ export const domainPlugin: DomainAuditPlugin = {
   isApplicable: (ctx) => ctx.getModulesByDomain('math').length > 0,
   async runChecks(ctx) {
     return [
-      runMathNarrationCheck(),
+      runMathNarrationCheck(ctx),
       runNineSurfaceDiagramCheck(ctx),
       runServerPdfRoundTripCheck(ctx),
       await runStoreKitManifestCheck(ctx),

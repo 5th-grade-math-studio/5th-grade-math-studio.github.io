@@ -317,7 +317,7 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
       id: `gku3-${idx}`,
       unitLabel: 'Kindergarten · Unit 3 · Flat Shape Attributes',
       standard: 'K.G.B.4',
-      prompt: `How many ${attribute === 'sides' ? 'straight sides' : 'corners'} does a ${shape.name.toLowerCase()} (${turnedCue}) have?`,
+      prompt: `How many ${attribute === 'sides' ? 'straight sides' : 'corners'} does ${withIndefiniteArticle(shape.name)} ${shape.name.toLowerCase()} (${turnedCue}) have?`,
       hint: 'Count the straight edges or corners around the flat shape. Turning a shape never changes its sides or corners.',
       inputKind: 'number',
       placeholder: '0 to 6',
@@ -341,8 +341,8 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
 
     const promptDesc =
       shape.curvedEdges > 0
-        ? `a ${turnedCue} flat shape that is completely round with 0 straight sides and 0 corners`
-        : `a ${turnedCue} closed flat shape with ${shape.straightSides} straight sides and ${shape.corners} corners${shape.id === 'square' ? ' (all 4 sides equal)' : shape.id === 'rectangle' ? ' (2 long sides and 2 short sides)' : ''}`;
+        ? `${withIndefiniteArticle(turnedCue)} ${turnedCue} flat shape that is completely round with 0 straight sides and 0 corners`
+        : `${withIndefiniteArticle(turnedCue)} ${turnedCue} closed flat shape with ${shape.straightSides} straight sides and ${shape.corners} corners${shape.id === 'square' ? ' (all 4 sides equal)' : shape.id === 'rectangle' ? ' (2 long sides and 2 short sides)' : ''}`;
 
     return {
       id: `gku3-${idx}`,
@@ -448,7 +448,7 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
       }
       return {
         ok: false,
-        feedback: `Check the outer straight sides: a ${matched.name} has ${matched.straightSides}, while this composed shape has ${targetSpec.straightSides}.`,
+        feedback: `Check the outer straight sides: ${withIndefiniteArticle(matched.name)} ${matched.name} has ${matched.straightSides}, while this composed shape has ${targetSpec.straightSides}.`,
       };
     },
   };

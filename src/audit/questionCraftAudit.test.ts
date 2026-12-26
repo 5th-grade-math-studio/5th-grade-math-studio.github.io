@@ -486,6 +486,21 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
       expect(labelExempt.hardDefects.map((d) => d.rule)).not.toContain(
         'grammar-article-or-verb-slip'
       );
+
+      const numVowelBad = evaluateQuestionCraftItem(
+        makeItem({ prompt: 'Find the area of a 8 × 6 rectangle.' })
+      );
+      expect(numVowelBad.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
+
+      const numConsonantAnBad = evaluateQuestionCraftItem(
+        makeItem({ prompt: 'This is an 180° angle.' })
+      );
+      expect(numConsonantAnBad.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
+
+      const numGood = evaluateQuestionCraftItem(
+        makeItem({ prompt: 'Find the area of an 8 × 6 rectangle. This is a 180° angle.' })
+      );
+      expect(numGood.hardDefects.map((d) => d.rule)).not.toContain('grammar-article-or-verb-slip');
     });
 
     it('applies tighter reading bounds for Kindergarten (grade === 0) than Grade 5 (falsy-zero safe)', () => {

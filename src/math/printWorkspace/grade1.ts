@@ -335,7 +335,7 @@ function deriveG1Unit6(prompt: string): WorksheetVisual | undefined {
   }
 
   const layMatch = prompt.match(
-    /You lay (\d+) cubes? and then (\d+) cubes? more end-to-end along a (.+?) with no gaps or overlaps/i
+    /You lay (\d+) cubes? and then (\d+) cubes? more end-to-end along an? (.+?) with no gaps or overlaps/i
   );
   if (layMatch) {
     const a = Number(layMatch[1]);

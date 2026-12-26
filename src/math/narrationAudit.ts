@@ -548,7 +548,7 @@ const TEXT_RULES: readonly TextRule[] = [
     id: 'article-a-before-vowel',
     kind: 'singular-plural-mismatch',
     regex:
-      /(?:^|(?<=\s)|(?<=[.!?]\s))[aA]\s+(?!unit\w*|use\w*|usual\w*|one\w*|once|uni(?:corn|form|que|versal|verse|ty|ted|lateral|t\b)\w*|euro\w*|utensil\w*|ukulele\w*)[aeiou][a-z]{1,}\b/,
+      /(?:^|(?<=\s)|(?<=[.!?]\s))[aA]\s+(?:(?!unit\w*|use\w*|usual\w*|one\w*|once|uni(?:corn|form|que|versal|verse|ty|ted|lateral|t\b)\w*|euro\w*|utensil\w*|ukulele\w*)[aeiou][a-z]{1,}\b|(?:8\d*|11(?![0-9])|18(?![0-9]))(?:°|[.,]\d+)?(?=\b|°|\s))/,
     allow: (match, fullText) => {
       if (!match.startsWith('A ')) return false;
       // Exempt WODB option letter "A is ...", "A ends ...", "A and C ...", "A adds ..."
@@ -564,7 +564,8 @@ const TEXT_RULES: readonly TextRule[] = [
   {
     id: 'article-an-before-consonant',
     kind: 'singular-plural-mismatch',
-    regex: /\ban\s+(?!hour\w*|honest\w*|honor\w*|heir\w*)[bcdfghjklmnpqrstvwxyz][a-z]{1,}\b/i,
+    regex:
+      /\ban\s+(?:(?!hour\w*|honest\w*|honor\w*|heir\w*)[bcdfghjklmnpqrstvwxyz][a-z]{1,}\b|(?!8|11(?![0-9])|18(?![0-9]))\d+\b)/i,
   },
   {
     id: 'verb-be-third-person-slip',
@@ -1705,7 +1706,8 @@ export function scanUnsafeArticleInterpolations(
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (!/(?<![A-Za-z_])(?:a|an)\s+\$\{/i.test(line)) continue;
-      if (/withIndefiniteArticle|articlePhrase|arcR|largeArc|\bd=/.test(line)) continue;
+      if (/withIndefiniteArticle|articlePhrase|arcR|largeArc|\bd=|\.path\(`M\s/.test(line)) continue;
+      if (/(?:promptEs|defEs|termEs|titleEs|noteEs|textEs)\s*:/.test(line)) continue;
       findings.push({
         file,
         line: i + 1,

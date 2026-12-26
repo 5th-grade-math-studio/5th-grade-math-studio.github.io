@@ -1306,7 +1306,7 @@ export function verifyTextPromptWithOracle(
 
   // K Unit 3 & G1 Unit 7 & G2 Unit 6 & K Unit 7: Shapes, Position, Puzzles, 3D Faces
   {
-    let m = /How many (straight sides|corners) does a (\w+) \([^)]+\) have\?/i.exec(prompt);
+    let m = /How many (straight sides|corners) does an? (\w+) \([^)]+\) have\?/i.exec(prompt);
     if (m) {
       const rule = K2_FLAT_SHAPES_ORACLE[m[2].toLowerCase()];
       if (rule) {
@@ -1364,7 +1364,7 @@ export function verifyTextPromptWithOracle(
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(numM[1], 10))) };
       }
     }
-    m = /How many flat faces does a 3D (\w+) .* have\?/i.exec(prompt);
+    m = /How many flat faces does an? 3D (\w+) .* have\?/i.exec(prompt);
     if (m) {
       const rule = K_SOLID_SHAPES_ORACLE[m[1].toLowerCase()];
       if (rule) {

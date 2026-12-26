@@ -1,3 +1,4 @@
+import { articlePhrase } from '../../utils/grammar.ts';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -352,7 +353,7 @@ function GkShapePuzzleSvg({
     <div
       className="flex w-full max-w-[360px] flex-col items-center gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-white p-3"
       role="img"
-      aria-label={`Shape puzzle with ${puzzle.pieceCount} ${puzzle.pieceName} making a ${puzzle.targetName}`}
+      aria-label={`Shape puzzle with ${puzzle.pieceCount} ${puzzle.pieceName} making ${articlePhrase(puzzle.targetName)}`}
     >
       <div className="flex w-full flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-wide text-slate-800">

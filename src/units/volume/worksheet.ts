@@ -1,3 +1,4 @@
+import { withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { WorksheetProblem, WorksheetSpec } from '../../components/worksheet/types.ts';
 import {
   generateRandomPrism,
@@ -87,8 +88,8 @@ export function buildVolumeWorksheet(): WorksheetSpec {
 
   const prismStems = [
     (l: number, w: number, h: number) => `Find the base area and total volume of the ${l} × ${w} × ${h} prism.`,
-    (l: number, w: number, h: number) => `Calculate base area and volume for a ${l} × ${w} × ${h} box.`,
-    (l: number, w: number, h: number) => `How many unit cubes fill a ${l} × ${w} × ${h} prism? Include its base area.`,
+    (l: number, w: number, h: number) => `Calculate base area and volume for ${withIndefiniteArticle(l)} ${l} × ${w} × ${h} box.`,
+    (l: number, w: number, h: number) => `How many unit cubes fill ${withIndefiniteArticle(l)} ${l} × ${w} × ${h} prism? Include its base area.`,
     (l: number, w: number, h: number) => `Determine the base area and volume of the ${l} × ${w} × ${h} rectangular prism.`,
   ];
 

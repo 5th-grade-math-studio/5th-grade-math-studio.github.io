@@ -1,3 +1,4 @@
+import { articlePhrase } from '../../utils/grammar.ts';
 import type { WorksheetProblem, WorksheetSpec } from '../../components/worksheet/types.ts';
 import { formatPair, type CoordPoint } from '../../math/coordinatePlane.ts';
 
@@ -147,7 +148,7 @@ function buildMissingVertexProblem(id: number, usedKeys: Set<string>): Worksheet
 
     return {
       id,
-      prompt: `Three corners of a ${shapeName} are plotted: ${givenLabelList}. Find missing vertex ${missing.label}.`,
+      prompt: `Three corners of ${articlePhrase(shapeName)} are plotted: ${givenLabelList}. Find missing vertex ${missing.label}.`,
       answer: formatPair(missing),
       stepsSummary: hint,
       visual: {

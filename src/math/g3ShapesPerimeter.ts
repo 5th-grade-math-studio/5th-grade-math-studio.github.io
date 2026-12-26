@@ -1,3 +1,5 @@
+import { articlePhrase } from '../utils/grammar.ts';
+
 export type G3Unit7Tab = 'classify' | 'perimeter' | 'area-perim';
 
 export type QuadId =
@@ -1167,11 +1169,11 @@ export function generateG3Unit7SprintProblem(
       tab: 'classify',
       quadId,
       category,
-      prompt: `True or False: Is every ${quad.name} also a ${catLabel}?`,
+      prompt: `True or False: Is every ${quad.name} also ${articlePhrase(catLabel)}?`,
       answer,
       explanation: answer
         ? `True! ${quad.summary}`
-        : `False! A ${quad.name} has ${quad.sidesSummary}, ${quad.anglesSummary}, and ${quad.parallelSummary} — so it does not meet the rule for ${catLabel}.`,
+        : `False! ${articlePhrase(quad.name, true)} has ${quad.sidesSummary}, ${quad.anglesSummary}, and ${quad.parallelSummary} — so it does not meet the rule for ${catLabel}.`,
     };
   }
 

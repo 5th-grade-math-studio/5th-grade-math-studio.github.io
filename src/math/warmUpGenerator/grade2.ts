@@ -1,3 +1,4 @@
+import { articlePhrase, withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { WarmUpRoutine, WarmUpUnitNumber } from '../warmUp.ts';
 import {
   STUDENTS,
@@ -468,7 +469,7 @@ const G2_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const obj = pick(rng, ['crayon', 'ribbon', 'marker', 'pencil'] as const);
       return {
         headline: `Broken Ruler Check: ${start} in to ${end} in`,
-        stimulus: `A ${obj} starts at ${start} inches and ends at ${end} inches on a ruler. How long is it?`,
+        stimulus: `${articlePhrase(obj, true)} starts at ${start} inches and ends at ${end} inches on a ruler. How long is it?`,
         visual: {
           kind: 'number-line',
           min: 0,
@@ -601,7 +602,7 @@ const G2_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const obj = pick(rng, ['notebook', 'marker', 'brush', 'ribbon'] as const);
       return {
         headline: `Measuring One ${obj.charAt(0).toUpperCase()}${obj.slice(1)} Two Ways`,
-        stimulus: `A ${obj} is ${inches} inches on one ruler and about ${cm} cm on another. What do you notice and wonder?`,
+        stimulus: `${articlePhrase(obj, true)} is ${inches} inches on one ruler and about ${cm} cm on another. What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
           headers: ['Ruler Unit', 'Unit Size', 'Measurement'],
@@ -1218,7 +1219,7 @@ const G2_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const shape = pick(rng, ['circle', 'rectangle', 'square', 'brownie pan', 'sandwich', 'flag', 'pizza', 'cracker'] as const);
       const itemLabel = shape.charAt(0).toUpperCase() + shape.slice(1);
       return {
-        headline: `Equal Shares of a ${itemLabel}`,
+        headline: `Equal Shares of ${articlePhrase(itemLabel)}`,
         stimulus: `Compare cutting one whole ${shape} into halves (2), thirds (3), and fourths (4). What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
@@ -1381,7 +1382,7 @@ const G2_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const total = rows * cols;
       return {
         headline: `Rows + Columns Error: ${rows} × ${cols} Array`,
-        stimulus: `${student} counted a ${rows}-row by ${cols}-column array as ${rows} + ${cols} = ${wrong} tiles. Fix the error!`,
+        stimulus: `${student} counted ${withIndefiniteArticle(rows)} ${rows}-row by ${cols}-column array as ${rows} + ${cols} = ${wrong} tiles. Fix the error!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1466,7 +1467,7 @@ const G2_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const cols = rows + 1;
       const total = rows * cols;
       return {
-        headline: `Rows and Columns of a ${rows} × ${cols} Array`,
+        headline: `Rows and Columns of ${withIndefiniteArticle(rows)} ${rows} × ${cols} Array`,
         stimulus: `Look at this ${rows} × ${cols} array. What repeated addition equations describe it?`,
         visual: { kind: 'array', rows, cols, caption: `${rows} rows, ${cols} columns` },
         talkQuestions: [

@@ -1,3 +1,5 @@
+import { withIndefiniteArticle } from '../utils/grammar.ts';
+
 export type G3Unit2Tab = 'tiling' | 'distributive' | 'composite';
 
 export interface TilingSolution {
@@ -381,7 +383,7 @@ export function buildDistributiveDemoSteps(sol: DistributiveSolution): AreaDemoS
     {
       stepNumber: 1,
       title: 'Start with the full rectangle',
-      narration: `We want the area of a ${sol.rows} × ${sol.cols} rectangle. Let's split the ${sol.cols} columns into easier friendly parts!`,
+      narration: `We want the area of ${withIndefiniteArticle(sol.rows)} ${sol.rows} × ${sol.cols} rectangle. Let's split the ${sol.cols} columns into easier friendly parts!`,
       equationDisplay: `${sol.rows} × ${sol.cols} = ?`,
       highlightMode: 'none',
       showAnswer: false,
@@ -582,7 +584,7 @@ export function getCompositeFeedback(
     return {
       ok: false,
       kind: 'cutout-add-trap',
-      message: `Careful — you added the missing corner instead of splitting the L-shape! The outer ${sol.outerRows} × ${sol.outerCols} box is ${sol.boundingArea}, and a ${sol.cutRows} × ${sol.cutCols} corner is missing.`,
+      message: `Careful — you added the missing corner instead of splitting the L-shape! The outer ${sol.outerRows} × ${sol.outerCols} box is ${sol.boundingArea}, and ${withIndefiniteArticle(sol.cutRows)} ${sol.cutRows} × ${sol.cutCols} corner is missing.`,
     };
   }
 
@@ -679,7 +681,7 @@ export function generateG3Unit2SprintProblem(
         rows: sol.rows,
         cols: sol.cols,
         answer: sol.area,
-        prompt: `Find the area of a ${sol.rows} × ${sol.cols} rectangle in square units.`,
+        prompt: `Find the area of ${withIndefiniteArticle(sol.rows)} ${sol.rows} × ${sol.cols} rectangle in square units.`,
       };
     }
 

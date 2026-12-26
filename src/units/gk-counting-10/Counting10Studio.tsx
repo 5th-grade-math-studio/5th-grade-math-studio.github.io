@@ -1,3 +1,4 @@
+import { articlePhrase } from '../../utils/grammar.ts';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -174,7 +175,7 @@ function CountingObjectsMatSvg({
     <div
       className="flex w-full max-w-[360px] flex-col gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-white p-3"
       role={interactive ? 'group' : 'img'}
-      aria-label={`${formatCountingItemWord(count, item)} arranged in a ${arrangement}`}
+      aria-label={`${formatCountingItemWord(count, item)} arranged in ${articlePhrase(arrangement)}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-wide text-slate-800">
@@ -435,7 +436,7 @@ export function Counting10Studio({ params, updateParams }: Counting10StudioProps
     if (currentTabFromParams === 'subitize-5-10') {
       return `${formatNumberWithWord(count)}. ${countSol.equationText}.`;
     }
-    return `Count ${formatCountingItemWord(count, item)} in a ${arrangement}.`;
+    return `Count ${formatCountingItemWord(count, item)} in ${articlePhrase(arrangement)}.`;
   }, [
     currentModeFromParams,
     currentTabFromParams,

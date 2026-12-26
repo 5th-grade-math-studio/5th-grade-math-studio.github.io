@@ -441,6 +441,10 @@ function hasConsonantAnSlip(english: string): string | undefined {
     if (nextWord.length === 1 && english[afterIdx] === '-') continue;
     return `${m[1]} ${nextWord}`;
   }
+  const numRegex = /\b(an)\s+(?!8|11(?![0-9])|18(?![0-9]))(\d+)\b/gi;
+  for (const m of english.matchAll(numRegex)) {
+    return `${m[1]} ${m[2]}`;
+  }
   return undefined;
 }
 
@@ -460,6 +464,24 @@ function hasVowelArticleSlip(english: string): string | undefined {
     if (/^[aeiou]/i.test(nextWord) && !VOWEL_CONSONANT_EXCEPTIONS.test(nextWord)) {
       return `${rawArticle} ${nextWord}`;
     }
+  }
+  // Check lowercase `a <vowel-sound number>` (8, 80, 800, 11, 18) and sentence-initial `A 8-cube...`
+  const numRegex = /(?:^|(?<=\s)|(?<=[.!?]\s))[aA]\s+((?:8\d*|11(?![0-9])|18(?![0-9]))(?:°|[.,]\d+)?)/g;
+  for (const m of english.matchAll(numRegex)) {
+    const rawArticle = m[0].slice(0, 1);
+    const nextNum = m[1];
+    if (rawArticle === 'A') {
+      const prefixBefore = english.slice(0, m.index ?? 0).trimEnd();
+      if (prefixBefore.length > 0 && !/[.!?]$/.test(prefixBefore)) {
+        continue;
+      }
+      // Skip bare option labels like "A 8" when not modifying a hyphenated or multiplied phrase
+      const afterIdx = (m.index ?? 0) + m[0].length;
+      if (!/^(?:[-–×x]|\s+(?:[a-zA-Z]+|×|x|by\b))/.test(english.slice(afterIdx))) {
+        continue;
+      }
+    }
+    return `${rawArticle} ${nextNum}`;
   }
   return undefined;
 }

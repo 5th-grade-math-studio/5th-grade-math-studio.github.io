@@ -1,3 +1,4 @@
+import { articlePhrase } from '../utils/grammar.ts';
 import type { UsCoinKind } from '../components/manipulatives/CoinsAndClockSvg.tsx';
 import type { Shape2DKind, Shape3DKind } from '../components/manipulatives/PictureBarRulerSvg.tsx';
 
@@ -653,9 +654,9 @@ export function generateG2Unit6SprintProblem(
         key,
         tab: 'shapes-shares',
         shapeSpec,
-        prompt: `How many straight sides does a ${shapeSpec.name.toLowerCase()} have?`,
+        prompt: `How many straight sides does ${articlePhrase(shapeSpec.name.toLowerCase())} have?`,
         answer: String(shapeSpec.sides),
-        explanation: `A ${shapeSpec.name.toLowerCase()} has ${shapeSpec.sides} straight sides and ${shapeSpec.angles} angles.`,
+        explanation: `${articlePhrase(shapeSpec.name.toLowerCase(), true)} has ${shapeSpec.sides} straight sides and ${shapeSpec.angles} angles.`,
       };
     }
 

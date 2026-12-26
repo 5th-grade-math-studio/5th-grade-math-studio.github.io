@@ -1,3 +1,5 @@
+import { articlePhrase } from '../utils/grammar.ts';
+
 export type GkUnit7Tab = 'solid-shapes' | 'compare-sort';
 export type GkSolidShapeId = 'cube' | 'sphere' | 'cone' | 'cylinder';
 export type GkMeasureKind = 'length' | 'weight' | 'capacity';
@@ -228,7 +230,7 @@ export function buildGkSolidShapeSteps(id: GkSolidShapeId): GkSolidStep[] {
     {
       stepNumber: 1,
       title: `Look at the 3D ${spec.name}`,
-      narration: `A ${spec.name.toLowerCase()} is a solid 3D shape (like a ${spec.realExamples[0].toLowerCase()}), not a flat ${spec.flatLookalike.toLowerCase()}.`,
+      narration: `${articlePhrase(spec.name.toLowerCase(), true)} is a solid 3D shape (like ${articlePhrase(spec.realExamples[0].toLowerCase())}), not a flat ${spec.flatLookalike.toLowerCase()}.`,
       highlightFaces: false,
       revealAnswer: false,
     },
@@ -241,7 +243,7 @@ export function buildGkSolidShapeSteps(id: GkSolidShapeId): GkSolidStep[] {
     },
     {
       stepNumber: 3,
-      title: `How does a ${spec.name.toLowerCase()} move?`,
+      title: `How does ${articlePhrase(spec.name.toLowerCase())} move?`,
       narration: spec.description,
       highlightFaces: true,
       revealAnswer: true,
@@ -318,7 +320,7 @@ export function getGkSolidFaceCountFeedback(
     return {
       ok: true,
       kind: 'correct',
-      message: `Yes! A ${shape.name.toLowerCase()} has ${formatGkFlatFaceWord(shape.flatFaces)}.`,
+      message: `Yes! ${articlePhrase(shape.name.toLowerCase(), true)} has ${formatGkFlatFaceWord(shape.flatFaces)}.`,
     };
   }
   if (shape.id === 'sphere' && guess > 0) {
@@ -442,7 +444,7 @@ export function generateGkUnit7SprintProblem(
         key,
         tab: 'solid-shapes',
         shapeId: shape.id,
-        prompt: `How many flat faces does a ${shape.name.toLowerCase()} have?`,
+        prompt: `How many flat faces does ${articlePhrase(shape.name.toLowerCase())} have?`,
         answer: String(shape.flatFaces),
         hint: shape.description,
       };

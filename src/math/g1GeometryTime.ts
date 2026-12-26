@@ -1,3 +1,5 @@
+import { articlePhrase } from '../utils/grammar.ts';
+
 export type G1Unit7Tab = 'shapes-shares' | 'telling-time';
 
 export type G1Shape2DId =
@@ -752,7 +754,7 @@ export function generateG1Unit7SprintProblem(
         tab: 'shapes-shares',
         shapeId: spec.id,
         is3D: true,
-        prompt: `How many flat faces does a ${spec.name.toLowerCase()} have?`,
+        prompt: `How many flat faces does ${articlePhrase(spec.name.toLowerCase())} have?`,
         answer: String(spec.flatFaces),
       };
     }
@@ -768,8 +770,8 @@ export function generateG1Unit7SprintProblem(
       shapeId: spec2d.id,
       is3D: false,
       prompt: askCorners
-        ? `How many corners does a ${spec2d.name.toLowerCase()} have?`
-        : `How many straight sides does a ${spec2d.name.toLowerCase()} have?`,
+        ? `How many corners does ${articlePhrase(spec2d.name.toLowerCase())} have?`
+        : `How many straight sides does ${articlePhrase(spec2d.name.toLowerCase())} have?`,
       answer: String(askCorners ? spec2d.corners : spec2d.straightSides),
     };
   }

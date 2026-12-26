@@ -1,0 +1,62 @@
+name: Scheduled Organic Site Audit
+
+on:
+  schedule:
+    # Sundays & Thursdays at 6:00 AM ET (11:00 UTC)
+    - cron: '0 11 * * 0,4'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scheduled-site-audit
+  cancel-in-progress: false
+
+jobs:
+  organic-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix server
+      - name: Run self-expanding site audit
+        run: npm run audit:site -- --ci
+        env:
+          CI: 'true'
+      - name: Run rotating fresh-seed organic sanity audit
+        run: npm run audit:organic
+      - name: Verify live production site & API health
+        run: |
+          set -euo pipefail
+          HOME_HTML="$(curl -fsS --max-time 20 https://elementarymath.org/)"
+          printf '%s' "${HOME_HTML}" | grep -q "Content-Security-Policy"
+          printf '%s' "${HOME_HTML}" | grep -q 'integrity="sha384-'
+          ! printf '%s' "${HOME_HTML}" | grep -q "unsafe-inline"
+          echo "Live site CSP/SRI check passed: https://elementarymath.org/"
+
+          HEALTH_JSON="$(curl -fsS --max-time 20 https://api.elementarymath.org/api/v1/health)"
+          printf '%s' "${HEALTH_JSON}" | node -e "
+            const fs = require('node:fs');
+            const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+            if (data.ok !== true || data.pdfReady !== true) {
+              console.error('Unexpected API health response:', data);
+              process.exit(1);
+            }
+            console.log('Live API health passed:', JSON.stringify(data));
+          "
+      - name: Publish audit summary
+        if: always()
+        run: |
+          if [ -f reports/organic-sanity-report.md ]; then
+            cat reports/organic-sanity-report.md >> "$GITHUB_STEP_SUMMARY"
+            printf '\n---\n\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f reports/site-audit-report.md ]; then
+            cat reports/site-audit-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi

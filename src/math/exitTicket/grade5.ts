@@ -1,3 +1,4 @@
+import { articlePhrase } from '../../utils/grammar.ts';
 import { formatFraction, formatMixed, fractionsEqual, parseFractionInput, simplifyFraction } from '../fractions.ts';
 import { exactNumericStringsEqual, getPowerOfTenInfo, METRIC_PRESETS, shiftByPowerOfTen } from '../powersOfTen.ts';
 import { compareDecimals, decimalsEqual, roundDecimal } from '../decimalsPlaceValue.ts';
@@ -382,7 +383,7 @@ export function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
         id: `u7-${idx}`,
         unitLabel: 'Unit 7 · Coordinate Shapes',
         standard: '5.G.A.2',
-        prompt: `A ${shape.name} has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
+        prompt: `${articlePhrase(shape.name, true)} has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
         hint: shape.missingHint,
         inputKind: 'pair',
         placeholder: 'x, y',
@@ -420,13 +421,13 @@ export function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
       .filter((_, i) => i !== missingIndex)
       .map((v) => `${v.label}(${v.x}, ${v.y})`)
       .join(', ');
-    const hintText = `Opposite sides of a ${shapeName} align: match x with the vertical neighbor and y with the horizontal neighbor.`;
+    const hintText = `Opposite sides of ${articlePhrase(shapeName)} align: match x with the vertical neighbor and y with the horizontal neighbor.`;
 
     return {
       id: `u7-${idx}`,
       unitLabel: 'Unit 7 · Coordinate Shapes',
       standard: '5.G.A.2',
-      prompt: `A ${shapeName} on a coordinate grid has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
+      prompt: `${articlePhrase(shapeName, true)} on a coordinate grid has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
       hint: hintText,
       inputKind: 'pair',
       placeholder: 'x, y',

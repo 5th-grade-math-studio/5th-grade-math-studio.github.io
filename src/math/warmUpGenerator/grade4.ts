@@ -1,3 +1,4 @@
+import { withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { WarmUpRoutine, WarmUpUnitNumber } from '../warmUp.ts';
 import {
   STUDENTS,
@@ -955,7 +956,7 @@ const G4_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const t = Math.floor(h / 10);
       const onesH = h % 10;
       return {
-        headline: `Tenths & Hundredths on a ${h}-Square Grid`,
+        headline: `Tenths & Hundredths on ${withIndefiniteArticle(h)} ${h}-Square Grid`,
         stimulus: `Study this 10×10 grid with ${h} shaded squares. What fractions and decimals do you notice?`,
         visual: {
           kind: 'decimal-grid',
@@ -1104,7 +1105,7 @@ const G4_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         revealAnswer: `${base * times} cm (${times} times as long means ${times} × ${base}, not ${base} + ${times}).`,
         revealStrategies: [
           `Multiply instead of adding: ${times} × ${base} = ${base * times} cm.`,
-          `Think of ${times} copies of a ${base} cm bar placed end to end → ${base * times} cm.`,
+          `Think of ${times} copies of ${withIndefiniteArticle(base)} ${base} cm bar placed end to end → ${base * times} cm.`,
         ],
       };
     },
@@ -1560,15 +1561,15 @@ const G4_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const l = randInt(rng, w + 2, 13);
       return {
         headline: `Symmetry Check: ${w} × ${l} Rectangle`,
-        stimulus: `${student} claimed a ${w} × ${l} rectangle has 4 lines of symmetry, including both diagonals. Test this claim!`,
+        stimulus: `${student} claimed ${withIndefiniteArticle(w)} ${w} × ${l} rectangle has 4 lines of symmetry, including both diagonals. Test this claim!`,
         visual: {
           kind: 'student-work',
           studentName: student,
-          claim: `A ${w} × ${l} rectangle has 4 lines of symmetry.`,
+          claim: `${withIndefiniteArticle(w, true)} ${w} × ${l} rectangle has 4 lines of symmetry.`,
           steps: ['Vertical midline', 'Horizontal midline', 'Both corner-to-corner diagonals?'],
         },
         talkQuestions: [
-          `If you fold a ${w} × ${l} paper rectangle along a diagonal, do the corners match up?`,
+          `If you fold ${withIndefiniteArticle(w)} ${w} × ${l} paper rectangle along a diagonal, do the corners match up?`,
           'Which special rectangle actually DOES have diagonal lines of symmetry?',
         ],
         revealAnswer: `A non-square rectangle has only 2 lines of symmetry (vertical and horizontal midlines), not diagonals.`,

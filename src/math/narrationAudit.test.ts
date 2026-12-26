@@ -5,6 +5,7 @@ import {
   runNarrationAudit,
   runSpeechHygieneAudit,
   scanFalsyZeroGradePatterns,
+  scanUnsafeArticleInterpolations,
 } from './narrationAudit.ts';
 
 const nonTestSrcSources = import.meta.glob<string>(
@@ -110,5 +111,25 @@ describe('narration, copy hygiene, and falsy-zero GradeId audit', () => {
     const speech = runSpeechHygieneAudit();
     expect(speech.checked).toBeGreaterThan(500);
     expect(speech.findings).toEqual([]);
+  });
+
+  it('catches unsafe raw a/an template interpolations while allowing grammar helpers, SVG arcs, and Spanish fields', () => {
+    const bad = scanUnsafeArticleInterpolations({
+      'src/example.ts': [
+        'const s1 = `Draw a ${shape}.`;',
+        'const s2 = `Find the area of a ${rows} × ${cols} box.`;',
+        'const s3 = `Draw ${articlePhrase(shape)}.`;',
+        'const s4 = `promptEs: `De 0 a ${end}``;',
+        'const s5 = `.path(`M ${x} ${y} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`)`;',
+      ].join('\n'),
+    });
+    expect(bad).toHaveLength(2);
+    expect(bad[0].line).toBe(1);
+    expect(bad[1].line).toBe(2);
+  });
+
+  it('finds zero unsafe raw a/an template interpolations across all non-test src/, server/src/, and store-kit/ files', () => {
+    const findings = scanUnsafeArticleInterpolations(nonTestSrcSources);
+    expect(findings).toEqual([]);
   });
 });

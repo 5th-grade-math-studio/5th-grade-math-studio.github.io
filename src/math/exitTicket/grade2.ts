@@ -1,5 +1,5 @@
 import type { UsCoinKind } from '../../components/manipulatives/CoinsAndClockSvg.tsx';
-import { withIndefiniteArticle } from '../../utils/grammar.ts';
+import { articlePhrase, withIndefiniteArticle } from '../../utils/grammar.ts';
 import {
   GRAPH_DATASETS,
   buildGraphQuestion,
@@ -615,7 +615,7 @@ export function buildG2Unit6(rng: () => number, idx: number): ExitTicketQuestion
       id: `g2u6-${idx}`,
       unitLabel: 'Grade 2 · Unit 6 · Equal Shares',
       standard: '2.G.A.3',
-      prompt: `A ${shapeWord} is partitioned into ${parts} equal shares. What are these equal shares called?`,
+      prompt: `${articlePhrase(shapeWord, true)} is partitioned into ${parts} equal shares. What are these equal shares called?`,
       hint: 'Name the equal shares by counting how many equal parts make the whole.',
       inputKind: 'choice',
       choices: ['Halves', 'Thirds', 'Fourths'],
@@ -645,7 +645,7 @@ export function buildG2Unit6(rng: () => number, idx: number): ExitTicketQuestion
     checkAnswer: (raw) => {
       const trimmed = raw.trim();
       if (trimmed === target.name) {
-        return { ok: true, feedback: `Correct! A ${target.name} has ${target.sides} straight sides and ${target.angles} angles.` };
+        return { ok: true, feedback: `Correct! ${articlePhrase(target.name, true)} has ${target.sides} straight sides and ${target.angles} angles.` };
       }
       return {
         ok: false,

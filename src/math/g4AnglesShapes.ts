@@ -1,12 +1,5 @@
+import { articlePhrase, withIndefiniteArticle } from '../utils/grammar.ts';
 import { gcd } from './fractions.ts';
-
-function withIndefiniteArticle(noun: string, capitalize = false): string {
-  const trimmed = noun.trim();
-  const useAn =
-    /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
-  if (capitalize) return useAn ? 'An' : 'A';
-  return useAn ? 'an' : 'a';
-}
 
 export type G4Unit7Tab = 'protractor' | 'angle-sums' | 'shapes-symmetry';
 
@@ -1096,7 +1089,7 @@ export function buildProtractorDemoSteps(deg: number): AnglesShapesDemoStep[] {
       title: `Step 3: Read the Matching Scale (${safeDeg}°)`,
       narration:
         safeDeg === 90
-          ? `Both outer and inner scales meet at 90°! This is a ${angleClassDisplayLabel(cls)}.`
+          ? `Both outer and inner scales meet at 90°! This is ${articlePhrase(angleClassDisplayLabel(cls))}.`
           : `Follow the scale that started at 0° on the right ray up to ${safeDeg}° — do NOT accidentally read ${opposite}° on the opposite scale! This angle is ${cls}.`,
       highlightDeg: safeDeg,
       showCircleFraction: false,

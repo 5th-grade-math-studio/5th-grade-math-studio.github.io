@@ -1,3 +1,5 @@
+import { withIndefiniteArticle } from '../utils/grammar.ts';
+
 export type G4Unit1Tab = 'factors' | 'prime' | 'multiples';
 
 export type FactorPair = [number, number];
@@ -309,7 +311,7 @@ export function buildFactorsDemoSteps(n: number): FactorsDemoStep[] {
           ? `Every number greater than 0 starts with 1 row of ${b} tiles (${a} × ${b} = ${safeN}).`
           : a === b
             ? `${a} rows of ${b} makes a perfect square! Since both factors match, we know we found every pair.`
-            : `${safeN} divides evenly by ${a}! That gives a ${a} × ${b} rectangle.`,
+            : `${safeN} divides evenly by ${a}! That gives ${withIndefiniteArticle(a)} ${a} × ${b} rectangle.`,
       focusPair: pair,
       revealedPairs: [...revealed],
     });

@@ -1,3 +1,4 @@
+import { articlePhrase, withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { WarmUpRoutine, WarmUpUnitNumber } from '../warmUp.ts';
 import {
   STUDENTS,
@@ -519,7 +520,7 @@ const GK_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const color = pick(rng, ['blue', 'green', 'yellow'] as const);
       return {
         headline: `Circle Edge Check (${color} circle)`,
-        stimulus: `${student} traced a ${color} circle and wrote "1 straight side." Explain why a circle has 0 straight sides!`,
+        stimulus: `${student} traced ${withIndefiniteArticle(color)} ${color} circle and wrote "1 straight side." Explain why a circle has 0 straight sides!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1295,19 +1296,19 @@ const GK_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       ] as const);
       return {
         headline: `3D Solid Faces: ${shape.name}`,
-        stimulus: `Picture holding a 3D ${shape.name.toLowerCase()}. How many flat faces does a ${shape.name.toLowerCase()} have?`,
+        stimulus: `Picture holding a 3D ${shape.name.toLowerCase()}. How many flat faces does ${articlePhrase(shape.name.toLowerCase())} have?`,
         visual: {
           kind: 'equation-card',
           expression: `${shape.name}: ? flat faces + ${shape.curved} curved`,
           note: 'Count flat faces only (not curved surfaces)!',
         },
         talkQuestions: [
-          `Can a ${shape.name.toLowerCase()} roll, stack, or slide?`,
+          `Can ${articlePhrase(shape.name.toLowerCase())} roll, stack, or slide?`,
           'What shape are the flat faces (if any)?',
         ],
         revealAnswer: `${shape.faces} flat ${shape.faces === 1 ? 'face' : 'faces'}`,
         revealStrategies: [
-          `A ${shape.name.toLowerCase()} has ${shape.faces} flat ${shape.faces === 1 ? 'face' : 'faces'} and ${shape.curved} curved ${shape.curved === 1 ? 'surface' : 'surfaces'}.`,
+          `${articlePhrase(shape.name.toLowerCase(), true)} has ${shape.faces} flat ${shape.faces === 1 ? 'face' : 'faces'} and ${shape.curved} curved ${shape.curved === 1 ? 'surface' : 'surfaces'}.`,
           'Flat faces let solids slide or stack; curved surfaces let them roll.',
         ],
       };
@@ -1354,7 +1355,7 @@ const GK_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const smallHeavy = pick(rng, ['small brass weight', 'small smooth rock', 'small metal bolt'] as const);
       return {
         headline: `Size vs. Weight (${bigLight})`,
-        stimulus: `${student} saw a ${bigLight} and a ${smallHeavy} and said the ${bigLight} must be heavier because it is bigger. Explain why that is wrong!`,
+        stimulus: `${student} saw ${articlePhrase(bigLight)} and ${articlePhrase(smallHeavy)} and said the ${bigLight} must be heavier because it is bigger. Explain why that is wrong!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1384,17 +1385,17 @@ const GK_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         visual: {
           kind: 'student-work',
           studentName: student,
-          claim: `A ${flatName.example} is a flat ${flatName.flat.toLowerCase()}.`,
-          steps: [`Look from one side`, `Call the 3D solid a ${flatName.flat.toLowerCase()}`],
+          claim: `${articlePhrase(flatName.example, true)} is a flat ${flatName.flat.toLowerCase()}.`,
+          steps: [`Look from one side`, `Call the 3D solid ${articlePhrase(flatName.flat.toLowerCase())}`],
         },
         talkQuestions: [
           'Is a basketball or wooden block flat like a sticker, or solid 3D?',
-          `What is the 3D name for a ${flatName.example}?`,
+          `What is the 3D name for ${articlePhrase(flatName.example)}?`,
         ],
         revealAnswer: `${flatName.solid} (3D solid shape)`,
         revealStrategies: [
-          `A ${flatName.flat.toLowerCase()} is flat (2D), while a ${flatName.solid.toLowerCase()} is solid (3D).`,
-          `Real-world examples of a ${flatName.solid.toLowerCase()} have depth you can hold.`,
+          `${articlePhrase(flatName.flat.toLowerCase(), true)} is flat (2D), while ${articlePhrase(flatName.solid.toLowerCase())} is solid (3D).`,
+          `Real-world examples of ${articlePhrase(flatName.solid.toLowerCase())} have depth you can hold.`,
         ],
       };
     },
