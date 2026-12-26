@@ -1,3 +1,5 @@
+import type { WorksheetVisual } from '../components/worksheet/types.ts';
+
 export interface BigRational {
   readonly num: bigint;
   readonly den: bigint;
@@ -686,6 +688,8 @@ export const G4_SYMMETRY_ORACLE: Record<string, number> = {
   trapezoid: 1,
   'scalene-triangle': 0,
   'scalene triangle': 0,
+  'right-triangle': 0,
+  'right triangle': 0,
   parallelogram: 0,
   'regular-hexagon': 6,
   'regular hexagon': 6,
@@ -2690,7 +2694,391 @@ export function verifyTextPromptWithOracle(
         return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
       }
     }
+    const missingPartSubM = /Find the missing part to solve\s+([\d,]+)\s*[−-]\s*([\d,]+)\s*=\s*(?:_+|\?)/i.exec(
+      prompt
+    );
+    if (missingPartSubM) {
+      const a = BigInt(missingPartSubM[1].replace(/,/g, ''));
+      const b = BigInt(missingPartSubM[2].replace(/,/g, ''));
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(a - b)) };
+    }
+    const elapsedStartLastsM = /starts at\s+(\d{1,2}):(\d{2})\s+and lasts\s+(\d+)\s+minutes?\.\s*What time does it end\?/i.exec(
+      prompt
+    );
+    if (elapsedStartLastsM) {
+      const h = Number.parseInt(elapsedStartLastsM[1], 10);
+      const min = Number.parseInt(elapsedStartLastsM[2], 10);
+      const dur = Number.parseInt(elapsedStartLastsM[3], 10);
+      if (h >= 1 && h <= 12 && min >= 0 && min < 60 && dur >= 0) {
+        const expTime = formatClock12(h * 60 + min + dur);
+        return { matched: true, ok: ans === expTime, reason: `Expected ${expTime}, got "${ans}"` };
+      }
+    }
+    const angleSplitM = /A\s+(90|180)°\s+(?:right|straight)\s+angle is split into\s+(\d+)°\s+and an unknown part\.\s*Find the missing angle\./i.exec(
+      prompt
+    );
+    if (angleSplitM) {
+      const total = Number.parseInt(angleSplitM[1], 10);
+      const part = Number.parseInt(angleSplitM[2], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(total - part)) };
+    }
+    const inlineTwoCatM = /:\s*([A-Za-z][A-Za-z\s'-]*?)\s+has\s+(\d+)\s+and\s+([A-Za-z][A-Za-z\s'-]*?)\s+has\s+(\d+)\.\s*How many\s+(?:days in all|[\w\s]+in all|more\s+does\s+.+?\s+have)\?/i.exec(
+      prompt
+    );
+    if (inlineTwoCatM) {
+      const vA = Number.parseInt(inlineTwoCatM[2], 10);
+      const vB = Number.parseInt(inlineTwoCatM[4], 10);
+      const exp = /how many more/i.test(prompt) ? Math.abs(vA - vB) : vA + vB;
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(exp)) };
+    }
+    const voteListM = /:\s*([^.]+?)\.\s*How many more\s+([A-Za-z][A-Za-z\s'-]*?)\s+than\s+([A-Za-z][A-Za-z\s'-]*?)\?/i.exec(
+      prompt
+    );
+    if (voteListM) {
+      const entries = new Map<string, number>();
+      for (const pair of voteListM[1].split(',')) {
+        const pm = /^\s*([A-Za-z][A-Za-z\s'-]*?)\s+(\d+)\s*$/.exec(pair);
+        if (pm) entries.set(pm[1].trim().toLowerCase(), Number.parseInt(pm[2], 10));
+      }
+      const keyA = voteListM[2].trim().toLowerCase();
+      const keyB = voteListM[3].trim().toLowerCase();
+      if (entries.has(keyA) && entries.has(keyB)) {
+        const diff = entries.get(keyA)! - entries.get(keyB)!;
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(diff)) };
+      }
+    }
   }
 
   return { matched: false, ok: false, reason: `Unrecognized text prompt: "${prompt}"` };
+}
+
+function formatClock12(totalMinutes: number): string {
+  const mod = ((Math.round(totalMinutes) % 720) + 720) % 720;
+  const hour24 = Math.floor(mod / 60);
+  const hour = hour24 === 0 ? 12 : hour24;
+  const minute = mod % 60;
+  return `${hour}:${String(minute).padStart(2, '0')}`;
+}
+
+function parseLeadingRationalToken(ans: string): BigRational | null {
+  const trimmed = ans.trim();
+  const mixedM = /^(-?\d+\s+\d+\s*\/\s*\d+)/.exec(trimmed);
+  if (mixedM) return ratFromMixedOrFrac(mixedM[1]);
+  const fracM = /^(-?\d+\s*\/\s*\d+)/.exec(trimmed);
+  if (fracM) return ratFromMixedOrFrac(fracM[1]);
+  const numM = /^(-?[\d,]+(?:\.\d+)?)/.exec(trimmed);
+  if (numM) return ratFromDecimalStr(numM[1]);
+  return null;
+}
+
+const QUAD_HIERARCHY_ORACLE: Record<string, readonly string[]> = {
+  square: ['parallelogram', 'quadrilateral', 'rectangle', 'rhombus', 'square'],
+  rectangle: ['parallelogram', 'quadrilateral', 'rectangle'],
+  rhombus: ['parallelogram', 'quadrilateral', 'rhombus'],
+  parallelogram: ['parallelogram', 'quadrilateral'],
+  trapezoid: ['quadrilateral', 'trapezoid'],
+  'general-quad': ['quadrilateral'],
+};
+
+function escapeRegExpOracle(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function verifyWorksheetVisualWithOracle(
+  promptRaw: string,
+  expectedDisplay: string,
+  visual: WorksheetVisual | undefined
+): { matched: boolean; ok: boolean; reason?: string } {
+  const textRes = verifyTextPromptWithOracle(promptRaw, expectedDisplay);
+  if (textRes.matched) return textRes;
+
+  const prompt = promptRaw.trim();
+  const ans = expectedDisplay.trim();
+  if (!visual) {
+    return textRes;
+  }
+
+  switch (visual.kind) {
+    case 'ten-frame': {
+      const total = visual.filledA + (visual.filledB ?? 0);
+      const cmpM = /MORE,\s*FEWER,\s*or\s*the\s*SAME\s*as\s*(\d+)/i.exec(prompt);
+      if (cmpM) {
+        const target = Number.parseInt(cmpM[1], 10);
+        const expectedWord = total > target ? 'more' : total < target ? 'fewer' : 'same';
+        const actualWord = ans.toLowerCase();
+        return {
+          matched: true,
+          ok: actualWord === expectedWord,
+          reason: `ten-frame(${total} vs ${target}): expected "${expectedWord}", got "${ans}"`,
+        };
+      }
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(total)) };
+    }
+    case 'ruler-measure': {
+      if (typeof visual.objectUnits !== 'number') return textRes;
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(visual.objectUnits)) };
+    }
+    case 'clock-face': {
+      const expTime = formatClock12(visual.hour * 60 + visual.minute);
+      return {
+        matched: true,
+        ok: ans === expTime,
+        reason: `clock-face: expected "${expTime}", got "${ans}"`,
+      };
+    }
+    case 'coordinate-plane': {
+      if (visual.variant !== 'read' || visual.points.length === 0) return textRes;
+      const ptLabelM = /point\s+([A-Z])\b/i.exec(prompt);
+      const targetPt = ptLabelM
+        ? visual.points.find((pt) => (pt.label ?? '').toUpperCase() === ptLabelM[1].toUpperCase()) ??
+          visual.points[0]
+        : visual.points[0];
+      const parsed = parseMathAnswer(ans);
+      const ok =
+        parsed.kind === 'pair' &&
+        ratEq(parsed.x, ratFromInt(targetPt.x)) &&
+        ratEq(parsed.y, ratFromInt(targetPt.y));
+      return {
+        matched: true,
+        ok,
+        reason: `coordinate-plane: expected (${targetPt.x}, ${targetPt.y}), got "${ans}"`,
+      };
+    }
+    case 'g3-fractions-number-line': {
+      if (visual.variant !== 'number-line') return textRes;
+      const expectedRat = ratNormalize(BigInt(visual.numA), BigInt(visual.denA));
+      const parsed = parseLeadingRationalToken(ans);
+      const ok = parsed !== null && ratEq(parsed, expectedRat);
+      return {
+        matched: true,
+        ok,
+        reason: `g3-fractions-number-line: expected ${visual.numA}/${visual.denA}, got "${ans}"`,
+      };
+    }
+    case 'g3-measurement-time': {
+      if (
+        visual.variant === 'clock' &&
+        typeof visual.hour === 'number' &&
+        typeof visual.minute === 'number'
+      ) {
+        const expTime = formatClock12(visual.hour * 60 + visual.minute);
+        return {
+          matched: true,
+          ok: ans === expTime,
+          reason: `g3-measurement-time(clock): expected "${expTime}", got "${ans}"`,
+        };
+      }
+      if (
+        visual.variant === 'elapsed-line' &&
+        typeof visual.hour === 'number' &&
+        typeof visual.minute === 'number' &&
+        typeof visual.elapsedMinutes === 'number'
+      ) {
+        const expTime = formatClock12(visual.hour * 60 + visual.minute + visual.elapsedMinutes);
+        return {
+          matched: true,
+          ok: ans === expTime,
+          reason: `g3-measurement-time(elapsed-line): expected "${expTime}", got "${ans}"`,
+        };
+      }
+      if (visual.variant === 'ruler' && typeof visual.quarterInches === 'number') {
+        const expectedRat = ratNormalize(BigInt(visual.quarterInches), 4n);
+        const parsed = parseLeadingRationalToken(ans);
+        const ok = parsed !== null && ratEq(parsed, expectedRat);
+        return {
+          matched: true,
+          ok,
+          reason: `g3-measurement-time(ruler): expected ${visual.quarterInches}/4 in, got "${ans}"`,
+        };
+      }
+      if (
+        visual.variant === 'line-plot' &&
+        Array.isArray(visual.linePlotQuarters) &&
+        visual.linePlotQuarters.length > 0
+      ) {
+        const parsed = parseLeadingRationalToken(ans);
+        if (/difference between the longest and shortest/i.test(prompt)) {
+          const minQ = Math.min(...visual.linePlotQuarters);
+          const maxQ = Math.max(...visual.linePlotQuarters);
+          const expectedRat = ratNormalize(BigInt(maxQ - minQ), 4n);
+          const ok = parsed !== null && ratEq(parsed, expectedRat);
+          return {
+            matched: true,
+            ok,
+            reason: `g3-measurement-time(line-plot range): expected ${maxQ - minQ}/4, got "${ans}"`,
+          };
+        }
+        if (/appears most often/i.test(prompt)) {
+          const counts = new Map<number, number>();
+          for (const q of visual.linePlotQuarters) {
+            counts.set(q, (counts.get(q) ?? 0) + 1);
+          }
+          const maxCount = Math.max(...counts.values());
+          const modes = [...counts.entries()]
+            .filter(([, c]) => c === maxCount)
+            .map(([q]) => ratNormalize(BigInt(q), 4n));
+          const ok = parsed !== null && modes.some((m) => ratEq(parsed, m));
+          return {
+            matched: true,
+            ok,
+            reason: `g3-measurement-time(line-plot mode): answer "${ans}" did not match mode(s)`,
+          };
+        }
+      }
+      if (
+        (visual.variant === 'beaker' || visual.variant === 'scale') &&
+        typeof visual.measureValue === 'number'
+      ) {
+        if (typeof visual.secondValue === 'number') {
+          if (/more|heavier|difference|than/i.test(prompt)) {
+            return {
+              matched: true,
+              ...verifyCompoundNumberAnswer(
+                ans,
+                ratFromInt(Math.abs(visual.measureValue - visual.secondValue))
+              ),
+            };
+          }
+          if (/combined|together|in all|altogether|total/i.test(prompt)) {
+            return {
+              matched: true,
+              ...verifyCompoundNumberAnswer(ans, ratFromInt(visual.measureValue + visual.secondValue)),
+            };
+          }
+          return textRes;
+        }
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(visual.measureValue)) };
+      }
+      return textRes;
+    }
+    case 'g3-scaled-graphs': {
+      const catTotals = visual.categories.map((c) => ({
+        label: c.label,
+        value: c.iconCount * visual.scale,
+      }));
+      if (/in all across the graph/i.test(prompt)) {
+        const sum = catTotals.reduce((acc, c) => acc + c.value, 0);
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(sum)) };
+      }
+      const matchedCats = catTotals
+        .map((c) => {
+          const re = new RegExp(`\\b${escapeRegExpOracle(c.label)}\\b`, 'i');
+          const m = re.exec(prompt);
+          return m ? { ...c, index: m.index } : null;
+        })
+        .filter((x): x is { label: string; value: number; index: number } => x !== null)
+        .sort((a, b) => a.index - b.index);
+      if (matchedCats.length === 2) {
+        if (/how many more/i.test(prompt)) {
+          return {
+            matched: true,
+            ...verifyCompoundNumberAnswer(
+              ans,
+              ratFromInt(Math.abs(matchedCats[0].value - matchedCats[1].value))
+            ),
+          };
+        }
+        if (/altogether|in all|combined|and/i.test(prompt)) {
+          return {
+            matched: true,
+            ...verifyCompoundNumberAnswer(ans, ratFromInt(matchedCats[0].value + matchedCats[1].value)),
+          };
+        }
+      }
+      if (matchedCats.length === 1) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(matchedCats[0].value)) };
+      }
+      return textRes;
+    }
+    case 'g3-shapes-perimeter': {
+      if (
+        visual.variant === 'missing-side' &&
+        Array.isArray(visual.sides) &&
+        typeof visual.missingIndex === 'number' &&
+        typeof visual.knownPerimeter === 'number'
+      ) {
+        const targetSide = visual.sides[visual.missingIndex];
+        const sumAll = visual.sides.reduce((acc, s) => acc + s, 0);
+        const knownOthers = sumAll - targetSide;
+        const expectedMissing = visual.knownPerimeter - knownOthers;
+        const parsed = parseLeadingRationalToken(ans);
+        const ok =
+          expectedMissing === targetSide &&
+          parsed !== null &&
+          ratEq(parsed, ratFromInt(expectedMissing));
+        return {
+          matched: true,
+          ok,
+          reason: `g3-shapes-perimeter(missing-side): expected ${expectedMissing} (sides[${visual.missingIndex}]=${targetSide}), got "${ans}"`,
+        };
+      }
+      if (visual.variant === 'quad-classify' && visual.shapeId) {
+        const expectedTokens = QUAD_HIERARCHY_ORACLE[visual.shapeId];
+        if (!expectedTokens) return textRes;
+        const actualTokens = ans
+          .split(',')
+          .map((t) => t.trim().toLowerCase())
+          .filter(Boolean)
+          .sort();
+        const expSorted = [...expectedTokens].sort();
+        const ok =
+          actualTokens.length === expSorted.length &&
+          actualTokens.every((t, i) => t === expSorted[i]);
+        return {
+          matched: true,
+          ok,
+          reason: `g3-shapes-perimeter(quad-classify:${visual.shapeId}): expected "${expSorted.join(', ')}", got "${ans}"`,
+        };
+      }
+      return textRes;
+    }
+    case 'g4-angles-shapes': {
+      if (visual.variant === 'protractor') {
+        const expectedType = classifyAngleOracle(visual.angleA).toLowerCase();
+        const hasDeg = new RegExp(`(?<!\\d)${visual.angleA}°`).test(ans);
+        const hasType = ans.toLowerCase().includes(expectedType);
+        return {
+          matched: true,
+          ok: hasDeg && hasType,
+          reason: `g4-angles-shapes(protractor): expected "${visual.angleA}° (${expectedType})", got "${ans}"`,
+        };
+      }
+      if (visual.variant === 'angle-sum' && typeof visual.totalAngle === 'number') {
+        return {
+          matched: true,
+          ...verifyCompoundNumberAnswer(ans, ratFromInt(visual.totalAngle - visual.angleA)),
+        };
+      }
+      if (visual.variant === 'shape-symmetry' && visual.shapeId) {
+        const exp = G4_SYMMETRY_ORACLE[visual.shapeId.toLowerCase()];
+        if (exp !== undefined) {
+          return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(exp)) };
+        }
+      }
+      return textRes;
+    }
+    case 'number-bond': {
+      if (visual.unknown === 'whole' && visual.partA != null && visual.partB != null) {
+        return {
+          matched: true,
+          ...verifyCompoundNumberAnswer(ans, ratFromInt(visual.partA + visual.partB)),
+        };
+      }
+      if (visual.unknown === 'partB' && visual.whole != null && visual.partA != null) {
+        return {
+          matched: true,
+          ...verifyCompoundNumberAnswer(ans, ratFromInt(visual.whole - visual.partA)),
+        };
+      }
+      if (visual.unknown === 'partA' && visual.whole != null && visual.partB != null) {
+        return {
+          matched: true,
+          ...verifyCompoundNumberAnswer(ans, ratFromInt(visual.whole - visual.partB)),
+        };
+      }
+      return textRes;
+    }
+    default:
+      return textRes;
+  }
 }

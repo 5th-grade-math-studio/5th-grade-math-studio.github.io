@@ -5,6 +5,7 @@ import type { AuditQuestionInput } from '../math/diagramAudit/types.ts';
 import {
   verifyStepsSummaryEquations,
   verifyTextPromptWithOracle,
+  verifyWorksheetVisualWithOracle,
 } from '../math/mathOracle.ts';
 import {
   inspectTextForNarrationIssues,
@@ -452,5 +453,46 @@ describe('Meta-Audit Self-Test (auditTheAuditor)', () => {
       expect(res.ok).toBe(false);
       expect(res.errors.some((e) => e.includes('max single JS chunk budget'))).toBe(true);
     });
+  });
+
+  it('verifyWorksheetVisualWithOracle catches planted visual-vs-answer mismatches', () => {
+    expect(
+      verifyWorksheetVisualWithOracle('Math Workshop: Read the clock hands.', '8:00', {
+        kind: 'clock-face',
+        hour: 7,
+        minute: 0,
+        hideDigital: true,
+      })
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(
+      verifyWorksheetVisualWithOracle(
+        'Use the picture graph (Favorite Fruit, scale = 2). How many students are shown for Grapes?',
+        '6 students',
+        {
+          kind: 'g3-scaled-graphs',
+          graphType: 'picture',
+          scale: 2,
+          title: 'Favorite Fruit',
+          symbolLabel: 'students',
+          categories: [{ label: 'Grapes', iconCount: 2 }],
+        }
+      )
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(
+      verifyWorksheetVisualWithOracle(
+        'This triangle has a perimeter of 23 units. Find the missing side length (?).',
+        '7 units',
+        {
+          kind: 'g3-shapes-perimeter',
+          variant: 'missing-side',
+          shapeId: 'triangle',
+          sides: [8, 5, 10],
+          missingIndex: 1,
+          knownPerimeter: 23,
+        }
+      )
+    ).toMatchObject({ matched: true, ok: false });
   });
 });

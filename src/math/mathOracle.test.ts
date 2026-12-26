@@ -33,6 +33,7 @@ import {
   verifyCompoundNumberAnswer,
   verifyStepsSummaryEquations,
   verifyTextPromptWithOracle,
+  verifyWorksheetVisualWithOracle,
 } from './mathOracle.ts';
 
 describe('mathOracle exact BigInt rational core', () => {
@@ -429,5 +430,244 @@ describe('mathOracle worksheet answer-format quirks & K–5 prompt coverage', ()
     // Grade 5 trailing blank check
     expect(verifyTextPromptWithOracle('Divide: 768 ÷ 24 = ___', '32')).toMatchObject({ matched: true, ok: true });
     expect(verifyTextPromptWithOracle('Divide: 768 ÷ 24 = ___', '33')).toMatchObject({ matched: true, ok: false });
+
+    // Remaining 4 text-only patterns
+    expect(verifyTextPromptWithOracle('Find the missing part to solve 90 − 72 = ___', '18')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle('Find the missing part to solve 90 − 72 = ___', '19')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+    expect(
+      verifyTextPromptWithOracle('Reading group starts at 3:35 and lasts 55 minutes. What time does it end?', '4:30')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('Reading group starts at 3:35 and lasts 55 minutes. What time does it end?', '4:25')
+    ).toMatchObject({ matched: true, ok: false });
+    expect(
+      verifyTextPromptWithOracle('A 90° right angle is split into 35° and an unknown part. Find the missing angle.', '55°')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('A 180° straight angle is split into 50° and an unknown part. Find the missing angle.', '120°')
+    ).toMatchObject({ matched: true, ok: false });
+    expect(
+      verifyTextPromptWithOracle(
+        'April Weather Days (1 symbol = 1): Windy has 2 and Sunny has 9. How many days in all?',
+        '11'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle(
+        'Favorite Snack Fruit (1 symbol = 1): Berries has 9 and Pears has 3. How many more does Berries have?',
+        '6'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle(
+        'Class Pet Votes: Turtle 5, Fish 8, Rabbit 4. How many more Fish than Turtle?',
+        '3'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+  });
+
+  it('verifyWorksheetVisualWithOracle verifies visual-backed answers across K-5 and catches mismatches', () => {
+    // ten-frame count & compare
+    expect(
+      verifyWorksheetVisualWithOracle('Count the sun stickers in the 5-frame. Write how many in all.', '4', {
+        kind: 'ten-frame',
+        frameSize: 5,
+        filledA: 4,
+        hideCount: true,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle(
+        'Count the apples in the 10-frame. Does the 10-frame have MORE, FEWER, or the SAME as 8?',
+        'Fewer',
+        { kind: 'ten-frame', frameSize: 10, filledA: 2, hideCount: true }
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle(
+        'Count the apples in the 10-frame. Does the 10-frame have MORE, FEWER, or the SAME as 8?',
+        'More',
+        { kind: 'ten-frame', frameSize: 10, filledA: 2, hideCount: true }
+      )
+    ).toMatchObject({ matched: true, ok: false });
+
+    // ruler-measure & clock-face
+    expect(
+      verifyWorksheetVisualWithOracle('Measure the crayon on the inch ruler. How many inches long is it?', '11 inches', {
+        kind: 'ruler-measure',
+        unit: 'in',
+        maxUnits: 12,
+        objectUnits: 11,
+        hideMeasurement: true,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('Read the analog clock for Morning Circle.', '12:15', {
+        kind: 'clock-face',
+        hour: 12,
+        minute: 15,
+        hideDigital: true,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('Read the analog clock for Morning Circle.', '12:20', {
+        kind: 'clock-face',
+        hour: 12,
+        minute: 15,
+        hideDigital: true,
+      })
+    ).toMatchObject({ matched: true, ok: false });
+
+    // coordinate-plane & g3-fractions-number-line
+    expect(
+      verifyWorksheetVisualWithOracle('Write the ordered pair (x, y) for point P on the grid.', '(9, 3)', {
+        kind: 'coordinate-plane',
+        variant: 'read',
+        points: [{ x: 9, y: 3, label: 'P' }],
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('Point A: Count the 1/2 spaces from 0.', '6/2 (or 3 wholes)', {
+        kind: 'g3-fractions-number-line',
+        variant: 'number-line',
+        numA: 6,
+        denA: 2,
+        maxWhole: 3,
+        hidePointLabel: true,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+
+    // g3-measurement-time (clock, ruler, line-plot range & mode, beaker & scale)
+    expect(
+      verifyWorksheetVisualWithOracle('What time is shown on the analog clock?', '12:16', {
+        kind: 'g3-measurement-time',
+        variant: 'clock',
+        hour: 12,
+        minute: 16,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('Measure the strip of tape to the nearest quarter inch.', '3 1/4 in', {
+        kind: 'g3-measurement-time',
+        variant: 'ruler',
+        quarterInches: 13,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle(
+        'Use the line plot. What is the difference between the longest and shortest crayons?',
+        '1 1/2 in',
+        {
+          kind: 'g3-measurement-time',
+          variant: 'line-plot',
+          linePlotQuarters: [7, 8, 9, 9, 10, 10, 10, 12, 13],
+        }
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('Use the line plot. Which length appears most often?', '2 in', {
+        kind: 'g3-measurement-time',
+        variant: 'line-plot',
+        linePlotQuarters: [5, 6, 7, 7, 8, 8, 8, 10, 11],
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('How many more mL are in the fuller beaker than the other?', '150 mL', {
+        kind: 'g3-measurement-time',
+        variant: 'beaker',
+        measureValue: 350,
+        secondValue: 200,
+        measureMax: 1000,
+        unit: 'mL',
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('What is their combined mass in kilograms (kg)?', '9 kg', {
+        kind: 'g3-measurement-time',
+        variant: 'scale',
+        measureValue: 5,
+        secondValue: 4,
+        measureMax: 10,
+        unit: 'kg',
+      })
+    ).toMatchObject({ matched: true, ok: true });
+
+    // g3-scaled-graphs
+    expect(
+      verifyWorksheetVisualWithOracle(
+        'Use the picture graph (Favorite Fruit, scale = 2). How many students are shown for Grapes?',
+        '4 students',
+        {
+          kind: 'g3-scaled-graphs',
+          graphType: 'picture',
+          scale: 2,
+          title: 'Favorite Fruit',
+          symbolLabel: 'students',
+          categories: [
+            { label: 'Apples', iconCount: 8 },
+            { label: 'Grapes', iconCount: 2 },
+          ],
+        }
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle(
+        'Use the bar graph (Class Pets, scale = 5). How many more pets are Birds than Cats?',
+        '10 pets',
+        {
+          kind: 'g3-scaled-graphs',
+          graphType: 'bar',
+          scale: 5,
+          title: 'Class Pets',
+          symbolLabel: 'pets',
+          categories: [
+            { label: 'Cats', iconCount: 5 },
+            { label: 'Birds', iconCount: 7 },
+          ],
+        }
+      )
+    ).toMatchObject({ matched: true, ok: true });
+
+    // g3-shapes-perimeter (missing-side & quad-classify)
+    expect(
+      verifyWorksheetVisualWithOracle('This triangle has a perimeter of 23 units. Find the missing side length (?).', '5 units', {
+        kind: 'g3-shapes-perimeter',
+        variant: 'missing-side',
+        shapeId: 'triangle',
+        sides: [8, 5, 10],
+        missingIndex: 1,
+        knownPerimeter: 23,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('Classify this Rectangle using its sides and angles.', 'Quadrilateral, Parallelogram, Rectangle', {
+        kind: 'g3-shapes-perimeter',
+        variant: 'quad-classify',
+        shapeId: 'rectangle',
+      })
+    ).toMatchObject({ matched: true, ok: true });
+
+    // g4-angles-shapes (protractor & symmetry)
+    expect(
+      verifyWorksheetVisualWithOracle('Read the protractor to measure the angle.', '60° (Acute)', {
+        kind: 'g4-angles-shapes',
+        variant: 'protractor',
+        angleA: 60,
+      })
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyWorksheetVisualWithOracle('How many lines of symmetry does this Right Triangle have?', '0 lines of symmetry', {
+        kind: 'g4-angles-shapes',
+        variant: 'shape-symmetry',
+        angleA: 0,
+        shapeId: 'right-triangle',
+      })
+    ).toMatchObject({ matched: true, ok: true });
   });
 });

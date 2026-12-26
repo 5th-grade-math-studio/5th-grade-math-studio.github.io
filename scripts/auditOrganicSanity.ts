@@ -11,7 +11,11 @@ import {
   generateExitTicket,
   type ExitTicketTopic,
 } from '../src/math/exitTicket.ts';
-import { verifyStepsSummaryEquations, verifyTextPromptWithOracle } from '../src/math/mathOracle.ts';
+import {
+  verifyStepsSummaryEquations,
+  verifyTextPromptWithOracle,
+  verifyWorksheetVisualWithOracle,
+} from '../src/math/mathOracle.ts';
 import { inspectTextForNarrationIssues } from '../src/math/narrationAudit.ts';
 import {
   deriveTopicPdfWorkspace,
@@ -39,7 +43,7 @@ const MIXED_TOPICS = new Set<ExitTicketTopic>([
 
 const ORGANIC_MIN_AVG_SCORE = 98.0;
 const ORGANIC_MAX_WARN_RATE = 0.08;
-const UNIT_WORKSHEET_ORACLE_FLOOR = 0.75;
+const UNIT_WORKSHEET_ORACLE_FLOOR = 0.98;
 
 const DISCRETE_NOUNS_RE =
   /\b(\d+(?:,\d{3})*(?:\.\d+)?|\d+\/\d+)\s+(?!1-unit\b)(people|teammates?|siblings?|students?|friends?|musicians?|sprinters?|bowls?|crates?|box(?:es)?|bags?|trays?|bins?|pots?|baskets?|cupcakes?|stickers?|books?|markers?|apples?|muffins?|ducks?|frogs?|birds?|turtles?|beads?|unit cubes?|cubes?|tiles?|banners?|seats?|cards?|marbles?|crayons?|seedlings?|rolls?|tulip bulbs?|bulbs?|visitors?|art tables?|giant sub sandwich(?:es)?|batch(?:es)?)\b/gi;
@@ -248,7 +252,7 @@ function main(): void {
           }
         }
 
-        const wsOracle = verifyTextPromptWithOracle(p.prompt, p.answer);
+        const wsOracle = verifyWorksheetVisualWithOracle(p.prompt, p.answer, p.visual);
         oracleStats['unit-worksheet'].total += 1;
         let genStat = unmatchedByGenerator.get(entry.id);
         if (!genStat) {
