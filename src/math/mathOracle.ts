@@ -796,6 +796,9 @@ export function verifyCompoundNumberAnswer(
     const d = options.expectedDivisor;
 
     if (r === 0n) {
+      if (trimmed.includes('=') && !trimmed.includes(';')) {
+        return verifyEqualityChain(trimmed, { num: q, den: 1n });
+      }
       const p = parseMathAnswer(trimmed);
       if (p.kind !== 'rational' || !ratEq(p.value, { num: q, den: 1n })) {
         return { ok: false, reason: `Expected exact quotient ${q}, got "${trimmed}"` };
@@ -803,13 +806,20 @@ export function verifyCompoundNumberAnswer(
       return { ok: true };
     }
 
-    // Whole remainder format: "Q R r"
-    const wholeRemM = /^(\d+(?:,\d{3})*)\s+R\s+(\d+)$/i.exec(trimmed);
+    // Whole remainder format: "Q R r" (or "a ÷ b = Q R r")
+    const wholeRemBody = trimmed.includes('=') ? trimmed.split('=').pop()!.trim() : trimmed;
+    const wholeRemM = /^(\d+(?:,\d{3})*)\s+R\s+(\d+)$/i.exec(wholeRemBody);
     if (wholeRemM) {
       const gotQ = BigInt(wholeRemM[1].replace(/,/g, ''));
       const gotR = BigInt(wholeRemM[2]);
       if (gotQ !== q || gotR !== r) {
         return { ok: false, reason: `Expected ${q} R ${r}, got "${trimmed}"` };
+      }
+      if (trimmed.includes('=') && d !== undefined) {
+        const lhsVal = evaluateArithmeticExpr(trimmed.split('=')[0]);
+        if (!lhsVal || !ratEq(lhsVal, ratNormalize(q * d + r, d))) {
+          return { ok: false, reason: `LHS mismatch in "${trimmed}"` };
+        }
       }
       return { ok: true };
     }
@@ -860,7 +870,8 @@ export function verifyCompoundNumberAnswer(
   if (options?.expectedMissingNumerator !== undefined) {
     const missM = /^(.+?)\s*\(\s*missing\s+numerator\s*=\s*(\d+)\s*\)$/i.exec(trimmed);
     if (missM) {
-      const fracRat = ratFromMixedOrFrac(missM[1].trim());
+      const fracStr = missM[1].trim();
+      const fracRat = ratFromMixedOrFrac(fracStr);
       const missVal = BigInt(missM[2]);
       if (!fracRat || !ratEq(fracRat, expectedRational)) {
         return { ok: false, reason: `Fraction equivalence mismatch in "${trimmed}"` };
@@ -869,6 +880,13 @@ export function verifyCompoundNumberAnswer(
         return {
           ok: false,
           reason: `Missing numerator mismatch in "${trimmed}": expected ${options.expectedMissingNumerator}`,
+        };
+      }
+      const rawFracParts = /^(\d+)\s*\/\s*(\d+)$/.exec(fracStr);
+      if (rawFracParts && BigInt(rawFracParts[1]) !== options.expectedMissingNumerator) {
+        return {
+          ok: false,
+          reason: `Fraction numerator in "${trimmed}" does not match missing numerator ${options.expectedMissingNumerator}`,
         };
       }
       return { ok: true };
@@ -894,18 +912,35 @@ export function verifyCompoundNumberAnswer(
     return { ok: true };
   }
 
-  // Case 5: Comparison statement "a < b" or "< (Less than)"
+  // Case 5: Comparison statement "a < b", "< (Less than)", or bare "<"
   if (options?.expectedCmpSymbol !== undefined) {
+    const bareCmp = parseComparisonToken(trimmed);
+    if (bareCmp !== null) {
+      if (bareCmp !== options.expectedCmpSymbol) {
+        return { ok: false, reason: `Comparison symbol mismatch in "${trimmed}"` };
+      }
+      return { ok: true };
+    }
     const symParenM = /^([<=>])\s*\(\s*([^)]+)\s*\)$/.exec(trimmed);
     if (symParenM) {
       if (symParenM[1] !== options.expectedCmpSymbol) {
         return { ok: false, reason: `Comparison symbol mismatch in "${trimmed}"` };
       }
+      const wordNorm = symParenM[2].trim().toLowerCase();
       if (options.expectedCmpWords) {
-        const wordNorm = symParenM[2].trim().toLowerCase();
         if (!options.expectedCmpWords.map((w) => w.toLowerCase()).includes(wordNorm)) {
           return { ok: false, reason: `Comparison label mismatch in "${trimmed}"` };
         }
+      }
+      const symLabelOk =
+        (symParenM[1] === '<' && wordNorm.includes('less')) ||
+        (symParenM[1] === '>' && wordNorm.includes('greater')) ||
+        (symParenM[1] === '=' && wordNorm.includes('equal'));
+      if (
+        (wordNorm.includes('less') || wordNorm.includes('greater') || wordNorm.includes('equal')) &&
+        !symLabelOk
+      ) {
+        return { ok: false, reason: `Comparison label "${symParenM[2]}" contradicts symbol "${symParenM[1]}"` };
       }
       return { ok: true };
     }
@@ -913,6 +948,15 @@ export function verifyCompoundNumberAnswer(
     if (cmpLineM) {
       if (cmpLineM[2] !== options.expectedCmpSymbol) {
         return { ok: false, reason: `Comparison symbol mismatch in "${trimmed}"` };
+      }
+      const leftRat = ratFromMixedOrFrac(cmpLineM[1].trim());
+      const rightRat = ratFromMixedOrFrac(cmpLineM[3].trim());
+      if (leftRat && rightRat) {
+        const actualCmp = ratCmp(leftRat, rightRat);
+        const actualSym = actualCmp < 0 ? '<' : actualCmp > 0 ? '>' : '=';
+        if (actualSym !== cmpLineM[2]) {
+          return { ok: false, reason: `False comparison "${trimmed}"` };
+        }
       }
       return { ok: true };
     }
@@ -926,6 +970,25 @@ export function verifyCompoundNumberAnswer(
     const rightRat = ratFromMixedOrFrac(stripUnitSuffix(parenOrM[2].trim()));
     if (!rightRat || !ratEq(rightRat, expectedRational)) {
       return { ok: false, reason: `Parenthetical alternative "${parenOrM[2]}" != expected` };
+    }
+    return { ok: true };
+  }
+
+  // Equality chain with trailing non-equation prose note: "35 ÷ 7 = 5 (5 cookies in each plate)" or "54 ÷ 9 = 6 (6 sheets)"
+  const trailingProseParenM = /^(.+?)\s*\((?!\s*or\s+)([^()=]+)\)$/i.exec(trimmed);
+  if (trailingProseParenM && trailingProseParenM[1].includes('=') && !trailingProseParenM[1].includes(';')) {
+    const chainRes = verifyEqualityChain(trailingProseParenM[1].trim(), expectedRational);
+    if (!chainRes.ok) return chainRes;
+    const noteText = trailingProseParenM[2].trim();
+    const leadingNumM = /^(\d+(?:,\d{3})*(?:\.\d+)?|\d+\/\d+)\s+[a-zA-Z]/.exec(noteText);
+    if (leadingNumM) {
+      const noteVal = ratFromMixedOrFrac(leadingNumM[1]);
+      if (!noteVal || !ratEq(noteVal, expectedRational)) {
+        return {
+          ok: false,
+          reason: `Parenthetical count "${noteText}" does not match expected ${ratToCanonicalString(expectedRational)}`,
+        };
+      }
     }
     return { ok: true };
   }
@@ -1306,7 +1369,50 @@ export function verifyTextPromptWithOracle(
 
   // K Unit 3 & G1 Unit 7 & G2 Unit 6 & K Unit 7: Shapes, Position, Puzzles, 3D Faces
   {
-    let m = /How many (straight sides|corners) does an? (\w+) \([^)]+\) have\?/i.exec(prompt);
+    // Additive shape sides/corners: "A triangle has 3 sides. A square has 4 sides. How many sides in all?"
+    if (
+      /has\s+\d+\s+(?:straight\s+)?(?:sides?|corners?)/i.test(prompt) &&
+      /how many (?:straight )?(?:sides?|corners?) .*(?:in all|together)/i.test(prompt)
+    ) {
+      const nums = Array.from(prompt.matchAll(/\bhas\s+(\d+)\s+(?:straight\s+)?(?:sides?|corners?)/gi)).map((mm) =>
+        Number.parseInt(mm[1], 10)
+      );
+      if (nums.length >= 2) {
+        const sum = nums.reduce((a, b) => a + b, 0);
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(sum)) };
+      }
+    }
+    let m = /each have (\d+)\s+(?:square\s+)?(?:sides?|corners?)\.\s*How many (?:sides?|corners?) in all/i.exec(prompt);
+    if (m) {
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(2 * Number.parseInt(m[1], 10))) };
+    }
+    m = /^Two\s+\w+s.*Each\s+(?:\w+\s+)?has\s+(\d+)\s+(?:sides?|corners?)\.\s*How many (?:sides?|corners?) in all/i.exec(prompt);
+    if (m) {
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(2 * Number.parseInt(m[1], 10))) };
+    }
+    m = /\bhas\s+(\d+)\s+(?:corners?|sides?)\.\s*(?:If you already counted|You count)\s+(\d+)\s+(?:corners?|sides?)\.\s*How many more/i.exec(
+      prompt
+    );
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10))),
+      };
+    }
+    m = /\bneeds\s+(\d+)\s+triangles\.\s*(?:You )?(?:placed|place)\s+(\d+)\.\s*How many more/i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10))),
+      };
+    }
+    m = /3D\s+(\w+)\s+has\s+(\d+)\s+total\s+surfaces?\s*\((\d+)\s+curved\)/i.exec(prompt);
+    if (m) {
+      const rule = K_SOLID_SHAPES_ORACLE[m[1].toLowerCase()];
+      const exp = rule ? rule.flatFaces : Number.parseInt(m[2], 10) - Number.parseInt(m[3], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(exp)) };
+    }
+    m = /How many (straight sides|corners) does an? (\w+) \([^)]+\) have\?/i.exec(prompt);
     if (m) {
       const rule = K2_FLAT_SHAPES_ORACLE[m[2].toLowerCase()];
       if (rule) {
@@ -1398,20 +1504,41 @@ export function verifyTextPromptWithOracle(
     }
   }
 
-  // K Unit 5 & 6 & 7: Shake-and-spill, Teen numbers, Cube bar
+  // K Unit 5 & 6 & 7: Shake-and-spill, Teen numbers, Cube bar, Compare on 0-10 line
   {
-    let m = /Complete\s+(\d+)\s*=\s*(\d+)\s*\+\s*\?/i.exec(prompt);
+    let m = /Complete\s+(\d+)\s*=\s*(\d+)\s*\+\s*(?:\?|___)/i.exec(prompt);
     if (m) {
       const val = Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
     }
-    m = /Break\s+\d+\s+into\s+10\s+and\s+some\s+more\s+ones:\s*(\d+)\s*=\s*10\s*\+\s*\?/i.exec(prompt);
+    m = /(?:Finish the number bond|Find the missing part):\s*(\d+)\s*=\s*(\d+)\s*\+\s*(?:___|\?)/i.exec(prompt);
+    if (m) {
+      const val = Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /Break\s+\d+\s+into\s+(?:10\s+and\s+some\s+more(?:\s+ones)?):\s*(\d+)\s*=\s*10\s*\+\s*(?:\?|___)/i.exec(prompt);
     if (m) {
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - 10)) };
     }
     m = /What teen number is 10 \+ (\d+)\?/i.exec(prompt);
     if (m) {
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(10 + Number.parseInt(m[1], 10))) };
+    }
+    m = /Write the teen number for 1 ten and (\d+) ones?\./i.exec(prompt);
+    if (m) {
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(10 + Number.parseInt(m[1], 10))) };
+    }
+    m = /Compare (\d+) and (\d+) on the 0–10 line.*Which number is greater\?/i.exec(prompt);
+    if (m) {
+      const val = Math.max(Number.parseInt(m[1], 10), Number.parseInt(m[2], 10));
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /Compare the numbers (\d+) and (\d+)\.\s*Write >,\s*<,\s*or =/i.exec(prompt);
+    if (m) {
+      const a = Number.parseInt(m[1], 10);
+      const b = Number.parseInt(m[2], 10);
+      const sym = a > b ? '>' : a < b ? '<' : '=';
+      return { matched: true, ok: ans === sym, reason: `Expected ${sym}, got "${ans}"` };
     }
     m = /You place (\d+) red cubes? and (\d+) blue cubes? end-to-end\./i.exec(prompt);
     if (m) {
@@ -1420,9 +1547,9 @@ export function verifyTextPromptWithOracle(
     }
   }
 
-  // G1 Unit 1 & G2 Unit 1: 1:1 Data Charts
+  // G1 Unit 1 & G2 Unit 1: 1:1 Data Charts & Surveys
   {
-    const m = /1:1 (?:picture|bar) (?:chart|graph) — .+ \(([^)]+)\)\.\s*(.+)$/i.exec(prompt);
+    let m = /1:1 (?:picture|bar) (?:chart|graph) — .+ \(([^)]+)\)\.\s*(.+)$/i.exec(prompt);
     if (m) {
       const cats = m[1].split(',').map((s) => {
         const pm = /^(.+?):\s*(\d+)$/.exec(s.trim())!;
@@ -1439,6 +1566,35 @@ export function verifyTextPromptWithOracle(
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(Math.abs(matched[0].count - matched[1].count))) };
       }
     }
+    m = /Survey(?:\s*\([^)]+\))?:\s*(.+?)\.\s*(.+)$/i.exec(prompt);
+    if (m) {
+      const pairList = m[1].split(/,\s*|\s+and\s+/i);
+      const cats: Array<{ label: string; count: number }> = [];
+      for (const part of pairList) {
+        const pm = /^(.+?)\s+(?:has\s+)?(\d+)$/i.exec(part.trim());
+        if (pm) cats.push({ label: pm[1].trim(), count: Number.parseInt(pm[2], 10) });
+      }
+      if (cats.length >= 2) {
+        const q = m[2];
+        const mentioned = cats.filter((c) => q.includes(c.label));
+        if (/altogether|in all|total|\btogether\b/i.test(q)) {
+          const sum = (mentioned.length >= 2 ? mentioned : cats).reduce((s, c) => s + c.count, 0);
+          return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(sum)) };
+        }
+        if (mentioned.length === 2) {
+          return {
+            matched: true,
+            ...verifyCompoundNumberAnswer(ans, ratFromInt(Math.abs(mentioned[0].count - mentioned[1].count))),
+          };
+        }
+        if (mentioned.length === 1 && cats.length === 2) {
+          return {
+            matched: true,
+            ...verifyCompoundNumberAnswer(ans, ratFromInt(Math.abs(cats[0].count - cats[1].count))),
+          };
+        }
+      }
+    }
   }
 
   // G1 Unit 2: Stories, True/False equations, Missing Balance
@@ -1449,7 +1605,7 @@ export function verifyTextPromptWithOracle(
       const exp = lhs && rhs && ratEq(lhs, rhs) ? 'True' : 'False';
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
     }
-    m = /balance both sides:\s*(.+)$/i.exec(prompt);
+    m = /balance both sides(?:\s+of\s+the\s+equal\s+sign)?:\s*(.+)$/i.exec(prompt);
     if (m) {
       const [lhsStr, rhsStr] = m[1].split('=').map((s) => s.trim());
       const lhsVal = evaluateArithmeticExpr(lhsStr);
@@ -1475,11 +1631,16 @@ export function verifyTextPromptWithOracle(
     }
   }
 
-  // G1 Unit 4 & G2 Unit 5: Place value, 120-chart, Skip-count
+  // G1 Unit 4 & G2 Unit 5: Place value, 120-chart, Skip-count, Open number line
   {
     let m = /2-digit number is made of (\d+) tens?(?:\s+and\s+(\d+)\s+ones?)?\?/i.exec(prompt);
     if (m) {
       const val = Number.parseInt(m[1], 10) * 10 + Number.parseInt(m[2] ?? '0', 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /Count the (\d+) tens? and (\d+) ones?\.\s*Write the 2-digit number/i.exec(prompt);
+    if (m) {
+      const val = Number.parseInt(m[1], 10) * 10 + Number.parseInt(m[2], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
     }
     m = /How many (tens|ones) are in (\d+)\?/i.exec(prompt);
@@ -1493,7 +1654,14 @@ export function verifyTextPromptWithOracle(
       const val = Number.parseInt(m[1], 10) + Number.parseInt(m[2], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
     }
-    m = /3-digit number made of (\d+) hundreds?, (\d+) tens?, and (\d+) ones?\./i.exec(prompt);
+    m = /Start at (\d+) and jump ([+\-−]\d+) on the number line/i.exec(prompt);
+    if (m) {
+      const val = Number.parseInt(m[1], 10) + Number.parseInt(m[2].replace('−', '-'), 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /(?:3-digit number made of|base-ten blocks \(|3-digit number from|number matches|base-ten chart \()\s*(\d+) hundreds?, (\d+) tens?, (?:and )?(\d+) ones?/i.exec(
+      prompt
+    );
     if (m) {
       const val =
         Number.parseInt(m[1], 10) * 100 + Number.parseInt(m[2], 10) * 10 + Number.parseInt(m[3], 10);
@@ -1504,6 +1672,26 @@ export function verifyTextPromptWithOracle(
       const step = Number.parseInt(m[1], 10) * (m[2].toLowerCase() === 'forward' ? 1 : -1);
       const nums = m[3].split(',').map((s) => Number.parseInt(s.trim(), 10));
       const val = nums[nums.length - 1] + step;
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /(?:Start|Begin) at (\d+)[.,]?\s*(?:and\s+)?(?:skip-count|Jump|Count) (forward|backward) by (\d+)s (?:for )?\(?(\d+) hops\)?/i.exec(
+      prompt
+    );
+    if (m) {
+      const dir = m[2].toLowerCase() === 'forward' ? 1 : -1;
+      const val = Number.parseInt(m[1], 10) + dir * Number.parseInt(m[3], 10) * Number.parseInt(m[4], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /Count (forward|backward) by (\d+)s from (\d+) \((\d+) hops\)/i.exec(prompt);
+    if (m) {
+      const dir = m[1].toLowerCase() === 'forward' ? 1 : -1;
+      const val = Number.parseInt(m[3], 10) + dir * Number.parseInt(m[2], 10) * Number.parseInt(m[4], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /Follow (\d+) hops (forward|backward) by (\d+)s starting at (\d+)/i.exec(prompt);
+    if (m) {
+      const dir = m[2].toLowerCase() === 'forward' ? 1 : -1;
+      const val = Number.parseInt(m[4], 10) + dir * Number.parseInt(m[3], 10) * Number.parseInt(m[1], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
     }
   }
@@ -1538,10 +1726,31 @@ export function verifyTextPromptWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) + Number.parseInt(m[2], 10))),
       };
     }
+    m = /\bis (\d+) (?:unit\s+)?cubes? long\.\s*(?:A|An) \w+ is (\d+) (?:unit\s+)?cubes? longer/i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) + Number.parseInt(m[2], 10))),
+      };
+    }
   }
 
   // G1 Unit 7 & G2 Unit 6: Clock, Shares, 2D/3D Shapes, Coins
   {
+    if (/cut into (\d+) equal (?:shares|fourths|halves|quarters)/i.test(prompt)) {
+      const mCut = /cut into (\d+) equal (?:shares|fourths|halves|quarters)(?:\s*\([^)]+\))?\.\s*(?:If\s+)?(\d+)\s+(?:half|halves|fourth|fourths|quarter|quarters)\s+(?:is|are|has|have)\b/i.exec(
+        prompt
+      );
+      if (mCut) {
+        return {
+          matched: true,
+          ...verifyCompoundNumberAnswer(
+            ans,
+            ratFromInt(Number.parseInt(mCut[1], 10) - Number.parseInt(mCut[2], 10))
+          ),
+        };
+      }
+    }
     let m = /short hour hand (?:pointing at|halfway between|just past) (\d+)(?: and \d+)? and its long minute hand pointing (?:straight up |straight down )?at (\d+)\./i.exec(
       prompt
     );
@@ -1601,8 +1810,10 @@ export function verifyTextPromptWithOracle(
               : 'Sphere';
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
     }
-    m = /Count the coins:\s*(.+?)\.\s*How many cents/i.exec(prompt);
-    if (m) {
+    m = /(?:Count the coins(?:\s+in\s+Tray\s+\d+)?|Find the value of Tray \d+|Add up Tray \d+|Sort and count Tray \d+)(?::\s*|\s*\()([^.)]+)\)?/i.exec(
+      prompt
+    );
+    if (m && /(?:quarter|dime|nickel|penn)/i.test(m[1])) {
       let cents = 0;
       for (const part of m[1].split(',')) {
         const cm = /(\d+)\s+(quarters?|dimes?|nickels?|penn(?:y|ies))/i.exec(part.trim());
@@ -1614,6 +1825,14 @@ export function verifyTextPromptWithOracle(
           else if (word.startsWith('nickel')) cents += n * 5;
           else cents += n;
         }
+      }
+      const parsed = parseMathAnswer(ans);
+      if (parsed.kind === 'money') {
+        return {
+          matched: true,
+          ok: parsed.cents === BigInt(cents),
+          reason: `Expected ${cents}¢, got "${ans}"`,
+        };
       }
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(cents)) };
     }
@@ -1628,11 +1847,12 @@ export function verifyTextPromptWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[2], 10) + Number.parseInt(m[3], 10))),
       };
     }
-    m = /A bin holds (\d+) \w+\. \w+ takes out (\d+) \w+/i.exec(prompt);
+    m = /(?:A bin holds|library shelf has) (\d+) \w+\.\s*(?:\w+ takes out|(\d+) are checked out)/i.exec(prompt);
     if (m) {
+      const sub = m[2] ? Number.parseInt(m[2], 10) : Number.parseInt(/takes out (\d+)/i.exec(prompt)![1], 10);
       return {
         matched: true,
-        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10))),
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - sub)),
       };
     }
     m = /starts at (\d+) (?:in|cm) and ends at (\d+) (?:in|cm)/i.exec(prompt);
@@ -1640,6 +1860,13 @@ export function verifyTextPromptWithOracle(
       return {
         matched: true,
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[2], 10) - Number.parseInt(m[1], 10))),
+      };
+    }
+    m = /is (\d+) (?:inches|inch|in|cm) long and (?:a|an) .+ is (\d+) (?:inches|inch|in|cm) longer\./i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) + Number.parseInt(m[2], 10))),
       };
     }
     m = /is (\d+) (?:inches|inch|in|cm) long and an? \w+ is (\d+) (?:inches|inch|in|cm) long\. How many \w+ longer/i.exec(prompt);
@@ -1668,7 +1895,10 @@ export function verifyTextPromptWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[2], 10) - Number.parseInt(m[1], 10))),
       };
     }
-    m = /Pair (\d+) counters by 2s .* Is \d+ Even or Odd\?/i.exec(prompt);
+    m = /(?:Pair|Count the) (\d+) counters by 2s .* Is \d+ Even or Odd\?/i.exec(prompt);
+    if (!m) {
+      m = /Count the (\d+) counters in pairs .* Is \d+ Even or Odd\?/i.exec(prompt);
+    }
     if (m) {
       const exp = Number.parseInt(m[1], 10) % 2 === 0 ? 'Even' : 'Odd';
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
@@ -1684,15 +1914,51 @@ export function verifyTextPromptWithOracle(
 
   // G3 Unit 1..7
   {
-    let m = /array has (\d+) rows with (\d+) tiles/i.exec(prompt);
+    let m = /array (?:has|of) (\d+) rows (?:with|and) (\d+) (?:tiles|columns|per row)/i.exec(prompt);
     if (m) {
       return {
         matched: true,
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10))),
       };
     }
-    if (/How many .+ in all\?$/i.test(prompt) && !/graph/i.test(prompt) && !/hold/i.test(prompt) && !/basket/i.test(prompt)) {
-      const nums = prompt.match(/\b\d+\b/g)?.map(Number) ?? [];
+    m = /Count the tiles in (\d+) rows with (\d+) per row/i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10))),
+      };
+    }
+    m = /(?:Find the total number of .+ in|Count|How many .+ are in) (\d+) equal \w+ (?:of|with) (\d+)/i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10))),
+      };
+    }
+    m = /rectangle has (\d+) rows of (\d+) unit squares/i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10))),
+      };
+    }
+    m = /Split the \d+ × \d+ rectangle into (\d+) × \((\d+) \+ (\d+)\)/i.exec(prompt);
+    if (m) {
+      const val = Number.parseInt(m[1], 10) * (Number.parseInt(m[2], 10) + Number.parseInt(m[3], 10));
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /L-shaped figure \(outer (\d+) × (\d+), corner cut (\d+) × (\d+)\)/i.exec(prompt);
+    if (m) {
+      const val =
+        Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10) -
+        Number.parseInt(m[3], 10) * Number.parseInt(m[4], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    if (
+      /How many .+ in all\?$/i.test(prompt) &&
+      !/graph|hold|basket|beaker|scale|clock|ruler|frame|sides?|corners?/i.test(prompt)
+    ) {
+      const nums = prompt.match(/\b\d+(?:,\d{3})*\b/g)?.map((t) => numFromCommaToken(t)) ?? [];
       if (nums.length === 2) {
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(nums[0] * nums[1])) };
       }
@@ -1760,10 +2026,48 @@ export function verifyTextPromptWithOracle(
       const exp = format12HrClock(parse12HrClock(m[1])! + Number.parseInt(m[2], 10));
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
     }
-    m = /From (\d{1,2}:\d{2}) to (\d{1,2}:\d{2}), how many minutes passed\?/i.exec(prompt);
+    m = /(?:From (\d{1,2}:\d{2}) to (\d{1,2}:\d{2}), how many minutes passed|starts at (\d{1,2}:\d{2}) and ends at (\d{1,2}:\d{2})\.\s*How many minutes)/i.exec(
+      prompt
+    );
     if (m) {
-      const diff = ((parse12HrClock(m[2])! - parse12HrClock(m[1])!) + 720) % 720 || 720;
-      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(diff)) };
+      const t1 = parse12HrClock(m[1] ?? m[3]);
+      const t2 = parse12HrClock(m[2] ?? m[4]);
+      if (t1 !== null && t2 !== null) {
+        const diff = ((t2 - t1) + 720) % 720 || 720;
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(diff)) };
+      }
+    }
+    m = /Find the missing product at the top of the triangle \((\d+) and (\d+)\)/i.exec(prompt);
+    if (m) {
+      const a = Number.parseInt(m[1], 10);
+      const b = Number.parseInt(m[2], 10);
+      const prod = a * b;
+      const [leadStr, eqsStr] = ans.split(';').map((s) => s.trim());
+      const leadRes = verifyCompoundNumberAnswer(leadStr, ratFromInt(prod));
+      const eqCheck = verifyStepsSummaryEquations(eqsStr ?? '');
+      const ok = leadRes.ok && eqCheck.ok && eqCheck.checkedCount >= (a === b ? 2 : 4);
+      return { matched: true, ok, reason: `Fact triangle ${a},${b}: "${ans}"` };
+    }
+    m = /Find the missing factor in the triangle \((\d+) at the top, (\d+) on the left\)/i.exec(prompt);
+    if (m) {
+      const prod = Number.parseInt(m[1], 10);
+      const a = Number.parseInt(m[2], 10);
+      if (a > 0 && prod % a === 0) {
+        const b = prod / a;
+        const [leadStr, eqsStr] = ans.split(';').map((s) => s.trim());
+        const leadRes = verifyCompoundNumberAnswer(leadStr, ratFromInt(b));
+        const eqCheck = verifyStepsSummaryEquations(eqsStr ?? '');
+        const ok = leadRes.ok && eqCheck.ok && eqCheck.checkedCount >= (a === b ? 2 : 4);
+        return { matched: true, ok, reason: `Fact triangle ${prod}/${a}: "${ans}"` };
+      }
+    }
+    m = /Solve using multiplication and division:\s*(\d+)\s*÷\s*(\d+)\s*=\s*\?/i.exec(prompt);
+    if (m) {
+      const a = Number.parseInt(m[1], 10);
+      const b = Number.parseInt(m[2], 10);
+      if (b > 0 && a % b === 0) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(a / b)) };
+      }
     }
     m = /line plot of "[^"]+" \([^)]+\) has measurements:\s*([\d/\s,]+)\.\s*(.+)$/i.exec(prompt);
     if (m) {
@@ -1835,6 +2139,41 @@ export function verifyTextPromptWithOracle(
         Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10) - Number.parseInt(m[3], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(s3)) };
     }
+    m = /Find the total perimeter of this .+ with sides ([\d,\s]+)\./i.exec(prompt);
+    if (m) {
+      const sides = m[1].split(',').map((s) => Number.parseInt(s.trim(), 10)).filter((n) => !Number.isNaN(n));
+      if (sides.length >= 3) {
+        const sum = sides.reduce((a, b) => a + b, 0);
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(sum)) };
+      }
+    }
+    m = /Rect A \((\d+) × (\d+)\) and Rect B \((\d+) × (\d+)\) have the SAME (perimeter|area)/i.exec(prompt);
+    if (m) {
+      const rA = Number.parseInt(m[1], 10);
+      const cA = Number.parseInt(m[2], 10);
+      const rB = Number.parseInt(m[3], 10);
+      const cB = Number.parseInt(m[4], 10);
+      const askArea = m[5].toLowerCase() === 'perimeter';
+      const valA = askArea ? rA * cA : 2 * (rA + cA);
+      const valB = askArea ? rB * cB : 2 * (rB + cB);
+      const pairM = /Rect A:\s*(\d+)\s*(?:sq units|units),\s*Rect B:\s*(\d+)\s*(?:sq units|units)/i.exec(ans);
+      const ok =
+        pairM !== null &&
+        Number.parseInt(pairM[1], 10) === valA &&
+        Number.parseInt(pairM[2], 10) === valB;
+      return { matched: true, ok, reason: `Expected Rect A: ${valA}, Rect B: ${valB}, got "${ans}"` };
+    }
+    m = /(?:Look at this|Classify this) (Square|Rectangle|Rhombus|Parallelogram|Trapezoid)\b/i.exec(prompt);
+    if (m && /category names/i.test(prompt)) {
+      const expectedList = G3_QUAD_HIERARCHY_ORACLE[m[1].toLowerCase()];
+      if (expectedList) {
+        const actualList = ans.split(',').map((s) => s.trim()).filter(Boolean);
+        const ok =
+          expectedList.length === actualList.length &&
+          expectedList.every((e) => actualList.includes(e));
+        return { matched: true, ok, reason: `Expected [${expectedList.join(', ')}], got "${ans}"` };
+      }
+    }
     if (/Which quadrilateral /i.test(prompt)) {
       const exp = /4 equal sides AND 4 right angles/i.test(prompt)
         ? 'Square'
@@ -1861,21 +2200,76 @@ export function verifyTextPromptWithOracle(
       const cnt = getFactorPairsOracle(Number.parseInt(m[1], 10)).length;
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(cnt)) };
     }
-    m = /Is the number (\d+) prime or composite\?/i.exec(prompt);
+    m = /List all factor pairs and all factors of (\d+)\./i.exec(prompt);
+    if (m) {
+      const n = Number.parseInt(m[1], 10);
+      const expFactors = getFactorsOracle(n);
+      const expPairs = getFactorPairsOracle(n).length;
+      const ansM = /^Factors:\s*([\d,\s]+)\s*\((\d+)\s+pairs?\)$/i.exec(ans);
+      const gotFactors = ansM ? ansM[1].split(',').map((s) => Number.parseInt(s.trim(), 10)) : [];
+      const gotPairs = ansM ? Number.parseInt(ansM[2], 10) : -1;
+      const ok =
+        gotPairs === expPairs &&
+        gotFactors.length === expFactors.length &&
+        gotFactors.every((v, idx) => v === expFactors[idx]);
+      return { matched: true, ok, reason: `Expected Factors ${expFactors.join(', ')} (${expPairs} pairs), got "${ans}"` };
+    }
+    m = /(?:Is the number|Is) (\d+) prime or composite\?/i.exec(prompt);
     if (m) {
       const exp = isPrimeOracle(Number.parseInt(m[1], 10)) ? 'Prime' : 'Composite';
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
+    }
+    m = /first 6 multiples of (\d+)\./i.exec(prompt);
+    if (m) {
+      const base = Number.parseInt(m[1], 10);
+      const exp = [1, 2, 3, 4, 5, 6].map((k) => base * k);
+      const got = ans.split(',').map((s) => Number.parseInt(s.trim(), 10));
+      const ok = got.length === 6 && got.every((v, idx) => v === exp[idx]);
+      return { matched: true, ok, reason: `Expected ${exp.join(', ')}, got "${ans}"` };
+    }
+    m = /first 3 common multiples and the LCM of (\d+) and (\d+)\./i.exec(prompt);
+    if (m) {
+      const a = Number.parseInt(m[1], 10);
+      const b = Number.parseInt(m[2], 10);
+      const expLcm = lcmOracle(a, b);
+      const ansM = /^LCM\s*=\s*(\d+)\s*\(\s*Common:\s*([\d,\s]+)\)$/i.exec(ans);
+      const gotLcm = ansM ? Number.parseInt(ansM[1], 10) : -1;
+      const gotCommon = ansM ? ansM[2].split(',').map((s) => Number.parseInt(s.trim(), 10)) : [];
+      const ok =
+        gotLcm === expLcm &&
+        gotCommon.length === 3 &&
+        gotCommon.every((v, idx) => v === expLcm * (idx + 1));
+      return { matched: true, ok, reason: `Expected LCM=${expLcm} (${expLcm},${expLcm * 2},${expLcm * 3}), got "${ans}"` };
     }
     m = /smallest common multiple \(LCM\) of (\d+) and (\d+)\?/i.exec(prompt);
     if (m) {
       const exp = lcmOracle(Number.parseInt(m[1], 10), Number.parseInt(m[2], 10));
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(exp)) };
     }
-    m = /Find the missing numerator:\s*(\d+\/\d+)\s*=\s*\?\/(\d+)/i.exec(prompt);
+    m = /(\d+\/\d+)\s*=\s*\?\/(\d+)/.exec(prompt);
     if (m) {
-      const base = ratFromMixedOrFrac(m[1])!;
-      const exp = ratMul(base, ratFromInt(Number.parseInt(m[2], 10)));
-      return { matched: true, ...verifyCompoundNumberAnswer(ans, exp) };
+      const base = ratFromMixedOrFrac(m[1]);
+      const targetDen = BigInt(m[2]);
+      if (base && targetDen > 0n) {
+        const scaled = ratMul(base, { num: targetDen, den: 1n });
+        if (/\//.test(ans) || /missing\s+numerator\s*=/i.test(ans)) {
+          if (scaled.den !== 1n) {
+            return { matched: true, ok: false, reason: `Non-integer missing numerator for ${m[1]} = ?/${m[2]}` };
+          }
+          return {
+            matched: true,
+            ...verifyCompoundNumberAnswer(ans, base, { expectedMissingNumerator: scaled.num }),
+          };
+        }
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, scaled) };
+      }
+    }
+    m = /Shade (\d+\/\d+\s*\+\s*\d+\/\d+) on the 10×10 grid/i.exec(prompt);
+    if (m) {
+      const val = evaluateArithmeticExpr(m[1]);
+      if (val) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
+      }
     }
     m = /What is 10 times as much as ([\d,]+)\?/i.exec(prompt);
     if (m) {
@@ -1901,7 +2295,9 @@ export function verifyTextPromptWithOracle(
       const times = Number.parseInt(m[2], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(base * times)) };
     }
-    m = /Convert (\d+)\s+([a-zA-Z]+)(?:\s+(\d+)\s+([a-zA-Z]+))?\s+to\s+([a-zA-Z]+)(?:\s*\(([a-zA-Z]+)\))?/i.exec(prompt);
+    m = /(?:Convert|Complete the conversion table and find:|Use the conversion table to convert:)\s*(\d+)\s+([a-zA-Z]+)(?:\s+(\d+)\s+([a-zA-Z]+))?\s+(?:to|=)\s*(?:____\s+)?([a-zA-Z]+)(?:\s*\(([a-zA-Z]+)\))?/i.exec(
+      prompt
+    );
     if (m) {
       const major = Number.parseInt(m[1], 10);
       const fromU = m[2].toLowerCase();
@@ -1953,7 +2349,21 @@ export function verifyTextPromptWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10))),
       };
     }
-    m = /How many lines of symmetry does an? (.+?) have\?/i.exec(prompt);
+    m = /Two adjacent angles make (\d+)° total\. If one part is (\d+)°/i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) - Number.parseInt(m[2], 10))),
+      };
+    }
+    m = /Two non-overlapping angles measure (\d+)° and (\d+)°/i.exec(prompt);
+    if (m) {
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[1], 10) + Number.parseInt(m[2], 10))),
+      };
+    }
+    m = /How many lines of symmetry does (?:an?|this) (.+?) have\?/i.exec(prompt);
     if (m) {
       const exp = G4_SYMMETRY_ORACLE[m[1].trim().toLowerCase()];
       if (exp !== undefined) {
@@ -1970,12 +2380,50 @@ export function verifyTextPromptWithOracle(
         Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10) * Number.parseInt(m[3], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(vol)) };
     }
-    m = /(\d+) sandwiches are shared equally among (\d+) friends/i.exec(prompt);
+    m = /(?:base area and (?:total )?volume (?:of the|for a)|unit cubes fill a|Determine the base area and volume of the)\s+(\d+)\s*×\s*(\d+)\s*×\s*(\d+)\s*(?:(?:rectangular )?prism|box)/i.exec(
+      prompt
+    );
     if (m) {
+      const l = Number.parseInt(m[1], 10);
+      const w = Number.parseInt(m[2], 10);
+      const h = Number.parseInt(m[3], 10);
       return {
         matched: true,
-        ...verifyCompoundNumberAnswer(ans, ratNormalize(BigInt(m[1]), BigInt(m[2]))),
+        ...verifyCompoundNumberAnswer(ans, ratFromInt(l * w * h), {
+          expectedBaseArea: ratFromInt(l * w),
+        }),
       };
+    }
+    m = /composite figure \(A:\s*(\d+)×(\d+)×(\d+)\s*\|\s*B:\s*(\d+)×(\d+)×(\d+)\)/i.exec(prompt);
+    if (m) {
+      const volA = Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10) * Number.parseInt(m[3], 10);
+      const volB = Number.parseInt(m[4], 10) * Number.parseInt(m[5], 10) * Number.parseInt(m[6], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(volA + volB)) };
+    }
+    m = /(?:(\d+) sandwiches are shared equally among (\d+) friends|Share (\d+) sandwiches equally among (\d+) people:\s*\d+\s*÷\s*\d+\s*=\s*___)/i.exec(
+      prompt
+    );
+    if (m) {
+      const a = BigInt(m[1] ?? m[3]);
+      const b = BigInt(m[2] ?? m[4]);
+      return {
+        matched: true,
+        ...verifyCompoundNumberAnswer(ans, ratNormalize(a, b)),
+      };
+    }
+    m = /Shade \d+ copies of \d+\/\d+ to find (\d+\s*×\s*\d+\/\d+)\s*=\s*(?:___|\?)/i.exec(prompt);
+    if (m) {
+      const val = evaluateArithmeticExpr(m[1]);
+      if (val) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
+      }
+    }
+    m = /Use the fraction bar model to find (\d+\s*÷\s*\d+\/\d+|\d+\/\d+\s*÷\s*\d+)\s*=\s*(?:___|\?)/i.exec(prompt);
+    if (m) {
+      const val = evaluateArithmeticExpr(m[1]);
+      if (val) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
+      }
     }
     m = /Without calculating,\s*([\d.]+)\s*×\s*(\d+\/\d+)\s*is\s*______/i.exec(prompt);
     if (m) {
@@ -1984,7 +2432,18 @@ export function verifyTextPromptWithOracle(
       const exp = c < 0 ? 'Less than' : c > 0 ? 'Greater than' : 'Equal to';
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
     }
-    m = /A\s+(Square|Rectangle|Parallelogram|Trapezoid|Right Triangle)(?:\s+on\s+a\s+coordinate\s+grid)?\s+has corners ([A-Z]\(\d+,\s*\d+\)(?:,\s*[A-Z]\(\d+,\s*\d+\))*)\.\s*What is the missing corner\s*([A-Z])?/i.exec(prompt);
+    m = /Plot and label point [A-Z]\((\d+),\s*(\d+)\)/i.exec(prompt);
+    if (m) {
+      const parsed = parseMathAnswer(ans);
+      const ok =
+        parsed.kind === 'pair' &&
+        ratEq(parsed.x, ratFromInt(Number.parseInt(m[1], 10))) &&
+        ratEq(parsed.y, ratFromInt(Number.parseInt(m[2], 10)));
+      return { matched: true, ok, reason: `Expected (${m[1]}, ${m[2]}), got "${ans}"` };
+    }
+    m = /(?:A\s+|Three corners of a\s+)(Square|Rectangle|Parallelogram|Trapezoid|Right Triangle)(?:\s+on\s+a\s+coordinate\s+grid)?\s+(?:has corners|are plotted:?)\s*(?:\(?([A-Z]\(\d+,\s*\d+\)(?:,\s*[A-Z]\(\d+,\s*\d+\))*)\)?)(?:\s*are plotted)?\.\s*(?:What is the missing corner|Find (?:the )?missing (?:vertex|corner))\s*([A-Z])?/i.exec(
+      prompt
+    );
     if (m) {
       const shapeKind = m[1].trim().toLowerCase();
       const pts = Array.from(m[2].matchAll(/([A-Z])\(\s*(\d+)\s*,\s*(\d+)\s*\)/g)).map((pm) => ({
@@ -2070,24 +2529,68 @@ export function verifyTextPromptWithOracle(
     }
   }
 
-  // Missing-addend / Unknown factor / Equivalence / Rounding / Compare / Arithmetic
+  // Missing-addend / Unknown factor / Equivalence / Rounding / Compare / Box Division / Arithmetic
   {
-    let m = /Round ([\d,]+(?:\.\d+)?) to the nearest (10|100|1,000|10,000|100,000|tenth|hundredth)\./i.exec(prompt);
+    let m = /Round ([\d,]+(?:\.\d+)?) to the nearest (10|100|1,000|10,000|100,000|Ones|Tenths|Hundredths|tenth|hundredth)\./i.exec(
+      prompt
+    );
     if (m) {
       const val = ratFromDecimalStr(m[1])!;
       const t = m[2].toLowerCase();
-      const place = t === 'tenth' ? 0.1 : t === 'hundredth' ? 0.01 : numFromCommaToken(m[2]);
+      const place =
+        t === 'ones'
+          ? 1
+          : t === 'tenth' || t === 'tenths'
+            ? 0.1
+            : t === 'hundredth' || t === 'hundredths'
+              ? 0.01
+              : numFromCommaToken(m[2]);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratRoundAtPlace(val, place)) };
     }
-    m = /Compare(?:\s+the\s+[\w-]+(?:\s+[\w-]+)*)?:?\s*([\d.,/]+)\s+___\s+([\d.,/]+)$/i.exec(prompt);
-    if (m) {
-      const a = ratFromMixedOrFrac(m[1])!;
-      const b = ratFromMixedOrFrac(m[2])!;
-      const c = ratCmp(a, b);
-      const exp = c < 0 ? '<' : c > 0 ? '>' : '=';
-      return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
+    m = /Compare(?:\s+without\s+multiplying)?:\s*(.+?)\s*(?:○|___)\s*(.+)$/i.exec(prompt);
+    if (m && !/\b(?:line|fraction strips)\b/i.test(prompt)) {
+      const left = evaluateArithmeticExpr(m[1]);
+      const right = evaluateArithmeticExpr(m[2]);
+      if (left && right) {
+        const cmp = ratCmp(left, right);
+        const sym: '<' | '=' | '>' = cmp < 0 ? '<' : cmp > 0 ? '>' : '=';
+        return {
+          matched: true,
+          ...verifyCompoundNumberAnswer(ans, left, {
+            expectedCmpSymbol: sym,
+            expectedCmpWords: ['Less than', 'Equal to', 'Greater than'],
+          }),
+        };
+      }
     }
-    m = /(\d+)\s*\+\s*\?\s*=\s*(\d+)/.exec(prompt);
+    m = /Compare(?:\s+the\s+[\w-]+(?:\s+[\w-]+)*)?\s+([\d.,/]+)\s+and\s+([\d.,/]+)\s+\(<,\s*=,\s*or\s*>\)\.?$/i.exec(prompt);
+    if (m) {
+      const a = ratFromMixedOrFrac(m[1]);
+      const b = ratFromMixedOrFrac(m[2]);
+      if (a && b) {
+        const c = ratCmp(a, b);
+        const sym: '<' | '=' | '>' = c < 0 ? '<' : c > 0 ? '>' : '=';
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, a, { expectedCmpSymbol: sym }) };
+      }
+    }
+    m = /(?:Compare(?:\s+the\s+[\w-]+(?:\s+[\w-]+)*)?|compare(?:\s+with\s+<,\s*=,\s*or\s*>|\s*\(<,\s*=,\s*>\))?):?\s*([\d.,/]+)\s+___\s+([\d.,/]+)$/i.exec(
+      prompt
+    );
+    if (m) {
+      const a = ratFromMixedOrFrac(m[1]);
+      const b = ratFromMixedOrFrac(m[2]);
+      if (a && b) {
+        const c = ratCmp(a, b);
+        const sym: '<' | '=' | '>' = c < 0 ? '<' : c > 0 ? '>' : '=';
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, a, { expectedCmpSymbol: sym }) };
+      }
+    }
+    m = /(\d+)\s*\+\s*(\d+)\s*=\s*(\d+)\s*\+\s*(?:___|\?)/.exec(prompt);
+    if (m) {
+      const val = Number.parseInt(m[1], 10) + Number.parseInt(m[2], 10) - Number.parseInt(m[3], 10);
+      return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
+    }
+    m = /(\d+)\s*\+\s*(?:\?|___)\s*=\s*(\d+)/.exec(prompt);
     if (m) {
       return {
         matched: true,
@@ -2100,27 +2603,87 @@ export function verifyTextPromptWithOracle(
       const prod = Number.parseInt(m[3], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(prod / known)) };
     }
-    m = /Complete the equivalent fraction:\s*(\d+\/\d+)\s*=\s*\?\/(\d+)/i.exec(prompt);
+    m = /(?:Divide using Box Division|Find the quotient with (?:a )?Box Division(?: grid)?|Use a place-value box grid to divide|Solve with partial-quotient boxes|Split into place-value boxes and divide|Complete the Box Division steps for|Divide using place-value boxes):?\s*([\d,]+)\s*÷\s*(\d+)/i.exec(
+      prompt
+    );
     if (m) {
-      const base = ratFromMixedOrFrac(m[1])!;
-      const exp = ratMul(base, ratFromInt(Number.parseInt(m[2], 10)));
-      return { matched: true, ...verifyCompoundNumberAnswer(ans, exp) };
+      const dividend = BigInt(m[1].replace(/,/g, ''));
+      const divisor = BigInt(m[2]);
+      if (divisor > 0n) {
+        const q = dividend / divisor;
+        const r = dividend % divisor;
+        return {
+          matched: true,
+          ...verifyCompoundNumberAnswer(ans, ratNormalize(dividend, divisor), {
+            expectedQuotient: q,
+            expectedRemainder: r,
+            expectedDivisor: divisor,
+          }),
+        };
+      }
+    }
+    m = /Evaluate\s+([\d.,]+\s*[×÷]\s*10[⁰¹²³⁴⁵])(?:\s*\([^)]+\))?\.?$/i.exec(prompt);
+    if (m) {
+      const val = evaluateArithmeticExpr(m[1]);
+      if (val) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
+      }
+    }
+    m = /(?:Break apart(?:\s+[\d,.]+\s+to\s+find)?|Find the 4 partial products for|Use a 2×2 area model to solve|Use partial products to solve|Compute|Solve|Work out|Multiply|Shade the 10×10 grid to find|Model|Find the partial products for|Find the overlap product for)\s+((?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)\s*×\s*(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+))(?:\s+(?:with|using|by|in|on)\b[^.]*)?\.?$/i.exec(
+      prompt
+    );
+    if (m) {
+      const val = evaluateArithmeticExpr(m[1]);
+      if (val) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
+      }
+    }
+    m = /(?:Find|Add|Combine|Divide)\s+((?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)\s*[+\-−×÷]\s*(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+))(?:\s+(?:using\s+the\s+place-value\s+chart))?\.?/i.exec(
+      prompt
+    );
+    if (m && !/=\s*\?/.test(prompt)) {
+      const val = evaluateArithmeticExpr(m[1]);
+      if (val) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
+      }
     }
     const exprPrompt = prompt
       .replace(/\s*\(write as [^)]+\)\s*$/i, '')
       .replace(/\.\s*Enter\s+[^.]+\.?\s*$/i, '');
     const opMatch =
-      /(?:add|subtract|multiply|divide|solve|find the product|add three numbers|subtract tens|add within 100|subtract within 20|subtract within 1,000|add within 1,000|use a [\w\s-]+ to (?:add|subtract)[^:]*):\s*([^=?]+?)(?:\s*=\s*\?)?\.?\s*$/i.exec(
+      /(?:add|subtract|multiply|divide|solve|find the product|find the sum|find the total on the frames|find the missing part to solve|add three numbers|subtract tens|add within 100|subtract within 20|subtract within 1,000|add within 1,000|fast fact within 5|take away within 5|make a 10 to solve|make a 10 first on the frames|get back to 10 with the number bond to subtract|complete the number bond to subtract|count on with the (?:double )?10-frame|use the (?:double )?10-frame to (?:add|find the sum)|fill the (?:top |double )?10-frame to (?:find|add)|put\b[^:]*\btogether on the frame|use a [\w\s-]+ to (?:add|subtract)[^:]*|add multiples of 10 on the number line|subtract multiples of 10 on the number line):\s*([^=?_]+?)(?:\s*=\s*(?:\?|_+))?\.?\s*$/i.exec(
         exprPrompt
-      ) ?? /:\s*([\d,./\s⁰¹²³⁴⁵]+(?:\s+[+\-−×÷]\s+[\d,./\s⁰¹²³⁴⁵]+)+)\s*(?:=\s*\?|\.)?$/i.exec(exprPrompt);
+      ) ??
+      /(?:fill the 10-frame to find|fill the top 10-frame to find|fill the double 10-frame to add|make a 10 first on the frames:?)\s*([\d,./\s]+\s*[+\-−×÷]\s*[\d,./\s]+?)\s*=\s*(?:\?|_+)\.?$/i.exec(
+        exprPrompt
+      ) ??
+      /:\s*([\d,./\s⁰¹²³⁴⁵]+(?:\s+[+\-−×÷]\s+[\d,./\s⁰¹²³⁴⁵]+)+)\s*(?:=\s*(?:\?|_+)|\.)?$/i.exec(
+        exprPrompt
+      ) ??
+      /^\s*([\d,./\s]+\s+[+\-−×÷]\s+[\d,./\s]+?)\s*(?:=\s*(?:_+|\?))?\.?\s*$/.exec(exprPrompt);
     if (opMatch) {
-      const expr = opMatch[1].replace(/=\s*\?.*$/, '').trim();
+      const expr = opMatch[1].replace(/=\s*(?:\?|_+)[\s.]*$/, '').trim();
       const val = evaluateArithmeticExpr(expr);
       if (val) {
+        const divWholeM = /^([\d,]+)\s*÷\s*([\d,]+)$/.exec(expr);
+        if (divWholeM && (/\bR\b/i.test(ans) || /\//.test(ans))) {
+          const dividend = BigInt(divWholeM[1].replace(/,/g, ''));
+          const divisor = BigInt(divWholeM[2].replace(/,/g, ''));
+          if (divisor > 0n) {
+            return {
+              matched: true,
+              ...verifyCompoundNumberAnswer(ans, val, {
+                expectedQuotient: dividend / divisor,
+                expectedRemainder: dividend % divisor,
+                expectedDivisor: divisor,
+              }),
+            };
+          }
+        }
         return { matched: true, ...verifyCompoundNumberAnswer(ans, val) };
       }
     }
-    const parenEqM = /\(([\d,./\s]+\s*[+\-−×÷]\s*[\d,./\s]+)\s*=\s*\?\)/.exec(prompt);
+    const parenEqM = /\(([\d,./\s]+\s*[+\-−×÷]\s*[\d,./\s]+)\s*=\s*(?:\?|_+)\)/.exec(prompt);
     if (parenEqM) {
       const val = evaluateArithmeticExpr(parenEqM[1]);
       if (val) {

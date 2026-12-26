@@ -191,10 +191,10 @@ export function QuarterInchRulerSvg({
           })}
 
           <text
-            x={startX + 20 * qStep + 10}
+            x={startX + 18 * qStep}
             y={rulerY + 58}
-            textAnchor="end"
-            fontSize="11"
+            textAnchor="middle"
+            fontSize="10.5"
             fontWeight="700"
             fill="#64748b"
           >

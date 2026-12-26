@@ -32,6 +32,7 @@ import {
   ratToMixedString,
   verifyCompoundNumberAnswer,
   verifyStepsSummaryEquations,
+  verifyTextPromptWithOracle,
 } from './mathOracle.ts';
 
 describe('mathOracle exact BigInt rational core', () => {
@@ -211,5 +212,222 @@ describe('mathOracle expression evaluator & multi-format parser', () => {
     expect(isPrimeOracle(2)).toBe(true);
     expect(isPrimeOracle(9)).toBe(false);
     expect(lcmOracle(6, 8)).toBe(24);
+  });
+});
+
+describe('mathOracle worksheet answer-format quirks & K–5 prompt coverage', () => {
+  it('distinguishes additive shape-sides/corners from multiplication (quirk 1)', () => {
+    const kShapes = 'A triangle has 3 sides. A square has 4 sides. How many sides in all?';
+    expect(verifyTextPromptWithOracle(kShapes, '7')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(kShapes, '12')).toMatchObject({ matched: true, ok: false });
+
+    const g1Shapes =
+      'A half-circle has 1 straight side and a trapezoid has 4 straight sides. How many straight sides do they have in all?';
+    expect(verifyTextPromptWithOracle(g1Shapes, '5')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(g1Shapes, '4')).toMatchObject({ matched: true, ok: false });
+  });
+
+  it('validates division/multiplication equations with trailing unit prose (quirk 2)', () => {
+    const sharePrompt =
+      'Equal Sharing: 35 cookies are shared equally into 7 plates. How many cookies go in each plate? Write a division equation.';
+    expect(
+      verifyTextPromptWithOracle(sharePrompt, '35 ÷ 7 = 5 (5 cookies in each plate)')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle(sharePrompt, '35 ÷ 7 = 6 (6 cookies in each plate)')
+    ).toMatchObject({ matched: true, ok: false });
+    expect(
+      verifyTextPromptWithOracle(sharePrompt, '35 ÷ 7 = 5 (6 cookies in each plate)')
+    ).toMatchObject({ matched: true, ok: false });
+
+    const groupPrompt =
+      'Equal Grouping: 54 stickers are packed with 9 in each sheet. How many sheets are filled? Write a division equation.';
+    expect(verifyTextPromptWithOracle(groupPrompt, '54 ÷ 9 = 6 (6 sheets)')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle(groupPrompt, '54 ÷ 9 = 7 (7 sheets)')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+  });
+
+  it('branches equivalent-fraction missing numerator for worksheet annotated vs scalar exit-ticket answers (quirk 3)', () => {
+    const wsPrompt = 'Shade the bottom strip and find the missing numerator: 5/6 = ?/12';
+    expect(verifyTextPromptWithOracle(wsPrompt, '10/12 (missing numerator = 10)')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle(wsPrompt, '10/12 (missing numerator = 9)')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+    expect(verifyTextPromptWithOracle(wsPrompt, '9/12 (missing numerator = 9)')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+
+    const scalarPrompt = 'Find the missing numerator: 5/6 = ?/12';
+    expect(verifyTextPromptWithOracle(scalarPrompt, '10')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(scalarPrompt, '11')).toMatchObject({ matched: true, ok: false });
+  });
+
+  it('validates Box Division R-remainder and mixed-number fractional remainder answers (quirk 4)', () => {
+    const g4Div = 'Find the quotient with a Box Division grid: 1,963 ÷ 5';
+    expect(verifyTextPromptWithOracle(g4Div, '392 R 3')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(g4Div, '392 R 4')).toMatchObject({ matched: true, ok: false });
+
+    const g5Box = 'Use a place-value box grid to divide 730 ÷ 26';
+    expect(verifyTextPromptWithOracle(g5Box, '28 2/26 (28 1/13)')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle(g5Box, '28 2/26 (28 3/13)')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+  });
+
+  it('validates multiplication equations and area-model answers (quirk 5)', () => {
+    const eqPrompt =
+      'Find the total number of apples in 3 equal bags of 8. Write a multiplication equation.';
+    expect(verifyTextPromptWithOracle(eqPrompt, '3 × 8 = 24')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(eqPrompt, '3 × 8 = 21')).toMatchObject({ matched: true, ok: false });
+
+    const areaPrompt =
+      'A rectangle has 3 rows of 8 unit squares. Write a multiplication equation and find the area.';
+    expect(verifyTextPromptWithOracle(areaPrompt, '24 square units (3 × 8 = 24)')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle(areaPrompt, '21 square units (3 × 7 = 21)')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+  });
+
+  it('validates comparison statements and labeled comparison answers (quirk 6)', () => {
+    const fracCmp = 'Mark 7/12 on the 0–1 line and compare with <, =, or >: 7/12 ___ 1/2';
+    expect(verifyTextPromptWithOracle(fracCmp, '7/12 > 1/2')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(fracCmp, '7/12 < 1/2')).toMatchObject({ matched: true, ok: false });
+
+    const decCmp = 'Compare 6.566 and 6.4 (<, =, or >).';
+    expect(verifyTextPromptWithOracle(decCmp, '6.566 > 6.4')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(decCmp, '6.566 < 6.4')).toMatchObject({ matched: true, ok: false });
+
+    const scaleCmp = 'Compare without multiplying: 6 × 1/2  ○  6';
+    expect(verifyTextPromptWithOracle(scaleCmp, '< (Less than)')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle(scaleCmp, '> (Greater than)')).toMatchObject({ matched: true, ok: false });
+    expect(verifyTextPromptWithOracle(scaleCmp, '< (Greater than)')).toMatchObject({ matched: true, ok: false });
+  });
+
+  it('validates protractor classification and volume with Base area (quirk 7)', () => {
+    expect(
+      verifyCompoundNumberAnswer('150° (Obtuse)', ratFromInt(150), { expectedAngleClass: 'Obtuse' }).ok
+    ).toBe(true);
+    expect(
+      verifyCompoundNumberAnswer('150° (Acute)', ratFromInt(150), { expectedAngleClass: 'Obtuse' }).ok
+    ).toBe(false);
+
+    const volPrompt = 'Find the base area and total volume of the 2 × 4 × 3 prism.';
+    expect(verifyTextPromptWithOracle(volPrompt, '24 cubic units (Base = 8)')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle(volPrompt, '24 cubic units (Base = 6)')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+  });
+
+  it('verifies K–2 counting, make-10, compare, place-value, coin, and measurement patterns', () => {
+    // Kindergarten
+    expect(
+      verifyTextPromptWithOracle('Look at the 10-frame. How many more counters make 10? (3 + ___ = 10)', '7')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('Look at the 10-frame. How many more counters make 10? (3 + ___ = 10)', '6')
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(
+      verifyTextPromptWithOracle('Count 10 and 2 ones more on the double 10-frame: 10 + 2 = ___', '12')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('Count 10 and 2 ones more on the double 10-frame: 10 + 2 = ___', '13')
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(verifyTextPromptWithOracle('Compare the numbers 4 and 1. Write >, <, or =.', '>')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle('Compare the numbers 4 and 1. Write >, <, or =.', '<')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+
+    // Grade 1
+    expect(verifyTextPromptWithOracle('Use the 10-frame to add: 2 + 7 = ___', '9')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle('Use the 10-frame to add: 2 + 7 = ___', '8')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+
+    expect(verifyTextPromptWithOracle('Count the 3 tens and 0 ones. Write the 2-digit number.', '30')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle('Count the 3 tens and 0 ones. Write the 2-digit number.', '3')).toMatchObject({
+      matched: true,
+      ok: false,
+    });
+
+    expect(
+      verifyTextPromptWithOracle('Add 24 + 9. Bundle 10 ones into 1 new ten if needed and write the sum.', '33')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('Add 24 + 9. Bundle 10 ones into 1 new ten if needed and write the sum.', '32')
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(
+      verifyTextPromptWithOracle('A leaf is 5 cubes long. A twig is 6 cubes longer. How many cubes long is the twig?', '11 cubes')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('A leaf is 5 cubes long. A twig is 6 cubes longer. How many cubes long is the twig?', '10 cubes')
+    ).toMatchObject({ matched: true, ok: false });
+
+    // Grade 2
+    expect(
+      verifyTextPromptWithOracle('Build the 3-digit number from 6 hundreds, 0 tens, and 4 ones.', '604')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('Build the 3-digit number from 6 hundreds, 0 tens, and 4 ones.', '640')
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(
+      verifyTextPromptWithOracle(
+        'Count the coins in Tray 1 (2 quarters, 3 nickels). Write the total amount in cents.',
+        '65¢'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle(
+        'Count the coins in Tray 1 (2 quarters, 3 nickels). Write the total amount in cents.',
+        '60¢'
+      )
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(
+      verifyTextPromptWithOracle('Count the 14 counters in pairs on the 20-frame. Is 14 Even or Odd?', 'Even')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('Count the 14 counters in pairs on the 20-frame. Is 14 Even or Odd?', 'Odd')
+    ).toMatchObject({ matched: true, ok: false });
+
+    // Grade 5 trailing blank check
+    expect(verifyTextPromptWithOracle('Divide: 768 ÷ 24 = ___', '32')).toMatchObject({ matched: true, ok: true });
+    expect(verifyTextPromptWithOracle('Divide: 768 ÷ 24 = ___', '33')).toMatchObject({ matched: true, ok: false });
   });
 });

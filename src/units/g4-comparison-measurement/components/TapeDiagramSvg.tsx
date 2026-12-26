@@ -25,9 +25,9 @@ export function TapeDiagramSvg({
   const safeTimes = Math.max(2, Math.min(12, times));
   const total = safeBase * safeTimes;
 
-  const startX = 96;
-  const maxTrackW = 432;
-  const segW = Math.max(28, Math.floor(maxTrackW / safeTimes));
+  const startX = 118;
+  const maxTrackW = 410;
+  const segW = Math.max(26, Math.floor(maxTrackW / safeTimes));
   const fullW = segW * safeTimes;
   const barH = 30;
 
@@ -65,7 +65,7 @@ export function TapeDiagramSvg({
           className="h-auto w-full min-w-[490px] max-w-[640px] shrink-0"
         >
           {/* Row 1: Base (1x) */}
-          <text x="86" y="34" textAnchor="end" fontSize="13" fontWeight="800" fill="#334155">
+          <text x="108" y="34" textAnchor="end" fontSize="13" fontWeight="800" fill="#334155">
             Base (1×)
           </text>
           <rect
@@ -102,7 +102,7 @@ export function TapeDiagramSvg({
           )}
 
           {/* Row 2: Multiplicative comparison (times x base) */}
-          <text x="86" y="79" textAnchor="end" fontSize="13" fontWeight="800" fill={groupInk}>
+          <text x="108" y="79" textAnchor="end" fontSize="13" fontWeight="800" fill={groupInk}>
             Compare ({timesLabel})
           </text>
 
@@ -221,7 +221,7 @@ export function TapeDiagramSvg({
           {/* Row 3: Optional Ghost Additive Comparison Bar (a + k) */}
           {showAdditiveGhost && (
             <g>
-              <text x="86" y="127" textAnchor="end" fontSize="12" fontWeight="800" fill="#9f1239">
+              <text x="108" y="127" textAnchor="end" fontSize="12" fontWeight="800" fill="#9f1239">
                 Trap ({safeBase} + {safeTimes})
               </text>
               <rect

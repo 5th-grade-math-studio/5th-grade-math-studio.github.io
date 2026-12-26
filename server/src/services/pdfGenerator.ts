@@ -283,14 +283,13 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
     for (const rawBadge of badges) {
       const badge = sanitizePdfText(rawBadge);
       doc.font('Helvetica-Bold').fontSize(badgeFontSize);
-      const bw = Math.min(CONTENT_WIDTH, doc.widthOfString(badge) + badgePadX * 2);
+      const bw = Math.min(CONTENT_WIDTH, Math.ceil(doc.widthOfString(badge)) + badgePadX * 2 + 2);
       if (bx > MARGIN && bx + bw > MARGIN + CONTENT_WIDTH) {
         bx = MARGIN;
         y += badgeH + 3;
       }
       doc.roundedRect(bx, y, bw, badgeH, 6.5).fillAndStroke(COLORS.indigoBg, COLORS.indigoBg);
       doc.fillColor(COLORS.indigoText).text(badge, bx + badgePadX, y + (isCompactPage1 ? 3 : 4), {
-        width: bw - badgePadX * 2,
         lineBreak: false,
       });
       bx += bw + 5;

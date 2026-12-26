@@ -1692,7 +1692,7 @@ function drawClock(
   }
   const cardinalOnly = r < 26;
   const numFont = r < 14 ? 4.6 : r < 20 ? 5.4 : r < 34 ? 6.0 : 7.5;
-  const lr = r < 14 ? r * 0.66 : r < 34 ? r * 0.72 : r - 12.5;
+  const lr = r < 14 ? r * 0.66 : r < 34 ? r * 0.72 : r - 11;
   for (let n = 1; n <= 12; n++) {
     if (cardinalOnly && n % 3 !== 0) continue;
     const ang = ((n * 30 - 90) * Math.PI) / 180;
@@ -1714,13 +1714,13 @@ function drawClock(
 
   doc
     .moveTo(cx, cy)
-    .lineTo(cx + r * 0.48 * Math.cos(hourRad), cy + r * 0.48 * Math.sin(hourRad))
+    .lineTo(cx + r * 0.40 * Math.cos(hourRad), cy + r * 0.40 * Math.sin(hourRad))
     .lineWidth(2.3)
     .strokeColor(WS_COLORS.ink)
     .stroke();
   doc
     .moveTo(cx, cy)
-    .lineTo(cx + r * 0.75 * Math.cos(minRad), cy + r * 0.75 * Math.sin(minRad))
+    .lineTo(cx + r * 0.56 * Math.cos(minRad), cy + r * 0.56 * Math.sin(minRad))
     .lineWidth(1.5)
     .strokeColor(WS_COLORS.amberStroke)
     .stroke();
@@ -1739,23 +1739,31 @@ function drawRuler(
   const totalQ = maxInches * 4;
   const padX = 20;
   const rulerW = w - padX * 2;
-  const qStep = rulerW / totalQ;
+  const insetX = 10;
+  const tickStartX = x + padX + insetX;
+  const tickSpanW = Math.max(40, rulerW - insetX * 2);
+  const qStep = tickSpanW / totalQ;
   const rulerY = y + (spec.quarterInches !== undefined ? 22 : 12);
   const rulerH = Math.min(30, h - 28);
 
   if (spec.quarterInches !== undefined && spec.quarterInches > 0) {
     const barQ = Math.min(totalQ, Math.max(0, spec.quarterInches));
     doc
-      .roundedRect(x + padX, rulerY - 16, barQ * qStep, 12, 2)
+      .roundedRect(tickStartX, rulerY - 16, barQ * qStep, 12, 2)
       .fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
   }
 
   doc.rect(x + padX, rulerY, rulerW, rulerH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+  const wholeTickH = Math.min(11, Math.max(5, rulerH * 0.38));
+  const halfTickH = Math.max(4, wholeTickH * 0.72);
+  const quarterTickH = Math.max(3, wholeTickH * 0.45);
+  const numY = rulerY + Math.min(rulerH - 9, wholeTickH + 2.5);
+  const numFont = rulerH < 24 ? 7 : 8;
   for (let q = 0; q <= totalQ; q++) {
-    const tx = x + padX + q * qStep;
+    const tx = tickStartX + q * qStep;
     const isWhole = q % 4 === 0;
     const isHalf = q % 4 === 2;
-    const tickH = isWhole ? 13 : isHalf ? 9 : 5.5;
+    const tickH = isWhole ? wholeTickH : isHalf ? halfTickH : quarterTickH;
     doc
       .moveTo(tx, rulerY)
       .lineTo(tx, rulerY + tickH)
@@ -1765,9 +1773,9 @@ function drawRuler(
     if (isWhole) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(8)
+        .fontSize(numFont)
         .fillColor(WS_COLORS.ink)
-        .text(String(q / 4), tx - 10, rulerY + 15, { width: 20, align: 'center', lineBreak: false });
+        .text(String(q / 4), tx - 10, numY, { width: 20, align: 'center', lineBreak: false });
     }
   }
 }
@@ -1982,12 +1990,20 @@ function drawScale(
 
     const pointerDeg = -225 + (mass / maxVal) * 270;
     const pointerRad = (pointerDeg * Math.PI) / 180;
+    const needleLen = compactDial ? Math.max(4, r * 0.48) : Math.max(4, r - 22);
     doc
       .moveTo(cx, cy)
-      .lineTo(cx + Math.max(4, r - (r < 18 ? 5 : 10)) * Math.cos(pointerRad), cy + Math.max(4, r - (r < 18 ? 5 : 10)) * Math.sin(pointerRad))
+      .lineTo(cx + needleLen * Math.cos(pointerRad), cy + needleLen * Math.sin(pointerRad))
       .lineWidth(1.8)
       .strokeColor(WS_COLORS.amberStroke)
       .stroke();
+    doc
+      .circle(
+        cx + Math.max(3, r - (r < 18 ? 2.5 : 4.5)) * Math.cos(pointerRad),
+        cy + Math.max(3, r - (r < 18 ? 2.5 : 4.5)) * Math.sin(pointerRad),
+        r < 18 ? 1.4 : 2.0
+      )
+      .fill(WS_COLORS.amberStroke);
     doc.circle(cx, cy, r < 16 ? 1.8 : 2.4).fill(WS_COLORS.ink);
     const unitFont = r < 18 ? 5.8 : r < 28 ? 6.5 : 7.5;
     const unitY = compactDial ? cy + Math.max(2, r * 0.42) : cy + r - 12;
@@ -3017,7 +3033,7 @@ function drawClockFace(
   }
   const cardinalOnly = r < 26;
   const numFont = r < 14 ? 4.6 : r < 20 ? 5.4 : r < 34 ? 6.0 : 7.5;
-  const lr = r < 14 ? r * 0.66 : r < 34 ? r * 0.72 : r - 12.5;
+  const lr = r < 14 ? r * 0.66 : r < 34 ? r * 0.72 : r - 11;
   for (let n = 1; n <= 12; n++) {
     if (cardinalOnly && n % 3 !== 0) continue;
     const ang = ((n * 30 - 90) * Math.PI) / 180;
@@ -3039,13 +3055,13 @@ function drawClockFace(
 
   doc
     .moveTo(cx, cy)
-    .lineTo(cx + r * 0.48 * Math.cos(hourRad), cy + r * 0.48 * Math.sin(hourRad))
+    .lineTo(cx + r * 0.40 * Math.cos(hourRad), cy + r * 0.40 * Math.sin(hourRad))
     .lineWidth(2.4)
     .strokeColor(WS_COLORS.amberStroke)
     .stroke();
   doc
     .moveTo(cx, cy)
-    .lineTo(cx + r * 0.75 * Math.cos(minRad), cy + r * 0.75 * Math.sin(minRad))
+    .lineTo(cx + r * 0.56 * Math.cos(minRad), cy + r * 0.56 * Math.sin(minRad))
     .lineWidth(1.6)
     .strokeColor(WS_COLORS.indigoStroke)
     .stroke();
@@ -3099,18 +3115,23 @@ function drawRulerMeasure(
 
   const padX = 20;
   const rulerW = w - padX * 2;
-  const stepW = rulerW / maxUnits;
+  const insetX = 10;
+  const tickStartX = x + padX + insetX;
+  const tickSpanW = Math.max(40, rulerW - insetX * 2);
+  const stepW = tickSpanW / maxUnits;
   const rulerY = y + (objUnits > 0 ? 20 : 10);
   const rulerH = Math.min(30, h - 26);
 
   if (objUnits > 0) {
-    const objX = x + padX + startUnit * stepW;
+    const objX = tickStartX + startUnit * stepW;
     const objW = objUnits * stepW;
     fillHatchedRect(doc, objX, rulerY - 15, objW, 12, WS_COLORS.emeraldBg, WS_COLORS.emeraldStroke, '#10B981', true);
     const barText = hideMeasurement ? `${label}: ?` : `${label} (${objUnits} ${spec.unit})`;
-    const textBoxW = Math.max(48, objW - 4);
+    doc.font('Helvetica-Bold').fontSize(7);
+    const barTextW = Math.ceil(doc.widthOfString(barText)) + 8;
+    const textBoxW = Math.min(w - 4, Math.max(48, objW - 4, barTextW));
     const textX = Math.max(x + 2, Math.min(x + w - textBoxW - 2, objX + (objW - textBoxW) / 2));
-    doc.rect(textX + 4, rulerY - 14, Math.max(10, textBoxW - 8), 10).fill(WS_COLORS.emeraldBg);
+    doc.rect(textX + 2, rulerY - 14, Math.max(10, textBoxW - 4), 10).fill(WS_COLORS.emeraldBg);
     doc
       .font('Helvetica-Bold')
       .fontSize(7)
@@ -3123,15 +3144,18 @@ function drawRulerMeasure(
   }
 
   doc.rect(x + padX, rulerY, rulerW, rulerH).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberText);
+  const tickH = Math.min(11, Math.max(5, rulerH * 0.38));
+  const numY = rulerY + Math.min(rulerH - 9, tickH + 2.5);
+  const numFont = rulerH < 24 ? 6.8 : 7.5;
   for (let u = 0; u <= maxUnits; u++) {
-    const tx = x + padX + u * stepW;
-    doc.moveTo(tx, rulerY).lineTo(tx, rulerY + 12).lineWidth(1.1).strokeColor(WS_COLORS.amberText).stroke();
+    const tx = tickStartX + u * stepW;
+    doc.moveTo(tx, rulerY).lineTo(tx, rulerY + tickH).lineWidth(1.1).strokeColor(WS_COLORS.amberText).stroke();
     if (maxUnits <= 15 || u % 2 === 0 || u === maxUnits) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(7.5)
+        .fontSize(numFont)
         .fillColor(WS_COLORS.amberText)
-        .text(String(u), tx - 10, rulerY + 14, { width: 20, align: 'center', lineBreak: false });
+        .text(String(u), tx - 10, numY, { width: 20, align: 'center', lineBreak: false });
     }
   }
 }

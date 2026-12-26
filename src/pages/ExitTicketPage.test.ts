@@ -691,4 +691,72 @@ describe('ExitTicketPage student link isolation', () => {
     expect(html).toContain('Counting &amp; Subitizing 1–10');
     expect(html).not.toMatch(/\sstyle\s*=/i);
   });
+
+  it('parses ?topic=unit-2&go=1 identically to ?u=unit-2&go=1 across route state, sync, and student-locked SSR', () => {
+    const uParams = { u: 'unit-2', s: '202605', go: '1' };
+    const topicParams = { topic: 'unit-2', s: '202605', go: '1' };
+
+    const uState = parseExitTicketRouteState(uParams);
+    const topicState = parseExitTicketRouteState(topicParams);
+    expect(topicState).toEqual(uState);
+    expect(topicState).toEqual({
+      grade: 5,
+      topic: 'unit-2',
+      count: 5,
+      seed: 202605,
+      isStudentLink: true,
+      padSetting: 'focus',
+      syncKey: '5|unit-2|5|202605|1|focus',
+    });
+
+    const uSync = resolveExitTicketRouteSync(uParams, 'initial', false);
+    const topicSync = resolveExitTicketRouteSync(topicParams, 'initial', false);
+    expect(topicSync).toEqual(uSync);
+    expect(topicSync).toEqual({
+      shouldSync: true,
+      nextSyncKey: '5|unit-2|5|202605|1|focus',
+      grade: 5,
+      topic: 'unit-2',
+      count: 5,
+      seed: 202605,
+      studentMode: true,
+      studentLinkLocked: true,
+      padSetting: 'focus',
+    });
+
+    // Idempotent when switching between topic= and canonical u= with identical values
+    expect(resolveExitTicketRouteSync(uParams, topicState.syncKey, true)).toEqual({
+      shouldSync: false,
+      nextSyncKey: topicState.syncKey,
+    });
+
+    // SSR isolation matches ?u=unit-2&go=1 with zero teacher controls
+    const topicHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ExitTicketPage, {
+          params: topicParams,
+          updateParams: vi.fn(),
+        })
+      )
+    );
+    const uHtml = renderToStaticMarkup(
+      createElement(
+        ClassroomProvider,
+        null,
+        createElement(ExitTicketPage, {
+          params: uParams,
+          updateParams: vi.fn(),
+        })
+      )
+    );
+    expect(topicHtml).toBe(uHtml);
+    expect(topicHtml).toContain('Unit 2');
+    expect(topicHtml).toContain('Set #202605');
+    expect(topicHtml).not.toContain('Teacher Builder');
+    expect(topicHtml).not.toContain('Show Answer Key');
+    expect(topicHtml).not.toContain('Print Exit Ticket');
+    expect(topicHtml).not.toMatch(/\sstyle\s*=/i);
+  });
 });

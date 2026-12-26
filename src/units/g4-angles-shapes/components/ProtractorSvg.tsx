@@ -34,7 +34,7 @@ export function ProtractorSvg({
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-2 sm:p-3">
       <svg
-        viewBox="0 0 368 220"
+        viewBox="0 0 368 232"
         className="h-auto w-full max-w-[500px]"
         role="img"
         aria-label={
@@ -45,7 +45,7 @@ export function ProtractorSvg({
       >
         {/* Translucent protractor semicircle body */}
         <path
-          d={`M ${cx - r - 8} ${cy} A ${r + 8} ${r + 8} 0 0 1 ${cx + r + 8} ${cy} L ${cx + r + 8} ${cy + 18} L ${cx - r - 8} ${cy + 18} Z`}
+          d={`M ${cx - r - 8} ${cy} A ${r + 8} ${r + 8} 0 0 1 ${cx + r + 8} ${cy} L ${cx + r + 8} ${cy + 25} L ${cx - r - 8} ${cy + 25} Z`}
           fill="#ffffff"
           fillOpacity="0.94"
           stroke="#94a3b8"
@@ -194,10 +194,10 @@ export function ProtractorSvg({
         })}
 
         {/* Scale Legend Labels near base */}
-        <text x={cx + r - 22} y={cy + 13} textAnchor="middle" fontSize="9" fontWeight="800" fill="#4f46e5">
+        <text x={cx + r - 24} y={cy + 20} textAnchor="middle" fontSize="9" fontWeight="800" fill="#4f46e5">
           0° Inner
         </text>
-        <text x={cx - r + 22} y={cy + 13} textAnchor="middle" fontSize="9" fontWeight="700" fill="#475569">
+        <text x={cx - r + 24} y={cy + 20} textAnchor="middle" fontSize="9" fontWeight="700" fill="#475569">
           0° Outer
         </text>
 
@@ -206,7 +206,7 @@ export function ProtractorSvg({
           <g>
             <rect
               x={cx - 34}
-              y={cy + 20}
+              y={cy + 29}
               width="68"
               height="20"
               rx="10"
@@ -216,7 +216,7 @@ export function ProtractorSvg({
             />
             <text
               x={cx}
-              y={cy + 33.5}
+              y={cy + 42.5}
               textAnchor="middle"
               fontSize="11"
               fontWeight="900"

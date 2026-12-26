@@ -39,6 +39,7 @@ const MIXED_TOPICS = new Set<ExitTicketTopic>([
 
 const ORGANIC_MIN_AVG_SCORE = 98.0;
 const ORGANIC_MAX_WARN_RATE = 0.08;
+const UNIT_WORKSHEET_ORACLE_FLOOR = 0.75;
 
 const DISCRETE_NOUNS_RE =
   /\b(\d+(?:,\d{3})*(?:\.\d+)?|\d+\/\d+)\s+(?!1-unit\b)(people|teammates?|siblings?|students?|friends?|musicians?|sprinters?|bowls?|crates?|box(?:es)?|bags?|trays?|bins?|pots?|baskets?|cupcakes?|stickers?|books?|markers?|apples?|muffins?|ducks?|frogs?|birds?|turtles?|beads?|unit cubes?|cubes?|tiles?|banners?|seats?|cards?|marbles?|crayons?|seedlings?|rolls?|tulip bulbs?|bulbs?|visitors?|art tables?|giant sub sandwich(?:es)?|batch(?:es)?)\b/gi;
@@ -57,11 +58,24 @@ function makeSeededRng(seed: number): () => number {
 }
 
 interface OrganicFinding {
-  kind: 'hard-craft' | 'narration' | 'oracle' | 'diagram' | 'plausibility' | 'ratchet';
+  kind: 'hard-craft' | 'narration' | 'oracle' | 'diagram' | 'plausibility' | 'ratchet' | 'coverage-floor';
   surface: 'unit-worksheet' | 'exit-ticket' | 'warm-up' | 'review-packet' | 'word-problem';
   seed: number;
   source: string;
   detail: string;
+}
+
+interface OracleSurfaceStat {
+  matched: number;
+  total: number;
+}
+
+interface UnmatchedGeneratorStat {
+  id: string;
+  unmatched: number;
+  total: number;
+  samplePrompt?: string;
+  sampleAnswer?: string;
 }
 
 function parseSeedArg(): { isoDate: string; baseSeed: number; custom: boolean } {
@@ -108,6 +122,14 @@ function main(): void {
   let diagramCount = 0;
   let plausibilityCount = 0;
   let ratchetCount = 0;
+  let coverageFloorCount = 0;
+
+  const oracleStats: Record<'unit-worksheet' | 'exit-ticket' | 'review-packet', OracleSurfaceStat> = {
+    'unit-worksheet': { matched: 0, total: 0 },
+    'exit-ticket': { matched: 0, total: 0 },
+    'review-packet': { matched: 0, total: 0 },
+  };
+  const unmatchedByGenerator = new Map<string, UnmatchedGeneratorStat>();
 
   const pushFinding = (f: OrganicFinding) => {
     findings.push(f);
@@ -117,6 +139,7 @@ function main(): void {
     else if (f.kind === 'diagram') diagramCount += 1;
     else if (f.kind === 'plausibility') plausibilityCount += 1;
     else if (f.kind === 'ratchet') ratchetCount += 1;
+    else if (f.kind === 'coverage-floor') coverageFloorCount += 1;
   };
 
   const checkNarration = (
@@ -224,6 +247,34 @@ function main(): void {
             });
           }
         }
+
+        const wsOracle = verifyTextPromptWithOracle(p.prompt, p.answer);
+        oracleStats['unit-worksheet'].total += 1;
+        let genStat = unmatchedByGenerator.get(entry.id);
+        if (!genStat) {
+          genStat = { id: entry.id, unmatched: 0, total: 0 };
+          unmatchedByGenerator.set(entry.id, genStat);
+        }
+        genStat.total += 1;
+        if (wsOracle.matched) {
+          oracleStats['unit-worksheet'].matched += 1;
+          oracleChecked += 1;
+          if (!wsOracle.ok) {
+            pushFinding({
+              kind: 'oracle',
+              surface: 'unit-worksheet',
+              seed,
+              source: src,
+              detail: `${wsOracle.reason ?? 'Oracle mismatch'} (prompt="${p.prompt}", answer="${p.answer}")`,
+            });
+          }
+        } else {
+          genStat.unmatched += 1;
+          if (genStat.samplePrompt === undefined) {
+            genStat.samplePrompt = p.prompt;
+            genStat.sampleAnswer = p.answer;
+          }
+        }
       });
     }
   }
@@ -283,7 +334,9 @@ function main(): void {
         }
 
         const oracle = verifyTextPromptWithOracle(q.prompt, q.expectedDisplay);
+        oracleStats['exit-ticket'].total += 1;
         if (oracle.matched) {
+          oracleStats['exit-ticket'].matched += 1;
           oracleChecked += 1;
           if (!oracle.ok) {
             pushFinding({
@@ -412,7 +465,9 @@ function main(): void {
           }
 
           const oracle = verifyTextPromptWithOracle(p.prompt, p.expectedDisplay);
+          oracleStats['review-packet'].total += 1;
           if (oracle.matched) {
+            oracleStats['review-packet'].matched += 1;
             oracleChecked += 1;
             if (!oracle.ok) {
               pushFinding({
@@ -579,13 +634,58 @@ function main(): void {
     });
   }
 
+  const itemFloors: Array<{
+    surface: OrganicFinding['surface'];
+    key: string;
+    actual: number;
+    min: number;
+  }> = [
+    { surface: 'unit-worksheet', key: 'unit-worksheet', actual: worksheetItems, min: WORKSHEET_BUILDERS.length * 5 },
+    { surface: 'exit-ticket', key: 'exit-ticket', actual: exitTicketItems, min: singleTopics.length * 20 },
+    { surface: 'warm-up', key: 'warm-up', actual: warmUpItems, min: GRADE_LIST.length * 28 },
+    { surface: 'review-packet', key: 'review-packet', actual: reviewPacketItems, min: GRADE_LIST.length * 12 },
+    { surface: 'word-problem', key: 'word-problem', actual: wordProblemItems, min: WORD_PROBLEM_MATRIX.length },
+  ];
+  for (const floor of itemFloors) {
+    if (floor.actual < floor.min) {
+      pushFinding({
+        kind: 'coverage-floor',
+        surface: floor.surface,
+        seed: baseSeed,
+        source: `coverage-floor:${floor.key}`,
+        detail: `Item count ${floor.actual} fell below minimum floor ${floor.min}`,
+      });
+    }
+  }
+
+  const wsOracleTotal = oracleStats['unit-worksheet'].total;
+  const wsOracleMatched = oracleStats['unit-worksheet'].matched;
+  const wsOracleCoverage = wsOracleTotal > 0 ? wsOracleMatched / wsOracleTotal : 0;
+  if (wsOracleCoverage < UNIT_WORKSHEET_ORACLE_FLOOR) {
+    pushFinding({
+      kind: 'coverage-floor',
+      surface: 'unit-worksheet',
+      seed: baseSeed,
+      source: 'coverage-floor:unit-worksheet-oracle',
+      detail: `Unit worksheet oracle coverage ${(wsOracleCoverage * 100).toFixed(1)}% (${wsOracleMatched}/${wsOracleTotal}) fell below floor ${(UNIT_WORKSHEET_ORACLE_FLOOR * 100).toFixed(0)}%`,
+    });
+  }
+
+  const formatOraclePct = (s: OracleSurfaceStat) =>
+    s.total > 0 ? `${((s.matched * 100) / s.total).toFixed(1)}%` : '0.0%';
+
+  const rankedUnmatched = [...unmatchedByGenerator.values()]
+    .filter((g) => g.unmatched > 0)
+    .sort((a, b) => b.unmatched - a.unmatched || a.id.localeCompare(b.id));
+
   const passed =
     hardCraftCount === 0 &&
     narrationCount === 0 &&
     oracleCount === 0 &&
     diagramCount === 0 &&
     plausibilityCount === 0 &&
-    ratchetCount === 0;
+    ratchetCount === 0 &&
+    coverageFloorCount === 0;
   const status = passed ? 'PASS' : 'FAIL';
 
   const reportLines: string[] = [
@@ -620,8 +720,34 @@ function main(): void {
     `| Diagram mismatches | ${diagramCount} |`,
     `| Plausibility findings | ${plausibilityCount} |`,
     `| Ratchet breaches | ${ratchetCount} |`,
+    `| Coverage floor breaches | ${coverageFloorCount} |`,
+    '',
+    '## Oracle Match Coverage',
+    '',
+    '| Surface | Matched | Total | Coverage % |',
+    '| --- | ---: | ---: | ---: |',
+    `| unit-worksheet | ${oracleStats['unit-worksheet'].matched} | ${oracleStats['unit-worksheet'].total} | ${formatOraclePct(oracleStats['unit-worksheet'])} |`,
+    `| exit-ticket | ${oracleStats['exit-ticket'].matched} | ${oracleStats['exit-ticket'].total} | ${formatOraclePct(oracleStats['exit-ticket'])} |`,
+    `| review-packet | ${oracleStats['review-packet'].matched} | ${oracleStats['review-packet'].total} | ${formatOraclePct(oracleStats['review-packet'])} |`,
+    '',
+    '## Ranked Top Unmatched Unit Worksheet Generators',
     '',
   ];
+
+  if (rankedUnmatched.length > 0) {
+    reportLines.push(
+      '| Generator | Unmatched / Total | Sample Prompt | Sample Answer |',
+      '| --- | ---: | --- | --- |'
+    );
+    for (const g of rankedUnmatched.slice(0, 15)) {
+      const sp = (g.samplePrompt ?? '').replace(/\|/g, '\\|');
+      const sa = (g.sampleAnswer ?? '').replace(/\|/g, '\\|');
+      reportLines.push(`| \`${g.id}\` | ${g.unmatched} / ${g.total} | ${sp} | ${sa} |`);
+    }
+    reportLines.push('');
+  } else {
+    reportLines.push('All unit worksheet prompts matched the independent text oracle.', '');
+  }
 
   if (findings.length > 0) {
     reportLines.push(`## Findings (${findings.length} total, showing first 25)`, '');
@@ -630,14 +756,14 @@ function main(): void {
     }
     reportLines.push('');
   } else {
-    reportLines.push('## Findings', '', 'Zero hard craft, narration/grammar, math-oracle, diagram, plausibility, or ratchet issues across all fresh random seeds.', '');
+    reportLines.push('## Findings', '', 'Zero hard craft, narration/grammar, math-oracle, diagram, plausibility, ratchet, or coverage-floor issues across all fresh random seeds.', '');
   }
 
   fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true });
   fs.writeFileSync(REPORT_PATH, reportLines.join('\n'), 'utf8');
 
   console.log(
-    `Organic Fresh-Seed Sanity Audit (seeds ${seeds.join(',')}): ${status} — ${totalItems} fresh items · avg ${avgScore}/100 · min ${craftMin}/100 · warn ${warnRatePct}% · ${hardCraftCount} hard · ${narrationCount} narration · ${oracleCount} oracle · ${diagramCount} diagram · ${plausibilityCount} plausibility · ${ratchetCount} ratchet`
+    `Organic Fresh-Seed Sanity Audit (seeds ${seeds.join(',')}): ${status} — ${totalItems} fresh items · ws-oracle ${formatOraclePct(oracleStats['unit-worksheet'])} (${wsOracleMatched}/${wsOracleTotal}) · avg ${avgScore}/100 · min ${craftMin}/100 · warn ${warnRatePct}% · ${hardCraftCount} hard · ${narrationCount} narration · ${oracleCount} oracle · ${diagramCount} diagram · ${plausibilityCount} plausibility · ${ratchetCount} ratchet · ${coverageFloorCount} coverage-floor`
   );
   if (!passed) {
     for (const f of findings.slice(0, 15)) {

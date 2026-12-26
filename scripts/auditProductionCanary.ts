@@ -195,17 +195,19 @@ function killTree(proc: ChildProcess | null): void {
   }
 }
 
-function parseCliArgs(argv: readonly string[]): {
+export function parseCliArgs(argv: readonly string[]): {
   siteUrl: string;
   apiUrl: string;
   json: boolean;
   apiOnly: boolean;
+  deep: boolean;
   reportPath: string | null;
 } {
   let siteUrl = process.env.CANARY_SITE_URL?.trim() || DEFAULT_SITE_URL;
   let apiUrl = process.env.CANARY_API_URL?.trim() || DEFAULT_API_URL;
   let json = false;
   let apiOnly = false;
+  let deep = false;
   let reportPath: string | null = null;
 
   for (const arg of argv) {
@@ -217,6 +219,8 @@ function parseCliArgs(argv: readonly string[]): {
       json = true;
     } else if (arg === '--api-only') {
       apiOnly = true;
+    } else if (arg === '--deep') {
+      deep = true;
     } else if (arg.startsWith('--report=')) {
       const value = arg.slice('--report='.length).trim();
       reportPath = value.length > 0 ? value : null;
@@ -229,7 +233,7 @@ function parseCliArgs(argv: readonly string[]): {
   const parsedApi = new URL(apiUrl);
   const normalizedApiUrl = `${parsedApi.origin}${parsedApi.pathname.replace(/\/+$/, '')}`;
 
-  return { siteUrl: normalizedSiteUrl, apiUrl: normalizedApiUrl, json, apiOnly, reportPath };
+  return { siteUrl: normalizedSiteUrl, apiUrl: normalizedApiUrl, json, apiOnly, deep, reportPath };
 }
 
 function parseHtmlAttributes(tagHtml: string): Record<string, string> {
@@ -1300,15 +1304,256 @@ export function formatCanaryMarkdown(report: CanaryReport): string {
   return `${lines.join('\n')}\n`;
 }
 
+export async function checkDeepStoryRemixCanary(
+  normalizedApiUrl: string,
+  precheckedStoryServiceReady?: boolean
+): Promise<CanaryCheckResult> {
+  const start = Date.now();
+  const errors: string[] = [];
+  const checkName = 'Deep Story Remix Canary (K ELL EN, G2 Standard ES, G4 Challenge EN)';
+  const MAX_LATENCY_MS = 25000;
+
+  try {
+    let storyServiceReady = false;
+    if (typeof precheckedStoryServiceReady === 'boolean') {
+      storyServiceReady = precheckedStoryServiceReady;
+    } else {
+      const health = await fetchApiHealth(normalizedApiUrl);
+      errors.push(...health.errors);
+      storyServiceReady = health.storyServiceReady;
+    }
+
+    const remixUrl = `${normalizedApiUrl}/api/v1/stories/remix`;
+    const cases: ReadonlyArray<{
+      label: string;
+      forbiddenAnswer: string;
+      payload: {
+        grade: 0 | 2 | 4;
+        category: string;
+        standard: string;
+        operationSummary: string;
+        requiredNumbers: string[];
+        baseScenario: string;
+        baseClueReason: string;
+        theme: 'animals' | 'nature' | 'makerspace';
+        readingLevel: 'ell' | 'standard' | 'challenge';
+        language: 'en' | 'es';
+        variationSeed: number;
+      };
+    }> = [
+      {
+        label: 'Kindergarten ELL EN',
+        forbiddenAnswer: '4',
+        payload: {
+          grade: 0,
+          category: 'Make 10',
+          standard: 'K.OA.A.4',
+          operationSummary: '6 plus unknown part equals 10',
+          requiredNumbers: ['6', '10'],
+          baseScenario:
+            'Maya puts 6 yellow blocks on a 10-frame. How many more blocks does she need to make 10?',
+          baseClueReason:
+            'Start at 6 and count up to 10 to find the missing part.',
+          theme: 'animals',
+          readingLevel: 'ell',
+          language: 'en',
+          variationSeed: 1,
+        },
+      },
+      {
+        label: 'Grade 2 Standard ES',
+        forbiddenAnswer: '75',
+        payload: {
+          grade: 2,
+          category: 'Add Within 100',
+          standard: '2.NBT.B.5',
+          operationSummary: '48 plus 27 equals unknown total',
+          requiredNumbers: ['48', '27'],
+          baseScenario:
+            'Una biblioteca tiene 48 libros de ciencias y recibe 27 libros nuevos. ¿Cuántos libros hay en total?',
+          baseClueReason:
+            'Juntar 48 libros y 27 libros más significa sumar 48 más 27.',
+          theme: 'nature',
+          readingLevel: 'standard',
+          language: 'es',
+          variationSeed: 2,
+        },
+      },
+      {
+        label: 'Grade 4 Challenge EN',
+        forbiddenAnswer: '144',
+        payload: {
+          grade: 4,
+          category: 'Multi-Digit Division',
+          standard: '4.NBT.B.6',
+          operationSummary: '864 divided by 6 equals unknown quotient',
+          requiredNumbers: ['864', '6'],
+          baseScenario:
+            'A science museum packs 864 fossil kits equally into 6 crates for local schools. How many kits go in each crate?',
+          baseClueReason:
+            'Sharing 864 kits equally among 6 crates means dividing 864 by 6.',
+          theme: 'makerspace',
+          readingLevel: 'challenge',
+          language: 'en',
+          variationSeed: 3,
+        },
+      },
+    ];
+
+    const timings: string[] = [];
+    for (const c of cases) {
+      const reqStart = Date.now();
+      const res = await fetch(remixUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(c.payload),
+        signal: AbortSignal.timeout(MAX_LATENCY_MS),
+      });
+      const reqMs = Date.now() - reqStart;
+      timings.push(`${c.label}=${reqMs}ms`);
+      if (reqMs > MAX_LATENCY_MS) {
+        errors.push(`[${c.label}] Latency ${reqMs}ms exceeded ${MAX_LATENCY_MS}ms budget.`);
+      }
+
+      if (res.status !== 200) {
+        const preview = (await res.text()).slice(0, 300);
+        errors.push(
+          `[${c.label}] POST ${remixUrl} returned HTTP ${res.status} (storyServiceReady=${String(storyServiceReady)}): ${preview}`
+        );
+        continue;
+      }
+
+      const data = (await res.json()) as {
+        scenario?: unknown;
+        cluePhrases?: unknown;
+        clueReason?: unknown;
+        vocab?: unknown;
+        usedFallback?: unknown;
+      };
+
+      if (typeof data.scenario !== 'string' || data.scenario.trim().length < 10) {
+        errors.push(`[${c.label}] Invalid scenario: ${JSON.stringify(data.scenario)}`);
+      }
+      if (
+        !Array.isArray(data.cluePhrases) ||
+        data.cluePhrases.length < 1 ||
+        !data.cluePhrases.every((p) => typeof p === 'string' && p.trim().length > 0)
+      ) {
+        errors.push(`[${c.label}] Expected non-empty cluePhrases array, got: ${JSON.stringify(data.cluePhrases)}`);
+      }
+      if (typeof data.clueReason !== 'string' || data.clueReason.trim().length < 5) {
+        errors.push(`[${c.label}] Invalid clueReason: ${JSON.stringify(data.clueReason)}`);
+      }
+      if (
+        !Array.isArray(data.vocab) ||
+        !data.vocab.every(
+          (v) =>
+            Boolean(v) &&
+            typeof v === 'object' &&
+            typeof (v as { term?: unknown }).term === 'string' &&
+            typeof (v as { definition?: unknown }).definition === 'string'
+        )
+      ) {
+        errors.push(`[${c.label}] Invalid vocab array: ${JSON.stringify(data.vocab)}`);
+      }
+      if (typeof data.usedFallback !== 'boolean') {
+        errors.push(`[${c.label}] Expected boolean usedFallback, got: ${JSON.stringify(data.usedFallback)}`);
+      } else if (storyServiceReady && data.usedFallback !== false) {
+        errors.push(`[${c.label}] storyServiceReady=true but returned usedFallback=true`);
+      }
+
+      const scenarioStr = typeof data.scenario === 'string' ? data.scenario : '';
+      const clueReasonStr = typeof data.clueReason === 'string' ? data.clueReason : '';
+      const cluesStr = Array.isArray(data.cluePhrases)
+        ? data.cluePhrases.filter((p): p is string => typeof p === 'string').join(' ')
+        : '';
+      const vocabStr = Array.isArray(data.vocab)
+        ? data.vocab
+            .map((v) =>
+              v && typeof v === 'object'
+                ? `${String((v as { term?: unknown }).term ?? '')} ${String((v as { definition?: unknown }).definition ?? '')}`
+                : ''
+            )
+            .join(' ')
+        : '';
+
+      for (const reqNum of c.payload.requiredNumbers) {
+        const escaped = reqNum.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const numRe = new RegExp(`(?<!\\d)${escaped}(?!\\d)`);
+        if (!numRe.test(scenarioStr)) {
+          errors.push(
+            `[${c.label}] Scenario did not preserve required number ${reqNum}: "${scenarioStr.slice(0, 160)}"`
+          );
+        }
+      }
+
+      const combined = `${scenarioStr} ${clueReasonStr} ${cluesStr}`;
+      const leakRe = new RegExp(`(?<!\\d)${c.forbiddenAnswer}(?!\\d)`);
+      if (leakRe.test(combined)) {
+        errors.push(
+          `[${c.label}] Payload leaked answer ${c.forbiddenAnswer}: "${combined.slice(0, 200)}"`
+        );
+      }
+
+      const fullText = `${combined} ${vocabStr}`;
+      if (/\b(?:NaN|undefined|Infinity|Gemini|LLM|Powered by AI)\b|\[object Object\]/i.test(fullText)) {
+        errors.push(
+          `[${c.label}] Payload contained forbidden/broken token: "${fullText.slice(0, 200)}"`
+        );
+      }
+
+      if (c.payload.language === 'es') {
+        const spanishMatches =
+          scenarioStr.match(
+            /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:de|la|el|en|los|las|un|una|con|por|para|cada|cu[aá]ntos|cu[aá]ntas|entre|tiene|tienen|hay|del|al|total|libros|y|m[aá]s)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/gi
+          ) ?? [];
+        if (spanishMatches.length < 2) {
+          errors.push(
+            `[${c.label}] Expected Spanish tokens >= 2 in scenario (found ${spanishMatches.length}): "${scenarioStr.slice(0, 180)}"`
+          );
+        }
+        if (/\b(?:How many|Find the|Show your work|altogether)\b/i.test(scenarioStr)) {
+          errors.push(
+            `[${c.label}] Spanish scenario contained English boilerplate: "${scenarioStr.slice(0, 180)}"`
+          );
+        }
+      }
+    }
+
+    return {
+      name: checkName,
+      ok: errors.length === 0,
+      durationMs: Date.now() - start,
+      detail: `3 deep remix profiles checked (${timings.join(', ')}), requiredNumbers preserved, answers un-leaked`,
+      errors,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    errors.push(msg);
+    return {
+      name: checkName,
+      ok: false,
+      durationMs: Date.now() - start,
+      detail: msg,
+      errors,
+    };
+  }
+}
+
 export async function runProductionCanary(options?: {
   siteUrl?: string;
   apiUrl?: string;
   apiOnly?: boolean;
+  deep?: boolean;
 }): Promise<CanaryReport> {
   const totalStart = Date.now();
   const rawSite = options?.siteUrl ?? DEFAULT_SITE_URL;
   const rawApi = options?.apiUrl ?? DEFAULT_API_URL;
   const apiOnly = options?.apiOnly === true;
+  const deep = options?.deep === true;
   const parsedSite = new URL(rawSite.trim());
   const siteUrl = parsedSite.href.endsWith('/') ? parsedSite.href : `${parsedSite.href}/`;
   const parsedApi = new URL(rawApi.trim());
@@ -1330,6 +1575,9 @@ export async function runProductionCanary(options?: {
   checks.push(await checkLiveApiHealthAndPdf(apiUrl, health));
   checks.push(await checkLiveStoryRemixCanary(apiUrl, health.storyServiceReady));
   checks.push(await checkLiveSpanishBatchWorksheetRemixCanary(apiUrl, health.storyServiceReady));
+  if (deep) {
+    checks.push(await checkDeepStoryRemixCanary(apiUrl, health.storyServiceReady));
+  }
 
   if (!apiOnly) {
     checks.push(await checkZeroThirdPartyBrowserRequests(siteUrl));
@@ -1347,8 +1595,8 @@ export async function runProductionCanary(options?: {
 }
 
 async function main(): Promise<void> {
-  const { siteUrl, apiUrl, json, apiOnly, reportPath } = parseCliArgs(process.argv.slice(2));
-  const report = await runProductionCanary({ siteUrl, apiUrl, apiOnly });
+  const { siteUrl, apiUrl, json, apiOnly, deep, reportPath } = parseCliArgs(process.argv.slice(2));
+  const report = await runProductionCanary({ siteUrl, apiUrl, apiOnly, deep });
 
   if (reportPath) {
     const resolvedReportPath = path.resolve(reportPath);

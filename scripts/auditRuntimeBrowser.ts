@@ -4931,6 +4931,740 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       '/perf-memory-probe',
       '1366x768'
     );
+
+    // ==================== R3 Probe 6: Student-Locked Anti-Cheat DOM & URL Guard ====================
+    if (isDirectRun) console.log('[audit] R3 Probe 6: student-locked anti-cheat DOM & URL guard...');
+    await setViewport(1280, 800, false);
+    let antiCheatOk = true;
+    const antiCheatDetails: string[] = [];
+
+    const checkStudentLockedRoute = async (
+      hashRoute: string,
+      expectedQuestions: ReturnType<typeof generateExitTicket>,
+      forbiddenControlPatterns: readonly string[],
+      originUrl: string
+    ) => {
+      resetCollectors(hashRoute, '1280x800-r3-anticheat');
+      await coldNavigateUrl(`${originUrl}/${hashRoute}`);
+      await auditCurrentDom(true);
+
+      const nonChoiceAnswers = expectedQuestions
+        .filter((q) => q.inputKind !== 'choice')
+        .map((q) => ({
+          id: q.id,
+          prompt: q.prompt,
+          expected: q.expectedDisplay.trim(),
+        }))
+        .filter(
+          (item) =>
+            item.expected.length > 1 &&
+            !/^\d$/.test(item.expected) &&
+            !item.prompt.includes(item.expected)
+        );
+
+      const domAudit = await cdp!.eval<{
+        leakedControls: string[];
+        hasBuilderForm: boolean;
+        innerText: string;
+        textContent: string;
+        attrDump: string;
+        innerHtml: string;
+        scrollOverflow: boolean;
+      }>(`
+        (() => {
+          const ws = document.getElementById('app-shell-workspace') || document.body;
+          const visibleControls = Array.from(ws.querySelectorAll('button, a, summary, [role="tab"]'))
+            .map((el) => (el.innerText || el.textContent || el.getAttribute('aria-label') || '').trim())
+            .filter(Boolean);
+          const patterns = ${JSON.stringify(forbiddenControlPatterns)};
+          const leakedControls = visibleControls.filter((txt) =>
+            patterns.some((p) => new RegExp(p, 'i').test(txt))
+          );
+          const hasBuilderForm = Boolean(
+            ws.querySelector('[role="tablist"][aria-label*="grade" i], #print-worksheet-root')
+          );
+          const attrParts = [];
+          for (const el of ws.querySelectorAll('*')) {
+            for (const attr of el.attributes) {
+              if (
+                attr.name === 'aria-label' ||
+                attr.name === 'title' ||
+                attr.name === 'value' ||
+                attr.name === 'placeholder' ||
+                attr.name === 'alt' ||
+                attr.name.startsWith('data-')
+              ) {
+                attrParts.push(attr.value);
+              }
+            }
+          }
+          const cleanedHtml = (ws.innerHTML || '').replace(
+            /\\s(?:class|viewBox|d|points|stroke-dasharray|stroke-width|width|height|x|y|x1|y1|x2|y2|cx|cy|r)=("[^"]*"|'[^']*')/gi,
+            ''
+          );
+          return {
+            leakedControls,
+            hasBuilderForm,
+            innerText: ws.innerText || '',
+            textContent: ws.textContent || '',
+            attrDump: attrParts.join(' '),
+            innerHtml: cleanedHtml,
+            scrollOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          };
+        })()
+      `);
+
+      if (domAudit.leakedControls.length > 0) {
+        antiCheatOk = false;
+        antiCheatDetails.push(
+          `${hashRoute}: exposed teacher control(s): ${domAudit.leakedControls.slice(0, 4).join(', ')}`
+        );
+      }
+      if (domAudit.hasBuilderForm) {
+        antiCheatOk = false;
+        antiCheatDetails.push(`${hashRoute}: exposed teacher builder tablist or print sheet`);
+      }
+      if (domAudit.scrollOverflow) {
+        antiCheatOk = false;
+        antiCheatDetails.push(`${hashRoute}: horizontal overflow`);
+      }
+      if (consoleErrors.length > 0 || pageErrors.length > 0) {
+        antiCheatOk = false;
+        antiCheatDetails.push(`${hashRoute}: console/page error`);
+      }
+
+      for (const ans of nonChoiceAnswers) {
+        const escaped = ans.expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const tokenRe = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`);
+        if (tokenRe.test(domAudit.innerText) || tokenRe.test(domAudit.textContent)) {
+          antiCheatOk = false;
+          antiCheatDetails.push(`${hashRoute}: expectedDisplay "${ans.expected}" leaked in innerText/textContent`);
+        }
+        if (tokenRe.test(domAudit.attrDump)) {
+          antiCheatOk = false;
+          antiCheatDetails.push(`${hashRoute}: expectedDisplay "${ans.expected}" leaked in DOM attributes`);
+        }
+        if (tokenRe.test(domAudit.innerHtml)) {
+          antiCheatOk = false;
+          antiCheatDetails.push(`${hashRoute}: expectedDisplay "${ans.expected}" leaked in innerHTML`);
+        }
+      }
+    };
+
+    await checkStudentLockedRoute(
+      '#/exit-ticket?topic=unit-2&s=202605&go=1',
+      generateExitTicket('unit-2', 5, 202605),
+      [
+        'Teacher Builder',
+        'Print Exit Ticket',
+        'Download PDF',
+        'Teacher Answer Key',
+        'Show Answer Key',
+        'Hide Answer Key',
+        'Show Key',
+        'Copy Student Link',
+        'Show QR Code',
+      ],
+      baseUrl
+    );
+    await checkStudentLockedRoute(
+      '#/word-problems?grade=5&s=202605&student=1',
+      generateExitTicket('mixed', 4, 202605),
+      [
+        '^Print$',
+        'Download PDF',
+        'Teacher Answer Key',
+        'Show Answer Key',
+        'Hide Answer Key',
+        'Show Key',
+        'Copy Student Link',
+        'Student Copy Only',
+        'Include Teacher Answer Key',
+      ],
+      baseUrl
+    );
+
+    recordProbe(
+      {
+        name: 'R3 Probe 6: Student-locked anti-cheat DOM & URL guard (&go=1, &student=1)',
+        ok: antiCheatOk,
+        detail: antiCheatOk
+          ? 'Zero teacher controls, builder forms, or non-choice multi-char expectedDisplay leaks on #/exit-ticket?topic=unit-2&s=202605&go=1 and #/word-problems?grade=5&s=202605&student=1'
+          : antiCheatDetails.join(' | '),
+      },
+      '/r3-anticheat-probe',
+      '1280x800'
+    );
+    if (isDirectRun) {
+      console.log(`[audit] R3 Probe 6 anti-cheat: ok=${antiCheatOk} ${antiCheatDetails.join(' | ')}`);
+    }
+
+    // ==================== R3 Probe 7: Real Interactive SVG Manipulatives Across K–5 ====================
+    if (isDirectRun) console.log('[audit] R3 Probe 7: real interactive SVG manipulatives across K-5...');
+    await setViewport(1280, 800, false);
+    let manipOk = true;
+    const manipDetails: string[] = [];
+
+    // 7a. Kindergarten Ten-Frame & NumberBond (#/gk/unit-5/make-10?mode=explore)
+    {
+      const route = '/gk/unit-5/make-10?mode=explore';
+      resetCollectors(route, '1280x800-r3-svg-k');
+      await coldNavigateUrl(`${baseUrl}/#${route}`);
+      const before = await cdp.eval<{ slot8Pressed: string | null; bondAria: string; hasRevealBtn: boolean }>(`
+        (() => {
+          const tf = document.querySelector('div[role="group"][aria-label*="10-frame" i]');
+          const slot8 = tf?.querySelector('button[aria-label^="Slot 8:"]');
+          const bond = document.querySelector('div[role="group"][aria-label*="Number bond" i], div[role="img"][aria-label*="Number bond" i]');
+          const revealBtn = bond?.querySelector('g[role="button"][aria-label^="Reveal "]');
+          return {
+            slot8Pressed: slot8?.getAttribute('aria-pressed') ?? null,
+            bondAria: bond?.getAttribute('aria-label') ?? '',
+            hasRevealBtn: Boolean(revealBtn),
+          };
+        })()
+      `);
+      await cdp.eval(`
+        (() => {
+          const tf = document.querySelector('div[role="group"][aria-label*="10-frame" i]');
+          const slot8 = tf?.querySelector('button[aria-label^="Slot 8:"]');
+          slot8?.click();
+        })()
+      `);
+      await waitForDomSettle();
+      await cdp.eval(`
+        (() => {
+          const bond = document.querySelector('div[role="group"][aria-label*="Number bond" i]');
+          const revealBtn = bond?.querySelector('g[role="button"][aria-label^="Reveal "]');
+          revealBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        })()
+      `);
+      await waitForDomSettle();
+      const after = await cdp.eval<{ slot8Pressed: string | null; bondAria: string; wsText: string }>(`
+        (() => {
+          const tf = document.querySelector('div[role="group"][aria-label*="10-frame" i]');
+          const slot8 = tf?.querySelector('button[aria-label^="Slot 8:"]');
+          const bond = document.querySelector('div[role="group"][aria-label*="Number bond" i], div[role="img"][aria-label*="Number bond" i]');
+          return {
+            slot8Pressed: slot8?.getAttribute('aria-pressed') ?? null,
+            bondAria: bond?.getAttribute('aria-label') ?? '',
+            wsText: document.getElementById('app-shell-workspace')?.innerText || '',
+          };
+        })()
+      `);
+      await auditCurrentDom(true);
+      if (
+        before.slot8Pressed !== 'false' ||
+        after.slot8Pressed !== 'true' ||
+        !before.hasRevealBtn ||
+        !after.bondAria.includes('part 1 8') ||
+        !after.bondAria.includes('part 2 2') ||
+        !/8\s*\+\s*2\s*=\s*10/.test(after.wsText) ||
+        consoleErrors.length > 0 ||
+        pageErrors.length > 0
+      ) {
+        manipOk = false;
+        manipDetails.push(`K TenFrame/Bond: ${JSON.stringify({ before, after: { ...after, wsText: after.wsText.slice(0, 120) } })}`);
+      }
+    }
+
+    // 7b. Grade 2 Clock & Coins (#/g2/unit-6/geometry-time-money?mode=explore&tab=time & tab=money)
+    {
+      const timeRoute = '/g2/unit-6/geometry-time-money?mode=explore&tab=time';
+      resetCollectors(timeRoute, '1280x800-r3-svg-g2-time');
+      await coldNavigateUrl(`${baseUrl}/#${timeRoute}`);
+      const beforeTime = await cdp.eval<string>(
+        `document.querySelector('div[role="group"][aria-label*="Analog clock" i]')?.getAttribute('aria-label') || ''`
+      );
+      await cdp.eval(`
+        (() => {
+          const clk = document.querySelector('div[role="group"][aria-label*="Analog clock" i]');
+          const btn = clk?.querySelector('button[aria-label*="+5 min"]');
+          btn?.click();
+        })()
+      `);
+      await waitForDomSettle();
+      const afterTime = await cdp.eval<string>(
+        `document.querySelector('div[role="group"][aria-label*="Analog clock" i]')?.getAttribute('aria-label') || ''`
+      );
+      await auditCurrentDom(true);
+      if (
+        !beforeTime.includes('8:15') ||
+        !afterTime.includes('8:20') ||
+        consoleErrors.length > 0 ||
+        pageErrors.length > 0
+      ) {
+        manipOk = false;
+        manipDetails.push(`G2 Clock: before="${beforeTime}", after="${afterTime}"`);
+      }
+
+      const moneyRoute = '/g2/unit-6/geometry-time-money?mode=explore&tab=money';
+      resetCollectors(moneyRoute, '1280x800-r3-svg-g2-money');
+      await coldNavigateUrl(`${baseUrl}/#${moneyRoute}`);
+      const beforeMoney = await cdp.eval<{ count: number; totalAria: string }>(`
+        (() => {
+          const tray = document.querySelector('div[role="group"][aria-label*="Coins tray" i]');
+          return {
+            count: tray?.querySelectorAll('button[aria-label*="tap to remove"]').length ?? 0,
+            totalAria: tray?.getAttribute('aria-label') || '',
+          };
+        })()
+      `);
+      await cdp.eval(`
+        (() => {
+          const tray = document.querySelector('div[role="group"][aria-label*="Coins tray" i]');
+          const addQ = tray?.querySelector('button[aria-label^="Add Quarter"]');
+          addQ?.click();
+        })()
+      `);
+      await waitForDomSettle();
+      const afterMoney = await cdp.eval<{ count: number; totalAria: string }>(`
+        (() => {
+          const tray = document.querySelector('div[role="group"][aria-label*="Coins tray" i]');
+          return {
+            count: tray?.querySelectorAll('button[aria-label*="tap to remove"]').length ?? 0,
+            totalAria: tray?.getAttribute('aria-label') || '',
+          };
+        })()
+      `);
+      await auditCurrentDom(true);
+      if (
+        afterMoney.count !== beforeMoney.count + 1 ||
+        afterMoney.totalAria === beforeMoney.totalAria ||
+        !afterMoney.totalAria.includes('92 cents') ||
+        consoleErrors.length > 0 ||
+        pageErrors.length > 0
+      ) {
+        manipOk = false;
+        manipDetails.push(`G2 Coins: before=${JSON.stringify(beforeMoney)}, after=${JSON.stringify(afterMoney)}`);
+      }
+    }
+
+    // 7c. Grade 3 Fraction Number Line (#/g3/unit-5/fractions-number-line?mode=explore)
+    {
+      const route = '/g3/unit-5/fractions-number-line?mode=explore';
+      resetCollectors(route, '1280x800-r3-svg-g3');
+      await coldNavigateUrl(`${baseUrl}/#${route}`);
+      const beforeNl = await cdp.eval<string>(
+        `document.querySelector('svg[role="group"][aria-label*="fraction number line" i] g[role="button"][aria-pressed="true"]')?.getAttribute('aria-label') || ''`
+      );
+      await cdp.eval(`
+        (() => {
+          const nl = document.querySelector('svg[role="group"][aria-label*="fraction number line" i]');
+          const tick = nl?.querySelector('g[role="button"][aria-label="Select 1/4"]');
+          tick?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        })()
+      `);
+      await waitForDomSettle();
+      const afterNl = await cdp.eval<string>(
+        `document.querySelector('svg[role="group"][aria-label*="fraction number line" i] g[role="button"][aria-pressed="true"]')?.getAttribute('aria-label') || ''`
+      );
+      await auditCurrentDom(true);
+      if (
+        beforeNl !== 'Select 3/4' ||
+        afterNl !== 'Select 1/4' ||
+        consoleErrors.length > 0 ||
+        pageErrors.length > 0
+      ) {
+        manipOk = false;
+        manipDetails.push(`G3 FractionNumberLine: before="${beforeNl}", after="${afterNl}"`);
+      }
+    }
+
+    // 7d. Grade 4 Protractor & Symmetry (#/g4/unit-7/angles-shapes?mode=explore & tab=shapes-symmetry)
+    {
+      const protRoute = '/g4/unit-7/angles-shapes?mode=explore';
+      resetCollectors(protRoute, '1280x800-r3-svg-g4-prot');
+      await coldNavigateUrl(`${baseUrl}/#${protRoute}`);
+      await cdp.eval(`
+        (() => {
+          const slider = document.querySelector('input[aria-label="Angle degree slider"], input[aria-label="Custom angle degrees"]');
+          if (slider) {
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(slider, '120');
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+            slider.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        })()
+      `);
+      await waitForDomSettle();
+      const afterProt = await cdp.eval<{ sliderVal: string; wsText: string }>(`
+        (() => ({
+          sliderVal: document.querySelector('input[aria-label="Angle degree slider"], input[aria-label="Custom angle degrees"]')?.value || '',
+          wsText: document.getElementById('app-shell-workspace')?.innerText || '',
+        }))()
+      `);
+      await auditCurrentDom(true);
+      if (
+        afterProt.sliderVal !== '120' ||
+        !/120°/.test(afterProt.wsText) ||
+        !/Obtuse/i.test(afterProt.wsText) ||
+        consoleErrors.length > 0 ||
+        pageErrors.length > 0
+      ) {
+        manipOk = false;
+        manipDetails.push(`G4 Protractor: slider=${afterProt.sliderVal}`);
+      }
+
+      const symRoute = '/g4/unit-7/angles-shapes?mode=explore&tab=shapes-symmetry';
+      resetCollectors(symRoute, '1280x800-r3-svg-g4-sym');
+      await coldNavigateUrl(`${baseUrl}/#${symRoute}`);
+      await cdp.eval(`
+        (() => {
+          const fold = document.querySelector('svg g[role="button"][aria-label^="Test fold line:"]');
+          fold?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        })()
+      `);
+      await waitForDomSettle();
+      const afterSym = await cdp.eval<string>(
+        `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+      );
+      await auditCurrentDom(true);
+      if (afterSym.trim().length < 5 || consoleErrors.length > 0 || pageErrors.length > 0) {
+        manipOk = false;
+        manipDetails.push(`G4 Symmetry fold: status="${afterSym}"`);
+      }
+    }
+
+    // 7e. Grade 5 Coordinate Plane (#/unit-7/coordinate-plane?mode=guided)
+    {
+      const route = '/unit-7/coordinate-plane?mode=guided';
+      resetCollectors(route, '1280x800-r3-svg-g5');
+      await coldNavigateUrl(`${baseUrl}/#${route}`);
+      await cdp.eval(`
+        (() => {
+          const svg = document.querySelector('svg[role="group"][aria-label="First-quadrant coordinate plane 0 to 10"]');
+          const hit = svg?.querySelector('circle[role="button"][aria-label="Plot point (3, 4)"]');
+          hit?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        })()
+      `);
+      await waitForDomSettle();
+      const afterCoord = await cdp.eval<string>(
+        `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+      );
+      await auditCurrentDom(true);
+      if (afterCoord.trim().length < 5 || consoleErrors.length > 0 || pageErrors.length > 0) {
+        manipOk = false;
+        manipDetails.push(`G5 CoordinatePlane: status="${afterCoord}"`);
+      }
+    }
+
+    recordProbe(
+      {
+        name: 'R3 Probe 7: Real interactive SVG manipulatives across K–5 (TenFrame, Bond, Clock, Coins, FractionLine, Protractor, Symmetry, CoordPlane)',
+        ok: manipOk,
+        detail: manipOk
+          ? 'All 8 interactive SVG manipulatives across Grades K, 2, 3, 4, 5 updated state & ARIA/readouts with 0 console/page/SVG issues'
+          : manipDetails.join(' | '),
+      },
+      '/r3-svg-manipulatives',
+      '1280x800'
+    );
+    if (isDirectRun) {
+      console.log(`[audit] R3 Probe 7 SVG manipulatives: ok=${manipOk} ${manipDetails.join(' | ')}`);
+    }
+
+    // ==================== R3 Probe 8: Pure Keyboard-Only Classroom Flow & aria-live Announcements ====================
+    if (isDirectRun) console.log('[audit] R3 Probe 8: pure keyboard-only classroom flow & aria-live...');
+    await setViewport(1280, 800, false);
+    let keyboardOk = true;
+    const keyboardDetails: string[] = [];
+
+    const dispatchKey = async (
+      key: string,
+      code: string,
+      vk: number,
+      text?: string
+    ) => {
+      await cdp!.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key,
+        code,
+        windowsVirtualKeyCode: vk,
+        ...(text !== undefined ? { text, unmodifiedText: text } : {}),
+      });
+      await cdp!.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key,
+        code,
+        windowsVirtualKeyCode: vk,
+      });
+    };
+
+    const typeKeyboardString = async (val: string) => {
+      for (const ch of val) {
+        if (ch >= '0' && ch <= '9') {
+          await dispatchKey(ch, `Digit${ch}`, ch.charCodeAt(0), ch);
+        } else if (ch === '/') {
+          await dispatchKey('/', 'Slash', 191, '/');
+        } else if (ch === '.') {
+          await dispatchKey('.', 'Period', 190, '.');
+        } else if (ch === ',') {
+          await dispatchKey(',', 'Comma', 188, ',');
+        } else if (ch === ':') {
+          await dispatchKey(':', 'Semicolon', 186, ':');
+        } else {
+          await dispatchKey(ch, '', 0, ch);
+        }
+        await sleep(15);
+      }
+    };
+
+    const tabUntilActive = async (predicateExpr: string, maxTabs = 90): Promise<boolean> => {
+      for (let i = 0; i < maxTabs; i++) {
+        const matched = await cdp!.eval<boolean>(
+          `(() => { const el = document.activeElement; return Boolean(el && (${predicateExpr})); })()`
+        );
+        if (matched) return true;
+        await dispatchKey('Tab', 'Tab', 9);
+        await sleep(15);
+      }
+      return false;
+    };
+
+    // 8a. Box Division Guided (#/division?mode=guided, default 768 ÷ 24: Hundreds 0 -> Tens 3)
+    {
+      const route = '/division?mode=guided';
+      resetCollectors(route, '1280x800-r3-keyboard-div');
+      await coldNavigateUrl(`${baseUrl}/#${route}`);
+
+      // Step 0-4 (Hundreds box: 7 ÷ 24 = 0, 0 × 24 = 0, 7 − 0 = 7, Yes 7 < 24, Bring Up 7 -> 76)
+      const focusedHQuotient = await tabUntilActive(
+        `el.getAttribute('aria-label') === 'Quotient digit'`
+      );
+      if (!focusedHQuotient) {
+        keyboardOk = false;
+        keyboardDetails.push('Division: could not Tab to Hundreds Quotient digit input');
+      } else {
+        await typeKeyboardString('0');
+        await dispatchKey('Enter', 'Enter', 13, '\r');
+        await waitForDomSettle();
+        const liveH1 = await cdp.eval<string>(
+          `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+        );
+
+        const focusedHProduct = await tabUntilActive(
+          `el.getAttribute('aria-label') === 'Product'`
+        );
+        if (!focusedHProduct) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Hundreds Product input');
+        } else {
+          await typeKeyboardString('0');
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+
+        const focusedHRem = await tabUntilActive(
+          `el.getAttribute('aria-label') === 'Remainder'`
+        );
+        if (!focusedHRem) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Hundreds Remainder input');
+        } else {
+          await typeKeyboardString('7');
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+
+        const focusedHCheck = await tabUntilActive(
+          `el.tagName === 'BUTTON' && /^Yes,\\s*7\\s*<\\s*24/i.test((el.innerText || '').trim())`
+        );
+        if (!focusedHCheck) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Yes, 7 < 24 button');
+        } else {
+          await dispatchKey(' ', 'Space', 32, ' ');
+          await waitForDomSettle();
+        }
+
+        const focusedHBringUp = await tabUntilActive(
+          `el.tagName === 'BUTTON' && /Bring Up 7/i.test((el.innerText || '').trim())`
+        );
+        if (!focusedHBringUp) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Bring Up 7 button');
+        } else {
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+
+        // Step 5-9 (Tens box: 76 ÷ 24 = 3, 3 × 24 = 72, 76 − 72 = 4, Yes 4 < 24, Bring Up 4 -> 48)
+        const focusedQuotient = await tabUntilActive(
+          `el.getAttribute('aria-label') === 'Quotient digit'`
+        );
+        if (!focusedQuotient) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Tens Quotient digit input');
+        } else {
+          await typeKeyboardString('3');
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+        const live1 = await cdp.eval<string>(
+          `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+        );
+
+        const focusedProduct = await tabUntilActive(
+          `el.getAttribute('aria-label') === 'Product'`
+        );
+        if (!focusedProduct) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Tens Product input');
+        } else {
+          await typeKeyboardString('72');
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+        const live2 = await cdp.eval<string>(
+          `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+        );
+
+        const focusedRem = await tabUntilActive(
+          `el.getAttribute('aria-label') === 'Remainder'`
+        );
+        if (!focusedRem) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Tens Remainder input');
+        } else {
+          await typeKeyboardString('4');
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+        const live3 = await cdp.eval<string>(
+          `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+        );
+
+        const focusedCheckBtn = await tabUntilActive(
+          `el.tagName === 'BUTTON' && /^Yes,\\s*4\\s*<\\s*24/i.test((el.innerText || '').trim())`
+        );
+        if (!focusedCheckBtn) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Yes, 4 < 24 button');
+        } else {
+          await dispatchKey(' ', 'Space', 32, ' ');
+          await waitForDomSettle();
+        }
+        const live4 = await cdp.eval<string>(
+          `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+        );
+
+        const focusedBringUp = await tabUntilActive(
+          `el.tagName === 'BUTTON' && /Bring Up 4/i.test((el.innerText || '').trim())`
+        );
+        if (!focusedBringUp) {
+          keyboardOk = false;
+          keyboardDetails.push('Division: could not Tab to Bring Up 4 button');
+        } else {
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+        const live5 = await cdp.eval<string>(
+          `document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]')?.innerText || ''`
+        );
+
+        if (
+          !/24\s*×\s*0\s*=\s*0/.test(liveH1) ||
+          !/24\s*×\s*3\s*=\s*72/.test(live1) ||
+          !/3\s*×\s*24\s*=\s*72/.test(live2) ||
+          !/76\s*−\s*72\s*=\s*4/.test(live3) ||
+          !/4\s*<\s*24/.test(live4) ||
+          !/Carried\s*4\s*up/i.test(live5) ||
+          consoleErrors.length > 0 ||
+          pageErrors.length > 0
+        ) {
+          keyboardOk = false;
+          keyboardDetails.push(`Division aria-live: ${JSON.stringify({ liveH1, live1, live2, live3, live4, live5 })}`);
+        }
+      }
+    }
+
+    // 8b. Exit Ticket Student Flow (#/exit-ticket?topic=unit-2&s=202605&go=1)
+    {
+      const route = '/exit-ticket?topic=unit-2&s=202605&go=1';
+      resetCollectors(route, '1280x800-r3-keyboard-exit');
+      await coldNavigateUrl(`${baseUrl}/#${route}`);
+      const q0 = generateExitTicket('unit-2', 5, 202605)[0];
+
+      if (q0.inputKind === 'choice') {
+        const focusedChoice = await tabUntilActive(
+          `el.tagName === 'BUTTON' && (el.innerText || '').trim() === ${JSON.stringify(q0.expectedDisplay)}`
+        );
+        if (!focusedChoice) {
+          keyboardOk = false;
+          keyboardDetails.push(`ExitTicket: could not Tab to choice "${q0.expectedDisplay}"`);
+        } else {
+          await dispatchKey(' ', 'Space', 32, ' ');
+          await waitForDomSettle();
+        }
+      } else {
+        const focusedInput = await tabUntilActive(
+          `el.getAttribute('aria-label') === 'Answer for problem 1'`
+        );
+        if (!focusedInput) {
+          keyboardOk = false;
+          keyboardDetails.push('ExitTicket: could not Tab to Answer for problem 1');
+        } else {
+          await typeKeyboardString(q0.expectedDisplay);
+          await dispatchKey('Enter', 'Enter', 13, '\r');
+          await waitForDomSettle();
+        }
+      }
+
+      const exitLive = await cdp.eval<{ text: string; hasPolite: boolean; solvedText: string }>(`
+        (() => {
+          const st = document.querySelector('#app-shell-workspace [role="status"][aria-live="polite"]');
+          const ws = document.getElementById('app-shell-workspace')?.innerText || '';
+          const m = /(\\d+\\s*\\/\\s*5\\s*Solved)/i.exec(ws);
+          return {
+            text: st?.innerText || '',
+            hasPolite: Boolean(st),
+            solvedText: m ? m[1] : '',
+          };
+        })()
+      `);
+
+      const focusedNext = await tabUntilActive(
+        `el.tagName === 'BUTTON' && /Next Problem/i.test((el.innerText || '').trim())`
+      );
+      if (!focusedNext) {
+        keyboardOk = false;
+        keyboardDetails.push('ExitTicket: could not Tab to Next Problem button');
+      } else {
+        await dispatchKey('Enter', 'Enter', 13, '\r');
+        await waitForDomSettle();
+      }
+      const onProblem2 = await cdp.eval<boolean>(
+        `/Problem\\s+2\\b/i.test(document.getElementById('app-shell-workspace')?.innerText || '')`
+      );
+
+      if (
+        !exitLive.hasPolite ||
+        exitLive.text.trim().length < 3 ||
+        !/1\s*\/\s*5\s*Solved/i.test(exitLive.solvedText) ||
+        !onProblem2 ||
+        consoleErrors.length > 0 ||
+        pageErrors.length > 0
+      ) {
+        keyboardOk = false;
+        keyboardDetails.push(
+          `ExitTicket keyboard: ${JSON.stringify({ exitLive, onProblem2, consoleErrors, pageErrors })}`
+        );
+      }
+    }
+
+    recordProbe(
+      {
+        name: 'R3 Probe 8: Pure keyboard-only classroom flow & [role="status"][aria-live="polite"] announcements',
+        ok: keyboardOk,
+        detail: keyboardOk
+          ? 'Completed Box Division numeric + check/bringUp steps and Exit Ticket submit + Next Problem using pure Tab/Enter/Space/digit key events with live aria-live="polite" updates'
+          : keyboardDetails.join(' | '),
+      },
+      '/r3-keyboard-aria-live',
+      '1280x800'
+    );
+    if (isDirectRun) {
+      console.log(`[audit] R3 Probe 8 keyboard/aria-live: ok=${keyboardOk} ${keyboardDetails.join(' | ')}`);
+    }
   } finally {
     if (cdp) cdp.close();
     killTree(edgeProc);

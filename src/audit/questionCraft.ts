@@ -420,6 +420,91 @@ function computeHintOverlap(promptEnglish: string, hintText: string): {
   return { hintWordCount, hintOverlapRatio, newNonNumericWords };
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasStandaloneNormalizedToken(normText: string, normToken: string): boolean {
+  if (!normText || !normToken) return false;
+  const escaped = escapeRegExp(normToken);
+  const re = new RegExp(`(?:^|\\s)${escaped}(?=$|\\s)`, 'i');
+  return re.test(normText);
+}
+
+const UNIT_EQUIVALENCE_REGEX =
+  /\b\d[\d.,]*\s+(?:minutes?|mins?|seconds?|secs?|hours?|hrs?|days?|inches?|in|feet|ft|yards?|yd|centimeters?|cm|millimeters?|mm|meters?|m|kilometers?|km|grams?|g|kilograms?|kg|milliliters?|ml|liters?|l|ounces?|oz|pounds?|lb|cups?|pints?|quarts?|gallons?|ones?|tens?|hundreds?|tenths?|hundredths?|thousandths?)\s*=\s*\d[\d.,]*\s+(?:minutes?|mins?|seconds?|secs?|hours?|hrs?|days?|inches?|in|feet|ft|yards?|yd|centimeters?|cm|millimeters?|mm|meters?|m|kilometers?|km|grams?|g|kilograms?|kg|milliliters?|ml|liters?|l|ounces?|oz|pounds?|lb|cups?|pints?|quarts?|gallons?|ones?|tens?|hundreds?|tenths?|hundredths?|thousandths?)\b/gi;
+
+function hasLiteralToken(text: string, token: string): boolean {
+  if (!text || !token) return false;
+  const escaped = escapeRegExp(token);
+  const re = new RegExp(`(?:^|[\\s(\\[\\"'\\u2018\\u201C])${escaped}(?=$|[\\s.,!?;:)\\]\\"'\\u2019\\u201D])`, 'i');
+  return re.test(text);
+}
+
+function isAnswerLeakingHint(
+  englishPrompt: string,
+  hintTrimmed: string,
+  expectedDisplay: string | undefined,
+  choices?: readonly string[]
+): boolean {
+  if (!expectedDisplay) return false;
+  const expectedRaw = expectedDisplay.trim();
+  if (!expectedRaw) return false;
+
+  const hasColon = expectedRaw.includes(':');
+  const normPrompt = normalizeForComparison(englishPrompt);
+  const normHint = normalizeForComparison(hintTrimmed);
+  const normExpected = normalizeForComparison(expectedRaw);
+  if (!normExpected || !normHint) return false;
+
+  if (hasColon) {
+    if (hasLiteralToken(englishPrompt, expectedRaw)) {
+      return false;
+    }
+  } else if (hasStandaloneNormalizedToken(normPrompt, normExpected)) {
+    return false;
+  }
+
+  const escapedRaw = escapeRegExp(expectedRaw);
+  const escapedNorm = escapeRegExp(normExpected);
+  const explicitRawRegex = new RegExp(
+    `\\b(?:answer|equals|result|total|quotient|product|sum|difference)\\s*(?:is|=|:)\\s*${escapedRaw}(?=$|[\\s.,!?;:)])`,
+    'i'
+  );
+  if (explicitRawRegex.test(hintTrimmed)) {
+    return true;
+  }
+
+  if (!hasColon) {
+    const explicitNormRegex = new RegExp(
+      `\\b(?:answer|equals|result|total|quotient|product|sum|difference)\\s*(?:is|=|:)\\s*${escapedNorm}(?=$|\\s)`,
+      'i'
+    );
+    if (explicitNormRegex.test(normHint)) {
+      return true;
+    }
+  }
+
+  const isChoiceOption = Boolean(
+    choices && choices.some((c) => normalizeForComparison(c) === normExpected)
+  );
+  if (!isChoiceOption) {
+    if (hasColon) {
+      if (hasLiteralToken(hintTrimmed, expectedRaw)) {
+        return true;
+      }
+    } else if (normExpected.length >= 2) {
+      const hintWithoutUnitFact = hintTrimmed.replace(UNIT_EQUIVALENCE_REGEX, ' ');
+      const normHintWithoutUnitFact = normalizeForComparison(hintWithoutUnitFact);
+      if (hasStandaloneNormalizedToken(normHintWithoutUnitFact, normExpected)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 const SILENT_H_EXCEPTIONS = /^(?:hour\w*|honest\w*|honor\w*|heir\w*)$/i;
 
 const PLURAL_SUBJECT_IS_REGEX =
@@ -828,6 +913,18 @@ export function evaluateQuestionCraftItem(
         message: hasBrokenHint
           ? 'Hint contains unresolved interpolation marker (undefined/NaN).'
           : 'Hint repeats the prompt verbatim instead of scaffolding the next step.',
+      });
+    } else if (
+      item.hintRole === 'student-hint' &&
+      isAnswerLeakingHint(english, hintTrimmed, item.expectedDisplay, item.choices)
+    ) {
+      hintScore = 0;
+      hardDefects.push({
+        rule: 'answer-leaking-hint',
+        severity: 'fail',
+        axis: 'hint',
+        deduction: 20,
+        message: `Student hint directly reveals the expected answer ("${item.expectedDisplay?.trim()}").`,
       });
     } else if (item.hintRole === 'student-hint') {
       if (hintWordCount < 5) {

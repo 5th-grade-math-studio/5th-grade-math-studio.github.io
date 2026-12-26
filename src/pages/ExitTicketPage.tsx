@@ -128,8 +128,9 @@ function buildExitTicketSyncKey(
 export function parseExitTicketRouteState(
   params: Record<string, string | undefined>
 ): ExitTicketRouteState {
-  const grade = parseExitTicketGrade(params.grade, params.u);
-  const topic = parseExitTicketTopic(params.u, grade);
+  const rawUnit = params.u ?? params.topic;
+  const grade = parseExitTicketGrade(params.grade, rawUnit);
+  const topic = parseExitTicketTopic(rawUnit, grade);
   const count = parseExitTicketCount(params.n);
   const seed = parseExitTicketSeed(params.s);
   const isStudentLink = params.go === '1';
@@ -437,7 +438,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     const syncResult = resolveExitTicketRouteSync(
       {
         grade: params.grade,
-        u: params.u,
+        u: params.u ?? params.topic,
         n: params.n,
         s: params.s,
         go: params.go,
@@ -463,7 +464,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
     setCopiedLink(false);
     setQrOpen(false);
     resetRunner();
-  }, [params.grade, params.u, params.n, params.s, params.go, params.pad, resetRunner]);
+  }, [params.grade, params.u, params.topic, params.n, params.s, params.go, params.pad, resetRunner]);
 
   const syncUrl = useCallback(
     (
@@ -488,6 +489,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
       updateParams({
         grade: formatGradeParam(nextGrade),
         u: nextTopic,
+        topic: undefined,
         n: String(nextCount),
         s: String(nextSeed),
         go: effectiveGo ? '1' : undefined,
@@ -753,6 +755,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
       {uiFlags.showTeacherBuilder && pdfNotice && (
         <div
           role="status"
+          aria-live="polite"
           className="no-print mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950"
         >
           {pdfNotice}
@@ -1173,6 +1176,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
               {feedback && (
                 <div
                   role="status"
+                  aria-live="polite"
                   className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 text-xs font-bold sm:text-sm ${
                     feedback.ok
                       ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
