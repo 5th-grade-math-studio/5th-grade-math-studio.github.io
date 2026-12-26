@@ -195,10 +195,18 @@ function killTree(proc: ChildProcess | null): void {
   }
 }
 
-function parseCliArgs(argv: readonly string[]): { siteUrl: string; apiUrl: string; json: boolean } {
+function parseCliArgs(argv: readonly string[]): {
+  siteUrl: string;
+  apiUrl: string;
+  json: boolean;
+  apiOnly: boolean;
+  reportPath: string | null;
+} {
   let siteUrl = process.env.CANARY_SITE_URL?.trim() || DEFAULT_SITE_URL;
   let apiUrl = process.env.CANARY_API_URL?.trim() || DEFAULT_API_URL;
   let json = false;
+  let apiOnly = false;
+  let reportPath: string | null = null;
 
   for (const arg of argv) {
     if (arg.startsWith('--site-url=')) {
@@ -207,6 +215,11 @@ function parseCliArgs(argv: readonly string[]): { siteUrl: string; apiUrl: strin
       apiUrl = arg.slice('--api-url='.length).trim();
     } else if (arg === '--json') {
       json = true;
+    } else if (arg === '--api-only') {
+      apiOnly = true;
+    } else if (arg.startsWith('--report=')) {
+      const value = arg.slice('--report='.length).trim();
+      reportPath = value.length > 0 ? value : null;
     }
   }
 
@@ -216,7 +229,7 @@ function parseCliArgs(argv: readonly string[]): { siteUrl: string; apiUrl: strin
   const parsedApi = new URL(apiUrl);
   const normalizedApiUrl = `${parsedApi.origin}${parsedApi.pathname.replace(/\/+$/, '')}`;
 
-  return { siteUrl: normalizedSiteUrl, apiUrl: normalizedApiUrl, json };
+  return { siteUrl: normalizedSiteUrl, apiUrl: normalizedApiUrl, json, apiOnly, reportPath };
 }
 
 function parseHtmlAttributes(tagHtml: string): Record<string, string> {
@@ -383,18 +396,85 @@ async function checkLiveHtmlCspAndSri(normalizedSiteUrl: string): Promise<Canary
       }
     }
 
+    const isHttps = new URL(normalizedSiteUrl).protocol === 'https:';
+    if (isHttps) {
+      const hsts = htmlRes.headers.get('strict-transport-security') ?? '';
+      if (!/max-age=\d+/i.test(hsts)) {
+        errors.push(`Missing or invalid strict-transport-security header: "${hsts}"`);
+      }
+      const xcto = (htmlRes.headers.get('x-content-type-options') ?? '').trim().toLowerCase();
+      if (xcto !== 'nosniff') {
+        errors.push(`Expected x-content-type-options: nosniff (got "${xcto}")`);
+      }
+      const referrerPolicy = (htmlRes.headers.get('referrer-policy') ?? '').trim().toLowerCase();
+      if (referrerPolicy !== 'no-referrer') {
+        errors.push(`Expected referrer-policy: no-referrer (got "${referrerPolicy}")`);
+      }
+      const xfo = (htmlRes.headers.get('x-frame-options') ?? '').trim().toLowerCase();
+      if (xfo !== 'deny') {
+        errors.push(`Expected x-frame-options: DENY (got "${xfo}")`);
+      }
+      const permissionsPolicy = (htmlRes.headers.get('permissions-policy') ?? '').toLowerCase();
+      if (!permissionsPolicy.includes('camera=()') || !permissionsPolicy.includes('microphone=()')) {
+        errors.push(
+          `Expected permissions-policy to disable camera=() and microphone=() (got "${permissionsPolicy}")`
+        );
+      }
+      const httpCsp = htmlRes.headers.get('content-security-policy') ?? '';
+      if (!httpCsp) {
+        errors.push('Missing Content-Security-Policy HTTP response header.');
+      } else {
+        if (!httpCsp.includes("default-src 'none'")) {
+          errors.push(`HTTP CSP header missing default-src 'none': ${httpCsp}`);
+        }
+        if (!httpCsp.includes("script-src 'self'")) {
+          errors.push(`HTTP CSP header missing script-src 'self': ${httpCsp}`);
+        }
+        if (!httpCsp.includes("style-src 'self'")) {
+          errors.push(`HTTP CSP header missing style-src 'self': ${httpCsp}`);
+        }
+        if (/unsafe-inline/i.test(httpCsp)) {
+          errors.push(`HTTP CSP header contains forbidden unsafe-inline: ${httpCsp}`);
+        }
+      }
+    }
+
+    const securityTxtUrl = new URL('.well-known/security.txt', normalizedSiteUrl).href;
+    const securityTxtRes = await fetch(securityTxtUrl, {
+      headers: { 'Cache-Control': 'no-cache' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (securityTxtRes.status !== 200) {
+      errors.push(`GET ${securityTxtUrl} returned HTTP ${securityTxtRes.status} (expected 200)`);
+    } else {
+      const securityTxt = await securityTxtRes.text();
+      if (!/^Contact:\s*\S+/m.test(securityTxt)) {
+        errors.push(`${securityTxtUrl} missing non-empty Contact: line.`);
+      }
+      const expiresMatch = securityTxt.match(/^Expires:\s*(\S+)/m);
+      if (!expiresMatch) {
+        errors.push(`${securityTxtUrl} missing Expires: line.`);
+      } else {
+        const expiresMs = Date.parse(expiresMatch[1]);
+        if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+          errors.push(`${securityTxtUrl} Expires timestamp is invalid or expired: "${expiresMatch[1]}"`);
+        }
+      }
+    }
+
+    const headerSummary = isHttps ? 'HTTP security headers & ' : '';
     return {
-      name: 'Live HTML CSP & Hashed Asset SRI Integrity',
+      name: 'Live HTML CSP, SRI, Security Headers & security.txt',
       ok: errors.length === 0,
       durationMs: Date.now() - start,
-      detail: `${verifiedCount}/${assets.length} hashed assets returned HTTP 200 with exact SHA-384 SRI match; strict CSP verified`,
+      detail: `${verifiedCount}/${assets.length} hashed assets returned HTTP 200 with exact SHA-384 SRI match; strict meta+HTTP CSP, ${headerSummary}valid security.txt verified`,
       errors,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     errors.push(msg);
     return {
-      name: 'Live HTML CSP & Hashed Asset SRI Integrity',
+      name: 'Live HTML CSP, SRI, Security Headers & security.txt',
       ok: false,
       durationMs: Date.now() - start,
       detail: msg,
@@ -403,30 +483,91 @@ async function checkLiveHtmlCspAndSri(normalizedSiteUrl: string): Promise<Canary
   }
 }
 
-async function checkLiveApiHealthAndPdf(normalizedApiUrl: string): Promise<CanaryCheckResult> {
+async function verifyTwoPagePdf(
+  pdfUrl: string,
+  payload: Record<string, unknown>,
+  label: string
+): Promise<{ pageCount: number; byteLength: number; errors: string[] }> {
+  const errors: string[] = [];
+  const pdfRes = await fetch(pdfUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/pdf',
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(25000),
+  });
+
+  let pageCount = 0;
+  let byteLength = 0;
+  if (pdfRes.status !== 200) {
+    const bodyPreview = (await pdfRes.text()).slice(0, 300);
+    errors.push(`[${label}] POST ${pdfUrl} returned HTTP ${pdfRes.status}: ${bodyPreview}`);
+    return { pageCount, byteLength, errors };
+  }
+
+  const contentType = (pdfRes.headers.get('content-type') ?? '').toLowerCase();
+  if (!contentType.includes('application/pdf')) {
+    errors.push(`[${label}] POST ${pdfUrl} returned unexpected Content-Type "${contentType}"`);
+  }
+  const pdfBytes = Buffer.from(await pdfRes.arrayBuffer());
+  byteLength = pdfBytes.length;
+  const magic = pdfBytes.subarray(0, 5).toString('latin1');
+  if (magic !== '%PDF-') {
+    errors.push(`[${label}] POST ${pdfUrl} response lacked %PDF- magic header (got "${magic}")`);
+  }
+  const rawPdf = pdfBytes.toString('latin1');
+  pageCount = (rawPdf.match(/\/Type\s*\/Page\b/g) ?? []).length;
+  if (pageCount !== 2) {
+    errors.push(`[${label}] POST ${pdfUrl} returned ${pageCount} PDF page(s) (expected exactly 2)`);
+  }
+  return { pageCount, byteLength, errors };
+}
+
+async function fetchApiHealth(normalizedApiUrl: string): Promise<{
+  ok: boolean;
+  pdfReady: boolean;
+  storyServiceReady: boolean;
+  errors: string[];
+}> {
+  const errors: string[] = [];
+  const healthUrl = `${normalizedApiUrl}/api/v1/health`;
+  const healthRes = await fetch(healthUrl, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (healthRes.status !== 200) {
+    errors.push(`GET ${healthUrl} returned HTTP ${healthRes.status} (expected 200)`);
+    return { ok: false, pdfReady: false, storyServiceReady: false, errors };
+  }
+  const healthJson = (await healthRes.json()) as {
+    ok?: unknown;
+    pdfReady?: unknown;
+    storyServiceReady?: unknown;
+  };
+  const ok = healthJson.ok === true;
+  const pdfReady = healthJson.pdfReady === true;
+  const storyServiceReady = healthJson.storyServiceReady === true;
+  if (!ok || !pdfReady) {
+    errors.push(`Unexpected API health payload: ${JSON.stringify(healthJson)}`);
+  }
+  return { ok, pdfReady, storyServiceReady, errors };
+}
+
+async function checkLiveApiHealthAndPdf(
+  normalizedApiUrl: string,
+  precheckedHealth?: { ok: boolean; pdfReady: boolean; storyServiceReady: boolean; errors: string[] }
+): Promise<CanaryCheckResult> {
   const start = Date.now();
   const errors: string[] = [];
 
   try {
-    const healthUrl = `${normalizedApiUrl}/api/v1/health`;
-    const healthRes = await fetch(healthUrl, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(20000),
-    });
-    if (healthRes.status !== 200) {
-      errors.push(`GET ${healthUrl} returned HTTP ${healthRes.status} (expected 200)`);
-    } else {
-      const healthJson = (await healthRes.json()) as {
-        ok?: unknown;
-        pdfReady?: unknown;
-      };
-      if (healthJson.ok !== true || healthJson.pdfReady !== true) {
-        errors.push(`Unexpected API health payload: ${JSON.stringify(healthJson)}`);
-      }
-    }
+    const health = precheckedHealth ?? (await fetchApiHealth(normalizedApiUrl));
+    errors.push(...health.errors);
 
     const pdfUrl = `${normalizedApiUrl}/api/v1/pdf/worksheet`;
-    const representativeRequest = {
+    const enRequest = {
       title: 'Grade 5 Area & Division Canary Check',
       subtitle: 'Elementary Math Studio — Live Canary Worksheet',
       answerKeySubtitle: 'Teacher Answer Key — Live Canary',
@@ -497,51 +638,95 @@ async function checkLiveApiHealthAndPdf(normalizedApiUrl: string): Promise<Canar
       ],
     };
 
-    const pdfRes = await fetch(pdfUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/pdf',
-      },
-      body: JSON.stringify(representativeRequest),
-      signal: AbortSignal.timeout(25000),
-    });
+    const esRequest = {
+      title: 'Práctica de Matemáticas — Grado 5',
+      subtitle: 'Elementary Math Studio — Canario en Vivo',
+      answerKeySubtitle: 'Clave de Respuestas — Canario',
+      directions: 'Muestra tu trabajo en cada espacio y escribe tu respuesta final.',
+      grade: 5,
+      language: 'es',
+      includeAnswerKey: true,
+      problems: [
+        {
+          id: 1,
+          unitLabel: 'Unidad 2',
+          standard: '5.NBT.B.6',
+          prompt: 'Divide 432 entre 18 usando el modelo de división en caja.',
+          expectedDisplay: '24',
+          clueReason: '432 = 360 + 72; 360 ÷ 18 = 20 y 72 ÷ 18 = 4.',
+          workStyle: 'box',
+          workspace: {
+            kind: 'box-division',
+            dividend: 432,
+            divisor: 18,
+            digits: 3,
+          },
+        },
+        {
+          id: 2,
+          unitLabel: 'Unidad 4',
+          standard: '5.NBT.B.5',
+          prompt: 'Multiplica 24 por 15 usando un modelo de área.',
+          expectedDisplay: '360',
+          clueReason: '(20 + 4) × (10 + 5) = 200 + 100 + 40 + 20 = 360.',
+          workStyle: 'grid',
+          workspace: {
+            kind: 'area-model',
+            factorA: 24,
+            factorB: 15,
+          },
+        },
+        {
+          id: 3,
+          unitLabel: 'Unidad 6',
+          standard: '5.NF.A.1',
+          prompt: 'Ubica 3/4 en la recta numérica de 0 a 1.',
+          expectedDisplay: '3/4',
+          clueReason: 'Divide el intervalo de 0 a 1 en 4 partes iguales y marca la tercera.',
+          workStyle: 'lines',
+          workspace: {
+            kind: 'number-line',
+            min: 0,
+            max: 1,
+            stepDenom: 4,
+            highlightTicks: [0.75],
+          },
+        },
+        {
+          id: 4,
+          unitLabel: 'Unidad 3',
+          standard: '5.NF.B.4',
+          prompt: 'Compara las fracciones usando las barras de fracciones.',
+          expectedDisplay: '2/3 > 1/2',
+          clueReason: 'Dos tercios es mayor que un medio.',
+          workStyle: 'box',
+          workspace: {
+            kind: 'fraction-bars',
+            bars: [
+              { total: 3, shaded: 2, label: '2/3' },
+              { total: 2, shaded: 1, label: '1/2' },
+            ],
+          },
+        },
+      ],
+    };
 
-    let pdfPageCount = 0;
-    let pdfByteLength = 0;
-    if (pdfRes.status !== 200) {
-      const bodyPreview = (await pdfRes.text()).slice(0, 300);
-      errors.push(`POST ${pdfUrl} returned HTTP ${pdfRes.status}: ${bodyPreview}`);
-    } else {
-      const contentType = (pdfRes.headers.get('content-type') ?? '').toLowerCase();
-      if (!contentType.includes('application/pdf')) {
-        errors.push(`POST ${pdfUrl} returned unexpected Content-Type "${contentType}"`);
-      }
-      const pdfBytes = Buffer.from(await pdfRes.arrayBuffer());
-      pdfByteLength = pdfBytes.length;
-      const magic = pdfBytes.subarray(0, 5).toString('latin1');
-      if (magic !== '%PDF-') {
-        errors.push(`POST ${pdfUrl} response lacked %PDF- magic header (got "${magic}")`);
-      }
-      const rawPdf = pdfBytes.toString('latin1');
-      pdfPageCount = (rawPdf.match(/\/Type\s*\/Page\b/g) ?? []).length;
-      if (pdfPageCount !== 2) {
-        errors.push(`POST ${pdfUrl} returned ${pdfPageCount} PDF page(s) (expected exactly 2)`);
-      }
-    }
+    const enPdf = await verifyTwoPagePdf(pdfUrl, enRequest, 'EN');
+    const esPdf = await verifyTwoPagePdf(pdfUrl, esRequest, 'ES');
+    errors.push(...enPdf.errors, ...esPdf.errors);
 
     return {
-      name: 'Live API Health & 2-Page PDF Generation',
+      name: 'Live API Health & 2-Page PDF Generation (EN + ES)',
       ok: errors.length === 0,
       durationMs: Date.now() - start,
-      detail: `Health ok=true, pdfReady=true; POST /api/v1/pdf/worksheet returned ${pdfPageCount}-page %PDF- (${pdfByteLength} bytes)`,
+      detail: `Health ok=${String(health.ok)}, pdfReady=${String(health.pdfReady)}; EN=${enPdf.pageCount}-page (${enPdf.byteLength}B), ES=${esPdf.pageCount}-page (${esPdf.byteLength}B) %PDF-`,
       errors,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     errors.push(msg);
     return {
-      name: 'Live API Health & 2-Page PDF Generation',
+      name: 'Live API Health & 2-Page PDF Generation (EN + ES)',
       ok: false,
       durationMs: Date.now() - start,
       detail: msg,
@@ -550,29 +735,36 @@ async function checkLiveApiHealthAndPdf(normalizedApiUrl: string): Promise<Canar
   }
 }
 
-export async function checkLiveStoryRemixCanary(normalizedApiUrl: string): Promise<CanaryCheckResult> {
+export async function checkLiveStoryRemixCanary(
+  normalizedApiUrl: string,
+  precheckedStoryServiceReady?: boolean
+): Promise<CanaryCheckResult> {
   const start = Date.now();
   const errors: string[] = [];
   const checkName = 'Live Story Remix Canary (POST /api/v1/stories/remix)';
 
   try {
-    const healthUrl = `${normalizedApiUrl}/api/v1/health`;
-    const healthRes = await fetch(healthUrl, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(20000),
-    });
     let storyServiceReady = false;
-    if (healthRes.status !== 200) {
-      errors.push(`GET ${healthUrl} returned HTTP ${healthRes.status} (expected 200)`);
+    if (typeof precheckedStoryServiceReady === 'boolean') {
+      storyServiceReady = precheckedStoryServiceReady;
     } else {
-      const healthJson = (await healthRes.json()) as {
-        ok?: unknown;
-        storyServiceReady?: unknown;
-      };
-      if (healthJson.ok !== true) {
-        errors.push(`Unexpected API health ok value: ${JSON.stringify(healthJson)}`);
+      const healthUrl = `${normalizedApiUrl}/api/v1/health`;
+      const healthRes = await fetch(healthUrl, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(20000),
+      });
+      if (healthRes.status !== 200) {
+        errors.push(`GET ${healthUrl} returned HTTP ${healthRes.status} (expected 200)`);
+      } else {
+        const healthJson = (await healthRes.json()) as {
+          ok?: unknown;
+          storyServiceReady?: unknown;
+        };
+        if (healthJson.ok !== true) {
+          errors.push(`Unexpected API health ok value: ${JSON.stringify(healthJson)}`);
+        }
+        storyServiceReady = healthJson.storyServiceReady === true;
       }
-      storyServiceReady = healthJson.storyServiceReady === true;
     }
 
     const remixUrl = `${normalizedApiUrl}/api/v1/stories/remix`;
@@ -873,23 +1065,275 @@ async function checkZeroThirdPartyBrowserRequests(
   }
 }
 
+export async function checkLiveSpanishBatchWorksheetRemixCanary(
+  normalizedApiUrl: string,
+  precheckedStoryServiceReady?: boolean
+): Promise<CanaryCheckResult> {
+  const start = Date.now();
+  const errors: string[] = [];
+  const checkName = 'Live Spanish Batch Worksheet Remix Canary (POST /api/v1/stories/worksheet)';
+
+  try {
+    let storyServiceReady = false;
+    if (typeof precheckedStoryServiceReady === 'boolean') {
+      storyServiceReady = precheckedStoryServiceReady;
+    } else {
+      const health = await fetchApiHealth(normalizedApiUrl);
+      errors.push(...health.errors);
+      storyServiceReady = health.storyServiceReady;
+    }
+
+    const batchUrl = `${normalizedApiUrl}/api/v1/stories/worksheet`;
+    const batchRequest = {
+      grade: 5,
+      topicLabel: 'División y Área',
+      theme: 'nature',
+      readingLevel: 'standard',
+      language: 'es',
+      variationSeed: 2,
+      items: [
+        {
+          id: 'canary-es-1',
+          unitLabel: 'Unidad 2',
+          standard: '5.NBT.B.6',
+          basePrompt:
+            'Un parque empaca 432 semillas en partes iguales en 18 cajas. ¿Cuántas semillas hay en cada caja?',
+          requiredNumbers: ['432', '18'],
+          expectedDisplay: '24',
+          hint: 'Repartir 432 en 18 grupos iguales significa dividir 432 entre 18.',
+        },
+        {
+          id: 'canary-es-2',
+          unitLabel: 'Unidad 4',
+          standard: '5.NBT.B.5',
+          basePrompt:
+            'Un jardín tiene 16 filas con 14 plantas en cada fila. ¿Cuántas plantas hay en total?',
+          requiredNumbers: ['16', '14'],
+          expectedDisplay: '224',
+          hint: 'Multiplica 16 filas por 14 plantas en cada fila.',
+        },
+      ],
+    };
+
+    const batchRes = await fetch(batchUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(batchRequest),
+      signal: AbortSignal.timeout(25000),
+    });
+
+    let itemCount = 0;
+    let usedFallbackCountVal: unknown;
+    let spanishTokenCount = 0;
+    if (batchRes.status !== 200) {
+      const preview = (await batchRes.text()).slice(0, 300);
+      errors.push(
+        `POST ${batchUrl} returned HTTP ${batchRes.status} (storyServiceReady=${String(storyServiceReady)}): ${preview}`
+      );
+    } else {
+      const data = (await batchRes.json()) as {
+        items?: unknown;
+        vocab?: unknown;
+        usedFallbackCount?: unknown;
+      };
+      usedFallbackCountVal = data.usedFallbackCount;
+
+      if (!Array.isArray(data.items) || data.items.length !== 2) {
+        errors.push(`Expected items array of length 2, got: ${JSON.stringify(data.items)}`);
+      } else {
+        itemCount = data.items.length;
+        const byId = new Map<string, Record<string, unknown>>();
+        for (const raw of data.items) {
+          if (raw && typeof raw === 'object' && typeof (raw as { id?: unknown }).id === 'string') {
+            byId.set((raw as { id: string }).id, raw as Record<string, unknown>);
+          }
+        }
+
+        const specs = [
+          { id: 'canary-es-1', required: ['432', '18'], forbidden: '24' },
+          { id: 'canary-es-2', required: ['16', '14'], forbidden: '224' },
+        ];
+        const allScenarios: string[] = [];
+        const allText: string[] = [];
+
+        for (const spec of specs) {
+          const item = byId.get(spec.id);
+          if (!item) {
+            errors.push(`Missing item id "${spec.id}" in batch worksheet remix response.`);
+            continue;
+          }
+          const scenario = typeof item.scenario === 'string' ? item.scenario : '';
+          const clueReason = typeof item.clueReason === 'string' ? item.clueReason : '';
+          const cluePhrases = Array.isArray(item.cluePhrases)
+            ? item.cluePhrases.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+            : [];
+
+          if (scenario.trim().length < 10) {
+            errors.push(`[${spec.id}] Invalid scenario: ${JSON.stringify(item.scenario)}`);
+          }
+          if (!Array.isArray(item.cluePhrases) || cluePhrases.length < 1) {
+            errors.push(`[${spec.id}] Expected non-empty cluePhrases array, got: ${JSON.stringify(item.cluePhrases)}`);
+          }
+          if (clueReason.trim().length < 5) {
+            errors.push(`[${spec.id}] Invalid clueReason: ${JSON.stringify(item.clueReason)}`);
+          }
+          if (typeof item.usedFallback !== 'boolean') {
+            errors.push(`[${spec.id}] Expected boolean usedFallback, got: ${JSON.stringify(item.usedFallback)}`);
+          } else if (storyServiceReady && item.usedFallback !== false) {
+            errors.push(`[${spec.id}] storyServiceReady=true but item returned usedFallback=true`);
+          }
+
+          for (const num of spec.required) {
+            const re = new RegExp(`(?<!\\d)${num}(?!\\d)`);
+            if (!re.test(scenario)) {
+              errors.push(`[${spec.id}] Remixed Spanish scenario did not preserve ${num}: "${scenario.slice(0, 160)}"`);
+            }
+          }
+          const combinedItem = `${scenario} ${clueReason} ${cluePhrases.join(' ')}`;
+          const leakRe = new RegExp(`(?<!\\d)${spec.forbidden}(?!\\d)`);
+          if (leakRe.test(combinedItem)) {
+            errors.push(`[${spec.id}] Remixed Spanish payload leaked answer ${spec.forbidden}: "${combinedItem.slice(0, 200)}"`);
+          }
+          allScenarios.push(scenario);
+          allText.push(combinedItem);
+        }
+
+        const combinedAll = allText.join(' ');
+        if (/\b(?:NaN|undefined|Infinity|Gemini|LLM|Powered by AI)\b|\[object Object\]/i.test(combinedAll)) {
+          errors.push(`Spanish batch remix payload contained forbidden/broken token: "${combinedAll.slice(0, 200)}"`);
+        }
+
+        const combinedScenarios = allScenarios.join(' ');
+        const spanishMatches =
+          combinedScenarios.match(
+            /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:de|la|el|en|los|las|un|una|con|por|para|cada|cu[aá]ntos|cu[aá]ntas|entre|tiene|tienen|hay|del|al|total|cajas|grupos|partes|filas)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/gi
+          ) ?? [];
+        spanishTokenCount = spanishMatches.length;
+        if (spanishTokenCount < 2) {
+          errors.push(
+            `Expected Spanish scenarios to contain at least 2 common Spanish tokens (found ${spanishTokenCount}): "${combinedScenarios.slice(0, 200)}"`
+          );
+        }
+        if (/\b(?:How many|Find the|Show your work|altogether)\b/i.test(combinedScenarios)) {
+          errors.push(
+            `Spanish scenarios contained English boilerplate: "${combinedScenarios.slice(0, 200)}"`
+          );
+        }
+      }
+
+      if (
+        !Array.isArray(data.vocab) ||
+        !data.vocab.every(
+          (v) =>
+            Boolean(v) &&
+            typeof v === 'object' &&
+            typeof (v as { term?: unknown }).term === 'string' &&
+            typeof (v as { definition?: unknown }).definition === 'string'
+        )
+      ) {
+        errors.push(`Invalid vocab array in batch worksheet remix response: ${JSON.stringify(data.vocab)}`);
+      }
+      if (typeof data.usedFallbackCount !== 'number') {
+        errors.push(
+          `Expected numeric usedFallbackCount, got: ${JSON.stringify(data.usedFallbackCount)}`
+        );
+      } else if (storyServiceReady && data.usedFallbackCount !== 0) {
+        errors.push(
+          `storyServiceReady=true but POST /api/v1/stories/worksheet returned usedFallbackCount=${data.usedFallbackCount}`
+        );
+      }
+    }
+
+    return {
+      name: checkName,
+      ok: errors.length === 0,
+      durationMs: Date.now() - start,
+      detail: `storyServiceReady=${String(storyServiceReady)}, items=${itemCount}, usedFallbackCount=${String(usedFallbackCountVal)}, spanishTokens=${spanishTokenCount}, answers 24 & 224 un-leaked`,
+      errors,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    errors.push(msg);
+    return {
+      name: checkName,
+      ok: false,
+      durationMs: Date.now() - start,
+      detail: msg,
+      errors,
+    };
+  }
+}
+
+export function formatCanaryMarkdown(report: CanaryReport): string {
+  const lines: string[] = [
+    `## Elementary Math — Live Production Canary (${report.ok ? 'PASS' : 'FAIL'})`,
+    '',
+    `- **Site:** \`${report.siteUrl}\``,
+    `- **API:** \`${report.apiUrl}\``,
+    `- **Checked at:** \`${report.checkedAt}\``,
+    `- **Duration:** ${(report.durationMs / 1000).toFixed(1)}s`,
+    '',
+    '| Check | Status | Time | Detail |',
+    '| --- | --- | --- | --- |',
+  ];
+
+  for (const check of report.checks) {
+    const safeDetail = check.detail.replace(/\|/g, '\\|');
+    lines.push(
+      `| ${check.name} | ${check.ok ? 'PASS' : 'FAIL'} | ${(check.durationMs / 1000).toFixed(1)}s | ${safeDetail} |`
+    );
+  }
+
+  const failedChecks = report.checks.filter((c) => c.errors.length > 0);
+  if (failedChecks.length > 0) {
+    lines.push('', '### Errors');
+    for (const check of failedChecks) {
+      for (const err of check.errors) {
+        lines.push(`- **${check.name}:** ${err}`);
+      }
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
 export async function runProductionCanary(options?: {
   siteUrl?: string;
   apiUrl?: string;
+  apiOnly?: boolean;
 }): Promise<CanaryReport> {
   const totalStart = Date.now();
   const rawSite = options?.siteUrl ?? DEFAULT_SITE_URL;
   const rawApi = options?.apiUrl ?? DEFAULT_API_URL;
+  const apiOnly = options?.apiOnly === true;
   const parsedSite = new URL(rawSite.trim());
   const siteUrl = parsedSite.href.endsWith('/') ? parsedSite.href : `${parsedSite.href}/`;
   const parsedApi = new URL(rawApi.trim());
   const apiUrl = `${parsedApi.origin}${parsedApi.pathname.replace(/\/+$/, '')}`;
 
   const checks: CanaryCheckResult[] = [];
-  checks.push(await checkLiveHtmlCspAndSri(siteUrl));
-  checks.push(await checkLiveApiHealthAndPdf(apiUrl));
-  checks.push(await checkLiveStoryRemixCanary(apiUrl));
-  checks.push(await checkZeroThirdPartyBrowserRequests(siteUrl));
+  if (!apiOnly) {
+    checks.push(await checkLiveHtmlCspAndSri(siteUrl));
+  }
+
+  let health: { ok: boolean; pdfReady: boolean; storyServiceReady: boolean; errors: string[] } | undefined;
+  try {
+    health = await fetchApiHealth(apiUrl);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    health = { ok: false, pdfReady: false, storyServiceReady: false, errors: [msg] };
+  }
+
+  checks.push(await checkLiveApiHealthAndPdf(apiUrl, health));
+  checks.push(await checkLiveStoryRemixCanary(apiUrl, health.storyServiceReady));
+  checks.push(await checkLiveSpanishBatchWorksheetRemixCanary(apiUrl, health.storyServiceReady));
+
+  if (!apiOnly) {
+    checks.push(await checkZeroThirdPartyBrowserRequests(siteUrl));
+  }
 
   const ok = checks.every((c) => c.ok);
   return {
@@ -903,8 +1347,14 @@ export async function runProductionCanary(options?: {
 }
 
 async function main(): Promise<void> {
-  const { siteUrl, apiUrl, json } = parseCliArgs(process.argv.slice(2));
-  const report = await runProductionCanary({ siteUrl, apiUrl });
+  const { siteUrl, apiUrl, json, apiOnly, reportPath } = parseCliArgs(process.argv.slice(2));
+  const report = await runProductionCanary({ siteUrl, apiUrl, apiOnly });
+
+  if (reportPath) {
+    const resolvedReportPath = path.resolve(reportPath);
+    fs.mkdirSync(path.dirname(resolvedReportPath), { recursive: true });
+    fs.writeFileSync(resolvedReportPath, formatCanaryMarkdown(report), 'utf8');
+  }
 
   if (json) {
     console.log(JSON.stringify(report, null, 2));
@@ -912,7 +1362,9 @@ async function main(): Promise<void> {
     console.log(
       `\nElementary Math — Live Production Canary (${report.ok ? 'PASS' : 'FAIL'} in ${(report.durationMs / 1000).toFixed(1)}s)`
     );
-    console.log(`  Site: ${report.siteUrl}`);
+    if (!apiOnly) {
+      console.log(`  Site: ${report.siteUrl}`);
+    }
     console.log(`  API:  ${report.apiUrl}`);
     for (const check of report.checks) {
       const icon = check.ok ? 'PASS' : 'FAIL';

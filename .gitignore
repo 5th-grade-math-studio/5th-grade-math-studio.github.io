@@ -6,6 +6,8 @@ dist/
 store-kit/out/
 reports/site-audit-report.json
 reports/site-audit-report.md
+reports/organic-sanity-report.md
+reports/canary-report.md
 reports/question-craft-report.json
 reports/feel-review-packet.json
 reports/feel-review-packet.md

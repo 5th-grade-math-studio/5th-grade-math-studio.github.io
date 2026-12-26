@@ -162,3 +162,16 @@ jobs:
           check_health "${SMOKE_BASE}" "Custom domain" 5
           check_cors_preflight "${SERVICE_URL}" "Cloud Run URL"
           check_cors_preflight "${SMOKE_BASE}" "Custom domain"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Run post-deploy API production canary (EN/ES PDF + EN/ES Story Remix)
+        env:
+          API_SMOKE_URL: ${{ vars.API_SMOKE_URL || 'https://api.elementarymath.org' }}
+        run: npm run audit:canary -- --api-only --api-url="${API_SMOKE_URL%/}" --report=reports/canary-report.md
+      - name: Publish canary summary
+        if: always()
+        run: |
+          if [ -f reports/canary-report.md ]; then
+            cat reports/canary-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi

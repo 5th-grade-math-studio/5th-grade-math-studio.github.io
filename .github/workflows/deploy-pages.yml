@@ -77,3 +77,44 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  post-deploy-canary:
+    if: github.event_name != 'pull_request'
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Check for preinstalled Chrome/Chromium
+        id: check-chrome
+        run: |
+          if which google-chrome >/dev/null 2>&1 || which chromium >/dev/null 2>&1 || which chromium-browser >/dev/null 2>&1; then
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Chrome if missing
+        id: setup-chrome
+        if: steps.check-chrome.outputs.installed != 'true'
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+      - name: Run post-deploy live production canary
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          sleep 15
+          if ! npm run audit:canary -- --report=reports/canary-report.md; then
+            echo "Initial post-deploy canary failed; waiting 20s for CDN propagation and retrying once..."
+            sleep 20
+            npm run audit:canary -- --report=reports/canary-report.md
+          fi
+      - name: Publish canary summary
+        if: always()
+        run: |
+          if [ -f reports/canary-report.md ]; then
+            cat reports/canary-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi

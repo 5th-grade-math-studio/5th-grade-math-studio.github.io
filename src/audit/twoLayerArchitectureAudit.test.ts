@@ -662,8 +662,13 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
         if (wf === 'scheduled-site-audit.yml') {
           expect(content).not.toMatch(/^\s*pull_request:/m);
           expect(content).toContain('timeout-minutes:');
+          expect(content).toContain('full-site-audit:');
+          expect(content).toContain('organic-fresh-seed:');
+          expect(content).toContain('live-production-canary:');
+          expect(content).not.toMatch(/^\s*needs:/m);
           expect(content).toContain('npm run audit:site:full -- --ci');
           expect(content).toMatch(/CI:\s*['"]true['"]/);
+          expect(content).toContain('npm run audit:organic');
           expect(content).toContain('npm run audit:canary');
         } else {
           expect(content).not.toContain('audit:site:full');
@@ -688,6 +693,16 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
       expect(deployYml).toMatch(
         /deploy:\s*\r?\n\s*if:\s*github\.event_name\s*!=\s*['"]pull_request['"]/
       );
+      expect(deployYml).toMatch(
+        /post-deploy-canary:\s*\r?\n\s*if:\s*github\.event_name\s*!=\s*['"]pull_request['"]\s*\r?\n\s*needs:\s*deploy/
+      );
+      expect(deployYml).toContain('npm run audit:canary');
+
+      const deployCloudRunYml = fsMod.readFileSync(
+        pathMod.join(workflowsDir, 'deploy-cloud-run.yml'),
+        'utf8'
+      );
+      expect(deployCloudRunYml).toContain('npm run audit:canary -- --api-only');
     });
   });
 });

@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  organic-audit:
+  full-site-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -43,19 +43,63 @@ jobs:
         env:
           CI: 'true'
           CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Publish full site audit summary
+        if: always()
+        run: |
+          if [ -f reports/site-audit-report.md ]; then
+            cat reports/site-audit-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  organic-fresh-seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Run rotating fresh-seed organic sanity audit
         run: npm run audit:organic
-      - name: Run live production canary
-        run: npm run audit:canary
-        env:
-          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Publish audit summary
+      - name: Publish organic sanity summary
         if: always()
         run: |
           if [ -f reports/organic-sanity-report.md ]; then
             cat reports/organic-sanity-report.md >> "$GITHUB_STEP_SUMMARY"
-            printf '\n---\n\n' >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ -f reports/site-audit-report.md ]; then
-            cat reports/site-audit-report.md >> "$GITHUB_STEP_SUMMARY"
+
+  live-production-canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Check for preinstalled Chrome/Chromium
+        id: check-chrome
+        run: |
+          if which google-chrome >/dev/null 2>&1 || which chromium >/dev/null 2>&1 || which chromium-browser >/dev/null 2>&1; then
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Chrome if missing
+        id: setup-chrome
+        if: steps.check-chrome.outputs.installed != 'true'
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+      - name: Run live production canary
+        run: npm run audit:canary -- --report=reports/canary-report.md
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Publish canary summary
+        if: always()
+        run: |
+          if [ -f reports/canary-report.md ]; then
+            cat reports/canary-report.md >> "$GITHUB_STEP_SUMMARY"
           fi
