@@ -186,6 +186,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   const [sprintInput, setSprintInput] = useState('');
   const [sprintStatus, setSprintStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintRevealed, setSprintRevealed] = useState(false);
+  const sprintLockedStepRef = useRef<number | null>(null);
   const [sprintPeek, setSprintPeek] = useState(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -303,6 +304,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         if (sprintQRef.current.kind !== 'composite' || sprintQRef.current.comp?.id !== urlComp.id) {
           const nextQ: SprintQuestion = { kind: 'composite', comp: urlComp };
           sprintQRef.current = nextQ;
+          sprintLockedStepRef.current = null;
           setSprintQ(nextQ);
           setSprintStep(0);
           setSprintInput('');
@@ -320,6 +322,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         ) {
           const nextQ: SprintQuestion = { kind: 'prism', dims: urlDims };
           sprintQRef.current = nextQ;
+          sprintLockedStepRef.current = null;
           setSprintQ(nextQ);
           setSprintStep(0);
           setSprintInput('');
@@ -673,7 +676,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
 
   const handleSprintCheck = useCallback(() => {
     const raw = sprintInput.trim();
-    if (sprintRevealed || !raw) return;
+    if (sprintRevealed || sprintLockedStepRef.current === sprintStep || !raw) return;
     if (!/^\d+$/.test(raw)) {
       playSound('nudge');
       setSprintStatus({ kind: 'err', text: 'Enter a whole number.' });
@@ -684,6 +687,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
     if (sprintQ.kind === 'prism' && sprintPrismSol && sprintQ.dims) {
       if (sprintStep === 0) {
         if (val === sprintPrismSol.baseArea) {
+          sprintLockedStepRef.current = sprintStep;
           playSound('correct');
           setSprintStats((p) => ({
             ...p,
@@ -708,6 +712,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         }
       } else {
         if (val === sprintPrismSol.volume) {
+          sprintLockedStepRef.current = sprintStep;
           playSound('complete');
           setSprintStats((p) => ({
             score: p.score + 25,
@@ -733,6 +738,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
     if (sprintQ.kind === 'composite' && sprintCompSol) {
       if (sprintStep === 0) {
         if (val === sprintCompSol.volA) {
+          sprintLockedStepRef.current = sprintStep;
           playSound('correct');
           setSprintStats((p) => ({
             ...p,
@@ -757,6 +763,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         }
       } else if (sprintStep === 1) {
         if (val === sprintCompSol.volB) {
+          sprintLockedStepRef.current = sprintStep;
           playSound('correct');
           setSprintStats((p) => ({
             ...p,
@@ -781,6 +788,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         }
       } else {
         if (val === sprintCompSol.totalVolume) {
+          sprintLockedStepRef.current = sprintStep;
           playSound('complete');
           setSprintStats((p) => ({
             score: p.score + 25,
@@ -812,6 +820,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
         : { kind: 'composite', comp: generateRandomComposite(sprintQ.comp?.id) };
 
     sprintQRef.current = nextQ;
+    sprintLockedStepRef.current = null;
     setSprintQ(nextQ);
     setSprintStep(0);
     setSprintInput('');

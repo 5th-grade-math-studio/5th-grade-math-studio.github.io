@@ -44,7 +44,7 @@ export function QuarterInchRulerSvg({
       <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
         <svg
           viewBox="0 0 632 148"
-          className="h-auto w-full max-w-[632px]"
+          className="h-auto w-full min-w-[520px] max-w-[632px] shrink-0"
           role={interactive && onSelectQuarters ? 'group' : 'img'}
           aria-label={
             hideMeasurementLabel
@@ -173,9 +173,9 @@ export function QuarterInchRulerSvg({
                 {showFractionHints && !isWhole && (
                   <text
                     x={x}
-                    y={rulerY + (isHalf ? 36 : 28)}
+                    y={rulerY + (isHalf ? 37 : 29)}
                     textAnchor="middle"
-                    fontSize={isHalf ? '10' : '8.5'}
+                    fontSize={isHalf ? '12' : '11'}
                     fontWeight="700"
                     fill={isTarget ? '#92400e' : '#64748b'}
                   >
@@ -190,7 +190,7 @@ export function QuarterInchRulerSvg({
             x={startX + 20 * qStep + 10}
             y={rulerY + 58}
             textAnchor="end"
-            fontSize="10"
+            fontSize="11"
             fontWeight="700"
             fill="#64748b"
           >
@@ -266,7 +266,7 @@ export function QuarterInchLinePlotSvg({
       <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
         <svg
           viewBox={`0 0 632 ${svgH}`}
-          className="h-auto w-full max-w-[632px]"
+          className="h-auto w-full min-w-[520px] max-w-[632px] shrink-0"
           role={interactive && (onAddQuarter || onRemoveQuarter) ? 'group' : 'img'}
           aria-label={`Line plot titled ${title}`}
         >
@@ -333,7 +333,7 @@ export function QuarterInchLinePlotSvg({
                     x={x}
                     y={baseY + 24}
                     textAnchor="middle"
-                    fontSize="10"
+                    fontSize="11"
                     fontWeight="700"
                     fill="#475569"
                   >
@@ -411,7 +411,7 @@ export function QuarterInchLinePlotSvg({
             x={startX + axisW / 2}
             y={svgH - 6}
             textAnchor="middle"
-            fontSize="11.5"
+            fontSize="12"
             fontWeight="700"
             fill="#475569"
           >

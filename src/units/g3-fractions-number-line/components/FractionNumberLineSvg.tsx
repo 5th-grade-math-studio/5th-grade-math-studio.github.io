@@ -49,7 +49,7 @@ export function FractionNumberLineSvg({
         viewBox={`0 0 ${svgW} ${svgH}`}
         role={onSelectTick ? 'group' : 'img'}
         aria-label={`Interactive fraction number line from 0 to ${maxWhole} divided into ${safeDen} equal parts per whole`}
-        className="h-auto max-w-full shrink-0"
+        className="h-auto w-full min-w-[460px] max-w-[580px] shrink-0"
       >
         {/* Subtle whole interval shading bands */}
         {Array.from({ length: maxWhole }, (_, wIdx) => {
@@ -92,7 +92,7 @@ export function FractionNumberLineSvg({
                   x={midX}
                   y={ctrlY + 6}
                   textAnchor="middle"
-                  fontSize="10"
+                  fontSize="11"
                   fontWeight="800"
                   fill="#3730a3"
                   className="tabular-nums"
@@ -170,7 +170,7 @@ export function FractionNumberLineSvg({
                     x={x}
                     y={lineY + 27}
                     textAnchor="middle"
-                    fontSize={isWhole ? '11' : '10'}
+                    fontSize={isWhole ? '11.5' : '11'}
                     fontWeight={isSelected || isWhole ? '900' : '700'}
                     fill={isSelected ? '#92400e' : '#475569'}
                     className="tabular-nums"

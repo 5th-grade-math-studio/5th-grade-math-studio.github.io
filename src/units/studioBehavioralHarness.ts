@@ -361,6 +361,7 @@ export type GenericEl = ReactElement<{
   type?: string;
   role?: string;
   value?: string | number;
+  placeholder?: string;
   disabled?: boolean;
   className?: string;
   'aria-label'?: string;
@@ -1005,5 +1006,709 @@ export function verifyStudioBehavioralContract(
   } finally {
     // H. Unmount cleanup (verifies zero errors on effect teardown)
     session.unmount();
+  }
+}
+
+export interface CustomDemoInputAction {
+  ariaPattern?: string | RegExp;
+  index?: number;
+  value: string;
+}
+
+export interface CustomDemoSelectAction {
+  ariaPattern?: string | RegExp;
+  index?: number;
+  value: string;
+}
+
+export interface CustomDemoTrickyCase {
+  label: string;
+  tab?: string;
+  initialParams?: Record<string, string>;
+  loadInExplore?: boolean;
+  clickBeforeLoad?: readonly (string | RegExp)[];
+  inputs?: readonly CustomDemoInputAction[];
+  selects?: readonly CustomDemoSelectAction[];
+  loadButtonPattern?: string | RegExp | null;
+  expectedSnippets: readonly string[];
+  minSteps?: number;
+}
+
+export interface CustomDemoStepThroughResult {
+  routePath: string;
+  label: string;
+  stepsVisited: number;
+  finalHtml: string;
+  finalNarration: string;
+}
+
+export const CUSTOM_DEMO_TRICKY_CASES: Readonly<Record<string, CustomDemoTrickyCase>> = {
+  // Kindergarten (7 studios)
+  '/gk/unit-1/counting-10': {
+    label: 'Kindergarten full ten-frame count 10',
+    inputs: [{ index: 0, value: '10' }],
+    expectedSnippets: ['10'],
+    minSteps: 1,
+  },
+  '/gk/unit-2/compare-numbers': {
+    label: 'Kindergarten max spread 10 vs 1',
+    inputs: [
+      { index: 0, value: '10' },
+      { index: 1, value: '1' },
+    ],
+    expectedSnippets: ['10', '1'],
+    minSteps: 1,
+  },
+  '/gk/unit-3/flat-shapes': {
+    label: 'Kindergarten hexagon corners and sides',
+    clickBeforeLoad: [/Hexagon/i],
+    loadButtonPattern: null,
+    expectedSnippets: ['Hexagon', '6'],
+    minSteps: 1,
+  },
+  '/gk/unit-4/add-sub-stories': {
+    label: 'Kindergarten take-away to zero 7 - 7',
+    clickBeforeLoad: [/Take Away|Subtract/i],
+    inputs: [
+      { index: 0, value: '7' },
+      { index: 1, value: '7' },
+    ],
+    expectedSnippets: ['7', '0'],
+    minSteps: 1,
+  },
+  '/gk/unit-5/make-10': {
+    label: 'Kindergarten make 10 with 0 + 10 bond',
+    inputs: [{ index: 0, value: '0' }],
+    expectedSnippets: ['10', '0'],
+    minSteps: 1,
+  },
+  '/gk/unit-6/teen-numbers': {
+    label: 'Kindergarten compose 19 (10 + 9)',
+    inputs: [{ index: 0, value: '9' }],
+    expectedSnippets: ['19', '9'],
+    minSteps: 1,
+  },
+  '/gk/unit-7/solid-shapes-measure': {
+    label: 'Kindergarten compare length 9 vs 2 cubes',
+    tab: 'compare-sort',
+    inputs: [
+      { index: 0, value: '9' },
+      { index: 1, value: '2' },
+    ],
+    expectedSnippets: ['9', '2', '7'],
+    minSteps: 1,
+  },
+
+  // Grade 1 (7 studios)
+  '/g1/unit-1/add-sub-data': {
+    label: 'Grade 1 add with zero 10 + 0',
+    inputs: [
+      { index: 0, value: '10' },
+      { index: 1, value: '0' },
+    ],
+    expectedSnippets: ['10', '0'],
+    minSteps: 1,
+  },
+  '/g1/unit-2/story-problems': {
+    label: 'Grade 1 story bond 17 = 9 + 8',
+    inputs: [
+      { index: 0, value: '17' },
+      { index: 1, value: '9' },
+    ],
+    expectedSnippets: ['17', '9', '8'],
+    minSteps: 1,
+  },
+  '/g1/unit-3/within-20': {
+    label: 'Grade 1 make-ten bridge 9 + 8 = 17',
+    inputs: [
+      { index: 0, value: '9' },
+      { index: 1, value: '8' },
+    ],
+    expectedSnippets: ['9', '8', '17'],
+    minSteps: 1,
+  },
+  '/g1/unit-4/numbers-to-99': {
+    label: 'Grade 1 tens and ones 99',
+    tab: 'tens-ones',
+    inputs: [{ ariaPattern: /Custom number 0 to 99/i, value: '99' }],
+    expectedSnippets: ['99', '9'],
+    minSteps: 1,
+  },
+  '/g1/unit-5/adding-within-100': {
+    label: 'Grade 1 adding 47 + 38 across ten',
+    tab: 'make-new-ten',
+    inputs: [
+      { index: 0, value: '47' },
+      { index: 1, value: '38' },
+    ],
+    expectedSnippets: ['47', '38', '85'],
+    minSteps: 1,
+  },
+  '/g1/unit-6/length-measurement': {
+    label: 'Grade 1 unit-cube length 12 cubes',
+    tab: 'unit-cubes',
+    inputs: [{ index: 0, value: '12' }],
+    expectedSnippets: ['12'],
+    minSteps: 1,
+  },
+  '/g1/unit-7/geometry-time': {
+    label: 'Grade 1 half-hour clock 12:30',
+    tab: 'telling-time',
+    inputs: [{ ariaPattern: /Custom clock time/i, value: '12:30' }],
+    loadButtonPattern: /^Load Clock$/i,
+    expectedSnippets: ['12:30'],
+    minSteps: 1,
+  },
+
+  // Grade 2 (7 studios)
+  '/g2/unit-1/add-sub-data': {
+    label: 'Grade 2 within-20 tricky 19 - 7',
+    clickBeforeLoad: [/Subtract|Take Away/i],
+    inputs: [
+      { index: 0, value: '19' },
+      { index: 1, value: '7' },
+    ],
+    expectedSnippets: ['19', '7', '12'],
+    minSteps: 1,
+  },
+  '/g2/unit-2/add-sub-100': {
+    label: 'Grade 2 regroup 84 - 59',
+    clickBeforeLoad: [/Subtract/i],
+    inputs: [
+      { index: 0, value: '84' },
+      { index: 1, value: '59' },
+    ],
+    expectedSnippets: ['84', '59', '25'],
+    minSteps: 1,
+  },
+  '/g2/unit-3/measuring-length': {
+    label: 'Grade 2 broken ruler starting at 3 length 7',
+    inputs: [
+      { index: 0, value: '3' },
+      { index: 1, value: '7' },
+    ],
+    expectedSnippets: ['3', '7', '10'],
+    minSteps: 1,
+  },
+  '/g2/unit-4/number-line-ops': {
+    label: 'Grade 2 number line jump 94 - 38',
+    tab: 'sub-jumps',
+    inputs: [
+      { index: 0, value: '94' },
+      { index: 1, value: '38' },
+    ],
+    expectedSnippets: ['94', '30', '8', '56'],
+    minSteps: 1,
+  },
+  '/g2/unit-5/numbers-to-1000': {
+    label: 'Grade 2 3-digit zero placeholder 904',
+    loadInExplore: true,
+    inputs: [{ index: 0, value: '904' }],
+    expectedSnippets: ['904'],
+    minSteps: 1,
+  },
+  '/g2/unit-6/geometry-time-money': {
+    label: 'Grade 2 5-minute clock 10:35',
+    loadInExplore: true,
+    inputs: [{ index: 0, value: '10:35' }],
+    loadButtonPattern: /^Set Clock$/i,
+    expectedSnippets: ['10:35'],
+    minSteps: 1,
+  },
+  '/g2/unit-7/add-sub-1000-arrays': {
+    label: 'Grade 2 subtract across zeros 400 - 167',
+    loadInExplore: true,
+    clickBeforeLoad: [/^Subtract\s*\(−\)$/i],
+    inputs: [
+      { ariaPattern: /First 3-digit number/i, value: '400' },
+      { ariaPattern: /Second 3-digit number/i, value: '167' },
+    ],
+    loadButtonPattern: /^Update Model$/i,
+    expectedSnippets: ['400', '167', '233'],
+    minSteps: 1,
+  },
+
+  // Grade 3 (8 studios)
+  '/g3/unit-1/equal-groups': {
+    label: 'Grade 3 equal groups 9 x 8 = 72',
+    inputs: [
+      { ariaPattern: /Custom groups/i, value: '9' },
+      { ariaPattern: /Custom size/i, value: '8' },
+    ],
+    expectedSnippets: ['9', '8', '72'],
+    minSteps: 1,
+  },
+  '/g3/unit-1/scaled-graphs': {
+    label: 'Grade 3 custom scaled picture graph',
+    inputs: [
+      { index: 0, value: '7' },
+      { index: 1, value: '3' },
+    ],
+    loadButtonPattern: /^Load Custom Graph$/i,
+    expectedSnippets: ['7', '3'],
+    minSteps: 1,
+  },
+  '/g3/unit-2/area-multiplication': {
+    label: 'Grade 3 distributive split 7 x 9 = 7 x (5 + 4)',
+    tab: 'distributive',
+    inputs: [
+      { index: 0, value: '7' },
+      { index: 1, value: '9' },
+      { index: 2, value: '5' },
+    ],
+    expectedSnippets: ['7', '9', '63'],
+    minSteps: 1,
+  },
+  '/g3/unit-3/add-sub-1000': {
+    label: 'Grade 3 subtraction across zeros 400 - 167',
+    tab: 'subtraction',
+    inputs: [
+      { index: 0, value: '400' },
+      { index: 1, value: '167' },
+    ],
+    expectedSnippets: ['400', '167', '233'],
+    minSteps: 1,
+  },
+  '/g3/unit-4/multiplication-division': {
+    label: 'Grade 3 unknown factor 56 / 8 = 7',
+    tab: 'unknown-factor',
+    inputs: [
+      { ariaPattern: /Custom Factor A/i, value: '8' },
+      { ariaPattern: /Custom Factor B/i, value: '7' },
+    ],
+    expectedSnippets: ['8', '7', '56'],
+    minSteps: 1,
+  },
+  '/g3/unit-5/fractions-number-line': {
+    label: 'Grade 3 fraction greater than 1: 7/4',
+    inputs: [
+      { index: 0, value: '7' },
+      { index: 1, value: '4' },
+    ],
+    expectedSnippets: ['7', '4'],
+    minSteps: 1,
+  },
+  '/g3/unit-6/measurement-time': {
+    label: 'Grade 3 elapsed time crossing hour 11:45 + 35 min',
+    inputs: [
+      { index: 0, value: '11' },
+      { index: 1, value: '45' },
+      { index: 2, value: '35' },
+    ],
+    expectedSnippets: ['11:45', '35', '12:20'],
+    minSteps: 1,
+  },
+  '/g3/unit-7/shapes-perimeter': {
+    label: 'Grade 3 perimeter irregular pentagon 6, 9, 4, 8, 5',
+    tab: 'perimeter',
+    inputs: [{ index: 0, value: '6, 9, 4, 8, 5' }],
+    loadButtonPattern: /^Load Polygon$/i,
+    expectedSnippets: ['32'],
+    minSteps: 1,
+  },
+
+  // Grade 4 (7 studios)
+  '/g4/unit-1/factors-multiples': {
+    label: 'Grade 4 prime/composite factors of 36',
+    inputs: [{ index: 0, value: '36' }],
+    expectedSnippets: ['36', '6'],
+    minSteps: 1,
+  },
+  '/g4/unit-2/fraction-equivalence': {
+    label: 'Grade 4 equivalent fraction 3/4 x 3/3 = 9/12',
+    inputs: [
+      { index: 0, value: '3' },
+      { index: 1, value: '4' },
+      { index: 2, value: '3' },
+    ],
+    expectedSnippets: ['3', '4', '9', '12'],
+    minSteps: 1,
+  },
+  '/g4/unit-3/fraction-operations': {
+    label: 'Grade 4 like-denominator addition past 1 whole',
+    selects: [{ ariaPattern: /Select denominator/i, value: '8' }],
+    clickBeforeLoad: [/Increase first numerator/i, /Increase second numerator/i],
+    loadButtonPattern: null,
+    expectedSnippets: ['8'],
+    minSteps: 1,
+  },
+  '/g4/unit-4/place-value-decimals': {
+    label: 'Grade 4 10x place value 40500',
+    inputs: [{ index: 0, value: '40500' }],
+    expectedSnippets: ['40,500'],
+    minSteps: 1,
+  },
+  '/g4/unit-5/comparison-measurement': {
+    label: 'Grade 4 multiplicative comparison 7 times 9 = 63',
+    inputs: [
+      { index: 0, value: '7' },
+      { index: 1, value: '9' },
+    ],
+    expectedSnippets: ['7', '9', '63'],
+    minSteps: 1,
+  },
+  '/g4/unit-6/multi-digit-ops': {
+    label: 'Grade 4 4-digit x 1-digit with zero 2048 x 6',
+    inputs: [
+      { index: 0, value: '2048' },
+      { index: 1, value: '6' },
+    ],
+    expectedSnippets: ['2048', '6', '12,288'],
+    minSteps: 1,
+  },
+  '/g4/unit-7/angles-shapes': {
+    label: 'Grade 4 wide obtuse angle 179 degrees',
+    inputs: [{ ariaPattern: /Custom angle degrees/i, value: '179' }],
+    loadButtonPattern: null,
+    expectedSnippets: ['179'],
+    minSteps: 1,
+  },
+
+  // Grade 5 (12 studios)
+  '/unit-1/volume': {
+    label: 'Grade 5 prism 8 x 5 x 4 = 160 cubic units',
+    loadInExplore: true,
+    inputs: [
+      { ariaPattern: /Custom Length/i, value: '8' },
+      { ariaPattern: /Custom Width/i, value: '5' },
+      { ariaPattern: /Custom Height/i, value: '4' },
+    ],
+    expectedSnippets: ['8', '5', '4', '160'],
+    minSteps: 1,
+  },
+  '/unit-2/fractions-division': {
+    label: 'Grade 5 fair share 5 / 8 = 5/8',
+    inputs: [
+      { index: 0, value: '5' },
+      { index: 1, value: '8' },
+    ],
+    expectedSnippets: ['5', '8'],
+    minSteps: 1,
+  },
+  '/unit-3/fraction-ops': {
+    label: 'Grade 5 fraction area 3/4 x 2/5',
+    inputs: [
+      { index: 0, value: '3' },
+      { index: 1, value: '4' },
+      { index: 2, value: '2' },
+      { index: 3, value: '5' },
+    ],
+    expectedSnippets: ['3', '4', '2', '5'],
+    minSteps: 1,
+  },
+  '/unit-4/multiply': {
+    label: 'Grade 5 multi-digit with zero 308 x 45 = 13860',
+    inputs: [
+      { index: 0, value: '308' },
+      { index: 1, value: '45' },
+    ],
+    expectedSnippets: ['308', '45', '13,860'],
+    minSteps: 1,
+  },
+  '/division': {
+    label: 'Grade 5 box division 904 / 12 = 75 R 4',
+    inputs: [
+      { index: 0, value: '904' },
+      { index: 1, value: '12' },
+    ],
+    expectedSnippets: ['904', '12', '75'],
+    minSteps: 1,
+  },
+  '/decimals/place-value': {
+    label: 'Grade 5 thousandths shift 0.005 x 100 = 0.5',
+    inputs: [{ index: 0, value: '0.005' }],
+    selects: [{ index: 0, value: '2' }],
+    expectedSnippets: ['0.005', '0.5'],
+    minSteps: 1,
+  },
+  '/decimals/add-subtract': {
+    label: 'Grade 5 decimal annex zero subtraction 5.2 - 1.875',
+    clickBeforeLoad: [/Sub/i],
+    inputs: [
+      { index: 0, value: '5.2' },
+      { index: 1, value: '1.875' },
+    ],
+    expectedSnippets: ['5.2', '1.875', '3.325'],
+    minSteps: 1,
+  },
+  '/unit-6/unlike-fractions': {
+    label: 'Grade 5 unlike fractions 1/2 + 1/3 = 5/6',
+    inputs: [
+      { index: 0, value: '0' },
+      { index: 1, value: '1' },
+      { index: 2, value: '2' },
+      { index: 3, value: '0' },
+      { index: 4, value: '1' },
+      { index: 5, value: '3' },
+    ],
+    loadButtonPattern: /^Load Problem$/i,
+    expectedSnippets: ['1/2', '1/3', '5/6'],
+    minSteps: 1,
+  },
+  '/unit-6/powers-of-10': {
+    label: 'Grade 5 thousandths power shift 0.005 x 10^2 = 0.5',
+    clickBeforeLoad: [/× Multiply/i, /10²/],
+    inputs: [{ ariaPattern: /Decimal value/i, value: '0.005' }],
+    loadButtonPattern: /^Show$/i,
+    expectedSnippets: ['0.005', '0.5'],
+    minSteps: 1,
+  },
+  '/decimals/multiply': {
+    label: 'Grade 5 decimal area multiply 2.4 x 1.3 = 3.12',
+    tab: 'area',
+    clickBeforeLoad: [/2\.4 × 1\.3/i],
+    loadButtonPattern: null,
+    expectedSnippets: ['2.4', '1.3', '3.12'],
+    minSteps: 1,
+  },
+  '/decimals/divide': {
+    label: 'Grade 5 decimal division 6.4 / 0.8 = 8',
+    inputs: [
+      { index: 0, value: '6.4' },
+      { index: 1, value: '0.8' },
+    ],
+    expectedSnippets: ['6.4', '0.8', '8'],
+    minSteps: 1,
+  },
+  '/unit-7/coordinate-plane': {
+    label: 'Grade 5 coordinate plane tricky point (9, 2)',
+    initialParams: { x: '9', y: '2' },
+    loadButtonPattern: null,
+    expectedSnippets: ['(9, 2)'],
+    minSteps: 1,
+  },
+};
+
+function findTargetInput(tree: ReactNode, action: CustomDemoInputAction): GenericEl | undefined {
+  const all = findInputs(tree).filter((inp) => !inp.props.disabled && typeof inp.props.onChange === 'function');
+  if (action.ariaPattern !== undefined) {
+    const pattern = action.ariaPattern;
+    return all.find((inp) => {
+      const label = `${inp.props['aria-label'] ?? ''} ${inp.props.placeholder ?? ''}`.trim();
+      return typeof pattern === 'string' ? label.includes(pattern) : pattern.test(label);
+    });
+  }
+  const textOnly = all.filter((inp) => {
+    const t = inp.props.type ?? 'text';
+    return t === 'text' || t === 'search';
+  });
+  const pool = textOnly.length > 0 ? textOnly : all;
+  return pool[action.index ?? 0];
+}
+
+function findTargetSelect(tree: ReactNode, action: CustomDemoSelectAction): GenericEl | undefined {
+  const all = collectByTag(tree, 'select').filter(
+    (sel) => !sel.props.disabled && typeof sel.props.onChange === 'function'
+  );
+  if (action.ariaPattern !== undefined) {
+    const pattern = action.ariaPattern;
+    return all.find((sel) => {
+      const label = sel.props['aria-label'] ?? '';
+      return typeof pattern === 'string' ? label.includes(pattern) : pattern.test(label);
+    });
+  }
+  return all[action.index ?? 0];
+}
+
+function findButtonByAriaOrLabel(node: ReactNode, pattern: string | RegExp): GenericEl | undefined {
+  return collectByTag(node, 'button').find((b) => {
+    if (b.props.disabled) return false;
+    const text = `${getText(b).trim()} ${b.props['aria-label'] ?? ''}`.trim();
+    return typeof pattern === 'string' ? text.includes(pattern) : pattern.test(text);
+  });
+}
+
+function assertSvgGeometryHealthy(tree: ReactNode, html: string, context: string): void {
+  const svgs = collectByTag(tree, 'svg');
+  const canvases = collectByTag(tree, 'canvas');
+  if (svgs.length === 0 && canvases.length === 0) {
+    const hasVisualBoard =
+      collectByTag(tree, 'table').length > 0 ||
+      /\bgrid\b|role="img"|role="grid"|tabular-nums/i.test(html);
+    expect(
+      hasVisualBoard,
+      `${context}: expected SVG, canvas, or structured HTML math board`
+    ).toBe(true);
+  }
+
+  const viewBoxMatches = [...html.matchAll(/<svg\b[^>]*\bviewBox="([^"]+)"/gi)];
+  for (const m of viewBoxMatches) {
+    const parts = m[1].trim().split(/[\s,]+/).map(Number);
+    expect(parts, `${context}: malformed SVG viewBox "${m[1]}"`).toHaveLength(4);
+    expect(parts.every(Number.isFinite), `${context}: non-finite SVG viewBox "${m[1]}"`).toBe(true);
+    expect(parts[2], `${context}: SVG viewBox width must be > 0 ("${m[1]}")`).toBeGreaterThan(0);
+    expect(parts[3], `${context}: SVG viewBox height must be > 0 ("${m[1]}")`).toBeGreaterThan(0);
+  }
+}
+
+function extractStepNumber(visibleText: string): number | null {
+  const m = /\bStep\s+(\d+)\s*(?:\/|of)\s*(\d+)/i.exec(visibleText);
+  return m ? Number.parseInt(m[1], 10) : null;
+}
+
+export function verifyCustomDemoStepThrough(
+  session: StudioSession,
+  spec: StudioBehavioralSpec,
+  trickyCase: CustomDemoTrickyCase = CUSTOM_DEMO_TRICKY_CASES[spec.path]
+): CustomDemoStepThroughResult {
+  if (!trickyCase) {
+    throw new Error(`CUSTOM_DEMO_TRICKY_CASES is missing an entry for "${spec.path}".`);
+  }
+
+  const label = `${spec.exportName} (${spec.path}) [${trickyCase.label}]`;
+  const loadParams: Record<string, string> = {
+    mode: trickyCase.loadInExplore ? 'explore' : 'demo',
+    ...(trickyCase.tab ? { tab: trickyCase.tab } : {}),
+    ...(trickyCase.initialParams ?? {}),
+  };
+  const demoParams: Record<string, string> = {
+    mode: 'demo',
+    ...(trickyCase.tab ? { tab: trickyCase.tab } : {}),
+    ...(trickyCase.initialParams ?? {}),
+  };
+
+  let state = renderAndFlush(session, loadParams, `${label} initial`);
+
+  if (trickyCase.clickBeforeLoad) {
+    for (const pat of trickyCase.clickBeforeLoad) {
+      const btn = findButtonByAriaOrLabel(state.tree, pat);
+      expect(btn, `${label}: missing pre-load control matching ${String(pat)}`).toBeDefined();
+      triggerSubmitOrClick(state.tree, btn!);
+      state = renderAndFlush(session, loadParams, `${label} after clickBeforeLoad`);
+    }
+  }
+
+  if (trickyCase.selects) {
+    for (const selAction of trickyCase.selects) {
+      const sel = findTargetSelect(state.tree, selAction);
+      expect(sel, `${label}: missing select control (${String(selAction.ariaPattern ?? selAction.index ?? 0)})`).toBeDefined();
+      sel!.props.onChange?.({ target: { value: selAction.value } });
+      state = renderAndFlush(session, loadParams, `${label} after select=${selAction.value}`);
+    }
+  }
+
+  if (trickyCase.inputs) {
+    for (const inpAction of trickyCase.inputs) {
+      const inp = findTargetInput(state.tree, inpAction);
+      expect(
+        inp,
+        `${label}: missing custom input (${String(inpAction.ariaPattern ?? inpAction.index ?? 0)})`
+      ).toBeDefined();
+      inp!.props.onChange?.({ target: { value: inpAction.value } });
+      state = renderAndFlush(session, loadParams, `${label} after input=${inpAction.value}`);
+    }
+  }
+
+  if (trickyCase.loadButtonPattern !== null) {
+    const loadPattern =
+      trickyCase.loadButtonPattern ??
+      /^(?:Load(?:\s+(?:Problem|Clock|Objects|Polygon|Custom Graph))?|Build|Compare Pair|Update Model|Set Clock|Apply)$/i;
+    const loadBtn = findButton(state.tree, loadPattern);
+    expect(loadBtn, `${label}: missing Load button matching ${String(loadPattern)}`).toBeDefined();
+    expect(loadBtn!.props.disabled, `${label}: Load button should not be disabled`).not.toBe(true);
+    triggerSubmitOrClick(state.tree, loadBtn!);
+    state = renderAndFlush(session, loadParams, `${label} after Load`);
+  }
+
+  if (trickyCase.loadInExplore) {
+    const tabs = findRoleTabs(state.tree);
+    tabs[1]?.props.onClick?.();
+    state = renderAndFlush(session, demoParams, `${label} switched to demo`);
+  }
+
+  // Step 1 through final step
+  const stepSnapshots: string[] = [];
+  let stepsVisited = 0;
+  let prevStepNum = extractStepNumber(stripHtmlTags(state.html));
+  let prevVisible = stripHtmlTags(state.html);
+  stepSnapshots.push(prevVisible);
+  assertSvgGeometryHealthy(state.tree, state.html, `${label} step-start`);
+
+  const MAX_STEPS = 25;
+  for (let iter = 0; iter < MAX_STEPS; iter++) {
+    const nextBtn = findButton(state.tree, /^Next(?:\s+Step)?$/i);
+    if (!nextBtn || nextBtn.props.disabled) break;
+
+    triggerSubmitOrClick(state.tree, nextBtn);
+    state = renderAndFlush(session, demoParams, `${label} step ${iter + 1}`);
+    stepsVisited += 1;
+
+    const visible = stripHtmlTags(state.html);
+    expect(visible.length, `${label}: empty visible narration/content at step ${stepsVisited}`).toBeGreaterThan(20);
+    assertSvgGeometryHealthy(state.tree, state.html, `${label} step-${stepsVisited}`);
+
+    const curStepNum = extractStepNumber(visible);
+    if (prevStepNum !== null && curStepNum !== null) {
+      expect(
+        curStepNum,
+        `${label}: step counter must advance strictly from ${prevStepNum}`
+      ).toBeGreaterThan(prevStepNum);
+    } else {
+      expect(
+        visible,
+        `${label}: visible Demo view did not change after clicking Next (step ${stepsVisited})`
+      ).not.toBe(prevVisible);
+    }
+
+    prevStepNum = curStepNum;
+    prevVisible = visible;
+    stepSnapshots.push(visible);
+  }
+
+  const minSteps = trickyCase.minSteps ?? 1;
+  expect(
+    stepsVisited,
+    `${label}: expected at least ${minSteps} step transitions, visited ${stepsVisited}`
+  ).toBeGreaterThanOrEqual(minSteps);
+
+  const combinedText = stepSnapshots.join(' \n ');
+  const combinedCompact = combinedText.replace(/\s+/g, '');
+  for (const snippet of trickyCase.expectedSnippets) {
+    const compactSnippet = snippet.replace(/\s+/g, '');
+    const matched = combinedText.includes(snippet) || combinedCompact.includes(compactSnippet);
+    expect(
+      matched,
+      `${label}: missing expected numeric/narration parity snippet "${snippet}"`
+    ).toBe(true);
+  }
+
+  return {
+    routePath: spec.path,
+    label: trickyCase.label,
+    stepsVisited,
+    finalHtml: state.html,
+    finalNarration: prevVisible,
+  };
+}
+
+export async function runCustomDemoStepThroughAudit(
+  routePath: string,
+  externalController?: StudioHarnessController
+): Promise<CustomDemoStepThroughResult> {
+  const spec = ALL_STUDIO_SPECS.find((s) => s.path === routePath);
+  if (!spec) {
+    throw new Error(`runCustomDemoStepThroughAudit: unknown studio route "${routePath}".`);
+  }
+
+  const controller = externalController ?? (await createStudioHarnessController());
+  let session: StudioSession | null = null;
+  try {
+    const mod = (await import(/* @vite-ignore */ spec.modulePath)) as Record<
+      string,
+      StudioComponent
+    >;
+    const Comp = mod[spec.exportName];
+    if (!Comp) {
+      throw new Error(
+        `runCustomDemoStepThroughAudit: missing export "${spec.exportName}" in ${spec.modulePath}`
+      );
+    }
+    session = controller.mount(Comp);
+    return verifyCustomDemoStepThrough(session, spec);
+  } finally {
+    session?.unmount();
+    if (!externalController) {
+      controller.teardown();
+    }
   }
 }

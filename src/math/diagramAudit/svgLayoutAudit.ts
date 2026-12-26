@@ -32,10 +32,28 @@ export interface SvgTextBox {
   bottom: number;
   fontSize: number;
   textAnchor: string;
+  drawOrder: number;
+}
+
+export interface SvgStrokeSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  strokeWidth: number;
+  drawOrder: number;
+}
+
+export interface SvgOpaqueShape {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  drawOrder: number;
 }
 
 export interface SvgLayoutViolation {
-  kind: 'svg-text-escape' | 'svg-text-overlap';
+  kind: 'svg-text-escape' | 'svg-text-overlap' | 'svg-text-line-overlap' | 'svg-text-tiny';
   surface: string;
   source: string;
   svgIndex: number;
@@ -213,6 +231,17 @@ function parseViewBox(attrs: Record<string, string>): SvgViewBox {
   return { minX: 0, minY: 0, width: w > 0 ? w : 300, height: h > 0 ? h : 150 };
 }
 
+function estimateTextWidth(text: string, fontSize: number): number {
+  let sum = 0;
+  for (const ch of text) {
+    if ("il1I.,:;'|°! ".includes(ch)) sum += 0.32;
+    else if ('tfrj()/-=[]'.includes(ch)) sum += 0.42;
+    else if ('MWmw@%'.includes(ch)) sum += 0.78;
+    else sum += 0.54;
+  }
+  return Math.max(fontSize * 0.45, sum * fontSize);
+}
+
 interface SvgStackFrame {
   svgIndex: number;
   ariaLabel?: string;
@@ -222,6 +251,185 @@ interface SvgStackFrame {
   textAnchorStack: Array<string | undefined>;
   tagStack: string[];
   texts: SvgTextBox[];
+  segments: SvgStrokeSegment[];
+  opaqueShapes: SvgOpaqueShape[];
+  drawSeq: number;
+}
+
+const LIGHT_GRID_STROKES = new Set(['none', '#cbd5e1', '#e2e8f0', '#e5ded2', '#f1f5f9', '#d4cab8']);
+
+function parsePathSegments(d: string, matrix: Matrix2D, strokeWidth: number, drawOrder: number): SvgStrokeSegment[] {
+  const out: SvgStrokeSegment[] = [];
+  const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g);
+  if (!tokens) return out;
+
+  let idx = 0;
+  let cmd = '';
+  let cx = 0;
+  let cy = 0;
+  let startX = 0;
+  let startY = 0;
+
+  const nextNum = (): number | null => {
+    if (idx >= tokens.length || /^[a-zA-Z]$/.test(tokens[idx])) return null;
+    const val = Number(tokens[idx]);
+    idx += 1;
+    return Number.isFinite(val) ? val : null;
+  };
+
+  const pushSeg = (x1: number, y1: number, x2: number, y2: number) => {
+    if (Math.hypot(x2 - x1, y2 - y1) < 0.2) return;
+    const p1 = applyMatrix(matrix, x1, y1);
+    const p2 = applyMatrix(matrix, x2, y2);
+    out.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, strokeWidth, drawOrder });
+  };
+
+  while (idx < tokens.length) {
+    if (/^[a-zA-Z]$/.test(tokens[idx])) {
+      cmd = tokens[idx];
+      idx += 1;
+      if (cmd === 'Z' || cmd === 'z') {
+        pushSeg(cx, cy, startX, startY);
+        cx = startX;
+        cy = startY;
+      }
+      continue;
+    }
+
+    const isRel = cmd === cmd.toLowerCase();
+    const upper = cmd.toUpperCase();
+    if (upper === 'M') {
+      const nx = nextNum();
+      const ny = nextNum();
+      if (nx === null || ny === null) break;
+      cx = isRel ? cx + nx : nx;
+      cy = isRel ? cy + ny : ny;
+      startX = cx;
+      startY = cy;
+      cmd = isRel ? 'l' : 'L';
+    } else if (upper === 'L') {
+      const nx = nextNum();
+      const ny = nextNum();
+      if (nx === null || ny === null) break;
+      const tx = isRel ? cx + nx : nx;
+      const ty = isRel ? cy + ny : ny;
+      pushSeg(cx, cy, tx, ty);
+      cx = tx;
+      cy = ty;
+    } else if (upper === 'H') {
+      const nx = nextNum();
+      if (nx === null) break;
+      const tx = isRel ? cx + nx : nx;
+      pushSeg(cx, cy, tx, cy);
+      cx = tx;
+    } else if (upper === 'V') {
+      const ny = nextNum();
+      if (ny === null) break;
+      const ty = isRel ? cy + ny : ny;
+      pushSeg(cx, cy, cx, ty);
+      cy = ty;
+    } else if (upper === 'Q') {
+      const qx = nextNum();
+      const qy = nextNum();
+      const ex = nextNum();
+      const ey = nextNum();
+      if (qx === null || qy === null || ex === null || ey === null) break;
+      const cpx = isRel ? cx + qx : qx;
+      const cpy = isRel ? cy + qy : qy;
+      const tx = isRel ? cx + ex : ex;
+      const ty = isRel ? cy + ey : ey;
+      let px = cx;
+      let py = cy;
+      const steps = 6;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const u = 1 - t;
+        const nx = u * u * cx + 2 * u * t * cpx + t * t * tx;
+        const ny = u * u * cy + 2 * u * t * cpy + t * t * ty;
+        pushSeg(px, py, nx, ny);
+        px = nx;
+        py = ny;
+      }
+      cx = tx;
+      cy = ty;
+    } else if (upper === 'C') {
+      const x1 = nextNum();
+      const y1 = nextNum();
+      const x2 = nextNum();
+      const y2 = nextNum();
+      const ex = nextNum();
+      const ey = nextNum();
+      if (x1 === null || y1 === null || x2 === null || y2 === null || ex === null || ey === null) break;
+      const cp1x = isRel ? cx + x1 : x1;
+      const cp1y = isRel ? cy + y1 : y1;
+      const cp2x = isRel ? cx + x2 : x2;
+      const cp2y = isRel ? cy + y2 : y2;
+      const tx = isRel ? cx + ex : ex;
+      const ty = isRel ? cy + ey : ey;
+      let px = cx;
+      let py = cy;
+      const steps = 6;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const u = 1 - t;
+        const nx = u * u * u * cx + 3 * u * u * t * cp1x + 3 * u * t * t * cp2x + t * t * t * tx;
+        const ny = u * u * u * cy + 3 * u * u * t * cp1y + 3 * u * t * t * cp2y + t * t * t * ty;
+        pushSeg(px, py, nx, ny);
+        px = nx;
+        py = ny;
+      }
+      cx = tx;
+      cy = ty;
+    } else if (upper === 'A') {
+      nextNum();
+      nextNum();
+      nextNum();
+      nextNum();
+      nextNum();
+      const ex = nextNum();
+      const ey = nextNum();
+      if (ex === null || ey === null) break;
+      cx = isRel ? cx + ex : ex;
+      cy = isRel ? cy + ey : ey;
+    } else {
+      idx += 1;
+    }
+  }
+  return out;
+}
+
+function segmentIntersectsRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number
+): boolean {
+  // Liang-Barsky clipping
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let t0 = 0;
+  let t1 = 1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x1 - left, right - x1, y1 - top, bottom - y1];
+  for (let i = 0; i < 4; i++) {
+    if (Math.abs(p[i]) < 1e-9) {
+      if (q[i] < 0) return false;
+    } else {
+      const r = q[i] / p[i];
+      if (p[i] < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
 }
 
 interface ActiveTextCapture {
@@ -251,7 +459,7 @@ export function auditSvgMarkup(
 
     const ax = parseFirstNumber(capture.attrs.x, 0) + parseFirstNumber(capture.attrs.dx, 0);
     const ay = parseFirstNumber(capture.attrs.y, 0) + parseFirstNumber(capture.attrs.dy, 0);
-    const w = rawText.length * capture.fontSize * 0.58;
+    const w = estimateTextWidth(rawText, capture.fontSize);
     const h = capture.fontSize * 1.05;
 
     let localLeft = ax;
@@ -285,6 +493,7 @@ export function auditSvgMarkup(
     const bottom = Math.max(...corners.map((c) => c.y));
 
     textCount += 1;
+    svgFrame.drawSeq += 1;
     svgFrame.texts.push({
       text: rawText,
       left,
@@ -293,6 +502,7 @@ export function auditSvgMarkup(
       bottom,
       fontSize: capture.fontSize,
       textAnchor: capture.textAnchor,
+      drawOrder: svgFrame.drawSeq,
     });
   };
 
@@ -302,6 +512,7 @@ export function auditSvgMarkup(
     const maxX = vb.minX + vb.width + 2;
     const minY = vb.minY - 2;
     const maxY = vb.minY + vb.height + 2;
+    const maxVbDim = Math.max(vb.width, vb.height);
 
     for (const box of frame.texts) {
       if (box.left < minX || box.right > maxX || box.top < minY || box.bottom > maxY) {
@@ -313,6 +524,56 @@ export function auditSvgMarkup(
           ariaLabel: frame.ariaLabel,
           message: `<text> "${box.text}" box [${box.left.toFixed(1)}, ${box.top.toFixed(1)}, ${box.right.toFixed(1)}, ${box.bottom.toFixed(1)}] escapes viewBox [${vb.minX}, ${vb.minY}, ${vb.width}, ${vb.height}] (±2px)`,
         });
+      }
+
+      if (box.fontSize < 4.5 || (maxVbDim > 0 && box.fontSize / maxVbDim < 0.015)) {
+        violations.push({
+          kind: 'svg-text-tiny',
+          surface: context.surface,
+          source: context.source,
+          svgIndex: frame.svgIndex,
+          ariaLabel: frame.ariaLabel,
+          message: `<text> "${box.text}" fontSize=${box.fontSize.toFixed(1)} is too small for viewBox ${vb.width}×${vb.height}`,
+        });
+      }
+
+      // Check <text>-over-line/hand/arc intersections (mid-glyph core, excluding axes & lines shielded by opaque shapes)
+      const padX = Math.min(0.6, (box.right - box.left) * 0.08);
+      const padY = Math.min(0.4, (box.bottom - box.top) * 0.08);
+      const cLeft = box.left + padX;
+      const cRight = box.right - padX;
+      const cTop = box.top + padY;
+      const cBot = box.bottom - padY;
+      if (cRight > cLeft && cBot > cTop) {
+        for (const seg of frame.segments) {
+          if (seg.drawOrder > box.drawOrder) continue;
+          const isLongVerticalAxis =
+            Math.abs(seg.x2 - seg.x1) < 0.5 && Math.abs(seg.y2 - seg.y1) > vb.height * 0.5;
+          const isLongHorizontalAxis =
+            Math.abs(seg.y2 - seg.y1) < 0.5 && Math.abs(seg.x2 - seg.x1) > vb.width * 0.5;
+          if (isLongVerticalAxis || isLongHorizontalAxis) continue;
+          const shieldedByShape = frame.opaqueShapes.some(
+            (r) =>
+              r.drawOrder > seg.drawOrder &&
+              r.drawOrder < box.drawOrder &&
+              r.left <= box.left + 1 &&
+              r.right >= box.right - 1 &&
+              r.top <= box.top + 1 &&
+              r.bottom >= box.bottom - 1
+          );
+          if (shieldedByShape) continue;
+          if (segmentIntersectsRect(seg.x1, seg.y1, seg.x2, seg.y2, cLeft, cTop, cRight, cBot)) {
+            violations.push({
+              kind: 'svg-text-line-overlap',
+              surface: context.surface,
+              source: context.source,
+              svgIndex: frame.svgIndex,
+              ariaLabel: frame.ariaLabel,
+              message: `<text> "${box.text}" [${box.left.toFixed(1)}, ${box.top.toFixed(1)}, ${box.right.toFixed(1)}, ${box.bottom.toFixed(1)}] intersects stroke (${seg.x1.toFixed(1)},${seg.y1.toFixed(1)})→(${seg.x2.toFixed(1)},${seg.y2.toFixed(1)})`,
+            });
+            break;
+          }
+        }
       }
     }
 
@@ -401,6 +662,9 @@ export function auditSvgMarkup(
         textAnchorStack: [attrs['text-anchor']?.toLowerCase()],
         tagStack: [],
         texts: [],
+        segments: [],
+        opaqueShapes: [],
+        drawSeq: 0,
       };
       if (isSelfClosing) {
         evaluateSvgFrame(frame);
@@ -459,6 +723,96 @@ export function auditSvgMarkup(
         currentSvg.tagStack.push('text');
       }
       continue;
+    }
+
+    if (tagName === 'rect') {
+      const fill = (attrs.fill ?? '').trim().toLowerCase();
+      if (fill && fill !== 'none' && fill !== 'transparent') {
+        const parentMatrix =
+          currentSvg.transformStack[currentSvg.transformStack.length - 1] ?? IDENTITY_MATRIX;
+        const ownMatrix = parseTransformAttr(attrs.transform);
+        const m = multiplyMatrix(parentMatrix, ownMatrix);
+        const rx = parseFirstNumber(attrs.x, 0);
+        const ry = parseFirstNumber(attrs.y, 0);
+        const rw = parseFirstNumber(attrs.width, 0);
+        const rh = parseFirstNumber(attrs.height, 0);
+        if (rw > 0 && rh > 0) {
+          const corners = [
+            applyMatrix(m, rx, ry),
+            applyMatrix(m, rx + rw, ry),
+            applyMatrix(m, rx + rw, ry + rh),
+            applyMatrix(m, rx, ry + rh),
+          ];
+          currentSvg.drawSeq += 1;
+          currentSvg.opaqueShapes.push({
+            left: Math.min(...corners.map((c) => c.x)),
+            top: Math.min(...corners.map((c) => c.y)),
+            right: Math.max(...corners.map((c) => c.x)),
+            bottom: Math.max(...corners.map((c) => c.y)),
+            drawOrder: currentSvg.drawSeq,
+          });
+        }
+      }
+    } else if (tagName === 'circle') {
+      const fill = (attrs.fill ?? '').trim().toLowerCase();
+      if (fill && fill !== 'none' && fill !== 'transparent') {
+        const parentMatrix =
+          currentSvg.transformStack[currentSvg.transformStack.length - 1] ?? IDENTITY_MATRIX;
+        const ownMatrix = parseTransformAttr(attrs.transform);
+        const m = multiplyMatrix(parentMatrix, ownMatrix);
+        const cx = parseFirstNumber(attrs.cx, 0);
+        const cy = parseFirstNumber(attrs.cy, 0);
+        const r = parseFirstNumber(attrs.r, 0);
+        if (r > 0) {
+          const p1 = applyMatrix(m, cx - r * 0.75, cy - r * 0.75);
+          const p2 = applyMatrix(m, cx + r * 0.75, cy + r * 0.75);
+          currentSvg.drawSeq += 1;
+          currentSvg.opaqueShapes.push({
+            left: Math.min(p1.x, p2.x),
+            top: Math.min(p1.y, p2.y),
+            right: Math.max(p1.x, p2.x),
+            bottom: Math.max(p1.y, p2.y),
+            drawOrder: currentSvg.drawSeq,
+          });
+        }
+      }
+    } else if (tagName === 'line' || tagName === 'polyline' || tagName === 'path') {
+      const stroke = (attrs.stroke ?? '').trim().toLowerCase();
+      const strokeWidth = parseFirstNumber(attrs['stroke-width'] ?? attrs.strokewidth, 1);
+      const fill = (attrs.fill ?? '').trim().toLowerCase();
+      if (
+        stroke &&
+        !LIGHT_GRID_STROKES.has(stroke) &&
+        strokeWidth >= 0.9 &&
+        (tagName !== 'path' || !fill || fill === 'none')
+      ) {
+        const parentMatrix =
+          currentSvg.transformStack[currentSvg.transformStack.length - 1] ?? IDENTITY_MATRIX;
+        const ownMatrix = parseTransformAttr(attrs.transform);
+        const m = multiplyMatrix(parentMatrix, ownMatrix);
+        currentSvg.drawSeq += 1;
+        const seq = currentSvg.drawSeq;
+        if (tagName === 'line') {
+          const x1 = parseFirstNumber(attrs.x1, 0);
+          const y1 = parseFirstNumber(attrs.y1, 0);
+          const x2 = parseFirstNumber(attrs.x2, 0);
+          const y2 = parseFirstNumber(attrs.y2, 0);
+          if (Math.hypot(x2 - x1, y2 - y1) >= 8) {
+            const p1 = applyMatrix(m, x1, y1);
+            const p2 = applyMatrix(m, x2, y2);
+            currentSvg.segments.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, strokeWidth, drawOrder: seq });
+          }
+        } else if (tagName === 'polyline' && attrs.points) {
+          const nums = attrs.points.trim().split(/[\s,]+/).map(Number).filter(Number.isFinite);
+          for (let i = 0; i + 3 < nums.length; i += 2) {
+            const p1 = applyMatrix(m, nums[i], nums[i + 1]);
+            const p2 = applyMatrix(m, nums[i + 2], nums[i + 3]);
+            currentSvg.segments.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, strokeWidth, drawOrder: seq });
+          }
+        } else if (tagName === 'path' && attrs.d) {
+          currentSvg.segments.push(...parsePathSegments(attrs.d, m, strokeWidth, seq));
+        }
+      }
     }
 
     if (!isSelfClosing) {

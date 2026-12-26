@@ -1,12 +1,34 @@
-import type { ReactElement } from 'react';
-import { BOX_DIV_PLACE_LABELS, PRINT_AREA_COLS, PRINT_BOX_COLS } from './sharedPrintHelpers.tsx';
+import { useId, type ReactElement } from 'react';
+import {
+  getWorksheetUiStrings,
+  translateDiagramLabel,
+  type SupportedLanguage,
+} from '../../math/spanishRemixLabels.ts';
+import {
+  PRINT_AREA_COLS,
+  PRINT_BOX_COLS,
+  getBoxDivPlaceLabels,
+} from './sharedPrintHelpers.tsx';
 import type { G4WorksheetVisual } from './types.ts';
 
-function PrintG4FactorsMultiples({ visual }: { visual: Extract<G4WorksheetVisual, { kind: 'g4-factors-multiples' }> }) {
+function PrintG4FactorsMultiples({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G4WorksheetVisual, { kind: 'g4-factors-multiples' }>;
+  language?: SupportedLanguage;
+}) {
+  const ui = getWorksheetUiStrings(language);
+  const lcmLabel = language === 'es' ? 'MCM:' : 'LCM:';
+  const eachJumpLabel = language === 'es' ? 'en cada salto' : 'each jump';
+  const onlyPairText =
+    language === 'es' ? `(solo 1 × ${visual.number})` : `(only 1 × ${visual.number})`;
+  const pairsText = language === 'es' ? '(2+ pares)' : '(2+ pairs)';
+
   if (visual.variant === 'multiples') {
     const label = visual.secondNumber
-      ? `Multiples of ${visual.number} and ${visual.secondNumber}`
-      : `Multiples of ${visual.number}`;
+      ? `${ui.multiplesOf} ${visual.number} ${ui.andWord} ${visual.secondNumber}`
+      : `${ui.multiplesOf} ${visual.number}`;
     return (
       <div className="mt-1.5 space-y-1.5">
         <div className="text-[10px] font-bold text-slate-600">{label}</div>
@@ -19,10 +41,12 @@ function PrintG4FactorsMultiples({ visual }: { visual: Extract<G4WorksheetVisual
         </div>
         {visual.secondNumber ? (
           <div className="text-[10px] font-bold text-slate-700">
-            Common: ____________ &nbsp; LCM: ______
+            {ui.commonLabel} ____________ &nbsp; {lcmLabel} ______
           </div>
         ) : (
-          <div className="text-[10px] font-bold text-slate-700">Skip-count rule: + {visual.number} each jump</div>
+          <div className="text-[10px] font-bold text-slate-700">
+            {ui.skipCountRule} + {visual.number} {eachJumpLabel}
+          </div>
         )}
       </div>
     );
@@ -35,7 +59,7 @@ function PrintG4FactorsMultiples({ visual }: { visual: Extract<G4WorksheetVisual
           {visual.number}
         </div>
         <div className="flex-1 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-1.5 text-[10px] font-bold text-slate-600 print-swatch">
-          <div>Factor pairs (rows × cols):</div>
+          <div>{ui.factorPairs}</div>
           <svg
             viewBox="0 0 180 40"
             className="mt-1 h-10 w-full rounded border border-slate-300 bg-white print-swatch"
@@ -69,11 +93,11 @@ function PrintG4FactorsMultiples({ visual }: { visual: Extract<G4WorksheetVisual
       </div>
       {visual.variant === 'prime' ? (
         <div className="flex gap-3 text-[10px] font-bold text-slate-800">
-          <span>☐ Prime (only 1 × {visual.number})</span>
-          <span>☐ Composite (2+ pairs)</span>
+          <span>☐ {ui.primeLabel} {onlyPairText}</span>
+          <span>☐ {ui.compositeLabel} {pairsText}</span>
         </div>
       ) : (
-        <div className="text-[10px] font-bold text-slate-700">All factors: _________________________</div>
+        <div className="text-[10px] font-bold text-slate-700">{ui.allFactors} _________________________</div>
       )}
     </div>
   );
@@ -81,9 +105,15 @@ function PrintG4FactorsMultiples({ visual }: { visual: Extract<G4WorksheetVisual
 
 function PrintG4FractionEquivalence({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G4WorksheetVisual, { kind: 'g4-fraction-equivalence' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const stripAId = `g4fe-a-${uid}`;
+  const stripBId = `g4fe-b-${uid}`;
+  const markOnLineText = language === 'es' ? 'Marca en la recta' : 'Mark on line';
   const aDen = Math.max(1, visual.aDen);
   const aNum = Math.max(0, Math.min(aDen, visual.aNum));
 
@@ -94,7 +124,7 @@ function PrintG4FractionEquivalence({
         <svg viewBox="0 0 240 46" className="h-11 w-full print-swatch" role="img" aria-label="0 to 1 benchmark number line">
           <line x1="20" y1="22" x2="220" y2="22" stroke="#334155" strokeWidth="1.5" />
           <line x1="20" y1="15" x2="20" y2="29" stroke="#0f172a" strokeWidth="1.6" />
-          <line x1="120" y1="8" x2="120" y2="30" stroke="#d97706" strokeWidth="1.4" strokeDasharray="3 2" />
+          <line x1="120" y1="8" x2="120" y2="30" stroke="#b45309" strokeWidth="1.4" strokeDasharray="3 2" />
           <line x1="220" y1="15" x2="220" y2="29" stroke="#0f172a" strokeWidth="1.6" />
           <text x="20" y="40" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
             0
@@ -112,7 +142,7 @@ function PrintG4FractionEquivalence({
             <span className="mx-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-600 align-middle" />{' '}
             {hasSecond ? `${visual.bNum}/${visual.bDen}` : '1/2'}
           </span>
-          <span className="text-[10px] text-slate-600">Mark on line</span>
+          <span className="text-[10px] text-slate-600">{markOnLineText}</span>
         </div>
       </div>
     );
@@ -141,8 +171,8 @@ function PrintG4FractionEquivalence({
             width={partW}
             height={barH}
             fill={idx < shaded ? fill : '#ffffff'}
-            stroke="#334155"
-            strokeWidth="0.9"
+            stroke="#1e293b"
+            strokeWidth="0.95"
           />
         ))}
       </g>
@@ -154,8 +184,18 @@ function PrintG4FractionEquivalence({
     return (
       <div className="mt-1.5 space-y-1.5">
         <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Equivalent fraction strips">
-          {renderStrip(aDen, aNum, '#e0e7ff', `${visual.aNum}/${aDen}`, 2)}
-          {renderStrip(targetDen, bNum, '#d1fae5', bottomLabel, 20)}
+          <defs>
+            <pattern id={stripAId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+            </pattern>
+            <pattern id={stripBId} width="6" height="6" patternUnits="userSpaceOnUse">
+              <rect width="6" height="6" fill="#d1fae5" />
+              <circle cx="3" cy="3" r="0.9" fill="#047857" opacity="0.4" />
+            </pattern>
+          </defs>
+          {renderStrip(aDen, aNum, `url(#${stripAId})`, `${visual.aNum}/${aDen}`, 2)}
+          {renderStrip(targetDen, bNum, `url(#${stripBId})`, bottomLabel, 20)}
         </svg>
         <div className="tabular-nums text-right text-[11px] font-bold text-slate-800">
           {visual.aNum}/{aDen} ={' '}
@@ -168,8 +208,18 @@ function PrintG4FractionEquivalence({
   return (
     <div className="mt-1.5 space-y-1.5">
       <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Fraction comparison strips">
-        {renderStrip(aDen, aNum, '#e0e7ff', `${visual.aNum}/${aDen}`, 2)}
-        {renderStrip(targetDen, bNum, '#fef3c7', `${visual.bNum ?? 0}/${targetDen}`, 20)}
+        <defs>
+          <pattern id={stripAId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#e0e7ff" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+          </pattern>
+          <pattern id={stripBId} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="#fef3c7" />
+            <circle cx="3" cy="3" r="0.9" fill="#b45309" opacity="0.4" />
+          </pattern>
+        </defs>
+        {renderStrip(aDen, aNum, `url(#${stripAId})`, `${visual.aNum}/${aDen}`, 2)}
+        {renderStrip(targetDen, bNum, `url(#${stripBId})`, `${visual.bNum ?? 0}/${targetDen}`, 20)}
       </svg>
       <div className="tabular-nums flex items-center justify-end gap-1.5 text-[11px] font-bold text-slate-800">
         <span>
@@ -189,6 +239,9 @@ function PrintG4FractionOperations({
 }: {
   visual: Extract<G4WorksheetVisual, { kind: 'g4-fraction-operations' }>;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const row1PatId = `g4fo-r1-${uid}`;
+  const row2PatId = `g4fo-r2-${uid}`;
   const d1 = Math.max(1, visual.d1);
   const d2 = Math.max(1, visual.d2);
 
@@ -208,6 +261,12 @@ function PrintG4FractionOperations({
     return (
       <div className="mt-1.5 space-y-1">
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full print-swatch" role="img" aria-label="Whole times fraction bars">
+          <defs>
+            <pattern id={row1PatId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+            </pattern>
+          </defs>
           {Array.from({ length: copies }, (_, cIdx) => {
             const col = cols === 2 ? cIdx % 2 : 0;
             const row = cols === 2 ? Math.floor(cIdx / 2) : cIdx;
@@ -222,9 +281,9 @@ function PrintG4FractionOperations({
                     y={y0}
                     width={partW}
                     height={barH}
-                    fill={pIdx < shaded ? '#e0e7ff' : '#ffffff'}
-                    stroke="#334155"
-                    strokeWidth="0.85"
+                    fill={pIdx < shaded ? `url(#${row1PatId})` : '#ffffff'}
+                    stroke="#1e293b"
+                    strokeWidth="0.9"
                   />
                 ))}
               </g>
@@ -271,8 +330,8 @@ function PrintG4FractionOperations({
               height="14"
               rx="2"
               fill={fill}
-              stroke="#334155"
-              strokeWidth="0.9"
+              stroke="#1e293b"
+              strokeWidth="0.95"
             />
             <text
               x={startX + wIdx * (wholeW + wholeGap) + wholeW / 2}
@@ -294,8 +353,8 @@ function PrintG4FractionOperations({
             width={partW}
             height="14"
             fill={pIdx < shaded ? fill : '#ffffff'}
-            stroke="#334155"
-            strokeWidth="0.9"
+            stroke="#1e293b"
+            strokeWidth="0.95"
           />
         ))}
       </g>
@@ -309,8 +368,26 @@ function PrintG4FractionOperations({
   return (
     <div className="mt-1.5 space-y-1.5">
       <svg viewBox="0 0 230 38" className="w-full print-swatch" role="img" aria-label="Fraction operations bars">
-        {renderMixedRow(visual.w1, visual.n1, d1, '#e2e8f0', label1, 2)}
-        {renderMixedRow(visual.w2, visual.n2, d2, visual.op === 'sub' ? '#ffe4e6' : '#fef3c7', label2, 20)}
+        <defs>
+          <pattern id={row1PatId} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="#e2e8f0" />
+            <circle cx="3" cy="3" r="0.9" fill="#334155" opacity="0.38" />
+          </pattern>
+          <pattern id={row2PatId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill={visual.op === 'sub' ? '#ffe4e6' : '#fef3c7'} />
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="6"
+              stroke={visual.op === 'sub' ? '#9f1239' : '#b45309'}
+              strokeWidth="1.2"
+              opacity="0.38"
+            />
+          </pattern>
+        </defs>
+        {renderMixedRow(visual.w1, visual.n1, d1, `url(#${row1PatId})`, label1, 2)}
+        {renderMixedRow(visual.w2, visual.n2, d2, `url(#${row2PatId})`, label2, 20)}
       </svg>
       <div className="tabular-nums text-right text-[11px] font-bold text-slate-800">
         {label1} {opSym} {label2} = <span className="inline-block w-14 border-b border-slate-700" />
@@ -320,10 +397,11 @@ function PrintG4FractionOperations({
 }
 
 const G4_PLACE_COLS = ['HTh', 'TTh', 'Th', 'H', 'T', 'O'] as const;
+const G4_PLACE_COLS_ES = ['CM', 'DM', 'UM', 'C', 'D', 'U'] as const;
 
-function mapWholeToSixCols(raw: string): Record<string, string> {
+function mapWholeToSixCols(raw: string, language: SupportedLanguage = 'en'): Record<string, string> {
   const digits = raw.replace(/[^0-9]/g, '');
-  const names = ['O', 'T', 'H', 'Th', 'TTh', 'HTh'];
+  const names = language === 'es' ? ['U', 'D', 'C', 'UM', 'DM', 'CM'] : ['O', 'T', 'H', 'Th', 'TTh', 'HTh'];
   const out: Record<string, string> = {};
   for (let i = 0; i < digits.length && i < names.length; i++) {
     out[names[i]] = digits[digits.length - 1 - i];
@@ -343,14 +421,26 @@ function parseDecimalParts(raw: string): { wholeBlocks: number; hundredths: numb
 function PrintHundredthsSvg({
   shadedCount,
   fillColor,
+  stripeColor,
+  patternAngle = 45,
   label,
 }: {
   shadedCount: number;
   fillColor: string;
+  stripeColor: string;
+  patternAngle?: number;
   label: string;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const patId = `hg-${uid}`;
   return (
     <svg viewBox="0 0 104 104" className="h-18 w-18 shrink-0 print-swatch" role="img" aria-label={label}>
+      <defs>
+        <pattern id={patId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={`rotate(${patternAngle})`}>
+          <rect width="6" height="6" fill={fillColor} />
+          <line x1="0" y1="0" x2="0" y2="6" stroke={stripeColor} strokeWidth="1.2" opacity="0.35" />
+        </pattern>
+      </defs>
       <rect x="2" y="2" width="100" height="100" fill="#ffffff" stroke="#1e293b" strokeWidth="1.5" />
       {shadedCount > 0 &&
         Array.from({ length: shadedCount }, (_, idx) => {
@@ -363,7 +453,7 @@ function PrintHundredthsSvg({
               y={2 + row * 10}
               width="10"
               height="10"
-              fill={fillColor}
+              fill={`url(#${patId})`}
             />
           );
         })}
@@ -371,8 +461,8 @@ function PrintHundredthsSvg({
         const pos = 2 + (idx + 1) * 10;
         return (
           <g key={idx}>
-            <line x1={pos} y1="2" x2={pos} y2="102" stroke="#94a3b8" strokeWidth="0.7" />
-            <line x1="2" y1={pos} x2="102" y2={pos} stroke="#94a3b8" strokeWidth="0.7" />
+            <line x1={pos} y1="2" x2={pos} y2="102" stroke="#64748b" strokeWidth="0.7" />
+            <line x1="2" y1={pos} x2="102" y2={pos} stroke="#64748b" strokeWidth="0.7" />
           </g>
         );
       })}
@@ -383,9 +473,15 @@ function PrintHundredthsSvg({
 
 function PrintG4PlaceValueDecimals({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G4WorksheetVisual, { kind: 'g4-place-value-decimals' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
+  const roundedWord = language === 'es' ? 'Redondeado:' : 'Rounded:';
+  const nearestWord = language === 'es' ? 'Más cercano a' : 'Nearest';
+
   if (visual.variant === 'round-whole') {
     return (
       <div className="mt-1.5 space-y-1">
@@ -408,22 +504,22 @@ function PrintG4PlaceValueDecimals({
               />
             );
           })}
-          <text x="24" y="42" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">
+          <text x="24" y="42" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a">
             {visual.lower ?? '___'}
           </text>
-          <text x="120" y="42" textAnchor="middle" fontSize="8" fontWeight="700" fill="#3730a3">
+          <text x="120" y="42" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#3730a3">
             {visual.mid ?? '___'}
           </text>
-          <text x="216" y="42" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">
+          <text x="216" y="42" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a">
             {visual.upper ?? '___'}
           </text>
         </svg>
         <div className="tabular-nums flex items-center justify-between text-[10px] font-bold text-slate-700">
           <span>
-            {visual.roundTo ? `Nearest ${visual.roundTo.toLocaleString('en-US')}` : ''}
+            {visual.roundTo ? `${nearestWord} ${visual.roundTo.toLocaleString('en-US')}` : ''}
           </span>
           <span>
-            Rounded: <span className="inline-block w-16 border-b border-slate-700" />
+            {roundedWord} <span className="inline-block w-16 border-b border-slate-700" />
           </span>
         </div>
       </div>
@@ -444,7 +540,7 @@ function PrintG4PlaceValueDecimals({
                   {Array.from({ length: partsA.wholeBlocks }, (_, i) => (
                     <div
                       key={i}
-                      className="flex h-5 w-5 items-center justify-center rounded border border-slate-700 bg-indigo-100 text-[8.5px] font-black text-indigo-950 print-swatch"
+                      className="flex h-5 w-5 items-center justify-center rounded border border-slate-700 bg-indigo-100 text-[8.5px] font-black text-indigo-950 print-swatch print-bw-hatch-indigo"
                     >
                       1
                     </div>
@@ -454,6 +550,8 @@ function PrintG4PlaceValueDecimals({
               <PrintHundredthsSvg
                 shadedCount={partsA.hundredths}
                 fillColor="#e0e7ff"
+                stripeColor="#4338ca"
+                patternAngle={45}
                 label={`10 by 10 hundredths grid for ${visual.value}`}
               />
             </div>
@@ -464,7 +562,7 @@ function PrintG4PlaceValueDecimals({
                   {Array.from({ length: partsB.wholeBlocks }, (_, i) => (
                     <div
                       key={i}
-                      className="flex h-5 w-5 items-center justify-center rounded border border-amber-700 bg-amber-100 text-[8.5px] font-black text-amber-950 print-swatch"
+                      className="flex h-5 w-5 items-center justify-center rounded border border-dashed border-amber-700 bg-amber-100 text-[8.5px] font-black text-amber-950 print-swatch print-bw-hatch-amber"
                     >
                       1
                     </div>
@@ -474,6 +572,8 @@ function PrintG4PlaceValueDecimals({
               <PrintHundredthsSvg
                 shadedCount={partsB.hundredths}
                 fillColor="#fef3c7"
+                stripeColor="#b45309"
+                patternAngle={-45}
                 label={`10 by 10 hundredths grid for ${visual.secondValue}`}
               />
             </div>
@@ -495,7 +595,7 @@ function PrintG4PlaceValueDecimals({
             {Array.from({ length: partsA.wholeBlocks }, (_, i) => (
               <div
                 key={i}
-                className="flex h-6 w-6 items-center justify-center rounded border border-slate-700 bg-indigo-100 text-[9px] font-black text-indigo-950 print-swatch"
+                className="flex h-6 w-6 items-center justify-center rounded border border-slate-700 bg-indigo-100 text-[9px] font-black text-indigo-950 print-swatch print-bw-hatch-indigo"
               >
                 1
               </div>
@@ -508,16 +608,16 @@ function PrintG4PlaceValueDecimals({
             const pos = 2 + (idx + 1) * 10;
             return (
               <g key={idx}>
-                <line x1={pos} y1="2" x2={pos} y2="102" stroke="#94a3b8" strokeWidth="0.7" />
-                <line x1="2" y1={pos} x2="102" y2={pos} stroke="#94a3b8" strokeWidth="0.7" />
+                <line x1={pos} y1="2" x2={pos} y2="102" stroke="#64748b" strokeWidth="0.7" />
+                <line x1="2" y1={pos} x2="102" y2={pos} stroke="#64748b" strokeWidth="0.7" />
               </g>
             );
           })}
         </svg>
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          <div>Show on grid and write:</div>
+          <div>{ui.showOnGridAndWrite}</div>
           <div>
-            Answer: <span className="inline-block w-16 border-b border-slate-700" />
+            {ui.answerLabel} <span className="inline-block w-16 border-b border-slate-700" />
           </div>
         </div>
       </div>
@@ -525,15 +625,16 @@ function PrintG4PlaceValueDecimals({
   }
 
   // variant === 'place-value'
-  const mapA = mapWholeToSixCols(visual.value);
-  const mapB = visual.secondValue ? mapWholeToSixCols(visual.secondValue) : null;
+  const placeCols = language === 'es' ? G4_PLACE_COLS_ES : G4_PLACE_COLS;
+  const mapA = mapWholeToSixCols(visual.value, language);
+  const mapB = visual.secondValue ? mapWholeToSixCols(visual.secondValue, language) : null;
 
   return (
     <div className="mt-1.5 space-y-1.5">
       <table className="w-full border-collapse text-center text-[10px]">
         <thead>
           <tr className="bg-slate-100 print-swatch">
-            {G4_PLACE_COLS.map((c) => (
+            {placeCols.map((c) => (
               <th key={c} className="border border-slate-400 py-0.5 font-extrabold text-slate-700">
                 {c}
               </th>
@@ -542,14 +643,14 @@ function PrintG4PlaceValueDecimals({
         </thead>
         <tbody>
           <tr>
-            {G4_PLACE_COLS.map((c) => (
+            {placeCols.map((c) => (
               <td key={c} className="tabular-nums h-5 border border-slate-400 font-extrabold text-slate-900">
                 {mapA[c] ?? ''}
               </td>
             ))}
           </tr>
           <tr>
-            {G4_PLACE_COLS.map((c) => (
+            {placeCols.map((c) => (
               <td key={c} className="tabular-nums h-5 border border-slate-400 bg-white font-extrabold text-slate-900">
                 {mapB ? (mapB[c] ?? '') : ''}
               </td>
@@ -565,7 +666,7 @@ function PrintG4PlaceValueDecimals({
         </div>
       ) : (
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Answer: <span className="inline-block w-24 border-b border-slate-700" />
+          {ui.answerLabel} <span className="inline-block w-24 border-b border-slate-700" />
         </div>
       )}
     </div>
@@ -574,13 +675,20 @@ function PrintG4PlaceValueDecimals({
 
 function PrintG4ComparisonMeasurement({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G4WorksheetVisual, { kind: 'g4-comparison-measurement' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const tapeHatchId = `g4cm-tape-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const equalGroupsOf = language === 'es' ? 'grupos iguales de' : 'equal groups of';
+
   if (visual.variant === 'conversion-table') {
     const factor = Math.max(1, visual.conversionFactor ?? 10);
-    const unitFrom = visual.unitFrom ?? 'Unit A';
-    const unitTo = visual.unitTo ?? 'Unit B';
+    const unitFrom = translateDiagramLabel(visual.unitFrom ?? (language === 'es' ? 'Unidad A' : 'Unit A'), language);
+    const unitTo = translateDiagramLabel(visual.unitTo ?? (language === 'es' ? 'Unidad B' : 'Unit B'), language);
     const rows = [1, 2, 3, 4];
     if (visual.inputAmount !== undefined && !rows.includes(visual.inputAmount)) {
       rows.push(visual.inputAmount);
@@ -628,10 +736,16 @@ function PrintG4ComparisonMeasurement({
     return (
       <div className="mt-1.5 space-y-1">
         <svg viewBox="0 0 236 58" className="w-full print-swatch" role="img" aria-label="Multiplicative comparison tape diagram">
+          <defs>
+            <pattern id={tapeHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.32" />
+            </pattern>
+          </defs>
           <text x="31" y="14" textAnchor="end" fontSize="8.5" fontWeight="700" fill="#334155">
-            Base
+            {ui.base}
           </text>
-          <rect x={startX} y="3" width="34" height="15" rx="2" fill="#eef2f6" stroke="#334155" strokeWidth="1.1" />
+          <rect x={startX} y="3" width="34" height="15" rx="2" fill="#eef2f6" stroke="#1e293b" strokeWidth="1.2" />
           <text x={startX + 17} y="13.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f172a">
             {baseLabel}
           </text>
@@ -645,13 +759,14 @@ function PrintG4ComparisonMeasurement({
             width="156"
             height="15"
             rx="2"
-            fill="#e0e7ff"
-            stroke="#4f46e5"
-            strokeWidth="1"
+            fill={`url(#${tapeHatchId})`}
+            stroke="#3730a3"
+            strokeWidth="1.1"
             strokeDasharray="3 2"
           />
+          <rect x={startX + 20} y="27" width="116" height="11" rx="2" fill="#e0e7ff" opacity="0.9" />
           <text x={startX + 78} y="35.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#312e81">
-            ? equal groups of {baseLabel}
+            ? {equalGroupsOf} {baseLabel}
           </text>
           <line x1={startX} y1="43" x2={startX} y2="46" stroke="#3730a3" strokeWidth="1" />
           <line x1={startX} y1="46" x2={startX + 156} y2="46" stroke="#3730a3" strokeWidth="1" />
@@ -661,7 +776,7 @@ function PrintG4ComparisonMeasurement({
           </text>
         </svg>
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Equation: _______________ &nbsp; Answer: <span className="inline-block w-12 border-b border-slate-700" />
+          {ui.equation} _______________ &nbsp; {ui.answerLabel} <span className="inline-block w-12 border-b border-slate-700" />
         </div>
       </div>
     );
@@ -674,10 +789,16 @@ function PrintG4ComparisonMeasurement({
   return (
     <div className="mt-1.5 space-y-1">
       <svg viewBox={`0 0 236 ${svgH}`} className="w-full print-swatch" role="img" aria-label="Multiplicative comparison tape diagram">
+        <defs>
+          <pattern id={tapeHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#e0e7ff" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.32" />
+          </pattern>
+        </defs>
         <text x="31" y="14" textAnchor="end" fontSize="8.5" fontWeight="700" fill="#334155">
-          Base
+          {ui.base}
         </text>
-        <rect x={startX} y="3" width={segW} height="15" rx="2" fill="#eef2f6" stroke="#334155" strokeWidth="1.1" />
+        <rect x={startX} y="3" width={segW} height="15" rx="2" fill="#eef2f6" stroke="#1e293b" strokeWidth="1.2" />
         <text x={startX + segW / 2} y="13.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f172a">
           {baseLabel}
         </text>
@@ -689,11 +810,14 @@ function PrintG4ComparisonMeasurement({
           const x = startX + i * segW;
           return (
             <g key={i}>
-              <rect x={x} y="25" width={segW} height="15" fill="#e0e7ff" stroke="#4f46e5" strokeWidth="1" />
+              <rect x={x} y="25" width={segW} height="15" fill={`url(#${tapeHatchId})`} stroke="#3730a3" strokeWidth="1" />
               {segW >= 15 && (
-                <text x={x + segW / 2} y="35.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#312e81">
-                  {baseLabel}
-                </text>
+                <>
+                  <rect x={x + 2} y="27" width={segW - 4} height="11" rx="2" fill="#e0e7ff" opacity="0.88" />
+                  <text x={x + segW / 2} y="35.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#312e81">
+                    {baseLabel}
+                  </text>
+                </>
               )}
             </g>
           );
@@ -718,7 +842,7 @@ function PrintG4ComparisonMeasurement({
         )}
       </svg>
       <div className="text-right text-[10px] font-bold text-slate-700">
-        Equation: _______________ &nbsp; Answer: <span className="inline-block w-12 border-b border-slate-700" />
+        {ui.equation} _______________ &nbsp; {ui.answerLabel} <span className="inline-block w-12 border-b border-slate-700" />
       </div>
     </div>
   );
@@ -726,9 +850,12 @@ function PrintG4ComparisonMeasurement({
 
 function PrintG4MultiDigitOps({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G4WorksheetVisual, { kind: 'g4-multi-digit-ops' }>;
+  language?: SupportedLanguage;
 }) {
+  const boxDivPlaceLabels = getBoxDivPlaceLabels(language);
   if (visual.variant === 'box-div-1d') {
     const parts =
       visual.digitParts && visual.digitParts.length > 0
@@ -748,7 +875,7 @@ function PrintG4MultiDigitOps({
         <div className={`grid flex-1 gap-1 ${PRINT_BOX_COLS[Math.max(1, Math.min(8, len))]}`}>
           {parts.map((digit, idx) => {
             const fromRight = len - 1 - idx;
-            const label = BOX_DIV_PLACE_LABELS[BOX_DIV_PLACE_LABELS.length - 1 - fromRight] ?? '';
+            const label = boxDivPlaceLabels[boxDivPlaceLabels.length - 1 - fromRight] ?? '';
             return (
               <div key={idx} className="flex flex-col">
                 <div className="text-center text-[9px] font-bold text-slate-500">{label}</div>
@@ -829,9 +956,27 @@ const G4_PRINT_SHAPE_POLYGONS: Record<string, { label: string; points: string }>
 
 function PrintG4AnglesShapes({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G4WorksheetVisual, { kind: 'g4-angles-shapes' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const sectorAId = `g4as-a-${uid}`;
+  const sectorBId = `g4as-b-${uid}`;
+  const fullCircleText = language === 'es' ? 'Círculo completo = 360°' : 'Full circle = 360°';
+  const turnWord = language === 'es' ? 'Giro =' : 'Turn =';
+  const ofWord = language === 'es' ? 'de' : 'of';
+  const angleWord = language === 'es' ? 'Ángulo =' : 'Angle =';
+  const measureWord = language === 'es' ? 'Medida:' : 'Measure:';
+  const typeWord = language === 'es' ? 'Tipo:' : 'Type:';
+  const missingAngleWord = language === 'es' ? 'Ángulo faltante =' : 'Missing angle =';
+  const symmetryLinesWord = language === 'es' ? 'Ejes de simetría:' : 'Lines of symmetry:';
+  const drawSymmetryText =
+    language === 'es'
+      ? 'Traza los ejes de simetría en la figura.'
+      : 'Draw any symmetry lines on the shape.';
+
   if (visual.variant === 'circle-turn') {
     const den = Math.max(2, Math.min(12, Math.round(visual.turnDen ?? 4)));
     const num = Math.max(1, Math.min(den - 1, Math.round(visual.turnNum ?? 1)));
@@ -846,11 +991,17 @@ function PrintG4AnglesShapes({
     return (
       <div className="mt-1.5 flex items-center gap-3">
         <svg viewBox="0 0 100 92" className="h-22 w-24 shrink-0 print-swatch" role="img" aria-label={`Circle turn showing ${num}/${den} of 360 degrees`}>
+          <defs>
+            <pattern id={sectorAId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+            </pattern>
+          </defs>
           <circle cx={cx} cy={cy} r={r} fill="#ffffff" stroke="#1e293b" strokeWidth="1.4" />
           <path
             d={`M ${cx} ${cy} L ${cx + r} ${cy} A ${r} ${r} 0 ${largeArc} 0 ${endX} ${endY} Z`}
-            fill="#e0e7ff"
-            stroke="#4f46e5"
+            fill={`url(#${sectorAId})`}
+            stroke="#3730a3"
             strokeWidth="1.2"
           />
           {Array.from({ length: den }, (_, idx) => {
@@ -868,16 +1019,16 @@ function PrintG4AnglesShapes({
             );
           })}
           <line x1={cx} y1={cy} x2={cx + r} y2={cy} stroke="#0f172a" strokeWidth="1.6" />
-          <line x1={cx} y1={cy} x2={endX} y2={endY} stroke="#4f46e5" strokeWidth="1.6" />
+          <line x1={cx} y1={cy} x2={endX} y2={endY} stroke="#3730a3" strokeWidth="1.6" />
           <circle cx={cx} cy={cy} r="2.2" fill="#0f172a" />
         </svg>
         <div className="tabular-nums flex-1 space-y-1 text-[10px] font-bold text-slate-700">
-          <div className="text-slate-900">Full circle = 360°</div>
+          <div className="text-slate-900">{fullCircleText}</div>
           <div>
-            Turn = {num}/{den} of 360°
+            {turnWord} {num}/{den} {ofWord} 360°
           </div>
           <div>
-            Angle = <span className="inline-block w-12 border-b border-slate-700" />°
+            {angleWord} <span className="inline-block w-12 border-b border-slate-700" />°
           </div>
         </div>
       </div>
@@ -903,9 +1054,9 @@ function PrintG4AnglesShapes({
         <svg viewBox="0 0 250 116" className="h-28 w-full print-swatch" role="img" aria-label={`Protractor showing ${deg} degree angle`}>
           <path
             d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z`}
-            fill="#f8fafc"
-            stroke="#64748b"
-            strokeWidth="1.2"
+            fill="#ffffff"
+            stroke="#334155"
+            strokeWidth="1.3"
           />
           {Array.from({ length: 37 }, (_, idx) => {
             const tickDeg = idx * 5;
@@ -920,7 +1071,7 @@ function PrintG4AnglesShapes({
                 y1={cy - inner * Math.sin(tRad)}
                 x2={cx + r * Math.cos(tRad)}
                 y2={cy - r * Math.sin(tRad)}
-                stroke={isMajor ? '#1e293b' : '#475569'}
+                stroke={isMajor ? '#0f172a' : '#475569'}
                 strokeWidth={isMajor ? '1.1' : isTen ? '0.75' : '0.45'}
               />
             );
@@ -933,9 +1084,9 @@ function PrintG4AnglesShapes({
               <text
                 key={mDeg}
                 x={cx + lr * Math.cos(mRad)}
-                y={cy - lr * Math.sin(mRad) + 2.2}
+                y={cy - lr * Math.sin(mRad) + 2.4}
                 textAnchor="middle"
-                fontSize={isThirty ? '6.6' : '5.6'}
+                fontSize={isThirty ? '7.5' : '6.8'}
                 fontWeight={isThirty ? '800' : '700'}
                 fill={isThirty ? '#0f172a' : '#475569'}
               >
@@ -968,11 +1119,11 @@ function PrintG4AnglesShapes({
             />
           )}
           <line x1={cx} y1={cy} x2={cx + rayLen} y2={cy} stroke="#0f172a" strokeWidth="1.8" />
-          <line x1={cx} y1={cy} x2={tx} y2={ty} stroke="#4f46e5" strokeWidth="1.8" />
+          <line x1={cx} y1={cy} x2={tx} y2={ty} stroke="#3730a3" strokeWidth="1.8" />
           <circle cx={cx} cy={cy} r="2.4" fill="#0f172a" />
         </svg>
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Measure: _____° &nbsp; Type: _____________
+          {measureWord} _____° &nbsp; {typeWord} _____________
         </div>
       </div>
     );
@@ -997,16 +1148,26 @@ function PrintG4AnglesShapes({
     return (
       <div className="mt-1 space-y-1">
         <svg viewBox="0 0 210 90" className="h-22 w-full print-swatch" role="img" aria-label="Adjacent angle sum diagram">
+          <defs>
+            <pattern id={sectorAId} width="5" height="5" patternUnits="userSpaceOnUse">
+              <rect width="5" height="5" fill="#fef3c7" />
+              <circle cx="2.5" cy="2.5" r="0.8" fill="#b45309" opacity="0.4" />
+            </pattern>
+            <pattern id={sectorBId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="5" height="5" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="5" stroke="#4338ca" strokeWidth="1" opacity="0.35" />
+            </pattern>
+          </defs>
           <path
             d={`M ${cx} ${cy} L ${cx + 26} ${cy} A 26 26 0 0 0 ${cx + 26 * Math.cos(radA)} ${cy - 26 * Math.sin(radA)} Z`}
-            fill="#fef3c7"
-            stroke="#d97706"
+            fill={`url(#${sectorAId})`}
+            stroke="#b45309"
             strokeWidth="0.9"
           />
           <path
             d={`M ${cx} ${cy} L ${cx + 30 * Math.cos(radA)} ${cy - 30 * Math.sin(radA)} A 30 30 0 0 0 ${cx + 30 * Math.cos(radTot)} ${cy - 30 * Math.sin(radTot)} Z`}
-            fill="#e0e7ff"
-            stroke="#4f46e5"
+            fill={`url(#${sectorBId})`}
+            stroke="#3730a3"
             strokeWidth="0.9"
           />
           {total === 90 && (
@@ -1060,7 +1221,7 @@ function PrintG4AnglesShapes({
           </text>
         </svg>
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Missing angle = <span className="inline-block w-12 border-b border-slate-700" />°
+          {missingAngleWord} <span className="inline-block w-12 border-b border-slate-700" />°
         </div>
       </div>
     );
@@ -1069,7 +1230,7 @@ function PrintG4AnglesShapes({
   // variant === 'shape-symmetry'
   const shapeKey = visual.shapeId ?? 'trapezoid';
   const shape = G4_PRINT_SHAPE_POLYGONS[shapeKey] ?? G4_PRINT_SHAPE_POLYGONS['trapezoid'];
-  const displayLabel = visual.shapeLabel ?? shape.label;
+  const displayLabel = translateDiagramLabel(visual.shapeLabel ?? shape.label, language);
 
   return (
     <div className="mt-1.5 flex items-center gap-3">
@@ -1085,31 +1246,34 @@ function PrintG4AnglesShapes({
       <div className="flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
         <div className="text-slate-900">{displayLabel}</div>
         <div>
-          Lines of symmetry: <span className="inline-block w-10 border-b border-slate-700" />
+          {symmetryLinesWord} <span className="inline-block w-10 border-b border-slate-700" />
         </div>
         <div>
-          Draw any symmetry lines on the shape.
+          {drawSymmetryText}
         </div>
       </div>
     </div>
   );
 }
 
-export function renderG4Visual(visual: G4WorksheetVisual): ReactElement {
+export function renderG4Visual(
+  visual: G4WorksheetVisual,
+  language: SupportedLanguage = 'en'
+): ReactElement {
   switch (visual.kind) {
     case 'g4-factors-multiples':
-      return <PrintG4FactorsMultiples visual={visual} />;
+      return <PrintG4FactorsMultiples visual={visual} language={language} />;
     case 'g4-fraction-equivalence':
-      return <PrintG4FractionEquivalence visual={visual} />;
+      return <PrintG4FractionEquivalence visual={visual} language={language} />;
     case 'g4-fraction-operations':
       return <PrintG4FractionOperations visual={visual} />;
     case 'g4-place-value-decimals':
-      return <PrintG4PlaceValueDecimals visual={visual} />;
+      return <PrintG4PlaceValueDecimals visual={visual} language={language} />;
     case 'g4-comparison-measurement':
-      return <PrintG4ComparisonMeasurement visual={visual} />;
+      return <PrintG4ComparisonMeasurement visual={visual} language={language} />;
     case 'g4-multi-digit-ops':
-      return <PrintG4MultiDigitOps visual={visual} />;
+      return <PrintG4MultiDigitOps visual={visual} language={language} />;
     case 'g4-angles-shapes':
-      return <PrintG4AnglesShapes visual={visual} />;
+      return <PrintG4AnglesShapes visual={visual} language={language} />;
   }
 }

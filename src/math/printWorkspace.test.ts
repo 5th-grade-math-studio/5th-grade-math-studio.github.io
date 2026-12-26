@@ -1373,4 +1373,111 @@ describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 Worksh
       seedRows: [['1', '2', '.', '4', '8', '1']],
     });
   });
+
+  it('syncs opts={ activePrompt, theme, language } labels and Spanish place-value headers while keeping Total: ?/?°/?¢ invariant', () => {
+    const spaceEqualGroups = deriveTopicPrintVisual(
+      'g3-unit-1',
+      'There are 5 crates with 6 books in each crate.',
+      '3.OA.A.1',
+      {
+        activePrompt: 'There are 5 crates with 6 star charts in each crate.',
+        theme: 'space',
+        language: 'en',
+      }
+    );
+    expect(spaceEqualGroups).toEqual({
+      kind: 'g3-equal-groups',
+      variant: 'groups',
+      groups: 5,
+      size: 6,
+      itemLabel: 'star charts',
+    });
+
+    const esCompareVisual = deriveTopicPrintVisual(
+      'gk-unit-2',
+      'Group A has 3 bears and Group B has 8 frogs. Does Group A have MORE, FEWER, or the SAME as Group B?',
+      'K.CC.C.6',
+      {
+        activePrompt: 'Grupo A tiene 3 balones y Grupo B tiene 8 trofeos. ¿El Grupo A tiene MÁS, MENOS o IGUAL?',
+        theme: 'sports',
+        language: 'es',
+      }
+    );
+    expect(esCompareVisual).toEqual({
+      kind: 'k2-compare',
+      variant: 'ten-frames',
+      labelA: 'Grupo A: balones',
+      valueA: 3,
+      labelB: 'Grupo B: trofeos',
+      valueB: 8,
+      hideComparison: true,
+    });
+    const esCompareHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, { visual: esCompareVisual!, language: 'es' })
+    );
+    expect(esCompareHtml).toContain('Grupo A: balones');
+    expect(esCompareHtml).toContain('Grupo B: trofeos');
+    expect(esCompareHtml).not.toMatch(/\sstyle\s*=/i);
+
+    const esPlaceValWs = deriveTopicPdfWorkspace(
+      'g4-unit-4',
+      'Round 47,682 to the nearest 1,000.',
+      '4.NBT.A.3',
+      { language: 'es' }
+    );
+    expect(esPlaceValWs).toEqual({
+      kind: 'place-value-table',
+      columns: ['CM', 'DM', 'UM', 'C', 'D', 'U'],
+      seedRows: [['', '4', '7', '6', '8', '2']],
+    });
+
+    const esDecimalPlaceWs = deriveTopicPdfWorkspace(
+      'unit-5',
+      'Round 12.481 to the nearest tenth.',
+      '5.NBT.A.4',
+      { language: 'es' }
+    );
+    expect(esDecimalPlaceWs).toEqual({
+      kind: 'place-value-table',
+      columns: ['D', 'U', '.', 'd', 'c', 'm'],
+      seedRows: [['1', '2', '.', '4', '8', '1']],
+    });
+
+    const esCoordVis = deriveTopicPrintVisual(
+      'unit-7',
+      'Start at (2, 3) on a coordinate grid. Move 4 units right along the x-axis and 5 units up along the y-axis. What ordered pair (x, y) do you land on?',
+      '5.G.A.1',
+      { language: 'es' }
+    );
+    expect(esCoordVis).toEqual({
+      kind: 'coordinate-plane',
+      variant: 'read',
+      points: [{ x: 2, y: 3, label: 'Inicio' }],
+    });
+
+    const esTenFrameHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'ten-frame', frameSize: 10, filledA: 4, filledB: 5, hideCount: true },
+        language: 'es',
+      })
+    );
+    expect(esTenFrameHtml).toContain('Total: ?');
+    expect(esTenFrameHtml).toContain('Conteo:');
+
+    const esCoinHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'coin-tray', coins: ['quarter', 'dime'], hideTotal: true },
+        language: 'es',
+      })
+    );
+    expect(esCoinHtml).toContain('Total: ?¢');
+
+    const esAngleHtml = renderToStaticMarkup(
+      createElement(ProblemVisual, {
+        visual: { kind: 'g4-angles-shapes', variant: 'angle-sum', angleA: 35, angleB: 55 },
+        language: 'es',
+      })
+    );
+    expect(esAngleHtml).toContain('Total: ?°');
+  });
 });

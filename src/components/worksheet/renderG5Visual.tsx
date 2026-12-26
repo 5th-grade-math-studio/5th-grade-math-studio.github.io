@@ -1,14 +1,25 @@
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import {
-  BOX_DIV_PLACE_LABELS,
-  POWER_COLS,
+  getWorksheetUiStrings,
+  type SupportedLanguage,
+} from '../../math/spanishRemixLabels.ts';
+import {
   PRINT_AREA_COLS,
   PRINT_BOX_COLS,
+  getBoxDivPlaceLabels,
+  getPowerCols,
   mapDecimalToPowerCols,
 } from './sharedPrintHelpers.tsx';
 import type { G5WorksheetVisual, UnitCubeCoord } from './types.ts';
 
-function PrintBoxDivision({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'box-division' }> }) {
+function PrintBoxDivision({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'box-division' }>;
+  language?: SupportedLanguage;
+}) {
+  const boxDivPlaceLabels = getBoxDivPlaceLabels(language);
   const len = visual.digitParts.length;
   return (
     <div className="mt-1.5 flex items-start gap-2">
@@ -20,7 +31,7 @@ function PrintBoxDivision({ visual }: { visual: Extract<G5WorksheetVisual, { kin
       <div className={`grid flex-1 gap-1 ${PRINT_BOX_COLS[Math.max(1, Math.min(8, len))]}`}>
         {visual.digitParts.map((digit, idx) => {
           const fromRight = len - 1 - idx;
-          const label = BOX_DIV_PLACE_LABELS[BOX_DIV_PLACE_LABELS.length - 1 - fromRight] ?? '';
+          const label = boxDivPlaceLabels[boxDivPlaceLabels.length - 1 - fromRight] ?? '';
           return (
             <div key={idx} className="flex flex-col">
               <div className="text-center text-[9px] font-bold text-slate-500">{label}</div>
@@ -47,7 +58,15 @@ function PrintBoxDivision({ visual }: { visual: Extract<G5WorksheetVisual, { kin
   );
 }
 
-function PrintWholeMultiply({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'whole-multiply' }> }) {
+function PrintWholeMultiply({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'whole-multiply' }>;
+  language?: SupportedLanguage;
+}) {
+  const tensCarryLabel = language === 'es' ? 'D+' : 'T+';
+  const onesCarryLabel = language === 'es' ? 'U+' : 'O+';
   const aStr = String(visual.a);
   const bStr = String(visual.b);
   const totalCols = Math.max(aStr.length, bStr.length, String(visual.a * visual.b).length);
@@ -88,7 +107,7 @@ function PrintWholeMultiply({ visual }: { visual: Extract<G5WorksheetVisual, { k
             {hasTens && (
               <tr>
                 <td className="h-4 w-4 whitespace-nowrap p-0 pr-1 text-right text-[9px] font-extrabold text-amber-800">
-                  T+
+                  {tensCarryLabel}
                 </td>
                 {cols.map((col) => {
                   const isCarrySlot = col >= aStartCol && col <= totalCols - 2;
@@ -103,7 +122,7 @@ function PrintWholeMultiply({ visual }: { visual: Extract<G5WorksheetVisual, { k
             )}
             <tr>
               <td className="h-4 w-4 whitespace-nowrap p-0 pr-1 text-right text-[9px] font-extrabold text-emerald-800">
-                O+
+                {onesCarryLabel}
               </td>
               {cols.map((col) => {
                 const isCarrySlot = col >= aStartCol && col <= totalCols - 2;
@@ -187,14 +206,22 @@ function PrintWholeMultiply({ visual }: { visual: Extract<G5WorksheetVisual, { k
   );
 }
 
-function PrintPowersOfTen({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'powers-of-ten' }> }) {
-  const placed = mapDecimalToPowerCols(visual.value);
+function PrintPowersOfTen({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'powers-of-ten' }>;
+  language?: SupportedLanguage;
+}) {
+  const ui = getWorksheetUiStrings(language);
+  const powerCols = getPowerCols(language);
+  const placed = mapDecimalToPowerCols(visual.value, language);
   return (
     <div className="mt-1.5 space-y-1">
       <table className="w-full border-collapse text-center text-[10px]">
         <thead>
           <tr className="bg-slate-100 print-swatch">
-            {POWER_COLS.map((col) => (
+            {powerCols.map((col) => (
               <th key={col} className="border border-slate-400 px-0.5 py-0.5 font-extrabold text-slate-700">
                 {col}
               </th>
@@ -203,14 +230,14 @@ function PrintPowersOfTen({ visual }: { visual: Extract<G5WorksheetVisual, { kin
         </thead>
         <tbody>
           <tr>
-            {POWER_COLS.map((col) => (
+            {powerCols.map((col) => (
               <td key={col} className="tabular-nums h-5 border border-slate-400 font-extrabold text-slate-900">
                 {col === '.' ? '.' : (placed[col] ?? '')}
               </td>
             ))}
           </tr>
           <tr>
-            {POWER_COLS.map((col) => (
+            {powerCols.map((col) => (
               <td key={col} className="tabular-nums h-5 border border-slate-400 bg-white font-bold text-slate-700">
                 {col === '.' ? '.' : ''}
               </td>
@@ -221,7 +248,7 @@ function PrintPowersOfTen({ visual }: { visual: Extract<G5WorksheetVisual, { kin
       <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
         <span>{visual.metricNote ?? ''}</span>
         <span>
-          Answer: <span className="inline-block w-20 border-b border-slate-700" />
+          {ui.answerLabel} <span className="inline-block w-20 border-b border-slate-700" />
         </span>
       </div>
     </div>
@@ -230,13 +257,21 @@ function PrintPowersOfTen({ visual }: { visual: Extract<G5WorksheetVisual, { kin
 
 function PrintDecimalsPlaceValue({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G5WorksheetVisual, { kind: 'decimals-place-value' }>;
+  language?: SupportedLanguage;
 }) {
+  const roundedWord = language === 'es' ? 'Redondeado:' : 'Rounded:';
+  const resultWord = language === 'es' ? 'Resultado:' : 'Result:';
+
   if (visual.variant === 'compare') {
-    const cols = ['O', '.', 't', 'h', 'th'] as const;
-    const mapA = mapDecimalToPowerCols(visual.a);
-    const mapB = mapDecimalToPowerCols(visual.b ?? '');
+    const cols =
+      language === 'es'
+        ? (['U', '.', 'd', 'c', 'm'] as const)
+        : (['O', '.', 't', 'h', 'th'] as const);
+    const mapA = mapDecimalToPowerCols(visual.a, language);
+    const mapB = mapDecimalToPowerCols(visual.b ?? '', language);
     return (
       <div className="mt-1.5 flex items-center gap-3">
         <table className="flex-1 border-collapse text-center text-[10px]">
@@ -297,26 +332,29 @@ function PrintDecimalsPlaceValue({
               />
             );
           })}
-          <text x="20" y="42" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
+          <text x="20" y="42" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a">
             {visual.lower ?? '___'}
           </text>
-          <text x="120" y="42" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#3730a3">
+          <text x="120" y="42" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#3730a3">
             {visual.mid ?? '___'}
           </text>
-          <text x="220" y="42" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
+          <text x="220" y="42" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a">
             {visual.upper ?? '___'}
           </text>
         </svg>
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Rounded: <span className="inline-block w-16 border-b border-slate-700" />
+          {roundedWord} <span className="inline-block w-16 border-b border-slate-700" />
         </div>
       </div>
     );
   }
 
   // variant === 'shift'
-  const cols = ['H', 'T', 'O', '.', 't', 'h', 'th'] as const;
-  const mapA = mapDecimalToPowerCols(visual.a);
+  const cols =
+    language === 'es'
+      ? (['C', 'D', 'U', '.', 'd', 'c', 'm'] as const)
+      : (['H', 'T', 'O', '.', 't', 'h', 'th'] as const);
+  const mapA = mapDecimalToPowerCols(visual.a, language);
   return (
     <div className="mt-1.5 space-y-1">
       <table className="w-full border-collapse text-center text-[10px]">
@@ -349,7 +387,7 @@ function PrintDecimalsPlaceValue({
       <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
         <span>{visual.shiftLabel ?? ''}</span>
         <span>
-          Result: <span className="inline-block w-16 border-b border-slate-700" />
+          {resultWord} <span className="inline-block w-16 border-b border-slate-700" />
         </span>
       </div>
     </div>
@@ -406,7 +444,14 @@ function PrintDecimalsAddSub({ visual }: { visual: Extract<G5WorksheetVisual, { 
   );
 }
 
-function PrintDecimalsMultiply({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'decimals-multiply' }> }) {
+function PrintDecimalsMultiply({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'decimals-multiply' }>;
+  language?: SupportedLanguage;
+}) {
+  const productWord = language === 'es' ? 'Producto:' : 'Product:';
   if (visual.variant === 'area' && visual.colLabels && visual.rowLabels) {
     return (
       <div className="mt-1.5 space-y-1">
@@ -431,7 +476,7 @@ function PrintDecimalsMultiply({ visual }: { visual: Extract<G5WorksheetVisual, 
           ))}
         </div>
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Product: <span className="inline-block w-16 border-b border-slate-700" />
+          {productWord} <span className="inline-block w-16 border-b border-slate-700" />
         </div>
       </div>
     );
@@ -452,7 +497,11 @@ function PrintDecimalsMultiply({ visual }: { visual: Extract<G5WorksheetVisual, 
         })}
       </svg>
       <div className="space-y-1 text-[10px] font-semibold text-slate-700">
-        <div>Shade {visual.a} across and {visual.b} down to find the overlap.</div>
+        <div>
+          {language === 'es'
+            ? `Sombrea ${visual.a} en horizontal y ${visual.b} en vertical para hallar el cruce.`
+            : `Shade ${visual.a} across and ${visual.b} down to find the overlap.`}
+        </div>
         <div className="pt-1 font-bold">
           {visual.a} × {visual.b} = <span className="inline-block w-14 border-b border-slate-700" />
         </div>
@@ -461,7 +510,14 @@ function PrintDecimalsMultiply({ visual }: { visual: Extract<G5WorksheetVisual, 
   );
 }
 
-function PrintDecimalsDivide({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'decimals-divide' }> }) {
+function PrintDecimalsDivide({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'decimals-divide' }>;
+  language?: SupportedLanguage;
+}) {
+  const ui = getWorksheetUiStrings(language);
   return (
     <div className="mt-1.5 space-y-1">
       {visual.shiftHint && (
@@ -495,13 +551,20 @@ function PrintDecimalsDivide({ visual }: { visual: Extract<G5WorksheetVisual, { 
         </div>
       </div>
       <div className="text-right text-[10px] font-bold text-slate-700">
-        Quotient: <span className="inline-block w-16 border-b border-slate-700" />
+        {ui.quotient}: <span className="inline-block w-16 border-b border-slate-700" />
       </div>
     </div>
   );
 }
 
-function PrintFractionsDivision({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'fractions-division' }> }) {
+function PrintFractionsDivision({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'fractions-division' }>;
+  language?: SupportedLanguage;
+}) {
+  const ui = getWorksheetUiStrings(language);
   const barCount = Math.max(1, Math.min(visual.a, 5));
   const parts = visual.variant === 'fair-share' ? Math.max(2, visual.b) : Math.max(2, visual.c ?? visual.b);
   const barW = 210;
@@ -534,13 +597,20 @@ function PrintFractionsDivision({ visual }: { visual: Extract<G5WorksheetVisual,
         })}
       </svg>
       <div className="text-right text-[10px] font-bold text-slate-700">
-        Answer: <span className="inline-block w-16 border-b border-slate-700" />
+        {ui.answerLabel} <span className="inline-block w-16 border-b border-slate-700" />
       </div>
     </div>
   );
 }
 
-function PrintFractionsOps({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'fractions-ops' }> }) {
+function PrintFractionsOps({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'fractions-ops' }>;
+  language?: SupportedLanguage;
+}) {
+  const compareWord = language === 'es' ? 'Compara' : 'Compare';
   if (visual.variant === 'area') {
     const cols = Math.max(2, visual.denA);
     const rows = Math.max(2, visual.denB);
@@ -597,7 +667,7 @@ function PrintFractionsOps({ visual }: { visual: Extract<G5WorksheetVisual, { ki
           </text>
         </svg>
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Compare (&lt;, =, &gt;):{' '}
+          {compareWord} (&lt;, =, &gt;):{' '}
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-700 align-middle" />
         </div>
       </div>
@@ -648,7 +718,18 @@ function PrintFractionsOps({ visual }: { visual: Extract<G5WorksheetVisual, { ki
   );
 }
 
-function PrintFractionsUnlike({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'fractions-unlike' }> }) {
+function PrintFractionsUnlike({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'fractions-unlike' }>;
+  language?: SupportedLanguage;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const barAId = `g5fu-a-${uid}`;
+  const barBId = `g5fu-b-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const lcdWord = language === 'es' ? 'MCM' : 'LCD';
   const barW = 166;
   const barH = 15;
   const renderBar = (wholes: number, den: number, num: number, fill: string, label: string, y: number) => {
@@ -660,7 +741,7 @@ function PrintFractionsUnlike({ visual }: { visual: Extract<G5WorksheetVisual, {
         </text>
         {wholes > 0 ? (
           <g>
-            <rect x="46" y={y} width="20" height={barH} rx="2" fill={fill} stroke="#334155" strokeWidth="1" />
+            <rect x="46" y={y} width="20" height={barH} rx="2" fill={fill} stroke="#1e293b" strokeWidth="1" />
             <text x="56" y={y + 10.5} textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">
               {wholes}
             </text>
@@ -674,7 +755,7 @@ function PrintFractionsUnlike({ visual }: { visual: Extract<G5WorksheetVisual, {
             width={partW}
             height={barH}
             fill={idx < num ? fill : '#ffffff'}
-            stroke="#334155"
+            stroke="#1e293b"
             strokeWidth="1"
           />
         ))}
@@ -692,12 +773,22 @@ function PrintFractionsUnlike({ visual }: { visual: Extract<G5WorksheetVisual, {
   return (
     <div className="mt-1.5 space-y-1.5">
       <svg viewBox="0 0 242 42" className="w-full print-swatch" role="img" aria-label="Unlike denominator fraction bars">
-        {renderBar(visual.w1, visual.d1, visual.n1, '#e2e8f0', labelA, 3)}
-        {renderBar(visual.w2, visual.d2, visual.n2, '#fef3c7', labelB, 23)}
+        <defs>
+          <pattern id={barAId} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="#e2e8f0" />
+            <circle cx="3" cy="3" r="0.9" fill="#334155" opacity="0.38" />
+          </pattern>
+          <pattern id={barBId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#fef3c7" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#b45309" strokeWidth="1.2" opacity="0.38" />
+          </pattern>
+        </defs>
+        {renderBar(visual.w1, visual.d1, visual.n1, `url(#${barAId})`, labelA, 3)}
+        {renderBar(visual.w2, visual.d2, visual.n2, `url(#${barBId})`, labelB, 23)}
       </svg>
       <div className="space-y-1 rounded border border-dashed border-slate-300 bg-slate-50/70 px-2 py-1 print-swatch">
         <div className="text-[9px] font-bold text-slate-600">
-          Common-denominator model (LCD = <span className="inline-block w-7 border-b border-slate-500" />):
+          {ui.commonDenominatorModel} ({lcdWord} = <span className="inline-block w-7 border-b border-slate-500" />):
         </div>
         <svg viewBox="0 0 242 18" className="h-4 w-full" role="img" aria-label="Blank common-denominator strip">
           {hasWholes ? (
@@ -751,7 +842,19 @@ function sortCubesPainter(cubes: UnitCubeCoord[]): UnitCubeCoord[] {
   });
 }
 
-function PrintVolume({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'volume' }> }) {
+function PrintVolume({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'volume' }>;
+  language?: SupportedLanguage;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const prismBTopId = `g5vol-bt-${uid}`;
+  const prismBLeftId = `g5vol-bl-${uid}`;
+  const prismBRightId = `g5vol-br-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const volumeWord = language === 'es' ? 'Volumen' : 'Volume';
   const sorted = sortCubesPainter(visual.cubes);
   if (sorted.length === 0) return null;
 
@@ -777,20 +880,34 @@ function PrintVolume({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'v
   return (
     <div className="mt-1 flex items-center gap-3">
       <svg viewBox={vb} className="h-24 w-32 shrink-0 print-swatch" role="img" aria-label={`Isometric prism ${visual.dimLabel}`}>
+        <defs>
+          <pattern id={prismBTopId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#fef3c7" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#b45309" strokeWidth="1.2" opacity="0.45" />
+          </pattern>
+          <pattern id={prismBLeftId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#fde68a" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#92400e" strokeWidth="1.2" opacity="0.45" />
+          </pattern>
+          <pattern id={prismBRightId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#fcd34d" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#78350f" strokeWidth="1.2" opacity="0.45" />
+          </pattern>
+        </defs>
         {projected.map((c, idx) => {
           const isB = c.group === 'B';
-          const topFill = isB ? '#fef3c7' : '#f8fafc';
-          const leftFill = isB ? '#fde68a' : '#e2e8f0';
-          const rightFill = isB ? '#fcd34d' : '#cbd5e1';
+          const topFill = isB ? `url(#${prismBTopId})` : '#ffffff';
+          const leftFill = isB ? `url(#${prismBLeftId})` : '#e2e8f0';
+          const rightFill = isB ? `url(#${prismBRightId})` : '#cbd5e1';
           const { px, py } = c;
           const topPts = `${px},${py - PRINT_TILE_H} ${px + PRINT_TILE_W},${py} ${px},${py + PRINT_TILE_H} ${px - PRINT_TILE_W},${py}`;
           const leftPts = `${px - PRINT_TILE_W},${py} ${px},${py + PRINT_TILE_H} ${px},${py + PRINT_TILE_H + PRINT_CUBE_H} ${px - PRINT_TILE_W},${py + PRINT_CUBE_H}`;
           const rightPts = `${px},${py + PRINT_TILE_H} ${px + PRINT_TILE_W},${py} ${px + PRINT_TILE_W},${py + PRINT_CUBE_H} ${px},${py + PRINT_TILE_H + PRINT_CUBE_H}`;
           return (
             <g key={`${c.x}-${c.y}-${c.z}-${idx}`}>
-              <polygon points={topPts} fill={topFill} stroke="#334155" strokeWidth="0.9" strokeLinejoin="round" />
-              <polygon points={leftPts} fill={leftFill} stroke="#334155" strokeWidth="0.9" strokeLinejoin="round" />
-              <polygon points={rightPts} fill={rightFill} stroke="#334155" strokeWidth="0.9" strokeLinejoin="round" />
+              <polygon points={topPts} fill={topFill} stroke="#1e293b" strokeWidth="0.95" strokeLinejoin="round" />
+              <polygon points={leftPts} fill={leftFill} stroke="#1e293b" strokeWidth="0.95" strokeLinejoin="round" />
+              <polygon points={rightPts} fill={rightFill} stroke="#1e293b" strokeWidth="0.95" strokeLinejoin="round" />
             </g>
           );
         })}
@@ -812,10 +929,10 @@ function PrintVolume({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'v
         ) : (
           <>
             <div>
-              Base = <span className="inline-block w-12 border-b border-slate-700" />
+              {ui.base} = <span className="inline-block w-12 border-b border-slate-700" />
             </div>
             <div>
-              Volume = <span className="inline-block w-12 border-b border-slate-700" />
+              {volumeWord} = <span className="inline-block w-12 border-b border-slate-700" />
             </div>
           </>
         )}
@@ -824,7 +941,16 @@ function PrintVolume({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'v
   );
 }
 
-function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, { kind: 'coordinate-plane' }> }) {
+function PrintCoordinatePlane({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G5WorksheetVisual, { kind: 'coordinate-plane' }>;
+  language?: SupportedLanguage;
+}) {
+  const ui = getWorksheetUiStrings(language);
+  const plotInstruction =
+    language === 'es' ? 'Ubica y rotula en la cuadrícula.' : 'Plot & label on the grid.';
   const padL = 24;
   const padB = 22;
   const padT = 20;
@@ -861,6 +987,55 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
     }
   }
 
+  const polygonSegs: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  if (showPoints && visual.connectPolygon && visual.points.length >= 2) {
+    for (let i = 0; i + 1 < visual.points.length; i += 1) {
+      polygonSegs.push({
+        x1: toSvgX(visual.points[i].x),
+        y1: toSvgY(visual.points[i].y),
+        x2: toSvgX(visual.points[i + 1].x),
+        y2: toSvgY(visual.points[i + 1].y),
+      });
+    }
+  }
+
+  const hitsPolygonEdge = (b: Box): boolean => {
+    for (const s of polygonSegs) {
+      const dx = s.x2 - s.x1;
+      const dy = s.y2 - s.y1;
+      let t0 = 0;
+      let t1 = 1;
+      const p = [-dx, dx, -dy, dy];
+      const q = [s.x1 - (b.left - 1), b.right + 1 - s.x1, s.y1 - (b.top - 1), b.bottom + 1 - s.y1];
+      let hit = true;
+      for (let i = 0; i < 4; i++) {
+        if (Math.abs(p[i]) < 1e-9) {
+          if (q[i] < 0) {
+            hit = false;
+            break;
+          }
+        } else {
+          const r = q[i] / p[i];
+          if (p[i] < 0) {
+            if (r > t1) {
+              hit = false;
+              break;
+            }
+            if (r > t0) t0 = r;
+          } else {
+            if (r < t0) {
+              hit = false;
+              break;
+            }
+            if (r < t1) t1 = r;
+          }
+        }
+      }
+      if (hit && t0 <= t1) return true;
+    }
+    return false;
+  };
+
   const placedLabels = showPoints
     ? visual.points.map((pt) => {
         if (!pt.label) return null;
@@ -884,6 +1059,15 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
           { dx: -4, dy: 29, anchor: 'end' },
           { dx: 4, dy: 29, anchor: 'start' },
         ];
+        for (const c of candidates) {
+          const lx = cx + c.dx;
+          const ly = cy + c.dy;
+          const box = makeBox(lx, ly, pt.label, 8, c.anchor);
+          if (inBounds(box) && !occupied.some((o) => overlaps(box, o)) && !hitsPolygonEdge(box)) {
+            occupied.push(box);
+            return { x: lx, y: ly, anchor: c.anchor };
+          }
+        }
         for (const c of candidates) {
           const lx = cx + c.dx;
           const ly = cy + c.dy;
@@ -925,11 +1109,11 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
                 stroke={i === 0 ? '#0f172a' : '#cbd5e1'}
                 strokeWidth={i === 0 ? '1.4' : '0.6'}
               />
-              <text x={x} y={padT + size + 10.5} textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#334155">
+              <text x={x} y={padT + size + 10.5} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#334155">
                 {i}
               </text>
               {i > 0 && (
-                <text x={padL - 4.5} y={y + 2.3} textAnchor="end" fontSize="6.5" fontWeight="700" fill="#334155">
+                <text x={padL - 4.5} y={y + 2.5} textAnchor="end" fontSize="7.5" fontWeight="700" fill="#334155">
                   {i}
                 </text>
               )}
@@ -990,10 +1174,10 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
       </svg>
       <div className="space-y-1.5 text-[10px] font-bold text-slate-700">
         {visual.variant === 'plot' ? (
-          <div className="text-slate-600">Plot &amp; label on the grid.</div>
+          <div className="text-slate-600">{plotInstruction}</div>
         ) : (
           <div>
-            Answer: <span className="inline-block w-20 border-b border-slate-700" />
+            {ui.answerLabel} <span className="inline-block w-20 border-b border-slate-700" />
           </div>
         )}
       </div>
@@ -1001,31 +1185,34 @@ function PrintCoordinatePlane({ visual }: { visual: Extract<G5WorksheetVisual, {
   );
 }
 
-export function renderG5Visual(visual: G5WorksheetVisual): ReactElement | null {
+export function renderG5Visual(
+  visual: G5WorksheetVisual,
+  language: SupportedLanguage = 'en'
+): ReactElement | null {
   switch (visual.kind) {
     case 'box-division':
-      return <PrintBoxDivision visual={visual} />;
+      return <PrintBoxDivision visual={visual} language={language} />;
     case 'whole-multiply':
-      return <PrintWholeMultiply visual={visual} />;
+      return <PrintWholeMultiply visual={visual} language={language} />;
     case 'powers-of-ten':
-      return <PrintPowersOfTen visual={visual} />;
+      return <PrintPowersOfTen visual={visual} language={language} />;
     case 'decimals-place-value':
-      return <PrintDecimalsPlaceValue visual={visual} />;
+      return <PrintDecimalsPlaceValue visual={visual} language={language} />;
     case 'decimals-add-sub':
       return <PrintDecimalsAddSub visual={visual} />;
     case 'decimals-multiply':
-      return <PrintDecimalsMultiply visual={visual} />;
+      return <PrintDecimalsMultiply visual={visual} language={language} />;
     case 'decimals-divide':
-      return <PrintDecimalsDivide visual={visual} />;
+      return <PrintDecimalsDivide visual={visual} language={language} />;
     case 'fractions-division':
-      return <PrintFractionsDivision visual={visual} />;
+      return <PrintFractionsDivision visual={visual} language={language} />;
     case 'fractions-ops':
-      return <PrintFractionsOps visual={visual} />;
+      return <PrintFractionsOps visual={visual} language={language} />;
     case 'fractions-unlike':
-      return <PrintFractionsUnlike visual={visual} />;
+      return <PrintFractionsUnlike visual={visual} language={language} />;
     case 'volume':
-      return <PrintVolume visual={visual} />;
+      return <PrintVolume visual={visual} language={language} />;
     case 'coordinate-plane':
-      return <PrintCoordinatePlane visual={visual} />;
+      return <PrintCoordinatePlane visual={visual} language={language} />;
   }
 }

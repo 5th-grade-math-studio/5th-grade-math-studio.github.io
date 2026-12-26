@@ -134,6 +134,7 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{
     kind: 'ok' | 'err';
     text: string;
@@ -279,6 +280,7 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
     setDemoStep(0);
     resetGuided();
     if (nextMode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(tab);
       setSprintProblem((prev) => generateG2Unit7SprintProblem(tab, Math.random, prev.key));
       setSprintInput('');
@@ -294,6 +296,7 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
     setAutoPlay(false);
     resetGuided();
     if (mode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(nextTab);
       setSprintProblem((prev) => generateG2Unit7SprintProblem(nextTab, Math.random, prev.key));
       setSprintInput('');
@@ -427,7 +430,7 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
   // Sprint handlers
   const handleSprintCheck = useCallback(
     (overrideChoice?: 'Even' | 'Odd') => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       let fb;
       if (sprintProblem.kind === 'add-sub-1000') {
         fb = getG2AddSub1000Feedback(sprintInput, sprintProblem.solution);
@@ -439,6 +442,7 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
       }
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -463,6 +467,7 @@ export function AddSub1000ArraysStudio({ params, updateParams }: AddSub1000Array
   const handleNextSprint = useCallback(
     (nextFilter: 'all' | G2Unit7Tab = sprintFilter) => {
       playSound('click');
+      sprintCheckLockRef.current = false;
       setSprintProblem((prev) => generateG2Unit7SprintProblem(nextFilter, Math.random, prev.key));
       setSprintInput('');
       setSprintSolved(false);

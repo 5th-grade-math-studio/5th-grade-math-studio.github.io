@@ -149,6 +149,7 @@ export function MultiplicationDivisionStudio({
     null
   );
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const product = factorA * factorB;
@@ -270,6 +271,7 @@ export function MultiplicationDivisionStudio({
     resetGuidedForCurrentProblem();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
     setMode(nextMode, {
       tab,
@@ -673,7 +675,7 @@ export function MultiplicationDivisionStudio({
 
   // Sprint checking
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const isProduct = sprintProblem.unknown === 'product';
     const modeTag =
       sprintProblem.variant === 'equal-share'
@@ -694,6 +696,7 @@ export function MultiplicationDivisionStudio({
     });
 
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({
@@ -720,6 +723,7 @@ export function MultiplicationDivisionStudio({
 
   const handleNextSprintProblem = (nextFilter: SprintTopicFilter = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateG3Unit4SprintProblem(nextFilter, Math.random, prev.key)
     );

@@ -108,6 +108,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const bondSol = useMemo(() => {
@@ -289,6 +290,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -430,7 +432,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
 
   const handleSprintCheck = useCallback(
     (overrideValue?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const valToCheck = overrideValue ?? sprintInput;
       const fb =
         sprintProblem.kind === 'number-bonds'
@@ -440,6 +442,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
             : getBalanceEqFeedback(valToCheck, sprintProblem.missing!);
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -465,6 +468,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
 
   const handleNextSprint = () => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateG1Unit2SprintProblem(sprintFilter, Math.random, getG1Unit2SprintKey(prev))
     );
@@ -1591,6 +1595,7 @@ export function StoryProblemsStudio({ params, updateParams }: StoryProblemsStudi
                     );
                     setSprintInput('');
                     setSprintFeedback(null);
+                    sprintCheckLockRef.current = false;
                     setSprintSolved(false);
                   }}
                   aria-pressed={sprintFilter === f.id}

@@ -1,5 +1,5 @@
 import type { WorksheetVisual } from '../../components/worksheet/types.ts';
-import type { SingleTopic } from './shared.ts';
+import { applyRemixedLabelsToVisual, type DeriveVisualOptions, type SingleTopic } from './shared.ts';
 
 function deriveGkUnit1(prompt: string): WorksheetVisual | undefined {
   const dotsMatch = prompt.match(/Count the [a-z]+ \(([● ]+)\)/i);
@@ -457,7 +457,9 @@ const GK_VISUAL_DERIVERS: Partial<Record<SingleTopic, (prompt: string) => Worksh
 
 export function deriveGKTopicPrintVisual(
   topic: SingleTopic,
-  prompt: string
+  prompt: string,
+  opts?: DeriveVisualOptions
 ): WorksheetVisual | undefined {
-  return GK_VISUAL_DERIVERS[topic]?.(prompt);
+  const visual = GK_VISUAL_DERIVERS[topic]?.(prompt);
+  return visual ? applyRemixedLabelsToVisual(visual, prompt, opts) : undefined;
 }

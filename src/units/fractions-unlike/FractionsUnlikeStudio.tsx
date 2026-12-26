@@ -263,6 +263,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   const [sprintDenIn, setSprintDenIn] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintRevealed, setSprintRevealed] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const modeRef = useRef<StudioMode>(mode);
   const opRef = useRef<UnlikeOp>(op);
@@ -434,7 +435,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
   };
 
   const handleCheckSprint = useCallback(() => {
-    if (sprintRevealed) return;
+    if (sprintCheckLockRef.current || sprintRevealed) return;
     const parsed = parseMixedFields(sprintWholeIn, sprintNumIn, sprintDenIn);
     if (!parsed.valid || !parsed.fraction) {
       playSound('nudge');
@@ -446,6 +447,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
     }
 
     if (fractionsEqual(parsed.fraction, sprintSol.simplified)) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintRevealed(true);
       setSprintFeedback({ kind: 'ok', text: `Spot on! ${sprintSol.narration}` });
@@ -477,6 +479,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
   const handleNextSprintProblem = (nextFilter: 'all' | 'proper' | 'mixed' = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     const next = generateRandomUnlikeProblem(nextFilter, sprintProblemRef.current.key);
     sprintProblemRef.current = next;
     setSprintProblem(next);
@@ -561,6 +564,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
         if (nextKey !== sprintProblemRef.current.key) {
           const nextSprint = { key: nextKey, op: parsed.op, a: parsed.a, b: parsed.b };
           sprintProblemRef.current = nextSprint;
+          sprintCheckLockRef.current = false;
           setSprintProblem(nextSprint);
           setSprintWholeIn('');
           setSprintNumIn('');

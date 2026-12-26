@@ -262,10 +262,12 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
   const [sprintInput, setSprintInput] = useState('');
   const [sprintStatus, setSprintStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintRevealed, setSprintRevealed] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintRevealed || !sprintInput.trim()) return;
+    if (sprintCheckLockRef.current || sprintRevealed || !sprintInput.trim()) return;
     if (decimalsEqual(sprintInput, sprintSol.productCompact)) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintStats((prev) => ({
         score: prev.score + 25,
@@ -296,6 +298,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
 
   const nextSprintQuestion = (filter: 'mixed' | 'overlap' | 'area' = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintQ((p) => generateMultiplyProblem({ model: filter, prevKey: p.key }));
     setSprintInput('');
     setSprintStatus(null);

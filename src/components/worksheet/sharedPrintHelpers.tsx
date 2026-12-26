@@ -1,4 +1,7 @@
+import type { SupportedLanguage } from '../../math/spanishRemixLabels.ts';
+
 export const POWER_COLS = ['TTh', 'Th', 'H', 'T', 'O', '.', 't', 'h', 'th'] as const;
+export const POWER_COLS_ES = ['DM', 'UM', 'C', 'D', 'U', '.', 'd', 'c', 'm'] as const;
 
 export const PRINT_BOX_COLS: Record<number, string> = {
   1: 'grid-cols-1',
@@ -20,19 +23,31 @@ export const PRINT_AREA_COLS: Record<number, string> = {
 };
 
 export const BOX_DIV_PLACE_LABELS = ['TTh', 'Th', 'H', 'T', 'O'];
+export const BOX_DIV_PLACE_LABELS_ES = ['DM', 'UM', 'C', 'D', 'U'];
 
-export function mapDecimalToPowerCols(raw: string): Record<string, string> {
+export function getPowerCols(lang: SupportedLanguage = 'en'): readonly string[] {
+  return lang === 'es' ? POWER_COLS_ES : POWER_COLS;
+}
+
+export function getBoxDivPlaceLabels(lang: SupportedLanguage = 'en'): readonly string[] {
+  return lang === 'es' ? BOX_DIV_PLACE_LABELS_ES : BOX_DIV_PLACE_LABELS;
+}
+
+export function mapDecimalToPowerCols(
+  raw: string,
+  lang: SupportedLanguage = 'en'
+): Record<string, string> {
   const cleaned = raw.trim().replace(/,/g, '');
   const [intPartRaw, fracPart = ''] = cleaned.split('.');
   const intPart = intPartRaw || '0';
   const out: Record<string, string> = {};
 
-  const wholeNames = ['O', 'T', 'H', 'Th', 'TTh'];
+  const wholeNames = lang === 'es' ? ['U', 'D', 'C', 'UM', 'DM'] : ['O', 'T', 'H', 'Th', 'TTh'];
   for (let i = 0; i < intPart.length && i < wholeNames.length; i++) {
     out[wholeNames[i]] = intPart[intPart.length - 1 - i];
   }
 
-  const fracNames = ['t', 'h', 'th'];
+  const fracNames = lang === 'es' ? ['d', 'c', 'm'] : ['t', 'h', 'th'];
   for (let i = 0; i < fracPart.length && i < fracNames.length; i++) {
     out[fracNames[i]] = fracPart[i];
   }

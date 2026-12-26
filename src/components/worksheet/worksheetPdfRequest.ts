@@ -1,40 +1,67 @@
 import type { GradeId } from '../../data/curriculum.ts';
 import { formatQuarterInches } from '../../math/g3MeasurementTime.ts';
 import { worksheetVisualToPdfWorkspace } from '../../math/printWorkspace.ts';
+import {
+  getWorksheetUiStrings,
+  type SupportedLanguage,
+} from '../../math/spanishRemixLabels.ts';
 import type { PdfWorksheetRequest } from '../../services/cloudApi.ts';
 import type { WorksheetProblem, WorksheetSpec, WorksheetVisual } from './types.ts';
 
-export function formatWorksheetPromptForPdf(problem: WorksheetProblem): string {
+export function formatWorksheetPromptForPdf(
+  problem: WorksheetProblem,
+  language: SupportedLanguage = 'en'
+): string {
   const base = problem.prompt.trim();
   const visual = problem.visual;
+  const isEs = language === 'es';
 
   switch (visual.kind) {
     case 'g3-scaled-graphs': {
-      const stepWord = visual.graphType === 'picture' ? 'symbol' : 'grid step';
+      const stepWord =
+        visual.graphType === 'picture'
+          ? isEs
+            ? 'símbolo'
+            : 'symbol'
+          : isEs
+            ? 'paso de cuadrícula'
+            : 'grid step';
       const cats = visual.categories
         .map((c) => {
           const countWord =
             visual.graphType === 'picture'
               ? c.iconCount === 1
-                ? 'symbol'
-                : 'symbols'
+                ? isEs
+                  ? 'símbolo'
+                  : 'symbol'
+                : isEs
+                  ? 'símbolos'
+                  : 'symbols'
               : c.iconCount === 1
-                ? 'step'
-                : 'steps';
+                ? isEs
+                  ? 'paso'
+                  : 'step'
+                : isEs
+                  ? 'pasos'
+                  : 'steps';
           return `${c.label}: ${c.iconCount} ${countWord}`;
         })
         .join(', ');
-      return `${base} Data (1 ${stepWord} = ${visual.scale} ${visual.symbolLabel}): ${cats}.`.slice(
-        0,
-        600
-      );
+      return (
+        isEs
+          ? `${base} Datos (1 ${stepWord} = ${visual.scale} ${visual.symbolLabel}): ${cats}.`
+          : `${base} Data (1 ${stepWord} = ${visual.scale} ${visual.symbolLabel}): ${cats}.`
+      ).slice(0, 600);
     }
 
     case 'g3-shapes-perimeter': {
       if (visual.variant === 'missing-side' && visual.sides && visual.sides.length > 0) {
         const knownSides = visual.sides.filter((_, idx) => idx !== visual.missingIndex);
         if (knownSides.length > 0) {
-          return `${base} Known sides: ${knownSides.join(', ')}.`.slice(0, 600);
+          return `${base} ${isEs ? 'Lados conocidos' : 'Known sides'}: ${knownSides.join(', ')}.`.slice(
+            0,
+            600
+          );
         }
       }
       return base.slice(0, 600);
@@ -265,20 +292,26 @@ export function buildWorksheetPdfRequest(spec: WorksheetSpec): PdfWorksheetReque
   const grade = resolveWorksheetGrade(spec);
   const unitLabel = extractUnitLabel(spec);
   const standard = extractStandards(spec.subtitle);
+  const language: SupportedLanguage = spec.language ?? 'en';
+  const ui = getWorksheetUiStrings(language);
 
   return {
     title: spec.title.slice(0, 120),
     subtitle: spec.subtitle.slice(0, 160),
     directions: spec.directions.slice(0, 400),
     grade,
+    language,
     includeAnswerKey: true,
     problems: spec.problems.slice(0, 8).map((p) => {
-      const workspace = worksheetVisualToPdfWorkspace(p.visual);
+      const workspace = worksheetVisualToPdfWorkspace(p.visual, { language });
+      const promptText = workspace
+        ? p.prompt.trim().slice(0, 600)
+        : formatWorksheetPromptForPdf(p, language);
       return {
         id: p.id,
-        unitLabel,
+        unitLabel: language === 'es' ? `${ui.standardLabel}: ${unitLabel}`.slice(0, 60) : unitLabel,
         standard,
-        prompt: workspace ? p.prompt.trim().slice(0, 600) : formatWorksheetPromptForPdf(p),
+        prompt: promptText,
         expectedDisplay: p.answer.slice(0, 80),
         hint: p.stepsSummary.slice(0, 400),
         workStyle: selectWorkStyle(p.visual),

@@ -199,6 +199,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   // Sprint state (in-memory stats only)
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
   const [sprintStepIdx, setSprintStepIdx] = useState(0);
+  const sprintLockedStepRef = useRef<number | null>(null);
 
   const clearStepInputs = useCallback(() => {
     setStepInput('');
@@ -212,6 +213,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
     clearStepInputs();
     setGFeedback(null);
     setGuidedStepIdx(0);
+    sprintLockedStepRef.current = null;
     setSprintStepIdx(0);
     resetDemo();
     setSpotlightIndex(null);
@@ -273,7 +275,10 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
     setGFeedback(null);
     clearStepInputs();
     if (mode === 'guided') setGuidedStepIdx(0);
-    if (mode === 'sprint') setSprintStepIdx(0);
+    if (mode === 'sprint') {
+      sprintLockedStepRef.current = null;
+      setSprintStepIdx(0);
+    }
   }, [mode, resetDemo, clearStepInputs]);
 
   // Sync external hash problem params without calling updateParams or playSound
@@ -491,6 +496,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
   const handleCheck = useCallback(
     (isSprint = false) => {
       const currentIdx = isSprint ? sprintStepIdx : guidedStepIdx;
+      if (isSprint && sprintLockedStepRef.current === currentIdx) return;
       const step = activeSteps[currentIdx];
       if (!step) return;
 
@@ -519,6 +525,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
       const finished = nextIdx >= activeSteps.length;
 
       if (ok) {
+        if (isSprint) sprintLockedStepRef.current = currentIdx;
         playSound(finished ? 'complete' : 'correct');
         clearStepInputs();
         setSpotlightIndex(null);
@@ -1005,6 +1012,7 @@ export function FractionsDivisionStudio({ params, updateParams }: FractionsDivis
           resetDemo();
           setGFeedback(null);
           setGuidedStepIdx(0);
+          sprintLockedStepRef.current = null;
           setSprintStepIdx(0);
           setSpotlightIndex(null);
           clearStepInputs();

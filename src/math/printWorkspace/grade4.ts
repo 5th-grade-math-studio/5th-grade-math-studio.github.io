@@ -2,7 +2,16 @@ import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import type { PdfWorkspaceSpec } from '../../services/cloudApi.ts';
 import { G4_SHAPES } from '../g4AnglesShapes.ts';
 import { UNIT_CONVERSIONS } from '../g4ComparisonMeasurement.ts';
-import { decomposeExpanded, mapWholeToCols, parseWhole, type SingleTopic } from './shared.ts';
+import { translateChoiceLabel } from '../spanishRemixLabels.ts';
+import {
+  applyRemixedLabelsToVisual,
+  decomposeExpanded,
+  mapWholeToCols,
+  parseWhole,
+  translatePlaceColumns,
+  type DeriveVisualOptions,
+  type SingleTopic,
+} from './shared.ts';
 
 function deriveG4Unit1(prompt: string): WorksheetVisual | undefined {
   const factorMatch = prompt.match(/factor pairs.*?area of (\d+)/i);
@@ -365,8 +374,13 @@ const G4_VISUAL_DERIVERS: Partial<Record<SingleTopic, (prompt: string) => Worksh
   'g4-unit-7': deriveG4Unit7,
 };
 
-export function deriveG4TopicPrintVisual(topic: SingleTopic, prompt: string): WorksheetVisual | undefined {
-  return G4_VISUAL_DERIVERS[topic]?.(prompt);
+export function deriveG4TopicPrintVisual(
+  topic: SingleTopic,
+  prompt: string,
+  opts?: DeriveVisualOptions
+): WorksheetVisual | undefined {
+  const visual = G4_VISUAL_DERIVERS[topic]?.(prompt);
+  return visual ? applyRemixedLabelsToVisual(visual, prompt, opts) : undefined;
 }
 
 function parseHundredthsFractionCount(raw: string): number {
@@ -378,7 +392,10 @@ function parseHundredthsFractionCount(raw: string): number {
   return Math.min(100, Number.parseInt(digits.slice(0, 2), 10));
 }
 
-export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWorkspaceSpec | undefined {
+export function g4WorksheetVisualToPdfWorkspace(
+  visual: WorksheetVisual,
+  opts?: DeriveVisualOptions
+): PdfWorkspaceSpec | undefined {
   switch (visual.kind) {
     case 'g4-factors-multiples': {
       if (visual.variant === 'multiples') {
@@ -394,7 +411,7 @@ export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         shapeType: 'polygon',
         gridCols: 12,
         gridRows: 6,
-        shapeLabel: `Area = ${visual.number}`,
+        shapeLabel: `${opts?.language === 'es' ? 'Área' : 'Area'} = ${visual.number}`,
       };
     }
 
@@ -466,7 +483,7 @@ export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
           visual.mid === undefined &&
           visual.upper === undefined
         ) {
-          const cols = ['HTh', 'TTh', 'Th', 'H', 'T', 'O'];
+          const cols = translatePlaceColumns(['HTh', 'TTh', 'Th', 'H', 'T', 'O'], opts?.language);
           return {
             kind: 'place-value-table',
             columns: cols,
@@ -505,7 +522,7 @@ export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         }
         return { kind: 'hundredths-grid' };
       }
-      const cols = ['HTh', 'TTh', 'Th', 'H', 'T', 'O'];
+      const cols = translatePlaceColumns(['HTh', 'TTh', 'Th', 'H', 'T', 'O'], opts?.language);
       const seedRows = [mapWholeToCols(visual.value, cols)];
       if (visual.secondValue) {
         seedRows.push(mapWholeToCols(visual.secondValue, cols));
@@ -614,23 +631,27 @@ export function g4WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
       const matchedShape = visual.shapeId
         ? G4_SHAPES.find((s) => s.id === visual.shapeId)
         : undefined;
-      const resolvedLabel = (
+      const resolvedLabelRaw = (
         visual.shapeLabel ??
         matchedShape?.name ??
         visual.shapeId
       )?.slice(0, 48);
-      const hintStr = `${resolvedLabel ?? ''} ${visual.shapeId ?? ''}`.toLowerCase();
+      const resolvedLabel = resolvedLabelRaw
+        ? translateChoiceLabel(resolvedLabelRaw, opts?.language ?? 'en').slice(0, 48)
+        : undefined;
+      const hintStr = `${resolvedLabelRaw ?? ''} ${visual.shapeId ?? ''}`.toLowerCase();
       const sideCount =
         hintStr.includes('triangle') ||
+        hintStr.includes('triángulo') ||
         hintStr.includes('equilateral') ||
         hintStr.includes('isosceles') ||
         hintStr.includes('scalene')
           ? 3
-          : hintStr.includes('pentagon')
+          : hintStr.includes('pentagon') || hintStr.includes('pentágono')
             ? 5
-            : hintStr.includes('hexagon')
+            : hintStr.includes('hexagon') || hintStr.includes('hexágono')
               ? 6
-              : hintStr.includes('octagon')
+              : hintStr.includes('octagon') || hintStr.includes('octágono')
                 ? 8
                 : 4;
       return {

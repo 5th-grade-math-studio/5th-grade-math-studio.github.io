@@ -161,6 +161,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const maxScaleForDenA = Math.max(1, Math.floor(24 / denA));
   const clampedScaleK = Math.max(1, Math.min(maxScaleForDenA, scaleK));
@@ -426,6 +427,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
   const nextSprintProblem = useCallback(
     (overrideFilter?: G4Unit2Tab | 'all') => {
       const f = overrideFilter ?? sprintFilter;
+      sprintCheckLockRef.current = false;
       setSprintProblem(
         generateG4Unit2SprintProblem(
           f === 'all' ? undefined : f,
@@ -441,7 +443,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
   );
 
   const handleSprintSubmitNumeric = useCallback(() => {
-    if (sprintSolved || sprintProblem.kind !== 'equivalent-missing') return;
+    if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind !== 'equivalent-missing') return;
     const raw = sprintInput.trim();
     if (!raw) return;
     const val = Number.parseInt(raw, 10);
@@ -456,6 +458,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
     setSprintFeedback({ ok: fb.ok, message: fb.message });
     playSound(fb.ok ? 'correct' : 'nudge');
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       setSprintSolved(true);
       setSprintStats((prev) => ({
         score: prev.score + 20,
@@ -471,7 +474,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
 
   const handleSprintChoice = useCallback(
     (choice: '<' | '=' | '>') => {
-      if (sprintSolved || sprintProblem.kind === 'equivalent-missing') return;
+      if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind === 'equivalent-missing') return;
       let ok = false;
       let message = '';
       if (sprintProblem.kind === 'benchmark-sort') {
@@ -486,6 +489,7 @@ export function FractionEquivalenceStudio({ params, updateParams }: FractionEqui
       setSprintFeedback({ ok, message });
       playSound(ok ? 'correct' : 'nudge');
       if (ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,

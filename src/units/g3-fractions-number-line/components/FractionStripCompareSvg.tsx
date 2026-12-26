@@ -90,7 +90,7 @@ export function FractionStripCompareSvg({
             ? `Fraction strips comparing ${safeNumA}/${safeDenA} and ${bottomLabel ?? `${safeNumB}/${safeDenB}`} across ${wholes} whole${wholes === 1 ? '' : 's'}`
             : `Fraction strip showing ${safeNumA}/${safeDenA} across ${wholes} whole${wholes === 1 ? '' : 's'}`
         }
-        className="h-auto max-w-full shrink-0"
+        className="h-auto w-full min-w-[460px] max-w-[576px] shrink-0"
       >
         {/* Top strip label */}
         <text

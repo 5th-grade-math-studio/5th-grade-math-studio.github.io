@@ -103,32 +103,32 @@ export function BaseTenBlocksSvg({
                       height={hFlatH}
                       rx="3"
                       fill="#eef2f6"
-                      stroke="#334155"
-                      strokeWidth="1.5"
+                      stroke="#1e293b"
+                      strokeWidth="1.6"
                     />
                     <line
                       x1={x + hFlatW / 3}
                       y1={y}
                       x2={x + hFlatW / 3}
                       y2={y + hFlatH}
-                      stroke="#94a3b8"
-                      strokeWidth="0.8"
+                      stroke="#475569"
+                      strokeWidth="0.9"
                     />
                     <line
                       x1={x + (hFlatW * 2) / 3}
                       y1={y}
                       x2={x + (hFlatW * 2) / 3}
                       y2={y + hFlatH}
-                      stroke="#94a3b8"
-                      strokeWidth="0.8"
+                      stroke="#475569"
+                      strokeWidth="0.9"
                     />
                     <line
                       x1={x}
                       y1={y + hFlatH / 2}
                       x2={x + hFlatW}
                       y2={y + hFlatH / 2}
-                      stroke="#94a3b8"
-                      strokeWidth="0.8"
+                      stroke="#475569"
+                      strokeWidth="0.9"
                     />
                   </g>
                 );
@@ -169,17 +169,20 @@ export function BaseTenBlocksSvg({
                 const x = 6 + col * 11;
                 const y = 4 + row * 35;
                 return (
-                  <rect
-                    key={i}
-                    x={x}
-                    y={y}
-                    width="8"
-                    height="31"
-                    rx="2"
-                    fill="#f59e0b"
-                    stroke="#92400e"
-                    strokeWidth="1.2"
-                  />
+                  <g key={i}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width="8"
+                      height="31"
+                      rx="2"
+                      fill="#f59e0b"
+                      stroke="#78350f"
+                      strokeWidth="1.4"
+                    />
+                    <line x1={x + 1} y1={y + 10} x2={x + 7} y2={y + 10} stroke="#78350f" strokeWidth="0.7" />
+                    <line x1={x + 1} y1={y + 21} x2={x + 7} y2={y + 21} stroke="#78350f" strokeWidth="0.7" />
+                  </g>
                 );
               })
             )}
@@ -222,17 +225,21 @@ export function BaseTenBlocksSvg({
                   canBundle &&
                   (isUnbundleCue ? i >= safeO - 10 : i < 10);
                 return (
-                  <rect
-                    key={i}
-                    x={x}
-                    y={y}
-                    width="15"
-                    height="14"
-                    rx="3"
-                    fill={inBundle ? '#6366f1' : '#10b981'}
-                    stroke={inBundle ? '#3730a3' : '#065f46'}
-                    strokeWidth="1.4"
-                  />
+                  <g key={i}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width="15"
+                      height="14"
+                      rx="3"
+                      fill={inBundle ? '#6366f1' : '#10b981'}
+                      stroke={inBundle ? '#312e81' : '#065f46'}
+                      strokeWidth="1.5"
+                    />
+                    {inBundle && (
+                      <circle cx={x + 7.5} cy={y + 7} r="2.6" fill="#eef2ff" />
+                    )}
+                  </g>
                 );
               })
             )}

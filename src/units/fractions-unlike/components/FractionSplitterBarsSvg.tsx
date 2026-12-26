@@ -44,7 +44,7 @@ function renderWholeBadges(
             x={xStart + boxW / 2}
             y={y + 10.5}
             textAnchor="middle"
-            className="fill-slate-800 text-[9px] font-black"
+            className="fill-slate-800 text-[10px] font-black"
           >
             1
           </text>
@@ -70,7 +70,7 @@ function renderWholeBadges(
             x={xStart + boxW + 24 + boxW / 2}
             y={y + 10.5}
             textAnchor="middle"
-            className="fill-indigo-800 text-[9px] font-black"
+            className="fill-indigo-800 text-[10px] font-black"
           >
             1
           </text>
@@ -93,7 +93,7 @@ function renderWholeBadges(
           x={xStart + boxW / 2}
           y={y + 10.5}
           textAnchor="middle"
-          className="fill-slate-800 text-[9px] font-black"
+          className="fill-slate-800 text-[10px] font-black"
         >
           1
         </text>
@@ -129,7 +129,7 @@ function renderWholeBadges(
               x={xStart + idx * (boxW + gap) + boxW / 2}
               y={y + 10.5}
               textAnchor="middle"
-              className={`text-[9px] font-black ${isBorrowedLast ? 'fill-indigo-800' : 'fill-slate-800'}`}
+              className={`text-[10px] font-black ${isBorrowedLast ? 'fill-indigo-800' : 'fill-slate-800'}`}
             >
               1
             </text>
@@ -198,22 +198,44 @@ export function FractionSplitterBarsSvg({
         role="img"
         aria-label={`Equivalent fraction bar model for ${solution.equationLabel}`}
       >
-        {/* Alignment vertical dashed guides when denominators match */}
+        {/* Alignment vertical dashed guides split per bar so they never cross text headers or pills */}
         {barsAligned && (
-          <g opacity="0.5">
+          <g opacity="0.55">
             {Array.from({ length: partsA + 1 }).map((_, idx) => {
               const x = startX + (idx * barW) / partsA;
+              const isEdge = idx === 0 || idx === partsA;
               return (
-                <line
-                  key={`guide-${idx}`}
-                  x1={x}
-                  y1={rowAY}
-                  x2={x}
-                  y2={rowBY + barH}
-                  stroke="#10b981"
-                  strokeWidth={idx === 0 || idx === partsA ? '1.4' : '0.9'}
-                  strokeDasharray="3 3"
-                />
+                <g key={`guide-${idx}`}>
+                  <line
+                    x1={x}
+                    y1={rowAY}
+                    x2={x}
+                    y2={rowAY + barH + 5}
+                    stroke="#10b981"
+                    strokeWidth={isEdge ? '1.4' : '0.9'}
+                    strokeDasharray="3 3"
+                  />
+                  {showBorrowRow && (
+                    <line
+                      x1={x}
+                      y1={borrowRowY}
+                      x2={x}
+                      y2={borrowRowY + barH + 5}
+                      stroke="#10b981"
+                      strokeWidth={isEdge ? '1.4' : '0.9'}
+                      strokeDasharray="3 3"
+                    />
+                  )}
+                  <line
+                    x1={x}
+                    y1={rowBY}
+                    x2={x}
+                    y2={rowBY + barH + 5}
+                    stroke="#10b981"
+                    strokeWidth={isEdge ? '1.4' : '0.9'}
+                    strokeDasharray="3 3"
+                  />
+                </g>
               );
             })}
           </g>
@@ -431,7 +453,7 @@ export function FractionSplitterBarsSvg({
                   x={startX + barW - 58}
                   y={resultHeaderY - 1}
                   textAnchor="middle"
-                  className="fill-indigo-900 text-[9.5px] font-extrabold"
+                  className="fill-indigo-900 text-[10px] font-extrabold"
                 >
                   Carry: {lcd}/{lcd} = +1 whole
                 </text>

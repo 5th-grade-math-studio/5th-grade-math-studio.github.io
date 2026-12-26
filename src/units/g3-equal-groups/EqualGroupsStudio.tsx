@@ -464,6 +464,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFlipped, setSprintFlipped] = useState(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -608,6 +609,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
     setGuidedDone(false);
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
     setSprintFlipped(false);
     setMode(nextMode, { g: String(groups), s: String(size), view });
@@ -730,9 +732,10 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
   };
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const fb = getEqualGroupsFeedback(sprintInput, sprintProblem.groups, sprintProblem.size);
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -758,6 +761,7 @@ export function EqualGroupsStudio({ params, updateParams }: EqualGroupsStudioPro
 
   const handleNextSprintProblem = () => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) => generateEqualGroupsSprintProblem(Math.random, prev.key));
     setSprintInput('');
     setSprintFeedback(null);

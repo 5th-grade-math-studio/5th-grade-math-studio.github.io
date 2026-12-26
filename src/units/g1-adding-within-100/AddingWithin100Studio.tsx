@@ -154,6 +154,7 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{
     kind: 'ok' | 'err';
     text: string;
@@ -294,6 +295,7 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
     setAutoPlay(false);
     resetGuidedState();
     if (nextMode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(tab);
       setSprintProblem((prev) =>
         generateG1Unit5SprintProblem(tab, Math.random, getG1Unit5SprintKey(prev))
@@ -317,6 +319,7 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
       applyProblem('add-within-100', 28, 5);
     }
     if (mode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(nextTab);
       setSprintProblem((prev) =>
         generateG1Unit5SprintProblem(nextTab, Math.random, getG1Unit5SprintKey(prev))
@@ -387,9 +390,10 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
   };
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const fb = getAddingWithin100Feedback(sprintInput, sprintProblem.solution);
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -414,6 +418,7 @@ export function AddingWithin100Studio({ params, updateParams }: AddingWithin100S
   const handleNextSprintProblem = useCallback(
     (nextFilter: 'all' | G1Unit5Tab = sprintFilter) => {
       playSound('click');
+      sprintCheckLockRef.current = false;
       setSprintProblem((prev) =>
         generateG1Unit5SprintProblem(nextFilter, Math.random, getG1Unit5SprintKey(prev))
       );

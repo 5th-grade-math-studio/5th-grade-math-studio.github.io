@@ -109,6 +109,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
     null
   );
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const sol = useMemo(() => {
@@ -268,6 +269,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -369,10 +371,11 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
 
   const handleSprintCheck = useCallback(
     (overrideValue?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const valToCheck = overrideValue ?? sprintInput;
       const fb = getGkTeenFeedback(valToCheck, sprintProblem.solution);
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -398,6 +401,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
 
   const handleNextSprint = () => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateGkUnit6SprintProblem(sprintFilter, Math.random, getGkUnit6SprintKey(prev))
     );
@@ -1267,6 +1271,7 @@ export function TeenNumbersStudio({ params, updateParams }: TeenNumbersStudioPro
                     );
                     setSprintInput('');
                     setSprintFeedback(null);
+                    sprintCheckLockRef.current = false;
                     setSprintSolved(false);
                   }}
                   aria-pressed={sprintFilter === f.id}

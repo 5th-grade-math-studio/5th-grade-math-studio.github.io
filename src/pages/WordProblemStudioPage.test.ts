@@ -957,4 +957,151 @@ describe('WordProblemStudioPage R1–R3: Answer Key Decoupling, Page 2 Set #, & 
     expect(downloadWorksheetPdf).not.toHaveBeenCalled();
     expect(generateWorksheetStories).not.toHaveBeenCalled();
   });
+
+  it('R1: syncs remixed previewVisual, translates non-interactive choices, enforces per-problem activeLang guard, and localizes PrintSheet & PdfWorksheetRequest in Spanish', async () => {
+    vi.resetModules();
+    const downloadWorksheetPdf = vi.fn().mockResolvedValue({
+      blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+      filename: 'word-problems-es.pdf',
+    });
+    const savePdfBlob = vi.fn();
+
+    const gkCompareQuestions = generateExitTicket('gk-unit-2', 3, 202605);
+    // Ensure index 0 is choice-based (mode === 0 for idx === 0 in buildGkUnit2)
+    expect(gkCompareQuestions[0].inputKind).toBe('choice');
+    const remixedPromptEs =
+      'Grupo A tiene 4 balones y Grupo B tiene 7 trofeos. ¿El Grupo A tiene MÁS, MENOS o IGUAL que el Grupo B?';
+
+    const { WordProblemPrintSheet: PrintSheetEs } = await import('./WordProblemStudioPage.tsx');
+    const printEsHtml = renderToStaticMarkup(
+      createElement(PrintSheetEs, {
+        topic: 'gk-unit-2',
+        title: 'Problemas de Kindergarten',
+        subtitle: 'Unidad 2',
+        theme: 'sports',
+        language: 'es',
+        problems: [
+          {
+            question: gkCompareQuestions[0],
+            activePrompt: remixedPromptEs,
+            cluePhrases: ['4 balones', '7 trofeos'],
+            clueReason: 'Compara los dos grupos.',
+            isRemixed: true,
+          },
+          {
+            // Un-remixed card must stay English even when language === 'es'
+            question: gkCompareQuestions[1],
+            activePrompt: gkCompareQuestions[1].prompt,
+            cluePhrases: [],
+            clueReason: gkCompareQuestions[1].hint,
+            isRemixed: false,
+          },
+        ],
+        vocab: [{ term: 'Grupo', definition: 'Conjunto de objetos.' }],
+        showKey: true,
+      })
+    );
+
+    const [printStudentHtml, printKeyHtml] = printEsHtml.split('Clave de respuestas para docentes —');
+    expect(printStudentHtml).toContain('Nombre:');
+    expect(printStudentHtml).toContain('Fecha:');
+    expect(printStudentHtml).toContain('Palabras matemáticas');
+    expect(printStudentHtml).toContain('Grupo A: balones');
+    expect(printStudentHtml).toContain('Grupo B: trofeos');
+    expect(printStudentHtml).toContain('☐ Más');
+    expect(printStudentHtml).toContain('☐ Menos');
+    expect(printStudentHtml).toContain('☐ Igual');
+    expect(printStudentHtml).toContain('Respuesta:');
+    expect(printKeyHtml).toContain('Estrategia:');
+    expect(printKeyHtml).toContain('>Más<');
+    expect(printKeyHtml).toContain('Strategy:');
+    expect(printEsHtml).not.toMatch(/\sstyle\s*=/i);
+
+    vi.resetModules();
+    vi.doMock('../context/ClassroomContext.tsx', () => ({
+      useClassroom: () => ({
+        playSound: vi.fn(),
+        setActiveSpeechText: vi.fn(),
+        speakNow: vi.fn(),
+      }),
+    }));
+
+    vi.doMock('../services/cloudApi.ts', async () => {
+      const actual = await vi.importActual<typeof import('../services/cloudApi.ts')>(
+        '../services/cloudApi.ts'
+      );
+      return {
+        ...actual,
+        isCloudServiceEnabled: () => true,
+        downloadWorksheetPdf,
+        savePdfBlob,
+      };
+    });
+
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      let stateCall = 0;
+      return {
+        ...actual,
+        useState: (initial: unknown) => {
+          stateCall += 1;
+          // 1: highlightClues, 2: remixedById, 3: remixedMeta
+          if (stateCall === 2) {
+            return [
+              {
+                [gkCompareQuestions[0].id]: {
+                  id: gkCompareQuestions[0].id,
+                  scenario: remixedPromptEs,
+                  cluePhrases: ['4 balones', '7 trofeos'],
+                  clueReason: 'Compara los dos grupos.',
+                  usedFallback: false,
+                },
+              },
+              vi.fn(),
+            ];
+          }
+          if (stateCall === 3) {
+            return [{ theme: 'sports', readingLevel: 'ell', language: 'es' }, vi.fn()];
+          }
+          return [initial, vi.fn()];
+        },
+        useRef: <T,>(initialValue: T) => ({ current: initialValue }),
+        useEffect: vi.fn(),
+        useMemo: <T,>(factory: () => T) => factory(),
+        useCallback: <T,>(fn: T) => fn,
+      };
+    });
+
+    const { WordProblemStudioPage: CloudStudioEs } = await import('./WordProblemStudioPage.tsx');
+    const tree = CloudStudioEs({
+      params: { grade: '0', u: 'gk-unit-2', n: '3', s: '202605', theme: 'sports', level: 'ell', lang: 'es' },
+      updateParams: vi.fn(),
+    });
+    const screenHtml = renderToStaticMarkup(tree);
+    expect(screenHtml).toContain('Grupo A: balones');
+    expect(screenHtml).toContain('Grupo B: trofeos');
+    expect(screenHtml).toContain('>Más<');
+    expect(screenHtml).toContain('>Menos<');
+    expect(screenHtml).toContain('>Igual<');
+    // Un-remixed question[2] remains English
+    expect(screenHtml).toContain(gkCompareQuestions[2].prompt);
+    expect(screenHtml).not.toMatch(/\sstyle\s*=/i);
+
+    const pdfBtn = collectButtons(tree).find((b) => extractNodeText(b).includes('Download PDF'));
+    expect(pdfBtn).toBeDefined();
+    await pdfBtn!.props.onClick!();
+
+    expect(downloadWorksheetPdf).toHaveBeenCalledTimes(1);
+    const payload = downloadWorksheetPdf.mock.calls[0][0] as PdfWorksheetRequest;
+    expect(payload.language).toBe('es');
+    expect(payload.themeLabel).toBe('Deportes');
+    expect(payload.readingLevelLabel).toBe('Apoyo ELL');
+    expect(payload.directions).toContain('Lee cada problema');
+    expect(payload.problems[0].choices).toEqual(['Más', 'Menos', 'Igual']);
+    expect(payload.problems[0].workspace).toMatchObject({
+      kind: 'k2-compare',
+      labelA: 'Grupo A: balones',
+      labelB: 'Grupo B: trofeos',
+    });
+  });
 });

@@ -54,7 +54,7 @@ export function GkCompareVisualSvg({
             strokeWidth="2.5"
             strokeDasharray={aligned ? undefined : '4 3'}
           />
-          <text x={leftPad} y="114" textAnchor="middle" fontSize="10" fontWeight="800" fill="#475569">
+          <text x={leftPad} y="114" textAnchor="middle" fontSize="11" fontWeight="800" fill="#475569">
             0
           </text>
 
@@ -65,7 +65,7 @@ export function GkCompareVisualSvg({
               <g key={i}>
                 <line x1={x} y1="18" x2={x} y2="94" stroke="#e2e8f0" strokeWidth="1" />
                 {i > 0 && (
-                  <text x={x} y="114" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#64748b">
+                  <text x={x} y="114" textAnchor="middle" fontSize="11" fontWeight="700" fill="#64748b">
                     {i}
                   </text>
                 )}
@@ -169,7 +169,7 @@ export function GkCompareVisualSvg({
             x="76"
             y={leftY - (preset.valA > 5 ? 30 : 18)}
             textAnchor="middle"
-            fontSize="11"
+            fontSize="11.5"
             fontWeight="800"
             fill="#78350f"
           >
@@ -199,7 +199,7 @@ export function GkCompareVisualSvg({
             x="284"
             y={rightY - (preset.valB > 5 ? 30 : 18)}
             textAnchor="middle"
-            fontSize="11"
+            fontSize="11.5"
             fontWeight="800"
             fill="#312e81"
           >
@@ -261,7 +261,7 @@ export function GkCompareVisualSvg({
             strokeWidth="1.2"
           />
         ))}
-        <text x="102" y="122" textAnchor="middle" fontSize="11" fontWeight="800" fill="#1e293b">
+        <text x="102" y="122" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#1e293b">
           {preset.labelA} ({hideValues ? '?' : preset.valA})
         </text>
 
@@ -288,7 +288,7 @@ export function GkCompareVisualSvg({
             strokeWidth="1.2"
           />
         ))}
-        <text x="258" y="122" textAnchor="middle" fontSize="11" fontWeight="800" fill="#1e293b">
+        <text x="258" y="122" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#1e293b">
           {preset.labelB} ({hideValues ? '?' : preset.valB})
         </text>
       </svg>

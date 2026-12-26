@@ -1641,12 +1641,137 @@ export function scanFalsyZeroGradePatterns(
   return findings;
 }
 
-const RAW_SPEECH_LEAK_REGEX = /_{2,}|[●○■□▲★•→⇒|×÷−∠°⁰¹²³⁴⁵⁶⁷⁸⁹]|(?<!\d)1:1(?!\d)/;
+const RAW_SPEECH_LEAK_REGEX = /_{2,}|[●○■□▲★•→⇒|×÷−∠°⁰¹²³⁴⁵⁶⁷⁸⁹≤≥≠]|(?<!\d)1:1(?!\d)|\b(?:NaN|undefined|Infinity)\b|\[object Object\]/;
+const SPANISH_ENGLISH_TTS_LEAK_REGEX =
+  /\b(?:divided by|is less than or equal to|is greater than or equal to|is not equal to|is less than|is greater than|ordered pair|remainder|degrees?|to the \d+(?:st|nd|rd|th) power|square units?|cubic units?|equals|plus|minus)\b|\b\d+\s+(?:over|times)\s+\d+\b|\b(?:space\s+)?blank\b/i;
 
 export interface SpeechHygieneFinding {
   source: string;
   leak: string;
   spoken: string;
+}
+
+const SPANISH_TOKEN_EDGE_CASES: ReadonlyArray<{
+  id: string;
+  input: string;
+  expectContains: readonly string[];
+}> = [
+  { id: 'fraction-simple', input: 'Fracción 3/4 de taza.', expectContains: ['3 sobre 4'] },
+  { id: 'mixed-number', input: 'Mide 2 1/2 pulgadas.', expectContains: ['2 y 1 sobre 2', 'pulgadas'] },
+  { id: 'thousandth-decimal', input: 'El valor es 0.005.', expectContains: ['0.005'] },
+  { id: 'angle-degrees', input: 'Un ángulo de 179° es obtuso.', expectContains: ['179 grados'] },
+  { id: 'angle-notation', input: 'Mide el ∠ABC.', expectContains: ['ángulo ABC'] },
+  { id: 'ordered-pair', input: 'Ubica el punto (3, 4).', expectContains: ['par ordenado 3 coma 4'] },
+  { id: 'power-of-10', input: 'Calcula 10³.', expectContains: ['10 elevado a la 3'] },
+  { id: 'fill-blank', input: 'Completa el valor: ____.', expectContains: ['espacio en blanco'] },
+  { id: 'ratio-1-1', input: 'Una correspondencia 1:1.', expectContains: ['1 a 1'] },
+  { id: 'unicode-mul', input: 'Resuelve 12 × 8.', expectContains: ['por'] },
+  { id: 'unicode-div', input: 'Resuelve 904 ÷ 12.', expectContains: ['dividido entre'] },
+  { id: 'unicode-minus', input: 'Resuelve 400 − 167.', expectContains: ['menos'] },
+  { id: 'unicode-le', input: 'Compara 3 ≤ 5.', expectContains: ['es menor o igual que'] },
+  { id: 'unicode-ge', input: 'Compara 8 ≥ 4.', expectContains: ['es mayor o igual que'] },
+];
+
+const SPANISH_WORD_PROBLEM_AND_EXIT_TICKET_SAMPLES: ReadonlyArray<{
+  id: string;
+  text: string;
+}> = [
+  {
+    id: 'gk-count-es',
+    text: 'Hay 7 manzanas y 3 peras. ¿Cuántas frutas hay en total? 7 + 3 = ____.',
+  },
+  {
+    id: 'g1-bond-es',
+    text: 'Elena tiene 14 fichas. Regala 6 fichas. ¿Cuántas le quedan? 14 − 6 = ____.',
+  },
+  {
+    id: 'g2-time-es',
+    text: 'El reloj marca las 10:35. ¿Cuántos minutos faltan para las 11:00?',
+  },
+  {
+    id: 'g3-groups-es',
+    text: 'Un equipo guarda 9 cajas con 8 balones cada una. Calcula 9 × 8 = ____.',
+  },
+  {
+    id: 'g3-frac-es',
+    text: 'Ubica la fracción 3/4 en la recta numérica entre 0 y 1.',
+  },
+  {
+    id: 'g4-angle-es',
+    text: 'El ∠ABC mide 179° y el ∠DEF mide 45°. ¿Cuál es mayor? Compara 179° > 45°.',
+  },
+  {
+    id: 'g4-ineq-es',
+    text: 'Verifica si 2/3 ≤ 3/4 o si 5/6 ≥ 1/2.',
+  },
+  {
+    id: 'g5-div-es',
+    text: 'Un cohete viaja 904 km en 12 horas: 904 ÷ 12 = 75 R 4.',
+  },
+  {
+    id: 'g5-pow10-es',
+    text: 'Multiplica 0.005 × 10² = ____ y convierte 500 cm a m.',
+  },
+  {
+    id: 'g5-coord-es',
+    text: 'En el plano de coordenadas, grafica el punto (3, 4) usando escala 1:1.',
+  },
+  {
+    id: 'g5-volume-es',
+    text: 'Un prisma mide 4 × 3 × 2 = 24 cu. units y su base mide 12 sq. units.',
+  },
+  {
+    id: 'g5-mixed-es',
+    text: 'Suma 2 1/2 + 3/4 = ____ usando fracciones equivalentes.',
+  },
+];
+
+export function runSpanishSpeechHygieneAudit(): {
+  checked: number;
+  findings: SpeechHygieneFinding[];
+} {
+  let checked = 0;
+  const findings: SpeechHygieneFinding[] = [];
+
+  const checkEs = (text: string | undefined, source: string, expectContains?: readonly string[]) => {
+    if (!text) return;
+    checked += 1;
+    const spoken = formatMathForSpeech(text, 'es');
+    const rawLeak = RAW_SPEECH_LEAK_REGEX.exec(spoken);
+    if (rawLeak) {
+      findings.push({ source, leak: `raw:${rawLeak[0]}`, spoken: spoken.slice(0, 140) });
+    }
+    const enLeak = SPANISH_ENGLISH_TTS_LEAK_REGEX.exec(spoken);
+    if (enLeak) {
+      findings.push({ source, leak: `en-tts:${enLeak[0]}`, spoken: spoken.slice(0, 140) });
+    }
+    if (expectContains) {
+      for (const expectedToken of expectContains) {
+        if (!spoken.includes(expectedToken)) {
+          findings.push({
+            source,
+            leak: `missing-es-token:${expectedToken}`,
+            spoken: spoken.slice(0, 140),
+          });
+        }
+      }
+    }
+  };
+
+  for (const entry of MATH_GLOSSARY_ENTRIES) {
+    checkEs(entry.termEs, `glossary-es:${entry.id}:termEs`);
+    checkEs(entry.defEs, `glossary-es:${entry.id}:defEs`);
+  }
+
+  for (const edge of SPANISH_TOKEN_EDGE_CASES) {
+    checkEs(edge.input, `speech-es-edge:${edge.id}`, edge.expectContains);
+  }
+
+  for (const sample of SPANISH_WORD_PROBLEM_AND_EXIT_TICKET_SAMPLES) {
+    checkEs(sample.text, `speech-es-sample:${sample.id}`);
+  }
+
+  return { checked, findings };
 }
 
 export function runSpeechHygieneAudit(): { checked: number; findings: SpeechHygieneFinding[] } {
@@ -1684,6 +1809,11 @@ export function runSpeechHygieneAudit(): { checked: number; findings: SpeechHygi
       }
     }
   }
+
+  const esResult = runSpanishSpeechHygieneAudit();
+  checked += esResult.checked;
+  findings.push(...esResult.findings);
+
   return { checked, findings };
 }
 

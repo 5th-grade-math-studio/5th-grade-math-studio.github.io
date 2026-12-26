@@ -550,6 +550,149 @@ async function checkLiveApiHealthAndPdf(normalizedApiUrl: string): Promise<Canar
   }
 }
 
+export async function checkLiveStoryRemixCanary(normalizedApiUrl: string): Promise<CanaryCheckResult> {
+  const start = Date.now();
+  const errors: string[] = [];
+  const checkName = 'Live Story Remix Canary (POST /api/v1/stories/remix)';
+
+  try {
+    const healthUrl = `${normalizedApiUrl}/api/v1/health`;
+    const healthRes = await fetch(healthUrl, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(20000),
+    });
+    let storyServiceReady = false;
+    if (healthRes.status !== 200) {
+      errors.push(`GET ${healthUrl} returned HTTP ${healthRes.status} (expected 200)`);
+    } else {
+      const healthJson = (await healthRes.json()) as {
+        ok?: unknown;
+        storyServiceReady?: unknown;
+      };
+      if (healthJson.ok !== true) {
+        errors.push(`Unexpected API health ok value: ${JSON.stringify(healthJson)}`);
+      }
+      storyServiceReady = healthJson.storyServiceReady === true;
+    }
+
+    const remixUrl = `${normalizedApiUrl}/api/v1/stories/remix`;
+    const remixRequest = {
+      grade: 5,
+      category: 'Box Division',
+      standard: '5.NBT.B.6',
+      operationSummary: '768 divided by 24 equals unknown quotient',
+      requiredNumbers: ['768', '24'],
+      baseScenario:
+        'A school packs 768 pencils equally into 24 boxes. How many pencils are in each box?',
+      baseClueReason:
+        'Sharing 768 total items equally into 24 groups means dividing 768 by 24.',
+      theme: 'space',
+      readingLevel: 'standard',
+      language: 'en',
+      variationSeed: 1,
+    };
+
+    const remixRes = await fetch(remixUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(remixRequest),
+      signal: AbortSignal.timeout(25000),
+    });
+
+    let usedFallbackVal: unknown;
+    let clueCount = 0;
+    if (remixRes.status !== 200) {
+      const preview = (await remixRes.text()).slice(0, 300);
+      errors.push(
+        `POST ${remixUrl} returned HTTP ${remixRes.status} (storyServiceReady=${String(storyServiceReady)}): ${preview}`
+      );
+    } else {
+      const data = (await remixRes.json()) as {
+        scenario?: unknown;
+        cluePhrases?: unknown;
+        clueReason?: unknown;
+        vocab?: unknown;
+        usedFallback?: unknown;
+      };
+      usedFallbackVal = data.usedFallback;
+
+      if (typeof data.scenario !== 'string' || data.scenario.trim().length < 10) {
+        errors.push(`Invalid scenario in remix response: ${JSON.stringify(data.scenario)}`);
+      }
+      if (
+        !Array.isArray(data.cluePhrases) ||
+        data.cluePhrases.length < 1 ||
+        !data.cluePhrases.every((c) => typeof c === 'string' && c.trim().length > 0)
+      ) {
+        errors.push(`Expected non-empty cluePhrases array, got: ${JSON.stringify(data.cluePhrases)}`);
+      } else {
+        clueCount = data.cluePhrases.length;
+      }
+      if (typeof data.clueReason !== 'string' || data.clueReason.trim().length < 5) {
+        errors.push(`Invalid clueReason in remix response: ${JSON.stringify(data.clueReason)}`);
+      }
+      if (
+        !Array.isArray(data.vocab) ||
+        !data.vocab.every(
+          (v) =>
+            Boolean(v) &&
+            typeof v === 'object' &&
+            typeof (v as { term?: unknown }).term === 'string' &&
+            typeof (v as { definition?: unknown }).definition === 'string'
+        )
+      ) {
+        errors.push(`Invalid vocab array in remix response: ${JSON.stringify(data.vocab)}`);
+      }
+      if (typeof data.usedFallback !== 'boolean') {
+        errors.push(`Expected boolean usedFallback, got: ${JSON.stringify(data.usedFallback)}`);
+      } else if (storyServiceReady && data.usedFallback !== false) {
+        errors.push('storyServiceReady=true but POST /api/v1/stories/remix returned usedFallback=true');
+      }
+
+      const scenarioStr = typeof data.scenario === 'string' ? data.scenario : '';
+      const clueReasonStr = typeof data.clueReason === 'string' ? data.clueReason : '';
+      const cluesStr = Array.isArray(data.cluePhrases)
+        ? data.cluePhrases.filter((c): c is string => typeof c === 'string').join(' ')
+        : '';
+
+      if (!/(?<!\d)768(?!\d)/.test(scenarioStr)) {
+        errors.push(`Remixed scenario did not preserve required number 768: "${scenarioStr.slice(0, 160)}"`);
+      }
+      if (!/(?<!\d)24(?!\d)/.test(scenarioStr)) {
+        errors.push(`Remixed scenario did not preserve required number 24: "${scenarioStr.slice(0, 160)}"`);
+      }
+      const combined = `${scenarioStr} ${clueReasonStr} ${cluesStr}`;
+      if (/(?<!\d)32(?!\d)/.test(combined)) {
+        errors.push(`Remixed payload leaked quotient 32: "${combined.slice(0, 200)}"`);
+      }
+      if (/\b(?:NaN|undefined|Infinity|Gemini|LLM|Powered by AI)\b|\[object Object\]/i.test(combined)) {
+        errors.push(`Remixed payload contained forbidden/broken token: "${combined.slice(0, 200)}"`);
+      }
+    }
+
+    return {
+      name: checkName,
+      ok: errors.length === 0,
+      durationMs: Date.now() - start,
+      detail: `storyServiceReady=${String(storyServiceReady)}, usedFallback=${String(usedFallbackVal)}, clues=${clueCount}, preserved 768 & 24, quotient 32 un-leaked`,
+      errors,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    errors.push(msg);
+    return {
+      name: checkName,
+      ok: false,
+      durationMs: Date.now() - start,
+      detail: msg,
+      errors,
+    };
+  }
+}
+
 async function checkZeroThirdPartyBrowserRequests(
   normalizedSiteUrl: string
 ): Promise<CanaryCheckResult> {
@@ -745,6 +888,7 @@ export async function runProductionCanary(options?: {
   const checks: CanaryCheckResult[] = [];
   checks.push(await checkLiveHtmlCspAndSri(siteUrl));
   checks.push(await checkLiveApiHealthAndPdf(apiUrl));
+  checks.push(await checkLiveStoryRemixCanary(apiUrl));
   checks.push(await checkZeroThirdPartyBrowserRequests(siteUrl));
 
   const ok = checks.every((c) => c.ok);

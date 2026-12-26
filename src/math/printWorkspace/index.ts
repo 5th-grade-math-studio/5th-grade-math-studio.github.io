@@ -1,7 +1,7 @@
 import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import type { PdfWorkspaceSpec } from '../../services/cloudApi.ts';
 import type { ExitTicketTopic } from '../exitTicket.ts';
-import { getCandidateTopics } from './shared.ts';
+import { getCandidateTopics, type DeriveVisualOptions } from './shared.ts';
 import { deriveGKTopicPrintVisual } from './gradeK.ts';
 import { deriveG1TopicPrintVisual } from './grade1.ts';
 import { deriveG2TopicPrintVisual } from './grade2.ts';
@@ -14,38 +14,45 @@ import {
 } from './grade5.ts';
 import { k2WorksheetVisualToPdfWorkspace } from './k2.ts';
 
+export type { DeriveVisualOptions } from './shared.ts';
+
 export function deriveTopicPrintVisual(
   topic: ExitTicketTopic,
   prompt: string,
-  standard?: string
+  standard?: string,
+  opts?: DeriveVisualOptions
 ): WorksheetVisual | undefined {
   const candidates = getCandidateTopics(topic, standard);
   for (const cand of candidates) {
     const visual =
-      deriveGKTopicPrintVisual(cand, prompt) ??
-      deriveG1TopicPrintVisual(cand, prompt) ??
-      deriveG2TopicPrintVisual(cand, prompt) ??
-      deriveG3TopicPrintVisual(cand, prompt) ??
-      deriveG4TopicPrintVisual(cand, prompt) ??
-      deriveG5TopicPrintVisual(cand, prompt);
+      deriveGKTopicPrintVisual(cand, prompt, opts) ??
+      deriveG1TopicPrintVisual(cand, prompt, opts) ??
+      deriveG2TopicPrintVisual(cand, prompt, opts) ??
+      deriveG3TopicPrintVisual(cand, prompt, opts) ??
+      deriveG4TopicPrintVisual(cand, prompt, opts) ??
+      deriveG5TopicPrintVisual(cand, prompt, opts);
     if (visual) return visual;
   }
   return undefined;
 }
 
-export function worksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWorkspaceSpec | undefined {
+export function worksheetVisualToPdfWorkspace(
+  visual: WorksheetVisual,
+  opts?: DeriveVisualOptions
+): PdfWorkspaceSpec | undefined {
   return (
-    k2WorksheetVisualToPdfWorkspace(visual) ??
-    g5WorksheetVisualToPdfWorkspace(visual) ??
-    g3WorksheetVisualToPdfWorkspace(visual) ??
-    g4WorksheetVisualToPdfWorkspace(visual)
+    k2WorksheetVisualToPdfWorkspace(visual, opts) ??
+    g5WorksheetVisualToPdfWorkspace(visual, opts) ??
+    g3WorksheetVisualToPdfWorkspace(visual, opts) ??
+    g4WorksheetVisualToPdfWorkspace(visual, opts)
   );
 }
 
 export function deriveTopicPdfWorkspace(
   topic: ExitTicketTopic,
   prompt: string,
-  standard?: string
+  standard?: string,
+  opts?: DeriveVisualOptions
 ): PdfWorkspaceSpec | undefined {
   // Handle 5.OA.B.3 pattern prompts exceeding 10: scale maxAxis (<= 20) for PDF vector output
   const candidates = getCandidateTopics(topic, standard);
@@ -72,7 +79,7 @@ export function deriveTopicPdfWorkspace(
     }
   }
 
-  const visual = deriveTopicPrintVisual(topic, prompt, standard);
+  const visual = deriveTopicPrintVisual(topic, prompt, standard, opts);
   if (!visual) return undefined;
-  return worksheetVisualToPdfWorkspace(visual);
+  return worksheetVisualToPdfWorkspace(visual, opts);
 }

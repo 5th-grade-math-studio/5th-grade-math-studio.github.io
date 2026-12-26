@@ -104,15 +104,29 @@ export function RekenrekSvg({
                   : rodEnd - beadRadius - (9 - bIdx) * spacing;
 
                 return (
-                  <circle
-                    key={bIdx}
-                    cx={cx}
-                    cy={cy}
-                    r={beadRadius}
-                    fill={isRedGroup ? '#e11d48' : '#f8fafc'}
-                    stroke={isRedGroup ? '#881337' : '#334155'}
-                    strokeWidth="2"
-                  />
+                  <g key={bIdx}>
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={beadRadius}
+                      fill={isRedGroup ? '#e11d48' : '#ffffff'}
+                      stroke={isRedGroup ? '#881337' : '#1e293b'}
+                      strokeWidth="2.2"
+                    />
+                    {isRedGroup ? (
+                      <circle cx={cx} cy={cy} r={Math.max(2.5, beadRadius * 0.28)} fill="#fff1f2" />
+                    ) : (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={Math.max(3, beadRadius - 4)}
+                        fill="none"
+                        stroke="#475569"
+                        strokeWidth="1.2"
+                        strokeDasharray="2.5 2"
+                      />
+                    )}
+                  </g>
                 );
               })}
             </g>

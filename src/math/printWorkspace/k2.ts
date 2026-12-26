@@ -1,6 +1,6 @@
 import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import type { PdfWorkspaceSpec } from '../../services/cloudApi.ts';
-import { mapWholeToCols } from './shared.ts';
+import { mapWholeToCols, translatePlaceColumns, type DeriveVisualOptions } from './shared.ts';
 
 function clampBound(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -8,7 +8,8 @@ function clampBound(value: number, min: number, max: number): number {
 }
 
 export function k2WorksheetVisualToPdfWorkspace(
-  visual: WorksheetVisual
+  visual: WorksheetVisual,
+  opts?: DeriveVisualOptions
 ): PdfWorkspaceSpec | undefined {
   switch (visual.kind) {
     case 'ten-frame': {
@@ -121,7 +122,10 @@ export function k2WorksheetVisualToPdfWorkspace(
       if (visual.variant === 'place-value') {
         const valA = Math.max(0, Math.min(999, Math.round(visual.valueA ?? 0)));
         const valB = Math.max(0, Math.min(999, Math.round(visual.valueB ?? 0)));
-        const cols = valA >= 100 || valB >= 100 ? ['H', 'T', 'O'] : ['T', 'O'];
+        const cols = translatePlaceColumns(
+          valA >= 100 || valB >= 100 ? ['H', 'T', 'O'] : ['T', 'O'],
+          opts?.language
+        );
         return {
           kind: 'place-value-table',
           columns: cols,

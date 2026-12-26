@@ -11,13 +11,20 @@ import {
 import { createApp } from './app.js';
 import { PdfWorksheetRequestSchema, type PdfWorksheetRequest } from './schemas.js';
 import { generateWorksheetPdf } from './services/pdfGenerator.js';
+import { getPdfLabels, SPANISH_PDF_LABELS, type PdfLanguage } from './services/pdfLabels.js';
 
 function countRawPdfPages(buffer: Buffer): number {
   const raw = buffer.toString('latin1');
   return (raw.match(/\/Type\s*\/Page\b/g) ?? []).length;
 }
 
-function assertCleanExactPages(buffer: Buffer, expectedPages: 1 | 2, label: string) {
+function assertCleanExactPages(
+  buffer: Buffer,
+  expectedPages: 1 | 2,
+  label: string,
+  language: PdfLanguage = 'en'
+) {
+  const labels = getPdfLabels(language);
   expect(buffer.subarray(0, 5).toString('ascii'), `${label} %PDF- header`).toBe('%PDF-');
   const rawPages = countRawPdfPages(buffer);
   const pagesInfo = extractPdfPagesInfo(buffer);
@@ -30,9 +37,9 @@ function assertCleanExactPages(buffer: Buffer, expectedPages: 1 | 2, label: stri
   expect(geom.collisions, `${label} collisions`).toEqual([]);
   expect(geom.boundsViolations, `${label} boundsViolations`).toEqual([]);
   if (expectedPages === 2) {
-    expect(pagesInfo[1].text, `${label} page 2 Teacher Answer Key`).toContain('Teacher Answer Key');
+    expect(pagesInfo[1].text, `${label} page 2 answer key`).toContain(labels.answerKeyPrefix);
   } else {
-    expect(pagesInfo[0].text, `${label} page 1 omits Teacher Answer Key`).not.toContain('Teacher Answer Key');
+    expect(pagesInfo[0].text, `${label} page 1 omits answer key`).not.toContain(labels.answerKeyPrefix);
   }
   return pagesInfo;
 }
@@ -227,7 +234,12 @@ describe('Printable 2-page guard (No Orphan Page 3)', () => {
     for (const item of stressItems) {
       const httpRes = await request(app).post('/api/v1/pdf/worksheet').send(item.request);
       expect(httpRes.status, `HTTP status for ${item.generator}`).toBe(200);
-      assertCleanExactPages(toHttpBuffer(httpRes), 2, `http:${item.generator}`);
+      assertCleanExactPages(
+        toHttpBuffer(httpRes),
+        2,
+        `http:${item.generator}`,
+        item.request.language ?? 'en'
+      );
     }
 
     // Worst-case 8-problem Spanish payload with max 6 vocab items and 6 choices per problem
@@ -280,13 +292,13 @@ describe('Printable 2-page guard (No Orphan Page 3)', () => {
     };
 
     const directWorst = await generateWorksheetPdf(worstCaseEs);
-    const worstPages = assertCleanExactPages(directWorst, 2, 'direct:worst-case-es-8-6vocab-6choices');
-    expect(worstPages[0].text).toContain('MATH WORDS TO KNOW');
-    expect(worstPages[0].text).toContain('Language: Spanish (Español)');
+    const worstPages = assertCleanExactPages(directWorst, 2, 'direct:worst-case-es-8-6vocab-6choices', 'es');
+    expect(worstPages[0].text).toContain(SPANISH_PDF_LABELS.mathWordsBanner);
+    expect(worstPages[0].text).toContain(SPANISH_PDF_LABELS.languageBadge!);
 
     const httpWorst = await request(app).post('/api/v1/pdf/worksheet').send(worstCaseEs);
     expect(httpWorst.status).toBe(200);
-    assertCleanExactPages(toHttpBuffer(httpWorst), 2, 'http:worst-case-es-8-6vocab-6choices');
+    assertCleanExactPages(toHttpBuffer(httpWorst), 2, 'http:worst-case-es-8-6vocab-6choices', 'es');
   }, 45_000);
 
   it('Gate 2 regression: renders clock-face, clock, and scale cleanly with zero collisions inside squeezed 8-problem Spanish + 6-vocab + 6-choices 2-column cards', async () => {
@@ -425,11 +437,11 @@ describe('Printable 2-page guard (No Orphan Page 3)', () => {
 
     for (const payload of squeezedPayloads) {
       const directBuf = await generateWorksheetPdf(payload);
-      assertCleanExactPages(directBuf, 2, 'direct:gate2-squeezed-clock-scale');
+      assertCleanExactPages(directBuf, 2, 'direct:gate2-squeezed-clock-scale', 'es');
 
       const httpRes = await request(app).post('/api/v1/pdf/worksheet').send(payload);
       expect(httpRes.status).toBe(200);
-      assertCleanExactPages(toHttpBuffer(httpRes), 2, 'http:gate2-squeezed-clock-scale');
+      assertCleanExactPages(toHttpBuffer(httpRes), 2, 'http:gate2-squeezed-clock-scale', 'es');
     }
   }, 30_000);
 });

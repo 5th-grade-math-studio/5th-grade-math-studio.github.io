@@ -157,6 +157,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const currentTabFromParams = parseTab(params.tab);
   const demoStepCount = useMemo(() => {
@@ -409,6 +410,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   // Sprint handlers
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit7Tab) => {
+      sprintCheckLockRef.current = false;
       setSprintProblem(
         generateG4Unit7SprintProblem(nextTab ?? tab, Math.random, getG4Unit7SprintKey(sprintProblem))
       );
@@ -420,7 +422,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
   );
 
   const handleSprintSubmitNumeric = useCallback(() => {
-    if (sprintSolved || sprintProblem.kind === 'protractor-classify') return;
+    if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind === 'protractor-classify') return;
     const raw = sprintInput.trim();
     if (!raw) return;
     const val = Number.parseInt(raw, 10);
@@ -453,6 +455,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
     setSprintFeedback({ ok, message });
     playSound(ok ? 'correct' : 'nudge');
     if (ok) {
+      sprintCheckLockRef.current = true;
       setSprintSolved(true);
       setSprintStats((prev) => ({
         score: prev.score + 20,
@@ -468,7 +471,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
 
   const handleSprintClassifyChoice = useCallback(
     (choice: 'acute' | 'right' | 'obtuse' | 'straight') => {
-      if (sprintSolved || sprintProblem.kind !== 'protractor-classify') return;
+      if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind !== 'protractor-classify') return;
       const ok = choice === sprintProblem.answer;
       setSprintFeedback({
         ok,
@@ -478,6 +481,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       });
       playSound(ok ? 'correct' : 'nudge');
       if (ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,

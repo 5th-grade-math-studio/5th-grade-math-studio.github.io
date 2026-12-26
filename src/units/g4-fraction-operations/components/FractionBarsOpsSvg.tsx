@@ -145,7 +145,7 @@ export function AddSubBarsSvg({
     <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
       <svg
         viewBox={`0 0 ${svgW} ${svgH}`}
-        className="block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
+        className="block h-auto w-full min-w-[460px] max-w-[540px] shrink-0 select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
         role="img"
         aria-label={`Partitioned fraction bars for ${solution.equationLabel}`}
       >
@@ -423,7 +423,7 @@ export function MixedBarsSvg({
     <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
       <svg
         viewBox={`0 0 ${svgW} ${svgH}`}
-        className="block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
+        className="block h-auto w-full min-w-[480px] max-w-[540px] shrink-0 select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
         role="img"
         aria-label={`Mixed number fraction bars for ${solution.equationLabel}`}
       >
@@ -620,7 +620,7 @@ export function WholeTimesBarsSvg({
     <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
       <svg
         viewBox={`0 0 ${svgW} ${svgH}`}
-        className="block h-auto w-full max-w-[540px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
+        className="block h-auto w-full min-w-[480px] max-w-[540px] shrink-0 select-none rounded-2xl border border-[var(--border-warm)] bg-white p-2"
         role="img"
         aria-label={`Stacked fraction bars and number line hops for ${solution.equationLabel}`}
       >
@@ -707,7 +707,7 @@ export function WholeTimesBarsSvg({
 
       {/* Number line hops */}
       {!showPerHopLabel && (
-        <text x={nlX0} y={nlY - 34} fontSize="10" fontWeight="800" fill="#3730a3">
+        <text x={nlX0} y={nlY - 34} fontSize="11" fontWeight="800" fill="#3730a3">
           {shownCopies} hops of +{num}/{den}
         </text>
       )}
@@ -730,7 +730,7 @@ export function WholeTimesBarsSvg({
                 x={xMid}
                 y={arcPeakY + 8}
                 textAnchor="middle"
-                fontSize="9.5"
+                fontSize="10.5"
                 fontWeight="800"
                 fill="#3730a3"
               >

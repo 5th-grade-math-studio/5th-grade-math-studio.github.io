@@ -48,12 +48,12 @@ export function OpenNumberLineSvg({
   const maxVal = Math.max(minVal + 1, max ?? defaultMax);
   const span = maxVal - minVal;
 
-  const leftPad = 34;
-  const rightPad = 34;
-  const lineW = 472;
+  const leftPad = 30;
+  const rightPad = 30;
+  const lineW = 380;
   const vbW = leftPad + lineW + rightPad;
-  const vbH = 152;
-  const axisY = 104;
+  const vbH = 160;
+  const axisY = 108;
 
   const toX = (value: number) => {
     const clamped = Math.max(minVal, Math.min(maxVal, value));
@@ -135,8 +135,8 @@ export function OpenNumberLineSvg({
           const x = toX(v);
           return (
             <g key={v}>
-              <line x1={x} y1={axisY - 6} x2={x} y2={axisY + 6} stroke="#64748b" strokeWidth="1.8" />
-              <text x={x} y={axisY + 21} textAnchor="middle" fontSize="11" fontWeight="700" fill="#475569">
+              <line x1={x} y1={axisY - 6} x2={x} y2={axisY + 6} stroke="#475569" strokeWidth="1.8" />
+              <text x={x} y={axisY + 23} textAnchor="middle" fontSize="13.5" fontWeight="700" fill="#334155">
                 {v}
               </text>
             </g>
@@ -148,11 +148,15 @@ export function OpenNumberLineSvg({
           const x1 = toX(arc.from);
           const x2 = toX(arc.to);
           const midX = (x1 + x2) / 2;
-          const arcLift = Math.abs(arc.delta) >= 10 ? 54 : 36;
+          const arcLift = Math.abs(arc.delta) >= 10 ? 58 : 38;
           const ctrlY = axisY - arcLift;
           const palette = TONE_COLORS[arc.tone];
           const isLast = arc.idx === arcs.length - 1;
+          const isBackward = arc.delta < 0;
           const landingLabel = isLast && hideTarget ? '?' : String(arc.to);
+          const tipY = axisY - 5;
+          const arrowDir = isBackward ? -1 : 1;
+          const arrowPts = `${x2},${tipY} ${x2 - arrowDir * 7},${tipY - 7} ${x2 - arrowDir * 1.5},${tipY - 8.5}`;
 
           return (
             <g key={arc.idx}>
@@ -162,34 +166,43 @@ export function OpenNumberLineSvg({
                 stroke={palette.stroke}
                 strokeWidth="2.8"
                 strokeLinecap="round"
+                strokeDasharray={isBackward ? '5 3' : undefined}
+              />
+              <polygon
+                points={arrowPts}
+                fill={isBackward ? '#ffffff' : palette.stroke}
+                stroke={palette.stroke}
+                strokeWidth="1.6"
+                strokeLinejoin="round"
               />
               <rect
-                x={midX - 18}
-                y={ctrlY - 12}
-                width="36"
-                height="20"
+                x={midX - 22}
+                y={ctrlY - 14}
+                width="44"
+                height="22"
                 rx="6"
                 fill={palette.bg}
                 stroke={palette.stroke}
-                strokeWidth="1.5"
+                strokeWidth="1.6"
+                strokeDasharray={isBackward ? '3 2' : undefined}
               />
-              <text x={midX} y={ctrlY + 2} textAnchor="middle" fontSize="11" fontWeight="800" fill={palette.ink}>
+              <text x={midX} y={ctrlY + 2} textAnchor="middle" fontSize="13.5" fontWeight="800" fill={palette.ink}>
                 {arc.label}
               </text>
               <circle
                 cx={x2}
                 cy={axisY}
                 r="6"
-                fill={isLast && hideTarget ? '#ecfdf5' : palette.stroke}
+                fill={isLast && hideTarget ? '#ecfdf5' : isBackward ? '#ffffff' : palette.stroke}
                 stroke={palette.stroke}
-                strokeWidth="2"
+                strokeWidth="2.2"
                 strokeDasharray={isLast && hideTarget ? '3 2' : undefined}
               />
               <text
                 x={x2}
-                y={axisY + 37}
+                y={axisY + 42}
                 textAnchor="middle"
-                fontSize="12"
+                fontSize="14"
                 fontWeight="800"
                 fill={palette.ink}
               >
@@ -200,8 +213,8 @@ export function OpenNumberLineSvg({
         })}
 
         {/* Start dot & badge */}
-        <circle cx={toX(start)} cy={axisY} r="7" fill="#fef3c7" stroke="#b45309" strokeWidth="2.5" />
-        <text x={toX(start)} y={axisY + 37} textAnchor="middle" fontSize="12" fontWeight="800" fill="#92400e">
+        <circle cx={toX(start)} cy={axisY} r="7" fill="#fef3c7" stroke="#92400e" strokeWidth="2.5" />
+        <text x={toX(start)} y={axisY + 42} textAnchor="middle" fontSize="14" fontWeight="800" fill="#92400e">
           {start}
         </text>
       </svg>

@@ -1,6 +1,289 @@
+import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import type { ExitTicketTopic } from '../exitTicket.ts';
+import {
+  deriveRemixedDiagramLabels,
+  getWorksheetUiStrings,
+  sanitizeWinAnsiLabel,
+  translateChoiceLabel,
+  translateDiagramLabel,
+  type SupportedLanguage,
+} from '../spanishRemixLabels.ts';
 
 export type SingleTopic = Exclude<ExitTicketTopic, 'mixed' | 'gk-mixed' | 'g1-mixed' | 'g2-mixed' | 'g3-mixed' | 'g4-mixed'>;
+
+export interface DeriveVisualOptions {
+  activePrompt?: string;
+  theme?: string;
+  language?: SupportedLanguage;
+}
+
+const PLACE_COLUMN_MAP_ES: Record<string, string> = {
+  HTh: 'CM',
+  TTh: 'DM',
+  Th: 'UM',
+  H: 'C',
+  T: 'D',
+  O: 'U',
+  t: 'd',
+  h: 'c',
+  th: 'm',
+};
+
+export function translatePlaceColumns(
+  cols: readonly string[],
+  lang: SupportedLanguage = 'en'
+): string[] {
+  if (lang !== 'es') return [...cols];
+  return cols.map((c) => PLACE_COLUMN_MAP_ES[c] ?? c);
+}
+
+const UNIT_WORD_MAP_ES: Record<string, string> = {
+  feet: 'pies',
+  foot: 'pie',
+  inches: 'pulgadas',
+  inch: 'pulgada',
+  yards: 'yardas',
+  yard: 'yarda',
+  miles: 'millas',
+  mile: 'milla',
+  pounds: 'libras',
+  pound: 'libra',
+  ounces: 'onzas',
+  ounce: 'onza',
+  gallons: 'galones',
+  gallon: 'galón',
+  quarts: 'cuartos',
+  quart: 'cuarto',
+  pints: 'pintas',
+  pint: 'pinta',
+  cups: 'tazas',
+  cup: 'taza',
+  hours: 'horas',
+  hour: 'hora',
+  minutes: 'minutos',
+  minute: 'minuto',
+  seconds: 'segundos',
+  second: 'segundo',
+  meters: 'metros',
+  meter: 'metro',
+  centimeters: 'centímetros',
+  kilometers: 'kilómetros',
+  grams: 'gramos',
+  kilograms: 'kilogramos',
+  liters: 'litros',
+  milliliters: 'mililitros',
+};
+
+function translateMeasurementUnit(unit: string | undefined, lang: SupportedLanguage): string | undefined {
+  if (!unit || lang !== 'es') return unit;
+  const trimmed = unit.trim();
+  const mapped = UNIT_WORD_MAP_ES[trimmed.toLowerCase()];
+  if (mapped) return mapped;
+  return translateDiagramLabel(trimmed, lang);
+}
+
+export function applyRemixedLabelsToVisual(
+  visual: WorksheetVisual,
+  basePrompt: string,
+  opts?: DeriveVisualOptions
+): WorksheetVisual {
+  const lang: SupportedLanguage = opts?.language ?? 'en';
+  const activePrompt = opts?.activePrompt ?? basePrompt;
+  const hasRemixText = Boolean(opts?.activePrompt && opts.activePrompt.trim() !== basePrompt.trim());
+  if (!hasRemixText && lang !== 'es') {
+    return visual;
+  }
+
+  const remixed = deriveRemixedDiagramLabels({
+    basePrompt,
+    activePrompt,
+    theme: opts?.theme,
+    language: lang,
+  });
+  const ui = getWorksheetUiStrings(lang);
+
+  switch (visual.kind) {
+    case 'k2-compare': {
+      if (visual.variant === 'ten-frames') {
+        return {
+          ...visual,
+          labelA: remixed.groupLabels[0],
+          labelB: remixed.groupLabels[1],
+        };
+      }
+      if (visual.variant === 'length-order') {
+        return {
+          ...visual,
+          items: visual.items?.map((item) => ({
+            ...item,
+            label: sanitizeWinAnsiLabel(translateDiagramLabel(item.label, lang), 22),
+          })),
+          unitLabel:
+            remixed.unitWord ??
+            (visual.unitLabel ? translateDiagramLabel(visual.unitLabel, lang) : undefined),
+        };
+      }
+      if (visual.variant === 'weight-capacity') {
+        return {
+          ...visual,
+          labelA: visual.labelA
+            ? sanitizeWinAnsiLabel(translateDiagramLabel(visual.labelA, lang), 22)
+            : undefined,
+          labelB: visual.labelB
+            ? sanitizeWinAnsiLabel(translateDiagramLabel(visual.labelB, lang), 22)
+            : undefined,
+          unitLabel:
+            remixed.unitWord ??
+            (visual.unitLabel ? translateDiagramLabel(visual.unitLabel, lang) : undefined),
+        };
+      }
+      return visual;
+    }
+
+    case 'k2-shape-diagram':
+      return {
+        ...visual,
+        ...(visual.subjectLabel
+          ? {
+              subjectLabel: sanitizeWinAnsiLabel(
+                (hasRemixText && remixed.subjectLabel) || translateDiagramLabel(visual.subjectLabel, lang),
+                22
+              ),
+            }
+          : {}),
+        ...(visual.anchorLabel
+          ? {
+              anchorLabel: sanitizeWinAnsiLabel(
+                (hasRemixText && remixed.anchorLabel) || translateDiagramLabel(visual.anchorLabel, lang),
+                22
+              ),
+            }
+          : {}),
+        ...(visual.targetName
+          ? { targetName: sanitizeWinAnsiLabel(translateChoiceLabel(visual.targetName, lang), 22) }
+          : {}),
+        ...(visual.pieceName
+          ? { pieceName: sanitizeWinAnsiLabel(translateDiagramLabel(visual.pieceName, lang), 22) }
+          : {}),
+      };
+
+    case 'ruler-measure':
+      return {
+        ...visual,
+        ...(visual.objectLabel
+          ? {
+              objectLabel: sanitizeWinAnsiLabel(
+                (hasRemixText && remixed.objectLabel) || translateDiagramLabel(visual.objectLabel, lang),
+                22
+              ),
+            }
+          : {}),
+      };
+
+    case 'g3-equal-groups':
+      return {
+        ...visual,
+        itemLabel: sanitizeWinAnsiLabel(
+          (hasRemixText && remixed.itemLabel) || translateDiagramLabel(visual.itemLabel, lang),
+          22
+        ),
+      };
+
+    case 'g3-scaled-graphs': {
+      const nextCats = visual.categories.map((cat, idx) => {
+        const remixedCat =
+          hasRemixText && remixed.categoryLabels && remixed.categoryLabels.length === visual.categories.length
+            ? remixed.categoryLabels[idx]
+            : undefined;
+        return {
+          ...cat,
+          label: sanitizeWinAnsiLabel(remixedCat ?? translateDiagramLabel(cat.label, lang), 22),
+        };
+      });
+      return {
+        ...visual,
+        title: sanitizeWinAnsiLabel(
+          (hasRemixText && remixed.graphTitle) || translateDiagramLabel(visual.title, lang),
+          32
+        ),
+        symbolLabel: sanitizeWinAnsiLabel(
+          (hasRemixText && remixed.symbolLabel) || translateDiagramLabel(visual.symbolLabel, lang),
+          22
+        ),
+        categories: nextCats,
+      };
+    }
+
+    case 'g3-multiplication-division':
+      return visual.itemLabel
+        ? {
+            ...visual,
+            itemLabel: sanitizeWinAnsiLabel(
+              (hasRemixText && remixed.itemLabel) || translateDiagramLabel(visual.itemLabel, lang),
+              22
+            ),
+          }
+        : visual;
+
+    case 'g3-measurement-time': {
+      if (visual.variant === 'line-plot' && visual.linePlotLabel) {
+        const unitSuffix = visual.linePlotUnit ? ` (${visual.linePlotUnit})` : '';
+        if (hasRemixText && remixed.itemLabel) {
+          return {
+            ...visual,
+            linePlotLabel: sanitizeWinAnsiLabel(`${remixed.itemLabel}${unitSuffix}`, 28),
+          };
+        }
+        if (lang === 'es') {
+          const baseName = visual.linePlotLabel.replace(/\s*\([^)]+\)\s*$/, '').trim();
+          const translatedBase = translateDiagramLabel(baseName, lang);
+          return {
+            ...visual,
+            linePlotLabel: sanitizeWinAnsiLabel(`${translatedBase}${unitSuffix}`, 28),
+          };
+        }
+      }
+      return visual;
+    }
+
+    case 'g4-angles-shapes':
+      return visual.variant === 'shape-symmetry' && visual.shapeLabel
+        ? {
+            ...visual,
+            shapeLabel: sanitizeWinAnsiLabel(translateChoiceLabel(visual.shapeLabel, lang), 32),
+          }
+        : visual;
+
+    case 'g4-comparison-measurement':
+      return visual.variant === 'conversion-table'
+        ? {
+            ...visual,
+            unitFrom: translateMeasurementUnit(visual.unitFrom, lang),
+            unitTo: translateMeasurementUnit(visual.unitTo, lang),
+          }
+        : visual;
+
+    case 'coordinate-plane':
+      return {
+        ...visual,
+        points: visual.points.map((pt) =>
+          pt.label === 'Start' ? { ...pt, label: ui.start } : pt
+        ),
+      };
+
+    case 'decimals-divide':
+      if (lang === 'es' && visual.shiftHint) {
+        const translatedHint = visual.shiftHint
+          .replace(/^Multiply both by\b/i, 'Multiplica ambos por')
+          .replace(/^Multiply by\b/i, 'Multiplica por');
+        return { ...visual, shiftHint: translatedHint };
+      }
+      return visual;
+
+    default:
+      return visual;
+  }
+}
 
 export const SUPERSCRIPT_EXPONENTS: Record<string, number> = {
   '⁰': 0,

@@ -147,6 +147,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
   const [sprintSingle, setSprintSingle] = useState<string>('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
 
   const [activeField, setActiveField] = useState<ActiveField>('step1');
 
@@ -519,6 +520,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
 
   const nextSprintProblem = useCallback(
     (filterOverride?: G3Unit6Tab | 'all') => {
+      sprintCheckLockRef.current = false;
       const activeFilter = filterOverride ?? sprintFilter;
       const prob = generateG3Unit6SprintProblem(
         activeFilter === 'all' ? undefined : activeFilter,
@@ -542,7 +544,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
   );
 
   const handleSprintSubmit = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     let fb: { ok: boolean; kind: string; message: string };
 
     if (sprintProblem.tab === 'time') {
@@ -606,6 +608,7 @@ export function MeasurementTimeStudio({ params, updateParams }: MeasurementTimeS
     setSprintFeedback({ ok: fb.ok, message: fb.message });
     playSound(fb.ok ? 'correct' : 'nudge');
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       setSprintSolved(true);
       setSprintStats((prev) => ({
         score: prev.score + 20,

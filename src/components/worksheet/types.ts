@@ -1,3 +1,5 @@
+import type { SupportedLanguage } from '../../math/spanishRemixLabels.ts';
+
 export interface UnitCubeCoord {
   x: number;
   y: number;
@@ -373,5 +375,6 @@ export interface WorksheetSpec {
   subtitle: string;
   directions: string;
   columns?: 2;
+  language?: SupportedLanguage;
   problems: WorksheetProblem[];
 }

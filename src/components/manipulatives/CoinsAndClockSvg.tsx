@@ -14,10 +14,10 @@ const COIN_META: Record<
   UsCoinKind,
   { value: number; short: string; label: string; radius: number; fill: string; stroke: string; text: string }
 > = {
-  penny: { value: 1, short: '1¢', label: 'Penny', radius: 17, fill: '#f5d0b5', stroke: '#9a3412', text: '#7c2d12' },
-  nickel: { value: 5, short: '5¢', label: 'Nickel', radius: 20, fill: '#e2e8f0', stroke: '#475569', text: '#1e293b' },
-  dime: { value: 10, short: '10¢', label: 'Dime', radius: 15, fill: '#f1f5f9', stroke: '#334155', text: '#0f172a' },
-  quarter: { value: 25, short: '25¢', label: 'Quarter', radius: 24, fill: '#cbd5e1', stroke: '#1e293b', text: '#0f172a' },
+  penny: { value: 1, short: '1¢', label: 'Penny', radius: 18, fill: '#f5d0b5', stroke: '#9a3412', text: '#7c2d12' },
+  nickel: { value: 5, short: '5¢', label: 'Nickel', radius: 21, fill: '#e2e8f0', stroke: '#334155', text: '#0f172a' },
+  dime: { value: 10, short: '10¢', label: 'Dime', radius: 16.5, fill: '#ffffff', stroke: '#1e293b', text: '#0f172a' },
+  quarter: { value: 25, short: '25¢', label: 'Quarter', radius: 24.5, fill: '#cbd5e1', stroke: '#0f172a', text: '#0f172a' },
 };
 
 const COIN_ORDER: readonly UsCoinKind[] = ['penny', 'nickel', 'dime', 'quarter'];
@@ -94,17 +94,50 @@ export function CoinsTraySvg({
                   r={meta.radius}
                   fill={meta.fill}
                   stroke={meta.stroke}
-                  strokeWidth="2.4"
+                  strokeWidth={coin === 'quarter' ? '2.8' : '2.4'}
                 />
-                <circle
-                  cx="28"
-                  cy="28"
-                  r={meta.radius - 4}
-                  fill="none"
-                  stroke={meta.stroke}
-                  strokeWidth="0.9"
-                  strokeDasharray="2 2"
-                />
+                {coin === 'penny' && (
+                  <circle
+                    cx="28"
+                    cy="28"
+                    r={meta.radius - 3.5}
+                    fill="none"
+                    stroke={meta.stroke}
+                    strokeWidth="1.2"
+                    strokeDasharray="3 2"
+                  />
+                )}
+                {coin === 'nickel' && (
+                  <circle
+                    cx="28"
+                    cy="28"
+                    r={meta.radius - 3.5}
+                    fill="none"
+                    stroke={meta.stroke}
+                    strokeWidth="1"
+                  />
+                )}
+                {coin === 'dime' && (
+                  <circle
+                    cx="28"
+                    cy="28"
+                    r={meta.radius - 3}
+                    fill="none"
+                    stroke={meta.stroke}
+                    strokeWidth="1.3"
+                    strokeDasharray="1.5 2"
+                  />
+                )}
+                {coin === 'quarter' && (
+                  <circle
+                    cx="28"
+                    cy="28"
+                    r={meta.radius - 3.8}
+                    fill="none"
+                    stroke={meta.stroke}
+                    strokeWidth="1.3"
+                  />
+                )}
                 <text
                   x="28"
                   y="32"
@@ -228,8 +261,8 @@ export function AnalogClockK2Svg({
         className="h-44 w-44 select-none"
         aria-hidden={interactive ? true : undefined}
       >
-        <circle cx="110" cy="110" r="98" fill="#faf7f2" stroke="#334155" strokeWidth="4" />
-        <circle cx="110" cy="110" r="89" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.5" />
+        <circle cx="110" cy="110" r="98" fill="#faf7f2" stroke="#1e293b" strokeWidth="4" />
+        <circle cx="110" cy="110" r="91" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.5" />
 
         {/* Minute & 5-minute ticks */}
         {Array.from({ length: 60 }, (_, idx) => {
@@ -241,22 +274,22 @@ export function AnalogClockK2Svg({
             <line
               key={idx}
               x1="110"
-              y1={isFive ? '20' : '23'}
+              y1={isFive ? '19' : '22'}
               x2="110"
-              y2={isFive ? '30' : '28'}
-              stroke={isFive ? '#1e293b' : '#94a3b8'}
+              y2={isFive ? '28' : '27'}
+              stroke={isFive ? '#0f172a' : '#94a3b8'}
               strokeWidth={isFive ? '2.5' : '1.2'}
               transform={`rotate(${angle} 110 110)`}
             />
           );
         })}
 
-        {/* Hour numerals 1..12 */}
+        {/* Hour numerals 1..12 with radial clearance from hands and ticks */}
         {Array.from({ length: 12 }, (_, idx) => {
           const num = idx + 1;
           const rad = ((num * 30 - 90) * Math.PI) / 180;
-          const x = 110 + Math.cos(rad) * 69;
-          const y = 110 + Math.sin(rad) * 69 + 5;
+          const x = 110 + Math.cos(rad) * 73;
+          const y = 110 + Math.sin(rad) * 73 + 5;
           return (
             <text
               key={num}
@@ -265,38 +298,43 @@ export function AnalogClockK2Svg({
               textAnchor="middle"
               fontSize="14"
               fontWeight="800"
-              fill="#1e293b"
+              fill="#0f172a"
             >
               {num}
             </text>
           );
         })}
 
-        {/* Hour hand (short, amber) */}
+        {/* Hour hand (short, thick, amber) */}
         <line
           x1="110"
           y1="110"
           x2="110"
-          y2="62"
+          y2="70"
           stroke="#b45309"
-          strokeWidth="6"
+          strokeWidth="6.5"
           strokeLinecap="round"
           transform={`rotate(${hourAngle} 110 110)`}
         />
 
-        {/* Minute hand (long, indigo) */}
+        {/* Minute hand (long, thinner, indigo with crisp arrowhead tip inside numeral ring) */}
         <line
           x1="110"
           y1="110"
           x2="110"
-          y2="36"
+          y2="50"
           stroke="#4338ca"
-          strokeWidth="4"
+          strokeWidth="3.2"
           strokeLinecap="round"
           transform={`rotate(${minuteAngle} 110 110)`}
         />
+        <polygon
+          points="110,45 106,54 114,54"
+          fill="#4338ca"
+          transform={`rotate(${minuteAngle} 110 110)`}
+        />
 
-        <circle cx="110" cy="110" r="6" fill="#1e293b" />
+        <circle cx="110" cy="110" r="6" fill="#0f172a" />
       </svg>
 
       {interactive && onStepMinutes && (

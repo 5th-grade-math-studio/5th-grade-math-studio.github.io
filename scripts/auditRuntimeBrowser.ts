@@ -10,7 +10,8 @@ import {
   SUBJECT_REGISTRY,
   getModulesByCapability,
 } from '../src/data/appRegistry.ts';
-import { GRADE_LIST } from '../src/data/curriculum.ts';
+import { GRADE_LIST, formatGradeParam } from '../src/data/curriculum.ts';
+import { EXIT_TICKET_TOPICS, generateExitTicket, type ExitTicketInputKind } from '../src/math/exitTicket.ts';
 import { buildHeadlessBrowserArgs, findBrowserExecutable } from './browserDiscovery.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -561,6 +562,7 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
   let externalRequests: string[] = [];
   let networkStatusFailures: string[] = [];
   let responseStatusMap = new Map<string, { status: number; mimeType: string }>();
+  let suppressCloudFallbackErrors = false;
 
   try {
     edgeProc = spawn(
@@ -633,6 +635,12 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
           })
           .join(' ')
           .trim();
+        if (
+          suppressCloudFallbackErrors &&
+          /Failed to load resource.*(?:503|ERR_FAILED)|503\s*\(Service Unavailable\)/i.test(text)
+        ) {
+          return;
+        }
         consoleErrors.push(text || 'console.error');
       }
     });
@@ -665,6 +673,13 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
         mimeType: response.mimeType ?? '',
       });
       if ((response.status ?? 0) >= 400 && !response.url.includes('/assets/does-not-exist')) {
+        if (
+          suppressCloudFallbackErrors &&
+          (response.status ?? 0) === 503 &&
+          /\/api\/v1\/(?:stories|pdf)\//.test(response.url)
+        ) {
+          return;
+        }
         networkStatusFailures.push(`${response.status} ${response.url}`);
       }
     });
@@ -844,15 +859,55 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
             }
           }
 
-          // P2-1: Visible SVG <text> clipping & non-tick collision check
+          // P2-1 + R2: Visible SVG <text> clipping, collision, rendered CSS-px font-size & stroke overlap check
           const svgIssues = [];
           const svgs = document.querySelectorAll('#app-shell-workspace svg');
+          const isClassDisplay = document.documentElement.classList.contains('class-display');
+          const minCssFontPx = isClassDisplay ? 9.5 : window.innerWidth <= 420 ? 7.5 : 8.5;
+
+          const segHitsBox = (x1, y1, x2, y2, b) => {
+            let t0 = 0;
+            let t1 = 1;
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const checks = [
+              [-dx, x1 - b.left],
+              [dx, b.right - x1],
+              [-dy, y1 - b.top],
+              [dy, b.bottom - y1],
+            ];
+            for (const [p, q] of checks) {
+              if (Math.abs(p) < 1e-6) {
+                if (q < 0) return false;
+              } else {
+                const r = q / p;
+                if (p < 0) {
+                  if (r > t1) return false;
+                  if (r > t0) t0 = r;
+                } else {
+                  if (r < t0) return false;
+                  if (r < t1) t1 = r;
+                }
+              }
+            }
+            return t0 <= t1;
+          };
+
+          const toScreenPt = (ctm, x, y) => {
+            if (!ctm) return { x, y };
+            return { x: ctm.a * x + ctm.c * y + ctm.e, y: ctm.b * x + ctm.d * y + ctm.f };
+          };
+
           for (const svg of svgs) {
-            if (!isVisible(svg)) continue;
+            if (!isVisible(svg) || svg.closest('.print-only')) continue;
             const svgRect = svg.getBoundingClientRect();
-            if (svgRect.width < 20 || svgRect.height < 20) continue;
+            if (svgRect.width < 48 || svgRect.height < 32) continue;
+            const isButtonIcon = Boolean(svg.closest('button')) && svgRect.width < 80;
+            if (isButtonIcon) continue;
+
             const textEls = Array.from(svg.querySelectorAll('text'));
             const nonTickBoxes = [];
+            const allTextCollisionBoxes = [];
             for (const t of textEls) {
               const ts = window.getComputedStyle(t);
               if (ts.display === 'none' || ts.visibility === 'hidden') continue;
@@ -868,6 +923,28 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
               ) {
                 svgIssues.push('clipped text "' + txt.slice(0, 24) + '"');
               }
+
+              const tCtm = typeof t.getScreenCTM === 'function' ? t.getScreenCTM() : null;
+              const scale = tCtm ? Math.hypot(tCtm.a, tCtm.b) : 1;
+              const fontPx = parseFloat(ts.fontSize) || 12;
+              const renderedCssPx = fontPx * (scale > 0 ? scale : 1);
+              if (renderedCssPx < minCssFontPx - 0.15) {
+                svgIssues.push(
+                  'small svg text "' + txt.slice(0, 18) + '" (' + renderedCssPx.toFixed(1) + 'px < ' + minCssFontPx + 'px)'
+                );
+              }
+
+              if (tr.width > 5 && tr.height > 5) {
+                allTextCollisionBoxes.push({
+                  node: t,
+                  txt,
+                  left: tr.left + 2.5,
+                  right: tr.right - 2.5,
+                  top: tr.top + 2.5,
+                  bottom: tr.bottom - 2.5,
+                });
+              }
+
               const isShortTick =
                 /^-?\\d+(?:\\.\\d+)?°?$/.test(txt) ||
                 /^\\d+\\/\\d+$/.test(txt) ||
@@ -885,6 +962,117 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
                 const overlapH = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
                 if (overlapW > 4 && overlapH > 4) {
                   svgIssues.push('colliding labels "' + a.txt.slice(0, 18) + '" & "' + b.txt.slice(0, 18) + '"');
+                }
+              }
+            }
+
+            if (allTextCollisionBoxes.length > 0) {
+              const allSvgNodes = Array.from(svg.querySelectorAll('*'));
+              const opaqueCoverShapes = Array.from(
+                svg.querySelectorAll('rect, circle, ellipse, polygon, path')
+              )
+                .map((shape) => {
+                  const ss = window.getComputedStyle(shape);
+                  if (
+                    ss.display === 'none' ||
+                    ss.visibility === 'hidden' ||
+                    ss.fill === 'none' ||
+                    ss.fill === 'transparent' ||
+                    parseFloat(ss.opacity) < 0.85
+                  ) {
+                    return null;
+                  }
+                  const sr = shape.getBoundingClientRect();
+                  if (sr.width <= 4 || sr.height <= 4) return null;
+                  return { idx: allSvgNodes.indexOf(shape), r: sr };
+                })
+                .filter(Boolean);
+
+              const graphicShapes = svg.querySelectorAll('line, polyline, path');
+              for (const g of graphicShapes) {
+                if (
+                  g.hasAttribute('data-axis') ||
+                  g.hasAttribute('data-grid') ||
+                  g.hasAttribute('data-border')
+                ) {
+                  continue;
+                }
+                const gs = window.getComputedStyle(g);
+                if (
+                  gs.display === 'none' ||
+                  gs.visibility === 'hidden' ||
+                  gs.stroke === 'none' ||
+                  gs.stroke === 'transparent' ||
+                  parseFloat(gs.strokeWidth) <= 0 ||
+                  parseFloat(gs.opacity) < 0.25
+                ) {
+                  continue;
+                }
+                const gCtm = typeof g.getScreenCTM === 'function' ? g.getScreenCTM() : null;
+                const tag = g.tagName.toLowerCase();
+                const segments = [];
+                if (tag === 'line') {
+                  const p1 = toScreenPt(
+                    gCtm,
+                    parseFloat(g.getAttribute('x1') || '0'),
+                    parseFloat(g.getAttribute('y1') || '0')
+                  );
+                  const p2 = toScreenPt(
+                    gCtm,
+                    parseFloat(g.getAttribute('x2') || '0'),
+                    parseFloat(g.getAttribute('y2') || '0')
+                  );
+                  const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                  const isHorizAxis = Math.abs(p1.y - p2.y) < 1.5 && Math.abs(p2.x - p1.x) >= svgRect.width * 0.65;
+                  const isVertGrid = Math.abs(p1.x - p2.x) < 1.5 && Math.abs(p2.y - p1.y) >= svgRect.height * 0.65;
+                  if (len > 14 && !isHorizAxis && !isVertGrid) {
+                    segments.push([p1, p2]);
+                  }
+                } else if (tag === 'polyline') {
+                  const nums = (g.getAttribute('points') || '').trim().split(/[\\s,]+/).map(Number).filter(Number.isFinite);
+                  for (let k = 2; k + 1 < nums.length; k += 2) {
+                    const p1 = toScreenPt(gCtm, nums[k - 2], nums[k - 1]);
+                    const p2 = toScreenPt(gCtm, nums[k], nums[k + 1]);
+                    if (Math.hypot(p2.x - p1.x, p2.y - p1.y) > 6) segments.push([p1, p2]);
+                  }
+                } else if (tag === 'path' && typeof g.getTotalLength === 'function') {
+                  let totalLen = 0;
+                  try { totalLen = g.getTotalLength(); } catch { totalLen = 0; }
+                  const isFilledBg = gs.fill !== 'none' && gs.fill !== 'transparent' && parseFloat(gs.strokeWidth) <= 1.5 && totalLen > svgRect.width * 1.5;
+                  if (totalLen > 12 && !isFilledBg) {
+                    const steps = Math.min(40, Math.max(4, Math.ceil(totalLen / 8)));
+                    let prev = null;
+                    for (let s = 0; s <= steps; s++) {
+                      const pt = g.getPointAtLength((totalLen * s) / steps);
+                      const sp = toScreenPt(gCtm, pt.x, pt.y);
+                      if (prev) segments.push([prev, sp]);
+                      prev = sp;
+                    }
+                  }
+                }
+                const gIdx = allSvgNodes.indexOf(g);
+                for (const [p1, p2] of segments) {
+                  for (const tb of allTextCollisionBoxes) {
+                    if (tb.right > tb.left && tb.bottom > tb.top && segHitsBox(p1.x, p1.y, p2.x, p2.y, tb)) {
+                      const tIdx = allSvgNodes.indexOf(tb.node);
+                      const occluded =
+                        gIdx >= 0 &&
+                        tIdx > gIdx &&
+                        opaqueCoverShapes.some(
+                          (cov) =>
+                            cov.idx > gIdx &&
+                            cov.idx < tIdx &&
+                            cov.r.left <= tb.left + 1 &&
+                            cov.r.right >= tb.right - 1 &&
+                            cov.r.top <= tb.top + 1 &&
+                            cov.r.bottom >= tb.bottom - 1
+                        );
+                      if (!occluded) {
+                        svgIssues.push('text-over-stroke "' + tb.txt.slice(0, 18) + '"');
+                      }
+                      break;
+                    }
+                  }
                 }
               }
             }
@@ -3623,6 +3811,609 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       '1366x768'
     );
 
+    // ==================== R2: Extreme Custom Demo SVG Clarity Sweep (1024x768 Class Display, 1366x768, 390x844) ====================
+    if (isDirectRun) console.log('[audit] R2: extreme custom Demo SVG clarity sweep...');
+    const extremeSvgTargets: ReadonlyArray<{
+      route: string;
+      prepEval?: string;
+    }> = [
+      {
+        route: '/g4/unit-7/angles-shapes?mode=demo',
+        prepEval: `
+          (() => {
+            const slider = document.querySelector('input[aria-label="Custom angle degrees"]');
+            if (slider) {
+              Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(slider, '175');
+              slider.dispatchEvent(new Event('input', { bubbles: true }));
+              slider.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          })()
+        `,
+      },
+      {
+        route: '/g3/unit-5/fractions-number-line?mode=demo',
+        prepEval: `
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const inputs = Array.from(ws?.querySelectorAll('input[type="text"], input:not([type])') || []).filter((i) => !i.disabled);
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            if (inputs.length >= 2) {
+              setter?.call(inputs[0], '11');
+              inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+              setter?.call(inputs[1], '12');
+              inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+              const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => /^Load$/i.test((b.innerText || '').trim()));
+              btn?.click();
+            }
+          })()
+        `,
+      },
+      {
+        route: '/g2/unit-4/number-line-ops?mode=demo',
+        prepEval: `
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const inputs = Array.from(ws?.querySelectorAll('input[type="text"], input:not([type])') || []).filter((i) => !i.disabled);
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            if (inputs.length >= 2) {
+              setter?.call(inputs[0], '75');
+              inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+              setter?.call(inputs[1], '25');
+              inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+              const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => /^Load$/i.test((b.innerText || '').trim()));
+              btn?.click();
+            }
+          })()
+        `,
+      },
+      {
+        route: '/gk/unit-1/counting-10?mode=demo',
+        prepEval: `
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const inp = ws?.querySelector('input[type="text"], input:not([type])');
+            if (inp) {
+              Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, '10');
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+              const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => /^Load$/i.test((b.innerText || '').trim()));
+              btn?.click();
+            }
+          })()
+        `,
+      },
+      {
+        route: '/g1/unit-7/geometry-time?mode=demo&tab=telling-time',
+        prepEval: `
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const inp = ws?.querySelector('input[aria-label="Custom clock time"]');
+            if (inp) {
+              Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, '12:30');
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+              const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => /^Load Clock$/i.test((b.innerText || '').trim()));
+              btn?.click();
+            }
+          })()
+        `,
+      },
+      {
+        route: '/unit-7/coordinate-plane?mode=demo&x=9&y=2',
+      },
+    ];
+
+    let extremeSvgChecks = 0;
+    const extremeSvgIssuesBefore = issues.length;
+    for (const [vpLabel, width, height, mobile, useClassDisplay] of [
+      ['1024x768-class-display-svg', 1024, 768, false, true],
+      ['1366x768-svg', 1366, 768, false, false],
+      ['390x844-svg', 390, 844, true, false],
+    ] as const) {
+      await setViewport(width, height, mobile);
+      for (const spec of extremeSvgTargets) {
+        resetCollectors(spec.route, vpLabel);
+        await coldNavigateUrl(`${baseUrl}/#${spec.route}`);
+        if (useClassDisplay) {
+          await cdp.eval(`
+            (() => {
+              const btn = Array.from(document.querySelectorAll('header button')).find(
+                (b) => /Class Display/i.test(b.getAttribute('aria-label') || '')
+              );
+              if (btn && !document.documentElement.classList.contains('class-display')) btn.click();
+            })()
+          `);
+          await waitForDomSettle();
+        }
+        if (spec.prepEval) {
+          await cdp.eval(spec.prepEval);
+          await waitForDomSettle();
+        }
+        // Step once to inspect dynamic mid-demo arrows/arcs/hands
+        await cdp.eval(`
+          (() => {
+            const nextBtn = Array.from(document.querySelectorAll('#app-shell-workspace button')).find(
+              (b) => !b.disabled && /^Next(?:\\s+Step)?$/i.test((b.innerText || '').trim())
+            );
+            nextBtn?.click();
+          })()
+        `);
+        await waitForDomSettle();
+        extremeSvgChecks += 1;
+        await auditCurrentDom(true);
+      }
+      if (useClassDisplay) {
+        await cdp.eval(`
+          (() => {
+            const btn = Array.from(document.querySelectorAll('header button')).find(
+              (b) => /Class Display/i.test(b.getAttribute('aria-label') || '')
+            );
+            if (btn && document.documentElement.classList.contains('class-display')) btn.click();
+          })()
+        `);
+        await waitForDomSettle();
+      }
+    }
+    const newSvgClarityIssues = issues.slice(extremeSvgIssuesBefore);
+    if (isDirectRun) {
+      console.log(
+        `[audit] R2 SVG clarity result: ${newSvgClarityIssues.length} issue(s)`,
+        newSvgClarityIssues.map((i) => `${i.route}@${i.viewport}: ${i.message}`).slice(0, 6)
+      );
+    }
+    recordProbe(
+      {
+        name: `R2 Extreme custom Demo SVG clarity sweep (${extremeSvgChecks} checks across 1024x768 Class Display, 1366x768, 390x844)`,
+        ok: newSvgClarityIssues.length === 0,
+        detail:
+          newSvgClarityIssues.length === 0
+            ? `${extremeSvgChecks}/${extremeSvgChecks} extreme custom Demo SVG checks passed with 0 font/overlap/clip issues`
+            : `${newSvgClarityIssues.length} SVG clarity issue(s): ${newSvgClarityIssues.map((i) => `${i.route}@${i.viewport}: ${i.message}`).slice(0, 4).join(' | ')}`,
+      },
+      '/svg-clarity-sweep',
+      'multi'
+    );
+
+    // ==================== R3 Classroom Resilience Probes 1, 2, 3 ====================
+    if (isDirectRun) console.log('[audit] R3: classroom resilience probes (double-submit, 5 inputKind keypads, history)...');
+    await setViewport(1280, 800, false);
+
+    // Probe 1: Rapid double-click / double-submission on Check (ExitTicketPage, Studio Guided, Studio Sprint)
+    let doubleSubmitOk = true;
+    const doubleSubmitDetails: string[] = [];
+    {
+      // 1a. ExitTicketPage numeric double-click Check
+      let exitSample: { grade: number; topic: string; seed: number; idx: number; expected: string } | null = null;
+      for (const t of EXIT_TICKET_TOPICS) {
+        const qs = generateExitTicket(t.id, 5, 202605);
+        const foundIdx = qs.findIndex((q) => q.inputKind === 'number' && /^\d+$/.test(q.expectedDisplay));
+        if (foundIdx >= 0) {
+          exitSample = {
+            grade: t.grade,
+            topic: t.id,
+            seed: 202605,
+            idx: foundIdx,
+            expected: qs[foundIdx].expectedDisplay,
+          };
+          break;
+        }
+      }
+      if (!exitSample) {
+        doubleSubmitOk = false;
+        doubleSubmitDetails.push('ExitTicket: could not locate numeric sample');
+      } else {
+        const hash = `#/exit-ticket?grade=${formatGradeParam(exitSample.grade as 0 | 1 | 2 | 3 | 4 | 5)}&u=${encodeURIComponent(exitSample.topic)}&n=5&s=${exitSample.seed}&go=1`;
+        resetCollectors(hash, '1280x800-r3-double-submit');
+        await coldNavigateUrl(`${baseUrl}/${hash}`);
+        if (exitSample.idx > 0) {
+          await cdp.eval(`
+            (() => {
+              const pill = Array.from(document.querySelectorAll('main button')).find((b) => (b.getAttribute('aria-label') || '').includes('Problem ${exitSample!.idx + 1}'));
+              pill?.click();
+            })()
+          `);
+          await waitForDomSettle();
+        }
+        const exitRes = await cdp.eval<{ clicked: boolean; solvedText: string; feedbackCount: number }>(`
+          (() => {
+            const inp = document.querySelector('main input');
+            const chk = Array.from(document.querySelectorAll('main button')).find((b) => /^Check$/i.test((b.innerText || '').trim()));
+            if (!inp || !chk) return { clicked: false, solvedText: '', feedbackCount: 0 };
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, ${JSON.stringify(exitSample.expected)});
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            chk.click();
+            chk.click();
+            return { clicked: true, solvedText: '', feedbackCount: 0 };
+          })()
+        `);
+        await waitForDomSettle();
+        const afterExit = await cdp.eval<{ solvedCount: number; statusCount: number }>(`
+          (() => {
+            const txt = document.querySelector('main')?.innerText || '';
+            const m = /(\\d+)\\s*\\/\\s*5\\s*Solved/i.exec(txt);
+            const statusCount = document.querySelectorAll('main [role="status"]').length;
+            return { solvedCount: m ? Number(m[1]) : -1, statusCount };
+          })()
+        `);
+        if (!exitRes.clicked || afterExit.solvedCount !== 1 || afterExit.statusCount > 1 || consoleErrors.length > 0 || pageErrors.length > 0) {
+          doubleSubmitOk = false;
+          doubleSubmitDetails.push(`ExitTicket dblclick: solved=${afterExit.solvedCount}, status=${afterExit.statusCount}`);
+        }
+      }
+
+      // 1b. Studio Guided (/division) rapid double-click Check
+      resetCollectors('/division?mode=guided&a=768&b=24', '1280x800-r3-double-submit');
+      await coldNavigateUrl(`${baseUrl}/#/division?mode=guided&a=768&b=24`);
+      await cdp.eval(`
+        (() => {
+          const ws = document.getElementById('app-shell-workspace');
+          const inp = Array.from(ws?.querySelectorAll('input') || []).find((el) => !/Dividend|Divisor/i.test(el.getAttribute('aria-label') || '') && el.getBoundingClientRect().width > 0);
+          const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+          if (inp && btn) {
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, '3');
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            btn.click();
+            btn.click();
+          }
+        })()
+      `);
+      await waitForDomSettle();
+      const guidedStepCheck = await cdp.eval<{ hasStep2: boolean; skippedToStep3: boolean }>(`
+        (() => {
+          const txt = document.getElementById('app-shell-workspace')?.innerText || '';
+          return {
+            hasStep2: /24\\s*×\\s*3\\s*=|Multiply\\s*:\\s*3\\s*×\\s*24|Exact!\\s*24\\s*×\\s*3/i.test(txt),
+            skippedToStep3: /72\\s*−\\s*72|Subtract\\s*:\\s*76\\s*−\\s*72/i.test(txt) && !/24\\s*×\\s*3\\s*=\\s*\\?/i.test(txt),
+          };
+        })()
+      `);
+      if (!guidedStepCheck.hasStep2 || guidedStepCheck.skippedToStep3 || consoleErrors.length > 0 || pageErrors.length > 0) {
+        doubleSubmitOk = false;
+        doubleSubmitDetails.push(`Division guided dblclick: ${JSON.stringify(guidedStepCheck)}`);
+      }
+
+      // 1c. Studio Sprint (/decimals/add-subtract) rapid double-click Check
+      resetCollectors('/decimals/add-subtract?mode=sprint', '1280x800-r3-double-submit');
+      await coldNavigateUrl(`${baseUrl}/#/decimals/add-subtract?mode=sprint`);
+      const sprintPrompt = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+      const spMatch = /Solve:\s*(\d+(?:\.\d+)?)\s*([+\-−])\s*(\d+(?:\.\d+)?)/i.exec(sprintPrompt);
+      if (spMatch) {
+        const toMilli = (s: string) => {
+          const [w, f = ''] = s.split('.');
+          return Number.parseInt(w, 10) * 1000 + Number.parseInt(f.padEnd(3, '0').slice(0, 3), 10);
+        };
+        const resM = spMatch[2] === '+' ? toMilli(spMatch[1]) + toMilli(spMatch[3]) : toMilli(spMatch[1]) - toMilli(spMatch[3]);
+        const intPart = Math.floor(resM / 1000);
+        const fracPart = String(resM % 1000).padStart(3, '0').replace(/0+$/, '');
+        const ans = fracPart ? `${intPart}.${fracPart}` : String(intPart);
+        await cdp.eval(`
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const inp = Array.from(ws?.querySelectorAll('input') || []).find((el) => el.getBoundingClientRect().width > 0);
+            const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+            if (inp && btn) {
+              Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, ${JSON.stringify(ans)});
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+              btn.click();
+              btn.click();
+            }
+          })()
+        `);
+        await waitForDomSettle();
+        const sprintAfter = await cdp.eval<{ solvedOne: boolean; solvedTwo: boolean }>(`
+          (() => {
+            const txt = document.getElementById('app-shell-workspace')?.innerText || '';
+            return {
+              solvedOne: /Solved\\s*1\\b/i.test(txt),
+              solvedTwo: /Solved\\s*2\\b/i.test(txt),
+            };
+          })()
+        `);
+        if (!sprintAfter.solvedOne || sprintAfter.solvedTwo || consoleErrors.length > 0 || pageErrors.length > 0) {
+          doubleSubmitOk = false;
+          doubleSubmitDetails.push(`Decimal sprint dblclick: ${JSON.stringify(sprintAfter)}`);
+        }
+      }
+    }
+    recordProbe(
+      {
+        name: 'R3 Probe 1: Rapid double-click Check idempotence (ExitTicket, Guided, Sprint)',
+        ok: doubleSubmitOk,
+        detail: doubleSubmitOk
+          ? 'Score/solved advanced by at most 1 across ExitTicket, Guided, and Sprint with 0 duplicate feedback or errors'
+          : doubleSubmitDetails.join(' | '),
+      },
+      '/r3-double-submit',
+      '1280x800'
+    );
+    if (isDirectRun) console.log(`[audit] R3 Probe 1 double-submit: ok=${doubleSubmitOk} ${doubleSubmitDetails.join(' | ')}`);
+
+    // Probe 2: On-Screen Keypad + quick-insert (/, ,, :) + BACKSPACE + CLEAR + ENTER across all 5 non-choice inputKind types
+    const requiredKinds: readonly ExitTicketInputKind[] = ['number', 'decimal', 'fraction', 'pair', 'time'];
+    const keypadSamples = new Map<
+      ExitTicketInputKind,
+      { grade: number; topic: string; seed: number; idx: number; keypadSequence: string; quickChar: string | null }
+    >();
+    for (const kind of requiredKinds) {
+      outer: for (const seed of [202605, 202601, 202602, 202603, 202604]) {
+        for (const t of EXIT_TICKET_TOPICS) {
+          const qs = generateExitTicket(t.id, 5, seed);
+          for (let i = 0; i < qs.length; i++) {
+            const q = qs[i];
+            if (q.inputKind !== kind) continue;
+            const cleaned = q.expectedDisplay.replace(/[()\s]/g, '');
+            if (
+              (kind === 'number' && /^\d+$/.test(cleaned)) ||
+              (kind === 'decimal' && /^\d+\.\d+$/.test(cleaned)) ||
+              (kind === 'fraction' && /^\d+\/\d+$/.test(cleaned)) ||
+              (kind === 'pair' && /^\d+,\d+$/.test(cleaned)) ||
+              (kind === 'time' && /^\d{1,2}:\d{2}$/.test(cleaned))
+            ) {
+              keypadSamples.set(kind, {
+                grade: t.grade,
+                topic: t.id,
+                seed,
+                idx: i,
+                keypadSequence: cleaned,
+                quickChar: kind === 'fraction' ? '/' : kind === 'pair' ? ',' : kind === 'time' ? ':' : null,
+              });
+              break outer;
+            }
+          }
+        }
+      }
+    }
+
+    let keypadAll5Ok = keypadSamples.size === 5;
+    const keypadDetails: string[] = [];
+    if (keypadSamples.size < 5) {
+      keypadDetails.push(`Found only ${keypadSamples.size}/5 inputKind samples`);
+    }
+    const clickKeypadChar = async (ch: string) => {
+      await cdp!.eval(`
+        (() => {
+          if (${JSON.stringify(ch === '/' || ch === ',' || ch === ':')}) {
+            const btn = Array.from(document.querySelectorAll('main button')).find((b) => (b.innerText || '').trim() === ${JSON.stringify(ch)});
+            btn?.click();
+          } else {
+            const kp = document.querySelector('aside[aria-label="On-screen number keypad"]');
+            const label = ${JSON.stringify(ch === '.' ? 'Decimal point' : `Digit ${ch}`)};
+            const btn = Array.from(kp?.querySelectorAll('button') || []).find((b) => (b.getAttribute('aria-label') || '') === label);
+            btn?.click();
+          }
+        })()
+      `);
+      await waitForDomSettle();
+    };
+    for (const kind of requiredKinds) {
+      const sample = keypadSamples.get(kind);
+      if (!sample) continue;
+      const hash = `#/exit-ticket?grade=${formatGradeParam(sample.grade as 0 | 1 | 2 | 3 | 4 | 5)}&u=${encodeURIComponent(sample.topic)}&n=5&s=${sample.seed}&go=1`;
+      resetCollectors(hash, `1280x800-keypad-${kind}`);
+      await coldNavigateUrl(`${baseUrl}/${hash}`);
+      if (sample.idx > 0) {
+        await cdp.eval(`
+          (() => {
+            const pill = Array.from(document.querySelectorAll('main button')).find((b) => (b.getAttribute('aria-label') || '').includes('Problem ${sample.idx + 1}'));
+            pill?.click();
+          })()
+        `);
+        await waitForDomSettle();
+      }
+      await cdp.eval(`
+        (() => {
+          const kBtn = Array.from(document.querySelectorAll('header button')).find((b) => /keypad/i.test(b.getAttribute('aria-label') || ''));
+          if (kBtn && kBtn.getAttribute('aria-pressed') !== 'true') kBtn.click();
+        })()
+      `);
+      await waitForSelector('aside[aria-label="On-screen number keypad"]');
+
+      await clickKeypadChar('1');
+      if (sample.quickChar) await clickKeypadChar(sample.quickChar);
+      else if (kind === 'decimal') await clickKeypadChar('.');
+      await clickKeypadChar('2');
+      const afterQuick = await cdp.eval<string>(`document.querySelector('main input')?.value ?? ''`);
+
+      await cdp.eval(`
+        (() => {
+          const kp = document.querySelector('aside[aria-label="On-screen number keypad"]');
+          const backBtn = Array.from(kp?.querySelectorAll('button') || []).find((b) => (b.getAttribute('aria-label') || '') === 'Backspace');
+          backBtn?.click();
+        })()
+      `);
+      await waitForDomSettle();
+      const afterBackspace = await cdp.eval<string>(`document.querySelector('main input')?.value ?? ''`);
+
+      await cdp.eval(`
+        (() => {
+          const kp = document.querySelector('aside[aria-label="On-screen number keypad"]');
+          const clearBtn = Array.from(kp?.querySelectorAll('button') || []).find((b) => /Clear/i.test(b.innerText || ''));
+          clearBtn?.click();
+        })()
+      `);
+      await waitForDomSettle();
+      const afterClear = await cdp.eval<string>(`document.querySelector('main input')?.value ?? ''`);
+
+      for (const ch of sample.keypadSequence.split('')) {
+        await clickKeypadChar(ch);
+      }
+      const beforeEnter = await cdp.eval<string>(`document.querySelector('main input')?.value ?? ''`);
+
+      await cdp.eval(`
+        (() => {
+          const kp = document.querySelector('aside[aria-label="On-screen number keypad"]');
+          const enterBtn = Array.from(kp?.querySelectorAll('button') || []).find((b) => /Enter/i.test(b.innerText || ''));
+          enterBtn?.click();
+        })()
+      `);
+      await waitForDomSettle();
+      const stepCheck = { afterQuick, afterBackspace, afterClear, beforeEnter };
+
+      const solvedAfter = await cdp.eval<{ solvedCount: number; hasOkBanner: boolean }>(`
+        (() => {
+          const txt = document.querySelector('main')?.innerText || '';
+          const m = /(\\d+)\\s*\\/\\s*5\\s*Solved/i.exec(txt);
+          const status = document.querySelector('main [role="status"]');
+          const hasOkBanner = Boolean(status && /emerald/i.test(status.className));
+          return { solvedCount: m ? Number(m[1]) : 0, hasOkBanner };
+        })()
+      `);
+      await cdp.eval(`document.querySelector('aside[aria-label="On-screen number keypad"] button[aria-label="Close touch keypad"]')?.click();`);
+
+      const kindOk =
+        stepCheck.afterQuick.length >= (sample.quickChar || kind === 'decimal' ? 3 : 2) &&
+        stepCheck.afterBackspace.length === stepCheck.afterQuick.length - 1 &&
+        stepCheck.afterClear === '' &&
+        stepCheck.beforeEnter === sample.keypadSequence &&
+        solvedAfter.solvedCount === 1 &&
+        solvedAfter.hasOkBanner &&
+        consoleErrors.length === 0 &&
+        pageErrors.length === 0;
+
+      if (!kindOk) {
+        keypadAll5Ok = false;
+        keypadDetails.push(
+          `${kind}(${sample.topic}): ${JSON.stringify({ stepCheck, solvedAfter })}`
+        );
+      }
+    }
+    recordProbe(
+      {
+        name: 'R3 Probe 2: On-Screen Keypad + quick-insert + Backspace/Clear/Enter across all 5 inputKind types',
+        ok: keypadAll5Ok,
+        detail: keypadAll5Ok
+          ? 'All 5 inputKind types (number, decimal, fraction, pair, time) verified via OnScreenKeypad + quick-insert + Enter'
+          : keypadDetails.join(' | '),
+      },
+      '/r3-keypad-5-kinds',
+      '1280x800'
+    );
+    if (isDirectRun) console.log(`[audit] R3 Probe 2 keypad 5 kinds: ok=${keypadAll5Ok} ${keypadDetails.join(' | ')}`);
+
+    // Probe 3: Browser Back/Forward history navigation stability
+    let historyOk = true;
+    const historyDetails: string[] = [];
+    {
+      resetCollectors('/history-probe', '1280x800-r3-history');
+      await cdp.send('Page.navigate', { url: `${baseUrl}/#/` });
+      await waitForRouteReady();
+
+      // Use real user-activated clicks / userGesture so Chromium creates genuine history entries
+      await cdp.send('Runtime.evaluate', {
+        expression: `
+          (() => {
+            const g3 = Array.from(document.querySelectorAll('#app-shell-workspace button, #app-shell-workspace a')).find(
+              (el) => /Grade 3/i.test(el.innerText || el.textContent || '')
+            );
+            g3?.click();
+          })()
+        `,
+        userGesture: true,
+        returnByValue: true,
+      });
+      await waitForRouteReady();
+
+      await cdp.send('Runtime.evaluate', {
+        expression: `
+          (() => {
+            const card = Array.from(document.querySelectorAll('#app-shell-workspace .studio-card')).find(
+              (el) => /Equal Groups/i.test(el.querySelector('h3')?.innerText || '')
+            );
+            const demoBtn = Array.from(card?.querySelectorAll('button') || []).find(
+              (b) => /Demo/i.test(b.innerText || b.textContent || '')
+            );
+            demoBtn?.click();
+          })()
+        `,
+        userGesture: true,
+        returnByValue: true,
+      });
+      await waitForRouteReady();
+
+      await cdp.send('Runtime.evaluate', {
+        expression: `window.location.hash = '#/exit-ticket?grade=3';`,
+        userGesture: true,
+        returnByValue: true,
+      });
+      await waitForRouteReady();
+
+      await cdp.send('Runtime.evaluate', {
+        expression: `setTimeout(() => window.history.back(), 0); true;`,
+        userGesture: true,
+        returnByValue: true,
+      });
+      await sleep(140);
+      await waitForRouteReady();
+      const back1 = await cdp.eval<{ hash: string; heading: string }>(`
+        ({ hash: window.location.hash, heading: (document.querySelector('#app-shell-workspace h1')?.innerText || '').trim() })
+      `);
+
+      await cdp.send('Runtime.evaluate', {
+        expression: `setTimeout(() => window.history.back(), 0); true;`,
+        userGesture: true,
+        returnByValue: true,
+      });
+      await sleep(140);
+      await waitForRouteReady();
+      const back2 = await cdp.eval<{ hash: string; heading: string }>(`
+        ({ hash: window.location.hash, heading: (document.querySelector('#app-shell-workspace h1')?.innerText || '').trim() })
+      `);
+
+      await cdp.send('Runtime.evaluate', {
+        expression: `setTimeout(() => window.history.forward(), 0); true;`,
+        userGesture: true,
+        returnByValue: true,
+      });
+      await sleep(140);
+      await waitForRouteReady();
+      const fwd1 = await cdp.eval<{ hash: string; heading: string }>(`
+        ({ hash: window.location.hash, heading: (document.querySelector('#app-shell-workspace h1')?.innerText || '').trim() })
+      `);
+
+      await cdp.send('Runtime.evaluate', {
+        expression: `setTimeout(() => window.history.forward(), 0); true;`,
+        userGesture: true,
+        returnByValue: true,
+      });
+      await sleep(140);
+      await waitForRouteReady();
+      const fwd2 = await cdp.eval<{ hash: string; heading: string }>(`
+        ({ hash: window.location.hash, heading: (document.querySelector('#app-shell-workspace h1')?.innerText || '').trim() })
+      `);
+
+      const errBoundary = await cdp.eval<boolean>(
+        `Boolean(document.querySelector('section[role="alert"]'))`
+      );
+      if (
+        !back1.hash.startsWith('#/g3/unit-1/equal-groups') ||
+        !/Equal Groups/i.test(back1.heading) ||
+        back2.hash !== '#/grade-3' ||
+        !/Grade 3/i.test(back2.heading) ||
+        !fwd1.hash.startsWith('#/g3/unit-1/equal-groups') ||
+        !/Equal Groups/i.test(fwd1.heading) ||
+        !fwd2.hash.startsWith('#/exit-ticket') ||
+        !/Exit Ticket/i.test(fwd2.heading) ||
+        errBoundary ||
+        consoleErrors.length > 0 ||
+        pageErrors.length > 0
+      ) {
+        historyOk = false;
+        historyDetails.push(
+          JSON.stringify({ back1, back2, fwd1, fwd2, errBoundary, consoleErrors, pageErrors })
+        );
+      }
+    }
+    recordProbe(
+      {
+        name: 'R3 Probe 3: Browser Back/Forward history navigation stability',
+        ok: historyOk,
+        detail: historyOk
+          ? '2x history.back() and 2x history.forward() across #/ -> #/grade-3 -> #/g3/unit-1/equal-groups -> #/exit-ticket kept hash, headings, and zero errors'
+          : historyDetails.join(' | '),
+      },
+      '/r3-history',
+      '1280x800'
+    );
+    if (isDirectRun) console.log(`[audit] R3 Probe 3 history: ok=${historyOk} ${historyDetails.join(' | ')}`);
+
     // ==================== P0-2: VITE_API_BASE_URL Cloud Build + Live Server Probe ====================
     if (isDirectRun) console.log('[audit] P0-2: cloud build + live server probe...');
     const apiPort = await getFreePort();
@@ -3764,6 +4555,210 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
         detail: `csp=${cloudCspOk}, ui=${cloudLayoutOk}${cloudLayoutIssues.length ? ` (${cloudLayoutIssues.join('; ')})` : ''}, pdfStatus=${pdfResponse?.status ?? 'none'} (${pdfResponse?.mimeType ?? 'none'})`,
       },
       '/cloud-probe',
+      '1280x800'
+    );
+
+    // ==================== R3 Probe 4: Cloud API 503 / Offline Graceful Degradation ====================
+    if (isDirectRun) console.log('[audit] R3 Probe 4: Cloud API 503 / offline graceful degradation...');
+    let cloudFallbackOk = true;
+    const cloudFallbackDetails: string[] = [];
+    let interceptMode: '503' | 'offline' = '503';
+
+    cdp.on('Fetch.requestPaused', (params) => {
+      const requestId = String(params.requestId ?? '');
+      const req = params.request as { method?: string } | undefined;
+      const method = (req?.method ?? 'GET').toUpperCase();
+      if (!requestId) return;
+      if (method === 'OPTIONS') {
+        void cdp!.send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: 204,
+          responseHeaders: [
+            { name: 'Access-Control-Allow-Origin', value: cloudWebUrl },
+            { name: 'Access-Control-Allow-Methods', value: 'GET, POST, OPTIONS' },
+            { name: 'Access-Control-Allow-Headers', value: 'Content-Type' },
+          ],
+        }).catch(() => {});
+        return;
+      }
+      if (interceptMode === '503') {
+        void cdp!.send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: 503,
+          responseHeaders: [
+            { name: 'Content-Type', value: 'application/json' },
+            { name: 'Access-Control-Allow-Origin', value: cloudWebUrl },
+          ],
+          body: Buffer.from(JSON.stringify({ error: 'Story/PDF service temporarily unavailable' })).toString('base64'),
+        }).catch(() => {});
+      } else {
+        void cdp!.send('Fetch.failRequest', {
+          requestId,
+          errorReason: 'Failed',
+        }).catch(() => {});
+      }
+    });
+
+    try {
+      suppressCloudFallbackErrors = true;
+      await cdp.send('Fetch.enable', {
+        patterns: [
+          { urlPattern: `${apiBaseUrl}/api/v1/stories/*` },
+          { urlPattern: `${apiBaseUrl}/api/v1/pdf/*` },
+        ],
+      });
+
+      // 4a. 503 on WordProblemStudioPage (Story Remix + Download PDF)
+      interceptMode = '503';
+      await setViewport(1280, 800, false);
+      resetCollectors('/word-problems?503', '1280x800-cloud-fallback');
+      await coldNavigateUrl(`${cloudWebUrl}/#/word-problems?grade=3&u=g3-unit-1&n=3&s=202605`);
+
+      await cdp.eval(`
+        (() => {
+          const btn = Array.from(document.querySelectorAll('main button')).find((b) => /Generate Fresh Stories|Remix Stories/i.test(b.innerText || ''));
+          btn?.click();
+        })()
+      `);
+      for (let i = 0; i < 40; i++) {
+        const hasNotice = await cdp.eval<boolean>(
+          `Array.from(document.querySelectorAll('main [role="status"]')).some((el) => /unavailable|built-in/i.test(el.innerText || ''))`
+        );
+        if (hasNotice) break;
+        await sleep(50);
+      }
+
+      await cdp.eval(`
+        (() => {
+          const dl = Array.from(document.querySelectorAll('main button')).find((b) => /Download PDF/i.test(b.innerText || ''));
+          dl?.click();
+        })()
+      `);
+      for (let i = 0; i < 40; i++) {
+        const hasPdfNotice = await cdp.eval<boolean>(
+          `Array.from(document.querySelectorAll('main [role="status"]')).some((el) => /PDF download is unavailable/i.test(el.innerText || ''))`
+        );
+        if (hasPdfNotice) break;
+        await sleep(50);
+      }
+
+      const wpFallback = await cdp.eval<{
+        articleCount: number;
+        hasFallbackNotice: boolean;
+        hasPdfNotice: boolean;
+        printEnabled: boolean;
+        hasErrorBoundary: boolean;
+      }>(`
+        (() => {
+          const notices = Array.from(document.querySelectorAll('main [role="status"]')).map((el) => el.innerText || '');
+          const printBtn = Array.from(document.querySelectorAll('main button')).find((b) => /^Print$/i.test((b.innerText || '').trim()));
+          return {
+            articleCount: document.querySelectorAll('main article').length,
+            hasFallbackNotice: notices.some((t) => /unavailable|built-in/i.test(t)),
+            hasPdfNotice: notices.some((t) => /PDF download is unavailable/i.test(t)),
+            printEnabled: Boolean(printBtn && !printBtn.disabled),
+            hasErrorBoundary: Boolean(document.querySelector('section[role="alert"] h1')?.textContent?.includes('went wrong')),
+          };
+        })()
+      `);
+
+      if (
+        wpFallback.articleCount !== 3 ||
+        !wpFallback.hasFallbackNotice ||
+        !wpFallback.hasPdfNotice ||
+        !wpFallback.printEnabled ||
+        wpFallback.hasErrorBoundary ||
+        pageErrors.length > 0 ||
+        consoleErrors.length > 0
+      ) {
+        cloudFallbackOk = false;
+        cloudFallbackDetails.push(`WordProblems 503: ${JSON.stringify({ wpFallback, pageErrors, consoleErrors })}`);
+      }
+
+      // 4b. Offline / Network abort on /division?mode=guided (Story Mode Remix + Download PDF)
+      interceptMode = 'offline';
+      resetCollectors('/division?offline', '1280x800-cloud-fallback');
+      await coldNavigateUrl(`${cloudWebUrl}/#/division?mode=guided`);
+      await cdp.eval(`
+        (() => {
+          const sm = Array.from(document.querySelectorAll('main button')).find((b) => /Story Mode/i.test(b.innerText || ''));
+          sm?.click();
+        })()
+      `);
+      await waitForDomSettle();
+      await cdp.eval(`
+        (() => {
+          const remix = Array.from(document.querySelectorAll('main button')).find((b) => /Remix this story/i.test(b.innerText || ''));
+          remix?.click();
+        })()
+      `);
+      for (let i = 0; i < 40; i++) {
+        const hasNotice = await cdp.eval<boolean>(
+          `Array.from(document.querySelectorAll('main [role="status"], main p')).some((el) => /unavailable|reach|built-in/i.test(el.innerText || ''))`
+        );
+        if (hasNotice) break;
+        await sleep(50);
+      }
+      await cdp.eval(`
+        (() => {
+          const dl = Array.from(document.querySelectorAll('main button')).find((b) => /Download PDF/i.test(b.innerText || ''));
+          dl?.click();
+        })()
+      `);
+      for (let i = 0; i < 40; i++) {
+        const hasPdfNotice = await cdp.eval<boolean>(
+          `Array.from(document.querySelectorAll('main [role="status"], main p')).some((el) => /PDF.*unavailable|use Print/i.test(el.innerText || ''))`
+        );
+        if (hasPdfNotice) break;
+        await sleep(50);
+      }
+      const divFallback = await cdp.eval<{
+        hasStoryBody: boolean;
+        hasNotice: boolean;
+        printEnabled: boolean;
+        hasErrorBoundary: boolean;
+      }>(`
+        (() => {
+          const ws = document.getElementById('app-shell-workspace');
+          const txt = ws?.innerText || '';
+          const printBtn = Array.from(ws?.querySelectorAll('button') || []).find((b) => /Print Worksheet/i.test(b.innerText || ''));
+          return {
+            hasStoryBody: txt.length > 100 && !/\\bundefined\\b|\\bNaN\\b/.test(txt),
+            hasNotice: /unavailable|reach|built-in|use Print/i.test(txt),
+            printEnabled: Boolean(printBtn && !printBtn.disabled),
+            hasErrorBoundary: Boolean(document.querySelector('section[role="alert"] h1')?.textContent?.includes('went wrong')),
+          };
+        })()
+      `);
+      if (
+        !divFallback.hasStoryBody ||
+        !divFallback.hasNotice ||
+        !divFallback.printEnabled ||
+        divFallback.hasErrorBoundary ||
+        pageErrors.length > 0 ||
+        consoleErrors.length > 0
+      ) {
+        cloudFallbackOk = false;
+        cloudFallbackDetails.push(`Division offline: ${JSON.stringify({ divFallback, pageErrors, consoleErrors })}`);
+      }
+    } finally {
+      suppressCloudFallbackErrors = false;
+      try {
+        await cdp.send('Fetch.disable');
+      } catch {
+        // ignore
+      }
+    }
+
+    recordProbe(
+      {
+        name: 'R3 Probe 4: Cloud API 503 / offline graceful degradation to built-in stories & Print',
+        ok: cloudFallbackOk,
+        detail: cloudFallbackOk
+          ? '503 and offline aborts degraded cleanly to friendly fallback notices, playable built-in stories, and working Print with 0 crashes'
+          : cloudFallbackDetails.join(' | '),
+      },
+      '/cloud-fallback-probe',
       '1280x800'
     );
   } finally {

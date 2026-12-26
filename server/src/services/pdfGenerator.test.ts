@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { auditPdfPageGeometry, extractPdfPagesInfo } from '../../scripts/auditPdfWorkspaces.js';
 import { PdfWorksheetRequestSchema, PdfWorkspaceSchema, type PdfWorkspaceSpec } from '../schemas.js';
 import { generateWorksheetPdf } from './pdfGenerator.js';
+import { ENGLISH_PDF_LABELS, SPANISH_PDF_LABELS } from './pdfLabels.js';
 
 function extractPdfPagesText(buffer: Buffer): string[] {
   const raw = buffer.toString('latin1');
@@ -145,7 +146,7 @@ describe('generateWorksheetPdf', () => {
     expect(raw).toMatch(/\/Count\s+2\b/);
   });
 
-  it('includes Language: Spanish (Español) badge, keeps English structural headers, and renders Spanish Latin-1 text', async () => {
+  it('includes Language: Spanish (Español) badge, localizes structural headers and badges when language is Spanish, and renders Spanish Latin-1 text', async () => {
     const buffer = await generateWorksheetPdf({
       title: 'Práctica de Fracciones en el Espacio',
       subtitle: 'Unit 3 · Fraction Operations',
@@ -177,12 +178,15 @@ describe('generateWorksheetPdf', () => {
 
     expect(buffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
     const content = extractPdfContentText(buffer);
-    // Structural headers stay in English
-    expect(content).toContain('Name:');
-    expect(content).toContain('Date:');
-    expect(content).toContain('Teacher Answer Key');
+    // Structural headers, Teacher Key, Math Words, and Strategy localize cleanly to Spanish
+    expect(content).toContain(SPANISH_PDF_LABELS.namePrefix);
+    expect(content).toContain(SPANISH_PDF_LABELS.datePrefix);
+    expect(content).toContain(SPANISH_PDF_LABELS.answerKeyPrefix);
+    expect(content).toContain(SPANISH_PDF_LABELS.mathWordsBanner);
+    expect(content).toContain(SPANISH_PDF_LABELS.strategyPrefix.trim());
+    expect(content).toContain(SPANISH_PDF_LABELS.footerPrivacy);
     // Language badge & Spanish Latin-1 text render cleanly
-    expect(content).toContain('Language: Spanish (Español)');
+    expect(content).toContain(SPANISH_PDF_LABELS.languageBadge!);
     expect(content).toContain('¿Cuántos litros de agua preparan los niños');
     expect(content).toContain('Fracción equivalente con denominador común');
   });
@@ -208,7 +212,10 @@ describe('generateWorksheetPdf', () => {
     });
 
     const content = extractPdfContentText(buffer);
+    expect(content).toContain(ENGLISH_PDF_LABELS.namePrefix);
+    expect(content).toContain(ENGLISH_PDF_LABELS.datePrefix);
     expect(content).not.toContain('Language: Spanish');
+    expect(content).not.toContain(SPANISH_PDF_LABELS.languageBadge!);
   });
 
   it('normalizes NFD-decomposed Spanish text to NFC so combining accents survive PDF rendering', async () => {
@@ -913,7 +920,8 @@ describe('generateWorksheetPdf', () => {
     const geom = auditPdfPageGeometry(pagesInfo);
     expect(geom.collisions).toEqual([]);
     expect(geom.boundsViolations).toEqual([]);
-    expect(pagesInfo[0].text).toContain('Language: Spanish (Español)');
-    expect(pagesInfo[1].text).toContain('Teacher Answer Key');
+    expect(pagesInfo[0].text).toContain(SPANISH_PDF_LABELS.languageBadge!);
+    expect(pagesInfo[0].text).toContain(SPANISH_PDF_LABELS.mathWordsBanner);
+    expect(pagesInfo[1].text).toContain(SPANISH_PDF_LABELS.answerKeyPrefix);
   });
 });

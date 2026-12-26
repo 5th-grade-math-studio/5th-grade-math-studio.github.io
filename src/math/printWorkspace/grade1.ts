@@ -1,6 +1,6 @@
 import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import { solveAddingWithin100 } from '../g1AddingWithin100.ts';
-import type { SingleTopic } from './shared.ts';
+import { applyRemixedLabelsToVisual, type DeriveVisualOptions, type SingleTopic } from './shared.ts';
 
 function deriveG1Unit1(prompt: string): WorksheetVisual | undefined {
   const addMatch = prompt.match(/Use a 10-frame to add within 10:\s*(\d+)\s*\+\s*(\d+)\s*=\s*\?/i);
@@ -410,6 +410,11 @@ const G1_VISUAL_DERIVERS: Partial<Record<SingleTopic, (prompt: string) => Worksh
   'g1-unit-7': deriveG1Unit7,
 };
 
-export function deriveG1TopicPrintVisual(topic: SingleTopic, prompt: string): WorksheetVisual | undefined {
-  return G1_VISUAL_DERIVERS[topic]?.(prompt);
+export function deriveG1TopicPrintVisual(
+  topic: SingleTopic,
+  prompt: string,
+  opts?: DeriveVisualOptions
+): WorksheetVisual | undefined {
+  const visual = G1_VISUAL_DERIVERS[topic]?.(prompt);
+  return visual ? applyRemixedLabelsToVisual(visual, prompt, opts) : undefined;
 }

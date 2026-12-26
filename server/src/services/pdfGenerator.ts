@@ -1,6 +1,17 @@
 import PDFDocument from 'pdfkit';
-import type { PdfWorksheetRequest } from '../schemas.js';
+import type { PdfWorksheetRequest, PdfWorkspaceSpec } from '../schemas.js';
+import { formatPdfGradeLabel, getPdfLabels, type PdfLanguage, type PdfUiLabels } from './pdfLabels.js';
 import { drawWorkspaceArea, getWorkspaceHeight } from './pdfWorkspaces.js';
+
+const drawWorkspaceAreaWithOpts: (
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  workspace: PdfWorkspaceSpec,
+  opts?: { language?: PdfLanguage }
+) => void = drawWorkspaceArea;
 
 const PAGE_WIDTH = 612; // US Letter width in pt
 const PAGE_HEIGHT = 792; // US Letter height in pt
@@ -57,7 +68,7 @@ function sanitizePdfText(text: string): string {
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
 }
 
-function drawFooter(doc: PDFKit.PDFDocument, pageNumber: number): void {
+function drawFooter(doc: PDFKit.PDFDocument, pageNumber: number, labels: PdfUiLabels): void {
   doc.save();
   doc
     .moveTo(MARGIN, FOOTER_Y - 6)
@@ -70,7 +81,9 @@ function drawFooter(doc: PDFKit.PDFDocument, pageNumber: number): void {
     .fontSize(7.5)
     .fillColor(COLORS.soft)
     .text(
-      `Elementary Math (elementarymath.org)  |  Zero Student Data Saved  |  Page ${pageNumber}`,
+      sanitizePdfText(
+        `Elementary Math (elementarymath.org)  |  ${labels.footerPrivacy}  |  ${labels.footerPage} ${pageNumber}`
+      ),
       MARGIN,
       FOOTER_Y,
       { width: CONTENT_WIDTH, align: 'center', lineBreak: false }
@@ -84,7 +97,8 @@ function drawWorkArea(
   y: number,
   width: number,
   height: number,
-  workStyle: 'box' | 'grid' | 'lines'
+  workStyle: 'box' | 'grid' | 'lines',
+  labels: PdfUiLabels
 ): void {
   doc.save();
   doc.roundedRect(x, y, width, height, 4).fillAndStroke(COLORS.white, COLORS.border);
@@ -115,16 +129,12 @@ function drawWorkArea(
     .font('Helvetica-Bold')
     .fontSize(isCompact ? 7.5 : 8)
     .fillColor(COLORS.muted)
-    .text(isCompact ? 'Answer: ______________' : 'Answer: __________________________', x + width - ansW - 6, y + height - (isCompact ? 14 : 15), {
+    .text(isCompact ? labels.answerLineCompact : labels.answerLineWide, x + width - ansW - 6, y + height - (isCompact ? 14 : 15), {
       width: ansW,
       align: 'right',
       lineBreak: false,
     });
   doc.restore();
-}
-
-function formatGradeLabel(grade: PdfWorksheetRequest['grade']): string {
-  return grade === 0 ? 'Kindergarten' : `Grade ${grade}`;
 }
 
 function fitTextToMaxHeight(
@@ -192,7 +202,9 @@ const KEY_TIERS: readonly KeyLayoutTier[] = [
 ];
 
 export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer> {
-  const gradeLabel = formatGradeLabel(spec.grade);
+  const lang: PdfLanguage = spec.language === 'es' ? 'es' : 'en';
+  const labels = getPdfLabels(lang);
+  const gradeLabel = formatPdfGradeLabel(spec.grade, lang);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'LETTER',
@@ -201,7 +213,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
       info: {
         Title: sanitizePdfText(spec.title),
         Author: 'Elementary Math (elementarymath.org)',
-        Subject: `${gradeLabel} Math Practice Worksheet`,
+        Subject: sanitizePdfText(`${gradeLabel} ${labels.subjectSuffix}`),
       },
     });
 
@@ -238,7 +250,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
       .font('Helvetica-Bold')
       .fontSize(isCompactPage1 ? 8.5 : 9)
       .fillColor(COLORS.ink)
-      .text('Name: ________________________', PAGE_WIDTH - MARGIN - 175, y + 1, {
+      .text(labels.nameField, PAGE_WIDTH - MARGIN - 175, y + 1, {
         width: 175,
         align: 'right',
       });
@@ -246,7 +258,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
       .font('Helvetica-Bold')
       .fontSize(isCompactPage1 ? 8.5 : 9)
       .fillColor(COLORS.ink)
-      .text('Date: ________________________', PAGE_WIDTH - MARGIN - 175, y + (isCompactPage1 ? 14 : 18), {
+      .text(labels.dateField, PAGE_WIDTH - MARGIN - 175, y + (isCompactPage1 ? 14 : 18), {
         width: 175,
         align: 'right',
       });
@@ -260,9 +272,9 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
 
     // Metadata badge strip
     const badges: string[] = [gradeLabel];
-    if (spec.themeLabel) badges.push(`Theme: ${spec.themeLabel}`);
-    if (spec.readingLevelLabel) badges.push(`Level: ${spec.readingLevelLabel}`);
-    if (spec.language === 'es') badges.push('Language: Spanish (Español)');
+    if (spec.themeLabel) badges.push(`${labels.themePrefix} ${spec.themeLabel}`);
+    if (spec.readingLevelLabel) badges.push(`${labels.levelPrefix} ${spec.readingLevelLabel}`);
+    if (spec.language === 'es' && labels.languageBadge) badges.push(labels.languageBadge);
 
     const badgeFontSize = isCompactPage1 ? 7.0 : 7.5;
     const badgeH = isCompactPage1 ? 13 : 15;
@@ -322,7 +334,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
           .font('Helvetica-Bold')
           .fontSize(7.5)
           .fillColor(COLORS.teal)
-          .text('MATH WORDS TO KNOW', MARGIN + 10, y + 4);
+          .text(labels.mathWordsBanner, MARGIN + 10, y + 4);
 
         let vy = y + 14;
         doc.font('Helvetica').fontSize(vocabFontSize).fillColor(COLORS.ink);
@@ -343,7 +355,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
           .font('Helvetica-Bold')
           .fontSize(7.5)
           .fillColor(COLORS.teal)
-          .text('MATH WORDS TO KNOW', MARGIN + 10, y + 4);
+          .text(labels.mathWordsBanner, MARGIN + 10, y + 4);
         doc
           .font('Helvetica')
           .fontSize(vocabFontSize)
@@ -568,15 +580,23 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
         const wsY = cy + 2;
         const wsH = Math.max(40, y + cardH - chosenTier.padBot - wsY);
         if (card.problem.workspace) {
-          drawWorkspaceArea(doc, cardX + chosenTier.padX, wsY, innerW, wsH, card.problem.workspace);
+          drawWorkspaceAreaWithOpts(
+            doc,
+            cardX + chosenTier.padX,
+            wsY,
+            innerW,
+            wsH,
+            card.problem.workspace,
+            { language: lang }
+          );
         } else {
-          drawWorkArea(doc, cardX + chosenTier.padX, wsY, innerW, wsH, card.problem.workStyle);
+          drawWorkArea(doc, cardX + chosenTier.padX, wsY, innerW, wsH, card.problem.workStyle, labels);
         }
       });
       y += row.rowHeight + chosenTier.rowGap;
     }
 
-    drawFooter(doc, 1);
+    drawFooter(doc, 1, labels);
 
     // Optional Teacher Answer Key on Page 2 (strict 2-page guarantee)
     if (spec.includeAnswerKey !== false) {
@@ -591,14 +611,14 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
         .font('Helvetica-Bold')
         .fontSize(isCompactKey ? 13 : 15)
         .fillColor(COLORS.ink)
-        .text(sanitizePdfText(`Teacher Answer Key - ${spec.title}`), MARGIN, y, {
+        .text(sanitizePdfText(`${labels.answerKeyPrefix}${spec.title}`), MARGIN, y, {
           width: CONTENT_WIDTH,
         });
       y = doc.y + 2;
       const customKeySubtitle = spec.answerKeySubtitle?.trim();
       const keySubtitleText = customKeySubtitle
         ? sanitizePdfText(customKeySubtitle)
-        : `Elementary Math  |  ${gradeLabel}  |  Verified Answers & Strategy Notes`;
+        : sanitizePdfText(`Elementary Math  |  ${gradeLabel}  |  ${labels.defaultKeyNotes}`);
       doc
         .font('Helvetica')
         .fontSize(isCompactKey ? 8 : 8.5)
@@ -664,7 +684,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
             const promptHeight = doc.heightOfString(promptText, { width: keyInnerW });
             doc.font('Helvetica').fontSize(tier.noteFont);
             const noteHeight = noteText
-              ? doc.heightOfString(`Strategy:  ${noteText}`, { width: keyInnerW }) + 3
+              ? doc.heightOfString(`${labels.strategyPrefix} ${noteText}`, { width: keyInnerW }) + 3
               : 0;
             const cardHeight = tier.padTop + headerRowH + promptHeight + noteHeight + tier.padBot;
             return {
@@ -735,15 +755,16 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
               const maxNoteH = Math.max(10, availBodyH - card.promptHeight - 3);
               const fitted = fitTextToMaxHeight(
                 doc,
-                `Strategy:  ${card.noteText}`,
+                `${labels.strategyPrefix} ${card.noteText}`,
                 'Helvetica',
                 chosenKeyTier.noteFont,
                 keyInnerW,
                 maxNoteH
               );
-              card.noteText = fitted.replace(/^Strategy:\s*/, '');
+              const prefixTrimRe = new RegExp(`^${labels.strategyPrefix.trim()}\\s*`);
+              card.noteText = fitted.replace(prefixTrimRe, '');
               doc.font('Helvetica').fontSize(chosenKeyTier.noteFont);
-              card.noteHeight = doc.heightOfString(`Strategy:  ${card.noteText}`, { width: keyInnerW }) + 3;
+              card.noteHeight = doc.heightOfString(`${labels.strategyPrefix} ${card.noteText}`, { width: keyInnerW }) + 3;
             }
             card.cardHeight = maxRowH;
           }
@@ -799,7 +820,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
               .font('Helvetica-Bold')
               .fontSize(chosenKeyTier.noteFont)
               .fillColor(COLORS.ink)
-              .text('Strategy: ', cardX + chosenKeyTier.padX, cy, { width: keyInnerW, continued: true })
+              .text(labels.strategyPrefix, cardX + chosenKeyTier.padX, cy, { width: keyInnerW, continued: true })
               .font('Helvetica')
               .fillColor(COLORS.muted)
               .text(card.noteText, { width: keyInnerW });
@@ -808,7 +829,7 @@ export function generateWorksheetPdf(spec: PdfWorksheetRequest): Promise<Buffer>
         y += row.rowHeight + chosenKeyTier.rowGap;
       }
 
-      drawFooter(doc, 2);
+      drawFooter(doc, 2, labels);
     }
 
     doc.end();

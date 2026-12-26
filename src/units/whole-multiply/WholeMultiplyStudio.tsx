@@ -208,6 +208,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
   const [sprintFilter, setSprintFilter] = useState<'2x2' | '3x2'>('2x2');
   const [sprintRevealed, setSprintRevealed] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const currentDemoStep = useMemo(
     () => (demoStep > 0 ? (algoPlan.steps[demoStep - 1] ?? null) : null),
@@ -247,6 +248,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
     setGInput('');
     setGFeedback(null);
     setGSolved(false);
+    sprintCheckLockRef.current = false;
     setSprintRevealed(false);
     updateParams({ a: String(check.a), b: String(check.b) });
   };
@@ -262,8 +264,9 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
     const val = Number.parseInt(raw, 10);
 
     if (mode === 'sprint') {
-      if (sprintRevealed) return;
+      if (sprintCheckLockRef.current || sprintRevealed) return;
       if (val === sol.product) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintRevealed(true);
         setSprintStats((p) => ({
@@ -401,6 +404,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
           setGInput('');
           setGFeedback(null);
           setGSolved(false);
+          sprintCheckLockRef.current = false;
           setSprintRevealed(false);
           if (m === 'explore' && revealedCells.size === 0) {
             setRevealedCells(new Set(sol.cells.map((_, i) => i)));

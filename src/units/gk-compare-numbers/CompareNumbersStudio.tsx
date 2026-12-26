@@ -211,6 +211,7 @@ export function CompareNumbersStudio({ params, updateParams }: CompareNumbersStu
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -341,6 +342,7 @@ export function CompareNumbersStudio({ params, updateParams }: CompareNumbersStu
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -436,7 +438,7 @@ export function CompareNumbersStudio({ params, updateParams }: CompareNumbersStu
 
   const handleSprintCheck = useCallback(
     (override?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const guess = override ?? sprintInput;
       const fb =
         sprintProblem.kind === 'compare-greater-number'
@@ -453,6 +455,7 @@ export function CompareNumbersStudio({ params, updateParams }: CompareNumbersStu
             );
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintInput(guess);
@@ -479,6 +482,7 @@ export function CompareNumbersStudio({ params, updateParams }: CompareNumbersStu
 
   const handleNextSprint = (nextFilter: 'all' | GkUnit2Tab = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateGkUnit2SprintProblem(nextFilter, Math.random, getGkUnit2SprintKey(prev))
     );

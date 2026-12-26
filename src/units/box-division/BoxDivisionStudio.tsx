@@ -187,6 +187,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   const [sprintShowPeek, setSprintShowPeek] = useState(false);
   const [sprintCompleted, setSprintCompleted] = useState(false);
   const [sprintLastPoints, setSprintLastPoints] = useState<number | null>(null);
+  const sprintLockedStepRef = useRef<number | null>(null);
 
   const resetProgressForProblem = useCallback((sol: BoxDivisionSolution) => {
     setExploreVis(
@@ -443,7 +444,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
   );
 
   const handleSprintCheck = useCallback(() => {
-    if (!activeSprintStep || sprintCompleted) return;
+    if (!activeSprintStep || sprintCompleted || sprintLockedStepRef.current === sprintStepIdx) return;
     const rawSprint = sprintInput.trim();
     if (rawSprint === '') return;
     if (!/^\d+$/.test(rawSprint)) {
@@ -456,6 +457,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
     const isCorrect = userVal === activeSprintStep.expectedValue;
 
     if (isCorrect) {
+      sprintLockedStepRef.current = sprintStepIdx;
       const pts = activeSprintStep.phase === 'divide' ? 10 : 25;
       setSprintStats((prev) => ({
         ...prev,
@@ -480,6 +482,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   const handleNewSprintProblem = useCallback(() => {
     playSound('click');
+    sprintLockedStepRef.current = null;
     const next = generateRandomDivisionProblem({ digits: digitFilter, remainderMode: remFilter });
     setSprintProblem(next);
     setSprintStepIdx(0);

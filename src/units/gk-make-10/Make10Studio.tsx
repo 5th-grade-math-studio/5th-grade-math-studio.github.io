@@ -107,6 +107,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
     null
   );
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const sol = useMemo(() => {
@@ -248,6 +249,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -328,10 +330,11 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
 
   const handleSprintCheck = useCallback(
     (overrideValue?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const valToCheck = overrideValue ?? sprintInput;
       const fb = getGkMake10Feedback(valToCheck, sprintProblem.solution);
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -357,6 +360,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
 
   const handleNextSprint = () => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateGkUnit5SprintProblem(sprintFilter, Math.random, getGkUnit5SprintKey(prev))
     );
@@ -1144,6 +1148,7 @@ export function Make10Studio({ params, updateParams }: Make10StudioProps) {
                     );
                     setSprintInput('');
                     setSprintFeedback(null);
+                    sprintCheckLockRef.current = false;
                     setSprintSolved(false);
                   }}
                   aria-pressed={sprintFilter === f.id}

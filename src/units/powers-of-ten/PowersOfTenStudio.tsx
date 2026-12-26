@@ -206,8 +206,10 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
   const [sprintMetricOp, setSprintMetricOp] = useState<'mul' | 'div' | null>(null);
   const [sprintMetricExp, setSprintMetricExp] = useState<number | null>(null);
   const [sprintPeek, setSprintPeek] = useState(false);
+  const sprintLockedStepRef = useRef<number | null>(null);
 
   const resetProgress = useCallback(() => {
+    sprintLockedStepRef.current = null;
     setGuidedStepIdx(0);
     setAnsInput('');
     setGuidedDirection(null);
@@ -571,9 +573,10 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
 
   // Sprint multi-step check
   const handleSprintPickDirection = (dir: 'left' | 'right') => {
-    if (mode !== 'sprint' || tab !== 'exponents' || sprintStepIdx !== 0 || solved) return;
+    if (mode !== 'sprint' || tab !== 'exponents' || sprintStepIdx !== 0 || solved || sprintLockedStepRef.current === 0) return;
     const expectedDir: 'left' | 'right' = shiftSol.op === 'mul' ? 'left' : 'right';
     if (dir === expectedDir) {
+      sprintLockedStepRef.current = 0;
       playSound('correct');
       setSprintStats((p) => ({
         ...p,
@@ -598,7 +601,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
   };
 
   const handleSprintCheckMetricFactor = useCallback(() => {
-    if (mode !== 'sprint' || tab !== 'metric' || sprintStepIdx !== 0 || solved) return;
+    if (mode !== 'sprint' || tab !== 'metric' || sprintStepIdx !== 0 || solved || sprintLockedStepRef.current === 0) return;
     if (!sprintMetricOp || !sprintMetricExp) {
       playSound('nudge');
       setFeedback({ kind: 'err', text: 'Pick × or ÷ and a power of 10 first.' });
@@ -606,6 +609,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
     }
     const key = `${sprintMetricOp}-${sprintMetricExp}`;
     if (key === metricSteps[0].expectedFactorKey) {
+      sprintLockedStepRef.current = 0;
       playSound('correct');
       setSprintStats((p) => ({
         ...p,
@@ -630,7 +634,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
   }, [mode, tab, sprintStepIdx, solved, sprintMetricOp, sprintMetricExp, metricSteps, metricPreset, playSound]);
 
   const handleSprintCheckResult = useCallback(() => {
-    if (mode !== 'sprint' || sprintStepIdx !== 1 || solved || !ansInput.trim()) return;
+    if (mode !== 'sprint' || sprintStepIdx !== 1 || solved || sprintLockedStepRef.current === 1 || !ansInput.trim()) return;
     if (tab === 'exponents') {
       const ok = exactNumericStringsEqual(ansInput, shiftSol.result);
       playSound(ok ? 'complete' : 'nudge');
@@ -639,6 +643,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         text: ok ? shiftSol.narration : getPowerStepFeedback(powerSteps[2], shiftSol, ansInput),
       });
       if (ok) {
+        sprintLockedStepRef.current = 1;
         setSolved(true);
         setSprintStats((p) => ({
           score: p.score + 25,
@@ -658,6 +663,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
         text: ok ? metricPreset.explanation : getMetricStepFeedback(metricSteps[1], metricPreset, ansInput),
       });
       if (ok) {
+        sprintLockedStepRef.current = 1;
         setSolved(true);
         setSprintStats((p) => ({
           score: p.score + 25,

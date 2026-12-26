@@ -145,31 +145,91 @@ html.class-display .studio-card {
 .mult-algo-grid-5 { grid-template-columns: 1.75rem repeat(5, minmax(2.25rem, 2.625rem)); }
 .mult-algo-grid-6 { grid-template-columns: 1.75rem repeat(6, minmax(2.125rem, 2.5rem)); }
 
-/* Math role helpers */
+/* Math role helpers (hues + colorblind/B&W copier pattern & border differentiators) */
 .role-slate {
   background-color: var(--role-slate-bg);
   border-color: var(--role-slate-border);
+  border-style: solid;
   color: var(--role-slate-ink);
 }
 .role-amber {
   background-color: var(--role-amber-bg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 7px,
+    rgba(146, 64, 14, 0.065) 7px,
+    rgba(146, 64, 14, 0.065) 9px
+  );
   border-color: var(--role-amber-border);
+  border-style: solid;
   color: var(--role-amber-ink);
 }
 .role-emerald {
   background-color: var(--role-emerald-bg);
+  background-image: radial-gradient(rgba(6, 95, 70, 0.1) 1px, transparent 1px);
+  background-size: 8px 8px;
   border-color: var(--role-emerald-border);
+  border-style: solid;
   color: var(--role-emerald-ink);
 }
 .role-rose {
   background-color: var(--role-rose-bg);
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 7px,
+    rgba(159, 18, 57, 0.075) 7px,
+    rgba(159, 18, 57, 0.075) 9px
+  );
   border-color: var(--role-rose-border);
+  border-style: dashed;
   color: var(--role-rose-ink);
 }
 .role-indigo {
   background-color: var(--role-indigo-bg);
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent 8px,
+    rgba(55, 48, 163, 0.06) 8px,
+    rgba(55, 48, 163, 0.06) 10px
+  );
   border-color: var(--role-indigo-border);
+  border-style: double;
   color: var(--role-indigo-ink);
+}
+
+.print-bw-hatch-amber {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 4px,
+    rgba(146, 64, 14, 0.14) 4px,
+    rgba(146, 64, 14, 0.14) 6px
+  );
+}
+.print-bw-hatch-indigo {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    rgba(55, 48, 163, 0.14) 4px,
+    rgba(55, 48, 163, 0.14) 6px
+  );
+}
+.print-bw-hatch-rose {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    rgba(159, 18, 57, 0.14) 4px,
+    rgba(159, 18, 57, 0.14) 6px
+  );
+}
+.print-bw-dot-emerald {
+  background-image: radial-gradient(rgba(6, 95, 70, 0.18) 1px, transparent 1px);
+  background-size: 6px 6px;
 }
 
 /* Tactile animations */
@@ -500,9 +560,20 @@ input[type="range"]::-moz-range-thumb {
   margin-top: 0.25rem;
 }
 
-.compact-print-visual svg {
-  max-height: 4.5rem;
-  max-width: 100%;
+@media screen {
+  .compact-print-visual svg {
+    max-height: 11rem;
+    max-width: 100%;
+  }
+
+  .compact-print-visual svg.w-full {
+    height: auto;
+  }
+
+  .compact-print-visual svg.print-swatch:not(.w-full) {
+    width: auto;
+    height: 9.5rem;
+  }
 }
 
 .compact-print-visual svg:not(.w-full) {
@@ -511,34 +582,10 @@ input[type="range"]::-moz-range-thumb {
 
 .compact-print-visual table td,
 .compact-print-visual table th {
-  height: 1.15rem;
-  padding-top: 0.0625rem;
-  padding-bottom: 0.0625rem;
-  font-size: 0.5625rem;
-}
-
-.compact-print-visual .h-16 {
-  height: 2.75rem;
-}
-
-.compact-print-visual .h-12 {
-  height: 2.25rem;
-}
-
-.compact-print-visual .h-10 {
-  height: 2rem;
-}
-
-.compact-print-visual .h-9 {
-  height: 1.75rem;
-}
-
-.compact-print-visual .pt-9 {
-  padding-top: 1.5rem;
-}
-
-.compact-print-visual .pt-6 {
-  padding-top: 1.125rem;
+  height: 1.35rem;
+  padding-top: 0.125rem;
+  padding-bottom: 0.125rem;
+  font-size: 0.75rem;
 }
 
 .compact-print-visual .mt-1\.5 {
@@ -576,7 +623,12 @@ input[type="range"]::-moz-range-thumb {
     display: none !important;
   }
 
-  .print-swatch {
+  .print-swatch,
+  .role-slate,
+  .role-amber,
+  .role-emerald,
+  .role-rose,
+  .role-indigo {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -589,5 +641,41 @@ input[type="range"]::-moz-range-thumb {
   .print-card {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .compact-print-visual svg {
+    max-height: 4.5rem;
+  }
+
+  .compact-print-visual table td,
+  .compact-print-visual table th {
+    height: 1.15rem;
+    padding-top: 0.0625rem;
+    padding-bottom: 0.0625rem;
+    font-size: 0.5625rem;
+  }
+
+  .compact-print-visual .h-16 {
+    height: 2.75rem;
+  }
+
+  .compact-print-visual .h-12 {
+    height: 2.25rem;
+  }
+
+  .compact-print-visual .h-10 {
+    height: 2rem;
+  }
+
+  .compact-print-visual .h-9 {
+    height: 1.75rem;
+  }
+
+  .compact-print-visual .pt-9 {
+    padding-top: 1.5rem;
+  }
+
+  .compact-print-visual .pt-6 {
+    padding-top: 1.125rem;
   }
 }

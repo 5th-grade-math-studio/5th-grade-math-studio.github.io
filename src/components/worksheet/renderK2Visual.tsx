@@ -1,11 +1,19 @@
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
+import {
+  getWorksheetUiStrings,
+  translateDiagramLabel,
+  type SupportedLanguage,
+} from '../../math/spanishRemixLabels.ts';
 import type { K2WorksheetVisual } from './types.ts';
 
 function PrintTenFrame({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'ten-frame' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
   const maxSlots = visual.frameSize;
   const safeA = Math.max(0, Math.min(maxSlots, Math.round(visual.filledA)));
   const safeB = Math.max(0, Math.min(maxSlots - safeA, Math.round(visual.filledB ?? 0)));
@@ -21,15 +29,19 @@ function PrintTenFrame({
         return (
           <div
             key={idx}
-            className="flex h-6 w-6 items-center justify-center rounded border border-slate-300 bg-slate-50/70"
+            className="flex h-6 w-6 items-center justify-center rounded border border-slate-300 bg-white"
           >
             <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
               {isA ? (
-                <circle cx="10" cy="10" r="7" fill="#f59e0b" stroke="#92400e" strokeWidth="1.4" />
+                <g>
+                  <circle cx="10" cy="10" r="7" fill="#f59e0b" stroke="#78350f" strokeWidth="1.5" />
+                  <circle cx="10" cy="10" r="2.2" fill="#fef3c7" stroke="#78350f" strokeWidth="0.7" />
+                </g>
               ) : isB ? (
                 <g>
-                  <circle cx="10" cy="10" r="7" fill="#fb7185" stroke="#9f1239" strokeWidth="1.4" />
-                  <path d="M7 10h6M10 7v6" stroke="#fff1f2" strokeWidth="1.4" strokeLinecap="round" />
+                  <circle cx="10" cy="10" r="7" fill="#fb7185" stroke="#881337" strokeWidth="1.5" />
+                  <circle cx="10" cy="10" r="5.2" fill="none" stroke="#fff1f2" strokeWidth="0.8" strokeDasharray="2 1.5" />
+                  <path d="M7.2 10h5.6M10 7.2v5.6" stroke="#fff1f2" strokeWidth="1.4" strokeLinecap="round" />
                 </g>
               ) : (
                 <circle
@@ -37,7 +49,7 @@ function PrintTenFrame({
                   cy="10"
                   r="6"
                   fill="#ffffff"
-                  stroke="#cbd5e1"
+                  stroke="#94a3b8"
                   strokeWidth="1"
                   strokeDasharray="2 2"
                 />
@@ -64,15 +76,15 @@ function PrintTenFrame({
       <div className="tabular-nums flex flex-1 flex-col items-end gap-1.5 text-[10px] font-bold text-slate-700">
         {hideCount ? (
           <span className="rounded border border-dashed border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-900 print-swatch">
-            Total: ?
+            {ui.totalQuestion}
           </span>
         ) : (
           <span className="rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-950 print-swatch">
-            Total: {total}
+            {ui.totalLabel} {total}
           </span>
         )}
         <div>
-          Count: <span className="inline-block w-10 border-b border-slate-700" />
+          {ui.countLabel} <span className="inline-block w-10 border-b border-slate-700" />
         </div>
       </div>
     </div>
@@ -81,9 +93,16 @@ function PrintTenFrame({
 
 function PrintNumberBond({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'number-bond' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const dotId = `pnb-dot-${uid}`;
+  const hatchId = `pnb-hatch-${uid}`;
+  const missingWord = language === 'es' ? 'Faltante:' : 'Missing:';
+
   const isUnknown = (slot: 'whole' | 'partA' | 'partB', val: number | null | undefined) =>
     visual.unknown === slot || val === null || val === undefined;
 
@@ -98,6 +117,16 @@ function PrintNumberBond({
   return (
     <div className="mt-1.5 flex items-center gap-3">
       <svg viewBox="0 0 130 96" className="h-22 w-28 shrink-0 print-swatch" role="img" aria-label="Number bond diagram">
+        <defs>
+          <pattern id={dotId} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="#fef3c7" />
+            <circle cx="3" cy="3" r="0.9" fill="#b45309" opacity="0.4" />
+          </pattern>
+          <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#e0e7ff" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+          </pattern>
+        </defs>
         <line x1="65" y1="22" x2="32" y2="72" stroke="#475569" strokeWidth="1.8" />
         <line x1="65" y1="22" x2="98" y2="72" stroke="#475569" strokeWidth="1.8" />
 
@@ -106,9 +135,18 @@ function PrintNumberBond({
           cy="22"
           r="15"
           fill="#eef2f6"
-          stroke="#334155"
-          strokeWidth="1.5"
+          stroke="#1e293b"
+          strokeWidth="1.6"
           strokeDasharray={wholeMissing ? '3 2' : undefined}
+        />
+        <circle
+          cx="65"
+          cy="22"
+          r="12"
+          fill="none"
+          stroke="#334155"
+          strokeWidth="0.8"
+          strokeDasharray={wholeMissing ? '2.5 2' : undefined}
         />
         <text x="65" y="26" textAnchor="middle" fontSize="10" fontWeight="900" fill="#0f172a">
           {wholeLabel}
@@ -118,11 +156,12 @@ function PrintNumberBond({
           cx="32"
           cy="72"
           r="14"
-          fill="#fef3c7"
-          stroke="#b45309"
-          strokeWidth="1.5"
+          fill={`url(#${dotId})`}
+          stroke="#92400e"
+          strokeWidth="1.6"
           strokeDasharray={partAMissing ? '3 2' : undefined}
         />
+        <rect x="23" y="65" width="18" height="14" rx="4" fill="#fef3c7" opacity="0.88" />
         <text x="32" y="76" textAnchor="middle" fontSize="10" fontWeight="900" fill="#78350f">
           {partALabel}
         </text>
@@ -131,11 +170,12 @@ function PrintNumberBond({
           cx="98"
           cy="72"
           r="14"
-          fill="#e0e7ff"
-          stroke="#4338ca"
-          strokeWidth="1.5"
-          strokeDasharray={partBMissing ? '3 2' : undefined}
+          fill={`url(#${hatchId})`}
+          stroke="#3730a3"
+          strokeWidth="1.6"
+          strokeDasharray={partBMissing ? '3 2' : '5 2'}
         />
+        <rect x="89" y="65" width="18" height="14" rx="4" fill="#e0e7ff" opacity="0.88" />
         <text x="98" y="76" textAnchor="middle" fontSize="10" fontWeight="900" fill="#312e81">
           {partBLabel}
         </text>
@@ -143,7 +183,7 @@ function PrintNumberBond({
       <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
         <div>___ + ___ = ___</div>
         <div>
-          Missing: <span className="inline-block w-10 border-b border-slate-700" />
+          {missingWord} <span className="inline-block w-10 border-b border-slate-700" />
         </div>
       </div>
     </div>
@@ -152,9 +192,13 @@ function PrintNumberBond({
 
 function PrintBaseTenChart({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'base-ten-chart' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
+  const numberWord = language === 'es' ? 'Número:' : 'Number:';
   const safeH = Math.max(0, Math.min(10, Math.round(visual.hundreds ?? 0)));
   const safeT = Math.max(0, Math.min(20, Math.round(visual.tens ?? 0)));
   const safeO = Math.max(0, Math.min(20, Math.round(visual.ones ?? 0)));
@@ -173,8 +217,8 @@ function PrintBaseTenChart({
     <div className="mt-1.5 space-y-1.5">
       <div className={`grid gap-1.5 ${showHundreds ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {showHundreds && (
-          <div className="rounded border border-slate-400 bg-slate-50 p-1 print-swatch">
-            <div className="text-center text-[8.5px] font-extrabold text-slate-700">Hundreds</div>
+          <div className="rounded border border-slate-500 bg-slate-50 p-1 print-swatch">
+            <div className="text-center text-[8.5px] font-extrabold text-slate-800">{ui.hundreds}</div>
             <svg viewBox="0 0 72 34" className="h-8 w-full" aria-hidden="true">
               {Array.from({ length: safeH }, (_, i) => {
                 const col = i % hCols;
@@ -190,8 +234,8 @@ function PrintBaseTenChart({
                     height={hFlatH}
                     rx="1.5"
                     fill="#eef2f6"
-                    stroke="#334155"
-                    strokeWidth="0.9"
+                    stroke="#1e293b"
+                    strokeWidth="1"
                   />
                 );
               })}
@@ -201,8 +245,8 @@ function PrintBaseTenChart({
             )}
           </div>
         )}
-        <div className="rounded border border-amber-400 bg-amber-50/60 p-1 print-swatch">
-          <div className="text-center text-[8.5px] font-extrabold text-amber-950">Tens</div>
+        <div className="rounded border border-amber-500 bg-amber-50/60 p-1 print-swatch">
+          <div className="text-center text-[8.5px] font-extrabold text-amber-950">{ui.tens}</div>
           <svg viewBox="0 0 72 34" className="h-8 w-full" aria-hidden="true">
             {safeT === 0 ? (
               <rect
@@ -212,7 +256,7 @@ function PrintBaseTenChart({
                 height="22"
                 rx="3"
                 fill="#ffffff"
-                stroke="#f59e0b"
+                stroke="#b45309"
                 strokeWidth="0.9"
                 strokeDasharray="3 2"
               />
@@ -229,8 +273,8 @@ function PrintBaseTenChart({
                     height="14"
                     rx="1"
                     fill="#f59e0b"
-                    stroke="#92400e"
-                    strokeWidth="0.7"
+                    stroke="#78350f"
+                    strokeWidth="0.8"
                   />
                 );
               })
@@ -240,8 +284,8 @@ function PrintBaseTenChart({
             <div className="mx-auto mt-0.5 h-5 w-8 rounded border border-dashed border-amber-500 bg-white" />
           )}
         </div>
-        <div className="rounded border border-emerald-400 bg-emerald-50/60 p-1 print-swatch">
-          <div className="text-center text-[8.5px] font-extrabold text-emerald-950">Ones</div>
+        <div className="rounded border border-emerald-500 bg-emerald-50/60 p-1 print-swatch">
+          <div className="text-center text-[8.5px] font-extrabold text-emerald-950">{ui.ones}</div>
           <svg viewBox="0 0 72 34" className="h-8 w-full" aria-hidden="true">
             {safeO === 0 ? (
               <rect
@@ -251,7 +295,7 @@ function PrintBaseTenChart({
                 height="22"
                 rx="3"
                 fill="#ffffff"
-                stroke="#10b981"
+                stroke="#047857"
                 strokeWidth="0.9"
                 strokeDasharray="3 2"
               />
@@ -269,7 +313,7 @@ function PrintBaseTenChart({
                     rx="1"
                     fill="#10b981"
                     stroke="#065f46"
-                    strokeWidth="0.7"
+                    strokeWidth="0.8"
                   />
                 );
               })
@@ -283,15 +327,15 @@ function PrintBaseTenChart({
       <div className="tabular-nums flex items-center justify-between text-[10px] font-bold text-slate-700">
         {hideTotal ? (
           <span className="rounded border border-dashed border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-900 print-swatch">
-            Total: ?
+            {ui.totalQuestion}
           </span>
         ) : (
           <span className="rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-950 print-swatch">
-            Total: {total}
+            {ui.totalLabel} {total}
           </span>
         )}
         <span>
-          Number: <span className="inline-block w-14 border-b border-slate-700" />
+          {numberWord} <span className="inline-block w-14 border-b border-slate-700" />
         </span>
       </div>
     </div>
@@ -300,9 +344,12 @@ function PrintBaseTenChart({
 
 function PrintOpenNumberLine({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'open-number-line' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
   const minVal = visual.min;
   const maxVal = visual.max > minVal ? visual.max : minVal + 10;
   const start = visual.start ?? minVal;
@@ -448,37 +495,39 @@ function PrintOpenNumberLine({
         <line x1={leftPad} y1={axisY - 4} x2={leftPad} y2={axisY + 4} stroke="#334155" strokeWidth="1.2" />
         <line x1={leftPad + lineW} y1={axisY - 4} x2={leftPad + lineW} y2={axisY + 4} stroke="#334155" strokeWidth="1.2" />
         {minPos && (
-          <text x={minPos.x} y={minPos.y} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+          <text x={minPos.x} y={minPos.y} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#475569">
             {dispMin}
           </text>
         )}
         {maxPos && (
-          <text x={maxPos.x} y={maxPos.y} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+          <text x={maxPos.x} y={maxPos.y} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#475569">
             {dispMax}
           </text>
         )}
 
         {arcLayouts.map((arc) => {
           const isLast = arc.idx === arcLayouts.length - 1;
-          const stroke = arc.delta >= 0 ? '#059669' : '#e11d48';
+          const isBackward = arc.delta < 0;
+          const stroke = isBackward ? '#e11d48' : '#059669';
           return (
             <g key={arc.idx}>
               <path
                 d={`M ${arc.x1} ${axisY - 2} Q ${arc.midX} ${arc.ctrlY} ${arc.x2} ${axisY - 2}`}
                 fill="none"
                 stroke={stroke}
-                strokeWidth="1.3"
+                strokeWidth="1.4"
+                strokeDasharray={isBackward ? '3 2' : undefined}
               />
-              <text x={arc.labelX} y={arc.labelY} textAnchor="middle" fontSize="7" fontWeight="800" fill={stroke}>
+              <text x={arc.labelX} y={arc.labelY} textAnchor="middle" fontSize="8" fontWeight="800" fill={stroke}>
                 {arc.label}
               </text>
               <circle
                 cx={arc.x2}
                 cy={axisY}
                 r="3.2"
-                fill={isLast && hideEnd ? '#ecfdf5' : stroke}
+                fill={isLast && hideEnd ? '#ecfdf5' : isBackward ? '#ffffff' : stroke}
                 stroke={stroke}
-                strokeWidth="1.2"
+                strokeWidth="1.3"
                 strokeDasharray={isLast && hideEnd ? '2 1.5' : undefined}
               />
             </g>
@@ -501,10 +550,12 @@ function PrintOpenNumberLine({
       <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
         {hideEnd ? (
           <>
-            Landing: <span className="inline-block w-12 border-b border-slate-700" />
+            {ui.landing}: <span className="inline-block w-12 border-b border-slate-700" />
           </>
         ) : (
-          <span>Landing: {endVal}</span>
+          <span>
+            {ui.landing}: {endVal}
+          </span>
         )}
       </div>
     </div>
@@ -515,17 +566,21 @@ const PRINT_COIN_STYLE: Record<
   'penny' | 'nickel' | 'dime' | 'quarter',
   { value: number; short: string; r: number; fill: string; stroke: string; text: string }
 > = {
-  penny: { value: 1, short: '1¢', r: 9, fill: '#f5d0b5', stroke: '#9a3412', text: '#7c2d12' },
-  nickel: { value: 5, short: '5¢', r: 10.5, fill: '#e2e8f0', stroke: '#475569', text: '#1e293b' },
-  dime: { value: 10, short: '10¢', r: 8, fill: '#f1f5f9', stroke: '#334155', text: '#0f172a' },
-  quarter: { value: 25, short: '25¢', r: 12.5, fill: '#cbd5e1', stroke: '#1e293b', text: '#0f172a' },
+  penny: { value: 1, short: '1¢', r: 9.5, fill: '#f5d0b5', stroke: '#9a3412', text: '#7c2d12' },
+  nickel: { value: 5, short: '5¢', r: 10.8, fill: '#e2e8f0', stroke: '#334155', text: '#0f172a' },
+  dime: { value: 10, short: '10¢', r: 8.5, fill: '#ffffff', stroke: '#1e293b', text: '#0f172a' },
+  quarter: { value: 25, short: '25¢', r: 12.5, fill: '#cbd5e1', stroke: '#0f172a', text: '#0f172a' },
 };
 
 function PrintCoinTray({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'coin-tray' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
+  const amountWord = language === 'es' ? 'Cantidad:' : 'Amount:';
   const coins = visual.coins.slice(0, 20);
   const hideTotal = visual.hideTotal ?? true;
   const totalCents = coins.reduce((sum, c) => sum + PRINT_COIN_STYLE[c].value, 0);
@@ -537,7 +592,39 @@ function PrintCoinTray({
           const meta = PRINT_COIN_STYLE[coin];
           return (
             <svg key={`${coin}-${idx}`} viewBox="0 0 30 30" className="h-7 w-7 shrink-0" aria-hidden="true">
-              <circle cx="15" cy="15" r={meta.r} fill={meta.fill} stroke={meta.stroke} strokeWidth="1.4" />
+              <circle
+                cx="15"
+                cy="15"
+                r={meta.r}
+                fill={meta.fill}
+                stroke={meta.stroke}
+                strokeWidth={coin === 'quarter' ? '1.7' : '1.4'}
+              />
+              {coin === 'penny' && (
+                <circle
+                  cx="15"
+                  cy="15"
+                  r={meta.r - 2}
+                  fill="none"
+                  stroke={meta.stroke}
+                  strokeWidth="0.7"
+                  strokeDasharray="2 1.2"
+                />
+              )}
+              {coin === 'dime' && (
+                <circle
+                  cx="15"
+                  cy="15"
+                  r={meta.r - 1.8}
+                  fill="none"
+                  stroke={meta.stroke}
+                  strokeWidth="0.7"
+                  strokeDasharray="1 1.2"
+                />
+              )}
+              {coin === 'quarter' && (
+                <circle cx="15" cy="15" r={meta.r - 2.2} fill="none" stroke={meta.stroke} strokeWidth="0.8" />
+              )}
               <text x="15" y="18" textAnchor="middle" fontSize="7" fontWeight="800" fill={meta.text}>
                 {meta.short}
               </text>
@@ -548,15 +635,15 @@ function PrintCoinTray({
       <div className="tabular-nums flex items-center justify-between text-[10px] font-bold text-slate-700">
         {hideTotal ? (
           <span className="rounded border border-dashed border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-900 print-swatch">
-            Total: ?¢
+            {ui.totalCentsQuestion}
           </span>
         ) : (
           <span className="rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-950 print-swatch">
-            Total: {totalCents}¢
+            {ui.totalLabel} {totalCents}¢
           </span>
         )}
         <span>
-          Amount: <span className="inline-block w-12 border-b border-slate-700" /> ¢
+          {amountWord} <span className="inline-block w-12 border-b border-slate-700" /> ¢
         </span>
       </div>
     </div>
@@ -565,9 +652,12 @@ function PrintCoinTray({
 
 function PrintClockFace({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'clock-face' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
   const rawHour = Number.isFinite(visual.hour) ? Math.round(visual.hour) : 12;
   const h = ((((rawHour - 1) % 12) + 12) % 12) + 1;
   const m = Number.isFinite(visual.minute)
@@ -591,7 +681,7 @@ function PrintClockFace({
           if (precision === 'half-hour' && idx !== 0 && idx !== 30) return null;
           const ang = ((idx * 6 - 90) * Math.PI) / 180;
           const isMajor = idx % 5 === 0;
-          const rIn = isMajor ? 37.5 : 40.5;
+          const rIn = isMajor ? 38.5 : 41;
           return (
             <line
               key={idx}
@@ -610,10 +700,10 @@ function PrintClockFace({
           return (
             <text
               key={num}
-              x={cx + 30.5 * Math.cos(ang)}
-              y={cy + 30.5 * Math.sin(ang) + 2.8}
+              x={cx + 32 * Math.cos(ang)}
+              y={cy + 32 * Math.sin(ang) + 2.8}
               textAnchor="middle"
-              fontSize="8"
+              fontSize="7.8"
               fontWeight="800"
               fill="#0f172a"
             >
@@ -624,19 +714,19 @@ function PrintClockFace({
         <line
           x1={cx}
           y1={cy}
-          x2={cx + 21 * Math.cos(hourRad)}
-          y2={cy + 21 * Math.sin(hourRad)}
+          x2={cx + 18 * Math.cos(hourRad)}
+          y2={cy + 18 * Math.sin(hourRad)}
           stroke="#b45309"
-          strokeWidth="2.4"
+          strokeWidth="2.6"
           strokeLinecap="round"
         />
         <line
           x1={cx}
           y1={cy}
-          x2={cx + 33 * Math.cos(minRad)}
-          y2={cy + 33 * Math.sin(minRad)}
-          stroke="#4338ca"
-          strokeWidth="1.6"
+          x2={cx + 25.5 * Math.cos(minRad)}
+          y2={cy + 25.5 * Math.sin(minRad)}
+          stroke="#312e81"
+          strokeWidth="1.5"
           strokeLinecap="round"
         />
         <circle cx={cx} cy={cy} r="2.4" fill="#0f172a" />
@@ -648,13 +738,13 @@ function PrintClockFace({
               ?:??
             </span>
             <div>
-              Time: <span className="inline-block w-6 border-b border-slate-700" /> :{' '}
+              {ui.timeLabel} <span className="inline-block w-6 border-b border-slate-700" /> :{' '}
               <span className="inline-block w-6 border-b border-slate-700" />
             </div>
           </>
         ) : (
           <div className="font-extrabold text-indigo-950">
-            Time: {h}:{String(m).padStart(2, '0')}
+            {ui.timeLabel} {h}:{String(m).padStart(2, '0')}
           </div>
         )}
       </div>
@@ -664,13 +754,18 @@ function PrintClockFace({
 
 function PrintRulerMeasure({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'ruler-measure' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const objHatchId = `prm-obj-${uid}`;
+  const ui = getWorksheetUiStrings(language);
   const maxUnits = Math.max(1, Math.min(30, Math.round(visual.maxUnits)));
   const startUnit = Math.max(0, Math.min(maxUnits - 1, Math.round(visual.startUnit ?? 0)));
   const objUnits = Math.max(0, Math.min(maxUnits - startUnit, Math.round(visual.objectUnits ?? 0)));
-  const label = visual.objectLabel ?? 'Ribbon';
+  const label = translateDiagramLabel(visual.objectLabel ?? 'Ribbon', language);
   const hideMeasurement = visual.hideMeasurement ?? true;
   const leftPad = 14;
   const rulerW = 212;
@@ -686,6 +781,12 @@ function PrintRulerMeasure({
   return (
     <div className="mt-1.5 space-y-1">
       <svg viewBox="0 0 240 54" className="h-14 w-full print-swatch" role="img" aria-label={`${visual.unit} ruler`}>
+        <defs>
+          <pattern id={objHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width="6" height="6" fill="#d1fae5" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#047857" strokeWidth="1.2" opacity="0.3" />
+          </pattern>
+        </defs>
         {objUnits > 0 && (
           <g>
             <rect
@@ -694,9 +795,18 @@ function PrintRulerMeasure({
               width={barW}
               height="12"
               rx="2"
-              fill="#d1fae5"
+              fill={`url(#${objHatchId})`}
               stroke="#047857"
               strokeWidth="1.2"
+            />
+            <rect
+              x={labelCenterX - estLabelW / 2 - 2}
+              y="5"
+              width={estLabelW + 4}
+              height="10"
+              rx="2"
+              fill="#d1fae5"
+              opacity="0.9"
             />
             <text
               x={labelCenterX}
@@ -710,15 +820,15 @@ function PrintRulerMeasure({
             </text>
           </g>
         )}
-        <rect x={leftPad} y="20" width={rulerW} height="28" fill="#fef3c7" stroke="#92400e" strokeWidth="1.2" />
+        <rect x={leftPad} y="20" width={rulerW} height="28" fill="#fef3c7" stroke="#78350f" strokeWidth="1.3" />
         {Array.from({ length: maxUnits + 1 }, (_, i) => {
           const x = leftPad + i * stepW;
           const showNum = maxUnits <= 15 || i % 2 === 0 || i === maxUnits;
           return (
             <g key={i}>
-              <line x1={x} y1="20" x2={x} y2="31" stroke="#78350f" strokeWidth="1.1" />
+              <line x1={x} y1="20" x2={x} y2="31" stroke="#1e293b" strokeWidth="1.1" />
               {showNum && (
-                <text x={x} y="42" textAnchor="middle" fontSize="7" fontWeight="800" fill="#78350f">
+                <text x={x} y="42" textAnchor="middle" fontSize="7" fontWeight="800" fill="#1e293b">
                   {i}
                 </text>
               )}
@@ -729,7 +839,7 @@ function PrintRulerMeasure({
       <div className="tabular-nums flex items-center justify-between text-[10px] font-bold text-slate-700">
         {hideMeasurement ? (
           <span className="rounded border border-dashed border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-900 print-swatch">
-            Length: ? {visual.unit}
+            {ui.lengthLabel} ? {visual.unit}
           </span>
         ) : objUnits > 0 ? (
           <span className="rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-950 print-swatch">
@@ -737,11 +847,11 @@ function PrintRulerMeasure({
           </span>
         ) : (
           <span className="rounded border border-dashed border-emerald-500 bg-emerald-50 px-1.5 py-0.5 font-extrabold text-emerald-900 print-swatch">
-            Length: ___ {visual.unit}
+            {ui.lengthLabel} ___ {visual.unit}
           </span>
         )}
         <span>
-          Length: <span className="inline-block w-12 border-b border-slate-700" /> {visual.unit}
+          {ui.lengthLabel} <span className="inline-block w-12 border-b border-slate-700" /> {visual.unit}
         </span>
       </div>
     </div>
@@ -750,25 +860,29 @@ function PrintRulerMeasure({
 
 function PrintK2Compare({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'k2-compare' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
   const hideComparison = visual.hideComparison ?? true;
 
   if (visual.variant === 'ten-frames') {
     const valA = Math.max(0, Math.min(10, Math.round(visual.valueA ?? 0)));
     const valB = Math.max(0, Math.min(10, Math.round(visual.valueB ?? 0)));
-    const labelA = visual.labelA ?? 'Group A';
-    const labelB = visual.labelB ?? 'Group B';
+    const labelA = translateDiagramLabel(visual.labelA ?? ui.groupA, language);
+    const labelB = translateDiagramLabel(visual.labelB ?? ui.groupB, language);
 
     const renderGroupFrame = (
       label: string,
       count: number,
       dotFill: string,
       dotStroke: string,
-      borderCls: string
+      borderCls: string,
+      isGroupB: boolean
     ) => (
-      <div className={`rounded-lg border ${borderCls} bg-white p-1.5 print-swatch`}>
+      <div className={`rounded-lg border-2 ${borderCls} bg-white p-1.5 print-swatch`}>
         <div className="mb-1 text-center text-[9px] font-extrabold text-slate-800">{label}</div>
         <div className="grid grid-cols-5 gap-1">
           {Array.from({ length: 10 }, (_, idx) => {
@@ -776,18 +890,25 @@ function PrintK2Compare({
             return (
               <div
                 key={idx}
-                className="flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-50/70"
+                className="flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-white"
               >
                 <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
                   {filled ? (
-                    <circle cx="10" cy="10" r="6.8" fill={dotFill} stroke={dotStroke} strokeWidth="1.4" />
+                    <g>
+                      <circle cx="10" cy="10" r="6.8" fill={dotFill} stroke={dotStroke} strokeWidth="1.5" />
+                      {isGroupB ? (
+                        <path d="M7.5 10h5M10 7.5v5" stroke="#ffffff" strokeWidth="1.3" strokeLinecap="round" />
+                      ) : (
+                        <circle cx="10" cy="10" r="2.1" fill="#fef3c7" stroke={dotStroke} strokeWidth="0.6" />
+                      )}
+                    </g>
                   ) : (
                     <circle
                       cx="10"
                       cy="10"
                       r="5.6"
                       fill="#ffffff"
-                      stroke="#cbd5e1"
+                      stroke="#94a3b8"
                       strokeWidth="1"
                       strokeDasharray="2 2"
                     />
@@ -803,13 +924,13 @@ function PrintK2Compare({
     return (
       <div className="mt-1.5 space-y-1.5">
         <div className="grid grid-cols-2 gap-2">
-          {renderGroupFrame(labelA, valA, '#f59e0b', '#92400e', 'border-amber-500')}
-          {renderGroupFrame(labelB, valB, '#6366f1', '#3730a3', 'border-indigo-500')}
+          {renderGroupFrame(labelA, valA, '#f59e0b', '#78350f', 'border-amber-600', false)}
+          {renderGroupFrame(labelB, valB, '#6366f1', '#312e81', 'border-dashed border-indigo-600', true)}
         </div>
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
           {hideComparison ? (
             <>
-              Answer: <span className="inline-block w-16 border-b border-slate-700" />
+              {ui.answerLabel} <span className="inline-block w-16 border-b border-slate-700" />
             </>
           ) : (
             <span>
@@ -918,7 +1039,7 @@ function PrintK2Compare({
           )}
         </svg>
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-          Answer: <span className="inline-block w-14 border-b border-slate-700" />
+          {ui.answerLabel} <span className="inline-block w-14 border-b border-slate-700" />
         </div>
       </div>
     );
@@ -928,7 +1049,13 @@ function PrintK2Compare({
     const valA = Math.max(0, Math.min(999, Math.round(visual.valueA ?? 0)));
     const valB = Math.max(0, Math.min(999, Math.round(visual.valueB ?? 0)));
     const useHundreds = valA >= 100 || valB >= 100;
-    const cols = useHundreds ? (['H', 'T', 'O'] as const) : (['T', 'O'] as const);
+    const cols = useHundreds
+      ? language === 'es'
+        ? (['C', 'D', 'U'] as const)
+        : (['H', 'T', 'O'] as const)
+      : language === 'es'
+        ? (['D', 'U'] as const)
+        : (['T', 'O'] as const);
     const digitsOf = (n: number) => String(n).padStart(cols.length, ' ').split('');
     const dA = digitsOf(valA);
     const dB = digitsOf(valB);
@@ -981,11 +1108,11 @@ function PrintK2Compare({
           <line x1="46" y1="38" x2="194" y2="38" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" />
           <line x1="50" y1="32" x2="50" y2="38" stroke="#475569" strokeWidth="1.3" />
           <line x1="190" y1="32" x2="190" y2="38" stroke="#475569" strokeWidth="1.3" />
-          <rect x="12" y="10" width="80" height="22" rx="4" fill="#fef3c7" stroke="#d97706" strokeWidth="1.2" />
+          <rect x="12" y="10" width="80" height="22" rx="4" fill="#fef3c7" stroke="#92400e" strokeWidth="1.3" />
           <text x="52" y="24" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#78350f">
             {leftExpr}
           </text>
-          <rect x="148" y="10" width="80" height="22" rx="4" fill="#e0e7ff" stroke="#4f46e5" strokeWidth="1.2" />
+          <rect x="148" y="10" width="80" height="22" rx="4" fill="#e0e7ff" stroke="#3730a3" strokeWidth="1.3" strokeDasharray="4 2" />
           <text x="188" y="24" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#312e81">
             {rightExpr}
           </text>
@@ -995,7 +1122,7 @@ function PrintK2Compare({
           </text>
         </svg>
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-          Answer: <span className="inline-block w-16 border-b border-slate-700" />
+          {ui.answerLabel} <span className="inline-block w-16 border-b border-slate-700" />
         </div>
       </div>
     );
@@ -1008,8 +1135,8 @@ function PrintK2Compare({
     const labelW = 60;
     const trackW = 148;
     const svgH = Math.max(30, items.length * rowH + 6);
-    const fills = ['#fef3c7', '#e0e7ff', '#d1fae5', '#eef2f6', '#ffe4e6'];
-    const strokes = ['#b45309', '#4338ca', '#047857', '#334155', '#be123c'];
+    const fills = ['#fef3c7', '#e0e7ff', '#d1fae5', '#ffffff', '#ffe4e6'];
+    const strokes = ['#92400e', '#3730a3', '#047857', '#1e293b', '#9f1239'];
 
     return (
       <div className="mt-1.5 space-y-1">
@@ -1022,10 +1149,11 @@ function PrintK2Compare({
             const stroke = strokes[idx % strokes.length];
             const showSegs = Number.isInteger(units) && units <= 20;
             const segW = barW / units;
+            const itemLabel = translateDiagramLabel(item.label, language).slice(0, 12);
             return (
               <g key={`${item.label}-${idx}`}>
-                <text x={labelW - 4} y={y + 8.5} textAnchor="end" fontSize="8" fontWeight="800" fill="#1e293b">
-                  {item.label.slice(0, 12)}
+                <text x={labelW - 4} y={y + 9} textAnchor="end" fontSize="9" fontWeight="800" fill="#1e293b">
+                  {itemLabel}
                 </text>
                 {showSegs ? (
                   Array.from({ length: units }, (_, sIdx) => (
@@ -1037,7 +1165,7 @@ function PrintK2Compare({
                       height={10}
                       fill={fill}
                       stroke={stroke}
-                      strokeWidth="0.75"
+                      strokeWidth="0.85"
                     />
                   ))
                 ) : (
@@ -1057,26 +1185,26 @@ function PrintK2Compare({
           })}
         </svg>
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-          Answer: <span className="inline-block w-24 border-b border-slate-700" />
+          {ui.answerLabel} <span className="inline-block w-24 border-b border-slate-700" />
         </div>
       </div>
     );
   }
 
   // variant === 'weight-capacity'
-  const labelA = visual.labelA ?? 'Item A';
-  const labelB = visual.labelB ?? 'Item B';
+  const labelA = translateDiagramLabel(visual.labelA ?? (language === 'es' ? 'Objeto A' : 'Item A'), language);
+  const labelB = translateDiagramLabel(visual.labelB ?? (language === 'es' ? 'Objeto B' : 'Item B'), language);
   const valA = visual.valueA ?? 0;
   const valB = visual.valueB ?? 0;
-  const unitText = visual.unitLabel ? ` ${visual.unitLabel}` : '';
+  const unitText = visual.unitLabel ? ` ${translateDiagramLabel(visual.unitLabel, language)}` : '';
 
   return (
     <div className="mt-1.5 space-y-1.5">
       <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col items-center rounded-lg border border-amber-500 bg-amber-50/50 p-1.5 print-swatch">
+        <div className="flex flex-col items-center rounded-lg border-2 border-amber-600 bg-amber-50/50 p-1.5 print-swatch">
           <svg viewBox="0 0 80 34" className="h-8 w-18" aria-hidden="true">
-            <path d="M12 18 Q40 32 68 18 Z" fill="#fef3c7" stroke="#92400e" strokeWidth="1.3" />
-            <line x1="10" y1="18" x2="70" y2="18" stroke="#78350f" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M12 18 Q40 32 68 18 Z" fill="#fef3c7" stroke="#92400e" strokeWidth="1.4" />
+            <line x1="10" y1="18" x2="70" y2="18" stroke="#78350f" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
           <div className="text-center text-[9px] font-extrabold text-slate-900">{labelA}</div>
           <div className="tabular-nums text-[9px] font-bold text-amber-900">
@@ -1084,10 +1212,10 @@ function PrintK2Compare({
             {unitText}
           </div>
         </div>
-        <div className="flex flex-col items-center rounded-lg border border-indigo-500 bg-indigo-50/50 p-1.5 print-swatch">
+        <div className="flex flex-col items-center rounded-lg border-2 border-dashed border-indigo-600 bg-indigo-50/50 p-1.5 print-swatch">
           <svg viewBox="0 0 80 34" className="h-8 w-18" aria-hidden="true">
-            <path d="M12 18 Q40 32 68 18 Z" fill="#e0e7ff" stroke="#3730a3" strokeWidth="1.3" />
-            <line x1="10" y1="18" x2="70" y2="18" stroke="#312e81" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M12 18 Q40 32 68 18 Z" fill="#e0e7ff" stroke="#3730a3" strokeWidth="1.4" strokeDasharray="3 1.5" />
+            <line x1="10" y1="18" x2="70" y2="18" stroke="#312e81" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
           <div className="text-center text-[9px] font-extrabold text-slate-900">{labelB}</div>
           <div className="tabular-nums text-[9px] font-bold text-indigo-900">
@@ -1097,7 +1225,7 @@ function PrintK2Compare({
         </div>
       </div>
       <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-        Answer: <span className="inline-block w-20 border-b border-slate-700" />
+        {ui.answerLabel} <span className="inline-block w-20 border-b border-slate-700" />
       </div>
     </div>
   );
@@ -1105,9 +1233,21 @@ function PrintK2Compare({
 
 function PrintK2ShapeDiagram({
   visual,
+  language = 'en',
 }: {
   visual: Extract<K2WorksheetVisual, { kind: 'k2-shape-diagram' }>;
+  language?: SupportedLanguage;
 }) {
+  const ui = getWorksheetUiStrings(language);
+  const countCarefully = language === 'es' ? 'Cuenta con cuidado:' : 'Count carefully:';
+  const inspect3D = language === 'es' ? 'Observa la figura 3D:' : 'Inspect the 3D solid:';
+  const posWord = language === 'es' ? 'Palabra de posición:' : 'Position word:';
+  const buildWord = language === 'es' ? 'Arma:' : 'Build:';
+  const useWord = language === 'es' ? 'Usa:' : 'Use:';
+  const piecesWord = language === 'es' ? 'Piezas:' : 'Pieces:';
+  const equalSharesWord = language === 'es' ? 'Partes iguales:' : 'Equal shares:';
+  const nameWord = language === 'es' ? 'Nombre:' : 'Name:';
+
   if (visual.variant === 'flat-shape') {
     const shapeId = visual.shapeId ?? 'triangle';
     const deg = visual.rotationDeg ?? 0;
@@ -1148,9 +1288,9 @@ function PrintK2ShapeDiagram({
           </g>
         </svg>
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          <div>Count carefully:</div>
+          <div>{countCarefully}</div>
           <div>
-            Answer: <span className="inline-block w-12 border-b border-slate-700" />
+            {ui.answerLabel} <span className="inline-block w-12 border-b border-slate-700" />
           </div>
         </div>
       </div>
@@ -1195,9 +1335,9 @@ function PrintK2ShapeDiagram({
           )}
         </svg>
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          <div>Inspect the 3D solid:</div>
+          <div>{inspect3D}</div>
           <div>
-            Answer: <span className="inline-block w-12 border-b border-slate-700" />
+            {ui.answerLabel} <span className="inline-block w-12 border-b border-slate-700" />
           </div>
         </div>
       </div>
@@ -1205,56 +1345,74 @@ function PrintK2ShapeDiagram({
   }
 
   if (visual.variant === 'position') {
-    const subject = visual.subjectLabel ?? 'Object';
-    const anchor = visual.anchorLabel ?? 'Anchor';
+    const subject = translateDiagramLabel(visual.subjectLabel ?? (language === 'es' ? 'Objeto' : 'Object'), language);
+    const anchor = translateDiagramLabel(visual.anchorLabel ?? (language === 'es' ? 'Referencia' : 'Anchor'), language);
     return (
       <div className="mt-1.5 space-y-1.5">
         <div className="flex items-center justify-around gap-2 rounded-lg border-2 border-dashed border-slate-400 bg-slate-50 px-2 py-2.5 print-swatch">
-          <span className="rounded-md border border-amber-500 bg-amber-50 px-2 py-1 text-[10px] font-extrabold text-amber-950">
+          <span className="rounded-md border border-amber-600 bg-amber-50 px-2 py-1 text-[10px] font-extrabold text-amber-950">
             {subject}
           </span>
           <span className="text-[10px] font-bold text-slate-400">?</span>
-          <span className="rounded-md border border-indigo-500 bg-indigo-50 px-2 py-1 text-[10px] font-extrabold text-indigo-950">
+          <span className="rounded-md border border-dashed border-indigo-600 bg-indigo-50 px-2 py-1 text-[10px] font-extrabold text-indigo-950">
             {anchor}
           </span>
         </div>
         <div className="text-right text-[10px] font-bold text-slate-700">
-          Position word: <span className="inline-block w-20 border-b border-slate-700" />
+          {posWord} <span className="inline-block w-20 border-b border-slate-700" />
         </div>
       </div>
     );
   }
 
   if (visual.variant === 'shape-puzzle') {
-    const targetName = visual.targetName ?? 'Shape';
-    const pieceName = visual.pieceName ?? 'shapes';
-    const lowerTarget = targetName.toLowerCase();
+    const targetRaw = visual.targetName ?? 'Shape';
+    const targetName = translateDiagramLabel(targetRaw, language);
+    const pieceName = translateDiagramLabel(visual.pieceName ?? 'shapes', language);
+    const lowerTarget = targetRaw.toLowerCase();
+    const isHexagon =
+      lowerTarget.includes('hexagon') || lowerTarget.includes('hexágon') || lowerTarget.includes('hexagono');
+    const isTriangle =
+      lowerTarget.includes('triangle') || lowerTarget.includes('triángul') || lowerTarget.includes('triangul');
+    const isCircle =
+      lowerTarget.includes('circle') || lowerTarget.includes('círcul') || lowerTarget.includes('circul');
+    const isSquare = lowerTarget.includes('square') || lowerTarget.includes('cuadrad');
     return (
       <div className="mt-1.5 flex items-center gap-3">
         <svg viewBox="0 0 120 78" className="h-18 w-28 shrink-0 print-swatch" role="img" aria-label={`Target ${targetName} silhouette`}>
-          {lowerTarget.includes('hexagon') ? (
+          {isHexagon ? (
             <polygon
               points="60,8 92,24 92,54 60,70 28,54 28,24"
-              fill="#f8fafc"
+              fill="#ffffff"
               stroke="#334155"
               strokeWidth="1.6"
               strokeDasharray="4 3"
             />
-          ) : lowerTarget.includes('triangle') ? (
+          ) : isTriangle ? (
             <polygon
               points="60,10 18,68 102,68"
-              fill="#f8fafc"
+              fill="#ffffff"
               stroke="#334155"
               strokeWidth="1.6"
               strokeDasharray="4 3"
             />
-          ) : lowerTarget.includes('square') ? (
+          ) : isCircle ? (
+            <circle
+              cx="60"
+              cy="39"
+              r="29"
+              fill="#ffffff"
+              stroke="#334155"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+            />
+          ) : isSquare ? (
             <rect
               x="32"
               y="11"
               width="56"
               height="56"
-              fill="#f8fafc"
+              fill="#ffffff"
               stroke="#334155"
               strokeWidth="1.6"
               strokeDasharray="4 3"
@@ -1265,7 +1423,7 @@ function PrintK2ShapeDiagram({
               y="16"
               width="92"
               height="46"
-              fill="#f8fafc"
+              fill="#ffffff"
               stroke="#334155"
               strokeWidth="1.6"
               strokeDasharray="4 3"
@@ -1276,10 +1434,14 @@ function PrintK2ShapeDiagram({
           </text>
         </svg>
         <div className="tabular-nums flex-1 space-y-1 text-[10px] font-bold text-slate-700">
-          <div className="text-slate-900">Build: {targetName}</div>
-          <div>Use: {pieceName}</div>
+          <div className="text-slate-900">
+            {buildWord} {targetName}
+          </div>
           <div>
-            Pieces: <span className="inline-block w-10 border-b border-slate-700" />
+            {useWord} {pieceName}
+          </div>
+          <div>
+            {piecesWord} <span className="inline-block w-10 border-b border-slate-700" />
           </div>
         </div>
       </div>
@@ -1330,34 +1492,37 @@ function PrintK2ShapeDiagram({
         )}
       </svg>
       <div className="flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-        <div>Equal shares:</div>
+        <div>{equalSharesWord}</div>
         <div>
-          Name: <span className="inline-block w-18 border-b border-slate-700" />
+          {nameWord} <span className="inline-block w-18 border-b border-slate-700" />
         </div>
       </div>
     </div>
   );
 }
 
-export function renderK2Visual(visual: K2WorksheetVisual): ReactElement {
+export function renderK2Visual(
+  visual: K2WorksheetVisual,
+  language: SupportedLanguage = 'en'
+): ReactElement {
   switch (visual.kind) {
     case 'ten-frame':
-      return <PrintTenFrame visual={visual} />;
+      return <PrintTenFrame visual={visual} language={language} />;
     case 'number-bond':
-      return <PrintNumberBond visual={visual} />;
+      return <PrintNumberBond visual={visual} language={language} />;
     case 'base-ten-chart':
-      return <PrintBaseTenChart visual={visual} />;
+      return <PrintBaseTenChart visual={visual} language={language} />;
     case 'open-number-line':
-      return <PrintOpenNumberLine visual={visual} />;
+      return <PrintOpenNumberLine visual={visual} language={language} />;
     case 'coin-tray':
-      return <PrintCoinTray visual={visual} />;
+      return <PrintCoinTray visual={visual} language={language} />;
     case 'clock-face':
-      return <PrintClockFace visual={visual} />;
+      return <PrintClockFace visual={visual} language={language} />;
     case 'ruler-measure':
-      return <PrintRulerMeasure visual={visual} />;
+      return <PrintRulerMeasure visual={visual} language={language} />;
     case 'k2-compare':
-      return <PrintK2Compare visual={visual} />;
+      return <PrintK2Compare visual={visual} language={language} />;
     case 'k2-shape-diagram':
-      return <PrintK2ShapeDiagram visual={visual} />;
+      return <PrintK2ShapeDiagram visual={visual} language={language} />;
   }
 }

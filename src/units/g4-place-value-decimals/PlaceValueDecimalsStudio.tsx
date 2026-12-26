@@ -180,6 +180,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
 
   const currentTabFromParams = parseTab(params.tab);
   const demoStepCount = useMemo(() => {
@@ -496,6 +497,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
   // Sprint handlers
   const nextSprintProblem = useCallback(
     (filter: SprintFilter = sprintFilter) => {
+      sprintCheckLockRef.current = false;
       setSprintProblem(
         generateG4Unit4SprintProblem(
           filter === 'mixed' ? undefined : filter,
@@ -512,9 +514,11 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
 
   const recordSprintOutcome = useCallback(
     (ok: boolean, message: string) => {
+      if (sprintCheckLockRef.current || sprintSolved) return;
       setSprintFeedback({ ok, message });
       playSound(ok ? 'correct' : 'nudge');
       if (ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,
@@ -527,11 +531,11 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
         setSprintStats((prev) => ({ ...prev, streak: 0, attempts: prev.attempts + 1 }));
       }
     },
-    [playSound]
+    [playSound, sprintSolved]
   );
 
   const handleSprintSubmitNumeric = useCallback(() => {
-    if (sprintSolved || sprintProblem.kind === 'whole-compare' || sprintProblem.kind === 'decimal-compare') return;
+    if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind === 'whole-compare' || sprintProblem.kind === 'decimal-compare') return;
     if (!sprintInput.trim()) return;
 
     if (sprintProblem.kind === 'whole-build') {
@@ -583,7 +587,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
 
   const handleSprintCompareChoice = useCallback(
     (choice: '<' | '=' | '>') => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       if (sprintProblem.kind === 'whole-compare') {
         const ok = choice === sprintProblem.answer;
         recordSprintOutcome(

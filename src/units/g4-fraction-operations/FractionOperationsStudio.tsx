@@ -161,6 +161,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
   const [sprintDen, setSprintDen] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const [activeField, setActiveField] = useState<ActiveField>('num');
 
@@ -550,6 +551,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
   const nextSprintProblem = useCallback(
     (filterOverride?: G4Unit3Tab | 'all') => {
       const activeFilter = filterOverride ?? sprintFilter;
+      sprintCheckLockRef.current = false;
       setSprintProblem(
         generateG4Unit3SprintProblem(
           activeFilter === 'all' ? undefined : activeFilter,
@@ -568,7 +570,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
   );
 
   const handleSprintSubmit = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const ctx =
       sprintProblem.tab === 'add-sub'
         ? {
@@ -618,6 +620,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
     setSprintFeedback({ ok: fb.ok, message: fb.message });
     playSound(fb.ok ? 'correct' : 'nudge');
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       setSprintSolved(true);
       setSprintStats((prev) => ({
         score: prev.score + 20,

@@ -1,8 +1,21 @@
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
+import {
+  getWorksheetUiStrings,
+  translateDiagramLabel,
+  type SupportedLanguage,
+} from '../../math/spanishRemixLabels.ts';
 import { formatClockLabel } from './sharedPrintHelpers.tsx';
 import type { G3WorksheetVisual } from './types.ts';
 
-function PrintG3EqualGroups({ visual }: { visual: Extract<G3WorksheetVisual, { kind: 'g3-equal-groups' }> }) {
+function PrintG3EqualGroups({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G3WorksheetVisual, { kind: 'g3-equal-groups' }>;
+  language?: SupportedLanguage;
+}) {
+  const ui = getWorksheetUiStrings(language);
+  const itemText = visual.itemLabel ? translateDiagramLabel(visual.itemLabel, language) : '';
   if (visual.variant === 'array') {
     const rows = Math.max(1, Math.min(10, visual.groups));
     const cols = Math.max(1, Math.min(10, visual.size));
@@ -15,10 +28,10 @@ function PrintG3EqualGroups({ visual }: { visual: Extract<G3WorksheetVisual, { k
     return (
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <svg viewBox={`0 0 ${w} ${h}`} className="h-24 w-auto max-w-[160px]" role="img" aria-label={`${rows} by ${cols} array`}>
-          <text x={padX + (cols * (cell + gap)) / 2} y={11} textAnchor="middle" fontSize="9" fontWeight="700" fill="#334155">
+          <text x={padX + (cols * (cell + gap)) / 2} y={11} textAnchor="middle" fontSize="9" fontWeight="700" fill="#1e293b">
             {cols}
           </text>
-          <text x={10} y={padY + (rows * (cell + gap)) / 2 + 3} textAnchor="middle" fontSize="9" fontWeight="700" fill="#334155">
+          <text x={10} y={padY + (rows * (cell + gap)) / 2 + 3} textAnchor="middle" fontSize="9" fontWeight="700" fill="#1e293b">
             {rows}
           </text>
           {Array.from({ length: rows }, (_, r) =>
@@ -31,15 +44,16 @@ function PrintG3EqualGroups({ visual }: { visual: Extract<G3WorksheetVisual, { k
                 height={cell}
                 rx={2}
                 fill="#fef3c7"
-                stroke="#d97706"
-                strokeWidth={0.9}
+                stroke="#92400e"
+                strokeWidth={1}
               />
             ))
           )}
         </svg>
-        <div className="flex flex-1 flex-col gap-1.5 text-[10px] font-bold text-slate-700">
-          <div>Rows × Cols: ____ × ____</div>
-          <div>Equation: ______________</div>
+        <div className="flex flex-1 flex-col gap-1 text-[10px] font-bold text-slate-700">
+          {itemText && <div className="font-extrabold text-slate-800">{itemText}</div>}
+          <div>{ui.rowsCols} ____ × ____</div>
+          <div>{ui.equation} ______________</div>
         </div>
       </div>
     );
@@ -51,26 +65,41 @@ function PrintG3EqualGroups({ visual }: { visual: Extract<G3WorksheetVisual, { k
     <div className="mt-1.5 space-y-1.5">
       <div className="flex flex-wrap gap-1.5">
         {Array.from({ length: groupCount }, (_, gIdx) => (
-          <div key={gIdx} className="flex min-w-[34px] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-slate-500 bg-slate-50 p-1 print-swatch">
+          <div key={gIdx} className="flex min-w-[34px] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-slate-600 bg-white p-1 print-swatch">
             {Array.from({ length: dotCount }, (_, dIdx) => (
-              <span key={dIdx} className="h-2 w-2 rounded-full border border-amber-700 bg-amber-200 print-swatch" />
+              <span key={dIdx} className="h-2 w-2 rounded-full border border-amber-800 bg-amber-300 print-swatch" />
             ))}
           </div>
         ))}
       </div>
       <div className="text-[10px] font-bold text-slate-700">
-        Skip-count: ___________________ &nbsp; Equation: ____________
+        {itemText && <span className="mr-1.5 font-extrabold text-slate-800">{itemText} ·</span>}
+        {ui.skipCountLabel} ___________________ &nbsp; {ui.equation} ____________
       </div>
     </div>
   );
 }
 
-function PrintG3ScaledGraphs({ visual }: { visual: Extract<G3WorksheetVisual, { kind: 'g3-scaled-graphs' }> }) {
-  const cats = visual.categories;
+function PrintG3ScaledGraphs({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G3WorksheetVisual, { kind: 'g3-scaled-graphs' }>;
+  language?: SupportedLanguage;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const barHatchId = `g3sg-bar-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const titleText = translateDiagramLabel(visual.title, language);
+  const symbolText = translateDiagramLabel(visual.symbolLabel, language);
+  const cats = visual.categories.map((c) => ({
+    ...c,
+    label: translateDiagramLabel(c.label, language),
+  }));
   const maxIcons = Math.max(4, ...cats.map((c) => c.iconCount));
   const rowH = 18;
   const maxLabelLen = Math.max(4, ...cats.map((c) => c.label.length));
-  const labelW = Math.max(54, Math.ceil(maxLabelLen * 8.5 * 0.6) + 8);
+  const labelW = Math.max(54, Math.ceil(maxLabelLen * 9.5 * 0.6) + 10);
   const chartW = 148;
   const svgW = labelW + chartW + 12;
   const svgH = cats.length * rowH + (visual.graphType === 'bar' ? 20 : 8);
@@ -78,31 +107,39 @@ function PrintG3ScaledGraphs({ visual }: { visual: Extract<G3WorksheetVisual, { 
   return (
     <div className="mt-1.5 space-y-1">
       <div className="flex items-center justify-between gap-2 text-[9px] font-bold text-slate-700">
-        <span className="truncate">{visual.title}</span>
-        <span className="tabular-nums shrink-0 rounded border border-amber-500 bg-amber-50 px-1.5 py-0.5 font-extrabold text-amber-950 print-swatch">
-          Key: 1 {visual.graphType === 'picture' ? '●' : 'step'} = {visual.scale}
+        <span className="truncate">{titleText}</span>
+        <span className="tabular-nums shrink-0 rounded border border-amber-600 bg-amber-50 px-1.5 py-0.5 font-extrabold text-amber-950 print-swatch">
+          {ui.key} 1 {visual.graphType === 'picture' ? '●' : ui.stepWord} = {visual.scale}
         </span>
       </div>
-      <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" role="img" aria-label={visual.title}>
+      <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" role="img" aria-label={titleText}>
+        <defs>
+          <pattern id={barHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#cbd5e1" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#334155" strokeWidth="1.2" opacity="0.35" />
+          </pattern>
+        </defs>
         {cats.map((cat, idx) => {
           const y = idx * rowH + 3;
           const stepW = chartW / maxIcons;
           return (
-            <g key={cat.label}>
-              <text x={labelW - 4} y={y + 11} textAnchor="end" fontSize="8.5" fontWeight="700" fill="#1e293b">
+            <g key={`${cat.label}-${idx}`}>
+              <text x={labelW - 4} y={y + 11.5} textAnchor="end" fontSize="9.5" fontWeight="700" fill="#1e293b">
                 {cat.label}
               </text>
               {visual.graphType === 'picture' ? (
                 Array.from({ length: cat.iconCount }, (_, i) => (
-                  <circle
-                    key={i}
-                    cx={labelW + i * stepW + stepW / 2}
-                    cy={y + 8}
-                    r={4.5}
-                    fill="#fef3c7"
-                    stroke="#b45309"
-                    strokeWidth={1}
-                  />
+                  <g key={i}>
+                    <circle
+                      cx={labelW + i * stepW + stepW / 2}
+                      cy={y + 8}
+                      r={4.5}
+                      fill="#f59e0b"
+                      stroke="#78350f"
+                      strokeWidth={1.1}
+                    />
+                    <circle cx={labelW + i * stepW + stepW / 2} cy={y + 8} r={1.4} fill="#fef3c7" />
+                  </g>
                 ))
               ) : (
                 <>
@@ -123,9 +160,9 @@ function PrintG3ScaledGraphs({ visual }: { visual: Extract<G3WorksheetVisual, { 
                     width={cat.iconCount * stepW}
                     height={rowH - 6}
                     rx={2}
-                    fill="#cbd5e1"
-                    stroke="#334155"
-                    strokeWidth={0.9}
+                    fill={`url(#${barHatchId})`}
+                    stroke="#1e293b"
+                    strokeWidth={1}
                   />
                 </>
               )}
@@ -136,22 +173,30 @@ function PrintG3ScaledGraphs({ visual }: { visual: Extract<G3WorksheetVisual, { 
           Array.from({ length: maxIcons + 1 }, (_, g) => {
             const x = labelW + g * (chartW / maxIcons);
             return (
-              <text key={g} x={x} y={svgH - 4} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
+              <text key={g} x={x} y={svgH - 4} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#334155">
                 {g * visual.scale}
               </text>
             );
           })}
       </svg>
-      <div className="text-[10px] font-bold text-slate-700">Answer: ___________________ {visual.symbolLabel}</div>
+      <div className="text-[10px] font-bold text-slate-700">
+        {ui.answerLabel} ___________________ {symbolText}
+      </div>
     </div>
   );
 }
 
 function PrintG3AreaMultiplication({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G3WorksheetVisual, { kind: 'g3-area-multiplication' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const leftDotId = `g3area-dot-${uid}`;
+  const rightHatchId = `g3area-hatch-${uid}`;
+  const ui = getWorksheetUiStrings(language);
   const rows = Math.max(2, Math.min(10, visual.rows));
   const cols = Math.max(2, Math.min(10, visual.cols));
   const cell = 11;
@@ -173,6 +218,16 @@ function PrintG3AreaMultiplication({
           role="img"
           aria-label={`${rows} by ${cols} rectangle split into ${leftCols} and ${rightCols}`}
         >
+          <defs>
+            <pattern id={leftDotId} width="6" height="6" patternUnits="userSpaceOnUse">
+              <rect width="6" height="6" fill="#fef3c7" />
+              <circle cx="3" cy="3" r="0.9" fill="#b45309" opacity="0.4" />
+            </pattern>
+            <pattern id={rightHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+            </pattern>
+          </defs>
           <text
             x={ox + (leftCols * cell) / 2}
             y={11}
@@ -213,9 +268,9 @@ function PrintG3AreaMultiplication({
                   y={oy + r * cell}
                   width={cell}
                   height={cell}
-                  fill={isLeft ? '#fef3c7' : '#e0e7ff'}
-                  stroke={isLeft ? '#d97706' : '#4f46e5'}
-                  strokeWidth="0.7"
+                  fill={isLeft ? `url(#${leftDotId})` : `url(#${rightHatchId})`}
+                  stroke={isLeft ? '#b45309' : '#3730a3'}
+                  strokeWidth="0.75"
                 />
               );
             })
@@ -233,7 +288,7 @@ function PrintG3AreaMultiplication({
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
           <div>(__ × __) + (__ × __)</div>
           <div>= ____ + ____</div>
-          <div>Total = ____ sq units</div>
+          <div>Total = ____ {ui.sqUnits}</div>
         </div>
       </div>
     );
@@ -272,14 +327,14 @@ function PrintG3AreaMultiplication({
                   y={oy + r * cell}
                   width={cell}
                   height={cell}
-                  fill="#f8fafc"
-                  stroke="#94a3b8"
-                  strokeWidth="0.65"
+                  fill="#ffffff"
+                  stroke="#64748b"
+                  strokeWidth="0.7"
                 />
               );
             })
           )}
-          <polygon points={polyPts} fill="none" stroke="#0f172a" strokeWidth="1.5" strokeLinejoin="round" />
+          <polygon points={polyPts} fill="none" stroke="#0f172a" strokeWidth="1.6" strokeLinejoin="round" />
           <text x={ox + (topCols * cell) / 2} y={oy - 4} textAnchor="middle" fontSize="8" fontWeight="800" fill="#1e293b">
             {topCols}
           </text>
@@ -301,9 +356,9 @@ function PrintG3AreaMultiplication({
           </text>
         </svg>
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          <div>Rect A: _____</div>
-          <div>Rect B: _____</div>
-          <div>Total: _____ sq units</div>
+          <div>{ui.rectA}: _____</div>
+          <div>{ui.rectB}: _____</div>
+          <div>Total: _____ {ui.sqUnits}</div>
         </div>
       </div>
     );
@@ -335,8 +390,8 @@ function PrintG3AreaMultiplication({
               width={cell}
               height={cell}
               fill="#fef3c7"
-              stroke="#d97706"
-              strokeWidth="0.75"
+              stroke="#92400e"
+              strokeWidth="0.8"
             />
           ))
         )}
@@ -347,18 +402,29 @@ function PrintG3AreaMultiplication({
           height={rows * cell}
           fill="none"
           stroke="#0f172a"
-          strokeWidth="1.3"
+          strokeWidth="1.4"
         />
       </svg>
       <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-        <div>Equation: ____ × ____</div>
-        <div>Area: ______ sq units</div>
+        <div>{ui.equation} ____ × ____</div>
+        <div>{ui.areaLabel}: ______ {ui.sqUnits}</div>
       </div>
     </div>
   );
 }
 
-function PrintG3AddSub1000({ visual }: { visual: Extract<G3WorksheetVisual, { kind: 'g3-add-sub-1000' }> }) {
+function PrintG3AddSub1000({
+  visual,
+  language = 'en',
+}: {
+  visual: Extract<G3WorksheetVisual, { kind: 'g3-add-sub-1000' }>;
+  language?: SupportedLanguage;
+}) {
+  const ui = getWorksheetUiStrings(language);
+  const plotLineText =
+    language === 'es' ? `Ubica ${visual.a} en la recta.` : `Plot ${visual.a} on the line.`;
+  const roundedWord = language === 'es' ? 'Redondeado:' : 'Rounded:';
+
   if (visual.variant === 'round-10' || visual.variant === 'round-100') {
     const placeLabel = visual.variant === 'round-10' ? '10' : '100';
     return (
@@ -382,20 +448,20 @@ function PrintG3AddSub1000({ visual }: { visual: Extract<G3WorksheetVisual, { ki
               />
             );
           })}
-          <text x="20" y="42" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
+          <text x="20" y="42" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a">
             {visual.lower ?? '___'}
           </text>
-          <text x="120" y="42" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#3730a3">
+          <text x="120" y="42" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#3730a3">
             {visual.mid ?? '___'}
           </text>
-          <text x="220" y="42" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
+          <text x="220" y="42" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a">
             {visual.upper ?? '___'}
           </text>
         </svg>
         <div className="tabular-nums flex items-center justify-between text-[10px] font-bold text-slate-700">
-          <span>Plot {visual.a} on the line.</span>
+          <span>{plotLineText}</span>
           <span>
-            Rounded: <span className="inline-block w-14 border-b border-slate-700" />
+            {roundedWord} <span className="inline-block w-14 border-b border-slate-700" />
           </span>
         </div>
       </div>
@@ -405,7 +471,13 @@ function PrintG3AddSub1000({ visual }: { visual: Extract<G3WorksheetVisual, { ki
   const bVal = visual.b ?? 0;
   const useThousands =
     visual.a >= 1000 || bVal >= 1000 || (visual.variant === 'add' && visual.a + bVal >= 1000);
-  const cols = useThousands ? (['Th', 'H', 'T', 'O'] as const) : (['H', 'T', 'O'] as const);
+  const cols = useThousands
+    ? language === 'es'
+      ? (['UM', 'C', 'D', 'U'] as const)
+      : (['Th', 'H', 'T', 'O'] as const)
+    : language === 'es'
+      ? (['C', 'D', 'U'] as const)
+      : (['H', 'T', 'O'] as const);
   const len = cols.length;
   const aDigits = String(Math.max(0, Math.round(visual.a))).padStart(len, ' ').split('');
   const bDigits = String(Math.max(0, Math.round(bVal))).padStart(len, ' ').split('');
@@ -456,7 +528,7 @@ function PrintG3AddSub1000({ visual }: { visual: Extract<G3WorksheetVisual, { ki
         </tbody>
       </table>
       <div className="tabular-nums text-[10px] font-bold text-slate-700">
-        Answer: <span className="inline-block w-14 border-b border-slate-700" />
+        {ui.answerLabel} <span className="inline-block w-14 border-b border-slate-700" />
       </div>
     </div>
   );
@@ -464,29 +536,39 @@ function PrintG3AddSub1000({ visual }: { visual: Extract<G3WorksheetVisual, { ki
 
 function PrintG3MultiplicationDivision({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G3WorksheetVisual, { kind: 'g3-multiplication-division' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const dotId = `g3md-dot-${uid}`;
+  const hatchId = `g3md-hatch-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const itemFallback = language === 'es' ? 'elementos' : 'items';
+  const itemLabel = translateDiagramLabel(visual.itemLabel ?? itemFallback, language);
+
   if (visual.variant === 'equal-share') {
     const groups = Math.max(1, Math.min(10, visual.factorA));
-    const itemLabel = visual.itemLabel ?? 'items';
     return (
       <div className="mt-1.5 space-y-1.5">
         <div className="text-[10px] font-bold text-slate-600">
-          {visual.product} {itemLabel} shared equally into {groups} groups:
+          {language === 'es'
+            ? `${visual.product} ${itemLabel} repartidos en ${groups} grupos iguales:`
+            : `${visual.product} ${itemLabel} shared equally into ${groups} groups:`}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {Array.from({ length: groups }, (_, i) => (
             <div
               key={i}
-              className="flex h-7 min-w-[28px] items-center justify-center rounded-lg border border-dashed border-slate-500 bg-slate-50 px-1.5 text-[10px] font-extrabold text-slate-500 print-swatch"
+              className="flex h-7 min-w-[28px] items-center justify-center rounded-lg border border-dashed border-slate-600 bg-white px-1.5 text-[10px] font-extrabold text-slate-600 print-swatch"
             >
               ?
             </div>
           ))}
         </div>
         <div className="tabular-nums text-[10px] font-bold text-slate-700">
-          Equation: ____ ÷ ____ = ____ &nbsp; Each group: ____
+          {ui.equation} ____ ÷ ____ = ____ &nbsp; {language === 'es' ? 'Cada grupo:' : 'Each group:'} ____
         </div>
       </div>
     );
@@ -494,25 +576,26 @@ function PrintG3MultiplicationDivision({
 
   if (visual.variant === 'equal-group') {
     const groupSize = Math.max(1, Math.min(10, visual.factorB));
-    const itemLabel = visual.itemLabel ?? 'items';
     return (
       <div className="mt-1.5 space-y-1.5">
         <div className="text-[10px] font-bold text-slate-600">
-          {visual.product} {itemLabel} total, {groupSize} in each group:
+          {language === 'es'
+            ? `${visual.product} ${itemLabel} en total, ${groupSize} en cada grupo:`
+            : `${visual.product} ${itemLabel} total, ${groupSize} in each group:`}
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex max-w-[90px] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-slate-600 bg-slate-50 p-1.5 print-swatch">
+          <div className="flex max-w-[90px] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-slate-600 bg-white p-1.5 print-swatch">
             {Array.from({ length: groupSize }, (_, i) => (
-              <span key={i} className="h-2 w-2 rounded-full border border-amber-700 bg-amber-200 print-swatch" />
+              <span key={i} className="h-2 w-2 rounded-full border border-amber-800 bg-amber-300 print-swatch" />
             ))}
           </div>
           <span className="text-xs font-black text-slate-500">+</span>
-          <div className="flex h-8 items-center justify-center rounded-lg border border-dashed border-indigo-500 bg-indigo-50 px-2.5 text-[10px] font-extrabold text-indigo-900 print-swatch">
-            ? groups
+          <div className="flex h-8 items-center justify-center rounded-lg border border-dashed border-indigo-600 bg-indigo-50 px-2.5 text-[10px] font-extrabold text-indigo-900 print-swatch">
+            {language === 'es' ? '? grupos' : '? groups'}
           </div>
         </div>
         <div className="tabular-nums text-[10px] font-bold text-slate-700">
-          Equation: ____ ÷ ____ = ____ &nbsp; Groups: ____
+          {ui.equation} ____ ÷ ____ = ____ &nbsp; {language === 'es' ? 'Grupos:' : 'Groups:'} ____
         </div>
       </div>
     );
@@ -521,25 +604,38 @@ function PrintG3MultiplicationDivision({
   const topLabel = visual.unknown === 'product' ? '?' : String(visual.product);
   const leftLabel = visual.unknown === 'factorA' ? '?' : String(visual.factorA);
   const rightLabel = visual.unknown === 'factorB' ? '?' : String(visual.factorB);
+  const thinkWord = language === 'es' ? 'Piensa:' : 'Think:';
+  const divWord = language === 'es' ? 'División:' : 'Division:';
+  const missingWord = language === 'es' ? 'Faltante' : 'Missing';
 
   return (
     <div className="mt-1.5 flex items-center gap-3">
       <svg viewBox="0 0 116 92" className="h-22 w-26 shrink-0 print-swatch" role="img" aria-label="Multiplication and division fact triangle">
-        <polygon points="58,14 14,80 102,80" fill="#f8fafc" stroke="#334155" strokeWidth="1.4" strokeLinejoin="round" />
+        <defs>
+          <pattern id={dotId} width="5" height="5" patternUnits="userSpaceOnUse">
+            <rect width="5" height="5" fill="#fef3c7" />
+            <circle cx="2.5" cy="2.5" r="0.8" fill="#b45309" opacity="0.4" />
+          </pattern>
+          <pattern id={hatchId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5" height="5" fill="#e0e7ff" />
+            <line x1="0" y1="0" x2="0" y2="5" stroke="#4338ca" strokeWidth="1" opacity="0.35" />
+          </pattern>
+        </defs>
+        <polygon points="58,14 14,80 102,80" fill="#ffffff" stroke="#334155" strokeWidth="1.4" strokeLinejoin="round" />
         <rect x="44" y="42" width="28" height="16" rx="4" fill="#ffffff" stroke="#94a3b8" strokeWidth="0.8" />
         <text x="58" y="53" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#334155">
           × / ÷
         </text>
-        <circle cx="58" cy="14" r="11" fill="#d1fae5" stroke="#059669" strokeWidth="1.2" />
+        <circle cx="58" cy="14" r="11" fill="#d1fae5" stroke="#047857" strokeWidth="1.4" />
         <text x="58" y="17.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#065f46">
           {topLabel}
         </text>
-        <circle cx="14" cy="78" r="11" fill="#fef3c7" stroke="#d97706" strokeWidth="1.2" />
-        <text x="14" y="81.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#92400e">
+        <circle cx="14" cy="78" r="11" fill={`url(#${dotId})`} stroke="#92400e" strokeWidth="1.3" />
+        <text x="14" y="81.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#78350f">
           {leftLabel}
         </text>
-        <circle cx="102" cy="78" r="11" fill="#e0e7ff" stroke="#4f46e5" strokeWidth="1.2" />
-        <text x="102" y="81.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#3730a3">
+        <circle cx="102" cy="78" r="11" fill={`url(#${hatchId})`} stroke="#3730a3" strokeWidth="1.3" strokeDasharray="3 1.5" />
+        <text x="102" y="81.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#312e81">
           {rightLabel}
         </text>
       </svg>
@@ -553,9 +649,9 @@ function PrintG3MultiplicationDivision({
           </>
         ) : (
           <>
-            <div>Think: ___ × ___ = ___</div>
-            <div>Division: ___ ÷ ___ = ___</div>
-            <div>Missing = _____</div>
+            <div>{thinkWord} ___ × ___ = ___</div>
+            <div>{divWord} ___ ÷ ___ = ___</div>
+            <div>{missingWord} = _____</div>
           </>
         )}
       </div>
@@ -565,9 +661,16 @@ function PrintG3MultiplicationDivision({
 
 function PrintG3FractionsNumberLine({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G3WorksheetVisual, { kind: 'g3-fractions-number-line' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const stripAId = `g3fn-a-${uid}`;
+  const stripBId = `g3fn-b-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const pointWord = language === 'es' ? 'Punto' : 'Point';
   const denA = Math.max(1, visual.denA);
   const maxWhole = visual.maxWhole ?? (visual.numA > denA ? (Math.min(3, Math.ceil(visual.numA / denA)) as 1 | 2 | 3) : 1);
 
@@ -605,8 +708,8 @@ function PrintG3FractionsNumberLine({
               </g>
             );
           })}
-          <rect x={px - 13} y="3" width="26" height="13" rx="3" fill="#fef3c7" stroke="#d97706" strokeWidth="1" />
-          <text x={px} y="12.5" textAnchor="middle" fontSize="8" fontWeight="900" fill="#92400e">
+          <rect x={px - 13} y="3" width="26" height="13" rx="3" fill="#fef3c7" stroke="#b45309" strokeWidth="1" />
+          <text x={px} y="12.5" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#78350f">
             {badgeLabel}
           </text>
           <circle cx={px} cy="28" r="3.6" fill="#d97706" stroke="#0f172a" strokeWidth="1" />
@@ -614,11 +717,11 @@ function PrintG3FractionsNumberLine({
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
           {visual.hidePointLabel ? (
             <>
-              Point = <span className="inline-block w-12 border-b border-slate-700" />
+              {pointWord} = <span className="inline-block w-12 border-b border-slate-700" />
             </>
           ) : (
             <>
-              Answer: <span className="inline-block w-14 border-b border-slate-700" />
+              {ui.answerLabel} <span className="inline-block w-14 border-b border-slate-700" />
             </>
           )}
         </div>
@@ -653,8 +756,8 @@ function PrintG3FractionsNumberLine({
             width={partW}
             height={barH}
             fill={idx < shaded ? fill : '#ffffff'}
-            stroke="#475569"
-            strokeWidth="0.8"
+            stroke="#334155"
+            strokeWidth="0.85"
           />
         ))}
         {Array.from({ length: wholes }, (_, wIdx) => (
@@ -666,7 +769,7 @@ function PrintG3FractionsNumberLine({
             height={barH}
             fill="none"
             stroke="#0f172a"
-            strokeWidth="1.2"
+            strokeWidth="1.3"
           />
         ))}
       </g>
@@ -678,8 +781,18 @@ function PrintG3FractionsNumberLine({
     return (
       <div className="mt-1.5 space-y-1.5">
         <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Equivalent fraction strips">
-          {renderStrip(denA, visual.numA, '#e0e7ff', `${visual.numA}/${denA}`, 2)}
-          {renderStrip(denB, visual.numB ?? 0, '#d1fae5', bottomLabel, 20)}
+          <defs>
+            <pattern id={stripAId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+            </pattern>
+            <pattern id={stripBId} width="6" height="6" patternUnits="userSpaceOnUse">
+              <rect width="6" height="6" fill="#d1fae5" />
+              <circle cx="3" cy="3" r="0.9" fill="#047857" opacity="0.4" />
+            </pattern>
+          </defs>
+          {renderStrip(denA, visual.numA, `url(#${stripAId})`, `${visual.numA}/${denA}`, 2)}
+          {renderStrip(denB, visual.numB ?? 0, `url(#${stripBId})`, bottomLabel, 20)}
         </svg>
         <div className="tabular-nums text-right text-[11px] font-bold text-slate-800">
           {visual.numA}/{denA} = <span className="inline-block w-8 border-b border-slate-700" /> / {denB}
@@ -692,8 +805,18 @@ function PrintG3FractionsNumberLine({
   return (
     <div className="mt-1.5 space-y-1.5">
       <svg viewBox="0 0 220 38" className="w-full print-swatch" role="img" aria-label="Fraction comparison strips">
-        {renderStrip(denA, visual.numA, '#e0e7ff', `${visual.numA}/${denA}`, 2)}
-        {renderStrip(denB, visual.numB ?? 0, '#fef3c7', `${visual.numB ?? 0}/${denB}`, 20)}
+        <defs>
+          <pattern id={stripAId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#e0e7ff" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+          </pattern>
+          <pattern id={stripBId} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="#fef3c7" />
+            <circle cx="3" cy="3" r="0.9" fill="#b45309" opacity="0.4" />
+          </pattern>
+        </defs>
+        {renderStrip(denA, visual.numA, `url(#${stripAId})`, `${visual.numA}/${denA}`, 2)}
+        {renderStrip(denB, visual.numB ?? 0, `url(#${stripBId})`, `${visual.numB ?? 0}/${denB}`, 20)}
       </svg>
       <div className="tabular-nums flex items-center justify-end gap-1.5 text-[11px] font-bold text-slate-800">
         <span>
@@ -710,9 +833,17 @@ function PrintG3FractionsNumberLine({
 
 function PrintG3MeasurementTime({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G3WorksheetVisual, { kind: 'g3-measurement-time' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const beakerHatchId = `g3mt-liq-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const readClockText = language === 'es' ? 'Lee el reloj:' : 'Read the clock:';
+  const scaleMaxText = language === 'es' ? 'Escala máx:' : 'Scale max:';
+  const massText = language === 'es' ? 'Masa:' : 'Mass:';
   if (visual.variant === 'clock') {
     const h = ((visual.hour ?? 12) % 12) || 12;
     const m = Math.max(0, Math.min(59, visual.minute ?? 0));
@@ -781,9 +912,9 @@ function PrintG3MeasurementTime({
           <circle cx={cx} cy={cy} r="2.4" fill="#0f172a" />
         </svg>
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          <div>Read the clock:</div>
+          <div>{readClockText}</div>
           <div>
-            Time: <span className="inline-block w-6 border-b border-slate-700" /> :{' '}
+            {ui.timeLabel} <span className="inline-block w-6 border-b border-slate-700" /> :{' '}
             <span className="inline-block w-6 border-b border-slate-700" />
           </div>
         </div>
@@ -806,9 +937,9 @@ function PrintG3MeasurementTime({
           <line x1="20" y1="31" x2="220" y2="31" stroke="#334155" strokeWidth="1.5" />
           <line x1="28" y1="24" x2="28" y2="38" stroke="#0f172a" strokeWidth="1.6" />
           <line x1="212" y1="24" x2="212" y2="38" stroke="#0f172a" strokeWidth="1.6" />
-          <path d="M 28 24 Q 120 2 212 24" fill="none" stroke="#d97706" strokeWidth="1.4" strokeDasharray="3 2" />
-          <rect x="92" y="3" width="56" height="13" rx="3" fill="#fef3c7" stroke="#d97706" strokeWidth="0.9" />
-          <text x="120" y="12.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#92400e">
+          <path d="M 28 24 Q 120 2 212 24" fill="none" stroke="#b45309" strokeWidth="1.4" strokeDasharray="3 2" />
+          <rect x="92" y="3" width="56" height="13" rx="3" fill="#fef3c7" stroke="#b45309" strokeWidth="0.9" />
+          <text x="120" y="12.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#78350f">
             {jumpLabel}
           </text>
           <text x="28" y="47" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f172a">
@@ -819,7 +950,7 @@ function PrintG3MeasurementTime({
           </text>
         </svg>
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-          Answer: <span className="inline-block w-18 border-b border-slate-700" />
+          {ui.answerLabel} <span className="inline-block w-18 border-b border-slate-700" />
         </div>
       </div>
     );
@@ -842,11 +973,11 @@ function PrintG3MeasurementTime({
               height="12"
               rx="2"
               fill="#fef3c7"
-              stroke="#b45309"
+              stroke="#92400e"
               strokeWidth="1.2"
             />
           )}
-          <rect x={startX} y="20" width={20 * qStep} height="28" fill="#f8fafc" stroke="#334155" strokeWidth="1.2" />
+          <rect x={startX} y="20" width={20 * qStep} height="28" fill="#ffffff" stroke="#1e293b" strokeWidth="1.2" />
           {Array.from({ length: 21 }, (_, q) => {
             const x = startX + q * qStep;
             const isWhole = q % 4 === 0;
@@ -872,7 +1003,7 @@ function PrintG3MeasurementTime({
           })}
         </svg>
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-          Length: <span className="inline-block w-14 border-b border-slate-700" /> in
+          {ui.lengthLabel} <span className="inline-block w-14 border-b border-slate-700" /> {language === 'es' ? 'pulg' : 'in'}
         </div>
       </div>
     );
@@ -900,6 +1031,9 @@ function PrintG3MeasurementTime({
       const axisW = 204;
       const step = axisW / span;
       const unitLabel = visual.linePlotUnit ?? 'cm';
+      const lpLabel =
+        visual.linePlotLabel ??
+        (language === 'es' ? `Longitud (${unitLabel})` : `Length (${unitLabel})`);
 
       return (
         <div className="mt-1 space-y-1">
@@ -907,7 +1041,7 @@ function PrintG3MeasurementTime({
             viewBox={`0 0 240 ${svgH}`}
             className="w-full"
             role="img"
-            aria-label={visual.linePlotLabel ?? `Line plot (${unitLabel})`}
+            aria-label={lpLabel}
           >
             <line x1={startX - 4} y1={baseY} x2={startX + axisW + 4} y2={baseY} stroke="#1e293b" strokeWidth="1.4" />
             {Array.from({ length: span + 1 }, (_, idx) => {
@@ -947,11 +1081,11 @@ function PrintG3MeasurementTime({
               );
             })}
             <text x="120" y={svgH - 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
-              {visual.linePlotLabel ?? `Length (${unitLabel})`}
+              {lpLabel}
             </text>
           </svg>
           <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-            Answer: <span className="inline-block w-16 border-b border-slate-700" />
+            {ui.answerLabel} <span className="inline-block w-16 border-b border-slate-700" />
           </div>
         </div>
       );
@@ -985,10 +1119,13 @@ function PrintG3MeasurementTime({
     const startX = 18;
     const axisW = 204;
     const qStep = axisW / spanQ;
+    const lpQLabel =
+      visual.linePlotLabel ??
+      (language === 'es' ? 'Longitud (pulgadas, marcas ¼ pulg)' : 'Length (inches, ¼-in ticks)');
 
     return (
       <div className="mt-1 space-y-1">
-        <svg viewBox={`0 0 240 ${svgH}`} className="w-full" role="img" aria-label={visual.linePlotLabel ?? 'Quarter-inch line plot'}>
+        <svg viewBox={`0 0 240 ${svgH}`} className="w-full" role="img" aria-label={lpQLabel}>
           <line x1={startX - 4} y1={baseY} x2={startX + axisW + 4} y2={baseY} stroke="#1e293b" strokeWidth="1.4" />
           {Array.from({ length: spanQ + 1 }, (_, idx) => {
             const q = minQ + idx;
@@ -1012,7 +1149,7 @@ function PrintG3MeasurementTime({
                   </text>
                 )}
                 {isHalf && spanQ <= 12 && (
-                  <text x={x} y={baseY + 13} textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#475569">
+                  <text x={x} y={baseY + 13} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
                     {Math.floor(q / 4) > 0 ? `${Math.floor(q / 4)}½` : '½'}
                   </text>
                 )}
@@ -1033,11 +1170,11 @@ function PrintG3MeasurementTime({
             );
           })}
           <text x="120" y={svgH - 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">
-            {visual.linePlotLabel ?? 'Length (inches, ¼-in ticks)'}
+            {lpQLabel}
           </text>
         </svg>
         <div className="tabular-nums text-right text-[10px] font-bold text-slate-700">
-          Answer: <span className="inline-block w-16 border-b border-slate-700" />
+          {ui.answerLabel} <span className="inline-block w-16 border-b border-slate-700" />
         </div>
       </div>
     );
@@ -1072,7 +1209,7 @@ function PrintG3MeasurementTime({
                 y={bodyY + bodyH - fillH}
                 width="42"
                 height={fillH}
-                fill="#e0e7ff"
+                fill={`url(#${beakerHatchId})`}
               />
               <line
                 x1={ox + 1}
@@ -1080,7 +1217,7 @@ function PrintG3MeasurementTime({
                 x2={ox + 43}
                 y2={bodyY + bodyH - fillH}
                 stroke="#312e81"
-                strokeWidth="1.2"
+                strokeWidth="1.4"
               />
             </>
           )}
@@ -1103,7 +1240,7 @@ function PrintG3MeasurementTime({
                   strokeWidth={isMajor ? '1.1' : isMedium ? '0.85' : '0.65'}
                 />
                 {isMajor && idx > 0 && (
-                  <text x={ox - 3} y={ty + 2.2} textAnchor="end" fontSize="6" fontWeight="700" fill="#334155">
+                  <text x={ox - 3} y={ty + 2.4} textAnchor="end" fontSize="7" fontWeight="700" fill="#334155">
                     {tickVal}
                   </text>
                 )}
@@ -1118,6 +1255,12 @@ function PrintG3MeasurementTime({
     return (
       <div className="mt-1.5 flex items-center gap-3">
         <svg viewBox={`0 0 ${svgW} 80`} className="h-20 w-auto shrink-0 print-swatch" role="img" aria-label={`Graduated beaker in ${unit}`}>
+          <defs>
+            <pattern id={beakerHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.32" />
+            </pattern>
+          </defs>
           {vals.length === 2 ? (
             <>
               {renderBeaker(vals[0], 28, 'A')}
@@ -1128,9 +1271,9 @@ function PrintG3MeasurementTime({
           )}
         </svg>
         <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          <div>Scale max: {maxVal} {unit}</div>
+          <div>{scaleMaxText} {maxVal} {unit}</div>
           <div>
-            Answer: <span className="inline-block w-12 border-b border-slate-700" /> {unit}
+            {ui.answerLabel} <span className="inline-block w-12 border-b border-slate-700" /> {unit}
           </div>
         </div>
       </div>
@@ -1182,9 +1325,9 @@ function PrintG3MeasurementTime({
               {isMajor && (
                 <text
                   x={cx + (r - 12.5) * Math.cos(tRad)}
-                  y={cy + (r - 12.5) * Math.sin(tRad) + 2}
+                  y={cy + (r - 12.5) * Math.sin(tRad) + 2.2}
                   textAnchor="middle"
-                  fontSize="5.5"
+                  fontSize="6.5"
                   fontWeight="800"
                   fill="#334155"
                 >
@@ -1199,7 +1342,7 @@ function PrintG3MeasurementTime({
           y1={cy}
           x2={cx + 25 * Math.cos(rad)}
           y2={cy + 25 * Math.sin(rad)}
-          stroke="#d97706"
+          stroke="#b45309"
           strokeWidth="1.8"
           strokeLinecap="round"
         />
@@ -1225,9 +1368,9 @@ function PrintG3MeasurementTime({
         )}
       </svg>
       <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-        <div>Scale max: {maxVal} {unit}</div>
+        <div>{scaleMaxText} {maxVal} {unit}</div>
         <div>
-          Mass: <span className="inline-block w-12 border-b border-slate-700" /> {unit}
+          {massText} <span className="inline-block w-12 border-b border-slate-700" /> {unit}
         </div>
       </div>
     </div>
@@ -1339,9 +1482,18 @@ function inferShapeIdFromSides(sideCount: number, shapeId?: string): string {
 
 function PrintG3ShapesPerimeter({
   visual,
+  language = 'en',
 }: {
   visual: Extract<G3WorksheetVisual, { kind: 'g3-shapes-perimeter' }>;
+  language?: SupportedLanguage;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const rectADotId = `g3sp-a-${uid}`;
+  const rectBHatchId = `g3sp-b-${uid}`;
+  const ui = getWorksheetUiStrings(language);
+  const listNamesText = language === 'es' ? 'Escribe todos los nombres:' : 'List all matching names:';
+  const missingSideText = language === 'es' ? 'Lado faltante =' : 'Missing side =';
+
   if (visual.variant === 'same-area-perim') {
     const rA = Math.max(1, Math.min(8, visual.rows ?? 2));
     const cA = Math.max(1, Math.min(12, visual.cols ?? 4));
@@ -1362,6 +1514,16 @@ function PrintG3ShapesPerimeter({
     return (
       <div className="mt-1.5 space-y-1">
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-20 w-full print-swatch" role="img" aria-label="Two rectangles comparison">
+          <defs>
+            <pattern id={rectADotId} width="6" height="6" patternUnits="userSpaceOnUse">
+              <rect width="6" height="6" fill="#fef3c7" />
+              <circle cx="3" cy="3" r="0.9" fill="#b45309" opacity="0.4" />
+            </pattern>
+            <pattern id={rectBHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#4338ca" strokeWidth="1.2" opacity="0.35" />
+            </pattern>
+          </defs>
           <text x={oxA + wA / 2} y="11" textAnchor="middle" fontSize="8" fontWeight="800" fill="#92400e">
             A: {rA} × {cA}
           </text>
@@ -1373,13 +1535,13 @@ function PrintG3ShapesPerimeter({
                 y={oy + r * cell}
                 width={cell}
                 height={cell}
-                fill="#fef3c7"
-                stroke="#d97706"
+                fill={`url(#${rectADotId})`}
+                stroke="#b45309"
                 strokeWidth="0.65"
               />
             ))
           )}
-          <rect x={oxA} y={oy} width={wA} height={hA} fill="none" stroke="#0f172a" strokeWidth="1.2" />
+          <rect x={oxA} y={oy} width={wA} height={hA} fill="none" stroke="#0f172a" strokeWidth="1.3" />
 
           <text x={oxB + wB / 2} y="11" textAnchor="middle" fontSize="8" fontWeight="800" fill="#3730a3">
             B: {rB} × {cB}
@@ -1392,17 +1554,17 @@ function PrintG3ShapesPerimeter({
                 y={oy + r * cell}
                 width={cell}
                 height={cell}
-                fill="#e0e7ff"
-                stroke="#4f46e5"
+                fill={`url(#${rectBHatchId})`}
+                stroke="#4338ca"
                 strokeWidth="0.65"
               />
             ))
           )}
-          <rect x={oxB} y={oy} width={wB} height={hB} fill="none" stroke="#0f172a" strokeWidth="1.2" />
+          <rect x={oxB} y={oy} width={wB} height={hB} fill="none" stroke="#0f172a" strokeWidth="1.3" strokeDasharray="3 1.5" />
         </svg>
         <div className="tabular-nums flex items-center justify-between text-[10px] font-bold text-slate-700">
-          <span>Rect A: P = ___ A = ___</span>
-          <span>Rect B: P = ___ A = ___</span>
+          <span>{ui.rectA}: P = ___ A = ___</span>
+          <span>{ui.rectB}: P = ___ A = ___</span>
         </div>
       </div>
     );
@@ -1432,7 +1594,7 @@ function PrintG3ShapesPerimeter({
           ))}
         </svg>
         <div className="flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
-          <div>List all matching names:</div>
+          <div>{listNamesText}</div>
           <div className="h-5 border-b border-slate-700" />
           <div className="h-4 border-b border-slate-400" />
         </div>
@@ -1453,7 +1615,7 @@ function PrintG3ShapesPerimeter({
       <svg viewBox="0 0 128 92" className="h-22 w-30 shrink-0 print-swatch" role="img" aria-label="Polygon with labeled side lengths">
         <polygon
           points={pts.map((p) => `${p[0] + 4},${p[1] + 4}`).join(' ')}
-          fill="#f8fafc"
+          fill="#ffffff"
           stroke="#1e293b"
           strokeWidth="1.5"
           strokeLinejoin="round"
@@ -1487,14 +1649,14 @@ function PrintG3ShapesPerimeter({
       <div className="tabular-nums flex-1 space-y-1.5 text-[10px] font-bold text-slate-700">
         {visual.variant === 'missing-side' ? (
           <>
-            <div>Perimeter = {visual.knownPerimeter ?? '___'}</div>
+            <div>{ui.perimeterLabel} = {visual.knownPerimeter ?? '___'}</div>
             <div>
-              Missing side = <span className="inline-block w-12 border-b border-slate-700" />
+              {missingSideText} <span className="inline-block w-12 border-b border-slate-700" />
             </div>
           </>
         ) : (
           <div>
-            Perimeter = <span className="inline-block w-14 border-b border-slate-700" />
+            {ui.perimeterLabel} = <span className="inline-block w-14 border-b border-slate-700" />
           </div>
         )}
       </div>
@@ -1502,23 +1664,26 @@ function PrintG3ShapesPerimeter({
   );
 }
 
-export function renderG3Visual(visual: G3WorksheetVisual): ReactElement {
+export function renderG3Visual(
+  visual: G3WorksheetVisual,
+  language: SupportedLanguage = 'en'
+): ReactElement {
   switch (visual.kind) {
     case 'g3-equal-groups':
-      return <PrintG3EqualGroups visual={visual} />;
+      return <PrintG3EqualGroups visual={visual} language={language} />;
     case 'g3-scaled-graphs':
-      return <PrintG3ScaledGraphs visual={visual} />;
+      return <PrintG3ScaledGraphs visual={visual} language={language} />;
     case 'g3-area-multiplication':
-      return <PrintG3AreaMultiplication visual={visual} />;
+      return <PrintG3AreaMultiplication visual={visual} language={language} />;
     case 'g3-add-sub-1000':
-      return <PrintG3AddSub1000 visual={visual} />;
+      return <PrintG3AddSub1000 visual={visual} language={language} />;
     case 'g3-multiplication-division':
-      return <PrintG3MultiplicationDivision visual={visual} />;
+      return <PrintG3MultiplicationDivision visual={visual} language={language} />;
     case 'g3-fractions-number-line':
-      return <PrintG3FractionsNumberLine visual={visual} />;
+      return <PrintG3FractionsNumberLine visual={visual} language={language} />;
     case 'g3-measurement-time':
-      return <PrintG3MeasurementTime visual={visual} />;
+      return <PrintG3MeasurementTime visual={visual} language={language} />;
     case 'g3-shapes-perimeter':
-      return <PrintG3ShapesPerimeter visual={visual} />;
+      return <PrintG3ShapesPerimeter visual={visual} language={language} />;
   }
 }

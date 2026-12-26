@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import type { WarmUpVisual, WodbItem } from '../../math/warmUp.ts';
 
 interface WarmUpVisualBoardProps {
@@ -23,6 +23,9 @@ function RenderArrayVisual({
   splitCol,
   caption,
 }: Extract<WarmUpVisual, { kind: 'array' }>) {
+  const uid = useId().replace(/:/g, '');
+  const leftPatId = `wu-arr-l-${uid}`;
+  const rightPatId = `wu-arr-r-${uid}`;
   const cell = 28;
   const gap = 4;
   const pad = 16;
@@ -36,7 +39,7 @@ function RenderArrayVisual({
       const inRightSplit = splitCol !== undefined && c >= splitCol;
       const x = pad + c * (cell + gap) + (inRightSplit ? splitExtra : 0);
       const y = pad + r * (cell + gap);
-      const fill = splitCol !== undefined ? (inRightSplit ? '#CCFBF1' : '#FEF3C7') : '#EEF2F6';
+      const fill = splitCol !== undefined ? (inRightSplit ? `url(#${rightPatId})` : `url(#${leftPatId})`) : '#EEF2F6';
       const stroke = splitCol !== undefined ? (inRightSplit ? '#0F766E' : '#B45309') : '#64748B';
       rects.push(
         <rect
@@ -49,6 +52,7 @@ function RenderArrayVisual({
           fill={fill}
           stroke={stroke}
           strokeWidth={1.75}
+          strokeDasharray={inRightSplit ? '3 2' : undefined}
         />
       );
     }
@@ -63,6 +67,16 @@ function RenderArrayVisual({
           aria-label={caption ?? `${rows} by ${cols} array`}
           className="mx-auto block h-auto max-h-60 w-full max-w-md"
         >
+          <defs>
+            <pattern id={leftPatId} width="6" height="6" patternUnits="userSpaceOnUse">
+              <path d="M0 0 H6 V6 H0 Z" fill="#FEF3C7" />
+              <circle cx="3" cy="3" r="1.1" fill="#B45309" opacity="0.45" />
+            </pattern>
+            <pattern id={rightPatId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <path d="M0 0 H6 V6 H0 Z" fill="#CCFBF1" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#0F766E" strokeWidth="1.5" opacity="0.4" />
+            </pattern>
+          </defs>
           {rects}
         </svg>
       </div>
@@ -138,10 +152,13 @@ function RenderFractionBarsVisual({
   bars,
   revealed,
 }: Extract<WarmUpVisual, { kind: 'fraction-bars' }> & { revealed: boolean }) {
+  const uid = useId().replace(/:/g, '');
   return (
     <div className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
       {bars.map((bar, idx) => {
         const colors = FRACTION_TONE_COLORS[bar.tone];
+        const primaryPatId = `wu-fb-p-${uid}-${idx}`;
+        const secondaryPatId = `wu-fb-s-${uid}-${idx}`;
         const safeDen = Math.max(1, bar.den);
         const safeNum = Math.max(0, bar.num);
         const totalUnits = Math.ceil(Math.max(safeDen, safeNum) / safeDen);
@@ -161,6 +178,16 @@ function RenderFractionBarsVisual({
               {bar.label}
             </span>
             <svg viewBox="0 0 364 34" role="img" aria-label={ariaLabel} className="h-auto w-full max-w-lg">
+              <defs>
+                <pattern id={primaryPatId} width="6" height="6" patternUnits="userSpaceOnUse">
+                  <path d="M0 0 H6 V6 H0 Z" fill={colors.fill} />
+                  <circle cx="3" cy="3" r="0.9" fill={colors.stroke} opacity="0.35" />
+                </pattern>
+                <pattern id={secondaryPatId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <path d="M0 0 H6 V6 H0 Z" fill={colors.secondaryFill} />
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="#0F766E" strokeWidth="1.5" opacity="0.4" />
+                </pattern>
+              </defs>
               {Array.from({ length: totalCells }, (_, i) => {
                 const isShaded = !hideShading && i < safeNum;
                 const isSplitSecond =
@@ -176,8 +203,8 @@ function RenderFractionBarsVisual({
                     fill={
                       isShaded
                         ? isSplitSecond
-                          ? colors.secondaryFill
-                          : colors.fill
+                          ? `url(#${secondaryPatId})`
+                          : `url(#${primaryPatId})`
                         : '#FFFFFF'
                     }
                     stroke={colors.stroke}
@@ -248,9 +275,25 @@ function RenderDecimalGridVisual({
   mode = 'combine',
   caption,
 }: Extract<WarmUpVisual, { kind: 'decimal-grid' }>) {
+  const uid = useId().replace(/:/g, '');
+  const primaryPatId = `wu-dg-p-${uid}`;
+  const secondaryPatId = `wu-dg-s-${uid}`;
+  const renderDefs = () => (
+    <defs>
+      <pattern id={primaryPatId} width="6" height="6" patternUnits="userSpaceOnUse">
+        <path d="M0 0 H6 V6 H0 Z" fill="#FDE68A" />
+        <circle cx="3" cy="3" r="0.9" fill="#B45309" opacity="0.4" />
+      </pattern>
+      <pattern id={secondaryPatId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <path d="M0 0 H6 V6 H0 Z" fill="#99F6E4" />
+        <line x1="0" y1="0" x2="0" y2="6" stroke="#0F766E" strokeWidth="1.4" opacity="0.4" />
+      </pattern>
+    </defs>
+  );
+
   if (mode === 'compare' && secondaryHundredths !== undefined) {
-    const left = buildGridSquares(shadedHundredths, 0, '#FDE68A');
-    const right = buildGridSquares(secondaryHundredths, 0, '#99F6E4');
+    const left = buildGridSquares(shadedHundredths, 0, `url(#${primaryPatId})`);
+    const right = buildGridSquares(secondaryHundredths, 0, `url(#${secondaryPatId})`);
     return (
       <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
         <div className="flex flex-wrap items-center justify-center gap-4">
@@ -260,6 +303,7 @@ function RenderDecimalGridVisual({
             aria-label={`First 10 by 10 grid with ${shadedHundredths} shaded squares`}
             className="h-auto w-40 sm:w-48"
           >
+            {renderDefs()}
             {left.cells}
             <rect x={left.pad} y={left.pad} width={left.gridPx} height={left.gridPx} fill="none" stroke="#B45309" strokeWidth={2.5} />
           </svg>
@@ -269,8 +313,14 @@ function RenderDecimalGridVisual({
             aria-label={`Second 10 by 10 grid with ${secondaryHundredths} shaded squares`}
             className="h-auto w-40 sm:w-48"
           >
-            {right.cells}
-            <rect x={right.pad} y={right.pad} width={right.gridPx} height={right.gridPx} fill="none" stroke="#0F766E" strokeWidth={2.5} />
+            <defs>
+              <pattern id={`${secondaryPatId}-cmp`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <path d="M0 0 H6 V6 H0 Z" fill="#99F6E4" />
+                <line x1="0" y1="0" x2="0" y2="6" stroke="#0F766E" strokeWidth="1.4" opacity="0.4" />
+              </pattern>
+            </defs>
+            {buildGridSquares(secondaryHundredths, 0, `url(#${secondaryPatId}-cmp)`).cells}
+            <rect x={right.pad} y={right.pad} width={right.gridPx} height={right.gridPx} fill="none" stroke="#0F766E" strokeWidth={2.5} strokeDasharray="5 3" />
           </svg>
         </div>
         {caption && (
@@ -280,7 +330,12 @@ function RenderDecimalGridVisual({
     );
   }
 
-  const combined = buildGridSquares(shadedHundredths, secondaryHundredths ?? 0);
+  const combined = buildGridSquares(
+    shadedHundredths,
+    secondaryHundredths ?? 0,
+    `url(#${primaryPatId})`,
+    `url(#${secondaryPatId})`
+  );
   return (
     <div className="flex flex-col items-center gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
       <svg
@@ -289,6 +344,7 @@ function RenderDecimalGridVisual({
         aria-label={caption ?? `10 by 10 hundredths grid with ${shadedHundredths} shaded squares`}
         className="h-auto w-48 sm:w-56"
       >
+        {renderDefs()}
         {combined.cells}
         <rect x={combined.pad} y={combined.pad} width={combined.gridPx} height={combined.gridPx} fill="none" stroke="#1E293B" strokeWidth={2.5} />
       </svg>
@@ -300,6 +356,8 @@ function RenderDecimalGridVisual({
 }
 
 function RenderPrismDimsVisual({ l, w, h, unit }: Extract<WarmUpVisual, { kind: 'prism-dims' }>) {
+  const uid = useId().replace(/:/g, '');
+  const sideHatchId = `wu-prism-side-${uid}`;
   return (
     <div className="flex flex-col items-center rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)] p-4">
       <svg
@@ -308,12 +366,18 @@ function RenderPrismDimsVisual({ l, w, h, unit }: Extract<WarmUpVisual, { kind: 
         aria-label={`Rectangular prism measuring ${l} ${unit} by ${w} ${unit} by ${h} ${unit}`}
         className="h-auto w-full max-w-xs"
       >
+        <defs>
+          <pattern id={sideHatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <path d="M0 0 H6 V6 H0 Z" fill="#99F6E4" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#0F766E" strokeWidth="1.4" opacity="0.38" />
+          </pattern>
+        </defs>
         {/* Top face */}
-        <polygon points="60,55 180,55 230,25 110,25" fill="#D1FAE5" stroke="#0F766E" strokeWidth={2.2} />
+        <polygon points="60,55 180,55 230,25 110,25" fill="#FFFFFF" stroke="#0F766E" strokeWidth={2.2} />
         {/* Front face */}
         <polygon points="60,55 180,55 180,145 60,145" fill="#CCFBF1" stroke="#0F766E" strokeWidth={2.2} />
         {/* Side face */}
-        <polygon points="180,55 230,25 230,115 180,145" fill="#99F6E4" stroke="#0F766E" strokeWidth={2.2} />
+        <polygon points="180,55 230,25 230,115 180,145" fill={`url(#${sideHatchId})`} stroke="#0F766E" strokeWidth={2.2} />
 
         {/* Dimension labels */}
         <text x="120" y="168" textAnchor="middle" fontSize="15" fontWeight="800" fill="#1E293B">

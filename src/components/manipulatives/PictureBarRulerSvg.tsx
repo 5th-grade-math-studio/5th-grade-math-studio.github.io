@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 export interface UnscaledGraphSvgProps {
   graphType: 'picture' | 'bar';
   title?: string;
@@ -21,6 +23,8 @@ export function UnscaledGraphSvg({
   ariaLabel,
   className = '',
 }: UnscaledGraphSvgProps) {
+  const uid = useId().replace(/:/g, '');
+  const barHatchId = `ug-bar-${uid}`;
   const ceiling = Math.max(
     5,
     maxCount ?? categories.reduce((m, c) => Math.max(m, Math.round(c.count)), 0)
@@ -63,6 +67,18 @@ export function UnscaledGraphSvg({
         className="h-auto w-full select-none"
         aria-hidden={interactive ? true : undefined}
       >
+        <defs>
+          <pattern
+            id={barHatchId}
+            width="7"
+            height="7"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="7" height="7" fill="#14b8a6" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#0f766e" strokeWidth="2" opacity="0.45" />
+          </pattern>
+        </defs>
         {/* Grid lines */}
         {Array.from({ length: ceiling + 1 }, (_, tick) => {
           const x = labelW + tick * stepW;
@@ -73,10 +89,10 @@ export function UnscaledGraphSvg({
                 y1={topPad}
                 x2={x}
                 y2={vbH - 22}
-                stroke={tick === 0 ? '#334155' : '#e2e8f0'}
-                strokeWidth={tick === 0 ? '2' : '1.2'}
+                stroke={tick === 0 ? '#1e293b' : '#cbd5e1'}
+                strokeWidth={tick === 0 ? '2.2' : '1.2'}
               />
-              <text x={x} y={vbH - 6} textAnchor="middle" fontSize="11" fontWeight="700" fill="#475569">
+              <text x={x} y={vbH - 6} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#334155">
                 {tick}
               </text>
             </g>
@@ -108,9 +124,9 @@ export function UnscaledGraphSvg({
                     width={Math.max(0, safeCount * stepW - 2)}
                     height={rowH - 12}
                     rx="6"
-                    fill="#14b8a6"
+                    fill={`url(#${barHatchId})`}
                     stroke="#0f766e"
-                    strokeWidth="1.8"
+                    strokeWidth="2.2"
                   />
                 )
               ) : (
@@ -118,15 +134,20 @@ export function UnscaledGraphSvg({
                   const cx = labelW + cIdx * stepW + stepW / 2;
                   const r = Math.min(11, stepW * 0.36);
                   return (
-                    <circle
-                      key={cIdx}
-                      cx={cx}
-                      cy={cy}
-                      r={r}
-                      fill="#f59e0b"
-                      stroke="#92400e"
-                      strokeWidth="1.8"
-                    />
+                    <g key={cIdx}>
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={r}
+                        fill="#f59e0b"
+                        stroke="#78350f"
+                        strokeWidth="2"
+                      />
+                      <path
+                        d={`M ${cx} ${cy - Math.max(2.5, r * 0.35)} L ${cx + Math.max(2.5, r * 0.35)} ${cy} L ${cx} ${cy + Math.max(2.5, r * 0.35)} L ${cx - Math.max(2.5, r * 0.35)} ${cy} Z`}
+                        fill="#fef3c7"
+                      />
+                    </g>
                   );
                 })
               )}
@@ -136,7 +157,7 @@ export function UnscaledGraphSvg({
                 y={cy + 4}
                 fontSize="12"
                 fontWeight="800"
-                fill="#334155"
+                fill="#1e293b"
               >
                 {hideCounts ? '?' : safeCount}
               </text>
@@ -209,6 +230,8 @@ export function RulerMeasureSvg({
   ariaLabel,
   className = '',
 }: RulerMeasureSvgProps) {
+  const uid = useId().replace(/:/g, '');
+  const objHatchId = `rm-obj-${uid}`;
   const safeMax = Math.max(1, Math.min(30, Math.round(maxUnits)));
   const safeObj = Math.max(0, Math.min(safeMax, Math.round(objectUnits)));
 
@@ -249,71 +272,85 @@ export function RulerMeasureSvg({
         )}
       </div>
 
-      <svg
-        viewBox={`0 0 ${vbW} ${vbH}`}
-        className="h-auto w-full select-none"
-        aria-hidden={interactive ? true : undefined}
-      >
-        {/* Object being measured aligned at 0 */}
-        {safeObj > 0 && (
-          <g>
-            <rect
-              x={leftPad}
-              y="18"
-              width={safeObj * stepW}
-              height="26"
-              rx="6"
-              fill="#d1fae5"
-              stroke="#047857"
-              strokeWidth="2.2"
-            />
-            <text
-              x={leftPad + (safeObj * stepW) / 2}
-              y="35"
-              textAnchor="middle"
-              fontSize="11"
-              fontWeight="800"
-              fill="#065f46"
+      <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+        <svg
+          viewBox={`0 0 ${vbW} ${vbH}`}
+          className="h-auto w-full min-w-[400px] max-w-[508px] shrink-0 select-none"
+          aria-hidden={interactive ? true : undefined}
+        >
+          <defs>
+            <pattern
+              id={objHatchId}
+              width="8"
+              height="8"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(-45)"
             >
-              {hideMeasurement ? `${objectLabel}: ?` : `${objectLabel} (${safeObj} ${unit})`}
-            </text>
-          </g>
-        )}
-
-        {/* Ruler body */}
-        <rect
-          x={leftPad - 8}
-          y="58"
-          width={rulerW + 16}
-          height="50"
-          rx="6"
-          fill="#fef3c7"
-          stroke="#92400e"
-          strokeWidth="2.2"
-        />
-
-        {Array.from({ length: safeMax + 1 }, (_, i) => {
-          const x = leftPad + i * stepW;
-          return (
-            <g key={i}>
-              <line x1={x} y1="58" x2={x} y2="78" stroke="#78350f" strokeWidth="2" />
-              {i < safeMax && (
-                <line
-                  x1={x + stepW / 2}
-                  y1="58"
-                  x2={x + stepW / 2}
-                  y2="70"
-                  stroke="#b45309"
-                  strokeWidth="1.2"
-                />
-              )}
-              <text x={x} y="96" textAnchor="middle" fontSize="11" fontWeight="800" fill="#78350f">
-                {i}
+              <rect width="8" height="8" fill="#d1fae5" />
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#047857" strokeWidth="1.8" opacity="0.3" />
+            </pattern>
+          </defs>
+          {/* Object being measured aligned at 0 */}
+          {safeObj > 0 && (
+            <g>
+              <rect
+                x={leftPad}
+                y="18"
+                width={safeObj * stepW}
+                height="26"
+                rx="6"
+                fill={`url(#${objHatchId})`}
+                stroke="#047857"
+                strokeWidth="2.4"
+              />
+              <text
+                x={leftPad + (safeObj * stepW) / 2}
+                y="35"
+                textAnchor="middle"
+                fontSize="12.5"
+                fontWeight="800"
+                fill="#065f46"
+              >
+                {hideMeasurement ? `${objectLabel}: ?` : `${objectLabel} (${safeObj} ${unit})`}
               </text>
             </g>
-          );
-        })}
-      </svg>
+          )}
+
+          {/* Ruler body */}
+          <rect
+            x={leftPad - 8}
+            y="58"
+            width={rulerW + 16}
+            height="50"
+            rx="6"
+            fill="#fef3c7"
+            stroke="#78350f"
+            strokeWidth="2.4"
+          />
+
+          {Array.from({ length: safeMax + 1 }, (_, i) => {
+            const x = leftPad + i * stepW;
+            return (
+              <g key={i}>
+                <line x1={x} y1="58" x2={x} y2="79" stroke="#1e293b" strokeWidth="2.2" />
+                {i < safeMax && (
+                  <line
+                    x1={x + stepW / 2}
+                    y1="58"
+                    x2={x + stepW / 2}
+                    y2="71"
+                    stroke="#78350f"
+                    strokeWidth="1.3"
+                  />
+                )}
+                <text x={x} y="97" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#1e293b">
+                  {i}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
 
       {interactive && onChangeUnits && (
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -396,12 +433,17 @@ export function ShapePartitionSvg({
   ariaLabel,
   className = '',
 }: ShapePartitionSvgProps) {
+  const uid = useId().replace(/:/g, '');
+  const shadePatternId = `sp-shade-${uid}`;
+  const flatPatternId = `sp-flat-${uid}`;
+  const curvedPatternId = `sp-curved-${uid}`;
+
   if (isShape3D(shape)) {
     const attr = SHAPE_3D_ATTRS[shape];
-    const faceFill = highlightFaces ? '#fef3c7' : '#eef2f6';
-    const faceStroke = highlightFaces ? '#b45309' : '#334155';
-    const curvedFill = highlightFaces ? '#e0e7ff' : '#eef2f6';
-    const curvedStroke = highlightFaces ? '#4338ca' : '#334155';
+    const faceFill = highlightFaces ? `url(#${flatPatternId})` : '#ffffff';
+    const faceStroke = highlightFaces ? '#92400e' : '#1e293b';
+    const curvedFill = highlightFaces ? `url(#${curvedPatternId})` : '#eef2f6';
+    const curvedStroke = highlightFaces ? '#3730a3' : '#1e293b';
 
     const computedAria =
       ariaLabel ??
@@ -436,6 +478,22 @@ export function ShapePartitionSvg({
         </div>
 
         <svg viewBox="0 0 220 180" className="h-40 w-48 select-none" aria-hidden="true">
+          <defs>
+            <pattern id={flatPatternId} width="8" height="8" patternUnits="userSpaceOnUse">
+              <rect width="8" height="8" fill="#fef3c7" />
+              <circle cx="4" cy="4" r="1.3" fill="#b45309" opacity="0.45" />
+            </pattern>
+            <pattern
+              id={curvedPatternId}
+              width="7"
+              height="7"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <rect width="7" height="7" fill="#e0e7ff" />
+              <line x1="0" y1="0" x2="0" y2="7" stroke="#4338ca" strokeWidth="1.8" opacity="0.35" />
+            </pattern>
+          </defs>
           {shape === 'cube' && (
             <g>
               <polygon points="55,60 125,60 125,130 55,130" fill={faceFill} stroke={faceStroke} strokeWidth="2.5" />
@@ -546,15 +604,27 @@ export function ShapePartitionSvg({
         className="h-40 w-48 select-none"
         aria-hidden={interactive ? true : undefined}
       >
+        <defs>
+          <pattern
+            id={shadePatternId}
+            width="8"
+            height="8"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="8" height="8" fill="#fb7185" />
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#881337" strokeWidth="2.2" opacity="0.55" />
+          </pattern>
+        </defs>
         {shape === 'circle' ? (
           safeParts === 1 ? (
             <circle
               cx="110"
               cy="90"
               r="68"
-              fill={safeShaded >= 1 ? '#fb7185' : '#eef2f6'}
-              stroke="#334155"
-              strokeWidth="2.5"
+              fill={safeShaded >= 1 ? `url(#${shadePatternId})` : '#ffffff'}
+              stroke="#1e293b"
+              strokeWidth="2.6"
             />
           ) : (
             Array.from({ length: safeParts }, (_, idx) => {
@@ -563,9 +633,9 @@ export function ShapePartitionSvg({
                 <path
                   key={idx}
                   d={renderCirclePartPath(idx, safeParts)}
-                  fill={isShaded ? '#fb7185' : '#eef2f6'}
-                  stroke="#334155"
-                  strokeWidth="2.5"
+                  fill={isShaded ? `url(#${shadePatternId})` : '#ffffff'}
+                  stroke="#1e293b"
+                  strokeWidth="2.6"
                 />
               );
             })
@@ -585,9 +655,9 @@ export function ShapePartitionSvg({
                   y={rectBounds.y + row * ph}
                   width={pw}
                   height={ph}
-                  fill={isShaded ? '#fb7185' : '#eef2f6'}
-                  stroke="#334155"
-                  strokeWidth="2.5"
+                  fill={isShaded ? `url(#${shadePatternId})` : '#ffffff'}
+                  stroke="#1e293b"
+                  strokeWidth="2.6"
                 />
               );
             }
@@ -599,9 +669,9 @@ export function ShapePartitionSvg({
                 y={rectBounds.y}
                 width={pw}
                 height={rectBounds.h}
-                fill={isShaded ? '#fb7185' : '#eef2f6'}
-                stroke="#334155"
-                strokeWidth="2.5"
+                fill={isShaded ? `url(#${shadePatternId})` : '#ffffff'}
+                stroke="#1e293b"
+                strokeWidth="2.6"
               />
             );
           })

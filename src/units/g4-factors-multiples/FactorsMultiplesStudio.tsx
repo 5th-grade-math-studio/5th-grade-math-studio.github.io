@@ -287,6 +287,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const currentTabFromParams = parseTab(params.tab);
   const demoStepCount = useMemo(() => {
@@ -598,7 +599,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   );
 
   const handleSprintSubmitNumeric = useCallback(() => {
-    if (sprintSolved || sprintProblem.kind === 'prime-check') return;
+    if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind === 'prime-check') return;
     const raw = sprintInput.trim();
     if (!raw) return;
     if (!/^\d+$/.test(raw)) {
@@ -653,6 +654,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
     setSprintFeedback({ ok, message });
     playSound(ok ? 'correct' : 'nudge');
     if (ok) {
+      sprintCheckLockRef.current = true;
       setSprintSolved(true);
       setSprintStats((prev) => ({
         score: prev.score + 20,
@@ -668,11 +670,12 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
   const handleSprintChoice = useCallback(
     (choice: 'prime' | 'composite') => {
-      if (sprintSolved || sprintProblem.kind !== 'prime-check') return;
+      if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind !== 'prime-check') return;
       const fb = getPrimeClassificationFeedback(sprintProblem.target, choice);
       setSprintFeedback({ ok: fb.ok, message: fb.message });
       playSound(fb.ok ? 'correct' : 'nudge');
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,
@@ -690,6 +693,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
 
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit1Tab) => {
+      sprintCheckLockRef.current = false;
       setSprintProblem(
         generateG4Unit1SprintProblem(nextTab ?? tab, Math.random, getG4Unit1SprintKey(sprintProblem))
       );

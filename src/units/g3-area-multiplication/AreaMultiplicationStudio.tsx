@@ -145,6 +145,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintCutMode, setSprintCutMode] = useState<CompositeCutMode>('horizontal');
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -281,6 +282,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     resetGuided();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
     setMode(nextMode, { tab });
   };
@@ -632,7 +634,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
 
   // Sprint logic
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     let fb;
     if (sprintProblem.kind === 'tiling') {
       fb = getTilingFeedback(sprintInput, sprintProblem.rows, sprintProblem.cols);
@@ -654,6 +656,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     }
 
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ ok: true, text: fb.message });
@@ -688,6 +691,7 @@ export function AreaMultiplicationStudio({ params, updateParams }: AreaMultiplic
     }
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
     window.setTimeout(() => sprintInputRef.current?.focus(), 0);
   };

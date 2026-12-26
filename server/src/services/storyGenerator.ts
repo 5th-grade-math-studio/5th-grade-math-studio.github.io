@@ -252,10 +252,10 @@ const FIXED_IDIOM_GROUPS: ReadonlyArray<RegExp[]> = [
 ];
 
 const ENGLISH_MATH_LEAK_RE =
-  /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:quotient|remainder|numerator|denominator|dividend|addend|subtrahend|tenths?|hundredths?|thousandths?|perimeter|symmetry|fraction|volume|angle|product|difference|factor pair|unknown factor|scale factor|multiple|sum|area|mixed number|equivalent fraction|number line|coordinate plane|ordered pair|place value)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/i;
+  /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:quotient|remainder|numerator|denominator|dividend|addend|subtrahend|tenths?|hundredths?|thousandths?|perimeter|symmetry|fraction|volume|angle|product|difference|factor pair|unknown factor|scale factor|multiple|sum|area|mixed number|equivalent fraction|number line|coordinate plane|ordered pair|place value|square|triangle|rectangle|rhombus|trapezoid|hexagon|pentagon|cube|sphere|cone|cylinder|halves|thirds|fourths|prime|composite|acute|obtuse|straight|hundreds|tens|ones|length|width|height|inches|pounds|ounces|gallons|quarts|minutes|hours|cents|dollars|pennies|nickels|dimes|ruler|beaker|clock|hour hand|minute hand|line plot|bar graph|picture graph|greater than|less than|equal to)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/i;
 
 const ENGLISH_BOILERPLATE_IN_ES_RE =
-  /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:How many|How much|How tall|How long|How far|How old|How fast|What fraction|What is(?: the)?|What are(?: the)?|Find the|Which of|Write the|Solve for|Round to|altogether|in all|each crate|in total|Multiply|Subtract|Compare|Add the|Share equally|Show your work)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/i;
+  /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:How many|How much|How tall|How long|How far|How old|How fast|What fraction|What is(?: the)?|What are(?: the)?|Find the|Which of|Which shape|Which number|Write the|Solve for|Round to|Explain your|Order these|Measure the|Count the|Start at|Skip-count|shortest to longest|longest to shortest|altogether|in all|each crate|in total|Multiply|Subtract|Compare|Add the|Share equally|Show your work)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/i;
 
 const SPANISH_COMMON_TOKENS_RE =
   /(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:de|la|el|en|los|las|un|una|con|por|para|cada|cu[aá]ntos|cu[aá]ntas|entre|tiene|tienen|hay|son|del|al|si|y|o|es|m[aá]s|menos|total|cajas|grupos|partes|metros|litros|horas|minutos|reparte|suma|resta|multiplica|divide|compara)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/gi;
@@ -602,7 +602,12 @@ function checkSpanishLanguageAndTerminology(
   }
   if (opts.vocab) {
     for (const v of opts.vocab) {
-      if (ENGLISH_MATH_LEAK_RE.test(v.term) || ENGLISH_MATH_LEAK_RE.test(v.definition)) {
+      if (
+        ENGLISH_MATH_LEAK_RE.test(v.term) ||
+        ENGLISH_MATH_LEAK_RE.test(v.definition) ||
+        ENGLISH_BOILERPLATE_IN_ES_RE.test(v.term) ||
+        ENGLISH_BOILERPLATE_IN_ES_RE.test(v.definition)
+      ) {
         return `Spanish vocab "${v.term}" contains English-only math terminology.`;
       }
     }
@@ -1133,7 +1138,12 @@ export async function generateWorksheetStories(
   });
 
   const cleanVocab = sanitizeVocab(raw.vocab).filter((v) =>
-    isSpanish ? !ENGLISH_MATH_LEAK_RE.test(v.term) && !ENGLISH_MATH_LEAK_RE.test(v.definition) : true
+    isSpanish
+      ? !ENGLISH_MATH_LEAK_RE.test(v.term) &&
+        !ENGLISH_MATH_LEAK_RE.test(v.definition) &&
+        !ENGLISH_BOILERPLATE_IN_ES_RE.test(v.term) &&
+        !ENGLISH_BOILERPLATE_IN_ES_RE.test(v.definition)
+      : true
   );
 
   return {

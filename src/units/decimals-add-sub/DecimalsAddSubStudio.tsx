@@ -116,6 +116,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
   const [sprintInput, setSprintInput] = useState('');
   const [sprintStatus, setSprintStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintRevealed, setSprintRevealed] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const applyProblem = useCallback(
     (nextA: string, nextB: string, nextOp: AddSubOp) => {
@@ -218,8 +219,9 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
   }, [activeGuidedStep, guidedInput, guidedStepIdx, solution.steps.length, playSound]);
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintRevealed || !sprintInput.trim()) return;
+    if (sprintCheckLockRef.current || sprintRevealed || !sprintInput.trim()) return;
     if (decimalsEqual(sprintInput, sprintSol.resultStr)) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintStats((prev) => ({
         score: prev.score + 25,
@@ -242,6 +244,7 @@ export function DecimalsAddSubStudio({ params, updateParams }: DecimalsAddSubStu
 
   const nextSprintProblem = (filter: 'mixed' | AddSubOp = sprintOpFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((p) => generateAddSubProblem({ op: filter, prevKey: p.key }));
     setSprintInput('');
     setSprintStatus(null);

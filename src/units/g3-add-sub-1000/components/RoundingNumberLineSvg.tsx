@@ -85,7 +85,7 @@ export function RoundingNumberLineSvg({
       <div className="flex justify-start overflow-x-auto px-1 pb-1 sm:justify-center">
         <svg
           viewBox={`0 0 ${width} 196`}
-          className="h-auto w-full max-w-[660px] select-none"
+          className="h-auto w-full min-w-[490px] max-w-[660px] shrink-0 select-none"
           role="img"
           aria-label={`Rounding number line from ${result.lower} to ${result.upper} with midpoint ${result.midpoint}`}
         >
@@ -113,7 +113,7 @@ export function RoundingNumberLineSvg({
                 x={startX + span * 0.25}
                 y={lineY + 86}
                 textAnchor="middle"
-                fontSize="11.5"
+                fontSize="12"
                 fontWeight="800"
                 fill={!isUp ? '#065f46' : '#64748b'}
               >
@@ -123,7 +123,7 @@ export function RoundingNumberLineSvg({
                 x={startX + span * 0.75}
                 y={lineY + 86}
                 textAnchor="middle"
-                fontSize="11.5"
+                fontSize="12"
                 fontWeight="800"
                 fill={isUp ? '#065f46' : '#64748b'}
               >
@@ -210,7 +210,7 @@ export function RoundingNumberLineSvg({
             >
               {revealMidpoint ? result.midpoint.toLocaleString('en-US') : '?'}
             </text>
-            <text x={midX} y={lineY + 69} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#4338ca">
+            <text x={midX} y={lineY + 69} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#4338ca">
               Midpoint
             </text>
           </g>

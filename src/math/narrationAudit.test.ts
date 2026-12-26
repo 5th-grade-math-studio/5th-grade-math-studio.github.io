@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   inspectTextForNarrationIssues,
   runNarrationAudit,
+  runSpanishSpeechHygieneAudit,
   runSpeechHygieneAudit,
   scanFalsyZeroGradePatterns,
   scanUnsafeArticleInterpolations,
@@ -107,9 +108,13 @@ describe('narration, copy hygiene, and falsy-zero GradeId audit', () => {
     expect(findings).toEqual([]);
   });
 
-  it('produces clean spoken read-aloud output with zero raw tally/math/blank symbol leaks', () => {
+  it('produces clean spoken read-aloud output with zero raw tally/math/blank symbol leaks (EN & ES)', () => {
+    const speechEs = runSpanishSpeechHygieneAudit();
+    expect(speechEs.checked).toBeGreaterThan(100);
+    expect(speechEs.findings).toEqual([]);
+
     const speech = runSpeechHygieneAudit();
-    expect(speech.checked).toBeGreaterThan(500);
+    expect(speech.checked).toBeGreaterThan(500 + speechEs.checked);
     expect(speech.findings).toEqual([]);
   });
 

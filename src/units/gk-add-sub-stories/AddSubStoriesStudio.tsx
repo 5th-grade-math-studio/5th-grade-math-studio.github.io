@@ -200,6 +200,7 @@ export function AddSubStoriesStudio({ params, updateParams }: AddSubStoriesStudi
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -329,6 +330,7 @@ export function AddSubStoriesStudio({ params, updateParams }: AddSubStoriesStudi
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -383,10 +385,11 @@ export function AddSubStoriesStudio({ params, updateParams }: AddSubStoriesStudi
 
   const handleSprintCheck = useCallback(
     (override?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const guess = override ?? sprintInput;
       const fb = getGkAddSubFeedback(guess, sprintProblem.solution);
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintInput(guess);
@@ -413,6 +416,7 @@ export function AddSubStoriesStudio({ params, updateParams }: AddSubStoriesStudi
 
   const handleNextSprint = (nextFilter: 'all' | GkUnit4Tab = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateGkUnit4SprintProblem(nextFilter, Math.random, getGkUnit4SprintKey(prev))
     );

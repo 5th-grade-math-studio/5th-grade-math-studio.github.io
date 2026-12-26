@@ -1,7 +1,15 @@
 import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import type { PdfWorkspaceSpec } from '../../services/cloudApi.ts';
 import { formatQuarterInches, parseQuarterInchInput } from '../g3MeasurementTime.ts';
-import { mapWholeToCols, parseWhole, type SingleTopic } from './shared.ts';
+import { sanitizeWinAnsiLabel, translateChoiceLabel } from '../spanishRemixLabels.ts';
+import {
+  applyRemixedLabelsToVisual,
+  mapWholeToCols,
+  parseWhole,
+  translatePlaceColumns,
+  type DeriveVisualOptions,
+  type SingleTopic,
+} from './shared.ts';
 
 function deriveG3Unit1(prompt: string): WorksheetVisual | undefined {
   const arrayMatch = prompt.match(/array has (\d+) rows with (\d+) tiles in each row/i);
@@ -471,11 +479,19 @@ const G3_VISUAL_DERIVERS: Partial<Record<SingleTopic, (prompt: string) => Worksh
   'g3-unit-7': deriveG3Unit7,
 };
 
-export function deriveG3TopicPrintVisual(topic: SingleTopic, prompt: string): WorksheetVisual | undefined {
-  return G3_VISUAL_DERIVERS[topic]?.(prompt);
+export function deriveG3TopicPrintVisual(
+  topic: SingleTopic,
+  prompt: string,
+  opts?: DeriveVisualOptions
+): WorksheetVisual | undefined {
+  const visual = G3_VISUAL_DERIVERS[topic]?.(prompt);
+  return visual ? applyRemixedLabelsToVisual(visual, prompt, opts) : undefined;
 }
 
-export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWorkspaceSpec | undefined {
+export function g3WorksheetVisualToPdfWorkspace(
+  visual: WorksheetVisual,
+  opts?: DeriveVisualOptions
+): PdfWorkspaceSpec | undefined {
   switch (visual.kind) {
     case 'g3-equal-groups': {
       if (visual.variant === 'array') {
@@ -490,10 +506,13 @@ export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         };
       }
       const parts = Math.max(1, Math.min(16, visual.groups));
+      const cleanItem = visual.itemLabel ? sanitizeWinAnsiLabel(visual.itemLabel, 22) : '';
+      const totalLabel = cleanItem ? sanitizeWinAnsiLabel(`? ${cleanItem}`, 24) : undefined;
       return {
         kind: 'tape-diagram',
         parts,
         partLabel: String(visual.size),
+        ...(totalLabel ? { totalLabel } : {}),
         multiplier: parts,
       };
     }
@@ -544,7 +563,10 @@ export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
           visual.mid === undefined &&
           visual.upper === undefined
         ) {
-          const cols = visual.a >= 1000 ? ['Th', 'H', 'T', 'O'] : ['H', 'T', 'O'];
+          const cols = translatePlaceColumns(
+            visual.a >= 1000 ? ['Th', 'H', 'T', 'O'] : ['H', 'T', 'O'],
+            opts?.language
+          );
           return {
             kind: 'place-value-table',
             columns: cols,
@@ -574,7 +596,10 @@ export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
       const bVal = visual.b ?? 0;
       const useThousands =
         visual.a >= 1000 || bVal >= 1000 || (visual.variant === 'add' && visual.a + bVal >= 1000);
-      const cols = useThousands ? ['Th', 'H', 'T', 'O'] : ['H', 'T', 'O'];
+      const cols = translatePlaceColumns(
+        useThousands ? ['Th', 'H', 'T', 'O'] : ['H', 'T', 'O'],
+        opts?.language
+      );
       return {
         kind: 'place-value-table',
         columns: cols,
@@ -796,7 +821,9 @@ export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         return {
           kind: 'shape-diagram',
           shapeType: 'polygon',
-          shapeLabel: visual.shapeId,
+          ...(visual.shapeId
+            ? { shapeLabel: translateChoiceLabel(visual.shapeId, opts?.language ?? 'en') }
+            : {}),
         };
       }
       const sides = (visual.sides && visual.sides.length >= 3 ? visual.sides : [5, 3, 5, 3]).map((s) =>
@@ -808,7 +835,9 @@ export function g3WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         sides: sides.slice(0, 12),
         ...(visual.missingIndex !== undefined ? { missingIndex: visual.missingIndex } : {}),
         ...(visual.knownPerimeter !== undefined ? { knownPerimeter: visual.knownPerimeter } : {}),
-        ...(visual.shapeId ? { shapeLabel: visual.shapeId } : {}),
+        ...(visual.shapeId
+          ? { shapeLabel: translateChoiceLabel(visual.shapeId, opts?.language ?? 'en') }
+          : {}),
       };
     }
 

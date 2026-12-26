@@ -120,6 +120,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const within10Sol = useMemo(() => {
@@ -270,6 +271,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -397,13 +399,14 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
   };
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const fb =
       sprintProblem.kind === 'within-10'
         ? getWithin10Feedback(sprintInput, sprintProblem.solution)
         : getG1DataFeedback(sprintInput, sprintProblem.question);
 
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -427,6 +430,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
 
   const handleNextSprint = () => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateG1Unit1SprintProblem(sprintFilter, Math.random, getG1Unit1SprintKey(prev))
     );
@@ -1357,6 +1361,7 @@ export function AddSubDataStudio({ params, updateParams }: AddSubDataStudioProps
                     );
                     setSprintInput('');
                     setSprintFeedback(null);
+                    sprintCheckLockRef.current = false;
                     setSprintSolved(false);
                   }}
                   aria-pressed={sprintFilter === f.id}

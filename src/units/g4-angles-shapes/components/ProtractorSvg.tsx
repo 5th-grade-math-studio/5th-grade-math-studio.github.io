@@ -15,12 +15,14 @@ export function ProtractorSvg({
 }: ProtractorSvgProps) {
   const safeDeg = clampDegree(deg, 0, 180);
   const rad = (safeDeg * Math.PI) / 180;
-  const cx = 175;
-  const cy = 166;
+  const cx = 184;
+  const cy = 176;
   const r = 122;
   const rayLen = r + 14;
   const tx = cx + rayLen * Math.cos(rad);
   const ty = cy - rayLen * Math.sin(rad);
+  const outerLabelR = r + 19;
+  const innerLabelR = r - 24;
 
   const arcR = 44;
   const ax = cx + arcR * Math.cos(rad);
@@ -32,8 +34,8 @@ export function ProtractorSvg({
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/50 p-2 sm:p-3">
       <svg
-        viewBox="0 0 350 202"
-        className="h-auto w-full max-w-[460px]"
+        viewBox="0 0 368 220"
+        className="h-auto w-full max-w-[500px]"
         role="img"
         aria-label={
           hideAngleBadge
@@ -43,9 +45,9 @@ export function ProtractorSvg({
       >
         {/* Translucent protractor semicircle body */}
         <path
-          d={`M ${cx - r - 8} ${cy} A ${r + 8} ${r + 8} 0 0 1 ${cx + r + 8} ${cy} L ${cx + r + 8} ${cy + 14} L ${cx - r - 8} ${cy + 14} Z`}
+          d={`M ${cx - r - 8} ${cy} A ${r + 8} ${r + 8} 0 0 1 ${cx + r + 8} ${cy} L ${cx + r + 8} ${cy + 18} L ${cx - r - 8} ${cy + 18} Z`}
           fill="#ffffff"
-          fillOpacity="0.92"
+          fillOpacity="0.94"
           stroke="#94a3b8"
           strokeWidth="1.5"
         />
@@ -74,49 +76,6 @@ export function ProtractorSvg({
             />
           );
         })}
-
-        {/* Outer scale (0..180 left-to-right) & Inner scale (180..0 left-to-right, so 0 is on the right ray) */}
-        {majorLabels.map((innerDeg) => {
-          const tRad = (innerDeg * Math.PI) / 180;
-          const outerDeg = 180 - innerDeg;
-          const outerLabelR = r + 18;
-          const innerLabelR = r - 23;
-          const isHighlight = !hideAngleBadge && innerDeg === safeDeg;
-          return (
-            <g key={innerDeg}>
-              {/* Outer scale */}
-              <text
-                x={cx + outerLabelR * Math.cos(tRad)}
-                y={cy - outerLabelR * Math.sin(tRad) + 3}
-                textAnchor="middle"
-                fontSize="8"
-                fontWeight="700"
-                fill="#64748b"
-              >
-                {outerDeg}
-              </text>
-              {/* Inner scale (matches right-pointing 0 deg base ray) */}
-              <text
-                x={cx + innerLabelR * Math.cos(tRad)}
-                y={cy - innerLabelR * Math.sin(tRad) + 3}
-                textAnchor="middle"
-                fontSize={isHighlight ? '9.5' : '8'}
-                fontWeight={isHighlight ? '900' : '800'}
-                fill={isHighlight ? '#3730a3' : '#1e293b'}
-              >
-                {innerDeg}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Scale Legend Labels near base */}
-        <text x={cx + r - 18} y={cy + 11} textAnchor="middle" fontSize="7" fontWeight="800" fill="#4f46e5">
-          0° Inner
-        </text>
-        <text x={cx - r + 18} y={cy + 11} textAnchor="middle" fontSize="7" fontWeight="700" fill="#64748b">
-          0° Outer
-        </text>
 
         {/* Shaded sector arc (explicitly guard 0 deg and 180 deg) */}
         {safeDeg > 0 && safeDeg < 180 && (
@@ -178,24 +137,88 @@ export function ProtractorSvg({
         {/* Center vertex dot */}
         <circle cx={cx} cy={cy} r="4.2" fill="#0f172a" stroke="#ffffff" strokeWidth="1.5" />
 
+        {/* Degree label backing halos drawn AFTER rays so rays never slice through numerals */}
+        {majorLabels.map((innerDeg) => {
+          const tRad = (innerDeg * Math.PI) / 180;
+          return (
+            <g key={`halo-${innerDeg}`}>
+              <circle
+                cx={cx + outerLabelR * Math.cos(tRad)}
+                cy={cy - outerLabelR * Math.sin(tRad)}
+                r="8.5"
+                fill="#ffffff"
+                fillOpacity="0.94"
+              />
+              <circle
+                cx={cx + innerLabelR * Math.cos(tRad)}
+                cy={cy - innerLabelR * Math.sin(tRad)}
+                r="8.5"
+                fill="#ffffff"
+                fillOpacity="0.94"
+              />
+            </g>
+          );
+        })}
+
+        {/* Outer scale (0..180 left-to-right) & Inner scale (180..0 left-to-right, so 0 is on the right ray) */}
+        {majorLabels.map((innerDeg) => {
+          const tRad = (innerDeg * Math.PI) / 180;
+          const outerDeg = 180 - innerDeg;
+          const isHighlight = !hideAngleBadge && innerDeg === safeDeg;
+          return (
+            <g key={innerDeg}>
+              {/* Outer scale */}
+              <text
+                x={cx + outerLabelR * Math.cos(tRad)}
+                y={cy - outerLabelR * Math.sin(tRad) + 3.2}
+                textAnchor="middle"
+                fontSize="9.5"
+                fontWeight="700"
+                fill="#475569"
+              >
+                {outerDeg}
+              </text>
+              {/* Inner scale (matches right-pointing 0 deg base ray) */}
+              <text
+                x={cx + innerLabelR * Math.cos(tRad)}
+                y={cy - innerLabelR * Math.sin(tRad) + 3.2}
+                textAnchor="middle"
+                fontSize={isHighlight ? '10.5' : '9.5'}
+                fontWeight={isHighlight ? '900' : '800'}
+                fill={isHighlight ? '#3730a3' : '#1e293b'}
+              >
+                {innerDeg}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Scale Legend Labels near base */}
+        <text x={cx + r - 22} y={cy + 13} textAnchor="middle" fontSize="9" fontWeight="800" fill="#4f46e5">
+          0° Inner
+        </text>
+        <text x={cx - r + 22} y={cy + 13} textAnchor="middle" fontSize="9" fontWeight="700" fill="#475569">
+          0° Outer
+        </text>
+
         {/* Optional angle pill inside SVG */}
         {!hideAngleBadge && (
           <g>
             <rect
-              x={cx - 32}
-              y={cy + 16}
-              width="64"
-              height="18"
-              rx="9"
+              x={cx - 34}
+              y={cy + 20}
+              width="68"
+              height="20"
+              rx="10"
               fill="#e0e7ff"
               stroke="#6366f1"
               strokeWidth="1.2"
             />
             <text
               x={cx}
-              y={cy + 28}
+              y={cy + 33.5}
               textAnchor="middle"
-              fontSize="10.5"
+              fontSize="11"
               fontWeight="900"
               fill="#312e81"
             >
@@ -207,9 +230,9 @@ export function ProtractorSvg({
         {showCircleTurn && !hideAngleBadge && (
           <text
             x={cx}
-            y={12}
+            y={14}
             textAnchor="middle"
-            fontSize="9.5"
+            fontSize="10.5"
             fontWeight="800"
             fill="#065f46"
           >

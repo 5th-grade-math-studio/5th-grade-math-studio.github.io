@@ -195,6 +195,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     sprintProblem.kind === 'equivalence' ? String(sprintProblem.targetDen) : ''
   );
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
   const [activeField, setActiveField] = useState<ActiveField>('num');
@@ -522,6 +523,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
         Math.random,
         sprintProblem.key
       );
+      sprintCheckLockRef.current = false;
       setSprintProblem(next);
       setSprintNumInput('');
       setSprintDenInput(next.kind === 'equivalence' ? String(next.targetDen) : '');
@@ -533,7 +535,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
   );
 
   const handleSprintNumericCheck = useCallback(() => {
-    if (sprintSolved || sprintProblem.kind === 'compare') return;
+    if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind === 'compare') return;
     if (sprintProblem.kind === 'number-line') {
       const fb = checkNumberLineFractionAttempt(
         sprintProblem.num,
@@ -550,6 +552,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
       setSprintFeedback({ ok: fb.ok, message: fb.message });
       playSound(fb.ok ? 'correct' : 'nudge');
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,
@@ -580,6 +583,7 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
     setSprintFeedback({ ok: fb.ok, message: fb.message });
     playSound(fb.ok ? 'correct' : 'nudge');
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       setSprintSolved(true);
       setSprintStats((prev) => ({
         score: prev.score + 20,
@@ -595,11 +599,12 @@ export function FractionsNumberLineStudio({ params, updateParams }: FractionsNum
 
   const handleSprintCompareChoice = useCallback(
     (choice: '<' | '=' | '>') => {
-      if (sprintSolved || sprintProblem.kind !== 'compare') return;
+      if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind !== 'compare') return;
       const fb = checkG3CompareAttempt(sprintProblem.a, sprintProblem.b, choice);
       setSprintFeedback({ ok: fb.ok, message: fb.message });
       playSound(fb.ok ? 'correct' : 'nudge');
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,

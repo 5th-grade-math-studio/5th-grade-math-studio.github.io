@@ -195,6 +195,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const tabFromParams = parseTab(params.tab);
   const demoStepCount = useMemo(() => {
@@ -589,6 +590,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   // Sprint handlers
   const nextSprintProblem = useCallback(
     (nextTab?: G3Unit7Tab) => {
+      sprintCheckLockRef.current = false;
       setSprintProblem((prev) =>
         generateG3Unit7SprintProblem(nextTab ?? tab, Math.random, prev.key)
       );
@@ -600,7 +602,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
   );
 
   const handleSprintNumericSubmit = useCallback(() => {
-    if (sprintSolved || sprintProblem.kind === 'quad-classify') return;
+    if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind === 'quad-classify') return;
     const raw = sprintInput.trim();
     if (!raw) return;
     const val = Number.parseInt(raw, 10);
@@ -632,6 +634,7 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
     setSprintFeedback({ ok, message });
     playSound(ok ? 'correct' : 'nudge');
     if (ok) {
+      sprintCheckLockRef.current = true;
       setSprintSolved(true);
       setSprintStats((prev) => ({
         score: prev.score + 20,
@@ -647,11 +650,12 @@ export function ShapesPerimeterStudio({ params, updateParams }: ShapesPerimeterS
 
   const handleSprintTrueFalse = useCallback(
     (choice: boolean) => {
-      if (sprintSolved || sprintProblem.kind !== 'quad-classify') return;
+      if (sprintCheckLockRef.current || sprintSolved || sprintProblem.kind !== 'quad-classify') return;
       const ok = choice === sprintProblem.answer;
       setSprintFeedback({ ok, message: sprintProblem.explanation });
       playSound(ok ? 'correct' : 'nudge');
       if (ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,

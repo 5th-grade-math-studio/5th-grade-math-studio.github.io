@@ -124,6 +124,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -287,6 +288,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -417,7 +419,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
 
   const handleSprintCheck = useCallback(
     (override?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const guess = override ?? sprintInput;
 
       let fb: { ok: boolean; kind: string; message: string };
@@ -448,6 +450,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
       }
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -473,6 +476,7 @@ export function GeometryTimeStudio({ params, updateParams }: GeometryTimeStudioP
 
   const handleNextSprint = (nextFilter: 'all' | G1Unit7Tab = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateG1Unit7SprintProblem(nextFilter, Math.random, getG1Unit7SprintKey(prev))
     );

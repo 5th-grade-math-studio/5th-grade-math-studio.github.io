@@ -3,10 +3,13 @@ import type { PdfWorkspaceSpec } from '../../services/cloudApi.ts';
 import { solveSinglePrism } from '../volume.ts';
 import {
   SUPERSCRIPT_EXPONENTS,
+  applyRemixedLabelsToVisual,
   decomposeExpanded,
   mapDecimalToCols,
   parseDimLabel,
   parseWhole,
+  translatePlaceColumns,
+  type DeriveVisualOptions,
   type SingleTopic,
 } from './shared.ts';
 
@@ -312,11 +315,19 @@ const G5_VISUAL_DERIVERS: Partial<Record<SingleTopic, (prompt: string) => Worksh
   'unit-7': deriveUnit7,
 };
 
-export function deriveG5TopicPrintVisual(topic: SingleTopic, prompt: string): WorksheetVisual | undefined {
-  return G5_VISUAL_DERIVERS[topic]?.(prompt);
+export function deriveG5TopicPrintVisual(
+  topic: SingleTopic,
+  prompt: string,
+  opts?: DeriveVisualOptions
+): WorksheetVisual | undefined {
+  const visual = G5_VISUAL_DERIVERS[topic]?.(prompt);
+  return visual ? applyRemixedLabelsToVisual(visual, prompt, opts) : undefined;
 }
 
-export function g5WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWorkspaceSpec | undefined {
+export function g5WorksheetVisualToPdfWorkspace(
+  visual: WorksheetVisual,
+  opts?: DeriveVisualOptions
+): PdfWorkspaceSpec | undefined {
   switch (visual.kind) {
     case 'box-division':
       return {
@@ -334,7 +345,10 @@ export function g5WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
       };
 
     case 'powers-of-ten': {
-      const cols = ['TTh', 'Th', 'H', 'T', 'O', '.', 't', 'h', 'th'];
+      const cols = translatePlaceColumns(
+        ['TTh', 'Th', 'H', 'T', 'O', '.', 't', 'h', 'th'],
+        opts?.language
+      );
       return {
         kind: 'place-value-table',
         columns: cols,
@@ -350,10 +364,12 @@ export function g5WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
           visual.upper === undefined
         ) {
           const [intPart = ''] = visual.a.trim().replace(/,/g, '').split('.');
-          const cols =
+          const cols = translatePlaceColumns(
             intPart.replace(/[^0-9]/g, '').length >= 3
               ? ['H', 'T', 'O', '.', 't', 'h', 'th']
-              : ['T', 'O', '.', 't', 'h', 'th'];
+              : ['T', 'O', '.', 't', 'h', 'th'],
+            opts?.language
+          );
           return {
             kind: 'place-value-table',
             columns: cols,
@@ -381,7 +397,7 @@ export function g5WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
         };
       }
       if (visual.variant === 'compare') {
-        const cols = ['O', '.', 't', 'h', 'th'];
+        const cols = translatePlaceColumns(['O', '.', 't', 'h', 'th'], opts?.language);
         return {
           kind: 'place-value-table',
           columns: cols,
@@ -391,7 +407,7 @@ export function g5WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
           ],
         };
       }
-      const cols = ['H', 'T', 'O', '.', 't', 'h', 'th'];
+      const cols = translatePlaceColumns(['H', 'T', 'O', '.', 't', 'h', 'th'], opts?.language);
       return {
         kind: 'place-value-table',
         columns: cols,
@@ -406,16 +422,19 @@ export function g5WorksheetVisualToPdfWorkspace(visual: WorksheetVisual): PdfWor
       });
       // Replace '#' with standard place labels aligned around decimal point
       const dotIdx = cols.indexOf('.');
-      const namedCols = cols.map((c, idx) => {
-        if (c === '.') return '.';
-        if (dotIdx === -1) return ['TTh', 'Th', 'H', 'T', 'O'][5 - cols.length + idx] ?? 'D';
-        if (idx < dotIdx) {
-          const dist = dotIdx - 1 - idx;
-          return ['O', 'T', 'H', 'Th', 'TTh'][dist] ?? 'W';
-        }
-        const fracDist = idx - dotIdx - 1;
-        return ['t', 'h', 'th'][fracDist] ?? 'd';
-      });
+      const namedCols = translatePlaceColumns(
+        cols.map((c, idx) => {
+          if (c === '.') return '.';
+          if (dotIdx === -1) return ['TTh', 'Th', 'H', 'T', 'O'][5 - cols.length + idx] ?? 'D';
+          if (idx < dotIdx) {
+            const dist = dotIdx - 1 - idx;
+            return ['O', 'T', 'H', 'Th', 'TTh'][dist] ?? 'W';
+          }
+          const fracDist = idx - dotIdx - 1;
+          return ['t', 'h', 'th'][fracDist] ?? 'd';
+        }),
+        opts?.language
+      );
       return {
         kind: 'decimals-add-sub',
         op: visual.op,

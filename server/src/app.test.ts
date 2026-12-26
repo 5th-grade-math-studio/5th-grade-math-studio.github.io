@@ -4,9 +4,13 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 import {
+  auditPdfPageGeometry,
   auditPdfRequests,
   buildAll32KindsSelfTestRequests,
+  extractPdfPagesInfo,
+  extractPdfStreams,
 } from '../scripts/auditPdfWorkspaces.js';
+import { SPANISH_PDF_LABELS } from './services/pdfLabels.js';
 import {
   getGradeReadingCalibration,
   verifyRemixedStory,
@@ -1809,5 +1813,270 @@ describe('R2-B hardened Story Remix & Worksheet routes', () => {
     expect(res.body.items[0].usedFallback).toBe(true);
     expect(res.body.items[0].scenario).toBe('Divide 768 by 24.');
     expect(res.body.items[1].usedFallback).toBe(false);
+  });
+
+  it('validates Spanish /api/v1/stories/remix schema & fallback and round-trips Spanish /api/v1/pdf/worksheet with localized choices and workspaces', async () => {
+    const generateJson = vi.fn<StoryModelClient['generateJson']>().mockResolvedValue({
+      scenario: 'Un equipo de astronautas reparte 500 mapas estelares.',
+      cluePhrases: ['500 mapas'],
+      clueReason: 'Divide.',
+      vocab: [],
+    });
+    const app = createApp({
+      storyClient: { generateJson },
+      rateLimits: { pdf: { windowMs: 60_000, maxRequests: 50 } },
+    });
+
+    // Rejects unsupported language
+    const badLang = await request(app)
+      .post('/api/v1/stories/remix')
+      .send({
+        grade: 5,
+        category: 'Equal Groups',
+        operationSummary: '768 ÷ 24',
+        requiredNumbers: ['768', '24'],
+        baseScenario: 'A school packs 768 books into 24 boxes.',
+        baseClueReason: 'Divide 768 by 24.',
+        theme: 'space',
+        readingLevel: 'standard',
+        language: 'fr',
+        variationSeed: 11,
+      });
+    expect(badLang.status).toBe(400);
+
+    // Falls back cleanly to baseScenario when Spanish remix fails verification twice
+    const esFallback = await request(app)
+      .post('/api/v1/stories/remix')
+      .send({
+        grade: 5,
+        category: 'Equal Groups',
+        operationSummary: '768 ÷ 24',
+        requiredNumbers: ['768', '24'],
+        baseScenario: 'A school packs 768 books into 24 boxes.',
+        baseClueReason: 'Divide 768 by 24.',
+        theme: 'space',
+        readingLevel: 'standard',
+        language: 'es',
+        variationSeed: 12,
+      });
+    expect(esFallback.status).toBe(200);
+    expect(esFallback.body.usedFallback).toBe(true);
+    expect(esFallback.body.scenario).toBe('A school packs 768 books into 24 boxes.');
+
+    // Round-trip /api/v1/pdf/worksheet with language: 'es', translated choices, and localized workspaces
+    const pdfRes = await request(app)
+      .post('/api/v1/pdf/worksheet')
+      .send({
+        title: 'Taller de Problemas en Español',
+        subtitle: 'Kindergarten · Unidad 2',
+        directions: 'Lee cada problema y muestra tu trabajo.',
+        grade: 0,
+        themeLabel: 'Deportes',
+        readingLevelLabel: 'Apoyo ELL',
+        language: 'es',
+        includeAnswerKey: true,
+        vocab: [{ term: 'Grupo', definition: 'Conjunto de objetos iguales.' }],
+        problems: [
+          {
+            id: 1,
+            unitLabel: 'Unidad 2',
+            standard: 'K.CC.C.6',
+            prompt: 'Grupo A tiene 4 balones y Grupo B tiene 7 trofeos. ¿El Grupo A tiene MÁS, MENOS o IGUAL?',
+            choices: ['Más', 'Menos', 'Igual'],
+            expectedDisplay: 'Menos',
+            clueReason: 'Compara 4 y 7.',
+            workStyle: 'box',
+            workspace: {
+              kind: 'k2-compare',
+              variant: 'ten-frames',
+              valueA: 4,
+              valueB: 7,
+              hideComparison: true,
+            },
+          },
+          {
+            id: 2,
+            unitLabel: 'Unidad 5',
+            standard: '2.NBT.A.1',
+            prompt: '¿Qué número representa 1 centena, 3 decenas y 7 unidades?',
+            expectedDisplay: '137',
+            clueReason: 'Suma 100 + 30 + 7.',
+            workStyle: 'box',
+            workspace: {
+              kind: 'base-ten-chart',
+              hundreds: 1,
+              tens: 3,
+              ones: 7,
+              hideTotal: true,
+            },
+          },
+          {
+            id: 3,
+            unitLabel: 'Unidad 7',
+            standard: '4.MD.C.7',
+            prompt: 'Dos ángulos miden 35° y 55°. ¿Cuál es el ángulo total?',
+            expectedDisplay: '90°',
+            clueReason: 'Suma 35° + 55°.',
+            workStyle: 'box',
+            workspace: {
+              kind: 'angle-diagram',
+              totalDeg: 90,
+              knownDeg: 35,
+              angleBDeg: 55,
+              unknown: 'total',
+            },
+          },
+        ],
+      });
+
+    expect(pdfRes.status).toBe(200);
+    expect(String(pdfRes.headers['content-type'])).toContain('application/pdf');
+    const pdfBuf = Buffer.isBuffer(pdfRes.body)
+      ? pdfRes.body
+      : Buffer.from(typeof pdfRes.text === 'string' ? pdfRes.text : '', 'latin1');
+    const pagesInfo = extractPdfPagesInfo(pdfBuf);
+    expect(pagesInfo).toHaveLength(2);
+    const geom = auditPdfPageGeometry(pagesInfo);
+    expect(geom.collisions).toEqual([]);
+    expect(geom.boundsViolations).toEqual([]);
+
+    const [studentPage, keyPage] = pagesInfo;
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.namePrefix);
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.datePrefix);
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.languageBadge!);
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.mathWordsBanner);
+    expect(studentPage.text).toContain('[ ] Más');
+    expect(studentPage.text).toContain('[ ] Menos');
+    expect(studentPage.text).toContain('[ ] Igual');
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.groupA);
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.groupB);
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.hundreds);
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.tens);
+    expect(studentPage.text).toContain(SPANISH_PDF_LABELS.ones);
+    expect(studentPage.text).toContain('Total: ?');
+    expect(studentPage.text).toContain('Total: ?°');
+
+    expect(keyPage.text).toContain(SPANISH_PDF_LABELS.answerKeyPrefix);
+    expect(keyPage.text).toContain(SPANISH_PDF_LABELS.strategyPrefix.trim());
+    expect(keyPage.text).toContain('Menos');
+  });
+
+  it('renders distinct vector paths/circles (never falling back to identical rectangles) for Spanish shape-diagram and k2-shape-diagram workspaces', async () => {
+    const app = createApp({
+      storyClient: null,
+      rateLimits: { pdf: { windowMs: 60_000, maxRequests: 50 } },
+    });
+
+    const extractPolygonSignature = (stream: string, expectedVertices?: number): string => {
+      // Find contiguous `x y m` + `(x y l)+` polygon sequences inside the workspace
+      const polyMatches = [...stream.matchAll(/(\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+m(?:\s+\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+l)+)/g)];
+      const polygons = polyMatches.map((m) => m[1].trim().split(/\n|\r?\n/).map((line) => line.trim()));
+      const matching = expectedVertices
+        ? polygons.find((pts) => pts.length === expectedVertices)
+        : polygons.find((pts) => pts.length >= 3);
+      expect(matching, `Expected polygon with ${expectedVertices ?? '>=3'} vertices`).toBeDefined();
+      return matching!.join(' | ');
+    };
+
+    const shapeCases: Array<{ label: string; expectedVertices: number }> = [
+      { label: 'Rombo', expectedVertices: 4 },
+      { label: 'Trapecio', expectedVertices: 4 },
+      { label: 'Cuadrado', expectedVertices: 4 },
+      { label: 'Triángulo rectángulo', expectedVertices: 3 },
+      { label: 'Triángulo isósceles', expectedVertices: 3 },
+      { label: 'Hexágono regular', expectedVertices: 6 },
+    ];
+
+    const shapeSignatures = new Set<string>();
+    for (const sc of shapeCases) {
+      const res = await request(app)
+        .post('/api/v1/pdf/worksheet')
+        .send({
+          title: `Figura ${sc.label}`,
+          subtitle: 'Grado 4 · Unidad 7',
+          directions: 'Clasifica la figura.',
+          grade: 4,
+          language: 'es',
+          includeAnswerKey: false,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unidad 7',
+              standard: '4.G.A.2',
+              prompt: `Identifica las propiedades de: ${sc.label}.`,
+              expectedDisplay: sc.label,
+              workStyle: 'box',
+              workspace: {
+                kind: 'shape-diagram',
+                shapeType: 'polygon',
+                shapeLabel: sc.label,
+              },
+            },
+          ],
+        });
+      expect(res.status).toBe(200);
+      const buf = Buffer.isBuffer(res.body)
+        ? res.body
+        : Buffer.from(typeof res.text === 'string' ? res.text : '', 'latin1');
+      const [studentStream] = extractPdfStreams(buf);
+      expect(studentStream).toBeDefined();
+      const sig = extractPolygonSignature(studentStream, sc.expectedVertices);
+      shapeSignatures.add(sig);
+    }
+    expect(shapeSignatures.size).toBe(shapeCases.length);
+
+    // Spanish k2-shape-diagram (shape-puzzle) targets: Hexágono, Triángulo, Cuadrado, Círculo
+    const k2Vectors = new Map<string, string>();
+    for (const targetName of ['Hexágono', 'Triángulo', 'Cuadrado', 'Círculo'] as const) {
+      const res = await request(app)
+        .post('/api/v1/pdf/worksheet')
+        .send({
+          title: `Rompecabezas ${targetName}`,
+          subtitle: 'Grado 1 · Unidad 7',
+          directions: 'Arma la figura.',
+          grade: 1,
+          language: 'es',
+          includeAnswerKey: false,
+          problems: [
+            {
+              id: 1,
+              unitLabel: 'Unidad 7',
+              standard: '1.G.A.2',
+              prompt: `Usa piezas para formar un ${targetName.toLowerCase()}.`,
+              expectedDisplay: '2',
+              workStyle: 'box',
+              workspace: {
+                kind: 'k2-shape-diagram',
+                variant: 'shape-puzzle',
+                targetName,
+                pieceName: 'piezas',
+              },
+            },
+          ],
+        });
+      expect(res.status).toBe(200);
+      const buf = Buffer.isBuffer(res.body)
+        ? res.body
+        : Buffer.from(typeof res.text === 'string' ? res.text : '', 'latin1');
+      const [studentStream] = extractPdfStreams(buf);
+      expect(studentStream).toBeDefined();
+
+      if (targetName === 'Hexágono') {
+        k2Vectors.set(targetName, `poly6:${extractPolygonSignature(studentStream, 6)}`);
+      } else if (targetName === 'Triángulo') {
+        k2Vectors.set(targetName, `poly3:${extractPolygonSignature(studentStream, 3)}`);
+      } else if (targetName === 'Cuadrado') {
+        const rects = [...studentStream.matchAll(/(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+re\b/g)];
+        const squareRect = rects.find((m) => Math.abs(Number(m[3]) - Number(m[4])) < 0.01 && Number(m[3]) > 20 && Number(m[3]) < 100);
+        expect(squareRect, 'Expected equal-sided square rect for Cuadrado').toBeDefined();
+        k2Vectors.set(targetName, `square:${squareRect![3]}x${squareRect![4]}`);
+      } else if (targetName === 'Círculo') {
+        // PDFKit doc.circle() emits 4 cubic bezier `c` segments with radius ~34
+        const bezierCount = (studentStream.match(/\s+c\b/g) ?? []).length;
+        expect(bezierCount).toBeGreaterThanOrEqual(4);
+        k2Vectors.set(targetName, `circle:${bezierCount}`);
+      }
+    }
+    expect(new Set(k2Vectors.values()).size).toBe(4);
   });
 });

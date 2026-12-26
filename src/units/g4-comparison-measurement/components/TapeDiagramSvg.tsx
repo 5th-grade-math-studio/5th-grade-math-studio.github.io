@@ -62,7 +62,7 @@ export function TapeDiagramSvg({
           viewBox={`0 0 640 ${svgH}`}
           role="img"
           aria-label={`Tape diagram comparing base ${baseLabel} with ${timesLabel} groups`}
-          className="h-auto w-full max-w-[640px] shrink-0"
+          className="h-auto w-full min-w-[490px] max-w-[640px] shrink-0"
         >
           {/* Row 1: Base (1x) */}
           <text x="86" y="34" textAnchor="end" fontSize="13" fontWeight="800" fill="#334155">
@@ -183,7 +183,7 @@ export function TapeDiagramSvg({
                       x={x + segW / 2}
                       y="79"
                       textAnchor="middle"
-                      fontSize={segW >= 36 ? '13' : '11'}
+                      fontSize={segW >= 36 ? '13' : '12'}
                       fontWeight="900"
                       fill={groupInk}
                     >
@@ -260,7 +260,7 @@ export function TapeDiagramSvg({
                 x={startX + ghostBaseW + ghostAddW / 2}
                 y="125"
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fontWeight="900"
                 fill="#9f1239"
               >

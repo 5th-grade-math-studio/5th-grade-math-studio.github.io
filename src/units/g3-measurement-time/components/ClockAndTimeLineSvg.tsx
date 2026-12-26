@@ -43,8 +43,8 @@ export function AnalogClockSvg({
         </span>
       )}
       <svg
-        viewBox="-18 -18 256 256"
-        className="h-48 w-48 shrink-0 sm:h-52 sm:w-52"
+        viewBox="-14 -14 248 248"
+        className="h-52 w-52 shrink-0 sm:h-56 sm:w-56"
         role={interactive && onSelectMinuteTick ? 'group' : 'img'}
         aria-label={hideDigitalBadge ? 'Analog clock' : `Analog clock showing ${formatTime(h, m)}`}
       >
@@ -56,7 +56,7 @@ export function AnalogClockSvg({
         {Array.from({ length: 60 }, (_, idx) => {
           const ang = ((idx * 6 - 90) * Math.PI) / 180;
           const isFive = idx % 5 === 0;
-          const rIn = isFive ? outerR - 11 : outerR - 6;
+          const rIn = isFive ? outerR - 10 : outerR - 6;
           return (
             <line
               key={idx}
@@ -75,14 +75,14 @@ export function AnalogClockSvg({
         {Array.from({ length: 12 }, (_, idx) => {
           const num = idx + 1;
           const ang = ((num * 30 - 90) * Math.PI) / 180;
-          const textR = outerR - 23;
+          const textR = outerR - 21;
           return (
             <text
               key={num}
               x={cx + textR * Math.cos(ang)}
               y={cy + textR * Math.sin(ang) + 5}
               textAnchor="middle"
-              fontSize="15"
+              fontSize="14.5"
               fontWeight="800"
               fill="#1e293b"
             >
@@ -125,16 +125,16 @@ export function AnalogClockSvg({
                     <circle
                       cx={cx + labelR * Math.cos(ang)}
                       cy={cy + labelR * Math.sin(ang)}
-                      r="10"
+                      r="11.5"
                       fill={isSelected ? '#b45309' : '#fef3c7'}
                       stroke="#d97706"
                       strokeWidth="1"
                     />
                     <text
                       x={cx + labelR * Math.cos(ang)}
-                      y={cy + labelR * Math.sin(ang) + 3.5}
+                      y={cy + labelR * Math.sin(ang) + 3.8}
                       textAnchor="middle"
-                      fontSize="9"
+                      fontSize="10.5"
                       fontWeight="800"
                       fill={isSelected ? '#ffffff' : '#92400e'}
                     >
@@ -144,9 +144,9 @@ export function AnalogClockSvg({
                 ) : (
                   <text
                     x={cx + labelR * Math.cos(ang)}
-                    y={cy + labelR * Math.sin(ang) + 3}
+                    y={cy + labelR * Math.sin(ang) + 3.8}
                     textAnchor="middle"
-                    fontSize="8.5"
+                    fontSize="10.5"
                     fontWeight="800"
                     fill="#92400e"
                   >
@@ -161,19 +161,19 @@ export function AnalogClockSvg({
         <line
           x1={cx}
           y1={cy}
-          x2={cx + 46 * Math.cos(hourRad)}
-          y2={cy + 46 * Math.sin(hourRad)}
+          x2={cx + 37 * Math.cos(hourRad)}
+          y2={cy + 37 * Math.sin(hourRad)}
           stroke="#1e293b"
           strokeWidth="6"
           strokeLinecap="round"
         />
 
-        {/* Long Minute Hand (Amber) */}
+        {/* Long Minute Hand (Amber) — clear of hour numerals */}
         <line
           x1={cx}
           y1={cy}
-          x2={cx + 71 * Math.cos(minRad)}
-          y2={cy + 71 * Math.sin(minRad)}
+          x2={cx + 55 * Math.cos(minRad)}
+          y2={cy + 55 * Math.sin(minRad)}
           stroke="#b45309"
           strokeWidth="3.5"
           strokeLinecap="round"
@@ -277,7 +277,7 @@ export function ElapsedTimeLineSvg({
       <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
         <svg
           viewBox="0 0 640 190"
-          className="h-auto w-full max-w-[640px]"
+          className="h-auto w-full min-w-[520px] max-w-[640px] shrink-0"
           role="img"
           aria-label={`Elapsed time number line from ${formatTime(start.hour, start.minute)} to ${
             hideEndTime ? 'unknown end time' : formatTime(end.hour, end.minute)

@@ -390,6 +390,7 @@ export function Counting10Studio({ params, updateParams }: Counting10StudioProps
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -533,6 +534,7 @@ export function Counting10Studio({ params, updateParams }: Counting10StudioProps
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -629,7 +631,7 @@ export function Counting10Studio({ params, updateParams }: Counting10StudioProps
 
   const handleSprintCheck = useCallback(
     (override?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const guess = override ?? sprintInput;
       const fb =
         sprintProblem.kind === 'count-forward'
@@ -637,6 +639,7 @@ export function Counting10Studio({ params, updateParams }: Counting10StudioProps
           : getCounting10Feedback(guess, sprintProblem.solution.count);
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintInput(guess);
@@ -663,6 +666,7 @@ export function Counting10Studio({ params, updateParams }: Counting10StudioProps
 
   const handleNextSprint = (nextFilter: 'all' | GkUnit1Tab = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateGkUnit1SprintProblem(nextFilter, Math.random, getGkUnit1SprintKey(prev))
     );

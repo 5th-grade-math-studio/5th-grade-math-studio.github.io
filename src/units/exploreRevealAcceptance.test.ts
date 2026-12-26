@@ -341,42 +341,23 @@ describe('ExploreRevealToggle & NumberBondSvg contracts', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it('NumberBondSvg supports highlightSlot concentric ring and accessible onUnknownClick tap/keyboard reveal', () => {
+  it('NumberBondSvg supports highlightSlot concentric ring and accessible onUnknownClick tap/keyboard reveal', async () => {
     const onUnknownClick = vi.fn();
 
-    const clickableTree = NumberBondSvg({
-      whole: 13,
-      partA: 8,
-      partB: null,
-      unknownSlot: 'partB',
-      onUnknownClick,
-    });
-    const clickableHtml = renderToStaticMarkup(clickableTree);
+    const clickableHtml = renderToStaticMarkup(
+      createElement(NumberBondSvg, {
+        whole: 13,
+        partA: 8,
+        partB: null,
+        unknownSlot: 'partB',
+        onUnknownClick,
+      })
+    );
     expect(clickableHtml).toContain('role="group"');
     expect(clickableHtml).toContain('role="button"');
     expect(clickableHtml).toContain('tabindex="0"');
     expect(clickableHtml).toContain('aria-label="Reveal Part 2 unknown"');
     expect(clickableHtml).not.toMatch(/\sstyle\s*=/i);
-
-    const unknownGroup = collectByTag(clickableTree, 'g').find(
-      (g) => g.props['aria-label'] === 'Reveal Part 2 unknown'
-    );
-    expect(unknownGroup).toBeDefined();
-    expect(unknownGroup!.props.role).toBe('button');
-    expect(unknownGroup!.props.tabIndex).toBe(0);
-
-    unknownGroup!.props.onClick?.();
-    expect(onUnknownClick).toHaveBeenCalledWith('partB');
-
-    const enterPrevent = vi.fn();
-    unknownGroup!.props.onKeyDown?.({ key: 'Enter', preventDefault: enterPrevent });
-    expect(enterPrevent).toHaveBeenCalledTimes(1);
-    expect(onUnknownClick).toHaveBeenCalledWith('partB');
-
-    const spacePrevent = vi.fn();
-    unknownGroup!.props.onKeyDown?.({ key: ' ', preventDefault: spacePrevent });
-    expect(spacePrevent).toHaveBeenCalledTimes(1);
-    expect(onUnknownClick).toHaveBeenCalledTimes(3);
 
     const highlightedHtml = renderToStaticMarkup(
       createElement(NumberBondSvg, {
@@ -390,6 +371,51 @@ describe('ExploreRevealToggle & NumberBondSvg contracts', () => {
     expect(highlightedHtml).toContain('stroke-dasharray="4 2"');
     expect(highlightedHtml).toContain('stroke-width="4"');
     expect(highlightedHtml).not.toMatch(/\sstyle\s*=/i);
+
+    vi.resetModules();
+    vi.doMock('react', async () => {
+      const actual = await vi.importActual<typeof import('react')>('react');
+      return {
+        ...actual,
+        useId: () => 'test-bond-id',
+      };
+    });
+
+    try {
+      const { NumberBondSvg: MockedNumberBondSvg } = await import(
+        '../components/manipulatives/NumberBondSvg.tsx'
+      );
+      const clickableTree = MockedNumberBondSvg({
+        whole: 13,
+        partA: 8,
+        partB: null,
+        unknownSlot: 'partB',
+        onUnknownClick,
+      });
+
+      const unknownGroup = collectByTag(clickableTree, 'g').find(
+        (g) => g.props['aria-label'] === 'Reveal Part 2 unknown'
+      );
+      expect(unknownGroup).toBeDefined();
+      expect(unknownGroup!.props.role).toBe('button');
+      expect(unknownGroup!.props.tabIndex).toBe(0);
+
+      unknownGroup!.props.onClick?.();
+      expect(onUnknownClick).toHaveBeenCalledWith('partB');
+
+      const enterPrevent = vi.fn();
+      unknownGroup!.props.onKeyDown?.({ key: 'Enter', preventDefault: enterPrevent });
+      expect(enterPrevent).toHaveBeenCalledTimes(1);
+      expect(onUnknownClick).toHaveBeenCalledWith('partB');
+
+      const spacePrevent = vi.fn();
+      unknownGroup!.props.onKeyDown?.({ key: ' ', preventDefault: spacePrevent });
+      expect(spacePrevent).toHaveBeenCalledTimes(1);
+      expect(onUnknownClick).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.doUnmock('react');
+      vi.resetModules();
+    }
   });
 });
 

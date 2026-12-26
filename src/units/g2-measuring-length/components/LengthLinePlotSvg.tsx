@@ -63,40 +63,42 @@ export function LengthLinePlotSvg({
         )}
       </div>
 
-      <svg viewBox={`0 0 ${vbW} ${vbH}`} className="h-auto w-full select-none" aria-hidden={interactive ? true : undefined}>
-        <line x1={leftPad - 12} y1={axisY} x2={leftPad + lineW + 12} y2={axisY} stroke="#334155" strokeWidth="2.8" />
-        <polygon points={`${leftPad - 18},${axisY} ${leftPad - 9},${axisY - 4} ${leftPad - 9},${axisY + 4}`} fill="#334155" />
-        <polygon
-          points={`${leftPad + lineW + 18},${axisY} ${leftPad + lineW + 9},${axisY - 4} ${leftPad + lineW + 9},${axisY + 4}`}
-          fill="#334155"
-        />
+      <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+        <svg viewBox={`0 0 ${vbW} ${vbH}`} className="h-auto w-full min-w-[420px] max-w-[520px] shrink-0 select-none" aria-hidden={interactive ? true : undefined}>
+          <line x1={leftPad - 12} y1={axisY} x2={leftPad + lineW + 12} y2={axisY} stroke="#334155" strokeWidth="2.8" />
+          <polygon points={`${leftPad - 18},${axisY} ${leftPad - 9},${axisY - 4} ${leftPad - 9},${axisY + 4}`} fill="#334155" />
+          <polygon
+            points={`${leftPad + lineW + 18},${axisY} ${leftPad + lineW + 9},${axisY - 4} ${leftPad + lineW + 9},${axisY + 4}`}
+            fill="#334155"
+          />
 
-        {ticks.map((v, idx) => {
-          const x = leftPad + idx * stepW;
-          const cnt = counts[v] ?? 0;
-          return (
-            <g key={v}>
-              <line x1={x} y1={axisY - 6} x2={x} y2={axisY + 6} stroke="#475569" strokeWidth="2" />
-              <text x={x} y={axisY + 21} textAnchor="middle" fontSize="12" fontWeight="800" fill="#1e293b">
-                {v}
-              </text>
-              {Array.from({ length: cnt }, (_, k) => {
-                const cy = axisY - 16 - k * xStepH;
-                return (
-                  <g key={k}>
-                    <line x1={x - 5} y1={cy - 5} x2={x + 5} y2={cy + 5} stroke="#047857" strokeWidth="2.4" strokeLinecap="round" />
-                    <line x1={x + 5} y1={cy - 5} x2={x - 5} y2={cy + 5} stroke="#047857" strokeWidth="2.4" strokeLinecap="round" />
-                  </g>
-                );
-              })}
-            </g>
-          );
-        })}
+          {ticks.map((v, idx) => {
+            const x = leftPad + idx * stepW;
+            const cnt = counts[v] ?? 0;
+            return (
+              <g key={v}>
+                <line x1={x} y1={axisY - 6} x2={x} y2={axisY + 6} stroke="#475569" strokeWidth="2" />
+                <text x={x} y={axisY + 21} textAnchor="middle" fontSize="13" fontWeight="800" fill="#1e293b">
+                  {v}
+                </text>
+                {Array.from({ length: cnt }, (_, k) => {
+                  const cy = axisY - 16 - k * xStepH;
+                  return (
+                    <g key={k}>
+                      <line x1={x - 5} y1={cy - 5} x2={x + 5} y2={cy + 5} stroke="#047857" strokeWidth="2.4" strokeLinecap="round" />
+                      <line x1={x + 5} y1={cy - 5} x2={x - 5} y2={cy + 5} stroke="#047857" strokeWidth="2.4" strokeLinecap="round" />
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
 
-        <text x={leftPad + lineW / 2} y={vbH - 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#475569">
-          Length ({unit === 'in' ? 'inches' : 'centimeters'}) · Each X = 1 {singularizeLengthItem(itemLabel)}
-        </text>
-      </svg>
+          <text x={leftPad + lineW / 2} y={vbH - 4} textAnchor="middle" fontSize="12" fontWeight="700" fill="#475569">
+            Length ({unit === 'in' ? 'inches' : 'centimeters'}) · Each X = 1 {singularizeLengthItem(itemLabel)}
+          </text>
+        </svg>
+      </div>
 
       {interactive && onAddValue && onRemoveValue && (
         <div className="flex flex-wrap items-center justify-center gap-1.5">

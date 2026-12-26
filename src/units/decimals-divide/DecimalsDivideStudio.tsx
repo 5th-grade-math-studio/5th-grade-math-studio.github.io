@@ -173,6 +173,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   const [sprintInput, setSprintInput] = useState('');
   const [sprintStatus, setSprintStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintRevealed, setSprintRevealed] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintPeek, setSprintPeek] = useState(false);
 
   const modeRef = useRef<StudioMode>(mode);
@@ -309,8 +310,9 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
   };
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintRevealed || !sprintInput.trim()) return;
+    if (sprintCheckLockRef.current || sprintRevealed || !sprintInput.trim()) return;
     if (decimalsEqual(sprintInput, sprintSol.quotientCompact)) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintStats((prev) => ({
         score: prev.score + 30,
@@ -335,6 +337,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
 
   const nextSprintProblem = (kind: 'mixed' | 'whole' | 'decimal' = sprintKind) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     const next = generateDecimalDivisionProblem({ kind, prevKey: sprintProblemRef.current.key });
     sprintProblemRef.current = next;
     setSprintProblem(next);
@@ -422,6 +425,7 @@ export function DecimalsDivideStudio({ params, updateParams }: DecimalsDivideStu
             kind: (sol.needsShift ? 'decimal' : 'whole') as 'whole' | 'decimal',
           };
           sprintProblemRef.current = nextSprint;
+          sprintCheckLockRef.current = false;
           setSprintProblem(nextSprint);
           setSprintInput('');
           setSprintStatus(null);

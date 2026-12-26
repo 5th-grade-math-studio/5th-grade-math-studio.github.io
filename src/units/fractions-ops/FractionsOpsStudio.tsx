@@ -276,10 +276,12 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [solved, setSolved] = useState(false);
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
+  const sprintLockedStepRef = useRef<number | null>(null);
   const stepInputRef = useRef<HTMLInputElement | null>(null);
 
   const resetInteractionState = useCallback(() => {
     resetDemo();
+    sprintLockedStepRef.current = null;
     setStepIdx(0);
     setAnsInput('');
     setGuidedChoice(null);
@@ -318,6 +320,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
     if (prevModeRef.current === mode) return;
     prevModeRef.current = mode;
     resetDemo();
+    sprintLockedStepRef.current = null;
     setStepIdx(0);
     setAnsInput('');
     setGuidedChoice(null);
@@ -499,6 +502,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
   // Step advancement & outcome recording for Guided & Sprint
   const completeOrAdvanceStep = useCallback(
     (ok: boolean, message: string) => {
+      if (mode === 'sprint' && (solved || sprintLockedStepRef.current === stepIdx)) return;
       if (!ok) {
         playSound('nudge');
         setFeedback({ kind: 'err', text: message });
@@ -508,6 +512,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
         return;
       }
 
+      if (mode === 'sprint') sprintLockedStepRef.current = stepIdx;
       const isFinalStep = stepIdx + 1 >= activeStepsCount;
       playSound(isFinalStep ? 'complete' : 'correct');
       setFeedback({ kind: 'ok', text: message });
@@ -539,7 +544,7 @@ export function FractionsOpsStudio({ params, updateParams }: FractionsOpsStudioP
         window.setTimeout(() => stepInputRef.current?.focus(), 40);
       }
     },
-    [mode, stepIdx, activeStepsCount, playSound]
+    [mode, solved, stepIdx, activeStepsCount, playSound]
   );
 
   const activeAreaStep = tab === 'area' && stepIdx < areaSteps.length ? areaSteps[stepIdx] : null;

@@ -38,6 +38,10 @@ import {
   deriveTopicPrintVisual,
 } from '../math/printWorkspace.ts';
 import {
+  getWorksheetUiStrings,
+  translateChoiceLabel,
+} from '../math/spanishRemixLabels.ts';
+import {
   CloudApiError,
   downloadWorksheetPdf,
   formatStoryRemixErrorNotice,
@@ -153,6 +157,8 @@ export function WordProblemPrintSheet({
   problems,
   vocab,
   showKey,
+  theme,
+  language = 'en',
 }: {
   topic?: ExitTicketTopic;
   title: string;
@@ -161,8 +167,11 @@ export function WordProblemPrintSheet({
   problems: ResolvedStudioProblem[];
   vocab: VocabItem[];
   showKey: boolean;
+  theme?: StoryTheme;
+  language?: StoryLanguage;
 }) {
   const isCompactGrid = problems.length >= 4;
+  const ui = getWorksheetUiStrings(language);
   return (
     <div id="print-worksheet-root" className={`print-only mx-auto bg-white text-slate-900 ${isCompactGrid ? 'p-4' : 'p-6'}`}>
       {/* Page 1: Student Word Problem Sheet */}
@@ -173,14 +182,14 @@ export function WordProblemPrintSheet({
             <p className={isCompactGrid ? 'text-[11px] font-semibold text-slate-700' : 'text-xs font-semibold text-slate-700'}>{subtitle}</p>
           </div>
           <div className={isCompactGrid ? 'text-right text-[11px] font-bold' : 'text-right text-xs font-bold'}>
-            <div>Name: _______________________</div>
-            <div className="mt-1">Date: _______________________</div>
+            <div>{ui.nameLabel} _______________________</div>
+            <div className="mt-1">{ui.dateLabel} _______________________</div>
           </div>
         </div>
 
         {vocab.length > 0 && (
           <div className={`rounded-xl border border-slate-300 bg-slate-50 ${isCompactGrid ? 'mt-2 px-2.5 py-1.5 text-[10px] leading-tight' : 'mt-3 p-2.5 text-xs'}`}>
-            <div className="font-black uppercase tracking-wide text-slate-800">Math Words</div>
+            <div className="font-black uppercase tracking-wide text-slate-800">{ui.mathWordsLabel}</div>
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
               {vocab.map((v) => (
                 <span key={v.term}>
@@ -194,10 +203,17 @@ export function WordProblemPrintSheet({
         <div className={isCompactGrid ? 'mt-3 grid grid-cols-2 gap-2.5' : 'mt-4 space-y-3'}>
           {problems.map((item, idx) => {
             const effectiveTopic = inferTopicForQuestion(topic, item.question.standard);
+            const itemLang: StoryLanguage = item.isRemixed && language === 'es' ? 'es' : 'en';
+            const itemUi = getWorksheetUiStrings(itemLang);
             const visual = deriveTopicPrintVisual(
               effectiveTopic,
               item.question.prompt,
-              item.question.standard
+              item.question.standard,
+              {
+                activePrompt: item.activePrompt,
+                theme: item.isRemixed ? theme : undefined,
+                language: itemLang,
+              }
             );
             return (
               <div
@@ -215,7 +231,7 @@ export function WordProblemPrintSheet({
                   <div className={`flex flex-wrap font-bold ${isCompactGrid ? 'mt-1.5 gap-2 text-[10px]' : 'mt-2 gap-3 text-xs'}`}>
                     {item.question.choices.map((c) => (
                       <span key={c} className={`rounded border border-slate-400 ${isCompactGrid ? 'px-1.5 py-0.5' : 'px-2 py-0.5'}`}>
-                        ☐ {c}
+                        ☐ {translateChoiceLabel(c, itemLang)}
                       </span>
                     ))}
                   </div>
@@ -223,15 +239,15 @@ export function WordProblemPrintSheet({
                 {visual ? (
                   <div className={isCompactGrid ? 'mt-1.5 space-y-1' : 'mt-2 space-y-1.5'}>
                     <div className="compact-print-visual">
-                      <ProblemVisual visual={visual} />
+                      <ProblemVisual visual={visual} language={itemLang} />
                     </div>
                     <div className={`text-right font-bold text-slate-600 ${isCompactGrid ? 'text-[10px]' : 'text-xs'}`}>
-                      {isCompactGrid ? 'Answer: ________' : 'Work space / Answer: ______________________'}
+                      {isCompactGrid ? `${itemUi.answerLabel} ________` : `${itemUi.workSpaceAnswerLabel} ______________________`}
                     </div>
                   </div>
                 ) : (
                   <div className={`flex items-end justify-end rounded-lg border border-dashed border-slate-300 font-bold text-slate-600 ${isCompactGrid ? 'mt-2 min-h-[42px] p-1.5 text-[10px]' : 'mt-3 min-h-[70px] p-2 text-xs'}`}>
-                    {isCompactGrid ? 'Answer: ________' : 'Work space / Answer: ______________________'}
+                    {isCompactGrid ? `${itemUi.answerLabel} ________` : `${itemUi.workSpaceAnswerLabel} ______________________`}
                   </div>
                 )}
               </div>
@@ -244,30 +260,38 @@ export function WordProblemPrintSheet({
       {showKey && (
         <div className="print-page-break">
           <div className={`border-b-2 border-slate-900 ${isCompactGrid ? 'pb-2' : 'pb-2.5'}`}>
-            <h1 className={isCompactGrid ? 'text-lg font-black' : 'text-xl font-black'}>Teacher Answer Key — {title}</h1>
+            <h1 className={isCompactGrid ? 'text-lg font-black' : 'text-xl font-black'}>{ui.teacherKeyTitle} — {title}</h1>
             <p className={isCompactGrid ? 'text-[11px] font-semibold text-slate-600' : 'text-xs font-semibold text-slate-600'}>{keySubtitle ?? subtitle}</p>
           </div>
 
           <div className={isCompactGrid ? 'mt-3 grid grid-cols-2 gap-2' : 'mt-4 space-y-2.5'}>
-            {problems.map((item, idx) => (
-              <div
-                key={item.question.id}
-                className={`print-card rounded-xl border border-slate-300 ${isCompactGrid ? 'p-2 text-[11px] leading-snug' : 'p-3 text-xs'}`}
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="font-extrabold">
-                    #{idx + 1} · {item.question.unitLabel} ({item.question.standard})
-                  </span>
-                  <span className={`shrink-0 rounded border border-emerald-500 bg-emerald-50 font-mono font-black text-emerald-950 ${isCompactGrid ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-sm'}`}>
-                    {item.question.expectedDisplay}
-                  </span>
+            {problems.map((item, idx) => {
+              const itemLang: StoryLanguage = item.isRemixed && language === 'es' ? 'es' : 'en';
+              const itemUi = getWorksheetUiStrings(itemLang);
+              const expectedText =
+                item.question.inputKind === 'choice'
+                  ? translateChoiceLabel(item.question.expectedDisplay, itemLang)
+                  : item.question.expectedDisplay;
+              return (
+                <div
+                  key={item.question.id}
+                  className={`print-card rounded-xl border border-slate-300 ${isCompactGrid ? 'p-2 text-[11px] leading-snug' : 'p-3 text-xs'}`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-extrabold">
+                      #{idx + 1} · {item.question.unitLabel} ({item.question.standard})
+                    </span>
+                    <span className={`shrink-0 rounded border border-emerald-500 bg-emerald-50 font-mono font-black text-emerald-950 ${isCompactGrid ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-sm'}`}>
+                      {expectedText}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-medium text-slate-700">{item.activePrompt}</p>
+                  <p className="mt-1 text-slate-600">
+                    <strong>{itemUi.strategyLabel}</strong> {item.clueReason}
+                  </p>
                 </div>
-                <p className="mt-1 font-medium text-slate-700">{item.activePrompt}</p>
-                <p className="mt-1 text-slate-600">
-                  <strong>Strategy:</strong> {item.clueReason}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -391,6 +415,31 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
   }, [questions, remixedById]);
 
   const hasRemixed = Object.keys(remixedById).length > 0;
+  const sheetLanguage: StoryLanguage =
+    hasRemixed && remixedMeta?.language === 'es' ? 'es' : 'en';
+  const sheetUi = getWorksheetUiStrings(sheetLanguage);
+  const activeSheetTheme = remixedMeta?.theme ?? theme;
+  const activeSheetLevel = remixedMeta?.readingLevel ?? readingLevel;
+  const sheetTitle = (
+    sheetLanguage === 'es'
+      ? `${sheetUi.gradeLabel(grade)} ${sheetUi.wordProblemsHeading} — ${topicMeta.shortLabel}`
+      : `${formatGradeLabel(grade)} Word Problems — ${topicMeta.shortLabel}`
+  ).slice(0, 120);
+  const sheetSubtitle = (
+    sheetLanguage === 'es'
+      ? `${sheetUi.gradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards}`
+      : `${formatGradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards}`
+  ).slice(0, 160);
+  const sheetPrintSubtitle = (
+    sheetLanguage === 'es'
+      ? `${sheetUi.gradeLabel(grade)} · ${topicMeta.label} (${topicMeta.standards})`
+      : `${formatGradeLabel(grade)} · ${topicMeta.label} (${topicMeta.standards})`
+  ).slice(0, 160);
+  const sheetKeySubtitle = (
+    sheetLanguage === 'es'
+      ? `${sheetUi.gradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards} · ${sheetUi.setPrefix}${seed}`
+      : `${formatGradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards} · Set #${seed}`
+  ).slice(0, 160);
 
   useEffect(() => {
     const activeLang: SpeechLanguage = hasRemixed && remixedMeta?.language === 'es' ? 'es' : 'en';
@@ -631,29 +680,53 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
     setPdfNotice(null);
 
     const payload: PdfWorksheetRequest = {
-      title: `${formatGradeLabel(grade)} Word Problems — ${topicMeta.shortLabel}`.slice(0, 120),
-      subtitle: `${formatGradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards}`.slice(0, 160),
-      answerKeySubtitle: `${formatGradeLabel(grade)} · ${topicMeta.label} · ${topicMeta.standards} · Set #${seed}`.slice(0, 160),
-      directions: 'Read each problem carefully, highlight key numbers, and show your steps in the workspace.',
+      title: sheetTitle,
+      subtitle: sheetSubtitle,
+      answerKeySubtitle: sheetKeySubtitle,
+      directions: sheetUi.defaultDirections.slice(0, 400),
       grade,
-      themeLabel: hasRemixed ? activeRemixedThemeLabel.slice(0, 40) : 'Built-In Classroom',
-      readingLevelLabel: hasRemixed ? activeRemixedLevelLabel.slice(0, 40) : 'Standard',
-      language: hasRemixed ? (remixedMeta?.language ?? 'en') : 'en',
+      themeLabel: (hasRemixed
+        ? sheetLanguage === 'es'
+          ? sheetUi.themeLabels[activeSheetTheme]
+          : activeRemixedThemeLabel
+        : sheetUi.builtInClassroomTheme
+      ).slice(0, 40),
+      readingLevelLabel: (hasRemixed
+        ? sheetLanguage === 'es'
+          ? sheetUi.readingLevelLabels[activeSheetLevel]
+          : activeRemixedLevelLabel
+        : sheetUi.readingLevelLabels.standard
+      ).slice(0, 40),
+      language: sheetLanguage,
       includeAnswerKey: effectiveIncludePdfKey,
       vocab: vocab.slice(0, 6),
       problems: resolvedProblems.slice(0, 8).map((item) => {
+        const activeLang: StoryLanguage =
+          item.isRemixed && remixedMeta?.language === 'es' ? 'es' : 'en';
         const workspace = deriveTopicPdfWorkspace(
           topic,
           item.question.prompt,
-          item.question.standard
+          item.question.standard,
+          {
+            activePrompt: item.activePrompt,
+            theme: item.isRemixed ? remixedMeta?.theme : undefined,
+            language: activeLang,
+          }
         );
+        const expectedDisplay = (
+          item.question.inputKind === 'choice'
+            ? translateChoiceLabel(item.question.expectedDisplay, activeLang)
+            : item.question.expectedDisplay
+        ).slice(0, 80);
         return {
           id: item.question.id,
           unitLabel: item.question.unitLabel.slice(0, 60),
           standard: item.question.standard.slice(0, 40),
           prompt: item.activePrompt.slice(0, 600),
-          choices: item.question.choices?.slice(0, 6).map((c) => c.slice(0, 60)),
-          expectedDisplay: item.question.expectedDisplay.slice(0, 80),
+          choices: item.question.choices
+            ?.slice(0, 6)
+            .map((c) => translateChoiceLabel(c, activeLang).slice(0, 60)),
+          expectedDisplay,
           hint: item.question.hint.slice(0, 400),
           clueReason: item.isRemixed ? item.clueReason.slice(0, 400) : undefined,
           workStyle: 'box',
@@ -1105,7 +1178,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         {vocab.length > 0 && (
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5">
             <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">
-              Math Words
+              {sheetUi.mathWordsLabel}
             </div>
             <div className="flex flex-wrap gap-2">
               {vocab.map((item) => (
@@ -1124,11 +1197,23 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         {/* Problem Cards */}
         <div className="grid grid-cols-1 gap-3 @min-[1280px]:grid-cols-2">
           {resolvedProblems.map((item, idx) => {
+            const activeLang: StoryLanguage =
+              item.isRemixed && remixedMeta?.language === 'es' ? 'es' : 'en';
+            const itemUi = getWorksheetUiStrings(activeLang);
             const previewVisual = deriveTopicPrintVisual(
               topic,
               item.question.prompt,
-              item.question.standard
+              item.question.standard,
+              {
+                activePrompt: item.activePrompt,
+                theme: item.isRemixed ? remixedMeta?.theme : undefined,
+                language: activeLang,
+              }
             );
+            const expectedDisplay =
+              item.question.inputKind === 'choice'
+                ? translateChoiceLabel(item.question.expectedDisplay, activeLang)
+                : item.question.expectedDisplay;
             return (
               <article
                 key={item.question.id}
@@ -1154,11 +1239,11 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                   <div className="flex items-center gap-2">
                     <SpeakButton
                       text={item.activePrompt}
-                      lang={item.isRemixed ? (remixedMeta?.language ?? 'en') : 'en'}
+                      lang={activeLang}
                     />
                     {effectiveShowScreenKey && (
                       <span className="role-emerald tabular-nums rounded-xl border px-3 py-1 text-xs font-black sm:text-sm">
-                        Answer: {item.question.expectedDisplay}
+                        {itemUi.answerLabel} {expectedDisplay}
                       </span>
                     )}
                   </div>
@@ -1173,7 +1258,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                 {previewVisual && (
                   <div className="mt-2.5 rounded-xl border border-[var(--border-warm)] bg-white p-2.5">
                     <div className="compact-print-visual">
-                      <ProblemVisual visual={previewVisual} />
+                      <ProblemVisual visual={previewVisual} language={activeLang} />
                     </div>
                   </div>
                 )}
@@ -1185,7 +1270,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
                         key={choice}
                         className="rounded-lg border border-[var(--border-warm)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--ink-muted)]"
                       >
-                        {choice}
+                        {translateChoiceLabel(choice, activeLang)}
                       </span>
                     ))}
                   </div>
@@ -1193,7 +1278,7 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
 
                 {(highlightClues || effectiveShowScreenKey) && (
                   <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-semibold text-emerald-950">
-                    <strong>{item.isRemixed ? 'Math Clue:' : 'Strategy:'}</strong> {item.clueReason}
+                    <strong>{item.isRemixed ? itemUi.clueLabel : itemUi.strategyLabel}</strong> {item.clueReason}
                   </div>
                 )}
               </article>
@@ -1206,12 +1291,14 @@ export function WordProblemStudioPage({ params, updateParams }: WordProblemStudi
         ? createPortal(
             <WordProblemPrintSheet
               topic={topic}
-              title={`${formatGradeLabel(grade)} Word Problems — ${topicMeta.shortLabel}`}
-              subtitle={`${formatGradeLabel(grade)} · ${topicMeta.label} (${topicMeta.standards})`}
-              keySubtitle={`${formatGradeLabel(grade)} · ${topicMeta.label} (${topicMeta.standards}) · Set #${seed}`}
+              title={sheetTitle}
+              subtitle={sheetPrintSubtitle}
+              keySubtitle={sheetKeySubtitle}
               problems={resolvedProblems}
               vocab={vocab}
               showKey={effectiveIncludePdfKey}
+              theme={hasRemixed ? activeSheetTheme : undefined}
+              language={sheetLanguage}
             />,
             document.body
           )

@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 export type NumberBondSlot = 'whole' | 'partA' | 'partB';
 
 export interface NumberBondSvgProps {
@@ -63,6 +65,10 @@ export function NumberBondSvg({
   ariaLabel,
   className = '',
 }: NumberBondSvgProps) {
+  const uid = useId().replace(/:/g, '');
+  const partAPatternId = `nb-dots-${uid}`;
+  const partBPatternId = `nb-hatch-${uid}`;
+
   const isUnknown = (slot: NumberBondSlot, val: number | null) =>
     unknownSlot === slot || val === null;
 
@@ -111,6 +117,22 @@ export function NumberBondSvg({
         className="h-auto w-full max-w-[280px] select-none"
         aria-hidden={interactive ? true : undefined}
       >
+        <defs>
+          <pattern id={partAPatternId} width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#fef3c7" />
+            <circle cx="4" cy="4" r="1.2" fill="#b45309" opacity="0.35" />
+          </pattern>
+          <pattern
+            id={partBPatternId}
+            width="7"
+            height="7"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="7" height="7" fill="#e0e7ff" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#4338ca" strokeWidth="1.6" opacity="0.32" />
+          </pattern>
+        </defs>
         <line
           x1={coords.whole.x}
           y1={coords.whole.y}
@@ -135,6 +157,17 @@ export function NumberBondSvg({
           const unknown = isUnknown(slot, val);
           const isClickable = unknown && Boolean(onUnknownClick);
           const isHighlighted = highlightSlot === slot && !unknown;
+          const slotFill =
+            slot === 'partA'
+              ? `url(#${partAPatternId})`
+              : slot === 'partB'
+                ? `url(#${partBPatternId})`
+                : st.fill;
+          const dashPattern = unknown
+            ? '6 4'
+            : slot === 'partB'
+              ? '7 3'
+              : undefined;
           return (
             <g
               key={slot}
@@ -173,14 +206,34 @@ export function NumberBondSvg({
                 cx={cx}
                 cy={cy}
                 r={r}
-                fill={st.fill}
+                fill={slotFill}
                 stroke={st.stroke}
                 strokeWidth={isHighlighted ? '4' : '3'}
-                strokeDasharray={unknown ? '6 4' : undefined}
+                strokeDasharray={dashPattern}
+              />
+              {slot === 'whole' && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={r - 4.5}
+                  fill="none"
+                  stroke={st.stroke}
+                  strokeWidth="1.2"
+                  strokeDasharray={unknown ? '4 3' : undefined}
+                />
+              )}
+              <rect
+                x={cx - 14}
+                y={cy - 11}
+                width="28"
+                height="22"
+                rx="6"
+                fill={st.fill}
+                opacity="0.88"
               />
               <text
                 x={cx}
-                y={cy + 6}
+                y={cy + 7}
                 textAnchor="middle"
                 fontSize="20"
                 fontWeight="800"

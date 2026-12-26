@@ -158,6 +158,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   // Derived math models
@@ -586,7 +587,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
 
   // Sprint handlers
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved || !sprintInput.trim()) return;
+    if (sprintCheckLockRef.current || sprintSolved || !sprintInput.trim()) return;
     const fb =
       sprintProblem.kind === 'round'
         ? getRoundingFeedback(sprintProblem.roundingResult, sprintInput)
@@ -595,6 +596,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
           : getSubSprintFeedback(sprintProblem.solution, sprintInput);
 
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -619,6 +621,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
   const handleNextSprintProblem = useCallback(
     (filter: SprintFilter = sprintFilter) => {
       playSound('click');
+      sprintCheckLockRef.current = false;
       setSprintProblem((prev) =>
         generateG3Unit3SprintProblem(filter === 'mixed' ? undefined : filter, Math.random, prev.key)
       );
@@ -710,6 +713,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     setGuidedFeedback(null);
     setGuidedDone(false);
     if (nextMode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(tab);
       setSprintProblem((prev) => generateG3Unit3SprintProblem(tab, Math.random, prev.key));
       setSprintInput('');
@@ -728,6 +732,7 @@ export function AddSub1000Studio({ params, updateParams }: AddSub1000StudioProps
     setGuidedFeedback(null);
     setGuidedDone(false);
     if (mode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(nextTab);
       setSprintProblem((prev) => generateG3Unit3SprintProblem(nextTab, Math.random, prev.key));
       setSprintInput('');

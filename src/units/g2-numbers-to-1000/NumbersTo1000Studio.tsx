@@ -162,6 +162,7 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{
     kind: 'ok' | 'err';
     text: string;
@@ -316,6 +317,7 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
     setDemoStep(0);
     resetGuidedState();
     if (nextMode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(tab);
       setSprintProblem((prev) => generateG2Unit5SprintProblem(tab, Math.random, prev.key));
       setSprintInput('');
@@ -331,6 +333,7 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
     setAutoPlay(false);
     resetGuidedState();
     if (mode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(nextTab);
       setSprintProblem((prev) => generateG2Unit5SprintProblem(nextTab, Math.random, prev.key));
       setSprintInput('');
@@ -542,12 +545,13 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
   // Sprint handlers
   const handleSprintCheck = useCallback(
     (overrideSymbol?: CompareSymbol) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       if (sprintProblem.kind === 'compare') {
         const sym = overrideSymbol;
         if (!sym) return;
         const fb = getCompare1000Feedback(sym, sprintProblem.a, sprintProblem.b);
         if (fb.ok) {
+          sprintCheckLockRef.current = true;
           playSound('correct');
           setSprintSolved(true);
           setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -577,6 +581,7 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
             );
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -601,6 +606,7 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
   const handleNextSprintProblem = useCallback(
     (nextFilter: 'all' | G2Unit5Tab = sprintFilter) => {
       playSound('click');
+      sprintCheckLockRef.current = false;
       setSprintProblem((prev) => generateG2Unit5SprintProblem(nextFilter, Math.random, prev.key));
       setSprintInput('');
       setSprintSolved(false);

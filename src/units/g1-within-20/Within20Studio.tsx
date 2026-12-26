@@ -108,6 +108,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
   const [sprintInput, setSprintInput] = useState('');
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const sol = useMemo(() => {
@@ -257,6 +258,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -387,9 +389,10 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
   };
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const fb = getG1Within20Feedback(sprintInput, sprintProblem.solution);
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -413,6 +416,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
 
   const handleNextSprint = () => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateG1Unit3SprintProblem(sprintFilter, Math.random, getG1Unit3SprintKey(prev))
     );
@@ -1162,6 +1166,7 @@ export function Within20Studio({ params, updateParams }: Within20StudioProps) {
                     );
                     setSprintInput('');
                     setSprintFeedback(null);
+                    sprintCheckLockRef.current = false;
                     setSprintSolved(false);
                   }}
                   aria-pressed={sprintFilter === f.id}

@@ -155,6 +155,7 @@ export function ComparisonMeasurementStudio({
   } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
   const [sprintRuleShown, setSprintRuleShown] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   // Derived data
   const activeConvSpec = useMemo(() => getConversionSpec(convId), [convId]);
@@ -330,6 +331,7 @@ export function ComparisonMeasurementStudio({
 
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit5Tab) => {
+      sprintCheckLockRef.current = false;
       setSprintProblem(
         generateG4Unit5SprintProblem(nextTab ?? tab, Math.random, getG4Unit5SprintKey(sprintProblem))
       );
@@ -374,7 +376,7 @@ export function ComparisonMeasurementStudio({
   }, [guidedConvSolved, guidedConvInput, guidedConvProblem, playSound]);
 
   const handleSprintSubmit = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const raw = sprintInput.trim();
     if (!raw) return;
     const guess = Number.parseInt(raw, 10);
@@ -389,6 +391,7 @@ export function ComparisonMeasurementStudio({
       setSprintFeedback({ ok: fb.ok, kind: fb.kind, message: fb.message });
       playSound(fb.ok ? 'correct' : 'nudge');
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,
@@ -410,6 +413,7 @@ export function ComparisonMeasurementStudio({
       setSprintFeedback({ ok: fb.ok, kind: fb.kind, message: fb.message });
       playSound(fb.ok ? 'correct' : 'nudge');
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,

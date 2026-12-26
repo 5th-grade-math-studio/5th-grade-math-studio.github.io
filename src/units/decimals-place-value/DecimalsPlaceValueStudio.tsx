@@ -352,6 +352,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
   const [sprintInput, setSprintInput] = useState('');
   const [sprintStatus, setSprintStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sprintRevealed, setSprintRevealed] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   type SprintQuestion =
     | { kind: 'shift'; data: ReturnType<typeof generateShiftQuestion> }
@@ -384,6 +385,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
   const nextSprintQuestion = useCallback(
     (topic: SprintTopic = sprintTopic) => {
       playSound('click');
+      sprintCheckLockRef.current = false;
       setSprintQ((prev) => makeSprintQuestion(topic, prev));
       setSprintInput('');
       setSprintStatus(null);
@@ -394,7 +396,9 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
   const recordSprintOutcome = useCallback(
     (ok: boolean, message: string, pts = 25) => {
+      if (sprintCheckLockRef.current || sprintRevealed) return;
       if (ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintStats((prev) => ({
           score: prev.score + pts,
@@ -415,11 +419,11 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
         setSprintStatus({ kind: 'err', text: message });
       }
     },
-    [playSound]
+    [playSound, sprintRevealed]
   );
 
   const handleSprintSubmit = useCallback(() => {
-    if (sprintRevealed || !sprintInput.trim()) return;
+    if (sprintCheckLockRef.current || sprintRevealed || !sprintInput.trim()) return;
     if (sprintQ.kind === 'shift') {
       const ok = decimalsEqual(sprintInput, sprintQ.data.answer);
       const shiftPlaces = Math.abs(sprintQ.data.shift);

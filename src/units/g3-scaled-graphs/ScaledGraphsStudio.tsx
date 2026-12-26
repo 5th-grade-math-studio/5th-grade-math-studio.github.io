@@ -121,12 +121,13 @@ function ScaledGraphSvg({
     const valueColX = 590;
 
     return (
-      <svg
-        viewBox="0 0 640 300"
-        role="img"
-        aria-label={`${dataset.title} picture graph with scale 1 dot equals ${dataset.scale} ${dataset.unitWord}`}
-        className="block h-auto w-full select-none"
-      >
+      <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+        <svg
+          viewBox="0 0 640 300"
+          role="img"
+          aria-label={`${dataset.title} picture graph with scale 1 dot equals ${dataset.scale} ${dataset.unitWord}`}
+          className="block h-auto w-full min-w-[500px] max-w-[640px] shrink-0 select-none"
+        >
         <rect
           x="6"
           y="6"
@@ -169,7 +170,7 @@ function ScaledGraphSvg({
                 y="56"
                 textAnchor="middle"
                 fill="#475569"
-                fontSize="11"
+                fontSize="12"
                 fontWeight="700"
               >
                 {idx + 1}
@@ -183,7 +184,7 @@ function ScaledGraphSvg({
           y="56"
           textAnchor="middle"
           fill="#64748b"
-          fontSize="11"
+          fontSize="12"
           fontWeight="800"
         >
           {showValues ? 'VALUE' : 'CHECK'}
@@ -275,12 +276,13 @@ function ScaledGraphSvg({
           y="286"
           textAnchor="middle"
           fill={showKeyPulse ? '#b45309' : '#64748b'}
-          fontSize="12"
+          fontSize="12.5"
           fontWeight="800"
         >
           {`Each dot = ${dataset.scale} ${dataset.unitWord}`}
         </text>
       </svg>
+      </div>
     );
   }
 
@@ -296,12 +298,13 @@ function ScaledGraphSvg({
   const barWidth = Math.min(82, slotWidth - 36);
 
   return (
-    <svg
-      viewBox="0 0 640 300"
-      role="img"
-      aria-label={`${dataset.title} bar graph with scale steps of ${dataset.scale} ${dataset.unitWord}`}
-      className="block h-auto w-full select-none"
-    >
+    <div className="flex justify-start overflow-x-auto px-1 sm:justify-center">
+      <svg
+        viewBox="0 0 640 300"
+        role="img"
+        aria-label={`${dataset.title} bar graph with scale steps of ${dataset.scale} ${dataset.unitWord}`}
+        className="block h-auto w-full min-w-[500px] max-w-[640px] shrink-0 select-none"
+      >
       <rect
         x="6"
         y="6"
@@ -324,7 +327,7 @@ function ScaledGraphSvg({
         y="148"
         textAnchor="middle"
         fill="#64748b"
-        fontSize="11"
+        fontSize="12"
         fontWeight="800"
         transform="rotate(-90 24 148)"
       >
@@ -461,12 +464,13 @@ function ScaledGraphSvg({
         y="286"
         textAnchor="middle"
         fill={showKeyPulse ? '#b45309' : '#64748b'}
-        fontSize="12"
+        fontSize="12.5"
         fontWeight="800"
       >
         {`Each grid step = ${dataset.scale} ${dataset.unitWord}`}
       </text>
     </svg>
+    </div>
   );
 }
 
@@ -562,6 +566,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
     message: string;
   } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const guidedInputRef = useRef<HTMLInputElement | null>(null);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
@@ -848,6 +853,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   // Sprint handlers
   const loadNextSprint = useCallback(() => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintItem((prev) => generateScaledGraphSprintItem(Math.random, prev.key));
     setSprintInput('');
     setSprintFeedback(null);
@@ -855,7 +861,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
   }, [playSound]);
 
   const checkSprintAnswer = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const fb = getScaledGraphFeedback(
       sprintInput,
       sprintItem.question,
@@ -863,6 +869,7 @@ export function ScaledGraphsStudio({ params, updateParams }: ScaledGraphsStudioP
       sprintItem.graphType
     );
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ ok: true, message: fb.message });

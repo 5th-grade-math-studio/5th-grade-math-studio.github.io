@@ -117,6 +117,7 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
   const [sprintOrderPicks, setSprintOrderPicks] = useState<string[]>([]);
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -260,6 +261,7 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
     setSprintOrderPicks([]);
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
     if (nextMode === 'guided' && tab === 'unit-cubes') {
       setPlacedCubes(objectCubes);
@@ -444,13 +446,14 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
   };
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
     const fb =
       sprintProblem.kind === 'order-three'
         ? getLengthOrderFeedback(sprintOrderPicks, [...sprintProblem.expectedIds])
         : getCubeMeasureFeedback(sprintInput, sprintProblem.lengthCubes, sprintProblem.alignment);
 
     if (fb.ok) {
+      sprintCheckLockRef.current = true;
       playSound('correct');
       setSprintSolved(true);
       setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -474,6 +477,7 @@ export function LengthMeasurementStudio({ params, updateParams }: LengthMeasurem
 
   const handleNextSprint = (nextFilter: 'all' | G1Unit6Tab = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateG1Unit6SprintProblem(nextFilter, Math.random, getG1Unit6SprintKey(prev))
     );

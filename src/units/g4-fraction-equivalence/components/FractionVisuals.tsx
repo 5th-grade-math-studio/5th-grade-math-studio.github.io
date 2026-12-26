@@ -71,7 +71,7 @@ export function DualFractionStripsSvg({
             ? `Fraction strips comparing ${safeNumA}/${safeDenA} and ${bottomLabel ?? `${safeNumB}/${safeDenB}`}`
             : `Fraction strip showing ${safeNumA}/${safeDenA}`
         }
-        className="h-auto max-w-full"
+        className="h-auto w-full min-w-[440px] max-w-[540px] shrink-0"
       >
         {/* Top strip label */}
         <text
@@ -219,7 +219,7 @@ export function DualFractionStripsSvg({
                         x={x + partWB / 2}
                         y={bottomY + barH / 2 + 4}
                         textAnchor="middle"
-                        fontSize={safeDenB <= 12 ? 12 : 9.5}
+                        fontSize={safeDenB <= 12 ? 12 : 10.5}
                         fontWeight="900"
                         fill={unshadedHintText}
                         pointerEvents="none"
@@ -307,10 +307,10 @@ export function DualFractionStripsSvg({
         )}
 
         {/* 0 and 1 whole markers under strip */}
-        <text x={barX} y={totalH - 3} textAnchor="middle" fontSize="11" fontWeight="800" fill="#64748b">
+        <text x={barX} y={totalH - 3} textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#64748b">
           0
         </text>
-        <text x={barX + barW} y={totalH - 3} textAnchor="middle" fontSize="11" fontWeight="800" fill="#64748b">
+        <text x={barX + barW} y={totalH - 3} textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#64748b">
           1 whole
         </text>
       </svg>
@@ -358,7 +358,7 @@ export function BenchmarkNumberLineSvg({
         viewBox="0 0 540 124"
         role="img"
         aria-label="0 to 1 benchmark number line"
-        className="h-auto max-w-full"
+        className="h-auto w-full min-w-[440px] max-w-[540px] shrink-0"
       >
         {/* Main axis */}
         <line x1={startX} y1={lineY} x2={endX} y2={lineY} stroke="#1e293b" strokeWidth={2.5} />
@@ -416,7 +416,7 @@ export function BenchmarkNumberLineSvg({
               x={halfX}
               y={lineY + 23}
               textAnchor="middle"
-              fontSize="11"
+              fontSize="11.5"
               fontWeight="900"
               fill="#92400e"
               className="tabular-nums"
@@ -438,7 +438,7 @@ export function BenchmarkNumberLineSvg({
               strokeWidth={1.5}
               strokeDasharray="3 2"
             />
-            <text x={halfX - 84} y={21} textAnchor="end" fontSize="11" fontWeight="900" fill="#4338ca">
+            <text x={halfX - 84} y={21} textAnchor="end" fontSize="11.5" fontWeight="900" fill="#4338ca">
               ←
             </text>
             <rect
@@ -472,7 +472,7 @@ export function BenchmarkNumberLineSvg({
               strokeWidth={1.5}
               strokeDasharray="3 2"
             />
-            <text x={halfX + 84} y={21} textAnchor="start" fontSize="11" fontWeight="900" fill="#4338ca">
+            <text x={halfX + 84} y={21} textAnchor="start" fontSize="11.5" fontWeight="900" fill="#4338ca">
               →
             </text>
           </g>
@@ -490,7 +490,7 @@ export function BenchmarkNumberLineSvg({
               strokeWidth={1.5}
               strokeDasharray="3 2"
             />
-            <text x={halfX - 84} y={108} textAnchor="end" fontSize="11" fontWeight="900" fill="#065f46">
+            <text x={halfX - 84} y={108} textAnchor="end" fontSize="11.5" fontWeight="900" fill="#065f46">
               ←
             </text>
             <rect
@@ -524,7 +524,7 @@ export function BenchmarkNumberLineSvg({
               strokeWidth={1.5}
               strokeDasharray="3 2"
             />
-            <text x={halfX + 84} y={108} textAnchor="start" fontSize="11" fontWeight="900" fill="#065f46">
+            <text x={halfX + 84} y={108} textAnchor="start" fontSize="11.5" fontWeight="900" fill="#065f46">
               →
             </text>
           </g>

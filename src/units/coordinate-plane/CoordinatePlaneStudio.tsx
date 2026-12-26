@@ -248,6 +248,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [solved, setSolved] = useState(false);
   const [sprintStats, setSprintStats] = useState<SprintStats>(INITIAL_SPRINT_STATS);
+  const sprintCheckLockRef = useRef(false);
 
   const guessXRef = useRef<HTMLInputElement | null>(null);
   const guessYRef = useRef<HTMLInputElement | null>(null);
@@ -265,6 +266,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
     setActiveField('x');
     setLastGuess(null);
     setFeedback(null);
+    sprintCheckLockRef.current = false;
     setSolved(false);
     clearSpotlights();
   }, [clearSpotlights]);
@@ -424,6 +426,8 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
   const completeChallenge = useCallback(
     (target: CoordPoint, customText?: string) => {
+      if (mode === 'sprint' && sprintCheckLockRef.current) return;
+      if (mode === 'sprint') sprintCheckLockRef.current = true;
       setSolved(true);
       setGuidedStepIdx(guidedSteps.length);
       setGuessX(String(target.x));
@@ -450,6 +454,7 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
 
   const evaluateGuess = useCallback(
     (guess: CoordPoint) => {
+      if (solved || (mode === 'sprint' && sprintCheckLockRef.current)) return;
       const target = currentStep.target;
       setLastGuess(guess);
       const ok = guess.x === target.x && guess.y === target.y;
@@ -472,11 +477,11 @@ export function CoordinatePlaneStudio({ params, updateParams }: CoordinatePlaneS
         }
       }
     },
-    [currentStep.target, completeChallenge, tab, activePattern, playSound, mode]
+    [solved, currentStep.target, completeChallenge, tab, activePattern, playSound, mode]
   );
 
   const handleCheckInputs = useCallback(() => {
-    if (solved) return;
+    if (solved || (mode === 'sprint' && sprintCheckLockRef.current)) return;
     const target = currentStep.target;
 
     if (currentStep.phase === 'plot') {

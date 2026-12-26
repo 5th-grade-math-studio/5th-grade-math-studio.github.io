@@ -37,14 +37,23 @@ function renderSingleFrame(
           <svg viewBox="0 0 44 44" className="h-9 w-9 shrink-0" aria-hidden="true">
             {isA && (
               <g>
-                <circle cx="22" cy="22" r="17" fill="#f59e0b" stroke="#92400e" strokeWidth="2.5" />
-                <circle cx="16.5" cy="16.5" r="4" fill="#fef3c7" opacity="0.85" />
+                <circle cx="22" cy="22" r="17" fill="#f59e0b" stroke="#78350f" strokeWidth="2.6" />
+                <circle cx="22" cy="22" r="5" fill="#fef3c7" stroke="#78350f" strokeWidth="1.4" />
               </g>
             )}
             {isB && (
               <g>
-                <circle cx="22" cy="22" r="17" fill="#fb7185" stroke="#9f1239" strokeWidth="2.5" />
-                <path d="M15 22h14M22 15v14" stroke="#fff1f2" strokeWidth="2.2" strokeLinecap="round" />
+                <circle cx="22" cy="22" r="17" fill="#fb7185" stroke="#881337" strokeWidth="2.6" />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="13"
+                  fill="none"
+                  stroke="#fff1f2"
+                  strokeWidth="1.4"
+                  strokeDasharray="3 2"
+                />
+                <path d="M16 22h12M22 16v12" stroke="#fff1f2" strokeWidth="2.4" strokeLinecap="round" />
               </g>
             )}
             {!isA && !isB && (
@@ -52,8 +61,8 @@ function renderSingleFrame(
                 cx="22"
                 cy="22"
                 r="14"
-                fill="#f8fafc"
-                stroke="#cbd5e1"
+                fill="#ffffff"
+                stroke="#94a3b8"
                 strokeWidth="1.8"
                 strokeDasharray="4 3"
               />
@@ -69,12 +78,12 @@ function renderSingleFrame(
               onClick={() => onToggleSlot?.(slotIndex)}
               aria-pressed={isA || isB}
               aria-label={`Slot ${slotIndex + 1}: ${slotStatus}`}
-              className={`flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border transition focus-visible:ring-2 focus-visible:ring-teal-600 ${
+              className={`flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border-2 transition focus-visible:ring-2 focus-visible:ring-teal-600 ${
                 isA
-                  ? 'border-amber-400 bg-amber-50 hover:bg-amber-100'
+                  ? 'border-amber-600 bg-amber-50 hover:bg-amber-100'
                   : isB
-                    ? 'border-rose-400 bg-rose-50 hover:bg-rose-100'
-                    : 'border-slate-300 bg-slate-50/70 hover:border-slate-400 hover:bg-slate-100'
+                    ? 'border-dashed border-rose-600 bg-rose-50 hover:bg-rose-100'
+                    : 'border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50'
               }`}
             >
               {counterSvg}
@@ -85,12 +94,12 @@ function renderSingleFrame(
         return (
           <div
             key={slotIndex}
-            className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border ${
+            className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border-2 ${
               isA
-                ? 'border-amber-400 bg-amber-50'
+                ? 'border-amber-600 bg-amber-50'
                 : isB
-                  ? 'border-rose-400 bg-rose-50'
-                  : 'border-slate-300 bg-slate-50/70'
+                  ? 'border-dashed border-rose-600 bg-rose-50'
+                  : 'border-slate-300 bg-white'
             }`}
           >
             {counterSvg}

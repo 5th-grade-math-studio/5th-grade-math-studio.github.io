@@ -2,7 +2,7 @@ import type { UsCoinKind } from '../../components/manipulatives/CoinsAndClockSvg
 import type { WorksheetVisual } from '../../components/worksheet/types.ts';
 import { solveAddSub100 } from '../g2AddSub100.ts';
 import { solveNumberLineOp } from '../g2NumberLineOps.ts';
-import type { SingleTopic } from './shared.ts';
+import { applyRemixedLabelsToVisual, type DeriveVisualOptions, type SingleTopic } from './shared.ts';
 
 function deriveG2Unit1(prompt: string): WorksheetVisual | undefined {
   const addMatch = prompt.match(/Use a double 10-frame to add:\s*(\d+)\s*\+\s*(\d+)\s*=\s*\?/i);
@@ -413,6 +413,11 @@ const G2_VISUAL_DERIVERS: Partial<Record<SingleTopic, (prompt: string) => Worksh
   'g2-unit-7': deriveG2Unit7,
 };
 
-export function deriveG2TopicPrintVisual(topic: SingleTopic, prompt: string): WorksheetVisual | undefined {
-  return G2_VISUAL_DERIVERS[topic]?.(prompt);
+export function deriveG2TopicPrintVisual(
+  topic: SingleTopic,
+  prompt: string,
+  opts?: DeriveVisualOptions
+): WorksheetVisual | undefined {
+  const visual = G2_VISUAL_DERIVERS[topic]?.(prompt);
+  return visual ? applyRemixedLabelsToVisual(visual, prompt, opts) : undefined;
 }

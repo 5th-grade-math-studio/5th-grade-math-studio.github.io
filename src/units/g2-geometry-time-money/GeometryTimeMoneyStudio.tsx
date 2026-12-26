@@ -118,6 +118,7 @@ export function GeometryTimeMoneyStudio({ params, updateParams }: GeometryTimeMo
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{
     kind: 'ok' | 'err';
     text: string;
@@ -258,6 +259,7 @@ export function GeometryTimeMoneyStudio({ params, updateParams }: GeometryTimeMo
     setDemoStep(0);
     resetGuided();
     if (nextMode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(tab);
       setSprintProblem((prev) => generateG2Unit6SprintProblem(tab, Math.random, prev.key));
       setSprintInput('');
@@ -276,6 +278,7 @@ export function GeometryTimeMoneyStudio({ params, updateParams }: GeometryTimeMo
       // keep state tidy
     }
     if (mode === 'sprint') {
+      sprintCheckLockRef.current = false;
       setSprintFilter(nextTab);
       setSprintProblem((prev) => generateG2Unit6SprintProblem(nextTab, Math.random, prev.key));
       setSprintInput('');
@@ -383,7 +386,7 @@ export function GeometryTimeMoneyStudio({ params, updateParams }: GeometryTimeMo
   // Sprint handlers
   const handleSprintCheck = useCallback(
     (overrideGuess?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const guess = overrideGuess ?? sprintInput;
 
       let fb;
@@ -415,6 +418,7 @@ export function GeometryTimeMoneyStudio({ params, updateParams }: GeometryTimeMo
       }
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -439,6 +443,7 @@ export function GeometryTimeMoneyStudio({ params, updateParams }: GeometryTimeMo
   const handleNextSprint = useCallback(
     (nextFilter: 'all' | G2Unit6Tab = sprintFilter) => {
       playSound('click');
+      sprintCheckLockRef.current = false;
       setSprintProblem((prev) => generateG2Unit6SprintProblem(nextFilter, Math.random, prev.key));
       setSprintInput('');
       setSprintSolved(false);

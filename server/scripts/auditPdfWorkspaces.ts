@@ -4,7 +4,25 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { PdfWorksheetRequestSchema, type PdfWorksheetRequest, type PdfWorkspaceSpec } from '../src/schemas.js';
 import { generateWorksheetPdf } from '../src/services/pdfGenerator.js';
+import { getPdfLabels } from '../src/services/pdfLabels.js';
 import { sanitizeWorkspaceText } from '../src/services/pdfWorkspaces.js';
+
+const PLACE_COL_ES_MAP: Record<string, string> = {
+  HTh: 'CM',
+  TTh: 'DM',
+  Th: 'UM',
+  H: 'C',
+  T: 'D',
+  O: 'U',
+  t: 'd',
+  h: 'c',
+  th: 'm',
+};
+
+function localizeAuditPlaceCol(col: string, lang: 'en' | 'es'): string {
+  if (lang !== 'es') return col;
+  return PLACE_COL_ES_MAP[col] ?? col;
+}
 
 export const ALL_PDF_WORKSPACE_KINDS: readonly PdfWorkspaceSpec['kind'][] = [
   'box-division',
@@ -593,6 +611,39 @@ function fnv1aHash(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+export function extractPdfStreams(buffer: Buffer): string[] {
+  const raw = buffer.toString('latin1');
+  const streamMarkerRegex = />>\r?\nstream\r?\n/g;
+  const streams: string[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = streamMarkerRegex.exec(raw)) !== null) {
+    const dictStart = raw.lastIndexOf('<<', match.index);
+    const dictBody = dictStart >= 0 ? raw.slice(dictStart, match.index + 2) : '';
+    const dataStart = match.index + match[0].length;
+    const lenMatch = dictBody.match(/\/Length\s+(\d+)\b/);
+    let streamLatin1: string;
+    if (lenMatch) {
+      const byteLen = Number(lenMatch[1]);
+      streamLatin1 = raw.slice(dataStart, dataStart + byteLen);
+    } else {
+      const endIdx = raw.indexOf('\nendstream', dataStart);
+      if (endIdx < 0) continue;
+      streamLatin1 = raw.slice(dataStart, raw[endIdx - 1] === '\r' ? endIdx - 1 : endIdx);
+    }
+    const compressed = Buffer.from(streamLatin1, 'latin1');
+    if (/\/Filter\s*\/FlateDecode\b/.test(dictBody)) {
+      streams.push(inflateSync(compressed).toString('latin1'));
+    } else {
+      try {
+        streams.push(inflateSync(compressed).toString('latin1'));
+      } catch {
+        streams.push(streamLatin1);
+      }
+    }
+  }
+  return streams;
+}
+
 export function extractPdfPagesInfo(buffer: Buffer): PdfPageInfo[] {
   const raw = buffer.toString('latin1');
   const fontMap = parsePdfFontMap(raw);
@@ -809,13 +860,15 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
     }
 
     const spec = parsedResult.data;
+    const lang = spec.language === 'es' ? 'es' : 'en';
+    const pdfLabels = getPdfLabels(lang);
     const buffer = await generateWorksheetPdf(spec);
     const rawPdf = buffer.toString('latin1');
     const rawPageCount = (rawPdf.match(/\/Type\s*\/Page\b/g) ?? []).length;
     const pagesInfo = extractPdfPagesInfo(buffer);
     const pages = pagesInfo.map((p) => p.text);
     const answerKeyStartIdx = pages.findIndex((p) =>
-      p.split('\n').some((line) => line.startsWith('Teacher Answer Key - '))
+      p.split('\n').some((line) => line.startsWith(pdfLabels.answerKeyPrefix))
     );
     const studentPages = answerKeyStartIdx >= 0 ? pages.slice(0, answerKeyStartIdx) : pages;
     const studentText = studentPages.join('\n');
@@ -901,22 +954,22 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
       );
     }
 
-    if (spec.vocab && spec.vocab.length > 0 && !studentText.includes('MATH WORDS TO KNOW')) {
+    if (spec.vocab && spec.vocab.length > 0 && !studentText.includes(pdfLabels.mathWordsBanner)) {
       findings.push(
         makePdfFinding(
           item,
           spec.problems[0],
           'pdf-parity-mismatch',
           'major',
-          'MATH WORDS TO KNOW vocab box on student page',
-          'Missing MATH WORDS TO KNOW',
-          'PDF omitted MATH WORDS TO KNOW box when vocab was supplied.',
+          `${pdfLabels.mathWordsBanner} vocab box on student page`,
+          `Missing ${pdfLabels.mathWordsBanner}`,
+          `PDF omitted ${pdfLabels.mathWordsBanner} box when vocab was supplied.`,
           ['server/src/services/pdfGenerator.ts']
         )
       );
     }
 
-    if (spec.language === 'es' && !studentText.includes('Language: Spanish')) {
+    if (spec.language === 'es' && pdfLabels.languageBadge && !studentText.includes(pdfLabels.languageBadge)) {
       findings.push(
         makePdfFinding(
           item,
@@ -925,7 +978,7 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
           'major',
           'Spanish language badge on student page',
           'Missing Spanish badge',
-          'PDF omitted Language: Spanish badge when language="es".',
+          `PDF omitted ${pdfLabels.languageBadge} badge when language="es".`,
           ['server/src/services/pdfGenerator.ts']
         )
       );
@@ -1004,7 +1057,7 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
         case 'decimals-add-sub': {
           assertStudentContains(ws.op === 'add' ? '+' : '-', 'operator sign', 'major');
           for (const col of ws.columns.slice(0, 12)) {
-            const san = sanitizeWorkspaceText(col);
+            const san = sanitizeWorkspaceText(localizeAuditPlaceCol(col, lang));
             if (san && san !== '.') {
               assertStudentContains(san, `column "${san}"`, 'major');
             }
@@ -1071,7 +1124,7 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
           break;
         }
         case 'tape-diagram': {
-          assertStudentContains('Base', 'tape Base label', 'major');
+          assertStudentContains(pdfLabels.base, `tape ${pdfLabels.base} label`, 'major');
           assertStudentContains(sanitizeWorkspaceText(ws.partLabel ?? '?'), 'tape partLabel', 'major');
           if (ws.totalLabel) {
             assertStudentContains(sanitizeWorkspaceText(`Total: ${ws.totalLabel}`), 'tape totalLabel', 'major');
@@ -1091,7 +1144,7 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
         }
         case 'place-value-table': {
           for (const col of ws.columns.slice(0, 12)) {
-            const san = sanitizeWorkspaceText(col);
+            const san = sanitizeWorkspaceText(localizeAuditPlaceCol(col, lang));
             if (san && san !== '.') {
               assertStudentContains(san, `place-value header "${san}"`, 'major');
             }
@@ -1201,11 +1254,11 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
           break;
         }
         case 'beaker': {
-          const expectedMax = `Max: ${ws.capacityMl} ${ws.unit ?? 'mL'}`;
+          const expectedMax = `${pdfLabels.max} ${ws.capacityMl} ${ws.unit ?? 'mL'}`;
           assertStudentContains(expectedMax, expectedMax, 'major');
           if (ws.secondFillMl !== undefined) {
-            assertStudentContains('A', 'Beaker A', 'major');
-            assertStudentContains('B', 'Beaker B', 'major');
+            assertStudentContains(pdfLabels.beakerA, 'Beaker A', 'major');
+            assertStudentContains(pdfLabels.beakerB, 'Beaker B', 'major');
           }
           break;
         }
@@ -1225,7 +1278,7 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
           if (ws.variant === 'composite' && ws.l2 && ws.w2 && ws.h2) {
             assertStudentContains(`A: ${l}x${wi}x${hi}   B: ${ws.l2}x${ws.w2}x${ws.h2}`, 'composite dims', 'major');
           } else {
-            assertStudentContains(`Dimensions: ${l} x ${wi} x ${hi}`, 'prism dims', 'major');
+            assertStudentContains(`${pdfLabels.dimensions} ${l} x ${wi} x ${hi}`, 'prism dims', 'major');
           }
           break;
         }
@@ -1236,13 +1289,15 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
         }
         case 'multiples-strip': {
           for (const num of ws.numbers.slice(0, 4)) {
-            assertStudentContains(`Multiples of ${num}:`, `Multiples of ${num}:`, 'major');
+            assertStudentContains(`${pdfLabels.multiplesOf} ${num}:`, `${pdfLabels.multiplesOf} ${num}:`, 'major');
           }
           break;
         }
         case 'scaled-graph': {
           const keyText =
-            ws.graphType === 'picture' ? `Key: 1 circle = ${ws.scale}` : `Scale: 1 step = ${ws.scale}`;
+            ws.graphType === 'picture'
+              ? `${pdfLabels.key} 1 ${pdfLabels.circle} = ${ws.scale}`
+              : `${pdfLabels.scale} 1 ${pdfLabels.step} = ${ws.scale}`;
           assertStudentContains(keyText, keyText, 'major');
           for (const cat of ws.categories.slice(0, 8)) {
             assertStudentContains(sanitizeWorkspaceText(cat.label), `category "${cat.label}"`, 'major');
@@ -1279,10 +1334,10 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
           break;
         }
         case 'base-ten-chart': {
-          assertStudentContains('Tens', 'Tens column', 'major');
-          assertStudentContains('Ones', 'Ones column', 'major');
+          assertStudentContains(pdfLabels.tens, `${pdfLabels.tens} column`, 'major');
+          assertStudentContains(pdfLabels.ones, `${pdfLabels.ones} column`, 'major');
           if ((ws.hundreds ?? 0) > 0) {
-            assertStudentContains('Hundreds', 'Hundreds column', 'major');
+            assertStudentContains(pdfLabels.hundreds, `${pdfLabels.hundreds} column`, 'major');
           }
           if (ws.hideTotal === false) {
             findings.push(
@@ -1473,10 +1528,10 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
 
           if (ws.variant === 'ten-frames' || ws.variant === 'weight-capacity') {
             const lblA = sanitizeWorkspaceText(
-              ws.labelA ?? (ws.variant === 'ten-frames' ? 'Group A' : 'Item A')
+              ws.labelA ?? (ws.variant === 'ten-frames' ? pdfLabels.groupA : 'Item A')
             );
             const lblB = sanitizeWorkspaceText(
-              ws.labelB ?? (ws.variant === 'ten-frames' ? 'Group B' : 'Item B')
+              ws.labelB ?? (ws.variant === 'ten-frames' ? pdfLabels.groupB : 'Item B')
             );
             assertStudentContains(lblA, `k2-compare labelA "${lblA}"`, 'major');
             assertStudentContains(lblB, `k2-compare labelB "${lblB}"`, 'major');
@@ -1670,6 +1725,7 @@ export function buildStressPdfAuditRequests(): PdfAuditInputItem[] {
   const stressItems: Array<{
     name: string;
     grade: 0 | 1 | 2 | 3 | 4 | 5;
+    language?: 'en' | 'es';
     unitLabel: string;
     standard: string;
     prompt: string;
@@ -2084,6 +2140,51 @@ export function buildStressPdfAuditRequests(): PdfAuditInputItem[] {
         hideEnd: true,
       },
     },
+    ...(
+      [
+        'Rombo',
+        'Trapecio',
+        'Cuadrado',
+        'Triángulo rectángulo',
+        'Triángulo isósceles',
+        'Hexágono regular',
+      ] as const
+    ).map((shapeLabel) => ({
+      name: `stress:es-shape-diagram-${shapeLabel.toLowerCase().replace(/\s+/g, '-')}`,
+      grade: 4 as const,
+      language: 'es' as const,
+      unitLabel: 'Unidad 7 · Clasificación de figuras',
+      standard: '4.G.A.2',
+      prompt: `Analiza la figura (${shapeLabel}) y describe sus lados y ángulos.`,
+      answer: shapeLabel,
+      workspace: {
+        kind: 'shape-diagram' as const,
+        shapeType: 'polygon' as const,
+        shapeLabel,
+      },
+    })),
+    ...(
+      [
+        { targetName: 'Hexágono', pieceName: 'triángulos' },
+        { targetName: 'Triángulo', pieceName: 'triángulos' },
+        { targetName: 'Cuadrado', pieceName: 'triángulos rectángulos' },
+        { targetName: 'Círculo', pieceName: 'semicírculos' },
+      ] as const
+    ).map((cfg) => ({
+      name: `stress:es-k2-shape-diagram-${cfg.targetName.toLowerCase()}`,
+      grade: 1 as const,
+      language: 'es' as const,
+      unitLabel: 'Unidad 7 · Composición de figuras',
+      standard: '1.G.A.2',
+      prompt: `Arma un ${cfg.targetName.toLowerCase()} usando ${cfg.pieceName}.`,
+      answer: '2',
+      workspace: {
+        kind: 'k2-shape-diagram' as const,
+        variant: 'shape-puzzle' as const,
+        targetName: cfg.targetName,
+        pieceName: cfg.pieceName,
+      },
+    })),
   ];
 
   const out: PdfAuditInputItem[] = stressItems.map((s, idx) => ({
@@ -2094,7 +2195,7 @@ export function buildStressPdfAuditRequests(): PdfAuditInputItem[] {
       subtitle: `Grade ${s.grade === 0 ? 'K' : s.grade} · ${s.standard}`,
       directions: 'Show your work cleanly in each workspace.',
       grade: s.grade,
-      language: 'en',
+      language: s.language ?? 'en',
       includeAnswerKey: true,
       problems: [
         {

@@ -351,6 +351,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   const [activeSprintDivField, setActiveSprintDivField] = useState<'quotient' | 'remainder'>('quotient');
   const [sprintFeedback, setSprintFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
 
   const sprintQRef = useRef<HTMLInputElement | null>(null);
   const sprintRRef = useRef<HTMLInputElement | null>(null);
@@ -472,6 +473,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
   const nextSprintProblem = useCallback(
     (nextTab?: G4Unit6Tab) => {
       const targetTab = nextTab ?? tab;
+      sprintCheckLockRef.current = false;
       setSprintProblem(
         generateG4Unit6SprintProblem(targetTab, Math.random, getG4Unit6SprintKey(sprintProblem))
       );
@@ -767,7 +769,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
   // Sprint Check
   const handleSprintCheck = useCallback(() => {
-    if (sprintSolved) return;
+    if (sprintCheckLockRef.current || sprintSolved) return;
 
     if (sprintProblem.kind === 'divide-1d') {
       const qRaw = sprintQuotientInput.replace(/,/g, '').trim();
@@ -779,6 +781,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
       setSprintFeedback(fb);
       playSound(fb.ok ? 'complete' : 'nudge');
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         setSprintSolved(true);
         setSprintStats((prev) => ({
           score: prev.score + 20,
@@ -798,6 +801,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
     const userVal = Number.parseInt(raw, 10);
     const expected = sprintProblem.solution.product;
     if (userVal === expected) {
+      sprintCheckLockRef.current = true;
       playSound('complete');
       setSprintSolved(true);
       setSprintFeedback({

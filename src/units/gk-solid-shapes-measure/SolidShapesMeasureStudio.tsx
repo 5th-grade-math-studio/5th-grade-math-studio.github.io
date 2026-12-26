@@ -110,6 +110,7 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
     null
   );
   const [sprintSolved, setSprintSolved] = useState(false);
+  const sprintCheckLockRef = useRef(false);
   const sprintInputRef = useRef<HTMLInputElement | null>(null);
 
   const currentTabFromParams = parseTab(params.tab);
@@ -268,6 +269,7 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -408,13 +410,14 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
 
   const handleSprintCheck = useCallback(
     (overrideValue?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const val = overrideValue ?? sprintInput;
 
       if (sprintProblem.kind === 'solid-faces' && sprintProblem.shapeId) {
         const sp = getGkSolidShapeSpec(sprintProblem.shapeId);
         const fb = getGkSolidFaceCountFeedback(val, sp);
         if (fb.ok) {
+          sprintCheckLockRef.current = true;
           playSound('correct');
           setSprintSolved(true);
           setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -447,6 +450,7 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
           .map((c) => c.count);
         const fb = getGkSortCountFeedback(val, target.count, target.label, others);
         if (fb.ok) {
+          sprintCheckLockRef.current = true;
           playSound('correct');
           setSprintSolved(true);
           setSprintFeedback({ kind: 'ok', text: fb.message });
@@ -474,6 +478,7 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
         return;
       }
       if (trimmed === sprintProblem.answer) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintFeedback({ kind: 'ok', text: `Awesome! The answer is ${sprintProblem.answer}.` });
@@ -497,6 +502,7 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
 
   const handleNextSprint = () => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateGkUnit7SprintProblem(sprintFilter, Math.random, getGkUnit7SprintKey(prev))
     );
@@ -1278,6 +1284,7 @@ export function SolidShapesMeasureStudio({ params, updateParams }: SolidShapesMe
                     );
                     setSprintInput('');
                     setSprintFeedback(null);
+                    sprintCheckLockRef.current = false;
                     setSprintSolved(false);
                   }}
                   aria-pressed={sprintFilter === f.id}

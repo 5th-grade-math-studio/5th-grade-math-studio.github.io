@@ -44,10 +44,10 @@ export function WholeRoundingLine({
         </span>
       </div>
 
-      <div className="w-full pb-1">
+      <div className="flex justify-start overflow-x-auto px-1 pb-1 sm:justify-center">
         <svg
           viewBox={`0 0 ${width} 184`}
-          className="mx-auto h-auto w-full max-w-[660px] select-none"
+          className="h-auto w-full min-w-[490px] max-w-[660px] shrink-0 select-none"
           role="img"
           aria-label={`Rounding number line from ${result.lowerFormatted} to ${result.upperFormatted} with midpoint ${result.midFormatted}`}
         >
@@ -75,7 +75,7 @@ export function WholeRoundingLine({
                 x={startX + span * 0.25}
                 y={lineY + 78}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fontWeight="700"
                 fill={!isUp ? '#065f46' : '#64748b'}
               >
@@ -85,7 +85,7 @@ export function WholeRoundingLine({
                 x={startX + span * 0.75}
                 y={lineY + 78}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fontWeight="700"
                 fill={isUp ? '#065f46' : '#64748b'}
               >
@@ -170,7 +170,7 @@ export function WholeRoundingLine({
             >
               {revealMidpoint ? result.midFormatted : '?'}
             </text>
-            <text x={midX} y={lineY + 69} textAnchor="middle" fontSize="10" fontWeight="700" fill="#4338ca">
+            <text x={midX} y={lineY + 69} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#4338ca">
               Midpoint
             </text>
           </g>

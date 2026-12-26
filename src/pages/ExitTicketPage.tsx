@@ -365,6 +365,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [solvedSet, setSolvedSet] = useState<Set<number>>(new Set());
   const [firstTryWrong, setFirstTryWrong] = useState<Set<number>>(new Set());
+  const solvedIdxLockRef = useRef<number | null>(null);
 
   const gradeTopics = useMemo(() => getExitTicketTopicsForGrade(grade), [grade]);
   const questions = useMemo(() => generateExitTicket(topic, count, seed), [topic, count, seed]);
@@ -403,6 +404,7 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
   }, [questions.length, solvedSet, firstTryWrong]);
 
   const resetRunner = useCallback(() => {
+    solvedIdxLockRef.current = null;
     setCurrentIdx(0);
     setInput('');
     setHintOpen(false);
@@ -618,9 +620,10 @@ export function ExitTicketPage({ params, updateParams }: ExitTicketPageProps) {
 
   const submitAnswer = useCallback(
     (rawVal: string) => {
-      if (!activeQ || activeSolved || !rawVal.trim()) return;
+      if (!activeQ || activeSolved || solvedIdxLockRef.current === currentIdx || !rawVal.trim()) return;
       const result = activeQ.checkAnswer(rawVal);
       if (result.ok) {
+        solvedIdxLockRef.current = currentIdx;
         playSound(solvedSet.size + 1 === questions.length ? 'complete' : 'correct');
         setFeedback({ ok: true, text: result.feedback });
         setSolvedSet((prev) => {

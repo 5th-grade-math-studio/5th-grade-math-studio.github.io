@@ -496,6 +496,7 @@ export function FlatShapesStudio({ params, updateParams }: FlatShapesStudioProps
   );
   const [sprintInput, setSprintInput] = useState<string>('');
   const [sprintSolved, setSprintSolved] = useState<boolean>(false);
+  const sprintCheckLockRef = useRef(false);
   const [sprintFeedback, setSprintFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -645,6 +646,7 @@ export function FlatShapesStudio({ params, updateParams }: FlatShapesStudioProps
     resetGuidedState();
     setSprintInput('');
     setSprintFeedback(null);
+    sprintCheckLockRef.current = false;
     setSprintSolved(false);
   };
 
@@ -718,7 +720,7 @@ export function FlatShapesStudio({ params, updateParams }: FlatShapesStudioProps
 
   const handleSprintCheck = useCallback(
     (override?: string) => {
-      if (sprintSolved) return;
+      if (sprintCheckLockRef.current || sprintSolved) return;
       const guess = override ?? sprintInput;
       const fb =
         sprintProblem.kind === 'identify-shape'
@@ -730,6 +732,7 @@ export function FlatShapesStudio({ params, updateParams }: FlatShapesStudioProps
               : getPuzzleCountFeedback(guess, sprintProblem.puzzle);
 
       if (fb.ok) {
+        sprintCheckLockRef.current = true;
         playSound('correct');
         setSprintSolved(true);
         setSprintInput(guess);
@@ -756,6 +759,7 @@ export function FlatShapesStudio({ params, updateParams }: FlatShapesStudioProps
 
   const handleNextSprint = (nextFilter: 'all' | GkUnit3Tab = sprintFilter) => {
     playSound('click');
+    sprintCheckLockRef.current = false;
     setSprintProblem((prev) =>
       generateGkUnit3SprintProblem(nextFilter, Math.random, getGkUnit3SprintKey(prev))
     );

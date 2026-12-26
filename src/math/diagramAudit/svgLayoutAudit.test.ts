@@ -43,6 +43,45 @@ describe('SVG layout geometry, viewBox containment & text-collision audit', () =
     `;
     const twRes = auditSvgMarkup(tailwindClassFallback, { surface: 'unit-test', source: 'tw' });
     expect(twRes.violations).toHaveLength(0);
+
+    // <text>-over-line/polyline/path collision detection
+    const textOverLine = `
+      <svg viewBox="0 0 120 80">
+        <line x1="30" y1="20" x2="90" y2="60" stroke="#0f172a" stroke-width="2" />
+        <text x="60" y="43" font-size="12" text-anchor="middle">12</text>
+      </svg>
+    `;
+    const lineOverlapRes = auditSvgMarkup(textOverLine, { surface: 'unit-test', source: 'line-overlap' });
+    expect(lineOverlapRes.violations.some((v) => v.kind === 'svg-text-line-overlap')).toBe(true);
+
+    const textOverPath = `
+      <svg viewBox="0 0 120 80">
+        <path d="M 20 50 Q 60 20 100 50" fill="none" stroke="#4f46e5" stroke-width="2" />
+        <text x="60" y="38" font-size="11" text-anchor="middle">+10</text>
+      </svg>
+    `;
+    const pathOverlapRes = auditSvgMarkup(textOverPath, { surface: 'unit-test', source: 'path-overlap' });
+    expect(pathOverlapRes.violations.some((v) => v.kind === 'svg-text-line-overlap')).toBe(true);
+
+    // Opaque shield (<rect> / <circle> drawn between stroke and <text>) prevents false-positive overlap
+    const shieldedByRect = `
+      <svg viewBox="0 0 120 80">
+        <line x1="20" y1="40" x2="100" y2="40" stroke="#0f172a" stroke-width="2" />
+        <rect x="44" y="30" width="32" height="18" rx="4" fill="#ffffff" />
+        <text x="60" y="43" font-size="12" text-anchor="middle">12</text>
+      </svg>
+    `;
+    const shieldedRes = auditSvgMarkup(shieldedByRect, { surface: 'unit-test', source: 'shielded-rect' });
+    expect(shieldedRes.violations.some((v) => v.kind === 'svg-text-line-overlap')).toBe(false);
+
+    // Tiny SVG text detection (< 4.5 SVG units or < 1.5% of max viewBox dimension)
+    const tinyText = `
+      <svg viewBox="0 0 400 100">
+        <text x="200" y="50" font-size="4" text-anchor="middle">tiny</text>
+      </svg>
+    `;
+    const tinyRes = auditSvgMarkup(tinyText, { surface: 'unit-test', source: 'tiny-text' });
+    expect(tinyRes.violations.some((v) => v.kind === 'svg-text-tiny')).toBe(true);
   });
 
   it('has zero SVG <text> escapes or collisions across all 48 unit worksheets, 48 Exit Tickets, Review Packets, Warm-Ups, and stress visuals', () => {
