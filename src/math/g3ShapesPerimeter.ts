@@ -90,7 +90,7 @@ export const G3_QUADRILATERALS: readonly G3QuadSpec[] = [
     anglesSummary: '4 right angles (90°)',
     parallelSummary: '2 pairs of parallel sides',
     summary:
-      'A square has 4 equal sides, 4 right angles, and 2 pairs of parallel sides — so it is also a rectangle, a rhombus, a parallelogram, and a quadrilateral!',
+      'A square has 4 equal sides and 4 right angles. It has 2 pairs of parallel sides, so it fits every group: rectangle, rhombus, parallelogram, and quadrilateral!',
   },
   {
     id: 'rectangle',

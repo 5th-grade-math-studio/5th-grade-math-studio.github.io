@@ -791,4 +791,65 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
       }
     });
   });
+
+  describe('Parser precision fixes (zero false positives)', () => {
+    it('excludes symbol tokens, strips (Vocab: ...) footnotes, masks numeric commas, normalizes CCSS terms, and handles non-spatial left/right', () => {
+      const dots = evaluateQuestionCraftItem(
+        makeItem({
+          grade: 0,
+          prompt: 'Sorted "Buttons" (Red: ● ● ● ● ● ● | Blue: ● ● ● ● ● ● ●). How many Red?',
+        })
+      );
+      expect(dots.metrics.wordCount).toBeLessThan(15);
+
+      const vocab = evaluateQuestionCraftItem(
+        makeItem({
+          grade: 2,
+          prompt:
+            'Pair 8 counters by 2s. Is 8 even? (Vocab: Agrupar (reagrupar 10 unidades) — Cambiar 10 cubos por 1 barra.)',
+        })
+      );
+      expect(vocab.metrics.fleschKincaid).toBeLessThanOrEqual(6.5);
+
+      const coords = evaluateQuestionCraftItem(
+        makeItem({
+          grade: 5,
+          prompt: 'Find the next ordered pair in the pattern "+2 right, +3 up": (0, 0), (2, 3), (4, 6), ___',
+        })
+      );
+      expect(coords.warnings.map((w) => w.rule)).not.toContain('dense-clause-structure');
+
+      const ccssQuad = evaluateQuestionCraftItem(
+        makeItem({
+          grade: 3,
+          prompt: 'Which quadrilateral has ONLY 1 pair of parallel sides?',
+        })
+      );
+      expect(ccssQuad.warnings.map((w) => w.rule)).not.toContain('reading-level-above-grade');
+
+      const subLeft = evaluateQuestionCraftItem(
+        makeItem({
+          grade: 0,
+          prompt: 'There are 7 blocks. 4 blocks go away. How many blocks are left?',
+        })
+      );
+      expect(subLeft.warnings.map((w) => w.rule)).not.toContain('ambiguous-directional-wording');
+
+      const isRight = evaluateQuestionCraftItem(
+        makeItem({
+          grade: 3,
+          prompt: 'Tessa wrote: 0 ÷ 5 = 5. Is Tessa right?',
+        })
+      );
+      expect(isRight.warnings.map((w) => w.rule)).not.toContain('ambiguous-directional-wording');
+
+      const stillFlagsVague = evaluateQuestionCraftItem(
+        makeItem({
+          grade: 3,
+          prompt: 'Now move it to make a match.',
+        })
+      );
+      expect(stillFlagsVague.warnings.map((w) => w.rule)).toContain('ambiguous-directional-wording');
+    });
+  });
 });

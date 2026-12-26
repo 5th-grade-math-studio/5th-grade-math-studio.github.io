@@ -55,7 +55,7 @@ export function buildUnit2(rng: () => number, idx: number): ExitTicketQuestion {
       unitLabel: 'Unit 2 · Fractions as Division',
       standard: '5.NF.B.3',
       prompt: `${a} sandwiches are shared equally among ${b} friends. Write each friend's share as a fraction (like a/b).`,
-      hint: `Sharing ${a} wholes among ${b} people equals ${a} ÷ ${b}. Put the dividend on top and the divisor on the bottom.`,
+      hint: `Think of ${a} ÷ ${b} as a fraction: put ${a} on top and ${b} on the bottom.`,
       inputKind: 'fraction',
       placeholder: 'a/b',
       expectedDisplay: display,
@@ -160,7 +160,7 @@ export function buildUnit3(rng: () => number, idx: number): ExitTicketQuestion {
       unitLabel: 'Unit 3 · Unit Fraction ÷',
       standard: '5.NF.B.7',
       prompt: `Divide: ${w} ÷ 1/${d} = ?`,
-      hint: `How many 1/${d} pieces fit inside ${w} wholes?`,
+      hint: `Count how many 1/${d} pieces fit inside ${w} wholes.`,
       inputKind: 'number',
       placeholder: 'whole #',
       expectedDisplay: String(ans),
@@ -355,7 +355,7 @@ export function buildUnit6(rng: () => number, idx: number): ExitTicketQuestion {
     unitLabel: 'Unit 6 · Metric Conversions',
     standard: '5.MD.A.1',
     prompt: `Convert ${m.value} ${m.fromUnit} to ${m.toUnit}.`,
-    hint: `Use ${m.op === 'mul' ? '×' : '÷'} ${getPowerOfTenInfo(m.exponent).symbol}.`,
+    hint: `Start with ${m.value} ${m.fromUnit} and ${m.op === 'mul' ? 'multiply by' : 'divide by'} ${getPowerOfTenInfo(m.exponent).symbol} to convert to ${m.toUnit}.`,
     inputKind: 'decimal',
     placeholder: m.toUnit,
     expectedDisplay: m.result,
@@ -554,7 +554,7 @@ export function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
   const tx = randInt(rng, 1, 9);
   let ty = randInt(rng, 1, 9);
   if (ty === tx) ty = (tx % 9) + 1;
-  const hintText = 'In (x, y), the first number is distance right along the x-axis and the second number is distance up along the y-axis.';
+  const hintText = 'Read (x, y) in order: move right along the x-axis first, then move up along the y-axis.';
   return {
     id: `u7-${idx}`,
     unitLabel: 'Unit 7 · Coordinate Grid',

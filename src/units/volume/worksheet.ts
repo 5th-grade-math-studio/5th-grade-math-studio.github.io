@@ -85,13 +85,21 @@ export function buildVolumeWorksheet(): WorksheetSpec {
     { l: 4, w: 4, h: 3 },
   ];
 
+  const prismStems = [
+    (l: number, w: number, h: number) => `Find the base area and total volume of the ${l} × ${w} × ${h} prism.`,
+    (l: number, w: number, h: number) => `Calculate base area and volume for a ${l} × ${w} × ${h} box.`,
+    (l: number, w: number, h: number) => `How many unit cubes fill a ${l} × ${w} × ${h} prism? Include its base area.`,
+    (l: number, w: number, h: number) => `Determine the base area and volume of the ${l} × ${w} × ${h} rectangular prism.`,
+  ];
+
   // 4 freshly randomized rectangular prisms
   for (let i = 0; i < 4; i++) {
+    const makePrompt = prismStems[i % prismStems.length];
     let dims: PrismDims = prismFallbacks[i];
-    let prompt = `Find the base area and total volume of the ${dims.l} × ${dims.w} × ${dims.h} prism.`;
+    let prompt = makePrompt(dims.l, dims.w, dims.h);
     for (let attempt = 0; attempt < 50; attempt++) {
       const cand = generateRandomPrism();
-      const candPrompt = `Find the base area and total volume of the ${cand.l} × ${cand.w} × ${cand.h} prism.`;
+      const candPrompt = makePrompt(cand.l, cand.w, cand.h);
       if (cand.h >= 2 && !seenPrompts.has(candPrompt)) {
         dims = cand;
         prompt = candPrompt;

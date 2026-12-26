@@ -826,7 +826,7 @@ export function buildG3Unit7(rng: () => number, idx: number): ExitTicketQuestion
         unitLabel: 'Grade 3 · Unit 7 · Polygon Perimeter',
         standard: '3.MD.D.8',
         prompt: `A rectangle is ${l} cm long and ${w} cm wide. What is its perimeter in cm?`,
-        hint: 'Perimeter is the distance all the way around all 4 outside sides (two lengths and two widths).',
+        hint: 'Add all 4 outside sides (two lengths and two widths) to find the perimeter.',
         inputKind: 'number',
         placeholder: 'cm',
         expectedDisplay: String(p),
@@ -891,12 +891,12 @@ export function buildG3Unit7(rng: () => number, idx: number): ExitTicketQuestion
     const quadPrompts = [
       {
         prompt: 'Which quadrilateral ALWAYS has 4 equal sides AND 4 right angles?',
-        hint: 'It must satisfy both rules at the same time: every side equal and every corner 90°.',
+        hint: 'Check both rules together: look for every side equal and every corner 90°.',
         expected: 'Square',
       },
       {
         prompt: 'Which quadrilateral has ONLY 1 pair of parallel sides?',
-        hint: 'Parallelograms have 2 pairs of parallel sides; this shape has exactly 1 pair.',
+        hint: 'Compare parallel pairs: parallelograms have 2 pairs, while this shape has exactly 1 pair.',
         expected: 'Trapezoid',
       },
       {
@@ -944,7 +944,7 @@ export function buildG3Unit7(rng: () => number, idx: number): ExitTicketQuestion
     unitLabel: 'Grade 3 · Unit 7 · Same Area, Different Perimeter',
     standard: '3.MD.D.8',
     prompt: `Rectangle A is ${preset.rowsA} × ${preset.colsA} and Rectangle B is ${preset.rowsB} × ${preset.colsB}. Both have the same area (${preset.sharedValue} sq units). Which rectangle has the GREATER perimeter?`,
-    hint: 'Compute 2 × (length + width) for each shape — longer, skinnier shapes stretch the outside boundary farther!',
+    hint: 'Find 2 × (length + width) for each shape — longer, skinnier shapes stretch the outside boundary farther!',
     inputKind: 'choice',
     choices: ['Rectangle A', 'Rectangle B', 'Equal'],
     expectedDisplay: expected,

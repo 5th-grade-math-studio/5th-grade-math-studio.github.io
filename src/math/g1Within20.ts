@@ -169,7 +169,7 @@ export function solveG1Within20(op: G1Within20Op, a: number, b: number): G1Withi
     const commutativePairNote =
       a === b
         ? `${a} + ${b} has two equal addends.`
-        : `${a} + ${b} = ${b} + ${a} (commutative property: order does not change the sum).`;
+        : `${a} + ${b} = ${b} + ${a} — changing the order keeps the same sum.`;
 
     let makeTenPlan: G1MakeTenPlan;
     let strategyLabel = 'Count On';
@@ -248,7 +248,7 @@ export function solveG1Within20(op: G1Within20Op, a: number, b: number): G1Withi
       {
         stepNumber: 4,
         title: 'Find the total within 20',
-        narration: `${a} + ${b} = ${answer}. (${commutativePairNote})`,
+        narration: `${a} + ${b} = ${answer}. ${commutativePairNote}`,
         promptTitle: `Step 4: Solve ${a} + ${b} = ?`,
         promptTip: 'Count the full 10 first if you made 10, then add the extra ones.',
         revealPartA: true,
@@ -440,7 +440,7 @@ export function solveG1Within20(op: G1Within20Op, a: number, b: number): G1Withi
     {
       stepNumber: 4,
       title: 'Check the equation',
-      narration: `${a} + ${answer} = ${b}. (${commutativePairNote})`,
+      narration: `${a} + ${answer} = ${b}. ${commutativePairNote}`,
       promptTitle: `Step 4: Confirm ${a} + ? = ${b}`,
       promptTip: 'Add both parts to verify they reach the whole.',
       revealPartA: true,

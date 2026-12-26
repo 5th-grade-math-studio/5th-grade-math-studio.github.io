@@ -30,10 +30,20 @@ export function buildG3EqualGroupsWorksheet(): WorksheetSpec {
 
     const p = buildEqualGroupsProblem(groups, size, theme.id);
     const skipStr = p.skipCounts.join(', ');
+    const groupStems = [
+      `Find the total number of ${p.itemLabel} in ${p.groups} equal ${p.containerLabel} of ${p.size}. Write a multiplication equation.`,
+      `Count ${p.groups} equal ${p.containerLabel} with ${p.size} ${p.itemLabel} each. Write the multiplication equation.`,
+      `How many ${p.itemLabel} are in ${p.groups} equal ${p.containerLabel} of ${p.size}? Write an equation.`,
+    ];
+    const arrayStems = [
+      `Look at the array of ${p.groups} rows and ${p.size} columns. Write a multiplication equation for the tiles.`,
+      `Count the tiles in ${p.groups} rows with ${p.size} per row. Write a multiplication equation.`,
+      `An array has ${p.groups} rows and ${p.size} columns. How many tiles are there in all?`,
+    ];
     const prompt =
       variant === 'groups'
-        ? `Find the total number of ${p.itemLabel} in ${p.groups} equal ${p.containerLabel} of ${p.size}. Write a multiplication equation.`
-        : `Find the total number of tiles in an array with ${p.groups} rows and ${p.size} columns. Write a multiplication equation.`;
+        ? groupStems[Math.floor(i / 2) % groupStems.length]
+        : arrayStems[Math.floor(i / 2) % arrayStems.length];
 
     const visual: WorksheetVisual = {
       kind: 'g3-equal-groups',

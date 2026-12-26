@@ -340,7 +340,7 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Two Triangles Make What Shape?',
+        headline: 'Shape Puzzle',
         stimulus: 'Put 2 triangles together along their slanted edges with no gaps. What 4-sided shape with 4 equal sides can they make?',
         visual: { kind: 'equation-card', expression: 'Triangle + Triangle = ?', note: 'Match the two long sides edge-to-edge!' },
         talkQuestions: [

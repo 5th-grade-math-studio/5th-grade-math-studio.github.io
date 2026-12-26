@@ -40,9 +40,15 @@ export function buildG2AddSubDataWorksheet(): WorksheetSpec {
       filledB: b,
       hideCount: true,
     };
+    const sumStems = [
+      `Use the double 10-frame to find the sum: ${a} + ${b} = ___`,
+      `Fill the double 10-frame to add ${a} + ${b} = ___`,
+      `Find the total on the frames: ${a} + ${b} = ___`,
+      `Make a 10 to solve: ${a} + ${b} = ___`,
+    ];
     problems.push({
       id: problems.length + 1,
-      prompt: `Use the double 10-frame to find the sum: ${a} + ${b} = ___`,
+      prompt: sumStems[i % sumStems.length],
       answer: String(sol.answer),
       stepsSummary: sol.makeTenPlan.summary,
       visual,

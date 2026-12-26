@@ -34,7 +34,13 @@ export function buildG2GeometryTimeMoneyWorksheet(): WorksheetSpec {
       const minute = randInt(0, 11) * 5;
       const timeStr = formatTime5Min(hour, minute);
       const ctx = clockContexts[i % clockContexts.length];
-      const prompt = `Read the analog clock for ${ctx}. Write the time to the nearest 5 minutes.`;
+      const clockStems = [
+        `Read the analog clock for ${ctx}. Write the time to the nearest 5 minutes.`,
+        `What time does the ${ctx} clock show? Write it to the nearest 5 minutes.`,
+        `Check the clock hands for ${ctx}. Record the time to the nearest 5 minutes.`,
+        `Tell the time for ${ctx} to the nearest 5 minutes using the clock face.`,
+      ];
+      const prompt = clockStems[i % clockStems.length];
       if (usedPrompts.has(prompt)) {
         // Vary context or avoid exact prompt duplicate by including problem slot context
         const altPrompt = `${ctx} (#${i + 1}): Read the clock hands and write the time to the nearest 5 minutes.`;
@@ -98,7 +104,13 @@ export function buildG2GeometryTimeMoneyWorksheet(): WorksheetSpec {
 
     const totalCents = computeMoneyTotalCents(entry.coins);
     const formatted = formatCentsAsDollarsOrCents(totalCents);
-    const prompt = `Count the coins in Tray ${i + 1} (${parts.join(', ')}). Write the total amount in cents.`;
+    const coinStems = [
+      `Count the coins in Tray ${i + 1} (${parts.join(', ')}). Write the total amount in cents.`,
+      `Find the value of Tray ${i + 1} (${parts.join(', ')}). Write the total in cents.`,
+      `Add up Tray ${i + 1} (${parts.join(', ')}). How many cents altogether?`,
+      `Sort and count Tray ${i + 1} (${parts.join(', ')}). Record the total in cents.`,
+    ];
+    const prompt = coinStems[i % coinStems.length];
 
     if (usedPrompts.has(prompt)) continue;
     usedPrompts.add(prompt);

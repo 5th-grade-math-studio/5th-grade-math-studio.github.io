@@ -22,9 +22,13 @@ export function buildG2NumbersTo1000Worksheet(): WorksheetSpec {
       const t = i === 1 ? 0 : randInt(1, 9);
       const o = i === 2 ? 0 : randInt(1, 9);
       const candidate = h * 100 + t * 10 + o;
-      const prompt = `Write the 3-digit number shown by the base-ten blocks (${h} ${
-        h === 1 ? 'hundred' : 'hundreds'
-      }, ${t} ${t === 1 ? 'ten' : 'tens'}, ${o} ${o === 1 ? 'one' : 'ones'}).`;
+      const b10Stems = [
+        `Write the 3-digit number shown by the base-ten blocks (${h} ${h === 1 ? 'hundred' : 'hundreds'}, ${t} ${t === 1 ? 'ten' : 'tens'}, ${o} ${o === 1 ? 'one' : 'ones'}).`,
+        `Build the 3-digit number from ${h} ${h === 1 ? 'hundred' : 'hundreds'}, ${t} ${t === 1 ? 'ten' : 'tens'}, and ${o} ${o === 1 ? 'one' : 'ones'}.`,
+        `What number matches ${h} ${h === 1 ? 'hundred' : 'hundreds'}, ${t} ${t === 1 ? 'ten' : 'tens'}, ${o} ${o === 1 ? 'one' : 'ones'}?`,
+        `Read the base-ten chart (${h} ${h === 1 ? 'hundred' : 'hundreds'}, ${t} ${t === 1 ? 'ten' : 'tens'}, ${o} ${o === 1 ? 'one' : 'ones'}) and write the number.`,
+      ];
+      const prompt = b10Stems[i % b10Stems.length];
       if (!usedPrompts.has(prompt)) {
         usedPrompts.add(prompt);
         n = candidate;
@@ -74,9 +78,14 @@ export function buildG2NumbersTo1000Worksheet(): WorksheetSpec {
       if (seq.values.length < 4) continue;
 
       const endVal = seq.values[seq.values.length - 1];
-      const prompt = `Start at ${seq.start} and skip-count ${
-        cfg.direction === 'up' ? 'forward' : 'backward'
-      } by ${cfg.step}s (${seq.jumps.length} hops). Where do you land?`;
+      const dirWord = cfg.direction === 'up' ? 'forward' : 'backward';
+      const skipStems = [
+        `Start at ${seq.start} and skip-count ${dirWord} by ${cfg.step}s (${seq.jumps.length} hops). Where do you land?`,
+        `Begin at ${seq.start}. Jump ${dirWord} by ${cfg.step}s for ${seq.jumps.length} hops.`,
+        `Count ${dirWord} by ${cfg.step}s from ${seq.start} (${seq.jumps.length} hops). What is the landing number?`,
+        `Follow ${seq.jumps.length} hops ${dirWord} by ${cfg.step}s starting at ${seq.start}.`,
+      ];
+      const prompt = skipStems[problems.length % skipStems.length];
       if (usedPrompts.has(prompt)) continue;
       usedPrompts.add(prompt);
 

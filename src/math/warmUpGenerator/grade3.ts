@@ -1310,7 +1310,7 @@ const G3_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const set = pick(rng, barSets);
       const eqChain = set.bars.map((b) => b.label).join(' = ');
       return {
-        headline: `Equivalent Bars for ${set.base} (${set.label})`,
+        headline: `Equivalent Bars for ${set.base}`,
         stimulus: `Study these fraction bars for ${set.base} (${set.label}). What do you notice and wonder?`,
         visual: {
           kind: 'fraction-bars',

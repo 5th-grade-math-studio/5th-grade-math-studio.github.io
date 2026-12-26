@@ -288,7 +288,7 @@ export function buildPatternNextSteps(pattern: PatternPreset): CoordGuidedStep[]
       phase: 'plot',
       promptTitle: `Step 3: Plot next pattern point ${formatPair(target)}`,
       promptTip: `Tap (${target.x}, ${target.y}) on the grid, or press Plot Point to extend the line.`,
-      narration: `Plot ${formatPair(target)} to continue "${pattern.label}"!`,
+      narration: `Plot ${formatPair(target)} on the grid to continue "${pattern.label}"!`,
       expectedValue: target.y,
       target,
     },

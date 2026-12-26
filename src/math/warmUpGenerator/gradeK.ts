@@ -1438,8 +1438,8 @@ const GK_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
     (rng) => {
       const p1 = pick(rng, ['Cube (6 flat)', 'Cylinder (2 flat)'] as const);
       return {
-        headline: `Compare How Solids Move (${p1})`,
-        stimulus: `Test ${p1}, Cone (1 flat), and Sphere (0 flat) on a ramp and table. What do you notice and wonder?`,
+        headline: 'Compare How Solids Move',
+        stimulus: `Test ${p1}, Cone (1 flat), and Sphere (0 flat) on a ramp. What do you notice and wonder?`,
         visual: {
           kind: 'equation-card',
           expression: `${p1}  |  Cone (1 flat)  |  Sphere (0 flat)`,

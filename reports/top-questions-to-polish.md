@@ -1,32 +1,32 @@
 # Top Questions to Polish — Question Craft Audit
 
-- **Generated:** 2026-12-26T03:51:10.729Z
+- **Generated:** 2026-12-26T04:30:00.863Z
 - **Total Items Audited:** 5036
 - **Sets Audited:** 1300
-- **Average Craft Score:** 98.7 / 100
+- **Average Craft Score:** 99.8 / 100
 - **Hard Defects (FAIL):** 0
-- **Polish Candidates (WARN / < 95):** 838
+- **Polish Candidates (WARN / < 95):** 222
 
 ## Summary by Surface
 
 | Surface | Checked | Avg Score | Hard Defects | Warnings |
 | --- | ---: | ---: | ---: | ---: |
-| demo-narration | 1833 | 99.4 | 0 | 212 |
-| exit-ticket | 1152 | 98.8 | 0 | 266 |
-| warm-up | 1008 | 99.5 | 0 | 144 |
-| word-problem | 95 | 98.5 | 0 | 25 |
-| worksheet | 948 | 96.6 | 0 | 264 |
+| demo-narration | 1833 | 99.8 | 0 | 69 |
+| exit-ticket | 1152 | 99.8 | 0 | 71 |
+| warm-up | 1008 | 99.8 | 0 | 53 |
+| word-problem | 95 | 99.1 | 0 | 16 |
+| worksheet | 948 | 99.9 | 0 | 20 |
 
 ## Summary by Grade
 
 | Grade | Checked | Avg Score | Hard Defects | Warnings |
 | --- | ---: | ---: | ---: | ---: |
-| Kindergarten | 687 | 98.3 | 0 | 203 |
-| Grade 1 | 685 | 98.9 | 0 | 127 |
-| Grade 2 | 750 | 98 | 0 | 160 |
-| Grade 3 | 895 | 98.5 | 0 | 208 |
-| Grade 4 | 1040 | 99.5 | 0 | 99 |
-| Grade 5 | 979 | 98.9 | 0 | 114 |
+| Kindergarten | 687 | 99.8 | 0 | 56 |
+| Grade 1 | 685 | 99.7 | 0 | 53 |
+| Grade 2 | 750 | 99.8 | 0 | 37 |
+| Grade 3 | 895 | 99.8 | 0 | 49 |
+| Grade 4 | 1040 | 99.9 | 0 | 16 |
+| Grade 5 | 979 | 99.9 | 0 | 18 |
 
 ## Hard Craft Defects (`FAIL`)
 
@@ -36,256 +36,230 @@ None (0 hard defects).
 
 | Rank | ID | Grade | Surface | Score | Breakdown (R/P/V/H) | Triggered Rules |
 | ---: | --- | --- | --- | ---: | --- | --- |
-| 1 | `worksheet:box-division:101:p1` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 2 | `worksheet:box-division:101:p2` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 3 | `worksheet:box-division:101:p3` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 4 | `worksheet:box-division:101:p4` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 5 | `worksheet:box-division:101:p5` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 6 | `worksheet:box-division:101:p6` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 7 | `worksheet:box-division:202:p1` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 8 | `worksheet:box-division:202:p2` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 9 | `worksheet:box-division:202:p3` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 10 | `worksheet:box-division:202:p4` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 11 | `worksheet:box-division:202:p5` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 12 | `worksheet:box-division:202:p6` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 13 | `worksheet:box-division:303:p1` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 14 | `worksheet:box-division:303:p2` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 15 | `worksheet:box-division:303:p3` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 16 | `worksheet:box-division:303:p4` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 17 | `worksheet:box-division:303:p5` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 18 | `worksheet:box-division:303:p6` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 19 | `worksheet:decimals-multiply:202:p1` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 20 | `worksheet:decimals-multiply:202:p2` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 21 | `worksheet:decimals-multiply:202:p3` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 22 | `worksheet:decimals-multiply:202:p4` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 23 | `worksheet:decimals-multiply:202:p5` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 24 | `worksheet:decimals-multiply:202:p6` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 25 | `worksheet:decimals-multiply:303:p1` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 26 | `worksheet:decimals-multiply:303:p2` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 27 | `worksheet:decimals-multiply:303:p3` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 28 | `worksheet:decimals-multiply:303:p4` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 29 | `worksheet:decimals-multiply:303:p5` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 30 | `worksheet:decimals-multiply:303:p6` | Grade 5 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 31 | `worksheet:g1-add-sub-data:101:p1` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 32 | `worksheet:g1-add-sub-data:101:p2` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 33 | `worksheet:g1-add-sub-data:101:p3` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 34 | `worksheet:g1-add-sub-data:101:p4` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 35 | `worksheet:g1-add-sub-data:202:p1` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 36 | `worksheet:g1-add-sub-data:202:p2` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 37 | `worksheet:g1-add-sub-data:202:p3` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 38 | `worksheet:g1-add-sub-data:202:p4` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 39 | `worksheet:g1-add-sub-data:303:p1` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 40 | `worksheet:g1-add-sub-data:303:p2` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 41 | `worksheet:g1-add-sub-data:303:p3` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 42 | `worksheet:g1-add-sub-data:303:p4` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 43 | `worksheet:g1-within-20:101:p1` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 44 | `worksheet:g1-within-20:101:p2` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 45 | `worksheet:g1-within-20:101:p3` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 46 | `worksheet:g1-within-20:101:p4` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 47 | `worksheet:g1-within-20:202:p1` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 48 | `worksheet:g1-within-20:202:p2` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 49 | `worksheet:g1-within-20:202:p3` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
-| 50 | `worksheet:g1-within-20:202:p4` | Grade 1 | worksheet | 85 | 30/30/5/20 | repetitive-set-stems |
+| 1 | `demo:g1AddSubData:data-lunch-choices:s0` | Grade 1 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 2 | `demo:g1AddSubData:data-playground-games:s0` | Grade 1 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 3 | `demo:g1LengthMeasurement:ord-school-supplies:s0` | Grade 1 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 4 | `demo:g1LengthMeasurement:ord-school-supplies:s1` | Grade 1 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 5 | `demo:g2AddSubData:graph-favorite-fruit:s0` | Grade 2 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 6 | `demo:g2AddSubData:graph-weather-days:s0` | Grade 2 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 7 | `demo:g3AreaMultiplication:comp-5×8 (cut 2×4):s0` | Grade 3 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 8 | `demo:g3AreaMultiplication:comp-6×7 (cut 2×3):s0` | Grade 3 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 9 | `demo:g3AreaMultiplication:comp-7×6 (cut 3×2):s0` | Grade 3 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 10 | `demo:g3AreaMultiplication:comp-8×8 (cut 3×5):s0` | Grade 3 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 11 | `demo:g3ShapesPerimeter:quad-rectangle:s3` | Grade 3 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 12 | `demo:g3ShapesPerimeter:quad-rhombus:s3` | Grade 3 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 13 | `demo:g4AnglesShapes:shape-regular-hexagon:s2` | Grade 4 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 14 | `demo:g4AnglesShapes:shape-square:s2` | Grade 4 | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 15 | `demo:gkFlatShapes:rectangle:s2` | Kindergarten | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 16 | `demo:gkSolidShapesMeasure:meas-wt-apple-marble:s1` | Kindergarten | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 17 | `demo:gkSolidShapesMeasure:meas-wt-rock-feather:s1` | Kindergarten | demo-narration | 92 | 22/30/20/20 | reading-level-above-grade |
+| 18 | `exit-ticket:g2-unit-1:202601:q8:g2u1-7` | Grade 2 | exit-ticket | 92 | 22/30/20/20 | reading-level-above-grade |
+| 19 | `warm-up-batch:g2:u2:mental-math:202601:g2-u2-mental-math-b202601-1` | Grade 2 | warm-up | 92 | 22/30/20/20 | reading-level-above-grade |
+| 20 | `warm-up-batch:g2:u2:mental-math:202602:g2-u2-mental-math-b202602-1` | Grade 2 | warm-up | 92 | 22/30/20/20 | reading-level-above-grade |
+| 21 | `warm-up-static:g4:u5:wodb:g4-u5-wodb-1` | Grade 4 | warm-up | 92 | 22/30/20/20 | reading-level-above-grade |
+| 22 | `demo:g3ShapesPerimeter:quad-parallelogram:s3` | Grade 3 | demo-narration | 93 | 23/30/20/20 | reading-level-above-grade |
+| 23 | `demo:g4AnglesShapes:shape-equilateral-triangle:s2` | Grade 4 | demo-narration | 93 | 23/30/20/20 | reading-level-above-grade |
+| 24 | `warm-up-static:g1:u4:find-error:g1-u4-find-error-1` | Grade 1 | warm-up | 93 | 23/30/20/20 | reading-level-above-grade |
+| 25 | `demo:g2AddSubData:graph-library-books:s0` | Grade 2 | demo-narration | 94 | 24/30/20/20 | reading-level-above-grade |
+| 26 | `demo:g3ShapesPerimeter:ap-Same A = 12 (1×12 vs 3×4):s2` | Grade 3 | demo-narration | 94 | 24/30/20/20 | reading-level-above-grade |
+| 27 | `demo:g3ShapesPerimeter:ap-Same A = 12 (2×6 vs 3×4):s2` | Grade 3 | demo-narration | 94 | 24/30/20/20 | reading-level-above-grade |
+| 28 | `demo:g3ShapesPerimeter:ap-Same A = 16 (2×8 vs 4×4):s2` | Grade 3 | demo-narration | 94 | 24/30/20/20 | reading-level-above-grade |
+| 29 | `demo:g3ShapesPerimeter:ap-Same A = 24 (3×8 vs 4×6):s2` | Grade 3 | demo-narration | 94 | 24/30/20/20 | reading-level-above-grade |
+| 30 | `demo:g3ShapesPerimeter:perim-Irregular Quad 7, 5, 9, 6:s0` | Grade 3 | demo-narration | 94 | 24/30/20/20 | reading-level-above-grade |
+| 31 | `demo:gkFlatShapes:puzzle-2-triangles-big-triangle:s2` | Kindergarten | demo-narration | 94 | 24/30/20/20 | reading-level-above-grade |
+| 32 | `exit-ticket:g1-mixed:202602:q8:g1u4-7` | Grade 1 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 33 | `exit-ticket:g1-unit-4:202601:q2:g1u4-1` | Grade 1 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 34 | `exit-ticket:g1-unit-4:202601:q5:g1u4-4` | Grade 1 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 35 | `exit-ticket:g1-unit-4:202601:q8:g1u4-7` | Grade 1 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 36 | `exit-ticket:g1-unit-4:202602:q2:g1u4-1` | Grade 1 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 37 | `exit-ticket:g1-unit-4:202602:q8:g1u4-7` | Grade 1 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 38 | `exit-ticket:g1-unit-6:202601:q3:g1u6-2` | Grade 1 | exit-ticket | 94 | 24/30/20/20 | reading-level-above-grade |
+| 39 | `exit-ticket:g1-unit-6:202601:q7:g1u6-6` | Grade 1 | exit-ticket | 94 | 24/30/20/20 | reading-level-above-grade |
+| 40 | `exit-ticket:g1-unit-6:202602:q5:g1u6-4` | Grade 1 | exit-ticket | 94 | 24/30/20/20 | reading-level-above-grade |
+| 41 | `exit-ticket:g1-unit-6:202603:q5:g1u6-4` | Grade 1 | exit-ticket | 94 | 24/30/20/20 | reading-level-above-grade |
+| 42 | `exit-ticket:g1-unit-6:202603:q7:g1u6-6` | Grade 1 | exit-ticket | 94 | 24/30/20/20 | reading-level-above-grade |
+| 43 | `exit-ticket:g2-unit-1:202603:q4:g2u1-3` | Grade 2 | exit-ticket | 94 | 24/30/20/20 | reading-level-above-grade |
+| 44 | `exit-ticket:g2-unit-7:202602:q6:g2u7-5` | Grade 2 | exit-ticket | 94 | 30/30/14/20 | back-to-back-name-or-scenario |
+| 45 | `exit-ticket:g3-unit-7:202602:q7:g3u7-6` | Grade 3 | exit-ticket | 94 | 30/30/14/20 | back-to-back-name-or-scenario |
+| 46 | `exit-ticket:gk-unit-4:202602:q2:gku4-1` | Kindergarten | exit-ticket | 94 | 30/30/14/20 | back-to-back-name-or-scenario |
+| 47 | `exit-ticket:gk-unit-7:202601:q1:gku7-0` | Kindergarten | exit-ticket | 94 | 24/30/20/20 | reading-level-above-grade |
+| 48 | `exit-ticket:unit-7:202601:q1:u7-0` | Grade 5 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 49 | `exit-ticket:unit-7:202603:q1:u7-0` | Grade 5 | exit-ticket | 94 | 30/30/20/14 | cold-or-echo-heavy-hint |
+| 50 | `warm-up-batch:g1:u3:find-error:202601:g1-u3-find-error-b202601-1` | Grade 1 | warm-up | 94 | 30/30/14/20 | back-to-back-name-or-scenario |
 
 ### Polish Excerpts
 
-1. **`worksheet:box-division:101:p1`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 799 ÷ 17
-   - Hint: 40 + 7 = 47 (Check: 47 × 17 = 799)
-2. **`worksheet:box-division:101:p2`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 704 ÷ 32
-   - Hint: 20 + 2 = 22 (Check: 22 × 32 = 704)
-3. **`worksheet:box-division:101:p3`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 730 ÷ 26
-   - Hint: 20 + 8 + 2/26 = 28 2/26 (28 1/13) (Check: (28 × 26) + 2 = 730)
-4. **`worksheet:box-division:101:p4`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 9,669 ÷ 33
-   - Hint: 200 + 90 + 3 = 293 (Check: 293 × 33 = 9,669)
-5. **`worksheet:box-division:101:p5`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 1,680 ÷ 20
-   - Hint: 80 + 4 = 84 (Check: 84 × 20 = 1,680)
-6. **`worksheet:box-division:101:p6`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 8,146 ÷ 26
-   - Hint: 300 + 10 + 3 + 8/26 = 313 8/26 (313 4/13) (Check: (313 × 26) + 8 = 8,146)
-7. **`worksheet:box-division:202:p1`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 960 ÷ 16
-   - Hint: Quotient 60 (Check: 60 × 16 = 960)
-8. **`worksheet:box-division:202:p2`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 540 ÷ 20
-   - Hint: 20 + 7 = 27 (Check: 27 × 20 = 540)
-9. **`worksheet:box-division:202:p3`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 380 ÷ 25
-   - Hint: 10 + 5 + 5/25 = 15 5/25 (15 1/5) (Check: (15 × 25) + 5 = 380)
-10. **`worksheet:box-division:202:p4`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 4,260 ÷ 30
-   - Hint: 100 + 40 + 2 = 142 (Check: 142 × 30 = 4,260)
-11. **`worksheet:box-division:202:p5`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 1,980 ÷ 22
-   - Hint: Quotient 90 (Check: 90 × 22 = 1,980)
-12. **`worksheet:box-division:202:p6`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 7,016 ÷ 19
-   - Hint: 300 + 60 + 9 + 5/19 = 369 5/19 (Check: (369 × 19) + 5 = 7,016)
-13. **`worksheet:box-division:303:p1`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 828 ÷ 46
-   - Hint: 10 + 8 = 18 (Check: 18 × 46 = 828)
-14. **`worksheet:box-division:303:p2`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 552 ÷ 24
-   - Hint: 20 + 3 = 23 (Check: 23 × 24 = 552)
-15. **`worksheet:box-division:303:p3`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 697 ÷ 25
-   - Hint: 20 + 7 + 22/25 = 27 22/25 (Check: (27 × 25) + 22 = 697)
-16. **`worksheet:box-division:303:p4`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 4,232 ÷ 23
-   - Hint: 100 + 80 + 4 = 184 (Check: 184 × 23 = 4,232)
-17. **`worksheet:box-division:303:p5`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 5,184 ÷ 18
-   - Hint: 200 + 80 + 8 = 288 (Check: 288 × 18 = 5,184)
-18. **`worksheet:box-division:303:p6`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("divide using box") reduces variety in this set.
-   - Prompt: Divide using Box Division: 5,452 ÷ 33
-   - Hint: 100 + 60 + 5 + 7/33 = 165 7/33 (Check: (165 × 33) + 7 = 5,452)
-19. **`worksheet:decimals-multiply:202:p1`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10×10 grid to find 0.3 × 0.9.
-   - Hint: 3 tenths × 9 tenths = 27 hundredths = 0.27.
-20. **`worksheet:decimals-multiply:202:p2`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10×10 grid to find 0.3 × 0.5.
-   - Hint: 3 tenths × 5 tenths = 15 hundredths = 0.15.
-21. **`worksheet:decimals-multiply:202:p3`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10×10 grid to find 0.4 × 0.4.
-   - Hint: 4 tenths × 4 tenths = 16 hundredths = 0.16.
-22. **`worksheet:decimals-multiply:202:p4`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the area") reduces variety in this set.
-   - Prompt: Use the area model to multiply 3.41 × 3.
-   - Hint: 3 × 3 = 9 (9.00); 0.4 × 3 = 1.2 (1.20); 0.01 × 3 = 0.03 → Sum = 10.23.
-23. **`worksheet:decimals-multiply:202:p5`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the area") reduces variety in this set.
-   - Prompt: Use the area model to multiply 1.27 × 6.
-   - Hint: 1 × 6 = 6 (6.00); 0.2 × 6 = 1.2 (1.20); 0.07 × 6 = 0.42 → Sum = 7.62.
-24. **`worksheet:decimals-multiply:202:p6`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the area") reduces variety in this set.
-   - Prompt: Use the area model to multiply 4.69 × 3.
-   - Hint: 4 × 3 = 12 (12.00); 0.6 × 3 = 1.8 (1.80); 0.09 × 3 = 0.27 → Sum = 14.07.
-25. **`worksheet:decimals-multiply:303:p1`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10×10 grid to find 0.9 × 0.8.
-   - Hint: 9 tenths × 8 tenths = 72 hundredths = 0.72.
-26. **`worksheet:decimals-multiply:303:p2`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10×10 grid to find 0.4 × 0.6.
-   - Hint: 4 tenths × 6 tenths = 24 hundredths = 0.24.
-27. **`worksheet:decimals-multiply:303:p3`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10×10 grid to find 0.4 × 0.7.
-   - Hint: 4 tenths × 7 tenths = 28 hundredths = 0.28.
-28. **`worksheet:decimals-multiply:303:p4`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the area") reduces variety in this set.
-   - Prompt: Use the area model to multiply 2.41 × 3.
-   - Hint: 2 × 3 = 6 (6.00); 0.4 × 3 = 1.2 (1.20); 0.01 × 3 = 0.03 → Sum = 7.23.
-29. **`worksheet:decimals-multiply:303:p5`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the area") reduces variety in this set.
-   - Prompt: Use the area model to multiply 5.12 × 5.
-   - Hint: 5 × 5 = 25 (25.00); 0.1 × 5 = 0.5 (0.50); 0.02 × 5 = 0.1 (0.10) → Sum = 25.6.
-30. **`worksheet:decimals-multiply:303:p6`** (Grade 5 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the area") reduces variety in this set.
-   - Prompt: Use the area model to multiply 3.49 × 4.
-   - Hint: 3 × 4 = 12 (12.00); 0.4 × 4 = 1.6 (1.60); 0.09 × 4 = 0.36 → Sum = 13.96.
-31. **`worksheet:g1-add-sub-data:101:p1`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 2 + 7 = ___
-   - Hint: Start at 2 on the 10-frame and count on 7: 2 + 7 = 9.
-32. **`worksheet:g1-add-sub-data:101:p2`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 5 + 4 = ___
-   - Hint: Start at 5 on the 10-frame and count on 4: 5 + 4 = 9.
-33. **`worksheet:g1-add-sub-data:101:p3`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 4 + 5 = ___
-   - Hint: Start at 4 on the 10-frame and count on 5: 4 + 5 = 9.
-34. **`worksheet:g1-add-sub-data:101:p4`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 6 + 4 = ___
-   - Hint: Start at 6 on the 10-frame and count on 4: 6 + 4 = 10.
-35. **`worksheet:g1-add-sub-data:202:p1`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 2 + 8 = ___
-   - Hint: Start at 2 on the 10-frame and count on 8: 2 + 8 = 10.
-36. **`worksheet:g1-add-sub-data:202:p2`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 3 + 4 = ___
-   - Hint: Start at 3 on the 10-frame and count on 4: 3 + 4 = 7.
-37. **`worksheet:g1-add-sub-data:202:p3`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 4 + 2 = ___
-   - Hint: Start at 4 on the 10-frame and count on 2: 4 + 2 = 6.
-38. **`worksheet:g1-add-sub-data:202:p4`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 5 + 2 = ___
-   - Hint: Start at 5 on the 10-frame and count on 2: 5 + 2 = 7.
-39. **`worksheet:g1-add-sub-data:303:p1`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 8 + 2 = ___
-   - Hint: Start at 8 on the 10-frame and count on 2: 8 + 2 = 10.
-40. **`worksheet:g1-add-sub-data:303:p2`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 4 + 4 = ___
-   - Hint: Start at 4 on the 10-frame and count on 4: 4 + 4 = 8.
-41. **`worksheet:g1-add-sub-data:303:p3`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 4 + 3 = ___
-   - Hint: Start at 4 on the 10-frame and count on 3: 4 + 3 = 7.
-42. **`worksheet:g1-add-sub-data:303:p4`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the 10") reduces variety in this set.
-   - Prompt: Use the 10-frame to add: 3 + 4 = ___
-   - Hint: Start at 3 on the 10-frame and count on 4: 3 + 4 = 7.
-43. **`worksheet:g1-within-20:101:p1`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 5 + 9 = ___
-   - Hint: Flip 5 + 9 to 9 + 5. Move 1 from 5 to make 10 (9 + 1 = 10), then 10 + 4 = 14.
-44. **`worksheet:g1-within-20:101:p2`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 7 + 7 = ___
-   - Hint: Double 7: 7 beads on the top row and 7 beads on the bottom row make 14.
-45. **`worksheet:g1-within-20:101:p3`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 6 + 8 = ___
-   - Hint: Flip 6 + 8 to 8 + 6. Move 2 from 6 to make 10 (8 + 2 = 10), then 10 + 4 = 14.
-46. **`worksheet:g1-within-20:101:p4`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 7 + 9 = ___
-   - Hint: Flip 7 + 9 to 9 + 7. Move 1 from 7 to make 10 (9 + 1 = 10), then 10 + 6 = 16.
-47. **`worksheet:g1-within-20:202:p1`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 5 + 9 = ___
-   - Hint: Flip 5 + 9 to 9 + 5. Move 1 from 5 to make 10 (9 + 1 = 10), then 10 + 4 = 14.
-48. **`worksheet:g1-within-20:202:p2`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 6 + 7 = ___
-   - Hint: Flip 6 + 7 to 7 + 6. Move 3 from 6 to make 10 (7 + 3 = 10), then 10 + 3 = 13.
-49. **`worksheet:g1-within-20:202:p3`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 6 + 6 = ___
-   - Hint: Double 6: 6 beads on the top row and 6 beads on the bottom row make 12.
-50. **`worksheet:g1-within-20:202:p4`** (Grade 1 · worksheet · **85/100**)
-   - Findings: [WARN] repetitive-set-stems: Repeated 3-word opener ("use the double") reduces variety in this set.
-   - Prompt: Use the double 10-frame to make a 10 and add: 7 + 6 = ___
-   - Hint: Split 6 into 3 + 3. Fill 10 (7 + 3 = 10), then 10 + 3 = 13.
+1. **`demo:g1AddSubData:data-lunch-choices:s0`** (Grade 1 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.26 exceeds Grade 1 target (5.8).
+   - Prompt: On "Favorite Lunch Choices", how many votes does the most popular category (Pizza) have?
+2. **`demo:g1AddSubData:data-playground-games:s0`** (Grade 1 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.26 exceeds Grade 1 target (5.8).
+   - Prompt: On "Recess Games Survey", how many students does the most popular category (Slide) have?
+3. **`demo:g1LengthMeasurement:ord-school-supplies:s0`** (Grade 1 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 8.35 exceeds Grade 1 target (5.8).
+   - Prompt: Place Pencil, Crayon, Marker at the exact same starting line so the comparison is fair.
+4. **`demo:g1LengthMeasurement:ord-school-supplies:s1`** (Grade 1 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.09 exceeds Grade 1 target (5.8).
+   - Prompt: Crayon is shorter than Marker, and Marker is shorter than Pencil, so Crayon is shorter than Pencil.
+5. **`demo:g2AddSubData:graph-favorite-fruit:s0`** (Grade 2 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.26 exceeds Grade 2 target (6.5).
+   - Prompt: On "Favorite Snack Fruit", how many votes does the most popular category (Berries) have?
+6. **`demo:g2AddSubData:graph-weather-days:s0`** (Grade 2 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.26 exceeds Grade 2 target (6.5).
+   - Prompt: On "April Weather Days", how many days does the most popular category (Sunny) have?
+7. **`demo:g3AreaMultiplication:comp-5×8 (cut 2×4):s0`** (Grade 3 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 10.69 exceeds Grade 3 target (7.5).
+   - Prompt: This figure isn't one single rectangle, so we can cut it into two smaller rectangles whose areas we know how to multiply.
+8. **`demo:g3AreaMultiplication:comp-6×7 (cut 2×3):s0`** (Grade 3 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 10.69 exceeds Grade 3 target (7.5).
+   - Prompt: This figure isn't one single rectangle, so we can cut it into two smaller rectangles whose areas we know how to multiply.
+9. **`demo:g3AreaMultiplication:comp-7×6 (cut 3×2):s0`** (Grade 3 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 10.69 exceeds Grade 3 target (7.5).
+   - Prompt: This figure isn't one single rectangle, so we can cut it into two smaller rectangles whose areas we know how to multiply.
+10. **`demo:g3AreaMultiplication:comp-8×8 (cut 3×5):s0`** (Grade 3 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 10.69 exceeds Grade 3 target (7.5).
+   - Prompt: This figure isn't one single rectangle, so we can cut it into two smaller rectangles whose areas we know how to multiply.
+11. **`demo:g3ShapesPerimeter:quad-rectangle:s3`** (Grade 3 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 12.27 exceeds Grade 3 target (7.5).
+   - Prompt: A rectangle has 4 right angles and 2 pairs of parallel opposite sides, so every rectangle is also a parallelogram and a quadrilateral.
+12. **`demo:g3ShapesPerimeter:quad-rhombus:s3`** (Grade 3 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.91 exceeds Grade 3 target (7.5).
+   - Prompt: A rhombus has 4 equal sides and 2 pairs of parallel sides, so every rhombus is also a parallelogram and a quadrilateral.
+13. **`demo:g4AnglesShapes:shape-regular-hexagon:s2`** (Grade 4 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 11.5 exceeds Grade 4 target (8.5).
+   - Prompt: Folding along "Vertical vertex-to-vertex" places every corner and edge directly onto its twin!
+14. **`demo:g4AnglesShapes:shape-square:s2`** (Grade 4 · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 11.26 exceeds Grade 4 target (8.5).
+   - Prompt: Folding along "Vertical midline" places every corner and edge directly onto its twin!
+15. **`demo:gkFlatShapes:rectangle:s2`** (Kindergarten · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.59 exceeds Kindergarten target (5).
+   - Prompt: Rectangle: 4 straight sides and 4 square corners (opposite sides equal).
+16. **`demo:gkSolidShapesMeasure:meas-wt-apple-marble:s1`** (Kindergarten · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.57 exceeds Kindergarten target (5).
+   - Prompt: The heavier object pushes the scale pan lower, and the lighter object rises higher.
+17. **`demo:gkSolidShapesMeasure:meas-wt-rock-feather:s1`** (Kindergarten · demo-narration · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.57 exceeds Kindergarten target (5).
+   - Prompt: The heavier object pushes the scale pan lower, and the lighter object rises higher.
+18. **`exit-ticket:g2-unit-1:202601:q8:g2u1-7`** (Grade 2 · exit-ticket · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 8.9 exceeds Grade 2 target (6.5).
+   - Prompt: 1:1 picture graph — Favorite Snack Fruit (Apples: 7, Bananas: 4, Berries: 9, Pears: 3). How many votes do Bananas and Apples have altogether?
+   - Hint: Each picture symbol stands for 1. Add the two category counts together.
+19. **`warm-up-batch:g2:u2:mental-math:202601:g2-u2-mental-math-b202601-1`** (Grade 2 · warm-up · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.77 exceeds Grade 2 target (6.5).
+   - Prompt: Unbundle a Ten: 84 − 68. Find 84 − 68 mentally without writing vertical columns.
+   - Hint: 16 difference
+20. **`warm-up-batch:g2:u2:mental-math:202602:g2-u2-mental-math-b202602-1`** (Grade 2 · warm-up · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.77 exceeds Grade 2 target (6.5).
+   - Prompt: Unbundle a Ten: 54 − 27. Find 54 − 27 mentally without writing vertical columns.
+   - Hint: 27 difference
+21. **`warm-up-static:g4:u5:wodb:g4-u5-wodb-1`** (Grade 4 · warm-up · **92/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 11.05 exceeds Grade 4 target (8.5).
+   - Prompt: Four Comparison Statements. Which comparison card doesn’t belong?
+   - Hint: Every card A, B, C, or D stands out!
+22. **`demo:g3ShapesPerimeter:quad-parallelogram:s3`** (Grade 3 · demo-narration · **93/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.79 exceeds Grade 3 target (7.5).
+   - Prompt: A parallelogram has 2 pairs of parallel opposite sides and 2 pairs of equal opposite sides, making it a quadrilateral.
+23. **`demo:g4AnglesShapes:shape-equilateral-triangle:s2`** (Grade 4 · demo-narration · **93/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 10.56 exceeds Grade 4 target (8.5).
+   - Prompt: Folding along "Top vertex to bottom midpoint" places every corner and edge directly onto its twin!
+24. **`warm-up-static:g1:u4:find-error:g1-u4-find-error-1`** (Grade 1 · warm-up · **93/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.88 exceeds Grade 1 target (5.8).
+   - Prompt: Comparing Ones Before Tens. Owen wrote 49 > 62 because "9 is bigger than 2." Explain why Owen’s comparison is incorrect.
+   - Hint: 49 < 62 (6 tens is greater than 4 tens)
+25. **`demo:g2AddSubData:graph-library-books:s0`** (Grade 2 · demo-narration · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 8.41 exceeds Grade 2 target (6.5).
+   - Prompt: On "Books Checked Out", how many books does the most popular category (Animals) have?
+26. **`demo:g3ShapesPerimeter:ap-Same A = 12 (1×12 vs 3×4):s2`** (Grade 3 · demo-narration · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.42 exceeds Grade 3 target (7.5).
+   - Prompt: Same Area (12 sq units), Different Perimeter (26 vs 14 units)! Skinny rectangles stretch out the outside boundary, while square-like rectangles pack more area inside.
+27. **`demo:g3ShapesPerimeter:ap-Same A = 12 (2×6 vs 3×4):s2`** (Grade 3 · demo-narration · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.42 exceeds Grade 3 target (7.5).
+   - Prompt: Same Area (12 sq units), Different Perimeter (16 vs 14 units)! Skinny rectangles stretch out the outside boundary, while square-like rectangles pack more area inside.
+28. **`demo:g3ShapesPerimeter:ap-Same A = 16 (2×8 vs 4×4):s2`** (Grade 3 · demo-narration · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.42 exceeds Grade 3 target (7.5).
+   - Prompt: Same Area (16 sq units), Different Perimeter (20 vs 16 units)! Skinny rectangles stretch out the outside boundary, while square-like rectangles pack more area inside.
+29. **`demo:g3ShapesPerimeter:ap-Same A = 24 (3×8 vs 4×6):s2`** (Grade 3 · demo-narration · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.42 exceeds Grade 3 target (7.5).
+   - Prompt: Same Area (24 sq units), Different Perimeter (22 vs 20 units)! Skinny rectangles stretch out the outside boundary, while square-like rectangles pack more area inside.
+30. **`demo:g3ShapesPerimeter:perim-Irregular Quad 7, 5, 9, 6:s0`** (Grade 3 · demo-narration · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 9.26 exceeds Grade 3 target (7.5).
+   - Prompt: The total perimeter around this irregular quadrilateral is 27 units, and 3 side lengths are given.
+31. **`demo:gkFlatShapes:puzzle-2-triangles-big-triangle:s2`** (Kindergarten · demo-narration · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 6.71 exceeds Kindergarten target (5).
+   - Prompt: Put 2 small triangles together to build 1 bigger Triangle.
+32. **`exit-ticket:g1-mixed:202602:q8:g1u4-7`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: On the 120-chart, start at 105 and move +10. What number do you land on?
+   - Hint: Moving down 1 row adds 1 to the tens digit while keeping the ones digit the same.
+33. **`exit-ticket:g1-unit-4:202601:q2:g1u4-1`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: On the 120-chart, start at 29 and move +10. What number do you land on?
+   - Hint: Moving down 1 row adds 1 to the tens digit while keeping the ones digit the same.
+34. **`exit-ticket:g1-unit-4:202601:q5:g1u4-4`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: On the 120-chart, start at 116 and move -10. What number do you land on?
+   - Hint: Moving up 1 row subtracts 1 from the tens digit while keeping the ones digit the same.
+35. **`exit-ticket:g1-unit-4:202601:q8:g1u4-7`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: On the 120-chart, start at 106 and move -10. What number do you land on?
+   - Hint: Moving up 1 row subtracts 1 from the tens digit while keeping the ones digit the same.
+36. **`exit-ticket:g1-unit-4:202602:q2:g1u4-1`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: On the 120-chart, start at 60 and move +10. What number do you land on?
+   - Hint: Moving down 1 row adds 1 to the tens digit while keeping the ones digit the same.
+37. **`exit-ticket:g1-unit-4:202602:q8:g1u4-7`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: On the 120-chart, start at 34 and move +10. What number do you land on?
+   - Hint: Moving down 1 row adds 1 to the tens digit while keeping the ones digit the same.
+38. **`exit-ticket:g1-unit-6:202601:q3:g1u6-2`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.57 exceeds Grade 1 target (5.8).
+   - Prompt: Order these three objects from longest to shortest: Crayon (2 cubes), Marker (5 cubes), Pencil (12 cubes).
+   - Hint: Line up all three objects at the same start mark and compare their cube counts from end to end.
+39. **`exit-ticket:g1-unit-6:202601:q7:g1u6-6`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.57 exceeds Grade 1 target (5.8).
+   - Prompt: Order these three objects from longest to shortest: Crayon (3 cubes), Pencil (11 cubes), Marker (7 cubes).
+   - Hint: Line up all three objects at the same start mark and compare their cube counts from end to end.
+40. **`exit-ticket:g1-unit-6:202602:q5:g1u6-4`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.57 exceeds Grade 1 target (5.8).
+   - Prompt: Order these three objects from shortest to longest: Marker (8 cubes), Crayon (3 cubes), Pencil (11 cubes).
+   - Hint: Line up all three objects at the same start mark and compare their cube counts from end to end.
+41. **`exit-ticket:g1-unit-6:202603:q5:g1u6-4`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.57 exceeds Grade 1 target (5.8).
+   - Prompt: Order these three objects from shortest to longest: Crayon (2 cubes), Marker (8 cubes), Pencil (11 cubes).
+   - Hint: Line up all three objects at the same start mark and compare their cube counts from end to end.
+42. **`exit-ticket:g1-unit-6:202603:q7:g1u6-6`** (Grade 1 · exit-ticket · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 7.57 exceeds Grade 1 target (5.8).
+   - Prompt: Order these three objects from longest to shortest: Crayon (2 cubes), Marker (4 cubes), Pencil (6 cubes).
+   - Hint: Line up all three objects at the same start mark and compare their cube counts from end to end.
+43. **`exit-ticket:g2-unit-1:202603:q4:g2u1-3`** (Grade 2 · exit-ticket · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 8.24 exceeds Grade 2 target (6.5).
+   - Prompt: 1:1 picture graph — Favorite Snack Fruit (Apples: 7, Bananas: 4, Berries: 9, Pears: 3). How many votes do Apples and Berries have altogether?
+   - Hint: Each picture symbol stands for 1. Add the two category counts together.
+44. **`exit-ticket:g2-unit-7:202602:q6:g2u7-5`** (Grade 2 · exit-ticket · **94/100**)
+   - Findings: [WARN] back-to-back-name-or-scenario: Consecutive items both open with "A/The rectangular".
+   - Prompt: A rectangular array has 2 rows with 4 tiles in each row. How many tiles are there in all?
+   - Hint: Use repeated addition: add 4 a total of 2 times instead of adding 2 + 4.
+45. **`exit-ticket:g3-unit-7:202602:q7:g3u7-6`** (Grade 3 · exit-ticket · **94/100**)
+   - Findings: [WARN] back-to-back-name-or-scenario: Consecutive items both open with "A/The triangle".
+   - Prompt: A triangle has a perimeter of 14 cm and two sides measuring 6 cm and 5 cm. What is the missing side length in cm?
+   - Hint: Add the two known sides first, then subtract that sum from the total perimeter.
+46. **`exit-ticket:gk-unit-4:202602:q2:gku4-1`** (Kindergarten · exit-ticket · **94/100**)
+   - Findings: [WARN] back-to-back-name-or-scenario: Back-to-back character name "Sam" in consecutive items.
+   - Prompt: Sam's story: There are 7 blocks. 4 blocks go away. How many blocks are left? (7 − 4 = ?)
+   - Hint: Start with 7 and take away 4. Count how many are left.
+47. **`exit-ticket:gk-unit-7:202601:q1:gku7-0`** (Kindergarten · exit-ticket · **94/100**)
+   - Findings: [WARN] reading-level-above-grade: Flesch-Kincaid grade 6.78 exceeds Kindergarten target (5).
+   - Prompt: Which 3D solid shape is completely round with 0 flat faces and rolls in any direction?
+   - Hint: Check the number of flat faces and whether the solid shape rolls, slides, or stacks.
+48. **`exit-ticket:unit-7:202601:q1:u7-0`** (Grade 5 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: A Square has corners A(3, 2), B(7, 2), D(3, 6). What is the missing corner C? Enter as (x, y).
+   - Hint: Vertex C lines up vertically with B (same x) and horizontally with D (same y).
+49. **`exit-ticket:unit-7:202603:q1:u7-0`** (Grade 5 · exit-ticket · **94/100**)
+   - Findings: [WARN] cold-or-echo-heavy-hint: Hint lacks an encouraging or actionable scaffolding verb.
+   - Prompt: A Square has corners A(3, 2), B(7, 2), D(3, 6). What is the missing corner C? Enter as (x, y).
+   - Hint: Vertex C lines up vertically with B (same x) and horizontally with D (same y).
+50. **`warm-up-batch:g1:u3:find-error:202601:g1-u3-find-error-b202601-1`** (Grade 1 · warm-up · **94/100**)
+   - Findings: [WARN] back-to-back-name-or-scenario: Back-to-back character name "Maya" in consecutive items.
+   - Prompt: Flipped Ones Error: 15 − 7. Maya solved 15 − 7 and wrote 12 by subtracting 5 from 7. Fix the error!
+   - Hint: 8 remaining (15 − 5 − 2)

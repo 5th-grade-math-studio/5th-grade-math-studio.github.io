@@ -147,7 +147,7 @@ function buildMissingVertexProblem(id: number, usedKeys: Set<string>): Worksheet
 
     return {
       id,
-      prompt: `Three corners of a ${shapeName} (${givenLabelList}) are plotted. Find the missing vertex ${missing.label}.`,
+      prompt: `Three corners of a ${shapeName} are plotted: ${givenLabelList}. Find missing vertex ${missing.label}.`,
       answer: formatPair(missing),
       stepsSummary: hint,
       visual: {

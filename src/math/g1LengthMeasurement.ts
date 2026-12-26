@@ -329,7 +329,7 @@ export function buildUnitCubesDemoSteps(
       title: 'Lay cubes end-to-end with no gaps or overlaps',
       narration:
         alignment === 'aligned'
-          ? `Place unit cubes all the way to the right end of the ${safeName} so every cube touches edge-to-edge with zero gaps and zero overlaps.`
+          ? `Line up unit cubes along the ${safeName}. Touch edge-to-edge with no gaps or overlaps.`
           : alignment === 'gap'
             ? `Watch out! Gaps between cubes leave empty spaces unmeasured — push the cubes together so they touch end-to-end.`
             : `Watch out! Overlapping cubes double-count the same space — slide them apart so they touch edge-to-edge.`,

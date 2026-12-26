@@ -551,7 +551,7 @@ export const G4_SHAPES: readonly G4ShapeSpec[] = [
     perpendicularCount: 1,
     rightAngleVertices: [1],
     equalSides: [],
-    sideType: '0 equal sides (scalene right)',
+    sideType: '0 equal sides (scalene right triangle)',
     angleTypes: '1 right angle (90°) & 2 acute angles',
     symmetryCount: 0,
     foldLines: [

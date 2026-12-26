@@ -161,7 +161,7 @@ function verifyWorksheetProblemWithOracle(
     return { matched: true, ok, reason: `Expected ${totalCents}¢, got "${ans}"` };
   }
 
-  if (v.kind === 'ruler-measure' && /How many .* long is it\?/i.test(prompt)) {
+  if (v.kind === 'ruler-measure' && /(?:How many .* long is it\?|Measure the .+ from 0 on the ruler\.|find how long the .+ is\.)/i.test(prompt)) {
     const len = v.objectUnits ?? 0;
     return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(len)) };
   }
@@ -313,7 +313,25 @@ function verifyWorksheetProblemWithOracle(
       const delta = Number.parseInt(m[2].replace('−', '-'), 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(start + delta)) };
     }
-    m = /Start at (\d+) and skip-count (forward|backward) by (\d+)s \((\d+) hops\)/i.exec(prompt);
+    m = /(?:Start at|Begin at) (\d+)[.,]?\s*(?:and\s+)?(?:skip-count|Jump|Count) (forward|backward) by (\d+)s (?:for )?\(?(\d+) hops\)?/i.exec(prompt);
+    if (!m) {
+      m = /Count (forward|backward) by (\d+)s from (\d+) \((\d+) hops\)/i.exec(prompt);
+      if (m) {
+        const dir = m[1].toLowerCase() === 'forward' ? 1 : -1;
+        const step = Number.parseInt(m[2], 10);
+        const start = Number.parseInt(m[3], 10);
+        const hops = Number.parseInt(m[4], 10);
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(start + dir * step * hops)) };
+      }
+      m = /Follow (\d+) hops (forward|backward) by (\d+)s starting at (\d+)/i.exec(prompt);
+      if (m) {
+        const hops = Number.parseInt(m[1], 10);
+        const dir = m[2].toLowerCase() === 'forward' ? 1 : -1;
+        const step = Number.parseInt(m[3], 10);
+        const start = Number.parseInt(m[4], 10);
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(start + dir * step * hops)) };
+      }
+    }
     if (m) {
       const start = Number.parseInt(m[1], 10);
       const dir = m[2].toLowerCase() === 'forward' ? 1 : -1;
@@ -344,20 +362,23 @@ function verifyWorksheetProblemWithOracle(
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
     }
     if (builderId === 'gk-flat-shapes') {
-      if (/triangle has 3 .* square has 4 .* together/i.test(prompt)) {
+      if (/triangle has 3 .* square has 4 .*(?:together|in all)/i.test(prompt)) {
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(7)) };
       }
-      if (/hexagon has 6 corners\. If you already counted 4/i.test(prompt)) {
+      if (/hexagon has 6 corners\.\s*(?:If you already counted|You count) 4/i.test(prompt)) {
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(2)) };
       }
-      if (/Two triangles .* Each triangle has 3 sides/i.test(prompt)) {
+      if (/Two triangles .*(?:Each triangle|Each) has 3 sides/i.test(prompt)) {
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(6)) };
       }
-      if (/rectangle and a square each have 4 square corners/i.test(prompt)) {
+      if (/rectangle and a square each have 4 (?:square )?corners/i.test(prompt)) {
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(8)) };
       }
-      if (/needs 6 triangles .* placed 2 triangles/i.test(prompt)) {
+      if (/hexagon needs 6 triangles\.\s*(?:You )?(?:placed|place) 2/i.test(prompt)) {
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(4)) };
+      }
+      if (/Two squares each have 4 corners\./i.test(prompt)) {
+        return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(8)) };
       }
     }
     m = /3D\s+(\w+)\s+has\s+(\d+)\s+total\s+surfaces?\s*\((\d+)\s+curved\)/i.exec(prompt);
@@ -367,16 +388,17 @@ function verifyWorksheetProblemWithOracle(
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(rule.flatFaces)) };
       }
     }
-    m = /3 categories:\s*([^)]+)\)\.\s*(.+)$/i.exec(prompt);
-    if (m) {
-      const catPairs = m[1].split(',').map((part) => {
+    m = /(?:3 categories:\s*([^)]+)\)|:\s*([^.]+))\.\s*(.+)$/i.exec(prompt);
+    if (m && builderId === 'g1-add-sub-data') {
+      const catList = m[1] ?? m[2];
+      const catPairs = catList.split(',').map((part) => {
         const pm = /^(.+?)\s+(\d+)$/.exec(part.trim())!;
         return { label: pm[1].trim(), count: Number.parseInt(pm[2], 10) };
       });
-      const q = m[2];
+      const q = m[3];
       const matchedCats = catPairs.filter((c) => q.includes(c.label));
       if (matchedCats.length === 2) {
-        const val = /together/i.test(q)
+        const val = /together|in all/i.test(q)
           ? matchedCats[0].count + matchedCats[1].count
           : Math.abs(matchedCats[0].count - matchedCats[1].count);
         return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
@@ -432,7 +454,8 @@ function verifyWorksheetProblemWithOracle(
   }
 
   {
-    let m = /total number of .+ in (\d+) equal \w+ of (\d+)\./i.exec(prompt);
+    let m =
+      /(?:total number of .+ in|Count|How many .+ are in) (\d+) equal \w+ (?:of|with) (\d+)/i.exec(prompt);
     if (m) {
       const g = Number.parseInt(m[1], 10);
       const s = Number.parseInt(m[2], 10);
@@ -442,7 +465,7 @@ function verifyWorksheetProblemWithOracle(
       const ok = eq !== null && ratEq(eq, ratFromInt(val)) && rhs.kind === 'rational' && ratEq(rhs.value, ratFromInt(val));
       return { matched: true, ok, reason: `Expected ${g} × ${s} = ${val}, got "${ans}"` };
     }
-    m = /array with (\d+) rows and (\d+) columns/i.exec(prompt);
+    m = /(?:array (?:with|of|has)|Count the tiles in) (\d+) rows (?:and|with) (\d+) (?:columns|per row)/i.exec(prompt);
     if (m) {
       const r = Number.parseInt(m[1], 10);
       const c = Number.parseInt(m[2], 10);
@@ -694,7 +717,7 @@ function verifyWorksheetProblemWithOracle(
   }
 
   {
-    let m = /base area and total volume of the (\d+)\s*×\s*(\d+)\s*×\s*(\d+)\s*prism/i.exec(prompt);
+    let m = /(?:base area and (?:total )?volume (?:of the|for a)|unit cubes fill a) (\d+)\s*×\s*(\d+)\s*×\s*(\d+)\s*(?:(?:rectangular )?prism|box)/i.exec(prompt);
     if (m) {
       const l = Number.parseInt(m[1], 10);
       const w = Number.parseInt(m[2], 10);
@@ -721,9 +744,9 @@ function verifyWorksheetProblemWithOracle(
         ratEq(parsed.y, ratFromInt(Number.parseInt(m[2], 10)));
       return { matched: true, ok, reason: `Expected (${m[1]}, ${m[2]}), got "${ans}"` };
     }
-    m = /Three corners of a (rectangle|square|parallelogram) \(([A-Z]\(\d+,\s*\d+\)(?:,\s*[A-Z]\(\d+,\s*\d+\))*)\) are plotted\. Find the missing vertex ([A-Z])\./i.exec(prompt);
+    m = /Three corners of a (rectangle|square|parallelogram) (?:\(([A-Z]\(\d+,\s*\d+\)(?:,\s*[A-Z]\(\d+,\s*\d+\))*)\) are plotted|are plotted:\s*([A-Z]\(\d+,\s*\d+\)(?:,\s*[A-Z]\(\d+,\s*\d+\))*))\.\s*Find (?:the )?missing vertex ([A-Z])\./i.exec(prompt);
     if (m) {
-      const pts = Array.from(m[2].matchAll(/([A-Z])\((\d+),\s*(\d+)\)/g)).map((pm) => ({
+      const pts = Array.from((m[2] ?? m[3]).matchAll(/([A-Z])\((\d+),\s*(\d+)\)/g)).map((pm) => ({
         label: pm[1],
         x: Number.parseInt(pm[2], 10),
         y: Number.parseInt(pm[3], 10),
@@ -793,7 +816,7 @@ function verifyWorksheetProblemWithOracle(
   }
 
   {
-    const boxM = /(?:Divide using Box Division|Divide using place-value boxes):\s*([\d,]+)\s*÷\s*(\d+)/i.exec(prompt);
+    const boxM = /(?:Divide using Box Division|Find the quotient with (?:a )?Box Division(?: grid)?|Use a place-value box grid to divide|Solve with partial-quotient boxes|Split into place-value boxes and divide|Complete the Box Division steps for|Divide using place-value boxes):?\s*([\d,]+)\s*÷\s*(\d+)/i.exec(prompt);
     if (boxM) {
       const dividend = BigInt(boxM[1].replace(/,/g, ''));
       const divisor = BigInt(boxM[2]);

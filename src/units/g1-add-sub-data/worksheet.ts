@@ -40,9 +40,15 @@ export function buildG1AddSubDataWorksheet(): WorksheetSpec {
       filledB: b,
       hideCount: true,
     };
+    const addStems = [
+      `Use the 10-frame to add: ${a} + ${b} = ___`,
+      `Fill the 10-frame to find ${a} + ${b} = ___`,
+      `Count on with the 10-frame: ${a} + ${b} = ___`,
+      `Put ${a} and ${b} together on the frame: ${a} + ${b} = ___`,
+    ];
     problems.push({
       id: problems.length + 1,
-      prompt: `Use the 10-frame to add: ${a} + ${b} = ___`,
+      prompt: addStems[i % addStems.length],
       answer: String(sol.answer),
       stepsSummary: `Start at ${a} on the 10-frame and count on ${b}: ${a} + ${b} = ${sol.answer}.`,
       visual,
@@ -107,10 +113,10 @@ export function buildG1AddSubDataWorksheet(): WorksheetSpec {
 
   problems.push({
     id: problems.length + 1,
-    prompt: `${ds.title} (3 categories: ${ds.categories.map((c) => `${c.label} ${c.count}`).join(', ')}). ${
+    prompt: `${ds.title}: ${ds.categories.map((c) => `${c.label} ${c.count}`).join(', ')}. ${
       gKind === 'total-two'
-        ? `How many ${ds.itemPlural} are in ${catA.label} and ${catB.label} together?`
-        : `How many more ${ds.itemPlural} does ${catA.label} have than ${catB.label}?`
+        ? `How many ${catA.label} and ${catB.label} ${ds.itemPlural} in all?`
+        : `How many more ${catA.label} than ${catB.label}?`
     }`,
     answer: q.answerLabel,
     stepsSummary:

@@ -19,12 +19,17 @@ export function buildG4MultiDigitOpsWorksheet(): WorksheetSpec {
     { a: 1248, b: 3 },
   ];
   const mult1dKinds: Array<'3x1' | '4x1'> = ['3x1', '4x1'];
+  const mult1dStems = [
+    (a: string, b: number) => `Multiply using the area model: ${a} × ${b}`,
+    (a: string, b: number) => `Break apart ${a} to find ${a} × ${b}.`,
+  ];
   mult1dKinds.forEach((kind, idx) => {
+    const makePrompt = mult1dStems[idx % mult1dStems.length];
     let pair = mult1dFallbacks[idx];
-    let prompt = `Multiply using the area model: ${formatInt(pair.a)} × ${pair.b}`;
+    let prompt = makePrompt(formatInt(pair.a), pair.b);
     for (let attempt = 0; attempt < 40; attempt++) {
       const cand = generateMultiply1dProblem(kind);
-      const candPrompt = `Multiply using the area model: ${formatInt(cand.a)} × ${cand.b}`;
+      const candPrompt = makePrompt(formatInt(cand.a), cand.b);
       if (!seenPrompts.has(candPrompt)) {
         pair = cand;
         prompt = candPrompt;
@@ -54,12 +59,17 @@ export function buildG4MultiDigitOpsWorksheet(): WorksheetSpec {
     { a: 24, b: 36 },
     { a: 47, b: 28 },
   ];
-  mult2dFallbacks.forEach((fb) => {
+  const mult2dStems = [
+    (a: number, b: number) => `Find the 4 partial products for ${a} × ${b}.`,
+    (a: number, b: number) => `Use a 2×2 area model to solve ${a} × ${b}.`,
+  ];
+  mult2dFallbacks.forEach((fb, idx) => {
+    const makePrompt = mult2dStems[idx % mult2dStems.length];
     let pair = fb;
-    let prompt = `Multiply using the 2×2 area model: ${pair.a} × ${pair.b}`;
+    let prompt = makePrompt(pair.a, pair.b);
     for (let attempt = 0; attempt < 40; attempt++) {
       const cand = generateMultiply2dProblem();
-      const candPrompt = `Multiply using the 2×2 area model: ${cand.a} × ${cand.b}`;
+      const candPrompt = makePrompt(cand.a, cand.b);
       if (!seenPrompts.has(candPrompt)) {
         pair = cand;
         prompt = candPrompt;
@@ -94,12 +104,17 @@ export function buildG4MultiDigitOpsWorksheet(): WorksheetSpec {
     { digits: '4', remainderMode: 'remainders', fallback: { dividend: 2549, divisor: 6 } },
   ];
 
-  divSpecs.forEach((spec) => {
+  const divStems = [
+    (d: string, b: number) => `Divide using place-value boxes: ${d} ÷ ${b}`,
+    (d: string, b: number) => `Find the quotient with a Box Division grid: ${d} ÷ ${b}`,
+  ];
+  divSpecs.forEach((spec, idx) => {
+    const makePrompt = divStems[idx % divStems.length];
     let prob = spec.fallback;
-    let prompt = `Divide using place-value boxes: ${formatInt(prob.dividend)} ÷ ${prob.divisor}`;
+    let prompt = makePrompt(formatInt(prob.dividend), prob.divisor);
     for (let attempt = 0; attempt < 40; attempt++) {
       const cand = generateDivide1dProblem({ digits: spec.digits, remainderMode: spec.remainderMode });
-      const candPrompt = `Divide using place-value boxes: ${formatInt(cand.dividend)} ÷ ${cand.divisor}`;
+      const candPrompt = makePrompt(formatInt(cand.dividend), cand.divisor);
       if (!seenPrompts.has(candPrompt)) {
         prob = cand;
         prompt = candPrompt;

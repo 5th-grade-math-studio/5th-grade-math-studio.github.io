@@ -32,9 +32,14 @@ export function buildGkTeenNumbersWorksheet(): WorksheetSpec {
       filledB: ones,
       hideCount: true,
     };
+    const teenStems = [
+      `Count 10 and ${formatGkOneWord(ones)} more on the double 10-frame: 10 + ${ones} = ___`,
+      `See 10 and ${formatGkOneWord(ones)} on the frames. Write the total: 10 + ${ones} = ___`,
+      `Add ${formatGkOneWord(ones)} to the full 10-frame: 10 + ${ones} = ___`,
+    ];
     problems.push({
       id: problems.length + 1,
-      prompt: `Count 10 and ${formatGkOneWord(ones)} more on the double 10-frame: 10 + ${ones} = ___`,
+      prompt: teenStems[i % teenStems.length],
       answer: String(sol.answer),
       stepsSummary: `1 full ten (10) and ${formatGkOneWord(ones)} make ${sol.answer}.`,
       visual,

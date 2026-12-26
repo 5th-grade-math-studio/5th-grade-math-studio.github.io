@@ -24,9 +24,14 @@ function buildOverlapProblem(id: number, usedKeys: Set<string>): WorksheetProble
     usedKeys.add(key);
 
     const sol = solveOverlapMultiply(a, b);
+    const overlapStems = [
+      `Shade the 10×10 grid to find ${sol.aStr} × ${sol.bStr}.`,
+      `Model ${sol.aStr} × ${sol.bStr} on the hundredths grid.`,
+      `Find the overlap product for ${sol.aStr} × ${sol.bStr}.`,
+    ];
     return {
       id,
-      prompt: `Use the 10×10 grid to find ${sol.aStr} × ${sol.bStr}.`,
+      prompt: overlapStems[(id - 1) % overlapStems.length],
       answer: sol.productStr,
       stepsSummary: sol.narration,
       visual: {
@@ -76,9 +81,14 @@ function buildAreaProblem(id: number, usedKeys: Set<string>): WorksheetProblem {
     const sol = solveAreaModelMultiply(a, b);
     if (sol.rowParts.length < 2 && sol.colParts.length < 2) continue;
 
+    const areaStems = [
+      `Break apart ${sol.aStr} × ${sol.bStr} with an area model.`,
+      `Find the partial products for ${sol.aStr} × ${sol.bStr}.`,
+      `Multiply ${sol.aStr} × ${sol.bStr} using place-value boxes.`,
+    ];
     return {
       id,
-      prompt: `Use the area model to multiply ${sol.aStr} × ${sol.bStr}.`,
+      prompt: areaStems[(id - 1) % areaStems.length],
       answer: sol.productCompact,
       stepsSummary: `${sol.cells.map((c) => c.explanation).join('; ')} → Sum = ${sol.productCompact}.`,
       visual: {

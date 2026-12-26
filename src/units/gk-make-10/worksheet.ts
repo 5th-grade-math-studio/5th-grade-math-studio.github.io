@@ -64,9 +64,14 @@ export function buildGkMake10Worksheet(): WorksheetSpec {
       partB: null,
       unknown: 'partB',
     };
+    const nbStems = [
+      `Finish the number bond: ${whole} = ${partA} + ___`,
+      `Find the missing part: ${whole} = ${partA} + ___`,
+      `Complete the bond for ${whole}: ${partA} + ___ = ${whole}`,
+    ];
     problems.push({
       id: problems.length + 1,
-      prompt: `Finish the number bond: ${whole} = ${partA} + ___`,
+      prompt: nbStems[i % nbStems.length],
       answer: String(sol.answer),
       stepsSummary: `${whole} breaks apart into ${partA} and ${sol.answer}.`,
       visual,

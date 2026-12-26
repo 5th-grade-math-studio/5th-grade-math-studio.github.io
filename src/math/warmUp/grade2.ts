@@ -366,7 +366,7 @@ export const G2_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
       },
       {
         headline: 'Inches vs. Centimeters Unit Swap',
-        stimulus: 'Sam measured one marker in inches (5 in) and again in centimeters (13 cm) and said the marker grew. Explain!',
+        stimulus: 'Sam measured one marker in inches (5 in) and again in centimeters (13 cm) and said the marker grew. Explain why Sam is mistaken.',
         visual: {
           kind: 'student-work',
           studentName: 'Sam',

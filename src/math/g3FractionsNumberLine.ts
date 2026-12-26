@@ -241,7 +241,7 @@ export function buildEquivalenceDemoSteps(
     {
       stepNumber: 2,
       title: `Align ${numB}/${denB} Directly Below`,
-      narration: `Use the exact same whole size below, partitioned into ${denB} equal part${denB === 1 ? '' : 's'} per whole, with ${numB} shaded.`,
+      narration: `Use the exact same whole size in the bottom strip, split into ${denB} equal part${denB === 1 ? '' : 's'} per whole, with ${numB} shaded.`,
       showBottomStrip: true,
       showAlignmentLine: true,
       showResult: false,

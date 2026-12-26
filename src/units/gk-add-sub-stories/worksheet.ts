@@ -36,9 +36,16 @@ export function buildGkAddSubStoriesWorksheet(): WorksheetSpec {
       filledB: b,
       hideCount: true,
     };
+    const addNoun = b === 1 ? item.singular : item.plural;
+    const addStems = [
+      `${sol.storyPrompt} (${sol.questionEquationText})`,
+      `Put both groups together: ${a} + ${b} ${addNoun}. (${sol.questionEquationText})`,
+      `Count all ${item.plural}: start with ${a} and add ${b}. (${sol.questionEquationText})`,
+      `Find the total ${item.plural} for ${a} and ${b}. (${sol.questionEquationText})`,
+    ];
     problems.push({
       id: problems.length + 1,
-      prompt: `${sol.storyPrompt} (${sol.questionEquationText})`,
+      prompt: addStems[i % addStems.length],
       answer: String(sol.answer),
       stepsSummary: `Put ${a} and ${b} together on the 10-frame: ${sol.equationText}.`,
       visual,
@@ -68,9 +75,14 @@ export function buildGkAddSubStoriesWorksheet(): WorksheetSpec {
       partB: null,
       unknown: 'partB',
     };
+    const subStems = [
+      `${sol.storyPrompt} (${sol.questionEquationText})`,
+      `Start with ${whole} ${item.plural} and take away ${partA}. (${sol.questionEquationText})`,
+      `Find how many ${item.plural} remain from ${whole} minus ${partA}. (${sol.questionEquationText})`,
+    ];
     problems.push({
       id: problems.length + 1,
-      prompt: `${sol.storyPrompt} (${sol.questionEquationText})`,
+      prompt: subStems[i % subStems.length],
       answer: String(sol.answer),
       stepsSummary: `Start with ${whole} and take away ${partA} in the number bond: ${sol.equationText}.`,
       visual,

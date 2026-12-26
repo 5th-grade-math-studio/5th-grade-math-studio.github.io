@@ -44,7 +44,12 @@ export function buildGkSolidShapesMeasureWorksheet(): WorksheetSpec {
         break;
       }
     }
-    const prompt = `Line up the ${label.toLowerCase()} at 0. How many units long is it?`;
+    const lenStems = [
+      `Line up the ${label.toLowerCase()} at 0. How many units long is it?`,
+      `Measure the ${label.toLowerCase()} from 0 on the ruler.`,
+      `Start at 0 and find how long the ${label.toLowerCase()} is.`,
+    ];
+    const prompt = lenStems[i % lenStems.length];
     if (usedPrompts.has(prompt)) continue;
     usedPrompts.add(prompt);
 

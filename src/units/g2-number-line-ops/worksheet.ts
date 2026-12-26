@@ -53,9 +53,17 @@ export function buildG2NumberLineOpsWorksheet(): WorksheetSpec {
       hideEnd: true,
     };
 
+    const jumpStems = [
+      `Follow the jumps on the open number line to solve: ${sol.questionText}`,
+      `Trace each jump on the number line to find: ${sol.questionText}`,
+      `Start at ${sol.start} and hop along the line to solve: ${sol.questionText}`,
+      `Use the open number line jumps to find: ${sol.questionText}`,
+      `Check the hops on the line and solve: ${sol.questionText}`,
+      `Move along the open number line to find: ${sol.questionText}`,
+    ];
     problems.push({
       id: i + 1,
-      prompt: `Follow the jumps on the open number line to solve: ${sol.questionText}`,
+      prompt: jumpStems[i % jumpStems.length],
       answer: String(sol.target),
       stepsSummary: sol.narration,
       visual,

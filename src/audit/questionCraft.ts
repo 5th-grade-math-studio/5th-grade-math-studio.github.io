@@ -164,7 +164,7 @@ const CHARACTER_NAMES: readonly string[] = [
 const CHARACTER_NAME_REGEX = new RegExp(`\\b(${CHARACTER_NAMES.join('|')})\\b`);
 
 const SCAFFOLDING_VERBS_REGEX =
-  /\b(?:start|try|count|think|line|break|split|check|look|compare|multiply|divide|add|subtract|use|remember|notice|find|draw|plot|round|measure|convert|rewrite|ask|group|skip|share|place|fold|shade|keep|move|shift|match|read|write|trade|regroup|estimate)\b/i;
+  /\b(?:start|try|count|think|line|break|split|check|look|compare|multiply|divide|add|subtract|use|remember|notice|find|draw|plot|round|measure|convert|rewrite|ask|group|skip|share|place|fold|shade|keep|move|shift|match|read|write|trade|regroup|estimate|hold|picture|step|hop|put|test|name|subitize)\b/i;
 
 const VOWEL_CONSONANT_EXCEPTIONS =
   /^(?:unit\w*|use\w*|usual\w*|one\w*|once|unicorn\w*|uniform\w*|unique\w*|euro\w*|utensil\w*|ukulele\w*)$/i;
@@ -250,12 +250,16 @@ function getGradeBounds(grade: number | undefined): GradeReadingBounds {
   return DEFAULT_GRADE_BOUNDS;
 }
 
+const CCSS_MATH_VOCAB_2_SYLLABLE =
+  /^(?:quadrilaterals?|parallelograms?|denominators?|numerators?|equivalents?|perpendicular|centimeters?|millimeters?|kilometers?|hundredths?|thousandths?|multiplication|rectangular|equilateral|isosceles|protractors?|coordinates?|subitizing|decomposition|partitioned?|commutative|associative|distributive|trapezoids?|perimeters?|estimating|estimation|measurements?|subtraction|addition|equations?|expressions?|fractions?|decimals?|polygons?|hexagons?|pentagons?|octagons?|cylinders?|triangular|kilograms?|milliliters?|multiples?|remainders?|quotients?|dividends?|divisors?|factors?|symmetrical|symmetry|rhombuses|rhombi)$/i;
+
 export function splitBilingualPrompt(raw: string): { english: string; spanish?: string } {
   const match = /(?:\r?\n|\|\s*)ES:\s*([\s\S]*)$/i.exec(raw);
+  const withoutEs = match ? raw.slice(0, match.index).trim() : raw.trim();
+  const english = withoutEs.replace(/\s*\(Vocab:[^)]*(?:\([^)]*\)[^)]*)*\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   if (!match) {
-    return { english: raw.trim() };
+    return { english };
   }
-  const english = raw.slice(0, match.index).trim();
   const spanish = match[1].trim();
   return { english, spanish };
 }
@@ -284,7 +288,12 @@ function countSyllables(word: string): number {
     .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '')
     .replace(/^y/, '');
   const matches = trimmed.match(/[aeiouy]{1,2}/g);
-  return Math.max(1, matches ? matches.length : 1);
+  const rawCount = Math.max(1, matches ? matches.length : 1);
+  // Mandatory CCSS K-5 math terms should not inflate FK prose grade past target.
+  if (CCSS_MATH_VOCAB_2_SYLLABLE.test(clean)) {
+    return Math.min(2, rawCount);
+  }
+  return rawCount;
 }
 
 function computeReadingMetrics(englishPrompt: string, bodyPrompt: string): {
@@ -296,7 +305,10 @@ function computeReadingMetrics(englishPrompt: string, bodyPrompt: string): {
   clausesPerSentence: number;
   genuineQuestionCount: number;
 } {
-  const rawTokens = englishPrompt.trim().split(/\s+/).filter(Boolean);
+  const rawTokens = englishPrompt
+    .trim()
+    .split(/\s+/)
+    .filter((t) => /[a-zA-Z0-9]/.test(t));
   const wordCount = rawTokens.length;
 
   // Protect decimal numbers (e.g. 4.67) and ellipsis before sentence splitting
@@ -312,9 +324,16 @@ function computeReadingMetrics(englishPrompt: string, bodyPrompt: string): {
   let maxSentenceWords = 0;
   let totalClauseMarkers = 0;
   for (const s of sentences) {
-    const sWords = s.split(/\s+/).filter(Boolean).length;
+    const sWords = s.split(/\s+/).filter((t) => /[a-zA-Z0-9]/.test(t)).length;
     if (sWords > maxSentenceWords) maxSentenceWords = sWords;
-    const commaCount = (s.match(/[,;—]/g) ?? []).length;
+    // Mask numeric commas (thousands, ordered pairs, numeric/fraction lists) before counting prose clauses
+    const maskedForClauses = s
+      .replace(/(\d),\s*(\d)/g, '$1_NUMCOMMA_$2')
+      .replace(/(\d),\s*(\d)/g, '$1_NUMCOMMA_$2')
+      .replace(/\)\s*,\s*\(/g, ')_PAIRCOMMA_(')
+      .replace(/(\d\/\d+)\s*,\s*(?=\d)/g, '$1_LISTCOMMA_ ')
+      .replace(/(\d)\s*,\s*(?=___\b)/g, '$1_LISTCOMMA_ ');
+    const commaCount = (maskedForClauses.match(/[,;—]/g) ?? []).length;
     const subCount = (s.match(/\b(?:because|although|since|while|when|if|unless|whereas)\b/gi) ?? [])
       .length;
     totalClauseMarkers += 1 + commaCount + subCount;
@@ -424,8 +443,16 @@ function hasVowelArticleSlip(english: string): string | undefined {
 function hasAmbiguousDirectionalWording(english: string): string | undefined {
   const cleaned = english
     .replace(/\bleft\s+over\b/gi, ' ')
-    .replace(/\bright\s+angles?\b/gi, ' ')
-    .replace(/\bright\s+triangles?\b/gi, ' ')
+    .replace(
+      /\b(?:is|are|was|were|blocks?|apples?|cookies?|stickers?|marbles?|counters?|ducks?|frogs?|birds?|slices?|pieces?|cents?|dollars?|items?|units?|beads?|books?|pencils?|cups?|pages?|miles?|meters?|feet|inches|minutes?|hours?|how many[^?.!]{0,25})\s+left\b/gi,
+      ' '
+    )
+    .replace(/\b(?:is|are|was|were|be)\s+(?:[A-Z][a-z]+|he|she|they|it)\s+right\b/gi, ' ')
+    .replace(/\b(?:cannot|can['’]t|not|is|isn['’]t|are|aren['’]t)\s+(?:be\s+)?right\b/gi, ' ')
+    .replace(/\ba\s+right\s*\(/gi, ' ')
+    .replace(/\b(?:left|right)\s+(?:rect|rectangle|part|side|pan)\b/gi, ' ')
+    .replace(/\b(?:expressions?|coins?|table|cards?|items?|picture|graph|chart|model|figure|diagram|crayon|shape|shapes|numbers?|bars?)\s+(?:shown\s+)?(?:below|above)\b/gi, ' ')
+    .replace(/\bright\s+(?:angles?|triangles?|value|answer|scale|way|choice|total|number)\b/gi, ' ')
     .replace(/\bwhich\s+one\s+(?:doesn['’]t|does\s+not)\s+belong\b/gi, ' ');
 
   if (/\bmove it\b/i.test(cleaned)) {
@@ -435,7 +462,7 @@ function hasAmbiguousDirectionalWording(english: string): string | undefined {
   const dirMatch = /\b(left|right|above|below|beside)\b/i.exec(cleaned);
   if (dirMatch) {
     const anchorRegex =
-      /\b(?:axis|x-axis|y-axis|grid|chart|line|number line|row|column|from|than|of|decimal|place|digit|tenths|hundredths|thousandths|clock|hand|side|corner|top|bottom|edge|end|box|card|shape|number|model|ten|hundred|one)\b/i;
+      /\b(?:axis|x-axis|y-axis|grid|chart|line|number line|row|column|from|than|of|decimal|places?|digits?|tenths|hundredths|thousandths|clock|hand|side|corner|top|bottom|edge|end|box|card|number|model|ten|hundred|one|balance|scale|pan|protractor|ray|angle|stick|bar|origin|start at|hop|jump|point|arrow|cube|ruler|mL|cm|mm|km|in\.?|bench|cloud|table|mat|tray|frame)\b/i;
     if (!anchorRegex.test(cleaned)) {
       return `Directional word "${dirMatch[1]}" lacks a spatial anchor`;
     }

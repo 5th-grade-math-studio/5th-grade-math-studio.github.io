@@ -22,12 +22,22 @@ export function buildBoxDivisionWorksheet(): WorksheetSpec {
     { dividend: 4735, divisor: 18 },
   ];
 
+  const boxStems = [
+    (d: string, b: number) => `Divide using Box Division: ${d} ÷ ${b}`,
+    (d: string, b: number) => `Find the quotient with Box Division: ${d} ÷ ${b}`,
+    (d: string, b: number) => `Use a place-value box grid to divide ${d} ÷ ${b}`,
+    (d: string, b: number) => `Solve with partial-quotient boxes: ${d} ÷ ${b}`,
+    (d: string, b: number) => `Split into place-value boxes and divide ${d} ÷ ${b}`,
+    (d: string, b: number) => `Complete the Box Division steps for ${d} ÷ ${b}`,
+  ];
+
   specs.forEach((spec, idx) => {
+    const makePrompt = boxStems[idx % boxStems.length];
     let prob = fallbacks[idx];
-    let prompt = `Divide using Box Division: ${formatInt(prob.dividend)} ÷ ${prob.divisor}`;
+    let prompt = makePrompt(formatInt(prob.dividend), prob.divisor);
     for (let attempt = 0; attempt < 50; attempt++) {
       const cand = generateRandomDivisionProblem(spec);
-      const candPrompt = `Divide using Box Division: ${formatInt(cand.dividend)} ÷ ${cand.divisor}`;
+      const candPrompt = makePrompt(formatInt(cand.dividend), cand.divisor);
       if (!seenPrompts.has(candPrompt)) {
         prob = cand;
         prompt = candPrompt;

@@ -35,9 +35,15 @@ export function buildG1Within20Worksheet(): WorksheetSpec {
       filledB: b,
       hideCount: true,
     };
+    const makeTenStems = [
+      `Use the double 10-frame to make a 10 and add: ${a} + ${b} = ___`,
+      `Make a 10 first on the frames: ${a} + ${b} = ___`,
+      `Fill the top 10-frame to find ${a} + ${b} = ___`,
+      `Count on with the double 10-frame: ${a} + ${b} = ___`,
+    ];
     problems.push({
       id: problems.length + 1,
-      prompt: `Use the double 10-frame to make a 10 and add: ${a} + ${b} = ___`,
+      prompt: makeTenStems[i % makeTenStems.length],
       answer: String(sol.answer),
       stepsSummary: sol.makeTenPlan.summary,
       visual,
