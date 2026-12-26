@@ -665,7 +665,18 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
           expect(content).toContain('full-site-audit:');
           expect(content).toContain('organic-fresh-seed:');
           expect(content).toContain('live-production-canary:');
-          expect(content).not.toMatch(/^\s*needs:/m);
+          const notifyIdx = content.indexOf('notify-on-failure:');
+          expect(notifyIdx).toBeGreaterThan(-1);
+          const parallelJobsBlock = content.slice(0, notifyIdx);
+          const notifyBlock = content.slice(notifyIdx);
+          expect(parallelJobsBlock).not.toMatch(/^\s*needs:/m);
+          expect(notifyBlock).toContain(
+            'needs: [full-site-audit, organic-fresh-seed, live-production-canary]'
+          );
+          expect(notifyBlock).toMatch(/issues:\s*write/);
+          expect(notifyBlock).toContain('audit-failure');
+          expect(content).toContain('npm audit --audit-level=high');
+          expect(content).toContain('npm audit --prefix server --audit-level=high');
           expect(content).toContain('npm run audit:site:full -- --ci');
           expect(content).toMatch(/CI:\s*['"]true['"]/);
           expect(content).toContain('npm run audit:organic');
@@ -685,6 +696,7 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
       expect(deployYml).toContain('group: pages-${{ github.ref }}');
       expect(deployYml).toContain('cancel-in-progress: true');
       expect(deployYml).toContain('run: npm ci --prefix server');
+      expect(deployYml).toContain('run: npm audit --prefix server --audit-level=high');
       expect(deployYml).toContain('run: npm run audit:site -- --ci');
       expect(deployYml).toMatch(/CI:\s*['"]true['"]/);
       expect(deployYml).toMatch(
@@ -702,6 +714,7 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
         pathMod.join(workflowsDir, 'deploy-cloud-run.yml'),
         'utf8'
       );
+      expect(deployCloudRunYml).toContain('run: npm audit --audit-level=high');
       expect(deployCloudRunYml).toContain('npm run audit:canary -- --api-only');
     });
   });

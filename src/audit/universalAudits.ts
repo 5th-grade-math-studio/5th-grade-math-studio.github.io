@@ -278,9 +278,17 @@ export function runUniversalCopyAudit(ctx: AuditCheckContext): AuditCheckOutcome
   };
 }
 
+export const QUESTION_CRAFT_MIN_AVG_SCORE = 98.0;
+export const QUESTION_CRAFT_MAX_POLISH_WARNS = 250;
+
 export async function runUniversalQuestionCraftAudit(
   ctx: AuditCheckContext,
-  options?: { writeReports?: boolean; reportDir?: string }
+  options?: {
+    writeReports?: boolean;
+    reportDir?: string;
+    minAverageScore?: number;
+    maxPolishWarns?: number;
+  }
 ): Promise<AuditCheckOutcome> {
   const start = Date.now();
   const fsMod = getNodeBuiltin<ExtendedNodeFsLike>('node:fs');
@@ -305,9 +313,28 @@ export async function runUniversalQuestionCraftAudit(
     );
   }
 
-  const ok = report.hardDefectCount === 0 && report.checkedCount > 0;
+  const minAvg = options?.minAverageScore ?? QUESTION_CRAFT_MIN_AVG_SCORE;
+  const maxWarns = options?.maxPolishWarns ?? QUESTION_CRAFT_MAX_POLISH_WARNS;
+  const applyRatchets =
+    report.checkedCount >= 100 ||
+    options?.minAverageScore !== undefined ||
+    options?.maxPolishWarns !== undefined;
+  const ratchetErrors: string[] = [];
+  if (applyRatchets && report.averageScore < minAvg) {
+    ratchetErrors.push(
+      `Question Craft avg score regressed: ${report.averageScore}/100 < ratchet floor ${minAvg}/100`
+    );
+  }
+  if (applyRatchets && report.topToPolish.length > maxWarns) {
+    ratchetErrors.push(
+      `Question Craft polish WARN count regressed: ${report.topToPolish.length} > ratchet cap ${maxWarns}`
+    );
+  }
+
+  const ok =
+    report.hardDefectCount === 0 && report.checkedCount > 0 && ratchetErrors.length === 0;
   const hardItems = report.items.filter((r) => r.hardDefects.length > 0);
-  const details: string[] = [];
+  const details: string[] = [...ratchetErrors];
   if (report.checkedCount === 0) {
     details.push('No question craft items were collected from active modules or providers.');
   } else if (hardItems.length > 0) {
@@ -343,11 +370,11 @@ export async function runUniversalQuestionCraftAudit(
     status: ok ? 'PASS' : 'FAIL',
     durationMs: Date.now() - start,
     checkedCount: report.checkedCount,
-    findingCount: report.hardDefectCount,
+    findingCount: report.hardDefectCount + ratchetErrors.length,
     summary:
       report.checkedCount === 0
         ? '0 items collected (FAIL)'
-        : `${report.checkedCount} items across ${report.setCount} sets · avg ${report.averageScore}/100 · ${report.hardDefectCount} hard defect(s) · ${report.topToPolish.length} polish WARN(s)`,
+        : `${report.checkedCount} items across ${report.setCount} sets · avg ${report.averageScore}/100 · ${report.hardDefectCount} hard defect(s) · ${report.topToPolish.length} polish WARN(s)${ratchetErrors.length > 0 ? ' · RATCHET BREACH' : ''}`,
     details: details.length > 0 ? details : undefined,
   };
 }

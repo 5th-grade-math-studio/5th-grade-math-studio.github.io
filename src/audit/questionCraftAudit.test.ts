@@ -694,6 +694,30 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
     );
 
     it(
+      'fails runUniversalQuestionCraftAudit when score or polish-WARN ratchets are breached',
+      async () => {
+        const liveCtx = buildContext(getRepoRoot(), APP_REGISTRY, true);
+
+        const scoreBreach = await runUniversalQuestionCraftAudit(liveCtx, {
+          writeReports: false,
+          minAverageScore: 100,
+        });
+        expect(scoreBreach.status).toBe('FAIL');
+        expect(scoreBreach.summary).toContain('RATCHET BREACH');
+        expect(scoreBreach.details?.some((d) => d.includes('ratchet floor 100/100'))).toBe(true);
+
+        const warnBreach = await runUniversalQuestionCraftAudit(liveCtx, {
+          writeReports: false,
+          maxPolishWarns: 0,
+        });
+        expect(warnBreach.status).toBe('FAIL');
+        expect(warnBreach.summary).toContain('RATCHET BREACH');
+        expect(warnBreach.details?.some((d) => d.includes('ratchet cap 0'))).toBe(true);
+      },
+      30_000
+    );
+
+    it(
       'regression check: live 42-unit Question Craft evaluation has 0 hard defects and 0 items with score <= 80',
       async () => {
         const repoRoot = getRepoRoot();

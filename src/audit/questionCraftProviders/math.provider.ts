@@ -344,7 +344,7 @@ function joinWarmUpHeadlineAndStimulus(p: WarmUpPrompt): string {
   return /[.?!]$/.test(h) ? `${h} ${s}` : `${h}. ${s}`;
 }
 
-const WORD_PROBLEM_MATRIX: readonly WordProblemSpec[] = [
+export const WORD_PROBLEM_MATRIX: readonly WordProblemSpec[] = [
   // Grade 5
   { kind: 'box-division', dividend: 768, divisor: 24 },
   { kind: 'box-division', dividend: 145, divisor: 4 },

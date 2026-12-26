@@ -434,6 +434,34 @@ async function runStoreKitManifestCheck(ctx: AuditCheckContext): Promise<AuditCh
     }
   }
 
+  const procEnv = (globalThis as { process?: NodeProcessLike }).process?.env;
+  const envCompanionPath = procEnv?.TPT_STUDIO_MANIFEST_PATH?.trim();
+  const defaultCompanionPath =
+    !ctx.isCiMode && (globalThis as { process?: { platform?: string } }).process?.platform === 'win32'
+      ? 'C:\\Users\\david\\.gemini\\antigravity\\scratch\\tpt-studio\\src\\data\\k5CurriculumManifest.json'
+      : '';
+  const companionManifestPath = envCompanionPath || defaultCompanionPath;
+  if (companionManifestPath) {
+    try {
+      if (fsMod.existsSync(companionManifestPath)) {
+        const companionJson = fsMod
+          .readFileSync(companionManifestPath, 'utf8')
+          .replace(/\r\n/g, '\n');
+        if (sha256(cryptoMod, expectedJson) !== sha256(cryptoMod, companionJson)) {
+          p6Errors.push(
+            'Companion tpt-studio manifest drift detected (k5CurriculumManifest.json SHA-256 mismatch) — run npm.cmd run export:k5-manifest and sync:k5-manifest in tpt-studio'
+          );
+        } else {
+          p6Checks.push('PASS: companion tpt-studio k5CurriculumManifest.json SHA-256 synced');
+        }
+      } else {
+        p6Skipped.push('SKIP: companion tpt-studio manifest not accessible in this environment');
+      }
+    } catch {
+      p6Skipped.push('SKIP: companion tpt-studio manifest not accessible in this environment');
+    }
+  }
+
   const expectedListingsA = buildProductsMod.buildStoreListingFiles();
   const expectedListingsB = buildProductsMod.buildStoreListingFiles();
   const uploadChecklistA = buildProductsMod.buildUploadChecklist();
