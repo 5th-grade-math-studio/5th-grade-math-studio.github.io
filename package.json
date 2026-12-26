@@ -14,7 +14,8 @@
     "export:k5-manifest": "node store-kit/exportK5Manifest.ts",
     "audit:site": "node scripts/auditSite.ts",
     "audit:site:full": "node scripts/auditSite.ts --full",
-    "audit:site:live": "node scripts/auditSite.ts --full --live"
+    "audit:site:live": "node scripts/auditSite.ts --full --live",
+    "scaffold:module": "node scripts/scaffoldModule.ts"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

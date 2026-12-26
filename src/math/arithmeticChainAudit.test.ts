@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getModulesByCapability } from '../data/appRegistry.ts';
 import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
 import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import {
@@ -66,15 +67,23 @@ describe('Arithmetic-Chain Invariance Audit (R1 — Registry-Driven All Studios)
     expect(failures[0].category).toBe('intermediate-number-missing');
   });
 
-  it('passes arithmetic-chain invariance across all Grades K–5 studios in STUDIO_ROUTE_LIST and CURRICULUM_BY_GRADE', () => {
+  it('passes arithmetic-chain invariance across all Grades K–5 math 4-mode studios in APP_REGISTRY, STUDIO_ROUTE_LIST, and CURRICULUM_BY_GRADE', () => {
     const report = runArithmeticChainAudit();
-    const studioRoutePaths = STUDIO_ROUTE_LIST.map((r) => r.path);
+    const math4ModeRegistryPaths = getModulesByCapability('has4Modes', 'math').map((m) => m.path);
+    const math4ModeRoutePaths = STUDIO_ROUTE_LIST.filter(
+      (r) => (r.domain ?? 'math') === 'math' && (r.capabilities?.has4Modes ?? true)
+    ).map((r) => r.path);
     const curriculumPaths = Object.values(CURRICULUM_BY_GRADE).flatMap((curr) =>
-      curr.units.flatMap((u) => u.studios.map((s) => s.path))
+      curr.units.flatMap((u) =>
+        u.studios
+          .filter((s) => (s.domain ?? curr.domain ?? 'math') === 'math' && (s.capabilities?.has4Modes ?? true))
+          .map((s) => s.path)
+      )
     );
 
-    expect(report.studiosCovered).toBe(studioRoutePaths.length);
-    assertExactSortedSetEquality(report.studioIds, studioRoutePaths, 'report.studioIds vs STUDIO_ROUTE_LIST');
+    expect(report.studiosCovered).toBe(math4ModeRegistryPaths.length);
+    assertExactSortedSetEquality(report.studioIds, math4ModeRegistryPaths, 'report.studioIds vs APP_REGISTRY math has4Modes');
+    assertExactSortedSetEquality(report.studioIds, math4ModeRoutePaths, 'report.studioIds vs STUDIO_ROUTE_LIST');
     assertExactSortedSetEquality(report.studioIds, curriculumPaths, 'report.studioIds vs CURRICULUM_BY_GRADE');
     expect(report.casesChecked).toBeGreaterThan(400);
     expect(report.stepsChecked).toBeGreaterThan(1500);

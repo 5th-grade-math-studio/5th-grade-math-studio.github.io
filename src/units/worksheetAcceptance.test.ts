@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ProblemVisual } from '../components/worksheet/WorksheetPrintLayout.tsx';
 import type { WorksheetSpec } from '../components/worksheet/types.ts';
 import worksheetTypesSource from '../components/worksheet/types.ts?raw';
+import { getAppModule, getModulesByCapability } from '../data/appRegistry.ts';
 import { GRADE_LIST, type GradeId } from '../data/curriculum.ts';
 import { STUDIO_ROUTE_LIST, STUDIO_ROUTES, getStudioRoute } from '../data/studioRoutes.ts';
 import studioRoutesSource from '../data/studioRoutes.ts?raw';
@@ -54,15 +55,20 @@ const WORKSHEET_BUILDERS: Record<string, BuilderEntry> = Object.fromEntries(
   })
 );
 
+const EXPECTED_WORKSHEET_MODULES = getModulesByCapability('hasWorksheet');
+const EXPECTED_WORKSHEET_PATHS = new Set(EXPECTED_WORKSHEET_MODULES.map((m) => m.path));
+
 const LIVE_CURRICULUM_STUDIOS = GRADE_LIST.flatMap((g) =>
   g.units.flatMap((u) =>
-    u.studios.map((s) => ({
-      grade: g.grade,
-      unitNumber: u.unitNumber,
-      title: s.title,
-      path: s.path,
-      entry: WORKSHEET_BUILDERS[s.path],
-    }))
+    u.studios
+      .filter((s) => (getAppModule(s.path)?.capabilities.hasWorksheet ?? true) === true)
+      .map((s) => ({
+        grade: g.grade,
+        unitNumber: u.unitNumber,
+        title: s.title,
+        path: s.path,
+        entry: WORKSHEET_BUILDERS[s.path],
+      }))
   )
 );
 
@@ -91,16 +97,26 @@ describe('worksheet builders black-box acceptance', () => {
     }
 
     const curriculumPaths = LIVE_CURRICULUM_STUDIOS.map((s) => s.path).sort();
-    const routedPaths = Array.from(STUDIO_ROUTES.keys()).sort();
-    const parsedRoutePaths = parsedRoutes.map((r) => r.path).sort();
+    const expectedWorksheetPaths = EXPECTED_WORKSHEET_MODULES.map((m) => m.path).sort();
+    const routedWorksheetPaths = Array.from(STUDIO_ROUTES.values())
+      .filter((r) => r.capabilities?.hasWorksheet ?? EXPECTED_WORKSHEET_PATHS.has(r.path))
+      .map((r) => r.path)
+      .sort();
+    const parsedWorksheetRoutes = parsedRoutes.filter((r) => EXPECTED_WORKSHEET_PATHS.has(r.path));
+    const parsedRoutePaths = parsedWorksheetRoutes.map((r) => r.path).sort();
     const builderPaths = Object.keys(WORKSHEET_BUILDERS).sort();
 
-    expect(routedPaths).toEqual(curriculumPaths);
+    expect(expectedWorksheetPaths).toEqual(curriculumPaths);
+    expect(routedWorksheetPaths).toEqual(curriculumPaths);
     expect(parsedRoutePaths).toEqual(curriculumPaths);
     expect(builderPaths).toEqual(curriculumPaths);
-    expect(STUDIO_ROUTE_LIST.map((r) => r.path).sort()).toEqual(curriculumPaths);
+    expect(
+      STUDIO_ROUTE_LIST.filter((r) => r.capabilities?.hasWorksheet ?? EXPECTED_WORKSHEET_PATHS.has(r.path))
+        .map((r) => r.path)
+        .sort()
+    ).toEqual(curriculumPaths);
 
-    const parsedUnitDirs = parsedRoutes.map((r) => r.unitDir).sort();
+    const parsedUnitDirs = parsedWorksheetRoutes.map((r) => r.unitDir).sort();
     const discoveredUnitDirs = discoveredBuilders.map((b) => b.id).sort();
     expect(discoveredUnitDirs).toEqual(parsedUnitDirs);
   });

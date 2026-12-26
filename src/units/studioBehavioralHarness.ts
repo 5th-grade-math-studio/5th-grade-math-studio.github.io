@@ -2,6 +2,12 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, vi } from 'vitest';
+import {
+  DEFAULT_MATH_STUDIO_CAPABILITIES,
+  getAppModule,
+  type AppCapabilities,
+  type AppDomain,
+} from '../data/appRegistry.ts';
 import type { GradeId } from '../data/curriculum.ts';
 import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import studioRoutesRaw from '../data/studioRoutes.ts?raw';
@@ -9,6 +15,9 @@ import studioRoutesRaw from '../data/studioRoutes.ts?raw';
 export interface StudioBehavioralSpec {
   path: string;
   grade: GradeId;
+  hasExplicitGrade?: boolean;
+  domain: AppDomain;
+  capabilities: AppCapabilities;
   modulePath: string;
   exportName: string;
   defaultMode?: 'explore' | 'guided';
@@ -199,6 +208,37 @@ function parseLazyImport(
   return { modulePath, exportName };
 }
 
+function parseRouteArrayBlock(
+  listBlock: string,
+  lazyBindings: ReadonlyMap<string, { modulePath: string; exportName: string }>,
+  parsedRouteMap: Map<string, { modulePath: string; exportName: string }>
+): void {
+  let idx = 1;
+  while (idx < listBlock.length - 1) {
+    if (listBlock[idx] === '{') {
+      const objText = extractBalancedBlock(listBlock, idx, '{', '}');
+      if (!objText) break;
+      idx += objText.length;
+
+      const pathMatch = /\bpath\s*:\s*(['"])([^'"]+)\1/.exec(objText);
+      const compAnchor = /\bcomponent\s*:\s*/.exec(objText);
+      if (pathMatch && compAnchor) {
+        const routePath = pathMatch[2];
+        const compExpr = objText
+          .slice(compAnchor.index + compAnchor[0].length, -1)
+          .replace(/,\s*$/, '')
+          .trim();
+        const resolved = lazyBindings.get(compExpr) ?? parseLazyImport(compExpr);
+        if (resolved) {
+          parsedRouteMap.set(routePath, resolved);
+        }
+      }
+      continue;
+    }
+    idx++;
+  }
+}
+
 function buildDynamicStudioSpecs(): readonly StudioBehavioralSpec[] {
   const cleanedRoutes = stripCommentsPreservingStrings(studioRoutesRaw);
   const lazyBindings = new Map<string, { modulePath: string; exportName: string }>();
@@ -225,32 +265,35 @@ function buildDynamicStudioSpecs(): readonly StudioBehavioralSpec[] {
   }
 
   const parsedRouteMap = new Map<string, { modulePath: string; exportName: string }>();
-  let idx = 1;
-  while (idx < listBlock.length - 1) {
-    if (listBlock[idx] === '{') {
-      const objText = extractBalancedBlock(listBlock, idx, '{', '}');
-      if (!objText) break;
-      idx += objText.length;
+  parseRouteArrayBlock(listBlock, lazyBindings, parsedRouteMap);
 
-      const pathMatch = /\bpath\s*:\s*(['"])([^'"]+)\1/.exec(objText);
-      const compAnchor = /\bcomponent\s*:\s*/.exec(objText);
-      if (pathMatch && compAnchor) {
-        const routePath = pathMatch[2];
-        const compExpr = objText
-          .slice(compAnchor.index + compAnchor[0].length, -1)
-          .replace(/,\s*$/, '')
-          .trim();
-        const resolved = lazyBindings.get(compExpr) ?? parseLazyImport(compExpr);
-        if (resolved) {
-          parsedRouteMap.set(routePath, resolved);
-        }
-      }
-      continue;
+  const extraAnchor = /\bexport\s+const\s+EXTRA_STUDIO_ROUTES\b[^=]*=\s*\[/.exec(cleanedRoutes);
+  if (extraAnchor) {
+    const extraStartIdx = extraAnchor.index + extraAnchor[0].length - 1;
+    const extraBlock = extractBalancedBlock(cleanedRoutes, extraStartIdx, '[', ']');
+    if (extraBlock) {
+      parseRouteArrayBlock(extraBlock, lazyBindings, parsedRouteMap);
     }
-    idx++;
   }
 
-  return STUDIO_ROUTE_LIST.map((route) => {
+  const specs: StudioBehavioralSpec[] = [];
+  for (const route of STUDIO_ROUTE_LIST) {
+    const appMod = getAppModule(route.path);
+    const domain: AppDomain = route.domain ?? appMod?.domain ?? 'math';
+    const capabilities: AppCapabilities =
+      route.capabilities ??
+      appMod?.capabilities ??
+      (route.grade !== undefined
+        ? DEFAULT_MATH_STUDIO_CAPABILITIES(route.grade)
+        : {
+            has4Modes: true,
+            hasWorksheet: false,
+            hasPrintLayout: false,
+            hasReadAloud: true,
+            hasBilingualGlossary: false,
+          });
+    if (!capabilities.has4Modes) continue;
+
     const resolved = parsedRouteMap.get(route.path);
     if (!resolved) {
       throw new Error(
@@ -266,16 +309,28 @@ function buildDynamicStudioSpecs(): readonly StudioBehavioralSpec[] {
 
     const defaultMode = extractDefaultModeFromSource(source);
     const tabs = extractParseTabTabs(source);
+    const hasExplicitGrade = route.grade !== undefined;
+    const effectiveGrade: GradeId =
+      route.grade !== undefined
+        ? route.grade
+        : capabilities.hasContainerQueryLayout
+          ? 3
+          : 0;
 
-    return {
+    specs.push({
       path: route.path,
-      grade: route.grade,
+      grade: effectiveGrade,
+      hasExplicitGrade,
+      domain,
+      capabilities,
       modulePath: resolved.modulePath,
       exportName: resolved.exportName,
       ...(defaultMode === 'guided' ? { defaultMode } : {}),
       ...(tabs ? { tabs } : {}),
-    };
-  });
+    });
+  }
+
+  return specs;
 }
 
 export const ALL_STUDIO_SPECS: readonly StudioBehavioralSpec[] = buildDynamicStudioSpecs();
@@ -283,11 +338,15 @@ export const ALL_STUDIO_SPECS: readonly StudioBehavioralSpec[] = buildDynamicStu
 export const ALL_48_STUDIO_SPECS: readonly StudioBehavioralSpec[] = ALL_STUDIO_SPECS;
 
 export function getStudioSpecsForGrade(grade: GradeId): readonly StudioBehavioralSpec[] {
-  return ALL_STUDIO_SPECS.filter((spec) => spec.grade === grade);
+  return ALL_STUDIO_SPECS.filter(
+    (spec) => spec.hasExplicitGrade !== false && spec.grade === grade
+  );
 }
 
 export function getStudioSpecsForExtraGrades(): readonly StudioBehavioralSpec[] {
-  return ALL_STUDIO_SPECS.filter((spec) => spec.grade > 5);
+  return ALL_STUDIO_SPECS.filter(
+    (spec) => spec.hasExplicitGrade !== false && spec.grade > 5
+  );
 }
 
 export const GRADE_K_STUDIO_SPECS: readonly StudioBehavioralSpec[] = getStudioSpecsForGrade(0);
@@ -755,7 +814,7 @@ export function verifyStudioBehavioralContract(
   try {
     // A. Default mount & zero autoplay speech
     const initial = renderAndFlush(session, {}, `${label} default mount`);
-    if (spec.grade >= 3) {
+    if (spec.capabilities.hasContainerQueryLayout) {
       expect(initial.html, `${label}: root must contain @container`).toContain('@container');
     }
     expect(session.speechSpeakSpy, `${label}: must not autoplay speechSynthesis`).not.toHaveBeenCalled();
@@ -778,8 +837,11 @@ export function verifyStudioBehavioralContract(
       renderAndFlush(session, { mode: 'explore' }, `${label} explore after interaction`);
     }
 
-    // B. K–2 Early Reader parity (spec.grade <= 2; safe for grade === 0)
-    if (spec.grade <= 2) {
+    // B. K–2 Early Reader parity (capabilities.hasEarlyReader; safe for grade === 0)
+    if (
+      spec.capabilities.hasEarlyReader &&
+      (spec.hasExplicitGrade === false || (spec.grade !== undefined && spec.grade <= 2))
+    ) {
       let erTree = renderAndFlush(session, { mode: 'guided' }, `${label} K-2 early reader guided`).tree;
       expect(session.speechSpeakSpy, `${label}: K-2 must not autoplay speech`).not.toHaveBeenCalled();
       expect(session.speakNow, `${label}: K-2 must not autoplay speakNow`).not.toHaveBeenCalled();

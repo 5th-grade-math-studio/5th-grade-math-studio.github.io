@@ -5,6 +5,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  APP_REGISTRY,
+  SUBJECT_REGISTRY,
+  getModulesByCapability,
+} from '../src/data/appRegistry.ts';
 import { GRADE_LIST } from '../src/data/curriculum.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -451,10 +456,19 @@ function collectAllRoutes(): {
   toolRoutes: string[];
   breakpointReps: string[];
 } {
-  const toolRoutes = ['/exit-ticket', '/review-packet', '/word-problems', '/warm-up'];
-  const hubRoutes = GRADE_LIST.map((g) => g.hubPath);
-  const studioRoutes = GRADE_LIST.flatMap((g) => g.units.flatMap((u) => u.studios.map((s) => s.path)));
-  const uniqueAll = Array.from(new Set(['/', ...hubRoutes, ...toolRoutes, ...studioRoutes]));
+  const toolRoutes = APP_REGISTRY.filter((m) => m.kind === 'tool').map((m) => m.path);
+  const hubRoutes = Array.from(
+    new Set([
+      ...GRADE_LIST.map((g) => g.hubPath),
+      ...APP_REGISTRY.filter((m) => m.kind === 'subject-hub').map((m) => m.path),
+      ...Object.values(SUBJECT_REGISTRY)
+        .filter((s) => Boolean(s && s.enabled && s.basePath && s.basePath !== '/'))
+        .map((s) => s!.basePath),
+    ])
+  );
+  const studioRoutes = getModulesByCapability('has4Modes').map((m) => m.path);
+  const registeredPaths = APP_REGISTRY.map((m) => m.path);
+  const uniqueAll = Array.from(new Set(['/', ...hubRoutes, ...toolRoutes, ...registeredPaths]));
   const breakpointReps = Array.from(
     new Set(
       [
@@ -2337,7 +2351,6 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
     );
 
     // ==================== P1-8: @media print Verification ====================
-    if (isDirectRun) console.log('[audit] P1-8: @media print probes (all 48 studios + 4 print surfaces)...');
     await setViewport(816, 1056, false);
 
     interface PrintTarget {
@@ -2351,34 +2364,58 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       useColdNav?: boolean;
     }
 
+    const worksheetPrintTargets: PrintTarget[] = getModulesByCapability('hasWorksheet').map((mod) => ({
+      label: `Unit Studio (${mod.path})`,
+      route: mod.path,
+      openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Worksheet/i.test(b.innerText || ''))?.click();`,
+      expectTexts: ['Answer Key'],
+    }));
+
+    const nonWorksheetPrintTargets: PrintTarget[] = getModulesByCapability('hasPrintLayout')
+      .filter((mod) => !mod.capabilities.hasWorksheet)
+      .map((mod) => {
+        if (mod.path === '/exit-ticket') {
+          return {
+            label: 'Exit Ticket (/exit-ticket)',
+            route: mod.path,
+            openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Exit Ticket/i.test(b.innerText || ''))?.click();`,
+            expectTexts: ['Teacher Answer Key'],
+            useColdNav: true,
+          };
+        }
+        if (mod.path === '/review-packet') {
+          return {
+            label: 'Review Packet (/review-packet)',
+            route: mod.path,
+            openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Packet/i.test(b.innerText || ''))?.click();`,
+            expectTexts: ['Teacher Answer Key'],
+            useColdNav: true,
+          };
+        }
+        if (mod.path === '/word-problems') {
+          return {
+            label: 'Word Problems (/word-problems)',
+            route: mod.path,
+            openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /^Print$/i.test((b.innerText || '').trim()))?.click();`,
+            expectTexts: ['Teacher Answer Key'],
+            useColdNav: true,
+          };
+        }
+        return {
+          label: `${mod.title} (${mod.path})`,
+          route: mod.path,
+          openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print(?:\\s+(?:Summary|Page|Sheet))?$/i.test((b.innerText || '').trim()) || /Print/i.test(b.innerText || ''))?.click();`,
+          expectTexts: [],
+          useColdNav: true,
+        };
+      });
+
+    // ==================== P1-8: @media print Verification ====================
+    if (isDirectRun) console.log(`[audit] P1-8: @media print probes (${worksheetPrintTargets.length} worksheet studios + ${nonWorksheetPrintTargets.length + 1} print surfaces)...`);
+
     const printTargets: PrintTarget[] = [
-      ...studioRoutes.map((route) => ({
-        label: `Unit Studio (${route})`,
-        route,
-        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Worksheet/i.test(b.innerText || ''))?.click();`,
-        expectTexts: ['Answer Key'],
-      })),
-      {
-        label: 'Exit Ticket (/exit-ticket)',
-        route: '/exit-ticket',
-        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Exit Ticket/i.test(b.innerText || ''))?.click();`,
-        expectTexts: ['Teacher Answer Key'],
-        useColdNav: true,
-      },
-      {
-        label: 'Review Packet (/review-packet)',
-        route: '/review-packet',
-        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Packet/i.test(b.innerText || ''))?.click();`,
-        expectTexts: ['Teacher Answer Key'],
-        useColdNav: true,
-      },
-      {
-        label: 'Word Problems (/word-problems)',
-        route: '/word-problems',
-        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /^Print$/i.test((b.innerText || '').trim()))?.click();`,
-        expectTexts: ['Teacher Answer Key'],
-        useColdNav: true,
-      },
+      ...worksheetPrintTargets,
+      ...nonWorksheetPrintTargets,
       {
         label: 'SchoolApprovalModal (ItSummaryPrintSheet)',
         route: '/',

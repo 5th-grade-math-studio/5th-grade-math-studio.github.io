@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { StudioMode } from '../components/ModeSwitcher.tsx';
+import type { AppCapabilities, AppDomain } from './appRegistry.ts';
 
 export type GradeId = 0 | 1 | 2 | 3 | 4 | 5; // 0 = Kindergarten internally
 
@@ -207,6 +208,8 @@ export interface StudioCardDef {
   standardTag: string;
   standardsFull: string;
   skillsSummary: string;
+  domain?: AppDomain;
+  capabilities?: Partial<AppCapabilities>;
 }
 
 export interface CurriculumUnitDef {
@@ -221,6 +224,7 @@ export interface CurriculumUnitDef {
 
 export interface GradeCurriculum {
   grade: GradeId;
+  domain?: AppDomain;
   label: string;
   shortLabel: string;
   hubPath: string;

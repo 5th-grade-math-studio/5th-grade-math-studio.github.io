@@ -1,5 +1,11 @@
 import type { ComponentType } from 'react';
 import { retryableLazy } from '../utils/retryableLazy.ts';
+import {
+  DEFAULT_MATH_STUDIO_CAPABILITIES,
+  getAppModule,
+  type AppCapabilities,
+  type AppDomain,
+} from './appRegistry.ts';
 import type { GradeId } from './curriculum.ts';
 
 export interface StudioRouteProps {
@@ -9,8 +15,26 @@ export interface StudioRouteProps {
 
 export interface StudioRouteEntry {
   path: string;
-  grade: GradeId;
+  grade?: GradeId;
+  domain?: AppDomain;
+  capabilities?: AppCapabilities;
   component: ComponentType<StudioRouteProps>;
+}
+
+export const EXTRA_STUDIO_ROUTES: readonly StudioRouteEntry[] = [];
+
+function defineStudioRoute(entry: StudioRouteEntry): StudioRouteEntry {
+  const appMod = getAppModule(entry.path);
+  const domain: AppDomain = entry.domain ?? appMod?.domain ?? 'math';
+  const capabilities =
+    entry.capabilities ??
+    appMod?.capabilities ??
+    (entry.grade !== undefined ? DEFAULT_MATH_STUDIO_CAPABILITIES(entry.grade) : undefined);
+  return {
+    ...entry,
+    domain,
+    ...(capabilities ? { capabilities } : {}),
+  };
 }
 
 // Kindergarten · All 7 Units
@@ -265,64 +289,65 @@ const CoordinatePlaneStudio = retryableLazy(() =>
 
 export const STUDIO_ROUTE_LIST: readonly StudioRouteEntry[] = [
   // Kindergarten (7 studios)
-  { path: '/gk/unit-1/counting-10', grade: 0, component: GKCounting10Studio },
-  { path: '/gk/unit-2/compare-numbers', grade: 0, component: GKCompareNumbersStudio },
-  { path: '/gk/unit-3/flat-shapes', grade: 0, component: GKFlatShapesStudio },
-  { path: '/gk/unit-4/add-sub-stories', grade: 0, component: GKAddSubStoriesStudio },
-  { path: '/gk/unit-5/make-10', grade: 0, component: GKMake10Studio },
-  { path: '/gk/unit-6/teen-numbers', grade: 0, component: GKTeenNumbersStudio },
-  { path: '/gk/unit-7/solid-shapes-measure', grade: 0, component: GKSolidShapesMeasureStudio },
+  defineStudioRoute({ path: '/gk/unit-1/counting-10', grade: 0, component: GKCounting10Studio }),
+  defineStudioRoute({ path: '/gk/unit-2/compare-numbers', grade: 0, component: GKCompareNumbersStudio }),
+  defineStudioRoute({ path: '/gk/unit-3/flat-shapes', grade: 0, component: GKFlatShapesStudio }),
+  defineStudioRoute({ path: '/gk/unit-4/add-sub-stories', grade: 0, component: GKAddSubStoriesStudio }),
+  defineStudioRoute({ path: '/gk/unit-5/make-10', grade: 0, component: GKMake10Studio }),
+  defineStudioRoute({ path: '/gk/unit-6/teen-numbers', grade: 0, component: GKTeenNumbersStudio }),
+  defineStudioRoute({ path: '/gk/unit-7/solid-shapes-measure', grade: 0, component: GKSolidShapesMeasureStudio }),
 
   // Grade 1 (7 studios)
-  { path: '/g1/unit-1/add-sub-data', grade: 1, component: G1AddSubDataStudio },
-  { path: '/g1/unit-2/story-problems', grade: 1, component: G1StoryProblemsStudio },
-  { path: '/g1/unit-3/within-20', grade: 1, component: G1Within20Studio },
-  { path: '/g1/unit-4/numbers-to-99', grade: 1, component: G1NumbersTo99Studio },
-  { path: '/g1/unit-5/adding-within-100', grade: 1, component: G1AddingWithin100Studio },
-  { path: '/g1/unit-6/length-measurement', grade: 1, component: G1LengthMeasurementStudio },
-  { path: '/g1/unit-7/geometry-time', grade: 1, component: G1GeometryTimeStudio },
+  defineStudioRoute({ path: '/g1/unit-1/add-sub-data', grade: 1, component: G1AddSubDataStudio }),
+  defineStudioRoute({ path: '/g1/unit-2/story-problems', grade: 1, component: G1StoryProblemsStudio }),
+  defineStudioRoute({ path: '/g1/unit-3/within-20', grade: 1, component: G1Within20Studio }),
+  defineStudioRoute({ path: '/g1/unit-4/numbers-to-99', grade: 1, component: G1NumbersTo99Studio }),
+  defineStudioRoute({ path: '/g1/unit-5/adding-within-100', grade: 1, component: G1AddingWithin100Studio }),
+  defineStudioRoute({ path: '/g1/unit-6/length-measurement', grade: 1, component: G1LengthMeasurementStudio }),
+  defineStudioRoute({ path: '/g1/unit-7/geometry-time', grade: 1, component: G1GeometryTimeStudio }),
 
   // Grade 2 (7 studios)
-  { path: '/g2/unit-1/add-sub-data', grade: 2, component: G2AddSubDataStudio },
-  { path: '/g2/unit-2/add-sub-100', grade: 2, component: G2AddSub100Studio },
-  { path: '/g2/unit-3/measuring-length', grade: 2, component: G2MeasuringLengthStudio },
-  { path: '/g2/unit-4/number-line-ops', grade: 2, component: G2NumberLineOpsStudio },
-  { path: '/g2/unit-5/numbers-to-1000', grade: 2, component: G2NumbersTo1000Studio },
-  { path: '/g2/unit-6/geometry-time-money', grade: 2, component: G2GeometryTimeMoneyStudio },
-  { path: '/g2/unit-7/add-sub-1000-arrays', grade: 2, component: G2AddSub1000ArraysStudio },
+  defineStudioRoute({ path: '/g2/unit-1/add-sub-data', grade: 2, component: G2AddSubDataStudio }),
+  defineStudioRoute({ path: '/g2/unit-2/add-sub-100', grade: 2, component: G2AddSub100Studio }),
+  defineStudioRoute({ path: '/g2/unit-3/measuring-length', grade: 2, component: G2MeasuringLengthStudio }),
+  defineStudioRoute({ path: '/g2/unit-4/number-line-ops', grade: 2, component: G2NumberLineOpsStudio }),
+  defineStudioRoute({ path: '/g2/unit-5/numbers-to-1000', grade: 2, component: G2NumbersTo1000Studio }),
+  defineStudioRoute({ path: '/g2/unit-6/geometry-time-money', grade: 2, component: G2GeometryTimeMoneyStudio }),
+  defineStudioRoute({ path: '/g2/unit-7/add-sub-1000-arrays', grade: 2, component: G2AddSub1000ArraysStudio }),
 
   // Grade 3 (8 studios)
-  { path: '/g3/unit-1/equal-groups', grade: 3, component: G3EqualGroupsStudio },
-  { path: '/g3/unit-1/scaled-graphs', grade: 3, component: G3ScaledGraphsStudio },
-  { path: '/g3/unit-2/area-multiplication', grade: 3, component: G3AreaMultiplicationStudio },
-  { path: '/g3/unit-3/add-sub-1000', grade: 3, component: G3AddSub1000Studio },
-  { path: '/g3/unit-4/multiplication-division', grade: 3, component: G3MultiplicationDivisionStudio },
-  { path: '/g3/unit-5/fractions-number-line', grade: 3, component: G3FractionsNumberLineStudio },
-  { path: '/g3/unit-6/measurement-time', grade: 3, component: G3MeasurementTimeStudio },
-  { path: '/g3/unit-7/shapes-perimeter', grade: 3, component: G3ShapesPerimeterStudio },
+  defineStudioRoute({ path: '/g3/unit-1/equal-groups', grade: 3, component: G3EqualGroupsStudio }),
+  defineStudioRoute({ path: '/g3/unit-1/scaled-graphs', grade: 3, component: G3ScaledGraphsStudio }),
+  defineStudioRoute({ path: '/g3/unit-2/area-multiplication', grade: 3, component: G3AreaMultiplicationStudio }),
+  defineStudioRoute({ path: '/g3/unit-3/add-sub-1000', grade: 3, component: G3AddSub1000Studio }),
+  defineStudioRoute({ path: '/g3/unit-4/multiplication-division', grade: 3, component: G3MultiplicationDivisionStudio }),
+  defineStudioRoute({ path: '/g3/unit-5/fractions-number-line', grade: 3, component: G3FractionsNumberLineStudio }),
+  defineStudioRoute({ path: '/g3/unit-6/measurement-time', grade: 3, component: G3MeasurementTimeStudio }),
+  defineStudioRoute({ path: '/g3/unit-7/shapes-perimeter', grade: 3, component: G3ShapesPerimeterStudio }),
 
   // Grade 4 (7 studios)
-  { path: '/g4/unit-1/factors-multiples', grade: 4, component: G4FactorsMultiplesStudio },
-  { path: '/g4/unit-2/fraction-equivalence', grade: 4, component: G4FractionEquivalenceStudio },
-  { path: '/g4/unit-3/fraction-operations', grade: 4, component: G4FractionOperationsStudio },
-  { path: '/g4/unit-4/place-value-decimals', grade: 4, component: G4PlaceValueDecimalsStudio },
-  { path: '/g4/unit-5/comparison-measurement', grade: 4, component: G4ComparisonMeasurementStudio },
-  { path: '/g4/unit-6/multi-digit-ops', grade: 4, component: G4MultiDigitOpsStudio },
-  { path: '/g4/unit-7/angles-shapes', grade: 4, component: G4AnglesShapesStudio },
+  defineStudioRoute({ path: '/g4/unit-1/factors-multiples', grade: 4, component: G4FactorsMultiplesStudio }),
+  defineStudioRoute({ path: '/g4/unit-2/fraction-equivalence', grade: 4, component: G4FractionEquivalenceStudio }),
+  defineStudioRoute({ path: '/g4/unit-3/fraction-operations', grade: 4, component: G4FractionOperationsStudio }),
+  defineStudioRoute({ path: '/g4/unit-4/place-value-decimals', grade: 4, component: G4PlaceValueDecimalsStudio }),
+  defineStudioRoute({ path: '/g4/unit-5/comparison-measurement', grade: 4, component: G4ComparisonMeasurementStudio }),
+  defineStudioRoute({ path: '/g4/unit-6/multi-digit-ops', grade: 4, component: G4MultiDigitOpsStudio }),
+  defineStudioRoute({ path: '/g4/unit-7/angles-shapes', grade: 4, component: G4AnglesShapesStudio }),
 
   // Grade 5 (12 studios; legacy URLs preserved permanently)
-  { path: '/unit-1/volume', grade: 5, component: VolumeStudio },
-  { path: '/unit-2/fractions-division', grade: 5, component: FractionsDivisionStudio },
-  { path: '/unit-3/fraction-ops', grade: 5, component: FractionsOpsStudio },
-  { path: '/unit-4/multiply', grade: 5, component: WholeMultiplyStudio },
-  { path: '/division', grade: 5, component: BoxDivisionStudio },
-  { path: '/decimals/place-value', grade: 5, component: DecimalsPlaceValueStudio },
-  { path: '/decimals/add-subtract', grade: 5, component: DecimalsAddSubStudio },
-  { path: '/unit-6/unlike-fractions', grade: 5, component: FractionsUnlikeStudio },
-  { path: '/unit-6/powers-of-10', grade: 5, component: PowersOfTenStudio },
-  { path: '/decimals/multiply', grade: 5, component: DecimalsMultiplyStudio },
-  { path: '/decimals/divide', grade: 5, component: DecimalsDivideStudio },
-  { path: '/unit-7/coordinate-plane', grade: 5, component: CoordinatePlaneStudio },
+  defineStudioRoute({ path: '/unit-1/volume', grade: 5, component: VolumeStudio }),
+  defineStudioRoute({ path: '/unit-2/fractions-division', grade: 5, component: FractionsDivisionStudio }),
+  defineStudioRoute({ path: '/unit-3/fraction-ops', grade: 5, component: FractionsOpsStudio }),
+  defineStudioRoute({ path: '/unit-4/multiply', grade: 5, component: WholeMultiplyStudio }),
+  defineStudioRoute({ path: '/division', grade: 5, component: BoxDivisionStudio }),
+  defineStudioRoute({ path: '/decimals/place-value', grade: 5, component: DecimalsPlaceValueStudio }),
+  defineStudioRoute({ path: '/decimals/add-subtract', grade: 5, component: DecimalsAddSubStudio }),
+  defineStudioRoute({ path: '/unit-6/unlike-fractions', grade: 5, component: FractionsUnlikeStudio }),
+  defineStudioRoute({ path: '/unit-6/powers-of-10', grade: 5, component: PowersOfTenStudio }),
+  defineStudioRoute({ path: '/decimals/multiply', grade: 5, component: DecimalsMultiplyStudio }),
+  defineStudioRoute({ path: '/decimals/divide', grade: 5, component: DecimalsDivideStudio }),
+  defineStudioRoute({ path: '/unit-7/coordinate-plane', grade: 5, component: CoordinatePlaneStudio }),
+  ...EXTRA_STUDIO_ROUTES.map(defineStudioRoute),
 ];
 
 export const STUDIO_ROUTES: ReadonlyMap<string, StudioRouteEntry> = new Map(

@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { AppHeader } from './components/AppHeader.tsx';
 import { BookmarkToast } from './components/BookmarkToast.tsx';
 import { NotebookScribblesLayer } from './components/NotebookScribblesLayer.tsx';
 import { StudioErrorBoundary } from './components/StudioErrorBoundary.tsx';
 import { ClassroomProvider, useClassroom } from './context/ClassroomContext.tsx';
+import { getAppModule } from './data/appRegistry.ts';
 import {
   GRADE_LIST,
   formatGradeLabel,
@@ -43,6 +44,14 @@ const WarmUpPage = retryableLazy(() =>
 const WordProblemStudioPage = retryableLazy(() =>
   import('./pages/WordProblemStudioPage.tsx').then((m) => ({ default: m.WordProblemStudioPage }))
 );
+
+export interface ExtraAppComponentProps {
+  params: Record<string, string>;
+  updateParams: (patch: Record<string, string | undefined>) => void;
+  onNavigate?: (path: string, params?: Record<string, string>) => void;
+}
+
+export const EXTRA_APP_COMPONENTS: Readonly<Record<string, ComponentType<ExtraAppComponentProps>>> = {};
 
 function StudioLoadingCard() {
   return (
@@ -89,7 +98,21 @@ function MathStudioShell() {
 
   const boundaryResetKey = `${path}#${boundaryResetSeq}`;
 
-  const meta = getRouteMeta(path);
+  const baseMeta = getRouteMeta(path);
+  const matchedExtraApp = getAppModule(path);
+  const meta =
+    !baseMeta.showBack && matchedExtraApp && path !== '/'
+      ? {
+          title: matchedExtraApp.title,
+          subtitle: `${matchedExtraApp.domain.toUpperCase()} · ${
+            matchedExtraApp.kind === 'tool' ? 'Classroom Tool' : 'Interactive Studio'
+          }`,
+          showBack: true,
+          backPath:
+            matchedExtraApp.grade !== undefined ? getGradeHubPath(matchedExtraApp.grade) : '/',
+          ...(matchedExtraApp.grade !== undefined ? { grade: matchedExtraApp.grade } : {}),
+        }
+      : baseMeta;
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -135,6 +158,8 @@ function MathStudioShell() {
   const matchedGradeHub = GRADE_LIST.find((g) => g.hubPath === path);
   const matchedStudioRoute = getStudioRoute(path);
   const StudioComponent = matchedStudioRoute?.component;
+  const ExtraAppComponent =
+    matchedExtraApp !== undefined ? EXTRA_APP_COMPONENTS[matchedExtraApp.path] : undefined;
 
   const effectiveScratchDock =
     scratchPadOpen && effectiveScratchPadPolicy !== 'off'
@@ -209,6 +234,8 @@ function MathStudioShell() {
           <ReviewPacketPage params={params} updateParams={updateParams} />
         ) : path === '/word-problems' ? (
           <WordProblemStudioPage params={params} updateParams={updateParams} />
+        ) : ExtraAppComponent ? (
+          <ExtraAppComponent params={params} updateParams={updateParams} onNavigate={navigate} />
         ) : (
           <LaunchPage
             onNavigate={navigate}

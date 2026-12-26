@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import type { AppDomain } from '../../data/appRegistry.ts';
 import { formatGradeLabel, GRADE_LIST, type GradeId } from '../../data/curriculum.ts';
 import type { WorksheetSpec } from '../../components/worksheet/types.ts';
 import {
@@ -36,7 +37,8 @@ export interface WorksheetBuilderEntry {
 
 export interface ParsedStudioRoute {
   path: string;
-  grade: GradeId;
+  grade?: GradeId;
+  domain?: AppDomain;
   unitDir: string;
   studioFile: string;
   exportName: string;
@@ -167,32 +169,11 @@ function extractBalancedBlock(
   throw new Error(`Unclosed "${openChar}...${closeChar}" block while parsing studioRoutes.ts.`);
 }
 
-export function parseStudioRoutesSource(source: string): ParsedStudioRoute[] {
-  const clean = stripJsComments(source);
-  const lazyBindings = new Map<string, { unitDir: string; studioFile: string; exportName: string }>();
-
-  const bindingRegex =
-    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*retryableLazy\s*\(\s*\(\)\s*=>\s*import\s*\(\s*(['"])\.\.\/units\/([^/'"]+)\/([^/'"]+\.tsx)\2\s*\)\s*\.then\s*\(\s*\(?([A-Za-z_$][\w$]*)\)?\s*=>\s*\(\s*\{\s*default\s*:\s*\5\.([A-Za-z_$][\w$]*)\s*,?\s*\}\s*\)\s*\)\s*\)/g;
-
-  for (const m of clean.matchAll(bindingRegex)) {
-    lazyBindings.set(m[1], {
-      unitDir: m[3],
-      studioFile: m[4],
-      exportName: m[6],
-    });
-  }
-
-  const listDeclMatch = /\bexport\s+const\s+STUDIO_ROUTE_LIST\b[^=]*=/.exec(clean);
-  if (!listDeclMatch) {
-    throw new Error('Could not locate export const STUDIO_ROUTE_LIST in src/data/studioRoutes.ts.');
-  }
-  const arrayOpenIdx = clean.indexOf('[', listDeclMatch.index + listDeclMatch[0].length);
-  if (arrayOpenIdx < 0) {
-    throw new Error('Could not locate STUDIO_ROUTE_LIST array literal in src/data/studioRoutes.ts.');
-  }
-  const { content: listBody } = extractBalancedBlock(clean, arrayOpenIdx, '[', ']');
-
-  const routes: ParsedStudioRoute[] = [];
+function parseRouteArrayBody(
+  listBody: string,
+  lazyBindings: ReadonlyMap<string, { unitDir: string; studioFile: string; exportName: string }>,
+  routes: ParsedStudioRoute[]
+): void {
   let quote: "'" | '"' | '`' | null = null;
   for (let i = 0; i < listBody.length; i++) {
     const ch = listBody[i];
@@ -216,7 +197,14 @@ export function parseStudioRoutesSource(source: string): ParsedStudioRoute[] {
     const pathMatch = /\bpath\s*:\s*(['"])([^'"]+)\1/.exec(entryBody);
     const routePath = pathMatch?.[2];
     const gradeMatch = /\bgrade\s*:\s*(\d+)\b/.exec(entryBody);
-    const gradeNum = gradeMatch ? Number(gradeMatch[1]) : Number.NaN;
+    const gradeNum = gradeMatch ? Number(gradeMatch[1]) : undefined;
+    if (gradeNum !== undefined && (!Number.isInteger(gradeNum) || gradeNum < 0)) {
+      throw new Error(
+        `Invalid grade "${gradeMatch?.[1]}" in STUDIO_ROUTE_LIST entry for path "${routePath ?? '<unknown>'}" in src/data/studioRoutes.ts.`
+      );
+    }
+    const domainMatch = /\bdomain\s*:\s*(['"])([^'"]+)\1/.exec(entryBody);
+    const domain = domainMatch ? (domainMatch[2] as AppDomain) : undefined;
 
     const inlineLazyMatch =
       /\bcomponent\s*:\s*retryableLazy\s*\(\s*\(\)\s*=>\s*import\s*\(\s*(['"])\.\.\/units\/([^/'"]+)\/([^/'"]+\.tsx)\1\s*\)\s*\.then\s*\(\s*\(?([A-Za-z_$][\w$]*)\)?\s*=>\s*\(\s*\{\s*default\s*:\s*\4\.([A-Za-z_$][\w$]*)\s*,?\s*\}\s*\)\s*\)\s*\)/.exec(
@@ -237,7 +225,7 @@ export function parseStudioRoutesSource(source: string): ParsedStudioRoute[] {
       }
     }
 
-    if (!routePath || !Number.isInteger(gradeNum) || gradeNum < 0 || !resolved) {
+    if (!routePath || !resolved) {
       throw new Error(
         `Unresolved STUDIO_ROUTE_LIST entry for path "${routePath ?? '<unknown>'}" in src/data/studioRoutes.ts.`
       );
@@ -245,12 +233,51 @@ export function parseStudioRoutesSource(source: string): ParsedStudioRoute[] {
 
     routes.push({
       path: routePath,
-      grade: gradeNum as GradeId,
+      ...(gradeNum !== undefined ? { grade: gradeNum as GradeId } : {}),
+      ...(domain !== undefined ? { domain } : {}),
       unitDir: resolved.unitDir,
       studioFile: resolved.studioFile,
       exportName: resolved.exportName,
       routeIndex: routes.length,
     });
+  }
+}
+
+export function parseStudioRoutesSource(source: string): ParsedStudioRoute[] {
+  const clean = stripJsComments(source);
+  const lazyBindings = new Map<string, { unitDir: string; studioFile: string; exportName: string }>();
+
+  const bindingRegex =
+    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*retryableLazy\s*\(\s*\(\)\s*=>\s*import\s*\(\s*(['"])\.\.\/units\/([^/'"]+)\/([^/'"]+\.tsx)\2\s*\)\s*\.then\s*\(\s*\(?([A-Za-z_$][\w$]*)\)?\s*=>\s*\(\s*\{\s*default\s*:\s*\5\.([A-Za-z_$][\w$]*)\s*,?\s*\}\s*\)\s*\)\s*\)/g;
+
+  for (const m of clean.matchAll(bindingRegex)) {
+    lazyBindings.set(m[1], {
+      unitDir: m[3],
+      studioFile: m[4],
+      exportName: m[6],
+    });
+  }
+
+  const routes: ParsedStudioRoute[] = [];
+
+  const listDeclMatch = /\bexport\s+const\s+STUDIO_ROUTE_LIST\b[^=]*=/.exec(clean);
+  if (!listDeclMatch) {
+    throw new Error('Could not locate export const STUDIO_ROUTE_LIST in src/data/studioRoutes.ts.');
+  }
+  const arrayOpenIdx = clean.indexOf('[', listDeclMatch.index + listDeclMatch[0].length);
+  if (arrayOpenIdx < 0) {
+    throw new Error('Could not locate STUDIO_ROUTE_LIST array literal in src/data/studioRoutes.ts.');
+  }
+  const { content: listBody } = extractBalancedBlock(clean, arrayOpenIdx, '[', ']');
+  parseRouteArrayBody(listBody, lazyBindings, routes);
+
+  const extraDeclMatch = /\bexport\s+const\s+EXTRA_STUDIO_ROUTES\b[^=]*=/.exec(clean);
+  if (extraDeclMatch) {
+    const extraOpenIdx = clean.indexOf('[', extraDeclMatch.index + extraDeclMatch[0].length);
+    if (extraOpenIdx >= 0) {
+      const { content: extraBody } = extractBalancedBlock(clean, extraOpenIdx, '[', ']');
+      parseRouteArrayBody(extraBody, lazyBindings, routes);
+    }
   }
 
   if (routes.length === 0) {
@@ -314,7 +341,7 @@ export function discoverWorksheetBuildersFromModules(
     const build = mod[buildKeys[0]] as () => WorksheetSpec;
     const matchedRoute = routeByUnitDir.get(slug);
     const grade =
-      matchedRoute !== undefined
+      matchedRoute?.grade !== undefined
         ? matchedRoute.grade
         : (inferGradeFromSlug(slug) ?? resolveWorksheetGrade(build()));
 

@@ -1,3 +1,4 @@
+import { getAppModule } from '../data/appRegistry.ts';
 import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
 import { STUDIO_ROUTE_LIST } from '../data/studioRoutes.ts';
 import {
@@ -3340,7 +3341,14 @@ export function runArithmeticChainAudit(): ArithmeticChainAuditReport {
   let casesChecked = 0;
   let stepsChecked = 0;
 
-  for (const route of STUDIO_ROUTE_LIST) {
+  const math4ModeRoutes = STUDIO_ROUTE_LIST.filter((route) => {
+    const appMod = getAppModule(route.path);
+    const domain = route.domain ?? appMod?.domain ?? 'math';
+    const has4Modes = route.capabilities?.has4Modes ?? appMod?.capabilities.has4Modes ?? true;
+    return domain === 'math' && has4Modes;
+  });
+
+  for (const route of math4ModeRoutes) {
     studioIds.push(route.path);
     const auditor = STUDIO_AUDITORS[route.path];
     if (!auditor) {
@@ -3367,10 +3375,14 @@ export function runArithmeticChainAudit(): ArithmeticChainAuditReport {
     auditor(ctx);
   }
 
-  const routePathSet = new Set(STUDIO_ROUTE_LIST.map((r) => r.path));
+  const routePathSet = new Set(math4ModeRoutes.map((r) => r.path));
   for (const curr of Object.values(CURRICULUM_BY_GRADE)) {
     for (const unit of curr.units) {
       for (const studio of unit.studios) {
+        const appMod = getAppModule(studio.path);
+        const domain = studio.domain ?? curr.domain ?? appMod?.domain ?? 'math';
+        const has4Modes = studio.capabilities?.has4Modes ?? appMod?.capabilities.has4Modes ?? true;
+        if (domain !== 'math' || !has4Modes) continue;
         if (!routePathSet.has(studio.path)) {
           failures.push({
             studioId: studio.path,

@@ -46,10 +46,24 @@ const nonTestSrcSources = import.meta.glob<string>(
   }
 );
 
-const K2_STUDIO_SPECS = ALL_STUDIO_SPECS.filter((spec) => spec.grade <= 2);
-const G3_PLUS_STUDIO_SPECS = ALL_STUDIO_SPECS.filter((spec) => spec.grade >= 3);
+const K2_STUDIO_SPECS = ALL_STUDIO_SPECS.filter(
+  (spec) =>
+    spec.capabilities.hasEarlyReader === true &&
+    spec.hasExplicitGrade !== false &&
+    spec.grade !== undefined &&
+    spec.grade <= 2
+);
+const G3_PLUS_STUDIO_SPECS = ALL_STUDIO_SPECS.filter(
+  (spec) => spec.capabilities.hasContainerQueryLayout === true
+);
 const K2_STUDIO_FILES = K2_STUDIO_SPECS.map((spec) => spec.modulePath);
 const G3_PLUS_STUDIO_FILES = G3_PLUS_STUDIO_SPECS.map((spec) => spec.modulePath);
+const MATH_K2_STUDIO_FILES = K2_STUDIO_SPECS.filter((spec) => spec.domain === 'math').map(
+  (spec) => spec.modulePath
+);
+const MATH_G3_PLUS_STUDIO_FILES = G3_PLUS_STUDIO_SPECS.filter((spec) => spec.domain === 'math').map(
+  (spec) => spec.modulePath
+);
 const G3_PLUS_UNIT_DIRS = new Set(G3_PLUS_STUDIO_FILES.map((file) => file.split('/')[1]));
 const G3_PLUS_SUBCOMPONENT_FILES = Object.keys(allUnitTsxSources)
   .filter(
@@ -351,7 +365,10 @@ afterEach(() => {
 
 describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
   it('R1: all Grades 3+ studios & subcomponents use @container + @min-[...] queries with zero md:/lg:/xl: or inner sm:grid-cols-* classes', () => {
-    expect(ALL_STUDIO_SPECS.map((s) => s.path)).toEqual(STUDIO_ROUTE_LIST.map((r) => r.path));
+    const fourModeRoutes = STUDIO_ROUTE_LIST.filter(
+      (r) => r.capabilities?.has4Modes ?? true
+    );
+    expect(ALL_STUDIO_SPECS.map((s) => s.path)).toEqual(fourModeRoutes.map((r) => r.path));
     expect(G3_PLUS_STUDIO_FILES.length).toBeGreaterThan(0);
     expect(G3_PLUS_SUBCOMPONENT_FILES.length).toBeGreaterThan(0);
 
@@ -432,7 +449,8 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
 
   it('R3: all K–2 studios wire earlyReaderMode + EarlyReaderToggle + prominent SpeakButton + larger prompt text, with autoplay OFF by default', async () => {
     expect(K2_STUDIO_FILES.length).toBeGreaterThan(0);
-    expect(K2_STUDIO_FILES.length + G3_PLUS_STUDIO_FILES.length).toBe(STUDIO_ROUTE_LIST.length);
+    const math4ModeCount = ALL_STUDIO_SPECS.filter((s) => s.domain === 'math').length;
+    expect(MATH_K2_STUDIO_FILES.length + MATH_G3_PLUS_STUDIO_FILES.length).toBe(math4ModeCount);
 
     for (const file of K2_STUDIO_FILES) {
       const src = allUnitStudioSources[file];
@@ -506,6 +524,7 @@ describe('Studio Parity Upgrade Acceptance Suite (R1–R6)', () => {
 
   it('R4: all Grades 3+ studios use useStudioShell without duplicated boilerplate and preserve all legacy Grade 5 routes', () => {
     for (const spec of G3_PLUS_STUDIO_SPECS) {
+      if (spec.domain !== 'math') continue;
       const file = spec.modulePath;
       const src = allUnitStudioSources[file];
       expect(src, `${file} must call useStudioShell`).toMatch(/\buseStudioShell\s*(?:<[^>]+>)?\s*\(/);
