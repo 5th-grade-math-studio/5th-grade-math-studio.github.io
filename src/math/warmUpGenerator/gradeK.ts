@@ -310,8 +310,8 @@ const GK_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const a = randInt(rng, 2, 5);
       const b = randInt(rng, a + 2, 9);
       return {
-        headline: `Flipped Compare Words: ${a} vs. ${b}`,
-        stimulus: `${student} compared ${a} apples to ${b} pears and wrote "${a} > ${b}." Help ${student} fix the symbol!`,
+        headline: `Flipped Sign: ${a} vs. ${b}`,
+        stimulus: `${student} saw ${a} plums and ${b} figs and wrote "${a} > ${b}." Fix the sign!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -414,8 +414,8 @@ const GK_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const b = randInt(rng, 2, a - 2);
       const eq = randInt(rng, 3, 7);
       return {
-        headline: `Four Comparison Cards (${a} > ${b}, ${b} < ${a})`,
-        stimulus: `Look closely at these four comparisons (${a} > ${b}, ${b} < ${a}, ${eq} = ${eq}, ${b} > ${a}). Pick one that doesn’t belong.`,
+        headline: `Four Compare Cards (${a} > ${b}, ${b} < ${a})`,
+        stimulus: `Look at four number cards (${a} > ${b}, ${b} < ${a}, ${eq} = ${eq}, ${b} > ${a}). Pick one that does not fit.`,
         wodbItems: [
           { label: 'A', display: `${a} > ${b}`, sublabel: 'Greater than', whyUnique: 'Only true > statement.' },
           { label: 'B', display: `${b} < ${a}`, sublabel: 'Less than', whyUnique: 'Only true < statement.' },
@@ -447,8 +447,8 @@ const GK_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       ] as const);
       const turn = pick(rng, [0, 45, 90] as const);
       return {
-        headline: `Name the Flat Shape (${shape.sides} Sides, ${turn}°)`,
-        stimulus: `Picture a closed flat shape turned ${turn}° with ${shape.sides} straight sides and ${shape.corners} corners${shape.name === 'Square' ? ' (all equal)' : shape.name === 'Rectangle' ? ' (2 long, 2 short)' : ''}. What shape is it?`,
+        headline: `Name the Shape (${shape.sides} Sides, ${turn}°)`,
+        stimulus: `See a flat shape turned ${turn}° with ${shape.sides} straight sides and ${shape.corners} corners${shape.name === 'Square' ? ' (all equal)' : shape.name === 'Rectangle' ? ' (2 long, 2 short)' : ''}. What is it?`,
         visual: {
           kind: 'equation-card',
           expression: `${shape.sides} straight sides + ${shape.corners} corners = ?`,
@@ -497,7 +497,7 @@ const GK_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const deg = pick(rng, [45, 135] as const);
       return {
         headline: `Tilted Square Check (${deg}°)`,
-        stimulus: `${student} turned a square ${deg}° onto one corner and said "It is not a square anymore." Fix this shape misconception!`,
+        stimulus: `${student} turned a square ${deg}° on one tip and said it is not a square now. Fix this!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -546,8 +546,8 @@ const GK_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ['Circle', '0', 'Square', '4'],
       ] as const);
       return {
-        headline: `Sides & Corners Table (${pair[0]} vs. ${pair[2]})`,
-        stimulus: `Compare ${pair[0]}, Rectangle, and ${pair[2]} in this table. What do you notice and wonder?`,
+        headline: `Shapes Chart (${pair[0]} & ${pair[2]})`,
+        stimulus: `Check the chart. See ${pair[0]}, Rectangle, and ${pair[2]}. What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
           headers: ['Shape', 'Straight Sides', 'Corners?'],
@@ -575,8 +575,8 @@ const GK_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         'Cone in front of Fence  |  Flag next to Tent',
       ] as const);
       return {
-        headline: `Position Words Around Us`,
-        stimulus: `Picture these locations: ${scene}. What do you notice and wonder about position words?`,
+        headline: `Where Shapes Sit`,
+        stimulus: `Look at where things sit: ${scene}. What do you notice and wonder?`,
         visual: {
           kind: 'equation-card',
           expression: scene,
@@ -733,8 +733,8 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const b = randInt(rng, 2, 5);
       const total = a + b;
       return {
-        headline: `Echoed One Part: ${a} + ${b}`,
-        stimulus: `${student} combined ${a} red cubes and ${b} blue cubes and said "${b} cubes in all" by counting only the blue cubes. Fix it!`,
+        headline: `Count Both Parts: ${a} + ${b}`,
+        stimulus: `${student} put ${a} red cubes with ${b} blue cubes. ${student} said "${b} cubes in all." Fix it!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -833,8 +833,8 @@ const GK_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const subW = randInt(rng, 6, 9);
       const joinPhrase = `${addA} ${addA === 1 ? 'joins' : 'join'} ${addB}`;
       return {
-        headline: `Four Story Prompts (${addA} + ${addB}, ${subW} − 2)`,
-        stimulus: `Look at these four story mats (${joinPhrase}, 2 fly away from ${subW}, 4 + 5, 5 + 5). Pick one that doesn’t belong.`,
+        headline: `Four Story Mats (${addA} + ${addB}, ${subW} − 2)`,
+        stimulus: `See four story mats (${joinPhrase}, 2 leave ${subW}, 4 + 5, 5 + 5). Pick one that does not fit.`,
         wodbItems: [
           { label: 'A', display: joinPhrase, sublabel: 'Put together', whyUnique: `Only story totaling ${addA + addB}.` },
           { label: 'B', display: `2 fly away from ${subW}`, sublabel: 'Take away', whyUnique: `Only take-away story (${subW - 2} left).` },
@@ -1163,8 +1163,8 @@ const GK_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const ones = randInt(rng, 2, 8);
       const teen = 10 + ones;
       return {
-        headline: `Forgot the Full Ten: 10 + ${ones}`,
-        stimulus: `${student} looked at 1 full 10-frame and ${ones} extra ones and answered ${ones} because only the bottom frame was counted. What was missed?`,
+        headline: `Missed the Ten: 10 + ${ones}`,
+        stimulus: `${student} saw 1 full 10-frame and ${ones} extra ones. ${student} wrote ${ones}. What was missed?`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1354,8 +1354,8 @@ const GK_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const bigLight = pick(rng, ['giant beach ball', 'big fluffy sponge', 'large pillow'] as const);
       const smallHeavy = pick(rng, ['small brass weight', 'small smooth rock', 'small metal bolt'] as const);
       return {
-        headline: `Size vs. Weight (${bigLight})`,
-        stimulus: `${student} saw ${articlePhrase(bigLight)} and ${articlePhrase(smallHeavy)} and said the ${bigLight} must be heavier because it is bigger. Explain why that is wrong!`,
+        headline: `Size vs. Weight`,
+        stimulus: `${student} saw ${articlePhrase(bigLight)} and ${articlePhrase(smallHeavy)}. ${student} said the ${bigLight} weighs more. Why is that wrong?`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1414,8 +1414,8 @@ const GK_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         ['Bears', 'Frogs', 'Ducks'],
       ] as const);
       return {
-        headline: `Sorted Categories (${set[0]}, ${set[1]}, ${set[2]}: ${c1}, ${c2}, ${c3})`,
-        stimulus: `Count the sorted ${set[0]}, ${set[1]}, and ${set[2]} items (each ● = 1 item). What do you notice and wonder?`,
+        headline: `Sorted Groups (${set[0]}, ${set[1]}, ${set[2]})`,
+        stimulus: `Count the ${set[0]}, ${set[1]}, and ${set[2]} (each ● = 1). What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
           headers: ['Category', 'Items', 'Count?'],

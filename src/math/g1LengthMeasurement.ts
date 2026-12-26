@@ -200,8 +200,8 @@ export function sortLengths(
 
   const indirectComparison =
     direction === 'shortest-to-longest'
-      ? `The ${shortest.label} (${formatCubesWord(shortest.lengthCubes)}) is shorter than the ${middle.label} (${formatCubesWord(middle.lengthCubes)}), and the ${middle.label} is shorter than the ${longest.label} (${formatCubesWord(longest.lengthCubes)}), so the ${shortest.label} is shorter than the ${longest.label}.`
-      : `The ${longest.label} (${formatCubesWord(longest.lengthCubes)}) is longer than the ${middle.label} (${formatCubesWord(middle.lengthCubes)}), and the ${middle.label} is longer than the ${shortest.label} (${formatCubesWord(shortest.lengthCubes)}), so the ${longest.label} is longer than the ${shortest.label}.`;
+      ? `The ${shortest.label} (${formatCubesWord(shortest.lengthCubes)}) is shorter than the ${middle.label} (${formatCubesWord(middle.lengthCubes)}). The ${middle.label} is shorter than the ${longest.label} (${formatCubesWord(longest.lengthCubes)}). So the ${shortest.label} is shorter than the ${longest.label}.`
+      : `The ${longest.label} (${formatCubesWord(longest.lengthCubes)}) is longer than the ${middle.label} (${formatCubesWord(middle.lengthCubes)}). The ${middle.label} is longer than the ${shortest.label} (${formatCubesWord(shortest.lengthCubes)}). So the ${longest.label} is longer than the ${shortest.label}.`;
 
   const steps = buildOrderThreeDemoSteps(items, direction, ordered, indirectComparison);
 
@@ -238,13 +238,13 @@ export function buildOrderThreeDemoSteps(
     direction === 'shortest-to-longest' ? 'shorter than' : 'longer than';
   const indirectText =
     precomputedComparison ??
-    `${first.label} is ${compareWord} ${mid.label}, and ${mid.label} is ${compareWord} ${last.label}, so ${first.label} is ${compareWord} ${last.label}.`;
+    `${first.label} is ${compareWord} ${mid.label}. ${mid.label} is ${compareWord} ${last.label}. So ${first.label} is ${compareWord} ${last.label}.`;
 
   return [
     {
       stepNumber: 1,
       title: 'Line up all three ends',
-      narration: `Place ${items.map((i) => i.label).join(', ')} at the exact same starting line so the comparison is fair.`,
+      narration: `Line up ${items.map((i) => i.label).join(', ')} at the same start mark. Now it is fair to compare.`,
       promptTitle: 'Step 1: Check that all objects start at the same line',
       promptTip: 'Never compare lengths if one object starts farther right than the others.',
       revealOrder: false,
@@ -260,7 +260,7 @@ export function buildOrderThreeDemoSteps(
     {
       stepNumber: 3,
       title: `Order from ${dirLabel}`,
-      narration: `From ${dirLabel}: ${ordered.map((o) => `${o.label} (${formatCubesWord(o.lengthCubes)})`).join(', then ')}.`,
+      narration: `Order from ${dirLabel}. ${ordered.map((o) => `${o.label} (${formatCubesWord(o.lengthCubes)})`).join(', ')}.`,
       promptTitle: `Step 3: Put all 3 objects in order from ${dirLabel}`,
       promptTip: `Double-check the first and last objects match "${dirLabel}".`,
       revealOrder: true,

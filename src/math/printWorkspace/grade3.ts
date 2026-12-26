@@ -423,7 +423,7 @@ function deriveG3Unit7(prompt: string): WorksheetVisual | undefined {
   }
 
   const rectPerimMatch = prompt.match(
-    /A rectangle is (\d+) cm long and (\d+) cm wide\. What is its perimeter/i
+    /(?:A|One|This) rectangle is (\d+) cm long and (\d+) cm wide\. What is its perimeter/i
   );
   if (rectPerimMatch) {
     const l = Number(rectPerimMatch[1]);
@@ -437,7 +437,7 @@ function deriveG3Unit7(prompt: string): WorksheetVisual | undefined {
   }
 
   const triMissingMatch = prompt.match(
-    /A triangle has a perimeter of (\d+) cm and two sides measuring (\d+) cm and (\d+) cm/i
+    /(?:A|One|This) triangle has a perimeter of (\d+) cm and two sides measuring (\d+) cm and (\d+) cm/i
   );
   if (triMissingMatch) {
     const p = Number(triMissingMatch[1]);

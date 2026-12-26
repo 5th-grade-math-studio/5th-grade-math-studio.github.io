@@ -317,7 +317,7 @@ export function buildTime5MinDemoSteps(hour: number, minute: number, meridiem: M
       stepNumber: 3,
       title: `Write ${timeStr} ${meridiem}`,
       narration: `Put hour and minutes together: ${timeStr} ${meridiem} (${
-        meridiem === 'a.m.' ? 'morning before noon' : 'afternoon or evening'
+        meridiem === 'a.m.' ? 'morning before noon' : 'afternoon or night'
       }).`,
       revealHour: true,
       revealMinutes: true,
@@ -383,7 +383,7 @@ export function buildShapesSharesDemoSteps(
     {
       stepNumber: 1,
       title: 'Check Equal-Sized Shares',
-      narration: `Partition the ${shape} into ${parts} equal parts. Every piece must cover the same area.`,
+      narration: `Partition the ${shape} into ${parts} equal parts. Each part must be the same size.`,
       highlightFaces: true,
       revealFraction: false,
     },

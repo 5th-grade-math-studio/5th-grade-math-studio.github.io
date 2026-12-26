@@ -10,9 +10,11 @@ import { GRADE_LIST, type GradeId } from '../data/curriculum.ts';
 import { STUDIO_ROUTE_LIST, STUDIO_ROUTES, getStudioRoute } from '../data/studioRoutes.ts';
 import studioRoutesSource from '../data/studioRoutes.ts?raw';
 import appSource from '../App.tsx?raw';
+import { evaluateQuestionCraftSet, type QuestionCraftInputItem } from '../audit/questionCraft.ts';
 import {
   discoverWorksheetBuildersFromModules,
   parseStudioRoutesSource,
+  withSeededMathRandom,
 } from '../math/diagramAudit/auditor.ts';
 import { GRAPH_DATASETS } from '../math/g2AddSubData.ts';
 import { shiftByPowerOfTen } from '../math/powersOfTen.ts';
@@ -278,5 +280,43 @@ describe('worksheet builders black-box acceptance', () => {
 
     expect(seenGraphTypes).toEqual(new Set(['picture', 'bar']));
     expect(seenDatasetIds.size).toBe(GRAPH_DATASETS.length);
+  });
+
+  it('produces zero back-to-back character names or opening nouns across all auto-discovered worksheets and multiple seeds', () => {
+    const seeds = [20261226, 20261327, 20261437, 20261533, 20261635] as const;
+    const violations: string[] = [];
+
+    for (const builder of discoveredBuilders) {
+      for (const seed of seeds) {
+        const sheet = withSeededMathRandom(seed, () => builder.build());
+        const setId = `${builder.id}:${seed}`;
+        const items: QuestionCraftInputItem[] = sheet.problems.map((p, idx) => ({
+          id: `${setId}:p${idx + 1}`,
+          domain: 'math',
+          surface: 'worksheet',
+          grade: builder.grade,
+          setId,
+          prompt: p.prompt,
+          hint: p.stepsSummary,
+          hintRole: 'steps-summary',
+          expectedDisplay: p.answer,
+          singleBlank: true,
+        }));
+
+        const penalties = evaluateQuestionCraftSet(items);
+        for (const [itemId, pen] of penalties.entries()) {
+          if (pen.hardDefect) {
+            violations.push(`${itemId}: [FAIL:${pen.hardDefect.rule}] ${pen.hardDefect.message}`);
+          }
+          for (const w of pen.warnings) {
+            if (w.rule === 'back-to-back-name-or-scenario') {
+              violations.push(`${itemId}: [WARN:${w.rule}] ${w.message}`);
+            }
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 });

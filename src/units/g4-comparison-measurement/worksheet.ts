@@ -1,4 +1,5 @@
 import type { WorksheetProblem, WorksheetSpec } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import {
   buildComparisonStoryPrompt,
   CUSTOMARY_CONVERSIONS,
@@ -148,6 +149,6 @@ export function buildG4ComparisonMeasurementWorksheet(): WorksheetSpec {
     directions:
       'Use tape diagrams to model "times as many" comparisons, and multiply down the conversion table to change larger units into smaller units.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

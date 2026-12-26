@@ -477,7 +477,7 @@ export function buildOddEvenDemoSteps(n: number): OddEvenDemoStep[] {
     {
       stepNumber: 2,
       title: 'Match Each Cube with a Partner',
-      narration: `Add the remaining cubes underneath to check if every cube has a partner.`,
+      narration: `Put the rest of the cubes on the bottom row. Check if each cube has a partner.`,
       revealedCount: n,
       revealParity: false,
     },

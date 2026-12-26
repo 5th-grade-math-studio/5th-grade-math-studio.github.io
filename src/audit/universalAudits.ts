@@ -278,8 +278,8 @@ export function runUniversalCopyAudit(ctx: AuditCheckContext): AuditCheckOutcome
   };
 }
 
-export const QUESTION_CRAFT_MIN_AVG_SCORE = 98.0;
-export const QUESTION_CRAFT_MAX_POLISH_WARNS = 250;
+export const QUESTION_CRAFT_MIN_AVG_SCORE = 99.5;
+export const QUESTION_CRAFT_MAX_POLISH_WARNS = 0;
 
 export async function runUniversalQuestionCraftAudit(
   ctx: AuditCheckContext,

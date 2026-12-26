@@ -296,6 +296,205 @@ function countSyllables(word: string): number {
   return rawCount;
 }
 
+const LIST_SUBORDINATORS_SRC = 'because|although|since|while|when|if|unless|whereas|so|then';
+const LIST_PRONOUNS_SRC = 'i|you|he|she|we|they|it|who|which|that';
+const LIST_ADVERBS_SRC = 'first|next|finally|also|still|often|always|never';
+const LIST_VERBS_SRC =
+  'is|are|was|were|be|has|have|had|do|does|did|can|will|read|reads|check|checks|write|writes|solve|solves|eat|eats|buy|buys|bake|bakes|sell|sells|find|finds|add|adds|subtract|subtracts|multiply|multiplies|divide|divides|count|counts|look|looks|draw|draws|plot|plots|place|places|share|shares|pack|packs|get|gets|put|puts|go|goes|make|makes|show|shows|run|runs|walk|walks|smile|smiles|wave|waves|laugh|laughs|open|opens|sharpen|sharpens|raise|raises|arrive|arrives|tap|taps|skip|skips|circle|circles|shade|shades|trace|traces|mark|marks|label|labels|jump|jumps|hop|hops|clap|claps|list|lists|sort|sorts|group|groups|compare|compares|fold|folds|cut|cuts|split|splits|match|matches|build|builds|measure|measures|round|rounds|estimate|estimates|join|joins|pick|picks|choose|chooses|use|uses|move|moves|step|steps|start|starts|keep|keeps|hold|holds|fill|fills|color|colors';
+
+const LIST_FORBIDDEN_WORD_BOUNDARY = new RegExp(
+  `\\b(?:${LIST_SUBORDINATORS_SRC}|${LIST_PRONOUNS_SRC}|${LIST_ADVERBS_SRC}|${LIST_VERBS_SRC})\\b`,
+  'i'
+);
+const LIST_CONJ_BOUNDARY = /\b(?:and|or)\b/i;
+const RULE_PAREN_FINITE_VERBS_SRC = 'is|are|was|were|be|has|have|had|do|does|did|can|will';
+const RULE_PAREN_CLAUSE_BOUNDARY = new RegExp(
+  `\\b(?:${LIST_SUBORDINATORS_SRC}|${RULE_PAREN_FINITE_VERBS_SRC})\\b`,
+  'i'
+);
+const LIST_CHARACTER_FIRST_WORD_REGEX = new RegExp(`^(?:${CHARACTER_NAMES.join('|')})$`);
+
+function maskCompactRuleSemicolons(text: string): string {
+  return text.replace(/\(([^()]{1,80})\)/g, (full, inner: string) => {
+    if (!inner.includes(';')) return full;
+    if (RULE_PAREN_CLAUSE_BOUNDARY.test(inner)) {
+      return full;
+    }
+    return `(${inner.replace(/;/g, '_RULE_SEMI_')})`;
+  });
+}
+
+function isValidShortListItem(rawItem: string): boolean {
+  let trimmed = rawItem.trim();
+  if (!trimmed || /[;—]/.test(trimmed)) return false;
+
+  let parenContent = '';
+  const parenMatch = /\s*\(([^()]{1,20})\)$/.exec(trimmed);
+  if (parenMatch) {
+    parenContent = parenMatch[1].trim();
+    trimmed = trimmed.slice(0, parenMatch.index).trim();
+  } else {
+    const colonMatch = /:\s*\d+(?:\.\d+)?$/.exec(trimmed);
+    if (colonMatch) {
+      trimmed = trimmed.slice(0, colonMatch.index).trim();
+    }
+  }
+
+  if (!trimmed || /[:()]/.test(trimmed)) return false;
+
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > 3) return false;
+  if (!tokens.some((t) => /[a-zA-Z0-9]/.test(t))) return false;
+
+  // Reject 2+ word clauses starting with a character name (e.g. "Maya runs", "Owen jumps")
+  // while allowing 1-word name lists ("Maya, Owen, and Liam").
+  if (tokens.length >= 2 && LIST_CHARACTER_FIRST_WORD_REGEX.test(tokens[0])) {
+    return false;
+  }
+
+  // Reject imperative "<word> <bare number>" items (e.g. "Tap 4", "circle 12") while keeping
+  // labeled colon-counts ("Apples: 7") which had ": 7" stripped above.
+  if (
+    tokens.length === 2 &&
+    /^[a-zA-Z]+$/.test(tokens[0]) &&
+    /^[+-]?\d+(?:\.\d+)?$/.test(tokens[1])
+  ) {
+    return false;
+  }
+
+  const proseTokens = tokens.filter((t) => /[a-zA-Z]/.test(t));
+  if (proseTokens.length > 2) return false;
+
+  if (
+    LIST_FORBIDDEN_WORD_BOUNDARY.test(trimmed) ||
+    LIST_CONJ_BOUNDARY.test(trimmed) ||
+    (parenContent.length > 0 &&
+      (LIST_FORBIDDEN_WORD_BOUNDARY.test(parenContent) || LIST_CONJ_BOUNDARY.test(parenContent)))
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+function hasValidTrailingListItem(text: string): boolean {
+  let core = text.trim();
+  let suffix = '';
+  const parenMatch = /\s*\(([^()]{1,20})\)$/.exec(core);
+  if (parenMatch) {
+    suffix = parenMatch[0];
+    core = core.slice(0, parenMatch.index).trim();
+  } else {
+    const colonMatch = /:\s*\d+(?:\.\d+)?$/.exec(core);
+    if (colonMatch) {
+      suffix = colonMatch[0];
+      core = core.slice(0, colonMatch.index).trim();
+    }
+  }
+  if (!core) return false;
+
+  const words = core.split(/\s+/).filter(Boolean);
+  for (const take of [2, 1]) {
+    if (words.length >= take) {
+      const candidateHead = words
+        .slice(words.length - take)
+        .join(' ')
+        .replace(/^\(/, '')
+        .trim();
+      if (candidateHead && isValidShortListItem(`${candidateHead}${suffix}`)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function hasValidFirstListChunk(rawChunk: string): boolean {
+  const trimmed = rawChunk.trim();
+  if (!trimmed) return false;
+  if (isValidShortListItem(trimmed)) return true;
+
+  const lastColon = trimmed.lastIndexOf(':');
+  if (lastColon >= 0) {
+    const afterColon = trimmed.slice(lastColon + 1).trim();
+    if (afterColon && !/^\d+(?:\.\d+)?(?:\s*\([^)]{1,20}\))?$/.test(afterColon)) {
+      const cleanAfter = afterColon.replace(/^\(/, '').trim();
+      if (isValidShortListItem(cleanAfter)) return true;
+      return hasValidTrailingListItem(cleanAfter);
+    }
+  }
+
+  return hasValidTrailingListItem(trimmed);
+}
+
+function isValidFinalListChunk(rawChunk: string): boolean {
+  if (!/^\s*(?:and|or)\s+/i.test(rawChunk)) return false;
+  let afterConj = rawChunk.replace(/^\s*(?:and|or)\s+/i, '').trim();
+  const openCount = (afterConj.match(/\(/g) ?? []).length;
+  const closeCount = (afterConj.match(/\)/g) ?? []).length;
+  if (closeCount > openCount && afterConj.endsWith(')')) {
+    afterConj = afterConj.slice(0, -1).trim();
+  }
+  if (!afterConj) return false;
+  if (isValidShortListItem(afterConj)) return true;
+
+  const prepMatch =
+    /^(.+?)\s+((?:in|on|at|to|from|for|with|into|onto|by|of)\b[\s\S]*)$/i.exec(afterConj);
+  if (prepMatch) {
+    const headItem = prepMatch[1].trim();
+    const tailPhrase = prepMatch[2].trim();
+    if (
+      isValidShortListItem(headItem) &&
+      !LIST_FORBIDDEN_WORD_BOUNDARY.test(tailPhrase) &&
+      !LIST_CONJ_BOUNDARY.test(tailPhrase)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function maskShortInlineLists(text: string): string {
+  const chunks = text.split(',');
+  if (chunks.length < 3) return text;
+  const maskCommaAfter = new Array<boolean>(chunks.length - 1).fill(false);
+
+  let i = 0;
+  while (i <= chunks.length - 3) {
+    if (!hasValidFirstListChunk(chunks[i])) {
+      i += 1;
+      continue;
+    }
+    let matchedEnd = -1;
+    for (let k = i + 1; k < chunks.length; k += 1) {
+      if (/^\s*(?:and|or)\s+/i.test(chunks[k])) {
+        if (k - i >= 2 && isValidFinalListChunk(chunks[k])) {
+          matchedEnd = k;
+        }
+        break;
+      }
+      if (!isValidShortListItem(chunks[k])) {
+        break;
+      }
+    }
+    if (matchedEnd !== -1) {
+      for (let m = i; m < matchedEnd; m += 1) {
+        maskCommaAfter[m] = true;
+      }
+      i = matchedEnd + 1;
+    } else {
+      i += 1;
+    }
+  }
+
+  let out = chunks[0];
+  for (let c = 0; c < chunks.length - 1; c += 1) {
+    out += (maskCommaAfter[c] ? '_LISTCOMMA_' : ',') + chunks[c + 1];
+  }
+  return out;
+}
+
 function computeReadingMetrics(englishPrompt: string, bodyPrompt: string): {
   wordCount: number;
   proseWordCount: number;
@@ -326,13 +525,24 @@ function computeReadingMetrics(englishPrompt: string, bodyPrompt: string): {
   for (const s of sentences) {
     const sWords = s.split(/\s+/).filter((t) => /[a-zA-Z0-9]/.test(t)).length;
     if (sWords > maxSentenceWords) maxSentenceWords = sWords;
-    // Mask numeric commas (thousands, ordered pairs, numeric/fraction lists) before counting prose clauses
-    const maskedForClauses = s
+    // Mask numeric/unit/fraction/option/rule-spec commas & short inline lists before counting prose clauses
+    const maskedNumericAndLabels = maskCompactRuleSemicolons(s)
       .replace(/(\d),\s*(\d)/g, '$1_NUMCOMMA_$2')
       .replace(/(\d),\s*(\d)/g, '$1_NUMCOMMA_$2')
-      .replace(/\)\s*,\s*\(/g, ')_PAIRCOMMA_(')
-      .replace(/(\d\/\d+)\s*,\s*(?=\d)/g, '$1_LISTCOMMA_ ')
-      .replace(/(\d)\s*,\s*(?=___\b)/g, '$1_LISTCOMMA_ ');
+      .replace(/\)\s*,\s*(?=\(|___\b|\?)/g, ')_PAIRCOMMA_ ')
+      .replace(
+        /(\d+[a-zA-Z]?)\s*,\s*(?=(?:(?:and|or)\s+)?(?:[+-]?\d+[a-zA-Z]?|___\b|\?))/g,
+        '$1_LISTCOMMA_ '
+      )
+      .replace(
+        /(\d+[a-zA-Z]?)\s*,\s*(?=(?:(?:and|or)\s+)?(?:[+-]?\d+[a-zA-Z]?|___\b|\?))/g,
+        '$1_LISTCOMMA_ '
+      )
+      .replace(/(\d+\/\d+)\s*,\s*(?=(?:(?:and|or)\s+)?(?:\d|___\b|\?))/g, '$1_LISTCOMMA_ ')
+      .replace(/(\d+\/\d+)\s*,\s*(?=(?:(?:and|or)\s+)?(?:\d|___\b|\?))/g, '$1_LISTCOMMA_ ')
+      .replace(/\b([A-Z])\s*,\s*(?=(?:(?:and|or)\s+)?[A-Z]\b)/g, '$1_LISTCOMMA_ ')
+      .replace(/\b([A-Z])\s*,\s*(?=(?:(?:and|or)\s+)?[A-Z]\b)/g, '$1_LISTCOMMA_ ');
+    const maskedForClauses = maskShortInlineLists(maskedNumericAndLabels);
     const commaCount = (maskedForClauses.match(/[,;—]/g) ?? []).length;
     const subCount = (s.match(/\b(?:because|although|since|while|when|if|unless|whereas)\b/gi) ?? [])
       .length;

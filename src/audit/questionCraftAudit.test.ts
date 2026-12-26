@@ -700,19 +700,19 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
 
         const scoreBreach = await runUniversalQuestionCraftAudit(liveCtx, {
           writeReports: false,
-          minAverageScore: 100,
+          minAverageScore: 100.1,
         });
         expect(scoreBreach.status).toBe('FAIL');
         expect(scoreBreach.summary).toContain('RATCHET BREACH');
-        expect(scoreBreach.details?.some((d) => d.includes('ratchet floor 100/100'))).toBe(true);
+        expect(scoreBreach.details?.some((d) => d.includes('ratchet floor 100.1/100'))).toBe(true);
 
         const warnBreach = await runUniversalQuestionCraftAudit(liveCtx, {
           writeReports: false,
-          maxPolishWarns: 0,
+          maxPolishWarns: -1,
         });
         expect(warnBreach.status).toBe('FAIL');
         expect(warnBreach.summary).toContain('RATCHET BREACH');
-        expect(warnBreach.details?.some((d) => d.includes('ratchet cap 0'))).toBe(true);
+        expect(warnBreach.details?.some((d) => d.includes('ratchet cap -1'))).toBe(true);
       },
       30_000
     );
@@ -908,6 +908,105 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
         })
       );
       expect(stillFlagsVague.warnings.map((w) => w.rule)).toContain('ambiguous-directional-wording');
+    });
+
+    it('masks short inline lists (R2) without triggering dense-clause-structure while still flagging genuinely dense multi-clause prose', () => {
+      const validInlineLists: Array<{ grade: 0 | 1 | 2 | 3 | 4 | 5; prompt: string }> = [
+        {
+          grade: 2,
+          prompt: 'Count the coins by 25s, 10s, 5s, and 1s to get 35¢ in coins.',
+        },
+        {
+          grade: 2,
+          prompt:
+            'Group the coins from greatest value to least: quarters (25¢), dimes (10¢), nickels (5¢), and pennies (1¢).',
+        },
+        {
+          grade: 3,
+          prompt: 'Choose A, B, C, or D.',
+        },
+        {
+          grade: 2,
+          prompt: 'Compare 2, 4, 6, and 8.',
+        },
+        {
+          grade: 1,
+          prompt: 'Sort apples, bananas, and pears.',
+        },
+        {
+          grade: 2,
+          prompt: '605 and 605 have the exact same hundreds, tens, and ones, so 605 = 605.',
+        },
+        {
+          grade: 5,
+          prompt:
+            'Find the next ordered pair in the pattern (x: Start 2, +1; y: Start 4, +2): (2, 4), (3, 6), (4, 8), ___',
+        },
+        {
+          grade: 2,
+          prompt: 'Count votes: Apples: 7, Bananas: 4, Berries: 9, and Pears: 3.',
+        },
+      ];
+
+      for (const sample of validInlineLists) {
+        const res = evaluateQuestionCraftItem(
+          makeItem({ grade: sample.grade, prompt: sample.prompt })
+        );
+        expect(res.warnings.map((w) => w.rule), sample.prompt).not.toContain(
+          'dense-clause-structure'
+        );
+      }
+
+      const adversarialDenseProse: Array<{
+        grade: 0 | 1 | 2 | 3 | 4 | 5;
+        prompt: string;
+        minClauses: number;
+      }> = [
+        {
+          grade: 3,
+          prompt: 'First, read the prompt, check the units, write the steps, and solve.',
+          minClauses: 5,
+        },
+        {
+          grade: 2,
+          prompt:
+            'Maya eats 4 apples, Owen buys 5 pears, Elena bakes 6 pies, and Liam sells 7 tarts.',
+          minClauses: 4,
+        },
+        {
+          grade: 3,
+          prompt:
+            'When Maya arrives, she opens her book, sharpens her pencil, checks her work, and raises her hand because she is ready.',
+          minClauses: 7,
+        },
+        {
+          grade: 2,
+          prompt: 'Maya runs, Owen jumps, Liam hops, and Ava claps.',
+          minClauses: 4,
+        },
+        {
+          grade: 2,
+          prompt: 'Tap 4, skip 8, circle 12, and shade 16.',
+          minClauses: 4,
+        },
+        {
+          grade: 3,
+          prompt: 'First, trace sides, mark corners, tap vertices, and label shapes.',
+          minClauses: 5,
+        },
+      ];
+
+      for (const sample of adversarialDenseProse) {
+        const res = evaluateQuestionCraftItem(
+          makeItem({ grade: sample.grade, prompt: sample.prompt })
+        );
+        expect(res.metrics.clausesPerSentence, sample.prompt).toBeGreaterThanOrEqual(
+          sample.minClauses
+        );
+        expect(res.warnings.map((w) => w.rule), sample.prompt).toContain(
+          'dense-clause-structure'
+        );
+      }
     });
   });
 });

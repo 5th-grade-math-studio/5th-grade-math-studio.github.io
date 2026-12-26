@@ -1,4 +1,5 @@
 import type { WorksheetProblem, WorksheetSpec, WorksheetVisual } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import { THEME_LIST, buildEqualGroupsProblem } from '../../math/g3EqualGroups.ts';
 
 function randInt(min: number, max: number): number {
@@ -68,6 +69,6 @@ export function buildG3EqualGroupsWorksheet(): WorksheetSpec {
     directions:
       'Count the number of equal groups (or rows) and how many are in each group (or column). Skip-count to find the total product, then write the multiplication equation.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

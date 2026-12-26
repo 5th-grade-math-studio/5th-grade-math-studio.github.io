@@ -462,8 +462,8 @@ const G3_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const lastW = Number.parseInt(s.pairs[s.pairs.length - 1][0], 10);
       const lastL = s.area / lastW;
       return {
-        headline: `Whole-Number Rectangles With Area ${s.area}`,
-        stimulus: `Study this table of whole-number rectangles that all have an area of ${s.area} square units.`,
+        headline: `Rectangles With Area ${s.area}`,
+        stimulus: `Look at this table of rectangles with area ${s.area} square units. What do you notice?`,
         visual: {
           kind: 'data-table',
           headers: ['Width', 'Length', 'Area'],

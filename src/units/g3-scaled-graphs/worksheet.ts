@@ -3,6 +3,7 @@ import type {
   WorksheetSpec,
   WorksheetVisual,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import {
   buildGraphQuestion,
   cloneDataset,
@@ -108,6 +109,6 @@ export function buildG3ScaledGraphsWorksheet(): WorksheetSpec {
     directions:
       'Always read the scale key first! Multiply the number of symbols (on a picture graph) or grid steps (on a bar graph) by the scale to find each category value.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

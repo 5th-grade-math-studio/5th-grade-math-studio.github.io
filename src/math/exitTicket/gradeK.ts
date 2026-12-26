@@ -317,7 +317,7 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
       id: `gku3-${idx}`,
       unitLabel: 'Kindergarten · Unit 3 · Flat Shape Attributes',
       standard: 'K.G.B.4',
-      prompt: `How many ${attribute === 'sides' ? 'straight sides' : 'corners'} does ${withIndefiniteArticle(shape.name)} ${shape.name.toLowerCase()} (${turnedCue}) have?`,
+      prompt: `How many ${attribute === 'sides' ? 'straight sides' : 'corners'} does ${withIndefiniteArticle(shape.name)} ${shape.name.toLowerCase()} (${turnedCue}) have? Look and count.`,
       hint: 'Count the straight edges or corners around the flat shape. Turning a shape never changes its sides or corners.',
       inputKind: 'number',
       placeholder: '0 to 6',
@@ -341,14 +341,14 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
 
     const promptDesc =
       shape.curvedEdges > 0
-        ? `${withIndefiniteArticle(turnedCue)} ${turnedCue} flat shape that is completely round with 0 straight sides and 0 corners`
-        : `${withIndefiniteArticle(turnedCue)} ${turnedCue} closed flat shape with ${shape.straightSides} straight sides and ${shape.corners} corners${shape.id === 'square' ? ' (all 4 sides equal)' : shape.id === 'rectangle' ? ' (2 long sides and 2 short sides)' : ''}`;
+        ? `round with 0 straight sides and 0 corners`
+        : `closed with ${shape.straightSides} straight sides and ${shape.corners} corners${shape.id === 'square' ? ' (all 4 sides equal)' : shape.id === 'rectangle' ? ' (2 long, 2 short)' : ''}`;
 
     return {
       id: `gku3-${idx}`,
       unitLabel: 'Kindergarten · Unit 3 · Name Flat Shapes',
       standard: 'K.G.A.2',
-      prompt: `Which flat shape is ${promptDesc}?`,
+      prompt: `This shape is ${turnedCue}. Which flat shape is ${promptDesc}?`,
       hint: 'Use the straight sides and corners (not color, size, or how the shape is turned) to name it.',
       inputKind: 'choice',
       choices,
@@ -408,9 +408,9 @@ export function buildGkUnit3(rng: () => number, idx: number): ExitTicketQuestion
   const puzzle = pick(rng, GK_SHAPE_PUZZLES);
   const puzzlePromptMap: Record<string, string> = {
     '2-triangles-square':
-      'Shape puzzle: You fit 2 right triangles together along their slanted edge so all 4 outer sides are equal. Which flat shape is built?',
+      'Shape puzzle: You join 2 right triangles so all 4 outer sides are equal. Which flat shape is built?',
     '2-squares-rectangle':
-      'Shape puzzle: You place 2 squares side by side so opposite outer sides match (2 long sides and 2 short sides). Which flat shape is built?',
+      'Shape puzzle: You place 2 squares side by side (2 long sides and 2 short sides). Which flat shape is built?',
     '6-triangles-hexagon':
       'Shape puzzle: You fit 6 small triangles around a center point to make 6 outer straight sides. Which flat shape is built?',
     '2-triangles-big-triangle':
@@ -736,18 +736,18 @@ export function buildGkUnit7(rng: () => number, idx: number): ExitTicketQuestion
     if (rng() < 0.5) [choices[2], choices[3]] = [choices[3], choices[2]];
     const clue =
       shape.id === 'cube'
-        ? 'has 6 flat square faces and stacks neatly'
+        ? 'has 6 flat square faces and stacks well'
         : shape.id === 'sphere'
-          ? 'is completely round with 0 flat faces and rolls in any direction'
+          ? 'is round with 0 flat faces and rolls'
           : shape.id === 'cone'
-            ? 'has 1 flat circle face at the bottom and comes to a tip at the top'
-            : 'has 2 flat circle faces (top and bottom) and a curved side that rolls and stacks';
+            ? 'has 1 flat circle face and 1 tip'
+            : 'has 2 flat circle faces and rolls';
 
     return {
       id: `gku7-${idx}`,
       unitLabel: 'Kindergarten · Unit 7 · Name 3D Solid Shapes',
       standard: 'K.G.A.2',
-      prompt: `Which 3D solid shape ${clue}?`,
+      prompt: `Look at the clues. Which 3D solid shape ${clue}?`,
       hint: 'Check the number of flat faces and whether the solid shape rolls, slides, or stacks.',
       inputKind: 'choice',
       choices,
@@ -852,7 +852,7 @@ export function buildGkUnit7(rng: () => number, idx: number): ExitTicketQuestion
     id: `gku7-${idx}`,
     unitLabel: 'Kindergarten · Unit 7 · Sort & Count Categories',
     standard: 'K.MD.B.3',
-    prompt: `Sorted "${baseSet.title}" (${listSummary}). How many items are in the "${targetCat.label}" category?`,
+    prompt: `Sorted "${baseSet.title}" (${listSummary}). How many items are in the "${targetCat.label}" category? Count them up.`,
     hint: `Find the "${targetCat.label}" category label and count each dot.`,
     inputKind: 'number',
     placeholder: 'Count',

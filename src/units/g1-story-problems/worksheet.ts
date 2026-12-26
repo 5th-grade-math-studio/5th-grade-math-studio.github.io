@@ -3,6 +3,7 @@ import type {
   WorksheetProblem,
   WorksheetSpec,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import { solveMissingBalanceNumber, solveStoryBond } from '../../math/g1StoryProblems.ts';
 
 function randInt(min: number, max: number): number {
@@ -120,6 +121,6 @@ export function buildG1StoryProblemsWorksheet(): WorksheetSpec {
     directions:
       'Use the 10-frames and number bonds to solve story problems and balance both sides of the equal sign.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

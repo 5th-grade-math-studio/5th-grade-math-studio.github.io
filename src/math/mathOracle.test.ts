@@ -670,4 +670,63 @@ describe('mathOracle worksheet answer-format quirks & K–5 prompt coverage', ()
       })
     ).toMatchObject({ matched: true, ok: true });
   });
+
+  it('matches diversified This/One openers in text oracle rules', () => {
+    expect(
+      verifyTextPromptWithOracle(
+        'This bin holds 45 blocks. Owen takes out 18 blocks. How many blocks are left?',
+        '27'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle(
+        'One bin holds 45 blocks. Owen takes out 18 blocks. How many blocks are left?',
+        '27'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+
+    expect(verifyTextPromptWithOracle('This angle measures 125°. Classify it.', 'Obtuse')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+    expect(verifyTextPromptWithOracle('One angle measures 45°. Classify it.', 'Acute')).toMatchObject({
+      matched: true,
+      ok: true,
+    });
+
+    expect(
+      verifyTextPromptWithOracle(
+        'This Square has corners A(1, 2), B(5, 2), C(5, 6) are plotted. What is the missing corner D?',
+        '(1, 6)'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle(
+        'One Rectangle on a coordinate grid has corners A(2, 1), B(7, 1), C(7, 4). Find the missing vertex D.',
+        '(2, 4)'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+  });
+
+  it('matches G1 3D cube equal square flat faces and comma-separated tens/ones prompts', () => {
+    expect(
+      verifyTextPromptWithOracle(
+        'Which shape is a solid 3D figure with 6 equal square flat faces?',
+        'Cube'
+      )
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle(
+        'Which shape is a solid 3D figure with 6 equal square flat faces?',
+        'Sphere'
+      )
+    ).toMatchObject({ matched: true, ok: false });
+
+    expect(
+      verifyTextPromptWithOracle('What 2-digit number is made of 1 ten, 4 ones?', '14')
+    ).toMatchObject({ matched: true, ok: true });
+    expect(
+      verifyTextPromptWithOracle('What 2-digit number is made of 4 tens?', '40')
+    ).toMatchObject({ matched: true, ok: true });
+  });
 });

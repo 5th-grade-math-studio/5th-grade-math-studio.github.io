@@ -1480,4 +1480,58 @@ describe('printWorkspace mapper across all 48 ExitTicketTopic topics & 34 Worksh
     );
     expect(esAngleHtml).toContain('Total: ?°');
   });
+
+  it('derives print visuals for diversified This/One openers in G3 Unit 7 and G4 Unit 7', () => {
+    expect(
+      deriveTopicPrintVisual(
+        'g3-unit-7',
+        'This rectangle is 8 cm long and 5 cm wide. What is its perimeter?',
+        '3.MD.D.8'
+      )
+    ).toEqual({
+      kind: 'g3-shapes-perimeter',
+      variant: 'perimeter',
+      shapeId: 'rectangle',
+      sides: [8, 5, 8, 5],
+    });
+
+    expect(
+      deriveTopicPrintVisual(
+        'g3-unit-7',
+        'One triangle has a perimeter of 20 cm and two sides measuring 6 cm and 7 cm. What is the missing side?',
+        '3.MD.D.8'
+      )
+    ).toEqual({
+      kind: 'g3-shapes-perimeter',
+      variant: 'missing-side',
+      shapeId: 'triangle',
+      sides: [6, 7, 1],
+      missingIndex: 2,
+      knownPerimeter: 20,
+    });
+
+    expect(
+      deriveTopicPrintVisual(
+        'g4-unit-7',
+        'This angle measures 120°. Classify it.',
+        '4.G.A.1'
+      )
+    ).toEqual({
+      kind: 'g4-angles-shapes',
+      variant: 'protractor',
+      angleA: 120,
+    });
+
+    expect(
+      deriveTopicPrintVisual(
+        'g4-unit-7',
+        'One angle measures 35°. Classify it.',
+        '4.G.A.1'
+      )
+    ).toEqual({
+      kind: 'g4-angles-shapes',
+      variant: 'protractor',
+      angleA: 35,
+    });
+  });
 });

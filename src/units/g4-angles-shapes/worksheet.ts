@@ -1,4 +1,5 @@
 import type { WorksheetProblem, WorksheetSpec } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import {
   circleTurnLabel,
   classifyAngle,
@@ -84,7 +85,7 @@ export function buildG4AnglesShapesWorksheet(): WorksheetSpec {
   if (problems.length === 2 && problems[0].prompt === problems[1].prompt) {
     const p2 = problems[1];
     if (p2.visual.kind === 'g4-angles-shapes') {
-      p2.prompt = `Measure the second protractor angle in degrees and classify it as acute, right, or obtuse.`;
+      p2.prompt = `Measure the second angle on the protractor. Name it as acute, right, or obtuse.`;
     }
   }
 
@@ -168,6 +169,6 @@ export function buildG4AnglesShapesWorksheet(): WorksheetSpec {
     directions:
       'Read the 0° scale matching the base ray to measure angles, add or subtract adjacent angles, and find lines of symmetry on polygons.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

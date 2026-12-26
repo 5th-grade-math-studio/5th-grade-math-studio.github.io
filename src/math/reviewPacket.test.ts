@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { evaluateQuestionCraftItem, evaluateQuestionCraftSet } from '../audit/questionCraft.ts';
 import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
+import {
+  CHARACTER_NAMES,
+  extractCharacterName,
+  getLeadingScenarioNoun,
+} from './antiAdjacency.ts';
 import { generateExitTicket } from './exitTicket.ts';
 import {
   generateReviewPacket,
@@ -23,6 +29,15 @@ const ALL_UNITS: readonly ReviewUnitId[] = [
   'unit-6',
   'unit-7',
 ] as const;
+
+const ALL_NAMES_NORM_RE = new RegExp(`\\b(?:${[...CHARACTER_NAMES, 'Priya', 'Tessa', 'Mateo'].join('|')})\\b`, 'g');
+
+function normalizePromptForSourceLookup(prompt: string): string {
+  return prompt
+    .trim()
+    .replace(ALL_NAMES_NORM_RE, '<NAME>')
+    .replace(/^(?:A|An|The|This|These)\s+([a-z]{3,})\b/i, '<ART> $1');
+}
 
 describe('reviewPacket engine', () => {
   it('exposes all 42 units (7 per grade across Kindergarten and Grades 1, 2, 3, 4, and 5) synced with CURRICULUM_BY_GRADE', () => {
@@ -196,6 +211,7 @@ describe('reviewPacket engine', () => {
 
         // Verify checkAnswer compatibility by generating candidate exitTicket questions for this unit
         const candidateQuestions = new Map<string, ReturnType<typeof generateExitTicket>[number]>();
+        const normalizedCandidates = new Map<string, ReturnType<typeof generateExitTicket>[number]>();
         for (let attempt = 0; attempt < 4; attempt++) {
           const mixed =
             (Math.imul(314159 >>> 0, 2654435761) ^
@@ -204,6 +220,7 @@ describe('reviewPacket engine', () => {
           const unitSeed = (mixed % 9000000) + 100000;
           for (const q of generateExitTicket(meta.exitTicketTopic, 8, unitSeed)) {
             candidateQuestions.set(q.prompt.trim(), q);
+            normalizedCandidates.set(normalizePromptForSourceLookup(q.prompt), q);
           }
         }
 
@@ -221,7 +238,9 @@ describe('reviewPacket engine', () => {
           expect(p.expectedDisplay.length).toBeLessThanOrEqual(80);
           expect(p.hint.length).toBeLessThanOrEqual(400);
 
-          const sourceQ = candidateQuestions.get(p.prompt);
+          const sourceQ =
+            candidateQuestions.get(p.prompt) ??
+            normalizedCandidates.get(normalizePromptForSourceLookup(p.prompt));
           expect(sourceQ, `Missing exitTicket source question for ${meta.exitTicketTopic}`).toBeDefined();
           if (sourceQ) {
             expect(
@@ -278,6 +297,57 @@ describe('reviewPacket engine', () => {
       expect(diff).toBeLessThanOrEqual(1);
       if (count % packet.units.length === 0) {
         expect(diff).toBe(0);
+      }
+    }
+  });
+
+  it('enforces anti-adjacency while preserving spiral unit alternation and zero craft WARNs across Grades K–5', () => {
+    const unitGroups: ReadonlyArray<readonly ReviewUnitId[]> = [
+      ['unit-1', 'unit-2', 'unit-3', 'unit-4'],
+      ['unit-5', 'unit-6', 'unit-7'],
+    ];
+    for (const seed of [202605, 20261226, 20270101, 99991]) {
+      for (const grade of ALL_GRADES) {
+        for (const units of unitGroups) {
+          const packet = generateReviewPacket({ grade, units, count: 6, seed });
+          for (let i = 1; i < packet.problems.length; i++) {
+            expect(packet.problems[i].unitId).not.toBe(packet.problems[i - 1].unitId);
+            const prevName = extractCharacterName(packet.problems[i - 1].prompt);
+            const currName = extractCharacterName(packet.problems[i].prompt);
+            if (prevName && currName) {
+              expect(currName.toLowerCase()).not.toBe(prevName.toLowerCase());
+            }
+            const prevNoun = getLeadingScenarioNoun(packet.problems[i - 1].prompt);
+            const currNoun = getLeadingScenarioNoun(packet.problems[i].prompt);
+            if (prevNoun && currNoun) {
+              expect(currNoun).not.toBe(prevNoun);
+            }
+          }
+
+          const craftItems = packet.problems.map((p, idx) => ({
+            id: `${p.id}:${seed}:${idx}`,
+            domain: 'math' as const,
+            surface: 'exit-ticket' as const,
+            grade,
+            unitId: p.unitId,
+            setId: `rp:${grade}:${units.join(',')}:${seed}`,
+            prompt: p.prompt,
+            hint: p.hint,
+            hintRole: 'student-hint' as const,
+            choices: p.choices,
+            expectedDisplay: p.expectedDisplay,
+            singleBlank: true,
+          }));
+          const penalties = evaluateQuestionCraftSet(craftItems);
+          for (const item of craftItems) {
+            const res = evaluateQuestionCraftItem(item, penalties.get(item.id));
+            expect(res.hardDefects).toHaveLength(0);
+            expect(
+              res.warnings,
+              `${item.id} warnings: ${res.warnings.map((w) => `${w.rule}:${w.message}`).join('; ')}`
+            ).toHaveLength(0);
+          }
+        }
       }
     }
   });

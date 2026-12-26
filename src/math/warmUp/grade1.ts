@@ -516,8 +516,8 @@ export const G1_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Comparing Ones Before Tens',
-        stimulus: 'Owen wrote 49 > 62 because "9 is bigger than 2." Explain why Owen’s comparison is incorrect.',
+        headline: 'Check Tens First',
+        stimulus: 'Owen wrote 49 > 62 since 9 is more than 2. Why is Owen wrong?',
         visual: {
           kind: 'student-work',
           studentName: 'Owen',
@@ -789,8 +789,8 @@ export const G1_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Counting End-to-End Unit Cubes',
-        stimulus: 'Five red unit cubes and three blue unit cubes sit end-to-end along a craft stick with zero gaps and zero overlaps. How long is the craft stick?',
+        headline: 'End-to-End Unit Cubes',
+        stimulus: 'Five red cubes and three blue cubes touch end-to-end on a stick with no gaps. How long is the stick?',
         visual: {
           kind: 'number-line',
           min: 0,
@@ -944,8 +944,8 @@ export const G1_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
   ...buildPrompts(1, 7, '1.G.A.1–3, 1.MD.B.3', 'Shapes & Telling Time', {
     'mental-math': [
       {
-        headline: 'Half-Past Clock Reading',
-        stimulus: 'On an analog clock, the short hour hand is halfway between 4 and 5, and the long minute hand points straight down at 6. What time is it?',
+        headline: 'Half-Past Clock',
+        stimulus: 'The short hour hand sits halfway past 4 toward 5. The long minute hand points at 6. What time is it?',
         visual: { kind: 'equation-card', expression: 'Hour: halfway 4 → 5  |  Minute hand: 6', note: 'Straight down at 6 is half past!' },
         talkQuestions: [
           'Has the hour hand reached 5 yet, or is it half past 4?',

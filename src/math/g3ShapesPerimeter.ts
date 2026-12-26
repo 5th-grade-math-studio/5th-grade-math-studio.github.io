@@ -124,7 +124,7 @@ export const G3_QUADRILATERALS: readonly G3QuadSpec[] = [
     anglesSummary: '4 right angles (90°)',
     parallelSummary: '2 pairs of parallel sides',
     summary:
-      'A rectangle has 4 right angles and 2 pairs of parallel opposite sides, so every rectangle is also a parallelogram and a quadrilateral.',
+      'A rectangle has 4 right angles and 2 pairs of parallel sides. Every rectangle is also a parallelogram and a quadrilateral.',
   },
   {
     id: 'rhombus',
@@ -156,7 +156,7 @@ export const G3_QUADRILATERALS: readonly G3QuadSpec[] = [
     anglesSummary: '0 right angles (2 acute, 2 obtuse)',
     parallelSummary: '2 pairs of parallel sides',
     summary:
-      'A rhombus has 4 equal sides and 2 pairs of parallel sides, so every rhombus is also a parallelogram and a quadrilateral.',
+      'A rhombus has 4 equal sides and 2 pairs of parallel sides. Every rhombus is also a parallelogram and a quadrilateral.',
   },
   {
     id: 'parallelogram',
@@ -188,7 +188,7 @@ export const G3_QUADRILATERALS: readonly G3QuadSpec[] = [
     anglesSummary: '0 right angles (2 acute, 2 obtuse)',
     parallelSummary: '2 pairs of parallel sides',
     summary:
-      'A parallelogram has 2 pairs of parallel opposite sides and 2 pairs of equal opposite sides, making it a quadrilateral.',
+      'A parallelogram has 2 pairs of parallel sides and 2 pairs of equal sides. That makes it a quadrilateral.',
   },
   {
     id: 'trapezoid',
@@ -213,7 +213,7 @@ export const G3_QUADRILATERALS: readonly G3QuadSpec[] = [
     anglesSummary: '0 right angles here',
     parallelSummary: '1 pair of parallel sides (top & bottom)',
     summary:
-      'A trapezoid has 4 sides and 1 pair of parallel opposite sides, so it belongs to quadrilaterals and trapezoids.',
+      'A trapezoid has 4 sides and 1 pair of parallel sides. It fits both quadrilaterals and trapezoids.',
   },
   {
     id: 'general-quad',
@@ -235,7 +235,7 @@ export const G3_QUADRILATERALS: readonly G3QuadSpec[] = [
     anglesSummary: '0 right angles',
     parallelSummary: '0 pairs of parallel sides',
     summary:
-      'A general quadrilateral has 4 straight sides and 4 corners, with no parallel sides, no equal sides, and no right angles.',
+      'A general quadrilateral has 4 straight sides and 4 corners. It has no parallel sides, equal sides, or right angles.',
   },
 ];
 
@@ -969,7 +969,7 @@ export function buildPerimeterDemoSteps(
       {
         stepNumber: 1,
         title: `Identify Total Perimeter (${name})`,
-        narration: `The total perimeter around this ${name.toLowerCase()} is ${res.perimeter} units, and ${known.length} side lengths are given.`,
+        narration: `This ${name.toLowerCase()} has a perimeter of ${res.perimeter} units. We know ${known.length} of its side lengths.`,
         highlightSideCount: 0,
         revealAnswer: false,
       },
@@ -1065,7 +1065,7 @@ export function buildAreaPerimDemoSteps(
     {
       stepNumber: 3,
       title: 'Compare Perimeter vs. Area',
-      narration: `${relationship} Skinny rectangles stretch out the outside boundary, while square-like rectangles pack more area inside.`,
+      narration: `${relationship} Long, thin rectangles have a bigger outside edge. Square-like rectangles pack more area inside.`,
       revealAnswer: true,
     },
   ];

@@ -3,6 +3,7 @@ import type {
   WorksheetProblem,
   WorksheetSpec,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import { formatCubesWord } from '../../math/g1LengthMeasurement.ts';
 
 function randInt(min: number, max: number): number {
@@ -113,6 +114,6 @@ export function buildG1LengthMeasurementWorksheet(): WorksheetSpec {
     directions:
       'Count same-size units from 0 with no gaps or overlaps. Use the open number line to compare and find lengths.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

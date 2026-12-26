@@ -690,8 +690,8 @@ export const G2_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Comparing Ones Instead of Hundreds',
-        stimulus: 'Mateo wrote 289 > 312 because 89 is greater than 12. Explain why Mateo’s comparison is incorrect.',
+        headline: 'Check Hundreds First',
+        stimulus: 'Mateo wrote 289 > 312 since 89 is more than 12. Why is Mateo wrong?',
         visual: {
           kind: 'student-work',
           studentName: 'Mateo',
@@ -951,8 +951,8 @@ export const G2_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
   ...buildPrompts(2, 7, '2.NBT.B.7–9, 2.OA.C.3–4', 'Add & Subtract Within 1,000 & Equal Groups', {
     'mental-math': [
       {
-        headline: 'Add 3-Digit Numbers by Place Value',
-        stimulus: 'Add 245 + 138 mentally by combining hundreds, tens, and ones.',
+        headline: 'Add 3-Digit Numbers',
+        stimulus: 'Add 245 + 138 in your head. Join hundreds, tens, and ones.',
         visual: { kind: 'equation-card', expression: '245 + 138 = ?', note: 'Watch the ones: 5 + 8 = 13!' },
         talkQuestions: [
           'What happens when you combine 5 ones and 8 ones?',

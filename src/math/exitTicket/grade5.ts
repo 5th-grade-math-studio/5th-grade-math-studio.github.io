@@ -379,12 +379,15 @@ export function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
         .filter((_, i) => i !== shape.missingIndex)
         .map((v) => `${v.label}(${v.x}, ${v.y})`)
         .join(', ');
+      const scaffoldHint = /^Vertex ([A-Z]) lines up\b/.test(shape.missingHint)
+        ? shape.missingHint.replace(/^Vertex ([A-Z]) lines up\b/, 'Line up vertex $1')
+        : shape.missingHint;
       return {
         id: `u7-${idx}`,
         unitLabel: 'Unit 7 · Coordinate Shapes',
         standard: '5.G.A.2',
         prompt: `${articlePhrase(shape.name, true)} has corners ${given}. What is the missing corner ${target.label}? Enter as (x, y).`,
-        hint: shape.missingHint,
+        hint: scaffoldHint,
         inputKind: 'pair',
         placeholder: 'x, y',
         expectedDisplay: `(${target.x}, ${target.y})`,
@@ -399,7 +402,7 @@ export function buildUnit7(rng: () => number, idx: number): ExitTicketQuestion {
           if (target.x !== target.y && gx === target.y && gy === target.x) {
             return { ok: false, feedback: 'Swapped! Remember (x, y) goes across (right) first, then up.' };
           }
-          return { ok: false, feedback: shape.missingHint };
+          return { ok: false, feedback: scaffoldHint };
         },
       };
     }

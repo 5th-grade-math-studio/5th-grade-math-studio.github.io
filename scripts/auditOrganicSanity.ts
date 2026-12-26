@@ -41,8 +41,8 @@ const MIXED_TOPICS = new Set<ExitTicketTopic>([
   'mixed',
 ]);
 
-const ORGANIC_MIN_AVG_SCORE = 98.0;
-const ORGANIC_MAX_WARN_RATE = 0.08;
+const ORGANIC_MIN_AVG_SCORE = 99.5;
+const ORGANIC_MAX_WARN_RATE = 0.00;
 const UNIT_WORKSHEET_ORACLE_FLOOR = 0.98;
 
 const DISCRETE_NOUNS_RE =

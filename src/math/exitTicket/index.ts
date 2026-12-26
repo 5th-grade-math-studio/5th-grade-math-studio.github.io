@@ -1,4 +1,5 @@
 import type { ExitTicketQuestion, ExitTicketTopic, SingleExitTicketTopic } from './types.ts';
+import { diversifyLeadingArticle, ensureAntiAdjacency, replaceWordInText } from '../antiAdjacency.ts';
 import { mulberry32, shuffleInPlace } from './helpers.ts';
 import { GK_UNIT_BUILDERS } from './gradeK.ts';
 import { G1_UNIT_BUILDERS } from './grade1.ts';
@@ -72,5 +73,25 @@ export function generateExitTicket(
     results.push(q);
   }
 
-  return results;
+  return ensureAntiAdjacency(results, {
+    allowReorder: true,
+    getText: (q) => q.prompt,
+    getExtraNamesText: (q) => q.hint,
+    renameCharacter: (q, fromName, toName) => ({
+      ...q,
+      prompt: replaceWordInText(q.prompt, fromName, toName),
+      hint: replaceWordInText(q.hint, fromName, toName),
+      checkAnswer: (raw: string) => {
+        const res = q.checkAnswer(raw);
+        return {
+          ...res,
+          feedback: replaceWordInText(res.feedback, fromName, toName),
+        };
+      },
+    }),
+    diversifyOpener: (q, leadingNoun) => ({
+      ...q,
+      prompt: diversifyLeadingArticle(q.prompt, leadingNoun),
+    }),
+  });
 }

@@ -1,4 +1,5 @@
 import type { WorksheetProblem, WorksheetSpec, WorksheetVisual } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import {
   analyzeOddEven,
   solveArray25,
@@ -78,7 +79,10 @@ export function buildG2AddSub1000ArraysWorksheet(): WorksheetSpec {
       const rows = randInt(2, 5);
       const cols = randInt(2, 5);
       const sol = solveArray25(rows, cols);
-      const prompt = `An array has ${rows} ${rows === 1 ? 'row' : 'rows'} with ${cols} tiles in each row. Follow the repeated addition jumps to find the total.`;
+      const prompt =
+        i === 0
+          ? `An array has ${rows} ${rows === 1 ? 'row' : 'rows'} with ${cols} tiles in each row. Follow the repeated addition jumps to find the total.`
+          : `This array has ${rows} ${rows === 1 ? 'row' : 'rows'} with ${cols} tiles in each row. Skip-count on the number line to find the total.`;
       if (usedPrompts.has(prompt)) continue;
       usedPrompts.add(prompt);
 
@@ -107,6 +111,6 @@ export function buildG2AddSub1000ArraysWorksheet(): WorksheetSpec {
     directions:
       'Use base-ten place value to add or subtract within 1,000, pair counters in the 20-frame to test even or odd, and skip-count equal rows on the number line.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

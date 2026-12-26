@@ -152,7 +152,7 @@ export function solveCompareNumbers(
     relation === 'more'
       ? `${a} ${itemA} ${compareVerb} more than ${b} ${itemB} (${formatCompareMoreWord(extraCount)}).`
       : relation === 'fewer'
-        ? `${a} ${itemA} ${compareVerb} fewer than ${b} ${itemB} (${extraCount} fewer).`
+        ? `${a} ${itemA} ${compareVerb} fewer than ${b} ${itemB}. That is ${extraCount} fewer.`
         : `${a} ${itemA} ${compareVerb} the same number as ${b} ${itemB}.`;
 
   const guidedHint =

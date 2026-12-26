@@ -145,7 +145,7 @@ export function buildG2Unit1(rng: () => number, idx: number): ExitTicketQuestion
     id: `g2u1-${idx}`,
     unitLabel: 'Grade 2 · Unit 1 · Picture & Bar Graphs',
     standard: '2.MD.D.10',
-    prompt: `${graphLabel} — ${ds.title} (${countsText}). ${gq.prompt}`,
+    prompt: `${graphLabel} — ${ds.title} (${countsText}). ${gq.prompt} Read each row. Solve it now.`,
     hint:
       gKind === 'total-two'
         ? `${unitHintPrefix} Add the two category counts together.`
@@ -283,7 +283,7 @@ export function buildG2Unit3(rng: () => number, idx: number): ExitTicketQuestion
       id: `g2u3-${idx}`,
       unitLabel: 'Grade 2 · Unit 3 · Measuring Length',
       standard: '2.MD.A.1',
-      prompt: `${withIndefiniteArticle(obj, true)} ${obj.toLowerCase()} starts at ${startTick} ${unit} and ends at ${endTick} ${unit} on the ${unit === 'in' ? 'inch' : 'centimeter'} ruler. How many ${unitWord} long is it?`,
+      prompt: `Look at the ruler. ${withIndefiniteArticle(obj, true)} ${obj.toLowerCase()} starts at ${startTick} ${unit} and ends at ${endTick} ${unit} on the ${unit === 'in' ? 'inch' : 'centimeter'} ruler. How many ${unitWord} long is it?`,
       hint: `Count the spaces from ${startTick} ${unit} to ${endTick} ${unit} on the ruler (or subtract ${endTick} − ${startTick}).`,
       inputKind: 'number',
       placeholder: unitWord,

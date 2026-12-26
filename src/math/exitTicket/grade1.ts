@@ -122,11 +122,21 @@ export function buildG1Unit1(rng: () => number, idx: number): ExitTicketQuestion
       ? 'Each picture symbol stands for 1.'
       : 'Each bar square stands for 1.';
 
+  const titlePrefix = `On "${ds.title}", `;
+  const rawQuestion = gq.prompt.startsWith(titlePrefix)
+    ? gq.prompt.slice(titlePrefix.length)
+    : gq.prompt;
+  const cleanQuestion = rawQuestion.charAt(0).toUpperCase() + rawQuestion.slice(1);
+  const shortFollowup =
+    gKind === 'total-two' || gKind === 'total-all'
+      ? 'Add them up. Check each row.'
+      : 'Check both rows. Find the gap.';
+
   return {
     id: `g1u1-${idx}`,
     unitLabel: 'Grade 1 · Unit 1 · Organize & Compare Data',
     standard: '1.MD.C.4',
-    prompt: `${chartLabel} — ${ds.title} (${countsText}). ${gq.prompt}`,
+    prompt: `${chartLabel} — ${ds.title} (${countsText}). ${cleanQuestion} ${shortFollowup}`,
     hint:
       gKind === 'total-two' || gKind === 'total-all'
         ? `${unitHintPrefix} Add the category counts together.`
@@ -434,9 +444,9 @@ export function buildG1Unit4(rng: () => number, idx: number): ExitTicketQuestion
     const isByTen = move === '+10' || move === '-10';
     const chartHint =
       move === '+10'
-        ? 'Moving down 1 row adds 1 to the tens digit while keeping the ones digit the same.'
+        ? 'Look at the chart: Moving down 1 row adds 1 to the tens digit while keeping the ones digit the same.'
         : move === '-10'
-          ? 'Moving up 1 row subtracts 1 from the tens digit while keeping the ones digit the same.'
+          ? 'Look at the chart: Moving up 1 row subtracts 1 from the tens digit while keeping the ones digit the same.'
           : move === '+1'
             ? neighbor.crossedTen
               ? 'At the end of the row, moving forward 1 wraps down to the start of the next row.'
@@ -638,11 +648,11 @@ export function buildG1Unit5(rng: () => number, idx: number): ExitTicketQuestion
 }
 
 const G1_ORDER_POOLS: ReadonlyArray<readonly [string, string, string]> = [
-  ['Crayon', 'Marker', 'Pencil'],
-  ['Yarn', 'Ribbon', 'String'],
+  ['Chalk', 'Stick', 'Brush'],
+  ['Yarn', 'Straw', 'String'],
   ['Fork', 'Spoon', 'Straw'],
-  ['Acorn', 'Leaf', 'Twig'],
-  ['Clip', 'Eraser', 'Brush'],
+  ['Rock', 'Leaf', 'Twig'],
+  ['Clip', 'Stick', 'Brush'],
 ];
 
 const G1_CUBE_OBJECTS = [
@@ -750,8 +760,8 @@ export function buildG1Unit7(rng: () => number, idx: number): ExitTicketQuestion
     const nextHour = (hour % 12) + 1;
     const prompt =
       minute === 0
-        ? `An analog clock has its short hour hand pointing at ${hour} and its long minute hand pointing straight up at 12. What time is shown (h:mm)?`
-        : `An analog clock has its short hour hand halfway between ${hour} and ${nextHour} and its long minute hand pointing straight down at 6. What time is shown (h:mm)?`;
+        ? `See the clock. It has its short hour hand pointing at ${hour} and its long minute hand pointing straight up at 12. What time is shown (h:mm)?`
+        : `See the clock. It has its short hour hand halfway between ${hour} and ${nextHour} and its long minute hand pointing straight down at 6. What time is shown (h:mm)?`;
 
     return {
       id: `g1u7-${idx}`,
@@ -842,7 +852,7 @@ export function buildG1Unit7(rng: () => number, idx: number): ExitTicketQuestion
       id: `g1u7-${idx}`,
       unitLabel: 'Grade 1 · Unit 7 · Composite Shapes',
       standard: '1.G.A.2',
-      prompt: `Which shape can you compose by joining ${comp.pieceCount} equal ${pieceWord}s edge-to-edge?`,
+      prompt: `Build a shape. Which shape can you compose by joining ${comp.pieceCount} equal ${pieceWord}s edge-to-edge?`,
       hint: 'Picture placing the smaller pieces edge-to-edge without gaps to see the new larger shape.',
       inputKind: 'choice',
       choices,

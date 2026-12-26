@@ -3,6 +3,7 @@ import type {
   WorksheetProblem,
   WorksheetSpec,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import { formatG1Time } from '../../math/g1GeometryTime.ts';
 
 function randInt(min: number, max: number): number {
@@ -166,6 +167,6 @@ export function buildG1GeometryTimeWorksheet(): WorksheetSpec {
     directions:
       'Read each analog clock to the hour (:00) or half-hour (:30). Use the number bonds to solve equal-shares and shape-attribute problems.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

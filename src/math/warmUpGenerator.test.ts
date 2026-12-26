@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
+import { extractCharacterName, getLeadingScenarioNoun } from './antiAdjacency.ts';
 import {
   WARM_UP_BATCH_SIZE,
   generateWarmUpBatch,
@@ -515,6 +516,85 @@ describe('warmUpGenerator offline batch engine', () => {
     expect(u1T0Count).toBeGreaterThanOrEqual(15);
     expect(u1T1Count).toBeGreaterThanOrEqual(15);
     expect(u4T0Count).toBeGreaterThanOrEqual(15);
+  });
+
+  it('enforces anti-adjacency across all 168 combos and syncs visual.studentName with isAllowed exclusions', () => {
+    const auditSeeds = [202601, 202602, 20261226, 20270101, 99991, 424242] as const;
+
+    for (const seed of auditSeeds) {
+      for (const grade of GRADES) {
+        for (const unitNumber of UNITS) {
+          for (const routine of ROUTINES) {
+            for (const count of [2, 4] as const) {
+              const batch = generateWarmUpBatch(grade, unitNumber, routine, seed, { count });
+              for (let i = 1; i < batch.length; i += 1) {
+                const prev = batch[i - 1];
+                const curr = batch[i];
+                const prevName = extractCharacterName(`${prev.stimulus}\n${prev.headline}`);
+                const currName = extractCharacterName(`${curr.stimulus}\n${curr.headline}`);
+                if (prevName && currName) {
+                  expect(
+                    currName.toLowerCase(),
+                    `G${grade} U${unitNumber} ${routine} seed=${seed} c=${count} name collision`
+                  ).not.toBe(prevName.toLowerCase());
+                }
+                const prevNoun = getLeadingScenarioNoun(prev.stimulus);
+                const currNoun = getLeadingScenarioNoun(curr.stimulus);
+                if (prevNoun && currNoun) {
+                  expect(
+                    currNoun,
+                    `G${grade} U${unitNumber} ${routine} seed=${seed} c=${count} opener collision`
+                  ).not.toBe(prevNoun);
+                }
+              }
+
+              for (const wp of batch) {
+                if (wp.visual?.kind === 'student-work') {
+                  const stimName = extractCharacterName(wp.stimulus);
+                  if (stimName) {
+                    expect(
+                      wp.visual.studentName,
+                      `studentName mismatch on ${wp.id} seed=${seed}`
+                    ).toBe(stimName);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Verify isAllowed rejects renamed stimuli/headlines colliding with excludeStimuli / excludeHeadlines
+    const baseline = generateWarmUpBatch(1, 3, 'find-error', 202601);
+    const excluded = generateWarmUpBatch(1, 3, 'find-error', 202601, {
+      excludeHeadlines: baseline.map((p) => p.headline),
+      excludeStimuli: baseline.map((p) => p.stimulus),
+    });
+    const bannedHeadlines = new Set(baseline.map((p) => p.headline.trim()));
+    const bannedStimuli = new Set(baseline.map((p) => p.stimulus.trim()));
+    for (const item of excluded) {
+      expect(bannedHeadlines.has(item.headline.trim())).toBe(false);
+      expect(bannedStimuli.has(item.stimulus.trim())).toBe(false);
+    }
+
+    // Regression: fallback suffixing increments setNum when "(Set 2)" is already excluded (g2-u5-wodb)
+    const g2Base = generateWarmUpBatch(2, 5, 'wodb', 1);
+    expect(g2Base[1].headline).toBe('Four Ways to Write 3-Digit Numbers (Set 2)');
+    const g2BannedHeadlines = new Set(g2Base.map((b) => b.headline.trim()));
+    const g2BannedStimuli = new Set(g2Base.map((b) => b.stimulus.trim()));
+    for (const nextSeed of [1, 2, 202601] as const) {
+      const nextBatch = generateWarmUpBatch(2, 5, 'wodb', nextSeed, {
+        excludeHeadlines: g2Base.map((b) => b.headline),
+        excludeStimuli: g2Base.map((b) => b.stimulus),
+      });
+      expect(new Set(nextBatch.map((b) => b.headline.trim())).size).toBe(nextBatch.length);
+      expect(new Set(nextBatch.map((b) => b.stimulus.trim())).size).toBe(nextBatch.length);
+      for (const item of nextBatch) {
+        expect(g2BannedHeadlines.has(item.headline.trim())).toBe(false);
+        expect(g2BannedStimuli.has(item.stimulus.trim())).toBe(false);
+      }
+    }
   });
 
   it('uses zero network calls, zero client storage, zero inline styles, and zero AI copy in generator source', () => {

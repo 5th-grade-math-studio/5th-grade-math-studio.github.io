@@ -296,7 +296,7 @@ function deriveG4Unit7(prompt: string): WorksheetVisual | undefined {
     };
   }
 
-  const classifyMatch = prompt.match(/An angle measures (\d+)°\.\s*Classify it/i);
+  const classifyMatch = prompt.match(/(?:An|One|This) angle measures (\d+)°\.\s*Classify it/i);
   if (classifyMatch) {
     return {
       kind: 'g4-angles-shapes',

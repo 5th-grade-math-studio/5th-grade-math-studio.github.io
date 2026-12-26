@@ -124,8 +124,8 @@ const G1_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         { title: 'Weather', a: 'Sunny', b: 'Cloudy', c: 'Windy' },
       ] as const);
       return {
-        headline: `1:1 Tally Table: ${theme.title} (${c1}, ${c2}, ${c3})`,
-        stimulus: `Examine this 3-category ${theme.title.toLowerCase()} chart (${theme.a}, ${theme.b}, ${theme.c}; each ● = 1 vote). What do you notice and wonder?`,
+        headline: `1:1 Chart: ${theme.title} (${c1}, ${c2}, ${c3})`,
+        stimulus: `Look at this ${theme.title.toLowerCase()} chart (${theme.a}, ${theme.b}, ${theme.c}; each ● = 1 vote). What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
           headers: [theme.title, '1:1 Tallies', 'Total?'],
@@ -742,7 +742,7 @@ const G1_U4_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const b = tBig * 10 + oSmall;
       return {
         headline: `Compare Tens First: ${a} vs. ${b}`,
-        stimulus: `${student} wrote ${a} > ${b} because ${oBig} is bigger than ${oSmall}. Explain why that comparison is false!`,
+        stimulus: `${student} wrote ${a} > ${b} since ${oBig} is bigger than ${oSmall}. Why is that wrong?`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1124,8 +1124,8 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const cubes = partA + partB;
       const item = pick(rng, ['crayon', 'craft stick', 'pencil', 'paintbrush', 'marker'] as const);
       return {
-        headline: `End-to-End Cubes: ${partA} + ${partB} Aligned`,
-        stimulus: `You line up ${pluralize(partA, 'red unit cube')} and ${pluralize(partB, 'blue unit cube')} end-to-end along ${articlePhrase(item)} with zero gaps or overlaps. How many cubes long is it?`,
+        headline: `End-to-End Cubes: ${partA} + ${partB}`,
+        stimulus: `Line up ${pluralize(partA, 'red cube')} and ${pluralize(partB, 'blue cube')} along ${articlePhrase(item)} with no gaps. How many cubes long?`,
         visual: {
           kind: 'number-line',
           min: 0,
@@ -1180,8 +1180,8 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const trueLen = randInt(rng, 4, 8);
       const overlappedCount = trueLen + 2;
       return {
-        headline: `Overlapping Cubes Trap: ${overlappedCount} vs. ${trueLen} Cubes`,
-        stimulus: `${student} overlapped ${overlappedCount} unit cubes along ${withIndefiniteArticle(trueLen)} ${trueLen}-cube crayon and wrote "${overlappedCount} cubes." Explain the error!`,
+        headline: `Cube Overlap Check: ${overlappedCount} vs. ${trueLen}`,
+        stimulus: `${student} stacked ${overlappedCount} cubes over ${withIndefiniteArticle(trueLen)} ${trueLen}-cube stick and wrote "${overlappedCount} cubes." Fix it!`,
         visual: {
           kind: 'student-work',
           studentName: student,
@@ -1283,8 +1283,8 @@ const G1_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
     (rng) => {
       const unitName = pick(rng, ['unit cubes', 'paperclips', 'color tiles', 'craft sticks', 'inch tiles', 'erasers'] as const);
       return {
-        headline: `Four Ways to Measure with ${unitName}`,
-        stimulus: `Read these four measuring rules using ${unitName}. Which one doesn’t belong?`,
+        headline: `Measuring With ${unitName}`,
+        stimulus: `Read these four rules for ${unitName}. Which rule does not fit?`,
         wodbItems: [
           { label: 'A', display: 'Align left edge', sublabel: 'Start at 0', whyUnique: 'Only rule about where to begin measuring.' },
           { label: 'B', display: 'No overlaps', sublabel: 'Edge-to-edge', whyUnique: 'Only rule preventing stacked edges.' },
@@ -1386,8 +1386,8 @@ const G1_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const shape = pick(rng, ['Triangle', 'Rectangle', 'Square'] as const);
       const sides = shape === 'Triangle' ? 3 : 4;
       return {
-        headline: `Tilted ${color} ${shape} Check`,
-        stimulus: `${student} said ${withIndefiniteArticle(color)} ${color} tilted ${shape.toLowerCase()} is NOT ${articlePhrase(shape.toLowerCase())} because it is turned sideways. Explain why!`,
+        headline: `Turned ${color} ${shape}`,
+        stimulus: `${student} saw a turned ${color} ${shape.toLowerCase()}. ${student} said it is not ${articlePhrase(shape.toLowerCase())} now. Why is that wrong?`,
         visual: {
           kind: 'student-work',
           studentName: student,

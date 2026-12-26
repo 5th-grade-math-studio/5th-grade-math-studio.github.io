@@ -1637,7 +1637,7 @@ export function verifyTextPromptWithOracle(
 
   // G1 Unit 4 & G2 Unit 5: Place value, 120-chart, Skip-count, Open number line
   {
-    let m = /2-digit number is made of (\d+) tens?(?:\s+and\s+(\d+)\s+ones?)?\?/i.exec(prompt);
+    let m = /2-digit number is made of (\d+) tens?(?:(?:\s+and\s+|,\s*)(\d+)\s+ones?)?\?/i.exec(prompt);
     if (m) {
       const val = Number.parseInt(m[1], 10) * 10 + Number.parseInt(m[2] ?? '0', 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
@@ -1803,8 +1803,9 @@ export function verifyTextPromptWithOracle(
     m = /Which shape is a solid 3D figure with (.+)\?/i.exec(prompt);
     if (m) {
       const d = m[1].toLowerCase();
-      const exp = d.includes('6 flat square')
-        ? 'Cube'
+      const exp =
+        d.includes('6 flat square') || d.includes('6 equal square')
+          ? 'Cube'
         : d.includes('6 flat rectangular')
           ? 'Rectangular Prism'
           : d.includes('2 flat circular')
@@ -1851,7 +1852,7 @@ export function verifyTextPromptWithOracle(
         ...verifyCompoundNumberAnswer(ans, ratFromInt(Number.parseInt(m[2], 10) + Number.parseInt(m[3], 10))),
       };
     }
-    m = /(?:A bin holds|library shelf has) (\d+) \w+\.\s*(?:\w+ takes out|(\d+) are checked out)/i.exec(prompt);
+    m = /(?:(?:A|One|This) bin holds|library shelf has) (\d+) \w+\.\s*(?:\w+ takes out|(\d+) are checked out)/i.exec(prompt);
     if (m) {
       const sub = m[2] ? Number.parseInt(m[2], 10) : Number.parseInt(/takes out (\d+)/i.exec(prompt)![1], 10);
       return {
@@ -2328,7 +2329,7 @@ export function verifyTextPromptWithOracle(
         }
       }
     }
-    m = /An angle measures (\d+)°\. Classify it\./i.exec(prompt);
+    m = /(?:An|One|This) angle measures (\d+)°\. Classify it\./i.exec(prompt);
     if (m) {
       const exp = classifyAngleOracle(Number.parseInt(m[1], 10));
       return { matched: true, ok: ans === exp, reason: `Expected ${exp}, got "${ans}"` };
@@ -2445,7 +2446,7 @@ export function verifyTextPromptWithOracle(
         ratEq(parsed.y, ratFromInt(Number.parseInt(m[2], 10)));
       return { matched: true, ok, reason: `Expected (${m[1]}, ${m[2]}), got "${ans}"` };
     }
-    m = /(?:A\s+|Three corners of a\s+)(Square|Rectangle|Parallelogram|Trapezoid|Right Triangle)(?:\s+on\s+a\s+coordinate\s+grid)?\s+(?:has corners|are plotted:?)\s*(?:\(?([A-Z]\(\d+,\s*\d+\)(?:,\s*[A-Z]\(\d+,\s*\d+\))*)\)?)(?:\s*are plotted)?\.\s*(?:What is the missing corner|Find (?:the )?missing (?:vertex|corner))\s*([A-Z])?/i.exec(
+    m = /(?:(?:A|One|This)\s+|Three corners of a\s+)(Square|Rectangle|Parallelogram|Trapezoid|Right Triangle)(?:\s+on\s+a\s+coordinate\s+grid)?\s+(?:has corners|are plotted:?)\s*(?:\(?([A-Z]\(\d+,\s*\d+\)(?:,\s*[A-Z]\(\d+,\s*\d+\))*)\)?)(?:\s*are plotted)?\.\s*(?:What is the missing corner|Find (?:the )?missing (?:vertex|corner))\s*([A-Z])?/i.exec(
       prompt
     );
     if (m) {

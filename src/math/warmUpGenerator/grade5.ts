@@ -610,8 +610,8 @@ const G5_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       let d = randInt(rng, 2, 5);
       if (d === w) d = d === 5 ? 4 : d + 1;
       return {
-        headline: `Compare ${w} ÷ 1/${d} vs. 1/${d} ÷ ${w}`,
-        stimulus: `Notice how swapping ${w} and 1/${d} changes the division story completely!`,
+        headline: `Compare ${w} ÷ 1/${d} and 1/${d} ÷ ${w}`,
+        stimulus: `See how trading places of ${w} and 1/${d} changes the whole math story!`,
         visual: {
           kind: 'equation-card',
           expression: `${w} ÷ 1/${d}   vs.   1/${d} ÷ ${w}`,
@@ -1234,8 +1234,8 @@ const G5_U6_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
           : String((Number.parseInt(base.replace('.', ''), 10) * k) / 10);
       void wrongStr;
       return {
-        headline: `Exponent Trap: ${base} × ${info.symbol}`,
-        stimulus: `${student} evaluated ${base} × ${info.symbol} by multiplying ${base} × ${10 * k} = ${wrongDisplay}. Spot the exponent error!`,
+        headline: `Power-of-10 Check: ${base} × ${info.symbol}`,
+        stimulus: `${student} solved ${base} × ${info.symbol} by doing ${base} × ${10 * k} = ${wrongDisplay}. Spot the power error!`,
         visual: {
           kind: 'student-work',
           studentName: student,

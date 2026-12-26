@@ -3,6 +3,7 @@ import type {
   WorksheetProblem,
   WorksheetSpec,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import { formatUnitCount, type LengthUnit } from '../../math/g2MeasuringLength.ts';
 
 function randInt(min: number, max: number): number {
@@ -80,7 +81,10 @@ export function buildG2MeasuringLengthWorksheet(): WorksheetSpec {
     };
     problems.push({
       id: problems.length + 1,
-      prompt: `A ribbon is ${formatUnitCount(shorter, unit)} long and a strip of tape is ${diff} ${unit} longer. Where does the tape end on the ${unit} line?`,
+      prompt:
+        i === 0
+          ? `A ribbon is ${formatUnitCount(shorter, unit)} long and a strip of tape is ${diff} ${unit} longer. Where does the tape end on the ${unit} line?`
+          : `A string is ${formatUnitCount(shorter, unit)} long and a ribbon is ${diff} ${unit} longer. Where does the ribbon end on the ${unit} line?`,
       answer: formatUnitCount(longer, unit),
       stepsSummary: `Start at ${shorter} ${unit} and jump +${diff} ${unit} forward to land on ${formatUnitCount(longer, unit)}.`,
       visual,
@@ -93,6 +97,6 @@ export function buildG2MeasuringLengthWorksheet(): WorksheetSpec {
     directions:
       'Start at 0 on each ruler and count whole inch or centimeter spaces. Use the number line to compare and combine lengths.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

@@ -244,8 +244,8 @@ export const G3_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Rectangles With Area 24',
-        stimulus: 'Study this table of whole-number rectangles that all have an area of 24 square units.',
+        headline: 'Area 24 Table',
+        stimulus: 'Look at this table of rectangles with area 24 square units. What do you notice?',
         visual: {
           kind: 'data-table',
           headers: ['Width', 'Length', 'Area'],

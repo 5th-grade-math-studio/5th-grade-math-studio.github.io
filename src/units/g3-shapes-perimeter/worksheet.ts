@@ -64,8 +64,8 @@ export function buildG3ShapesPerimeterWorksheet(): WorksheetSpec {
       id: problems.length + 1,
       prompt:
         idx === 0
-          ? `Look at this ${quad.name}. Write ALL category names that describe it (quadrilateral, parallelogram, rectangle, rhombus, square, trapezoid).`
-          : `Classify this ${quad.name} using its sides and angles. List every valid category name that fits.`,
+          ? `Look at this ${quad.name}. Name all groups that fit it (quadrilateral, parallelogram, rectangle, rhombus, square, trapezoid).`
+          : `Name this ${quad.name} by its sides and angles. List all category names that fit.`,
       answer: names,
       stepsSummary: `${quad.sidesSummary}, ${quad.anglesSummary}, and ${quad.parallelSummary}. Valid names: ${names}.`,
       visual: {

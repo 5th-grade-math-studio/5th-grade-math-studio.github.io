@@ -87,7 +87,7 @@ export function buildG3Unit1(rng: () => number, idx: number): ExitTicketQuestion
     id: `g3u1-${idx}`,
     unitLabel: 'Grade 3 · Unit 1B · Scaled Graphs',
     standard: '3.MD.B.3',
-    prompt: `Picture graph — ${item.dataset.title} (${keyText} ${scaleLine}). ${item.question.prompt}`,
+    prompt: `Picture graph — ${item.dataset.title} (${keyText} ${scaleLine}). ${item.question.prompt} Use the key. Find the answer.`,
     hint: 'Multiply each symbol count by the value shown in the scale key before answering.',
     inputKind: 'number',
     placeholder: item.dataset.unitWord,
@@ -634,7 +634,11 @@ export function buildG3Unit6(rng: () => number, idx: number): ExitTicketQuestion
   if (mode === 1) {
     const base = pick(rng, LINE_PLOT_DATASETS);
     const shift = randInt(rng, -1, 1);
-    const sorted = base.quarters
+    const quartersSample =
+      base.quarters.length > 7
+        ? [...base.quarters.slice(0, 6), base.quarters[base.quarters.length - 1]]
+        : base.quarters;
+    const sorted = quartersSample
       .map((q) => Math.max(2, Math.min(18, q + shift)))
       .sort((a, b) => a - b);
     const listText = sorted.map(formatQuarterInches).join(', ');
@@ -901,12 +905,12 @@ export function buildG3Unit7(rng: () => number, idx: number): ExitTicketQuestion
         expected: 'Trapezoid',
       },
       {
-        prompt: 'Which quadrilateral is defined by having 4 right angles (even when adjacent sides have different lengths)?',
-        hint: 'Focus on the 4 right-angle corners without requiring all 4 sides to be equal.',
+        prompt: 'Which quadrilateral ALWAYS has 4 right angles, even when its sides are not all equal?',
+        hint: 'Check for 4 right-angle corners even when the side lengths are not all equal.',
         expected: 'Rectangle',
       },
       {
-        prompt: 'Which quadrilateral ALWAYS has 4 equal sides and 2 pairs of parallel sides, even when its corners are not 90°?',
+        prompt: 'Which quadrilateral ALWAYS has 4 equal sides and 2 pairs of parallel sides? Its corners need not be 90°.',
         hint: 'Think of a diamond-like parallelogram with all 4 sides equal in length.',
         expected: 'Rhombus',
       },

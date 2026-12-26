@@ -3,6 +3,7 @@ import type {
   WorksheetProblem,
   WorksheetSpec,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import {
   G1_DATA_DATASETS,
   buildG1DataQuestion,
@@ -113,7 +114,7 @@ export function buildG1AddSubDataWorksheet(): WorksheetSpec {
 
   problems.push({
     id: problems.length + 1,
-    prompt: `${ds.title}: ${ds.categories.map((c) => `${c.label} ${c.count}`).join(', ')}. ${
+    prompt: `Read the counts. ${ds.title}: ${ds.categories.map((c) => `${c.label} ${c.count}`).join(', ')}. ${
       gKind === 'total-two'
         ? `How many ${catA.label} and ${catB.label} ${ds.itemPlural} in all?`
         : `How many more ${catA.label} than ${catB.label}?`
@@ -132,6 +133,6 @@ export function buildG1AddSubDataWorksheet(): WorksheetSpec {
     directions:
       'Use each 10-frame to add within 10, and complete each number bond to subtract or compare class data.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

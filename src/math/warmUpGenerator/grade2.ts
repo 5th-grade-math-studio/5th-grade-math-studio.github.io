@@ -263,8 +263,8 @@ const G2_U2_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const b = bT * 10 + bO;
       const diff = a - b;
       return {
-        headline: `Unbundle a Ten: ${a} − ${b}`,
-        stimulus: `Find ${a} − ${b} mentally without writing vertical columns.`,
+        headline: `Subtract: ${a} − ${b}`,
+        stimulus: `Find ${a} − ${b} in your head. Use tens and ones.`,
         visual: {
           kind: 'equation-card',
           expression: `${a} − ${b} = ?`,
@@ -1410,8 +1410,8 @@ const G2_U7_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const correct = start - sub;
       const wrong = correct + 10;
       return {
-        headline: `Zero-Borrowing Check: ${start} − ${sub}`,
-        stimulus: `${student} subtracted ${start} − ${sub} and got ${wrong}. Check the tens column after unbundling!`,
+        headline: `Subtract Across Zero: ${start} − ${sub}`,
+        stimulus: `${student} found ${start} − ${sub} = ${wrong}. Check the tens digit after trading 1 ten.`,
         visual: {
           kind: 'student-work',
           studentName: student,

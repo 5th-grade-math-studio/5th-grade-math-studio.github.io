@@ -803,8 +803,8 @@ export const G4_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Four Comparison Statements',
-        stimulus: 'Which comparison card doesn’t belong?',
+        headline: 'Four Compare Cards',
+        stimulus: 'Which math card does not fit with the rest?',
         wodbItems: [
           { label: 'A', display: '24 = 4 × 6', sublabel: 'Multiplicative equation', whyUnique: 'Only multiplicative equation for 24.' },
           { label: 'B', display: '24 is 4 times 6', sublabel: 'Word comparison', whyUnique: 'Only card written in words.' },
@@ -1033,8 +1033,8 @@ export const G4_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Rectangle Diagonal Symmetry Trap',
-        stimulus: 'Hannah folded a non-square rectangle diagonally from corner to corner and expected both halves to match.',
+        headline: 'Diagonal Fold Check',
+        stimulus: 'Hannah folded a 4 by 8 rectangle corner to corner. She thought both sides would match.',
         visual: {
           kind: 'student-work',
           studentName: 'Hannah',

@@ -422,7 +422,7 @@ export function buildCompositeDemoSteps(sol: CompositeLShapeSolution): AreaDemoS
     {
       stepNumber: 1,
       title: 'Inspect the L-shaped figure',
-      narration: `This figure isn't one single rectangle, so we can cut it into two smaller rectangles whose areas we know how to multiply.`,
+      narration: `This figure is not one single rectangle. Cut it into two smaller rectangles, then find each area.`,
       equationDisplay: `Outer ${sol.outerRows} × ${sol.outerCols} (cut ${sol.cutRows} × ${sol.cutCols})`,
       highlightMode: 'none',
       cutMode: 'horizontal',

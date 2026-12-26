@@ -1,4 +1,9 @@
 import {
+  diversifyLeadingArticle,
+  ensureAntiAdjacency,
+  replaceWordInText,
+} from '../antiAdjacency.ts';
+import {
   getWarmUpPrompts,
   type WarmUpGrade,
   type WarmUpPrompt,
@@ -60,8 +65,10 @@ export function generateWarmUpBatch(
     (normalizedSeed ^ (grade * 1_000_003) ^ (unitNumber * 100_003) ^ hashRoutine(routine)) >>> 0
   );
 
-  const usedHeadlines = new Set((options?.excludeHeadlines ?? []).map((h) => h.trim()));
-  const usedStimuli = new Set((options?.excludeStimuli ?? []).map((s) => s.trim()));
+  const externalExcludedHeadlines = new Set((options?.excludeHeadlines ?? []).map((h) => h.trim()));
+  const externalExcludedStimuli = new Set((options?.excludeStimuli ?? []).map((s) => s.trim()));
+  const usedHeadlines = new Set(externalExcludedHeadlines);
+  const usedStimuli = new Set(externalExcludedStimuli);
   const results: WarmUpPrompt[] = [];
 
   for (let variationIndex = 0; variationIndex < count; variationIndex += 1) {
@@ -112,11 +119,28 @@ export function generateWarmUpBatch(
             ...content,
           };
         })();
-      const suffix = ` (Set ${variationIndex + 1})`;
+      let nextHeadline = base.headline;
+      if (usedHeadlines.has(nextHeadline.trim())) {
+        let setNum = variationIndex + 1;
+        while (usedHeadlines.has(`${base.headline} (Set ${setNum})`.trim())) {
+          setNum += 1;
+        }
+        nextHeadline = `${base.headline} (Set ${setNum})`;
+      }
+
+      let nextStimulus = base.stimulus;
+      if (usedStimuli.has(nextStimulus.trim())) {
+        let setNum = variationIndex + 1;
+        while (usedStimuli.has(`${base.stimulus} (Set ${setNum})`.trim())) {
+          setNum += 1;
+        }
+        nextStimulus = `${base.stimulus} (Set ${setNum})`;
+      }
+
       chosen = {
         ...base,
-        headline: usedHeadlines.has(base.headline.trim()) ? `${base.headline}${suffix}` : base.headline,
-        stimulus: usedStimuli.has(base.stimulus.trim()) ? `${base.stimulus}${suffix}` : base.stimulus,
+        headline: nextHeadline,
+        stimulus: nextStimulus,
       };
     }
 
@@ -125,7 +149,68 @@ export function generateWarmUpBatch(
     results.push(chosen);
   }
 
-  return results;
+  const acceptedById = new Map<string, { headline: string; stimulus: string }>();
+  for (const item of results) {
+    acceptedById.set(item.id, {
+      headline: item.headline.trim(),
+      stimulus: item.stimulus.trim(),
+    });
+  }
+
+  return ensureAntiAdjacency(results, {
+    allowReorder: false,
+    getText: (item) => `${item.stimulus}\n${item.headline}`,
+    getExtraNamesText: (item) => {
+      const parts = [
+        item.headline,
+        item.revealAnswer,
+        ...item.talkQuestions,
+        ...item.revealStrategies,
+      ];
+      if (item.visual?.kind === 'student-work') {
+        parts.push(item.visual.studentName);
+        parts.push(item.visual.claim);
+        parts.push(...item.visual.steps);
+      }
+      return parts.join('\n');
+    },
+    renameCharacter: (item, fromName, toName) => ({
+      ...item,
+      headline: replaceWordInText(item.headline, fromName, toName),
+      stimulus: replaceWordInText(item.stimulus, fromName, toName),
+      talkQuestions: item.talkQuestions.map((q) => replaceWordInText(q, fromName, toName)),
+      revealAnswer: replaceWordInText(item.revealAnswer, fromName, toName),
+      revealStrategies: item.revealStrategies.map((s) => replaceWordInText(s, fromName, toName)),
+      ...(item.visual?.kind === 'student-work'
+        ? {
+            visual: {
+              ...item.visual,
+              studentName: replaceWordInText(item.visual.studentName, fromName, toName),
+              claim: replaceWordInText(item.visual.claim, fromName, toName),
+              steps: item.visual.steps.map((st) => replaceWordInText(st, fromName, toName)),
+            },
+          }
+        : {}),
+    }),
+    diversifyOpener: (item, leadingNoun) => ({
+      ...item,
+      stimulus: diversifyLeadingArticle(item.stimulus, leadingNoun),
+    }),
+    isAllowed: (candidate) => {
+      const hKey = candidate.headline.trim();
+      const sKey = candidate.stimulus.trim();
+      if (externalExcludedHeadlines.has(hKey) || externalExcludedStimuli.has(sKey)) {
+        return false;
+      }
+      for (const [otherId, entry] of acceptedById.entries()) {
+        if (otherId !== candidate.id && (entry.headline === hKey || entry.stimulus === sKey)) {
+          return false;
+        }
+      }
+      acceptedById.set(candidate.id, { headline: hKey, stimulus: sKey });
+      return true;
+    },
+  });
 }
 
 export function getWarmUpBatchPrompts(

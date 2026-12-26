@@ -230,7 +230,7 @@ export function buildGkSolidShapeSteps(id: GkSolidShapeId): GkSolidStep[] {
     {
       stepNumber: 1,
       title: `Look at the 3D ${spec.name}`,
-      narration: `${articlePhrase(spec.name.toLowerCase(), true)} is a solid 3D shape (like ${articlePhrase(spec.realExamples[0].toLowerCase())}), not a flat ${spec.flatLookalike.toLowerCase()}.`,
+      narration: `${articlePhrase(spec.name.toLowerCase(), true)} is a solid 3D shape, like ${articlePhrase(spec.realExamples[0].toLowerCase())}. It is not a flat ${spec.flatLookalike.toLowerCase()}.`,
       highlightFaces: false,
       revealAnswer: false,
     },
@@ -292,7 +292,7 @@ export function buildGkCompareSteps(
       title: 'Compare the attribute',
       narration:
         preset.measureKind === 'weight'
-          ? 'The heavier object pushes the scale pan lower, and the lighter object rises higher.'
+          ? 'The heavier side goes down on the scale. The lighter side goes up.'
           : `${preset.labelA} is ${preset.valA} ${preset.unitLabel}, and ${preset.labelB} is ${preset.valB} ${preset.unitLabel}.`,
       highlightFaces: true,
       revealAnswer: false,

@@ -3,6 +3,7 @@ import type {
   WorksheetSpec,
   WorksheetVisual,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import {
   solveCompositeLShape,
   solveDistributiveArea,
@@ -34,7 +35,10 @@ export function buildG3AreaMultiplicationWorksheet(): WorksheetSpec {
       break;
     }
     const sol = solveTilingArea(rows, cols);
-    const prompt = `A rectangle has ${sol.rows} rows of ${sol.cols} unit squares. Write a multiplication equation and find the area.`;
+    const prompt =
+      i === 0
+        ? `A rectangle has ${sol.rows} rows of ${sol.cols} unit squares. Write a multiplication equation and find the area.`
+        : `This rectangle has ${sol.rows} rows of ${sol.cols} unit squares. Write a multiplication equation and find the area.`;
     usedPrompts.add(prompt);
     const visual: WorksheetVisual = {
       kind: 'g3-area-multiplication',
@@ -101,7 +105,7 @@ export function buildG3AreaMultiplicationWorksheet(): WorksheetSpec {
       const cr = randInt(1, r - 2);
       const cc = randInt(1, c - 2);
       const key = `${r}x${c}-${cr}x${cc}`;
-      const promptCheck = `Break the L-shaped figure (outer ${r} × ${c}, corner cut ${cr} × ${cc}) into two rectangles to find the total area.`;
+      const promptCheck = `Split this L-shaped figure (outer ${r} × ${c}, corner cut ${cr} × ${cc}) into two rectangles. Find the total area.`;
       if (usedComp.has(key) || usedPrompts.has(promptCheck)) continue;
       usedComp.add(key);
       oR = r;
@@ -111,7 +115,7 @@ export function buildG3AreaMultiplicationWorksheet(): WorksheetSpec {
       break;
     }
     const sol = solveCompositeLShape(oR, oC, cR, cC);
-    const prompt = `Break the L-shaped figure (outer ${sol.outerRows} × ${sol.outerCols}, corner cut ${sol.cutRows} × ${sol.cutCols}) into two rectangles to find the total area.`;
+    const prompt = `Split this L-shaped figure (outer ${sol.outerRows} × ${sol.outerCols}, corner cut ${sol.cutRows} × ${sol.cutCols}) into two rectangles. Find the total area.`;
     usedPrompts.add(prompt);
     const visual: WorksheetVisual = {
       kind: 'g3-area-multiplication',
@@ -136,6 +140,6 @@ export function buildG3AreaMultiplicationWorksheet(): WorksheetSpec {
     directions:
       'Multiply side lengths to find rectangle area, break apart big rectangles using the distributive property, and split L-shapes into two rectangles.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

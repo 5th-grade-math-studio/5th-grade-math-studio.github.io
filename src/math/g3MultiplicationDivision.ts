@@ -514,7 +514,7 @@ export function buildFactFamilyDemoSteps(a: number, b: number): FactFamilyDemoSt
       title: 'Write the multiplication facts',
       narration: isSquare
         ? `Multiply the two bottom factors: ${factorA} × ${factorB} = ${product}. Because both factors are ${factorA}, flipping gives the same equation!`
-        : `Multiply the two bottom corners in either order: ${factorA} × ${factorB} = ${product} and ${factorB} × ${factorA} = ${product}.`,
+        : `Multiply the two bottom corners both ways: ${factorA} × ${factorB} = ${product} and ${factorB} × ${factorA} = ${product}.`,
       highlightEquations: isSquare ? [0] : [0, 1],
       showDivision: false,
       unknownCorner: null,

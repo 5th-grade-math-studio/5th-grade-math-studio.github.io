@@ -583,7 +583,7 @@ export function buildGraphQuestion(
     return {
       datasetId: dataset.id,
       kind,
-      prompt: `On "${dataset.title}", how many ${dataset.itemWord} does the most popular category (${best.label}) have?`,
+      prompt: `On "${dataset.title}", how many ${dataset.itemWord} does the top group (${best.label}) have?`,
       answer: best.count,
       answerLabel: String(best.count),
       catA: best,
@@ -596,7 +596,7 @@ export function buildGraphQuestion(
     return {
       datasetId: dataset.id,
       kind,
-      prompt: `On "${dataset.title}", how many ${dataset.itemWord} does the category with the fewest (${lowest.label}) have?`,
+      prompt: `On "${dataset.title}", how many ${dataset.itemWord} does the smallest group (${lowest.label}) have?`,
       answer: lowest.count,
       answerLabel: String(lowest.count),
       catA: lowest,

@@ -713,7 +713,7 @@ export const G4_SHAPES: readonly G4ShapeSpec[] = [
         reason: 'Not a symmetry line! Because the long and short sides differ, the folded corners do not meet.',
       },
     ],
-    summary: '4 right angles and 2 pairs of parallel sides, with exactly 2 midline symmetries (diagonals do NOT fold evenly).',
+    summary: '4 right angles and 2 pairs of parallel sides. A rectangle has 2 midline folds (diagonals do not match).',
   },
   {
     id: 'rhombus',
@@ -1167,7 +1167,7 @@ export function buildShapesDemoSteps(shapeId: ShapeId): AnglesShapesDemoStep[] {
     {
       stepNumber: 1,
       title: `Step 1: Inspect Sides & Parallel Pairs (${shape.name})`,
-      narration: `${shape.name}: ${shape.sideType}. Look for matching tick marks on equal sides and matching chevron arrows on parallel sides (${shape.parallelPairs} parallel ${shape.parallelPairs === 1 ? 'pair' : 'pairs'}).`,
+      narration: `${shape.name}: ${shape.sideType}. Look for tick marks on equal sides. Match arrows on parallel sides (${shape.parallelPairs} ${shape.parallelPairs === 1 ? 'pair' : 'pairs'}).`,
       showProperties: true,
       revealSymmetryLines: false,
     },
@@ -1186,7 +1186,7 @@ export function buildShapesDemoSteps(shapeId: ShapeId): AnglesShapesDemoStep[] {
       stepNumber: 3,
       title: 'Step 3: Test a Fold Line',
       narration: firstTrueLine
-        ? `Folding along "${firstTrueLine.label}" places every corner and edge directly onto its twin! ${
+        ? `Fold on "${firstTrueLine.label}" to match both halves corner to corner! ${
             firstFalseLine ? `Watch out: "${firstFalseLine.label}" does NOT match.` : ''
           }`
         : `Try folding along "${firstFalseLine?.label ?? 'a midline'}". ${firstFalseLine?.reason ?? 'The two halves do not match!'}`,
@@ -1197,7 +1197,7 @@ export function buildShapesDemoSteps(shapeId: ShapeId): AnglesShapesDemoStep[] {
     {
       stepNumber: 4,
       title: `Step 4: Count All Lines of Symmetry (${shape.symmetryCount})`,
-      narration: `Total lines of symmetry for ${shape.name}: ${shape.symmetryCount}. ${shape.summary}`,
+      narration: `${shape.name} has ${shape.symmetryCount} ${shape.symmetryCount === 1 ? 'line' : 'lines'} of symmetry. ${shape.summary}`,
       showProperties: true,
       revealSymmetryLines: true,
     },

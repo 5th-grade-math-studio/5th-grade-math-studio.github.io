@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM_BY_GRADE } from '../data/curriculum.ts';
+import { extractCharacterName, getLeadingScenarioNoun } from './antiAdjacency.ts';
 import {
   WARM_UP_BATCH_SIZE,
   WARM_UP_DURATIONS,
@@ -489,5 +490,35 @@ describe('warmUp batch API re-exports and 168-combo integration', () => {
     }
 
     expect(comboCount).toBe(168);
+  });
+
+  it('has zero back-to-back character names or opening nouns across static warm-up lists', () => {
+    for (const grade of GRADES) {
+      for (const unitNumber of UNITS) {
+        for (const routine of ROUTINES) {
+          const prompts = getWarmUpPrompts(grade, unitNumber, routine);
+          for (let i = 1; i < prompts.length; i += 1) {
+            const prev = prompts[i - 1];
+            const curr = prompts[i];
+            const prevName = extractCharacterName(prev.stimulus);
+            const currName = extractCharacterName(curr.stimulus);
+            if (prevName && currName) {
+              expect(
+                currName.toLowerCase(),
+                `Static G${grade} U${unitNumber} ${routine} name collision`
+              ).not.toBe(prevName.toLowerCase());
+            }
+            const prevNoun = getLeadingScenarioNoun(prev.stimulus);
+            const currNoun = getLeadingScenarioNoun(curr.stimulus);
+            if (prevNoun && currNoun) {
+              expect(
+                currNoun,
+                `Static G${grade} U${unitNumber} ${routine} opener collision`
+              ).not.toBe(prevNoun);
+            }
+          }
+        }
+      }
+    }
   });
 });

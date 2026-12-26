@@ -231,7 +231,7 @@ export const G5_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     'notice-wonder': [
       {
         headline: 'Fair-Share Table',
-        stimulus: 'Examine how sharing items among people turns into fractions and mixed numbers.',
+        stimulus: 'See how sharing food among friends turns into fractions and mixed numbers.',
         visual: {
           kind: 'data-table',
           headers: ['Items Shared', 'Friends', 'Division', 'Mixed / Fraction'],
@@ -491,8 +491,8 @@ export const G5_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Partial-Quotients Division',
-        stimulus: 'Find 768 ÷ 24 mentally using friendly multiples of 24.',
+        headline: 'Friendly Division',
+        stimulus: 'Solve 768 ÷ 24 in your head using friendly groups of 24.',
         visual: { kind: 'equation-card', expression: '768 ÷ 24 = ?', note: 'Hint: 24 × 30 = 720!' },
         talkQuestions: [
           'How much of 768 remains after subtracting 24 × 30 = 720?',

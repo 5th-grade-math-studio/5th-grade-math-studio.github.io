@@ -448,7 +448,7 @@ export function buildG1DataQuestion(
       datasetId: dataset.id,
       chartView,
       kind,
-      prompt: `On "${dataset.title}", how many ${dataset.itemPlural} does the most popular category (${best.label}) have?`,
+      prompt: `Look at "${dataset.title}". How many ${dataset.itemPlural} does the top group (${best.label}) have?`,
       answer: best.count,
       answerLabel: String(best.count),
       catA: best,
@@ -462,7 +462,7 @@ export function buildG1DataQuestion(
               : chartView === 'picture'
                 ? 'Find the longest row'
                 : 'Find the longest bar',
-          narration: `Look across all 3 categories on "${dataset.title}" to see ${best.label} has the most.`,
+          narration: `Look across all 3 groups on "${dataset.title}". ${best.label} has the most.`,
           promptTitle: `Step 1: Find ${best.label} on the chart`,
           promptTip: `Each ${unitSingular} counts as 1.`,
           revealAnswer: false,
@@ -495,7 +495,7 @@ export function buildG1DataQuestion(
       datasetId: dataset.id,
       chartView,
       kind,
-      prompt: `On "${dataset.title}", how many ${dataset.itemPlural} does the category with the fewest (${lowest.label}) have?`,
+      prompt: `Look at "${dataset.title}". How many ${dataset.itemPlural} does the smallest group (${lowest.label}) have?`,
       answer: lowest.count,
       answerLabel: String(lowest.count),
       catA: lowest,
@@ -509,7 +509,7 @@ export function buildG1DataQuestion(
               : chartView === 'picture'
                 ? 'Find the shortest row'
                 : 'Find the shortest bar',
-          narration: `Compare all 3 categories on "${dataset.title}" to spot ${lowest.label} with the fewest.`,
+          narration: `Look across all 3 groups on "${dataset.title}". ${lowest.label} has the fewest.`,
           promptTitle: `Step 1: Find ${lowest.label} on the chart`,
           promptTip: `Each ${unitSingular} counts as 1.`,
           revealAnswer: false,

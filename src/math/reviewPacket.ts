@@ -5,6 +5,7 @@ import {
   parseGradeId,
   type GradeId,
 } from '../data/curriculum.ts';
+import { diversifyLeadingArticle, ensureAntiAdjacency, replaceWordInText } from './antiAdjacency.ts';
 import { generateExitTicket, type ExitTicketQuestion, type ExitTicketTopic } from './exitTicket.ts';
 
 export type ReviewPacketGrade = GradeId;
@@ -292,7 +293,7 @@ export function generateReviewPacket(options: {
 
   const gradeLabel = formatGradeLabel(grade);
   const gradeCode = grade === 0 ? 'k' : String(grade);
-  const problems: ReviewPacketProblem[] = orderedEntries.map(({ meta, question }, i) => ({
+  const rawProblems: ReviewPacketProblem[] = orderedEntries.map(({ meta, question }, i) => ({
     id: `rp-g${gradeCode}-${meta.id}-${i + 1}`,
     number: i + 1,
     unitId: meta.id,
@@ -305,6 +306,24 @@ export function generateReviewPacket(options: {
     ...(question.choices ? { choices: [...question.choices] } : {}),
     expectedDisplay: clampText(question.expectedDisplay, MAX_EXPECTED_LENGTH),
     workStyle: 'box',
+  }));
+
+  const problems = ensureAntiAdjacency(rawProblems, {
+    allowReorder: false,
+    getText: (p) => p.prompt,
+    getExtraNamesText: (p) => p.hint,
+    renameCharacter: (p, fromName, toName) => ({
+      ...p,
+      prompt: clampText(replaceWordInText(p.prompt, fromName, toName), MAX_PROMPT_LENGTH),
+      hint: clampText(replaceWordInText(p.hint, fromName, toName), MAX_HINT_LENGTH),
+    }),
+    diversifyOpener: (p, leadingNoun) => ({
+      ...p,
+      prompt: clampText(diversifyLeadingArticle(p.prompt, leadingNoun), MAX_PROMPT_LENGTH),
+    }),
+  }).map((p, i) => ({
+    ...p,
+    number: i + 1,
   }));
 
   const unitLabels = unitMetas.map((u) => u.shortLabel).join(', ');

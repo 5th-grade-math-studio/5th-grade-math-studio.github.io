@@ -4,8 +4,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
   ...buildPrompts(0, 1, 'K.CC.A.1–3, K.CC.B.4–5', 'Counting & Subitizing 1–10', {
     'mental-math': [
       {
-        headline: 'Quick Look on a 10-Frame',
-        stimulus: 'Look at a 10-frame with a full top row of 5 counters and 2 counters on the bottom row. How many counters are there without counting from 1?',
+        headline: 'Quick Look: 10-Frame',
+        stimulus: 'A 10-frame has 5 counters on top and 2 on the bottom. How many counters in all?',
         visual: { kind: 'equation-card', expression: '5 on top + 2 on bottom = ?', note: 'See 5 right away, then count on!' },
         talkQuestions: [
           'How do you know the top row holds 5 without touching each counter?',
@@ -44,8 +44,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     ],
     'find-error': [
       {
-        headline: 'Counting the Same Star Twice',
-        stimulus: 'Maya counted 6 stars in a circle and said "1, 2, 3, 4, 5, 6, 7" because she counted the top star again. Help Maya fix her count!',
+        headline: 'Star Count Check',
+        stimulus: 'Maya counted 6 stars in a ring and said 7. She counted the top star twice. Fix her count!',
         visual: {
           kind: 'student-work',
           studentName: 'Maya',
@@ -84,8 +84,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     ],
     'notice-wonder': [
       {
-        headline: 'Same 6 Counters, Three Ways',
-        stimulus: 'Look at 6 stars in a line, 6 stars in 2 rows, and 6 stars in a 10-frame. What do you notice and wonder?',
+        headline: '6 Stars, Three Ways',
+        stimulus: 'See 6 stars in a line, in 2 rows, and in a 10-frame. What do you notice and wonder?',
         visual: {
           kind: 'data-table',
           headers: ['Mat Layout', 'Top Row', 'Bottom Row', 'Total?'],
@@ -165,8 +165,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
   ...buildPrompts(0, 2, 'K.CC.C.6–7', 'Comparing Groups & Numbers 1–10', {
     'mental-math': [
       {
-        headline: 'Match Pairs One-to-One',
-        stimulus: 'Group A has 7 bears and Group B has 5 frogs. After matching 5 pairs one-to-one, which group has more, and how many are left over?',
+        headline: 'Match Pairs',
+        stimulus: 'Match 5 bears and 5 frogs from 7 bears and 5 frogs. Which group has more, and how many extra?',
         visual: { kind: 'equation-card', expression: '7 bears   vs.   5 frogs', note: 'Match 1 bear to 1 frog!' },
         talkQuestions: [
           'How many bear-and-frog pairs match up evenly?',
@@ -302,8 +302,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Four Comparison Statements',
-        stimulus: 'Compare these four number sentences. Defend why one doesn’t belong.',
+        headline: 'Four Number Cards',
+        stimulus: 'Look at these four number cards. Tell why one does not fit.',
         wodbItems: [
           { label: 'A', display: '9 > 6', sublabel: 'Greater than', whyUnique: 'Only statement using the > symbol.' },
           { label: 'B', display: '3 < 7', sublabel: 'Less than', whyUnique: 'Only true statement using the < symbol.' },
@@ -356,8 +356,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     ],
     'find-error': [
       {
-        headline: 'The Turned Square ("Diamond") Trap',
-        stimulus: 'Elena saw a 4-equal-sided square tilted onto one corner and called it "not a square anymore." Explain why she is mistaken!',
+        headline: 'Turned Square Check',
+        stimulus: 'Elena turned a square on one tip and said it is not a square now. Why is she wrong?',
         visual: {
           kind: 'student-work',
           studentName: 'Elena',
@@ -527,8 +527,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Echoing One Part Instead of Total',
-        stimulus: 'Owen put 4 red blocks and 5 blue blocks together and said "5 blocks in all" because he only counted the blue ones. Fix Owen’s answer!',
+        headline: 'Count Both Parts',
+        stimulus: 'Owen put 4 red blocks with 5 blue blocks. He said "5 blocks in all" from the blue ones. Fix it!',
         visual: {
           kind: 'student-work',
           studentName: 'Owen',
@@ -658,8 +658,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
     ],
     'find-error': [
       {
-        headline: 'Saying the Whole Instead of the Partner',
-        stimulus: 'Ava looked at 7 + ? = 10 and wrote 10 in the box because "the answer is 10." Help Ava find the missing part!',
+        headline: 'Find the Part',
+        stimulus: 'Ava saw 7 + ? = 10 and wrote 10 in the box. Help Ava find the missing part!',
         visual: {
           kind: 'student-work',
           studentName: 'Ava',
@@ -954,8 +954,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Compare Aligned Lengths',
-        stimulus: 'A pencil and a crayon both start at 0 on a cube bar. The pencil is 7 cubes long and the crayon is 4 cubes long. Which is longer, and by how many cubes?',
+        headline: 'Compare Cube Lengths',
+        stimulus: 'A pen (7 cubes) and a stick (4 cubes) both start at 0. Which is longer, and by how many?',
         visual: {
           kind: 'number-line',
           min: 0,
@@ -999,8 +999,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Calling a Cube a "Square"',
-        stimulus: 'Tessa held a 3D wooden number cube in her hand and called it a "square." How can you help Tessa name the 3D solid?',
+        headline: 'Cube vs. Square',
+        stimulus: 'Tessa held a 3D wood cube and called it a "square." How do we name this 3D shape?',
         visual: {
           kind: 'student-work',
           studentName: 'Tessa',
@@ -1077,8 +1077,8 @@ export const GK_WARM_UP_PROMPTS: readonly WarmUpPrompt[] = [
         ],
       },
       {
-        headline: 'Four Measurement Attributes',
-        stimulus: 'Compare these four ways we measure objects in Kindergarten. Pick one that doesn’t belong.',
+        headline: 'Four Ways to Measure',
+        stimulus: 'Look at four ways to test size in class. Pick one that does not fit.',
         wodbItems: [
           { label: 'A', display: 'Longer / Shorter', sublabel: 'Length on a bar', whyUnique: 'Only attribute comparing end-to-end distance.' },
           { label: 'B', display: 'Heavier / Lighter', sublabel: 'Balance scale', whyUnique: 'Only attribute tested on a balance scale.' },

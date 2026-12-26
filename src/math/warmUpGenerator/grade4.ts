@@ -31,8 +31,8 @@ const G4_U1_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         return sum + (a === b ? 1 : 2);
       }, 0);
       return {
-        headline: `All Factor Pairs of ${n}`,
-        stimulus: `Name every whole-number factor pair that multiplies to ${n}.`,
+        headline: `Factor Pairs of ${n}`,
+        stimulus: `List all whole-number factor pairs that make ${n}.`,
         visual: {
           kind: 'equation-card',
           expression: `? × ? = ${n}`,
@@ -1231,8 +1231,8 @@ const G4_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const prod = b * t;
       const sum = b + t;
       return {
-        headline: `Four Comparison Statements (${t} and ${b})`,
-        stimulus: `Compare these four comparison statements involving ${t} and ${b}. Which card doesn’t belong?`,
+        headline: `Four Compare Cards (${t} and ${b})`,
+        stimulus: `Look at these four compare cards for ${t} and ${b}. Which card doesn’t belong?`,
         wodbItems: [
           { label: 'A', display: `${t} times as many as ${b}`, sublabel: 'Multiplicative', whyUnique: `Only multiplicative "times as many" statement (equals ${prod}).` },
           { label: 'B', display: `${b} groups of ${t}`, sublabel: 'Equal groups', whyUnique: `Only equal-groups phrasing equal to ${prod}.` },

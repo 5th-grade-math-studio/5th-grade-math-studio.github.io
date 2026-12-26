@@ -54,7 +54,7 @@ export const GK_FLAT_SHAPES: readonly GkFlatShapeSpec[] = [
     straightSides: 4,
     corners: 4,
     curvedEdges: 0,
-    definingNote: '4 straight sides and 4 square corners (opposite sides equal).',
+    definingNote: '4 straight sides and 4 square corners. Opposite sides are the same.',
     nonDefiningNote: 'Tall like a door or wide like a bench, it is still a rectangle.',
   },
   {
@@ -160,7 +160,7 @@ export const GK_SHAPE_PUZZLES: readonly GkShapePuzzleSpec[] = [
     pieceName: 'triangles',
     targetShape: 'hexagon',
     targetName: 'Hexagon',
-    description: 'Put 6 triangles around the center to build 1 Hexagon.',
+    description: 'Put 6 triangles in a ring. They build 1 Hexagon.',
   },
   {
     id: '2-triangles-big-triangle',
@@ -168,7 +168,7 @@ export const GK_SHAPE_PUZZLES: readonly GkShapePuzzleSpec[] = [
     pieceName: 'triangles',
     targetShape: 'triangle',
     targetName: 'Triangle',
-    description: 'Put 2 small triangles together to build 1 bigger Triangle.',
+    description: 'Put 2 small triangles edge to edge. They make 1 big Triangle.',
   },
 ];
 

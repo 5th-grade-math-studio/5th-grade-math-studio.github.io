@@ -3,6 +3,7 @@ import type {
   WorksheetProblem,
   WorksheetSpec,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 import { solveAddSub100 } from '../../math/g2AddSub100.ts';
 
 function randInt(min: number, max: number): number {
@@ -89,6 +90,6 @@ export function buildG2AddSub100Worksheet(): WorksheetSpec {
     directions:
       'Use the base-ten blocks (bundle 10 ones into 1 ten when needed) and number bonds to add and subtract within 100.',
     columns: 2,
-    problems,
+    problems: applyWorksheetAntiAdjacency(problems),
   };
 }

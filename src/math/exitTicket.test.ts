@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { evaluateQuestionCraftItem, evaluateQuestionCraftSet } from '../audit/questionCraft.ts';
+import { extractCharacterName, getLeadingScenarioNoun } from './antiAdjacency.ts';
+import { evaluateQuestionDiagram } from './diagramAudit/rules.ts';
 import {
   EXIT_TICKET_TOPICS,
   generateExitTicket,
@@ -10,6 +13,8 @@ import {
   parseExitTicketTopic,
   type ExitTicketTopic,
 } from './exitTicket.ts';
+import { verifyTextPromptWithOracle } from './mathOracle.ts';
+import { deriveTopicPdfWorkspace, deriveTopicPrintVisual } from './printWorkspace.ts';
 
 const TEST_SEEDS = [202605, 111111, 345678, 777999, 901234] as const;
 
@@ -602,5 +607,121 @@ describe('exitTicket engine', () => {
         }
       }
     }
+  });
+
+  it('enforces anti-adjacency and zero question-craft defects/WARNs across all 48 topics and rotating seeds', () => {
+    const craftSeeds = [202601, 202602, 202603, 202605, 20261226, 20270101, 99991] as const;
+    for (const seed of craftSeeds) {
+      for (const meta of EXIT_TICKET_TOPICS) {
+        const qs = generateExitTicket(meta.id, 5, seed);
+        expect(qs).toHaveLength(5);
+
+        for (let i = 1; i < qs.length; i++) {
+          const prevName = extractCharacterName(qs[i - 1].prompt);
+          const currName = extractCharacterName(qs[i].prompt);
+          if (prevName && currName) {
+            expect(
+              currName.toLowerCase(),
+              `${meta.id} seed=${seed} repeated name "${currName}" at index ${i}`
+            ).not.toBe(prevName.toLowerCase());
+          }
+          const prevNoun = getLeadingScenarioNoun(qs[i - 1].prompt);
+          const currNoun = getLeadingScenarioNoun(qs[i].prompt);
+          if (prevNoun && currNoun) {
+            expect(
+              currNoun,
+              `${meta.id} seed=${seed} repeated leading noun "${currNoun}" at index ${i}`
+            ).not.toBe(prevNoun);
+          }
+        }
+
+        const craftItems = qs.map((q, idx) => ({
+          id: `${meta.id}:${seed}:${idx}:${q.id}`,
+          domain: 'math' as const,
+          surface: 'exit-ticket' as const,
+          grade: meta.grade,
+          setId: `${meta.id}:${seed}`,
+          prompt: q.prompt,
+          hint: q.hint,
+          hintRole: 'student-hint' as const,
+          choices: q.choices,
+          expectedDisplay: q.expectedDisplay,
+          inputKind: q.inputKind,
+          singleBlank: true,
+        }));
+        const penalties = evaluateQuestionCraftSet(craftItems);
+        for (const item of craftItems) {
+          const res = evaluateQuestionCraftItem(item, penalties.get(item.id));
+          expect(
+            res.hardDefects,
+            `${item.id} hard defects: ${res.hardDefects.map((d) => d.message).join('; ')}`
+          ).toHaveLength(0);
+          expect(
+            res.warnings,
+            `${item.id} warnings: ${res.warnings.map((w) => `${w.rule}:${w.message}`).join('; ')}`
+          ).toHaveLength(0);
+        }
+      }
+    }
+  });
+
+  it('keeps gk-unit-7 "Classroom 3D Shapes" sorted-category prompts aligned with diagramAudit, mathOracle, and Question Craft', () => {
+    let seenClassroom3DShapes = false;
+    for (const seed of [20261226, 20261327, 20270101, 99991, 424242, 1357911]) {
+      const qs = generateExitTicket('gk-unit-7', 5, seed);
+      for (const q of qs) {
+        if (!q.prompt.includes('Classroom 3D Shapes')) continue;
+        seenClassroom3DShapes = true;
+        expect(q.prompt).toMatch(/^Sorted\b/);
+
+        const printVisual = deriveTopicPrintVisual('gk-unit-7', q.prompt);
+        const pdfWorkspace = deriveTopicPdfWorkspace('gk-unit-7', q.prompt);
+        expect(printVisual?.kind).toBe('ten-frame');
+        if (printVisual?.kind === 'ten-frame') {
+          expect(printVisual.filledA).toBe(Number(q.expectedDisplay));
+        }
+
+        const diagramFindings = evaluateQuestionDiagram({
+          surface: 'exit-ticket',
+          generator: 'gk-unit-7',
+          grade: 0,
+          unitOrTopic: q.unitLabel,
+          standard: q.standard,
+          seed,
+          prompt: q.prompt,
+          expectedDisplay: q.expectedDisplay,
+          choices: q.choices,
+          printVisual,
+          pdfWorkspace,
+          suspectedFiles: ['src/math/exitTicket/gradeK.ts'],
+        });
+        expect(diagramFindings, `seed=${seed} diagram findings: ${JSON.stringify(diagramFindings)}`).toHaveLength(0);
+
+        const oracleRes = verifyTextPromptWithOracle(q.prompt, q.expectedDisplay);
+        expect(oracleRes.matched).toBe(true);
+        expect(oracleRes.ok).toBe(true);
+
+        const craftRes = evaluateQuestionCraftItem({
+          id: `gk-unit-7:${seed}:${q.id}`,
+          domain: 'math',
+          surface: 'exit-ticket',
+          grade: 0,
+          setId: `gk-unit-7:${seed}`,
+          prompt: q.prompt,
+          hint: q.hint,
+          hintRole: 'student-hint',
+          choices: q.choices,
+          expectedDisplay: q.expectedDisplay,
+          inputKind: q.inputKind,
+          singleBlank: true,
+        });
+        expect(craftRes.hardDefects).toHaveLength(0);
+        expect(craftRes.warnings).toHaveLength(0);
+        expect(craftRes.metrics.fleschKincaid).toBeLessThanOrEqual(5.0);
+        expect(craftRes.metrics.maxSentenceWords).toBeLessThanOrEqual(20);
+        expect(craftRes.metrics.wordCount).toBeLessThanOrEqual(28);
+      }
+    }
+    expect(seenClassroom3DShapes).toBe(true);
   });
 });

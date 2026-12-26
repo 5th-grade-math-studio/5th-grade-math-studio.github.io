@@ -3,6 +3,7 @@ import type {
   WorksheetProblem,
   WorksheetSpec,
 } from '../../components/worksheet/types.ts';
+import { applyWorksheetAntiAdjacency } from '../../math/antiAdjacency.ts';
 
 interface ShapeWorksheetItem {
   prompt: string;
@@ -70,13 +71,15 @@ const SHAPE_PROBLEMS_POOL: ReadonlyArray<ShapeWorksheetItem> = [
 
 export function buildGkFlatShapesWorksheet(): WorksheetSpec {
   const shuffled = [...SHAPE_PROBLEMS_POOL].sort(() => Math.random() - 0.5).slice(0, 7);
-  const problems: WorksheetProblem[] = shuffled.map((item, idx) => ({
-    id: idx + 1,
-    prompt: item.prompt,
-    answer: item.answer,
-    stepsSummary: item.stepsSummary,
-    visual: item.visual,
-  }));
+  const problems: WorksheetProblem[] = applyWorksheetAntiAdjacency(
+    shuffled.map((item, idx) => ({
+      id: idx + 1,
+      prompt: item.prompt,
+      answer: item.answer,
+      stepsSummary: item.stepsSummary,
+      visual: item.visual,
+    }))
+  );
 
   return {
     title: 'Flat Shapes & Shape Puzzles',
