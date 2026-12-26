@@ -359,22 +359,41 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
       );
     });
 
-    it('warns on grammar-article-or-verb-slip, stacked-parentheticals, ambiguous-directional-wording, robotic-template-phrasing, and hint polish rules', () => {
+    it('fails hard on grammar-article-or-verb-slip and agreement defects; warns on stacked-parentheticals, ambiguous-directional-wording, robotic-template-phrasing, and hint polish rules', () => {
       const verbSlip = evaluateQuestionCraftItem(
         makeItem({ grade: 0, prompt: 'Which one is holds more?' })
       );
-      expect(verbSlip.hardDefects).toEqual([]);
-      expect(verbSlip.warnings.map((w) => w.rule)).toContain('grammar-article-or-verb-slip');
+      expect(verbSlip.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
 
       const articleSlip = evaluateQuestionCraftItem(
         makeItem({ prompt: 'Draw a Equilateral Triangle on the dot paper.' })
       );
-      expect(articleSlip.warnings.map((w) => w.rule)).toContain('grammar-article-or-verb-slip');
+      expect(articleSlip.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
+
+      const consonantAnSlip = evaluateQuestionCraftItem(
+        makeItem({ prompt: 'Draw an square on the grid.' })
+      );
+      expect(consonantAnSlip.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
+
+      const pluralIsSlip = evaluateQuestionCraftItem(
+        makeItem({ grade: 0, prompt: '4 red counters is fewer than 9 blue counters.' })
+      );
+      expect(pluralIsSlip.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
+
+      const onePluralVerbSlip = evaluateQuestionCraftItem(
+        makeItem({ grade: 0, prompt: '1 block go in the box.' })
+      );
+      expect(onePluralVerbSlip.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
+
+      const pluralSingularSlip = evaluateQuestionCraftItem(
+        makeItem({ grade: 1, prompt: 'Maya has 3 apple on the plate.' })
+      );
+      expect(pluralSingularSlip.hardDefects.map((d) => d.rule)).toContain('grammar-article-or-verb-slip');
 
       const validArticle = evaluateQuestionCraftItem(
-        makeItem({ prompt: 'Bus A arrives first. Use a unit cube to measure.' })
+        makeItem({ prompt: 'Bus A arrives first. Use a unit cube to measure for an hour.' })
       );
-      expect(validArticle.warnings.map((w) => w.rule)).not.toContain(
+      expect(validArticle.hardDefects.map((d) => d.rule)).not.toContain(
         'grammar-article-or-verb-slip'
       );
 
@@ -455,7 +474,7 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
           prompt: 'A equilateral triangle has three equal sides.',
         })
       );
-      expect(sentenceInitialArticle.warnings.map((w) => w.rule)).toContain(
+      expect(sentenceInitialArticle.hardDefects.map((d) => d.rule)).toContain(
         'grammar-article-or-verb-slip'
       );
 
@@ -464,7 +483,7 @@ describe('Tier 1 Question Craft Auditor (src/audit/questionCraft.ts)', () => {
           prompt: 'Bus A arrives at 2:00. Option A is correct.',
         })
       );
-      expect(labelExempt.warnings.map((w) => w.rule)).not.toContain(
+      expect(labelExempt.hardDefects.map((d) => d.rule)).not.toContain(
         'grammar-article-or-verb-slip'
       );
     });

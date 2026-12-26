@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   inspectTextForNarrationIssues,
   runNarrationAudit,
+  runSpeechHygieneAudit,
   scanFalsyZeroGradePatterns,
 } from './narrationAudit.ts';
 
@@ -103,5 +104,11 @@ describe('narration, copy hygiene, and falsy-zero GradeId audit', () => {
     expect(Object.keys(nonTestSrcSources).some((k) => k.includes('store-kit/'))).toBe(true);
     const findings = scanFalsyZeroGradePatterns(nonTestSrcSources);
     expect(findings).toEqual([]);
+  });
+
+  it('produces clean spoken read-aloud output with zero raw tally/math/blank symbol leaks', () => {
+    const speech = runSpeechHygieneAudit();
+    expect(speech.checked).toBeGreaterThan(500);
+    expect(speech.findings).toEqual([]);
   });
 });

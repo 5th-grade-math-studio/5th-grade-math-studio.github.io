@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withIndefiniteArticle } from '../../utils/grammar.ts';
 import {
   ArrowLeft,
   ArrowRight,
@@ -292,7 +293,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       if (choice === actual) {
         setProtFeedback({
           ok: true,
-          message: `Complete! ${activeGuidedProtDeg}° is a ${actual} angle (${circleTurnLabel(activeGuidedProtDeg)}).`,
+          message: `Complete! ${activeGuidedProtDeg}° is ${withIndefiniteArticle(actual)} ${actual} angle (${circleTurnLabel(activeGuidedProtDeg)}).`,
         });
         playSound('correct');
       } else {
@@ -574,7 +575,7 @@ export function AnglesShapesStudio({ params, updateParams }: AnglesShapesStudioP
       );
     }
     if (tab === 'protractor') {
-      return `Explore angles on the protractor. Currently ${deg} degrees, a ${currentAngleClass} angle, which is ${currentCircleTurn}.`;
+      return `Explore angles on the protractor. Currently ${deg} degrees, ${withIndefiniteArticle(currentAngleClass)} ${currentAngleClass} angle, which is ${currentCircleTurn}.`;
     }
     if (tab === 'angle-sums') {
       if (exploreHidePartB && !exploreRevealPartB) {

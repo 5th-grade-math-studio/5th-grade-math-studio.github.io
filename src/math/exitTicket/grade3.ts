@@ -43,6 +43,7 @@ import {
   compareRectPair,
   RECT_COMPARE_PRESETS,
 } from '../g3ShapesPerimeter.ts';
+import { withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { ExitTicketQuestion, SingleExitTicketTopic } from './types.ts';
 import { parseStrictWhole, pick, randInt } from './helpers.ts';
 
@@ -191,7 +192,7 @@ export function buildG3Unit2(rng: () => number, idx: number): ExitTicketQuestion
     id: `g3u2-${idx}`,
     unitLabel: 'Grade 3 · Unit 2 · Composite L-Shape',
     standard: '3.MD.C.7d',
-    prompt: `An L-shaped patio starts as a ${sol.outerRows} × ${sol.outerCols} rectangle with a ${sol.cutRows} × ${sol.cutCols} corner cut out. What is the total area in square units?`,
+    prompt: `An L-shaped patio starts as ${withIndefiniteArticle(String(sol.outerRows))} ${sol.outerRows} × ${sol.outerCols} rectangle with ${withIndefiniteArticle(String(sol.cutRows))} ${sol.cutRows} × ${sol.cutCols} corner cut out. What is the total area in square units?`,
     hint: `Find the outer rectangle area (${sol.outerRows} × ${sol.outerCols}) and subtract the ${sol.cutRows} × ${sol.cutCols} cutout, or split the L-shape into two rectangles.`,
     inputKind: 'number',
     placeholder: 'sq units',

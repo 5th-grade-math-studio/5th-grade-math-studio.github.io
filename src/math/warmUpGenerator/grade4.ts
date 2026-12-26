@@ -1129,7 +1129,7 @@ const G4_U5_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
         },
         talkQuestions: [
           `How many ${s.to} are actually in 1 ${s.from}?`,
-          `What is the correct total in ${s.to}?`,
+          `What is the correct total in ${s.to === 'in' ? 'inches' : s.to}?`,
         ],
         revealAnswer: `${n * s.trueF} ${s.to} (1 ${s.from} = ${s.trueF} ${s.to}, not ${s.wrongF}).`,
         revealStrategies: [

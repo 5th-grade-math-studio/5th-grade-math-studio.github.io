@@ -1,5 +1,6 @@
 import { MATH_GLOSSARY_ENTRIES } from '../data/mathGlossary.ts';
-import { GRADE_LIST } from '../data/curriculum.ts';
+import { CURRICULUM_BY_GRADE, GRADE_LIST } from '../data/curriculum.ts';
+import { formatMathForSpeech } from '../utils/speech.ts';
 import {
   DIVISION_PRESETS,
   getDivisionDiagnosticFeedback,
@@ -522,6 +523,60 @@ const TEXT_RULES: readonly TextRule[] = [
       /\b(?<![.+\u2212\d/:-])1\s+(?:units|tens|ones|hundreds)\b(?!\s+(?:digit|place|column|rod|rods|flat|flats|cube|cubes|block|blocks|chart|box|value|bar|frame|grid))/i,
   },
   {
+    id: 'plural-subject-is',
+    kind: 'singular-plural-mismatch',
+    regex:
+      /\b(?:[2-9]|[1-9]\d+)\s+(?:(?:red|blue|amber|rose|green|yellow|purple|orange|small|large|big|little|equal|flat|unit|extra)\s+)?(?:counters|blocks|apples|pears|ducks|frogs|birds|cubes|tiles|cards|books|stickers|marbles|beads|coins|dots|groups|rows|layers|parts|pieces|sides|corners|angles|items)\s+is\b/i,
+    allow: (_match, fullText) =>
+      /\bhalf of \d+ parts is\b/i.test(fullText) ||
+      /\bpieces is each\b/i.test(fullText) ||
+      /\bis (?:the true|accurate|longer|shorter|heavier|lighter|more \(|less \(|\d+ times)\b/i.test(fullText),
+  },
+  {
+    id: 'singular-one-plural-verb',
+    kind: 'singular-plural-mismatch',
+    regex:
+      /\b(?<![.+\u2212\d/:-])1\s+(?:counter|block|apple|pear|duck|frog|bird|cube|tile|card|book|sticker|marble|bead|coin|dot|group|row|layer|part|piece|side|corner|angle|item)\s+(?:are|were|have|go|jump|land)\b/i,
+  },
+  {
+    id: 'plural-count-singular-noun',
+    kind: 'singular-plural-mismatch',
+    regex:
+      /(?<!×\s|by\s|\/\s|\/|=\s|\d\.)\b(?:[2-9]|[1-9]\d+)\s+(?:apple|pear|duck|frog|bird|counter|block|sticker|marble|crayon|pencil|book|cookie|cupcake|muffin|penny|nickel|dime|quarter|inch|foot|yard|mile|meter|centimeter|millimeter|kilometer|gram|kilogram|liter|milliliter|hour|minute|layer|corner|angle)\b(?![\s-]*(?:long|wide|tall|high|deep|thick|heavy|bar|frame|grid|stick|strip|rod|flat|cube|unit|tile|pack|bag|box|tray|chart|line|scale|ruler|clock|coin|side|by|×|per|inch|foot|meter|cm|mm|km|lb|oz|cup|quart|pint|gallon|turn|mark|hop|jump|step|circle|circles|slice|slices|piece|pieces|card|cards|book|books|ribbon|board|rope|string|square|squares|part|parts|equal|space|spaces|fossil|model|cut))/i,
+  },
+  {
+    id: 'article-a-before-vowel',
+    kind: 'singular-plural-mismatch',
+    regex:
+      /(?:^|(?<=\s)|(?<=[.!?]\s))[aA]\s+(?!unit\w*|use\w*|usual\w*|one\w*|once|uni(?:corn|form|que|versal|verse|ty|ted|lateral|t\b)\w*|euro\w*|utensil\w*|ukulele\w*)[aeiou][a-z]{1,}\b/,
+    allow: (match, fullText) => {
+      if (!match.startsWith('A ')) return false;
+      // Exempt WODB option letter "A is ...", "A ends ...", "A and C ...", "A adds ..."
+      if (/^A\s+(?:is|are|and|or|ends|has|adds|equals|shows|gets|starts|uses|measures|contains|cuts|makes|moves)\b/.test(match)) {
+        return true;
+      }
+      const idx = fullText.indexOf(match);
+      if (idx <= 0) return false;
+      const before = fullText.slice(0, idx).trimEnd();
+      return before.length > 0 && !/[.!?]$/.test(before);
+    },
+  },
+  {
+    id: 'article-an-before-consonant',
+    kind: 'singular-plural-mismatch',
+    regex: /\ban\s+(?!hour\w*|honest\w*|honor\w*|heir\w*)[bcdfghjklmnpqrstvwxyz][a-z]{1,}\b/i,
+  },
+  {
+    id: 'verb-be-third-person-slip',
+    kind: 'singular-plural-mismatch',
+    regex: /\b(?:is|are)\s+(?:holds|weighs|measures|makes|equals|contains|shows|needs|wants|uses|gets|has)\b/i,
+  },
+  {
+    id: 'consecutive-duplicate-word',
+    kind: 'hedged-alternation',
+    regex: /\b(the|a|an|and|or|in|on|to|of|for|with|is|are)\s+\1\b/i,
+  },
+  {
     id: 'broken-interpolation',
     kind: 'broken-interpolation',
     regex: /\bundefined\b|\bNaN\b|\[object Object\]/,
@@ -543,6 +598,13 @@ export function inspectTextForNarrationIssues(text: string, source: string): Nar
   if (!text) return findings;
 
   for (const rule of TEXT_RULES) {
+    // Skip English-only article rules on Spanish glossary fields (Spanish preposition "a" = "to")
+    if (
+      (rule.id === 'article-a-before-vowel' || rule.id === 'article-an-before-consonant') &&
+      /:(?:termEs|defEs)$/.test(source)
+    ) {
+      continue;
+    }
     const match = text.match(rule.regex);
     if (!match) continue;
     if (rule.allow && rule.allow(match[0], text)) continue;
@@ -568,7 +630,13 @@ const CHART120_SAMPLE_CASES: ReadonlyArray<{ from: number; move: Chart120Move }>
   { from: 59, move: '-10' },
 ];
 
-const AUDIT_SEEDS = [202601, 202602, 202603] as const;
+const AUDIT_SEEDS = [
+  202601, 202602, 202603, 202604, 202605, 202606, 202607, 202608, 202609, 202610,
+  202611, 202612, 202613, 202614, 202615, 202616, 202617, 202618, 202619, 202620,
+  202621, 202622, 202623, 202624, 202625,
+] as const;
+
+const WARM_UP_SEEDS = AUDIT_SEEDS.slice(0, 6);
 
 const REVIEW_PACKET_UNIT_SETS: readonly (readonly ReviewUnitId[])[] = [
   ['unit-1', 'unit-2', 'unit-3'],
@@ -1431,7 +1499,7 @@ export function runNarrationAudit(): NarrationAuditReport {
         for (const p of prompts) {
           scanWarmUpPrompt(p, 'warm-up-static', scan);
         }
-        for (const seed of AUDIT_SEEDS) {
+        for (const seed of WARM_UP_SEEDS) {
           const batch = generateWarmUpBatch(g, u, routine.id, seed);
           for (const p of batch) {
             scanWarmUpPrompt(p, `warm-up-batch:${seed}`, scan);
@@ -1488,6 +1556,21 @@ export function runNarrationAudit(): NarrationAuditReport {
     scan(entry.defEn, `${src}:defEn`);
     scan(entry.defEs, `${src}:defEs`);
     scan(entry.example, `${src}:example`);
+  }
+
+  // 5b. Curriculum unit titles, summaries, and studio descriptions
+  for (const gradeEntry of GRADE_LIST) {
+    const gradeMeta = CURRICULUM_BY_GRADE[gradeEntry.grade];
+    const unitsForGrade = gradeMeta?.units ?? [];
+    for (const unit of unitsForGrade) {
+      const uSrc = `curriculum:g${gradeEntry.grade}:${unit.id}`;
+      scan(unit.title, `${uSrc}:title`);
+      scan(unit.summary, `${uSrc}:summary`);
+      unit.studios.forEach((st, idx) => {
+        scan(st.title, `${uSrc}:s${idx}:title`);
+        scan(st.desc, `${uSrc}:s${idx}:desc`);
+      });
+    }
   }
 
   // 6. Studio math & diagnostic engines across src/math/*.ts
@@ -1554,5 +1637,81 @@ export function scanFalsyZeroGradePatterns(
     }
   }
 
+  return findings;
+}
+
+const RAW_SPEECH_LEAK_REGEX = /_{2,}|[●○■□▲★•→⇒|×÷−∠°⁰¹²³⁴⁵⁶⁷⁸⁹]|(?<!\d)1:1(?!\d)/;
+
+export interface SpeechHygieneFinding {
+  source: string;
+  leak: string;
+  spoken: string;
+}
+
+export function runSpeechHygieneAudit(): { checked: number; findings: SpeechHygieneFinding[] } {
+  let checked = 0;
+  const findings: SpeechHygieneFinding[] = [];
+  const check = (text: string | undefined, source: string) => {
+    if (!text) return;
+    checked += 1;
+    const spoken = formatMathForSpeech(text, 'en');
+    const m = RAW_SPEECH_LEAK_REGEX.exec(spoken);
+    if (m) {
+      findings.push({ source, leak: m[0], spoken: spoken.slice(0, 140) });
+    }
+  };
+
+  for (const topicMeta of EXIT_TICKET_TOPICS) {
+    const qs = generateExitTicket(topicMeta.id, 6, 202601);
+    for (const q of qs) {
+      check(q.prompt, `exit-ticket:${topicMeta.id}:${q.id}:prompt`);
+      check(q.hint, `exit-ticket:${topicMeta.id}:${q.id}:hint`);
+    }
+  }
+  for (const builder of WORKSHEET_BUILDERS) {
+    const spec = withSeededMathRandom(101, () => builder.build());
+    for (const p of spec.problems) {
+      check(p.prompt, `worksheet:${builder.id}:p${p.id}`);
+    }
+  }
+  for (const g of [0, 1, 2, 3, 4, 5] as const) {
+    for (const u of [1, 2, 3, 4, 5, 6, 7] as const) {
+      for (const r of WARM_UP_ROUTINES) {
+        for (const p of getWarmUpPrompts(g, u, r.id)) {
+          check(p.stimulus, `warm-up:g${g}:u${u}:${p.id}:stimulus`);
+        }
+      }
+    }
+  }
+  return { checked, findings };
+}
+
+export interface ArticleInterpolationFinding {
+  file: string;
+  line: number;
+  excerpt: string;
+}
+
+export function scanUnsafeArticleInterpolations(
+  sources: Record<string, string>
+): ArticleInterpolationFinding[] {
+  const findings: ArticleInterpolationFinding[] = [];
+  for (const [file, rawContent] of Object.entries(sources)) {
+    if (!file.endsWith('.ts') && !file.endsWith('.tsx')) continue;
+    if (/\.test\.tsx?$/.test(file)) continue;
+    if (/diagramAudit|narrationAudit|mathOracle|questionCraft|Svg\.tsx$/i.test(file)) continue;
+    const cleaned = stripCommentsForScan(rawContent);
+    const lines = cleaned.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!/(?<![A-Za-z_])(?:a|an)\s+\$\{/i.test(line)) continue;
+      if (/withIndefiniteArticle|articlePhrase|arcR|largeArc|\bd=/.test(line)) continue;
+      findings.push({
+        file,
+        line: i + 1,
+        excerpt: line.trim().slice(0, 140),
+      });
+    }
+  }
   return findings;
 }

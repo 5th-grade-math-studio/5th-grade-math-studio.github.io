@@ -1,3 +1,4 @@
+import { withIndefiniteArticle } from '../../utils/grammar.ts';
 import {
   COUNTING_ITEM_LABELS,
   getCountForwardFeedback,
@@ -716,7 +717,7 @@ export function buildGkUnit7(rng: () => number, idx: number): ExitTicketQuestion
         id: `gku7-${idx}`,
         unitLabel: 'Kindergarten · Unit 7 · 3D Solid Shape Faces',
         standard: 'K.G.B.4',
-        prompt: `How many flat faces does a 3D ${shape.name.toLowerCase()} (like a ${shape.realExamples[0].toLowerCase()}) have?`,
+        prompt: `How many flat faces does a 3D ${shape.name.toLowerCase()} (like ${withIndefiniteArticle(shape.realExamples[0])} ${shape.realExamples[0].toLowerCase()}) have?`,
         hint: `Count only the flat faces on the ${shape.name.toLowerCase()}, not any curved surface.`,
         inputKind: 'number',
         placeholder: '0 to 6',

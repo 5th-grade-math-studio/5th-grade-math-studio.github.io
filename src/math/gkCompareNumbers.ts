@@ -147,12 +147,13 @@ export function solveCompareNumbers(
   const greaterValue = Math.max(a, b);
   const lesserValue = Math.min(a, b);
 
+  const compareVerb = a === 1 ? 'is' : 'are';
   const relationPhrase =
     relation === 'more'
-      ? `${a} ${itemA} is more than ${b} ${itemB} (${formatCompareMoreWord(extraCount)}).`
+      ? `${a} ${itemA} ${compareVerb} more than ${b} ${itemB} (${formatCompareMoreWord(extraCount)}).`
       : relation === 'fewer'
-        ? `${a} ${itemA} is fewer than ${b} ${itemB} (${extraCount} fewer).`
-        : `${a} ${itemA} is the same number as ${b} ${itemB}.`;
+        ? `${a} ${itemA} ${compareVerb} fewer than ${b} ${itemB} (${extraCount} fewer).`
+        : `${a} ${itemA} ${compareVerb} the same number as ${b} ${itemB}.`;
 
   const guidedHint =
     relation === 'same'

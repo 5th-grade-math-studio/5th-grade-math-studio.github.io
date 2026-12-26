@@ -55,16 +55,9 @@ import {
   getShapeSymmetryFeedback,
   solveAngleSum,
 } from '../g4AnglesShapes.ts';
+import { withIndefiniteArticle } from '../../utils/grammar.ts';
 import type { ExitTicketQuestion, SingleExitTicketTopic } from './types.ts';
 import { parseStrictWhole, pick, randInt } from './helpers.ts';
-
-function withIndefiniteArticle(noun: string, capitalize = false): string {
-  const trimmed = noun.trim();
-  const useAn =
-    /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
-  if (capitalize) return useAn ? 'An' : 'A';
-  return useAn ? 'an' : 'a';
-}
 
 export function buildG4Unit1(rng: () => number, idx: number): ExitTicketQuestion {
   const mode = idx % 3;

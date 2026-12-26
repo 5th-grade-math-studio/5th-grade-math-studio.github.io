@@ -578,7 +578,7 @@ const G2_U3_TEMPLATES: Record<WarmUpRoutine, readonly PromptTemplateFn[]> = {
       const total = c1 + c2 + c3;
       return {
         headline: `Pencil Lengths Line Plot (${minL}–${minL + 2} in)`,
-        stimulus: `Look at this whole-inch line plot from ${minL} to ${minL + 2} inches (${c1}, ${c2}, and ${c3} marks). What do you notice and wonder?`,
+        stimulus: `Look at this whole-inch line plot from ${minL} to ${minL + 2} inches (counts: ${c1}, ${c2}, and ${c3}). What do you notice and wonder?`,
         visual: {
           kind: 'data-table',
           headers: ['Length', `${minL} in`, `${minL + 1} in`, `${minL + 2} in`],

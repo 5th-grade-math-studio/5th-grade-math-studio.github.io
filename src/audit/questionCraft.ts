@@ -420,6 +420,30 @@ function computeHintOverlap(promptEnglish: string, hintText: string): {
   return { hintWordCount, hintOverlapRatio, newNonNumericWords };
 }
 
+const SILENT_H_EXCEPTIONS = /^(?:hour\w*|honest\w*|honor\w*|heir\w*)$/i;
+
+const PLURAL_SUBJECT_IS_REGEX =
+  /\b(?:[2-9]|[1-9]\d+)\s+(?:(?:red|blue|amber|rose|green|yellow|purple|orange|small|large|big|little|equal|flat|unit|extra)\s+)?(?:counters|blocks|apples|pears|ducks|frogs|birds|cubes|tiles|cards|books|stickers|marbles|beads|coins|dots|groups|rows|layers|parts|pieces|sides|corners|angles|items)\s+is\b(?!\s+(?:the true|accurate|longer|shorter|heavier|lighter|more \(|less \(|\d+ times|each))/i;
+
+const SINGULAR_ONE_PLURAL_VERB_REGEX =
+  /\b(?<![.+\u2212\d/:-])1\s+(?:counter|block|apple|pear|duck|frog|bird|cube|tile|card|book|sticker|marble|bead|coin|dot|group|row|layer|part|piece|side|corner|angle|item)\s+(?:are|were|have|go|jump|land)\b/i;
+
+const PLURAL_COUNT_SINGULAR_NOUN_REGEX =
+  /(?<!×\s|by\s|\/\s|\/|=\s|\d\.)\b(?:[2-9]|[1-9]\d+)\s+(?:apple|pear|duck|frog|bird|counter|block|sticker|marble|crayon|pencil|book|cookie|cupcake|muffin|penny|nickel|dime|quarter|inch|foot|yard|mile|meter|centimeter|millimeter|kilometer|gram|kilogram|liter|milliliter|hour|minute|layer|corner|angle)\b(?![\s-]*(?:long|wide|tall|high|deep|thick|heavy|bar|frame|grid|stick|strip|rod|flat|cube|unit|tile|pack|bag|box|tray|chart|line|scale|ruler|clock|coin|side|by|×|per|inch|foot|meter|cm|mm|km|lb|oz|cup|quart|pint|gallon|turn|mark|hop|jump|step|circle|circles|slice|slices|piece|pieces|card|cards|book|books|ribbon|board|rope|string|square|squares|part|parts|equal|space|spaces|fossil|model|cut))/i;
+
+function hasConsonantAnSlip(english: string): string | undefined {
+  const regex = /\b(an)\s+([bcdfghjklmnpqrstvwxyz][a-z]{1,})\b/gi;
+  for (const m of english.matchAll(regex)) {
+    const nextWord = m[2];
+    if (SILENT_H_EXCEPTIONS.test(nextWord)) continue;
+    // Skip vowel-sound hyphenated letters like "an L-shaped", "an x-axis", "an s-curve"
+    const afterIdx = (m.index ?? 0) + m[0].length;
+    if (nextWord.length === 1 && english[afterIdx] === '-') continue;
+    return `${m[1]} ${nextWord}`;
+  }
+  return undefined;
+}
+
 function hasVowelArticleSlip(english: string): string | undefined {
   // Check lowercase `a <vowel-word>` or sentence-initial `A <vowel-word>` while skipping `Bus A arrives`
   const regex = /(?:^|(?<=\s)|(?<=[.!?]\s))[aA]\s+([a-zA-Z]{2,})/g;
@@ -627,31 +651,52 @@ export function evaluateQuestionCraftItem(
     });
   }
 
+  const verbSlipMatch = /\b(?:is|are)\s+(?:holds|weighs|measures|makes|equals|contains|shows|needs|wants|uses|gets|has)\b/i.exec(
+    english
+  );
+  const articleSlip = hasVowelArticleSlip(english);
+  const consonantAnSlip = hasConsonantAnSlip(english);
+  const dupWordMatch = /\b(the|a|an|and|or|in|on|to|of|for|with|is|are)\s+\1\b/i.exec(english);
+  const pluralSubjIsMatch =
+    /\bhalf of \d+ parts is\b/i.test(english) ? null : PLURAL_SUBJECT_IS_REGEX.exec(english);
+  const singularPluralVerbMatch = SINGULAR_ONE_PLURAL_VERB_REGEX.exec(english);
+  const pluralSingularNounMatch = PLURAL_COUNT_SINGULAR_NOUN_REGEX.exec(english);
+
+  if (
+    verbSlipMatch ||
+    articleSlip ||
+    consonantAnSlip ||
+    dupWordMatch ||
+    pluralSubjIsMatch ||
+    singularPluralVerbMatch ||
+    pluralSingularNounMatch
+  ) {
+    phrasingHardFail = true;
+    const slipDetail = verbSlipMatch
+      ? `"${verbSlipMatch[0]}"`
+      : articleSlip
+        ? `"${articleSlip}"`
+        : consonantAnSlip
+          ? `"${consonantAnSlip}"`
+          : pluralSubjIsMatch
+            ? `"${pluralSubjIsMatch[0]}"`
+            : singularPluralVerbMatch
+              ? `"${singularPluralVerbMatch[0]}"`
+              : pluralSingularNounMatch
+                ? `"${pluralSingularNounMatch[0]}"`
+                : `"${dupWordMatch?.[0]}"`;
+    hardDefects.push({
+      rule: 'grammar-article-or-verb-slip',
+      severity: 'fail',
+      axis: 'phrasing',
+      deduction: 30,
+      message: `Grammar, article, or verb-agreement defect: ${slipDetail}.`,
+    });
+  }
+
   if (phrasingHardFail) {
     phrasingScore = 0;
   } else {
-    const verbSlipMatch = /\b(?:is|are)\s+(?:holds|weighs|measures|makes|equals|contains|shows|needs|wants|uses|gets|has)\b/i.exec(
-      english
-    );
-    const articleSlip = hasVowelArticleSlip(english);
-    const dupWordMatch = /\b(the|a|an|and|or|in|on|to|of|for|with|is|are)\s+\1\b/i.exec(english);
-
-    if (verbSlipMatch || articleSlip || dupWordMatch) {
-      phrasingScore -= 20;
-      const slipDetail = verbSlipMatch
-        ? `"${verbSlipMatch[0]}"`
-        : articleSlip
-          ? `"${articleSlip}"`
-          : `"${dupWordMatch?.[0]}"`;
-      warnings.push({
-        rule: 'grammar-article-or-verb-slip',
-        severity: 'warn',
-        axis: 'phrasing',
-        deduction: 20,
-        message: `Possible grammar, article, or verb-agreement slip: ${slipDetail}.`,
-      });
-    }
-
     if (hasStackedParentheticals(english)) {
       phrasingScore -= 8;
       warnings.push({

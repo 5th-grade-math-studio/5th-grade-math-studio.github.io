@@ -164,7 +164,15 @@ function formatSpanishMathForSpeech(text: string): string {
     .replace(/≤/g, ' es menor o igual que ')
     .replace(/≥/g, ' es mayor o igual que ');
 
-  // 10. Spaced ASCII operators (+, -, =, <, >) so hyphenated words stay intact
+  // 10. Read-aloud hygiene: standalone 1:1 ratio, visual tally symbols, blanks, arrows, pipes
+  out = out
+    .replace(/(?<!\d)1:1(?!\d)/g, '1 a 1')
+    .replace(/_{2,}/g, ' espacio en blanco ')
+    .replace(/[→⇒]+/g, ', ')
+    .replace(/[●○■□▲★•]+/g, ' ')
+    .replace(/\s*\|\s*/g, ', ');
+
+  // 11. Spaced ASCII operators (+, -, =, <, >) so hyphenated words stay intact
   out = out
     .replace(/\s+\+\s+/g, ' más ')
     .replace(/\s+-\s+/g, ' menos ')
@@ -246,7 +254,15 @@ export function formatMathForSpeech(text: string, lang: SpeechLanguage = 'en'): 
     .replace(/≤/g, ' is less than or equal to ')
     .replace(/≥/g, ' is greater than or equal to ');
 
-  // 10. Spaced ASCII operators (+, -, =, <, >) so hyphenated words stay intact
+  // 10. Read-aloud hygiene: standalone 1:1 ratio, visual tally symbols, blanks, arrows, pipes
+  out = out
+    .replace(/(?<!\d)1:1(?!\d)/g, '1 to 1')
+    .replace(/_{2,}/g, ' blank ')
+    .replace(/[→⇒]+/g, ', ')
+    .replace(/[●○■□▲★•]+/g, ' ')
+    .replace(/\s*\|\s*/g, ', ');
+
+  // 11. Spaced ASCII operators (+, -, =, <, >) so hyphenated words stay intact
   out = out
     .replace(/\s+\+\s+/g, ' plus ')
     .replace(/\s+-\s+/g, ' minus ')

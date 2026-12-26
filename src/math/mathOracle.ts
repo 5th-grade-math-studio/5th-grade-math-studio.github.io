@@ -1735,7 +1735,7 @@ export function verifyTextPromptWithOracle(
         Number.parseInt(m[3], 10) * Number.parseInt(m[4], 10);
       return { matched: true, ...verifyCompoundNumberAnswer(ans, ratFromInt(val)) };
     }
-    m = /L-shaped patio starts as a (\d+) × (\d+) rectangle with a (\d+) × (\d+) corner cut out/i.exec(prompt);
+    m = /L-shaped patio starts as an? (\d+) × (\d+) rectangle with an? (\d+) × (\d+) corner cut out/i.exec(prompt);
     if (m) {
       const val =
         Number.parseInt(m[1], 10) * Number.parseInt(m[2], 10) -

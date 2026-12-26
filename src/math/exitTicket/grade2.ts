@@ -1,4 +1,5 @@
 import type { UsCoinKind } from '../../components/manipulatives/CoinsAndClockSvg.tsx';
+import { withIndefiniteArticle } from '../../utils/grammar.ts';
 import {
   GRAPH_DATASETS,
   buildGraphQuestion,
@@ -262,14 +263,6 @@ const G2_COMPARE_PAIRS: ReadonlyArray<[string, string]> = [
   ['twig', 'leaf'],
 ];
 
-function withIndefiniteArticle(noun: string, capitalize = false): string {
-  const trimmed = noun.trim();
-  const useAn =
-    /^[aeiou]/i.test(trimmed) && !/^(?:unit|use|usual|one|once|uni)/i.test(trimmed);
-  if (capitalize) return useAn ? 'An' : 'A';
-  return useAn ? 'an' : 'a';
-}
-
 export function buildG2Unit3(rng: () => number, idx: number): ExitTicketQuestion {
   const mode = idx % 3;
   if (mode === 0) {
@@ -290,7 +283,7 @@ export function buildG2Unit3(rng: () => number, idx: number): ExitTicketQuestion
       id: `g2u3-${idx}`,
       unitLabel: 'Grade 2 · Unit 3 · Measuring Length',
       standard: '2.MD.A.1',
-      prompt: `A ${obj.toLowerCase()} starts at ${startTick} ${unit} and ends at ${endTick} ${unit} on the ${unit === 'in' ? 'inch' : 'centimeter'} ruler. How many ${unitWord} long is it?`,
+      prompt: `${withIndefiniteArticle(obj, true)} ${obj.toLowerCase()} starts at ${startTick} ${unit} and ends at ${endTick} ${unit} on the ${unit === 'in' ? 'inch' : 'centimeter'} ruler. How many ${unitWord} long is it?`,
       hint: `Count the spaces from ${startTick} ${unit} to ${endTick} ${unit} on the ruler (or subtract ${endTick} − ${startTick}).`,
       inputKind: 'number',
       placeholder: unitWord,
