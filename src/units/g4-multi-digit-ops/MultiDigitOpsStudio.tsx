@@ -1188,6 +1188,7 @@ export function MultiDigitOpsStudio({ params, updateParams }: MultiDigitOpsStudi
 
   return (
     <main className="@container mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 4 Unit 6: Multiplying &amp; Dividing Multi-Digit Numbers</h1>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide">
           <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" />

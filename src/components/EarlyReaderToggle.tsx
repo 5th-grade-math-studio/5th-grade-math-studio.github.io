@@ -48,8 +48,8 @@ export function EarlyReaderToggle({
       aria-pressed={enabled}
       aria-label={
         enabled
-          ? 'Early Reader mode on — switch to standard reading view'
-          : 'Early Reader mode off — switch to larger, simpler reading prompts'
+          ? 'Early Reader: On — switch to standard reading view'
+          : 'Early Reader: Off — switch to larger, simpler reading prompts'
       }
       className={`no-print inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full border-[1.5px] px-3.5 py-2 text-xs font-extrabold shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${toneClasses} ${className}`}
     >

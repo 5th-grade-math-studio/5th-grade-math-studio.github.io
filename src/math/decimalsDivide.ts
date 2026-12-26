@@ -275,7 +275,7 @@ export function solveDecimalDivision(dividendRaw: string, divisorRaw: string): D
       promptTitle: `Divide (${spec.placeLabel}): How many groups of ${shiftedDivisor} fit into ${workingValue}?`,
       promptTip:
         quotientDigit === 0
-          ? `Tip: Since ${shiftedDivisor} > ${workingValue}, enter 0 to hold the ${spec.placeLabel.toLowerCase()} place!`
+          ? `Tip: Since ${shiftedDivisor} > ${workingValue}, no whole groups fit here — hold the ${spec.placeLabel.toLowerCase()} place!`
           : `Click a row in Easy Multiples or type how many groups of ${shiftedDivisor} fit into ${workingValue}.`,
       narration:
         quotientDigit === 0
@@ -296,7 +296,10 @@ export function solveDecimalDivision(dividendRaw: string, divisorRaw: string): D
       remainder,
       expectedValue: product,
       promptTitle: `Multiply (${spec.placeLabel}): What is ${quotientDigit} × ${shiftedDivisor}?`,
-      promptTip: quotientDigit === 0 ? `0 × ${shiftedDivisor} = 0.` : `Click a row in Easy Multiples to fill the product.`,
+      promptTip:
+        quotientDigit === 0
+          ? `No whole groups fit here — multiplying by ${shiftedDivisor} leaves nothing to subtract.`
+          : `Click a row in Easy Multiples to fill the product.`,
       narration: `Multiply ${quotientDigit} × ${shiftedDivisor} = ${product}.`,
     });
 
@@ -396,7 +399,7 @@ export function getDecimalDivisionFeedback(step: DecimalDivStep, userValue: numb
   }
   if (step.phase === 'divide') {
     if (step.quotientDigit === 0 && userValue > 0) {
-      return `${step.divisor} is larger than ${step.workingValue}. Enter 0 to hold the ${step.placeLabel.toLowerCase()} place!`;
+      return `${step.divisor} is larger than ${step.workingValue}. No whole groups fit — hold the ${step.placeLabel.toLowerCase()} place!`;
     }
     if (userValue < step.quotientDigit) {
       return `Too small! ${step.divisor} × ${userValue} = ${userValue * step.divisor}, so more groups fit into ${step.workingValue}.`;
@@ -406,6 +409,9 @@ export function getDecimalDivisionFeedback(step: DecimalDivStep, userValue: numb
     }
   }
   if (step.phase === 'multiply') {
+    if (step.quotientDigit === 0) {
+      return `When no whole groups fit in the ${step.placeLabel.toLowerCase()} place, multiplying by ${step.divisor} leaves nothing to subtract.`;
+    }
     return `Not quite — multiply ${step.quotientDigit} × ${step.divisor}. You can click a row in Easy Multiples!`;
   }
   if (step.phase === 'subtract') {

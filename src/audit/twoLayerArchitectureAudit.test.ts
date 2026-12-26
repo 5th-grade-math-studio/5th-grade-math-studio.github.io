@@ -659,7 +659,15 @@ describe('Two-Layer Universal + Domain Plugin Audit Architecture', () => {
       expect(workflowFiles).not.toContain('audit-site-full.yml');
       for (const wf of workflowFiles) {
         const content = fsMod.readFileSync(pathMod.join(workflowsDir, wf), 'utf8');
-        expect(content).not.toContain('audit:site:full');
+        if (wf === 'scheduled-site-audit.yml') {
+          expect(content).not.toMatch(/^\s*pull_request:/m);
+          expect(content).toContain('timeout-minutes:');
+          expect(content).toContain('npm run audit:site:full -- --ci');
+          expect(content).toMatch(/CI:\s*['"]true['"]/);
+          expect(content).toContain('npm run audit:canary');
+        } else {
+          expect(content).not.toContain('audit:site:full');
+        }
       }
 
       const deployYml = fsMod.readFileSync(

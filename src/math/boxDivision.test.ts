@@ -172,7 +172,9 @@ describe('boxDivision engine', () => {
   it('produces targeted diagnostic hints', () => {
     const sol = solveBoxDivision(768, 24);
     const hundredsDivide = sol.steps[0];
-    expect(getDivisionDiagnosticFeedback(hundredsDivide, 1)).toContain('Enter 0');
+    const hundredsFb = getDivisionDiagnosticFeedback(hundredsDivide, 1);
+    expect(hundredsFb).toContain('hold the hundreds place');
+    expect(hundredsFb).not.toMatch(/(?<!\d)0(?!\d)/);
 
     const tensDivide = sol.steps.find((s) => s.id === 'tens-divide')!;
     expect(tensDivide.stepIndex).toBe(5);

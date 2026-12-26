@@ -15,6 +15,7 @@ concurrency:
 jobs:
   organic-audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -25,31 +26,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm ci --prefix server
-      - name: Run self-expanding site audit
-        run: npm run audit:site -- --ci
+      - name: Check for preinstalled Chrome/Chromium
+        id: check-chrome
+        run: |
+          if which google-chrome >/dev/null 2>&1 || which chromium >/dev/null 2>&1 || which chromium-browser >/dev/null 2>&1; then
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Chrome if missing
+        id: setup-chrome
+        if: steps.check-chrome.outputs.installed != 'true'
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+      - name: Run full self-expanding site & browser audit
+        run: npm run audit:site:full -- --ci
         env:
           CI: 'true'
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run rotating fresh-seed organic sanity audit
         run: npm run audit:organic
-      - name: Verify live production site & API health
-        run: |
-          set -euo pipefail
-          HOME_HTML="$(curl -fsS --max-time 20 https://elementarymath.org/)"
-          printf '%s' "${HOME_HTML}" | grep -q "Content-Security-Policy"
-          printf '%s' "${HOME_HTML}" | grep -q 'integrity="sha384-'
-          ! printf '%s' "${HOME_HTML}" | grep -q "unsafe-inline"
-          echo "Live site CSP/SRI check passed: https://elementarymath.org/"
-
-          HEALTH_JSON="$(curl -fsS --max-time 20 https://api.elementarymath.org/api/v1/health)"
-          printf '%s' "${HEALTH_JSON}" | node -e "
-            const fs = require('node:fs');
-            const data = JSON.parse(fs.readFileSync(0, 'utf8'));
-            if (data.ok !== true || data.pdfReady !== true) {
-              console.error('Unexpected API health response:', data);
-              process.exit(1);
-            }
-            console.log('Live API health passed:', JSON.stringify(data));
-          "
+      - name: Run live production canary
+        run: npm run audit:canary
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Publish audit summary
         if: always()
         run: |

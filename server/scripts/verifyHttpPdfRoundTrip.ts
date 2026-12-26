@@ -31,10 +31,17 @@ async function main() {
       ? res.body
       : Buffer.from(typeof res.text === 'string' ? res.text : '', 'latin1');
     const header = pdfBuf.subarray(0, 5).toString('ascii');
+    const rawPageCount = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page\b/g) ?? []).length;
 
-    if (res.status !== 200 || !contentType.includes('application/pdf') || pdfBuf.length <= 500 || header !== '%PDF-') {
+    if (
+      res.status !== 200 ||
+      !contentType.includes('application/pdf') ||
+      pdfBuf.length <= 500 ||
+      header !== '%PDF-' ||
+      rawPageCount !== 2
+    ) {
       failures.push(
-        `${item.label}: status=${res.status}, contentType=${contentType}, bytes=${pdfBuf.length}, header=${JSON.stringify(header)}`
+        `${item.label}: status=${res.status}, contentType=${contentType}, bytes=${pdfBuf.length}, header=${JSON.stringify(header)}, pages=${rawPageCount}`
       );
     }
   }

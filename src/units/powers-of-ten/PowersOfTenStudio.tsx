@@ -880,6 +880,7 @@ export function PowersOfTenStudio({ params, updateParams }: PowersOfTenStudioPro
 
   return (
     <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 5 Unit 6: Powers of 10 &amp; Metric Conversions Studio</h1>
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {

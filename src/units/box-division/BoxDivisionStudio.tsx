@@ -316,7 +316,17 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
       return;
     }
 
-    const userVal = Number.parseInt(guidedInput.trim(), 10);
+    const rawGuided = guidedInput.trim();
+    if (!/^\d+$/.test(rawGuided)) {
+      playSound('nudge');
+      setGuidedFeedback({
+        kind: 'error',
+        text: 'Enter a whole number.',
+      });
+      return;
+    }
+
+    const userVal = Number.parseInt(rawGuided, 10);
     if (userVal === activeGuidedStep.expectedValue) {
       playSound(guidedStepIdx + 1 === solution.steps.length ? 'complete' : 'correct');
       setGuidedFeedback({
@@ -434,9 +444,15 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   const handleSprintCheck = useCallback(() => {
     if (!activeSprintStep || sprintCompleted) return;
-    if (sprintInput.trim() === '') return;
+    const rawSprint = sprintInput.trim();
+    if (rawSprint === '') return;
+    if (!/^\d+$/.test(rawSprint)) {
+      setSprintError('Enter a whole number.');
+      playSound('nudge');
+      return;
+    }
 
-    const userVal = Number.parseInt(sprintInput.trim(), 10);
+    const userVal = Number.parseInt(rawSprint, 10);
     const isCorrect = userVal === activeSprintStep.expectedValue;
 
     if (isCorrect) {
@@ -641,6 +657,7 @@ export function BoxDivisionStudio({ params, updateParams }: BoxDivisionStudioPro
 
   return (
     <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 5 Unit 4: Box Division Studio</h1>
       <ModeSwitcher
         mode={mode}
         onChange={handleModeChange}

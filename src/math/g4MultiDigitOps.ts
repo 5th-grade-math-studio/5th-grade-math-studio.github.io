@@ -931,7 +931,7 @@ export function solveDivide1d(dividend: number, divisor: number): G4DivideSoluti
       promptTitle: `Divide (${meta.label}): How many groups of ${cleanDivisor} fit in ${workingValue}?`,
       promptTip:
         quotientDigit === 0
-          ? `${workingValue} is smaller than ${cleanDivisor}, so enter 0 to hold the ${meta.label.toLowerCase()} place!`
+          ? `${workingValue} is smaller than ${cleanDivisor}, so no whole groups fit — hold the ${meta.label.toLowerCase()} place!`
           : `Find the largest digit (1–9) so ${cleanDivisor} × digit ≤ ${workingValue}.`,
       narration:
         quotientDigit === 0
@@ -956,7 +956,7 @@ export function solveDivide1d(dividend: number, divisor: number): G4DivideSoluti
       promptTitle: `Multiply (${meta.label}): What is ${quotientDigit} × ${cleanDivisor}?`,
       promptTip:
         quotientDigit === 0
-          ? `0 times ${cleanDivisor} equals 0.`
+          ? `Multiply your quotient digit by ${cleanDivisor} — no groups means nothing is taken away!`
           : `Multiply your quotient digit (${quotientDigit}) by ${cleanDivisor}.`,
       narration: `Multiply ${quotientDigit} × ${cleanDivisor} = ${product}. Write −${product} in the subtracted row.`,
     });
@@ -1135,7 +1135,7 @@ export function getDivisionStepFeedback(step: G4DivStep, userValue: number): str
 
   if (step.phase === 'divide') {
     if (step.workingValue < step.divisor && userValue !== 0) {
-      return `${step.workingValue} is smaller than ${step.divisor}, so 0 groups fit here! Write 0 in this box and carry ${step.workingValue} to the next place.`;
+      return `${step.workingValue} is smaller than ${step.divisor}, so no whole groups fit here — hold the ${step.placeLabel.toLowerCase()} place and carry ${step.workingValue} to the next place.`;
     }
     if (userValue > 9) {
       return 'Each place-value box holds a single digit (0 through 9).';
@@ -1150,7 +1150,7 @@ export function getDivisionStepFeedback(step: G4DivStep, userValue: number): str
 
   if (step.phase === 'multiply') {
     if (step.quotientDigit === 0) {
-      return `Remember: 0 × ${step.divisor} = 0.`;
+      return `When no whole groups fit in the ${step.placeLabel.toLowerCase()} box, multiplying by ${step.divisor} leaves nothing to subtract.`;
     }
     if (userValue === step.workingValue) {
       return `Careful — ${step.workingValue} is the working dividend. Multiply ${step.quotientDigit} × ${step.divisor}.`;

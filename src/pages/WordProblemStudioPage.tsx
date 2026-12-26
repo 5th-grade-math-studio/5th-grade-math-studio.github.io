@@ -162,25 +162,26 @@ export function WordProblemPrintSheet({
   vocab: VocabItem[];
   showKey: boolean;
 }) {
+  const isCompactGrid = problems.length >= 4;
   return (
-    <div id="print-worksheet-root" className="print-only mx-auto bg-white p-6 text-slate-900">
+    <div id="print-worksheet-root" className={`print-only mx-auto bg-white text-slate-900 ${isCompactGrid ? 'p-4' : 'p-6'}`}>
       {/* Page 1: Student Word Problem Sheet */}
       <div>
-        <div className="flex items-end justify-between border-b-2 border-slate-900 pb-2.5">
+        <div className={`flex items-end justify-between border-b-2 border-slate-900 ${isCompactGrid ? 'pb-2' : 'pb-2.5'}`}>
           <div>
-            <h1 className="text-xl font-black">{title}</h1>
-            <p className="text-xs font-semibold text-slate-700">{subtitle}</p>
+            <h1 className={isCompactGrid ? 'text-lg font-black' : 'text-xl font-black'}>{title}</h1>
+            <p className={isCompactGrid ? 'text-[11px] font-semibold text-slate-700' : 'text-xs font-semibold text-slate-700'}>{subtitle}</p>
           </div>
-          <div className="text-right text-xs font-bold">
+          <div className={isCompactGrid ? 'text-right text-[11px] font-bold' : 'text-right text-xs font-bold'}>
             <div>Name: _______________________</div>
             <div className="mt-1">Date: _______________________</div>
           </div>
         </div>
 
         {vocab.length > 0 && (
-          <div className="mt-3 rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-xs">
+          <div className={`rounded-xl border border-slate-300 bg-slate-50 ${isCompactGrid ? 'mt-2 px-2.5 py-1.5 text-[10px] leading-tight' : 'mt-3 p-2.5 text-xs'}`}>
             <div className="font-black uppercase tracking-wide text-slate-800">Math Words</div>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
               {vocab.map((v) => (
                 <span key={v.term}>
                   <strong>{v.term}:</strong> {v.definition}
@@ -190,7 +191,7 @@ export function WordProblemPrintSheet({
           </div>
         )}
 
-        <div className="mt-4 space-y-3">
+        <div className={isCompactGrid ? 'mt-3 grid grid-cols-2 gap-2.5' : 'mt-4 space-y-3'}>
           {problems.map((item, idx) => {
             const effectiveTopic = inferTopicForQuestion(topic, item.question.standard);
             const visual = deriveTopicPrintVisual(
@@ -199,35 +200,38 @@ export function WordProblemPrintSheet({
               item.question.standard
             );
             return (
-              <div key={item.question.id} className="print-card rounded-xl border-2 border-slate-400 p-3">
-                <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
+              <div
+                key={item.question.id}
+                className={`print-card rounded-xl border-2 border-slate-400 ${isCompactGrid ? 'p-2' : 'p-3'}`}
+              >
+                <div className={`flex items-center justify-between font-extrabold text-slate-600 ${isCompactGrid ? 'text-[10px]' : 'text-[11px]'}`}>
                   <span>
                     #{idx + 1} · {item.question.unitLabel}
                   </span>
                   <span className="font-mono">{item.question.standard}</span>
                 </div>
-                <p className="mt-1 text-sm font-bold text-slate-900">{item.activePrompt}</p>
+                <p className={`mt-1 font-bold text-slate-900 ${isCompactGrid ? 'text-xs leading-snug' : 'text-sm'}`}>{item.activePrompt}</p>
                 {item.question.choices && (
-                  <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold">
+                  <div className={`flex flex-wrap font-bold ${isCompactGrid ? 'mt-1.5 gap-2 text-[10px]' : 'mt-2 gap-3 text-xs'}`}>
                     {item.question.choices.map((c) => (
-                      <span key={c} className="rounded border border-slate-400 px-2 py-0.5">
+                      <span key={c} className={`rounded border border-slate-400 ${isCompactGrid ? 'px-1.5 py-0.5' : 'px-2 py-0.5'}`}>
                         ☐ {c}
                       </span>
                     ))}
                   </div>
                 )}
                 {visual ? (
-                  <div className="mt-2 space-y-1.5">
+                  <div className={isCompactGrid ? 'mt-1.5 space-y-1' : 'mt-2 space-y-1.5'}>
                     <div className="compact-print-visual">
                       <ProblemVisual visual={visual} />
                     </div>
-                    <div className="text-right text-xs font-bold text-slate-600">
-                      Work space / Answer: ______________________
+                    <div className={`text-right font-bold text-slate-600 ${isCompactGrid ? 'text-[10px]' : 'text-xs'}`}>
+                      {isCompactGrid ? 'Answer: ________' : 'Work space / Answer: ______________________'}
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-3 flex min-h-[70px] items-end justify-end rounded-lg border border-dashed border-slate-300 p-2 text-xs font-bold text-slate-600">
-                    Work space / Answer: ______________________
+                  <div className={`flex items-end justify-end rounded-lg border border-dashed border-slate-300 font-bold text-slate-600 ${isCompactGrid ? 'mt-2 min-h-[42px] p-1.5 text-[10px]' : 'mt-3 min-h-[70px] p-2 text-xs'}`}>
+                    {isCompactGrid ? 'Answer: ________' : 'Work space / Answer: ______________________'}
                   </div>
                 )}
               </div>
@@ -239,19 +243,22 @@ export function WordProblemPrintSheet({
       {/* Page 2: Teacher Answer Key */}
       {showKey && (
         <div className="print-page-break">
-          <div className="border-b-2 border-slate-900 pb-2.5">
-            <h1 className="text-xl font-black">Teacher Answer Key — {title}</h1>
-            <p className="text-xs font-semibold text-slate-600">{keySubtitle ?? subtitle}</p>
+          <div className={`border-b-2 border-slate-900 ${isCompactGrid ? 'pb-2' : 'pb-2.5'}`}>
+            <h1 className={isCompactGrid ? 'text-lg font-black' : 'text-xl font-black'}>Teacher Answer Key — {title}</h1>
+            <p className={isCompactGrid ? 'text-[11px] font-semibold text-slate-600' : 'text-xs font-semibold text-slate-600'}>{keySubtitle ?? subtitle}</p>
           </div>
 
-          <div className="mt-4 space-y-2.5">
+          <div className={isCompactGrid ? 'mt-3 grid grid-cols-2 gap-2' : 'mt-4 space-y-2.5'}>
             {problems.map((item, idx) => (
-              <div key={item.question.id} className="print-card rounded-xl border border-slate-300 p-3 text-xs">
-                <div className="flex items-center justify-between">
+              <div
+                key={item.question.id}
+                className={`print-card rounded-xl border border-slate-300 ${isCompactGrid ? 'p-2 text-[11px] leading-snug' : 'p-3 text-xs'}`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
                   <span className="font-extrabold">
                     #{idx + 1} · {item.question.unitLabel} ({item.question.standard})
                   </span>
-                  <span className="rounded border border-emerald-500 bg-emerald-50 px-2 py-0.5 font-mono text-sm font-black text-emerald-950">
+                  <span className={`shrink-0 rounded border border-emerald-500 bg-emerald-50 font-mono font-black text-emerald-950 ${isCompactGrid ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-sm'}`}>
                     {item.question.expectedDisplay}
                   </span>
                 </div>

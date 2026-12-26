@@ -95,7 +95,7 @@ export function StandardAlgorithmCard({
         <div className="flex w-full justify-start sm:justify-center">
           <div
             className={`grid w-fit items-center gap-1 tabular-nums mult-algo-grid-${clampedCols}`}
-            role="grid"
+            role="group"
             aria-label={`Standard algorithm for ${solution.a} times ${solution.b}`}
           >
             {/* 1. Place-Value Header Row */}

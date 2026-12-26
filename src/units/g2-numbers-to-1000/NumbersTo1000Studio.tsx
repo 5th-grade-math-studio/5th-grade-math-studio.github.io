@@ -72,6 +72,25 @@ function parseTab(raw?: string): G2Unit5Tab {
   return 'place-value';
 }
 
+function getSkipCountLineBounds(
+  values: readonly number[],
+  step: number
+): { min: number; max: number } {
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const snap = step >= 100 ? 100 : 10;
+  let min = Math.max(0, Math.floor(rawMin / snap) * snap);
+  let max = Math.min(1000, Math.ceil(rawMax / snap) * snap);
+  if (max - min < snap * 2) {
+    if (min >= snap) min -= snap;
+    else max = Math.min(1000, max + snap);
+  }
+  if (max - min < 20) {
+    max = Math.min(1000, min + 20);
+  }
+  return { min, max };
+}
+
 const GUIDED_PV_POOL = [342, 407, 580, 265, 709, 830] as const;
 const GUIDED_SC_POOL: ReadonlyArray<{
   start: number;
@@ -919,14 +938,21 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                       {scSequence.narration}
                     </p>
                     <div className="flex justify-center">
-                      <OpenNumberLineSvg
-                        range="0-1000"
-                        start={scSequence.start}
-                        jumps={scSequence.jumps.map((delta) => ({
-                          delta,
-                          tone: delta >= 0 ? 'emerald' : 'rose',
-                        }))}
-                      />
+                      {(() => {
+                        const bounds = getSkipCountLineBounds(scSequence.values, scStep);
+                        return (
+                          <OpenNumberLineSvg
+                            range="0-1000"
+                            min={bounds.min}
+                            max={bounds.max}
+                            start={scSequence.start}
+                            jumps={scSequence.jumps.map((delta) => ({
+                              delta,
+                              tone: delta >= 0 ? 'emerald' : 'rose',
+                            }))}
+                          />
+                        );
+                      })()}
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       {scSequence.values.map((val, idx) => (
@@ -1303,15 +1329,22 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
                   ))}
                 </div>
                 <div className="flex justify-center">
-                  <OpenNumberLineSvg
-                    range="0-1000"
-                    start={scSequence.start}
-                    jumps={scSequence.jumps.slice(0, activeScDemo.revealedJumps).map((delta) => ({
-                      delta,
-                      tone: delta >= 0 ? 'emerald' : 'rose',
-                    }))}
-                    hideTarget={!activeScDemo.revealEnd}
-                  />
+                  {(() => {
+                    const bounds = getSkipCountLineBounds(scSequence.values, scStep);
+                    return (
+                      <OpenNumberLineSvg
+                        range="0-1000"
+                        min={bounds.min}
+                        max={bounds.max}
+                        start={scSequence.start}
+                        jumps={scSequence.jumps.slice(0, activeScDemo.revealedJumps).map((delta) => ({
+                          delta,
+                          tone: delta >= 0 ? 'emerald' : 'rose',
+                        }))}
+                        hideTarget={!activeScDemo.revealEnd}
+                      />
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -1463,15 +1496,22 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
 
             {tab === 'skip-count' && (
               <div className="flex flex-col items-center gap-4">
-                <OpenNumberLineSvg
-                  range="0-1000"
-                  start={guidedScSeq.start}
-                  jumps={guidedScSeq.jumps.slice(0, guidedScCfg.missingIdx).map((delta) => ({
-                    delta,
-                    tone: delta >= 0 ? 'emerald' : 'rose',
-                  }))}
-                  hideTarget={!guidedDone}
-                />
+                {(() => {
+                  const bounds = getSkipCountLineBounds(guidedScSeq.values, guidedScCfg.step);
+                  return (
+                    <OpenNumberLineSvg
+                      range="0-1000"
+                      min={bounds.min}
+                      max={bounds.max}
+                      start={guidedScSeq.start}
+                      jumps={guidedScSeq.jumps.slice(0, guidedScCfg.missingIdx).map((delta) => ({
+                        delta,
+                        tone: delta >= 0 ? 'emerald' : 'rose',
+                      }))}
+                      hideTarget={!guidedDone}
+                    />
+                  );
+                })()}
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   {guidedScSeq.values.map((v, idx) => (
                     <span
@@ -1661,17 +1701,24 @@ export function NumbersTo1000Studio({ params, updateParams }: NumbersTo1000Studi
 
             {sprintProblem.kind === 'skip-count' && (
               <div className="flex justify-center">
-                <OpenNumberLineSvg
-                  range="0-1000"
-                  start={sprintProblem.start}
-                  jumps={sprintProblem.values
-                    .slice(0, sprintProblem.missingIdx)
-                    .map((_, idx, arr) => ({
-                      delta: (sprintProblem.values[idx + 1] ?? arr[idx]) - sprintProblem.values[idx],
-                      tone: sprintProblem.direction === 'up' ? 'emerald' : 'rose',
-                    }))}
-                  hideTarget={!sprintSolved}
-                />
+                {(() => {
+                  const bounds = getSkipCountLineBounds(sprintProblem.values, sprintProblem.step);
+                  return (
+                    <OpenNumberLineSvg
+                      range="0-1000"
+                      min={bounds.min}
+                      max={bounds.max}
+                      start={sprintProblem.start}
+                      jumps={sprintProblem.values
+                        .slice(0, sprintProblem.missingIdx)
+                        .map((_, idx, arr) => ({
+                          delta: (sprintProblem.values[idx + 1] ?? arr[idx]) - sprintProblem.values[idx],
+                          tone: sprintProblem.direction === 'up' ? 'emerald' : 'rose',
+                        }))}
+                      hideTarget={!sprintSolved}
+                    />
+                  );
+                })()}
               </div>
             )}
 

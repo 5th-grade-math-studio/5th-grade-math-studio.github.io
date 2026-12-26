@@ -101,13 +101,13 @@ export function getWorkspaceHeight(workspace: PdfWorkspaceSpec): number {
   }
 }
 
-function drawAnswerLine(doc: PDFKit.PDFDocument, x: number, y: number, width: number): void {
+function drawAnswerLine(doc: PDFKit.PDFDocument, x: number, y: number, width: number, compact = false): void {
   doc.save();
   doc
     .font('Helvetica-Bold')
-    .fontSize(8)
+    .fontSize(compact ? 7.5 : 8)
     .fillColor(WS_COLORS.muted)
-    .text('Answer: ________________________', x, y, {
+    .text(compact ? 'Answer: ______________' : 'Answer: ________________________', x, y, {
       width,
       align: 'right',
       lineBreak: false,
@@ -153,20 +153,25 @@ function drawBoxDivision(
   const rawStr = String(Math.max(0, Math.round(spec.dividend))).padStart(digitsCount, '0').slice(-digitsCount);
   const placeNames = ['M', 'HTh', 'TTh', 'Th', 'H', 'T', 'O'];
 
-  const divW = 36;
-  const gap = 5;
-  const areaX = x + divW + 10;
-  const areaW = Math.min(w - divW - 24, digitsCount * 72);
+  const divW = Math.min(36, Math.max(24, Math.floor(w * 0.13)));
+  const gap = w < 280 ? 3.5 : 5;
+  const areaX = x + divW + 8;
+  const areaW = Math.min(w - divW - 14, digitsCount * 72);
   const boxW = (areaW - (digitsCount - 1) * gap) / digitsCount;
 
+  const topLabelH = 10;
+  const capH = Math.min(14, Math.max(9, Math.floor((h - topLabelH - 2) * 0.24)));
+  const mainY = y + topLabelH + capH;
+  const mainH = Math.max(20, h - topLabelH - capH - 2);
+
   // Divisor badge
-  const divY = y + 24;
-  doc.roundedRect(x + 4, divY, divW, 20, 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+  const divY = mainY;
+  doc.roundedRect(x + 2, divY, divW, Math.min(20, mainH), 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
   doc
     .font('Helvetica-Bold')
-    .fontSize(9)
+    .fontSize(divW < 30 ? 8 : 9)
     .fillColor(WS_COLORS.amberText)
-    .text(sanitizeWorkspaceText(String(spec.divisor)), x + 4, divY + 6, {
+    .text(sanitizeWorkspaceText(String(spec.divisor)), x + 2, divY + (Math.min(20, mainH) - 8) / 2, {
       width: divW,
       align: 'center',
       lineBreak: false,
@@ -180,25 +185,23 @@ function drawBoxDivision(
     if (pLabel) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(7)
+        .fontSize(boxW < 24 ? 6.2 : 7)
         .fillColor(WS_COLORS.soft)
         .text(pLabel, bx, y + 1, { width: boxW, align: 'center', lineBreak: false });
     }
 
     // Top quotient cap
-    doc.rect(bx, y + 10, boxW, 14).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
+    doc.rect(bx, y + topLabelH, boxW, capH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
     // Main division box
-    const mainY = y + 24;
-    const mainH = Math.max(36, h - 26);
     doc.rect(bx, mainY, boxW, mainH).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
 
     // Digit at top-right of main box
     doc
       .font('Helvetica-Bold')
-      .fontSize(9.5)
+      .fontSize(boxW < 24 ? 8.5 : 9.5)
       .fillColor(WS_COLORS.ink)
-      .text(rawStr[i] ?? '0', bx + 4, mainY + 3, {
-        width: boxW - 8,
+      .text(rawStr[i] ?? '0', bx + 3, mainY + 2.5, {
+        width: Math.max(8, boxW - 6),
         align: 'right',
         lineBreak: false,
       });
@@ -206,22 +209,22 @@ function drawBoxDivision(
     // Dashed subtraction line
     const subY = mainY + mainH * 0.56;
     doc.save();
-    doc.dash(2, { space: 2 }).moveTo(bx + 4, subY).lineTo(bx + boxW - 4, subY).lineWidth(0.6).strokeColor(WS_COLORS.soft).stroke();
+    doc.dash(2, { space: 2 }).moveTo(bx + 3, subY).lineTo(bx + boxW - 3, subY).lineWidth(0.6).strokeColor(WS_COLORS.soft).stroke();
     doc.undash();
     doc.restore();
 
     doc
       .font('Helvetica')
-      .fontSize(8)
+      .fontSize(7.5)
       .fillColor(WS_COLORS.soft)
-      .text('-', bx + 4, subY - 9, { width: 10, lineBreak: false });
+      .text('-', bx + 3, subY - 8.5, { width: 8, lineBreak: false });
 
-    if (i < digitsCount - 1) {
+    if (i < digitsCount - 1 && boxW >= 18) {
       doc
         .font('Helvetica')
-        .fontSize(7)
+        .fontSize(boxW < 24 ? 6 : 7)
         .fillColor(WS_COLORS.soft)
-        .text('->', bx + boxW - 14, mainY + mainH - 10, { width: 12, align: 'right', lineBreak: false });
+        .text('->', bx + boxW - 12, mainY + mainH - 9, { width: 10, align: 'right', lineBreak: false });
     }
   }
 }
@@ -237,17 +240,17 @@ function drawDecimalsDivide(
   let topOffset = 0;
   if (spec.shiftHint) {
     const hintText = sanitizeWorkspaceText(spec.shiftHint);
-    let hintSize = 7.5;
+    let hintSize = w < 280 ? 6.8 : 7.5;
     doc.font('Helvetica').fontSize(hintSize);
-    while (hintSize > 5.8 && doc.widthOfString(hintText) > w - 8) {
-      hintSize -= 0.5;
+    while (hintSize > 5.4 && doc.widthOfString(hintText) > w - 8) {
+      hintSize -= 0.4;
       doc.fontSize(hintSize);
     }
     const hintH = doc.heightOfString(hintText, { width: w - 8 });
     doc
       .fillColor(WS_COLORS.muted)
       .text(hintText, x + 4, y, { width: w - 8 });
-    topOffset = Math.max(11, Math.ceil(hintH) + 3);
+    topOffset = Math.max(10, Math.ceil(hintH) + 2);
   }
 
   const cleanRaw = spec.dividendStr.trim().replace(/,/g, '');
@@ -279,57 +282,58 @@ function drawDecimalsDivide(
     boxDigits = allDigits.padEnd(digitsCount, '0').slice(0, digitsCount).split('');
   }
 
-  const divW = 36;
-  const gap = 5;
-  const areaX = x + divW + 10;
-  const areaW = Math.min(w - divW - 24, digitsCount * 70);
+  const divW = Math.min(36, Math.max(24, Math.floor(w * 0.13)));
+  const gap = w < 280 ? 3.5 : 5;
+  const areaX = x + divW + 8;
+  const areaW = Math.min(w - divW - 14, digitsCount * 70);
   const boxW = (areaW - (digitsCount - 1) * gap) / digitsCount;
 
-  const divY = y + topOffset + 18;
-  doc.roundedRect(x + 4, divY, divW, 20, 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
+  const capY = y + topOffset + 2;
+  const capH = Math.min(14, Math.max(9, Math.floor((h - topOffset - 4) * 0.24)));
+  const mainY = capY + capH;
+  const mainH = Math.max(18, h - topOffset - capH - 4);
+
+  const divY = mainY;
+  doc.roundedRect(x + 2, divY, divW, Math.min(20, mainH), 4).fillAndStroke(WS_COLORS.amberBg, WS_COLORS.amberStroke);
   doc
     .font('Helvetica-Bold')
-    .fontSize(9)
+    .fontSize(divW < 30 ? 8 : 9)
     .fillColor(WS_COLORS.amberText)
-    .text(sanitizeWorkspaceText(String(spec.divisor)), x + 4, divY + 6, {
+    .text(sanitizeWorkspaceText(String(spec.divisor)), x + 2, divY + (Math.min(20, mainH) - 8) / 2, {
       width: divW,
       align: 'center',
       lineBreak: false,
     });
 
-  const capY = y + topOffset + 4;
-  const mainY = capY + 14;
-  const mainH = Math.max(32, h - topOffset - 20);
-
   for (let i = 0; i < digitsCount; i++) {
     const bx = areaX + i * (boxW + gap);
-    doc.rect(bx, capY, boxW, 14).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
+    doc.rect(bx, capY, boxW, capH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
     doc.rect(bx, mainY, boxW, mainH).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
     doc
       .font('Helvetica-Bold')
-      .fontSize(9)
+      .fontSize(boxW < 24 ? 8 : 9)
       .fillColor(WS_COLORS.ink)
-      .text(boxDigits[i] ?? '0', bx + 4, mainY + 3, {
-        width: boxW - 8,
+      .text(boxDigits[i] ?? '0', bx + 3, mainY + 2.5, {
+        width: Math.max(8, boxW - 6),
         align: 'right',
         lineBreak: false,
       });
 
     const subY = mainY + mainH * 0.56;
     doc.save();
-    doc.dash(2, { space: 2 }).moveTo(bx + 4, subY).lineTo(bx + boxW - 4, subY).lineWidth(0.6).strokeColor(WS_COLORS.soft).stroke();
+    doc.dash(2, { space: 2 }).moveTo(bx + 3, subY).lineTo(bx + boxW - 3, subY).lineWidth(0.6).strokeColor(WS_COLORS.soft).stroke();
     doc.undash();
     doc.restore();
     doc
       .font('Helvetica')
-      .fontSize(8)
+      .fontSize(7.5)
       .fillColor(WS_COLORS.soft)
-      .text('-', bx + 4, subY - 9, { width: 10, lineBreak: false });
+      .text('-', bx + 3, subY - 8.5, { width: 8, lineBreak: false });
 
     if (decIdx !== undefined && i === decIdx && i < digitsCount - 1) {
       const dotX = bx + boxW + gap / 2;
-      doc.circle(dotX, capY + 10, 2.2).fill(WS_COLORS.ink);
-      doc.circle(dotX, mainY + 9, 2.2).fill(WS_COLORS.ink);
+      doc.circle(dotX, capY + capH * 0.65, 2.0).fill(WS_COLORS.ink);
+      doc.circle(dotX, mainY + Math.min(9, mainH * 0.35), 2.0).fill(WS_COLORS.ink);
     }
   }
 }
@@ -373,15 +377,20 @@ function drawDecimalsAddSub(
   const mapA = mapToCols(spec.aStr);
   const mapB = mapToCols(spec.bStr);
 
+  const colFont = rowH < 13 ? 7 : 7.5;
+  const valFont = rowH < 13 ? 7.8 : 9;
+  const hdrPad = Math.max(1.5, (rowH - colFont) / 2);
+  const valPad = Math.max(1.5, (rowH - valFont) / 2);
+
   // Header row
   for (let c = 0; c < nCols; c++) {
     const cx = ox + c * cellW;
     doc.rect(cx, y, cellW, rowH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.border);
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(colFont)
       .fillColor(WS_COLORS.muted)
-      .text(sanitizeWorkspaceText(cols[c]), cx, y + 4, {
+      .text(sanitizeWorkspaceText(cols[c]), cx, y + hdrPad, {
         width: cellW,
         align: 'center',
         lineBreak: false,
@@ -394,7 +403,7 @@ function drawDecimalsAddSub(
     const cx = ox + c * cellW;
     if (cols[c] !== '.') {
       doc.save();
-      doc.dash(2, { space: 2 }).rect(cx, carryY, cellW, rowH - 2).lineWidth(0.5).strokeColor(WS_COLORS.border).stroke();
+      doc.dash(2, { space: 2 }).rect(cx, carryY, cellW, Math.max(4, rowH - 2)).lineWidth(0.5).strokeColor(WS_COLORS.border).stroke();
       doc.undash();
       doc.restore();
     }
@@ -409,17 +418,17 @@ function drawDecimalsAddSub(
     if (mapA[c]) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(9)
+        .fontSize(valFont)
         .fillColor(WS_COLORS.ink)
-        .text(mapA[c], cx, rowAY + 4, { width: cellW, align: 'center', lineBreak: false });
+        .text(mapA[c], cx, rowAY + valPad, { width: cellW, align: 'center', lineBreak: false });
     }
     doc.rect(cx, rowBY, cellW, rowH).fillAndStroke(WS_COLORS.white, WS_COLORS.border);
     if (mapB[c]) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(9)
+        .fontSize(valFont)
         .fillColor(WS_COLORS.ink)
-        .text(mapB[c], cx, rowBY + 4, { width: cellW, align: 'center', lineBreak: false });
+        .text(mapB[c], cx, rowBY + valPad, { width: cellW, align: 'center', lineBreak: false });
     }
   }
 
@@ -513,11 +522,11 @@ function drawCoordinatePlane(
   spec: Extract<PdfWorkspaceSpec, { kind: 'coordinate-plane' }>
 ): void {
   const maxAxis = Math.max(4, Math.min(20, spec.maxAxis ?? 10));
-  const padL = 22;
-  const padB = 16;
-  const padT = 16;
+  const padL = 20;
+  const padB = h < 70 ? 12 : 16;
+  const padT = h < 70 ? 11 : 16;
   const padR = 16;
-  const size = Math.min(w - padL - padR, h - padT - padB);
+  const size = Math.max(24, Math.min(w - padL - padR, h - padT - padB));
   const ox = x + Math.max(padL, (w - size - padL - padR) / 2 + padL);
   const oy = y + padT;
   const step = size / maxAxis;
@@ -525,8 +534,13 @@ function drawCoordinatePlane(
   const toX = (vx: number) => ox + vx * step;
   const toY = (vy: number) => oy + (maxAxis - vy) * step;
 
-  const labelStep = maxAxis <= 10 ? 2 : Math.ceil(maxAxis / 5);
+  const minLabelPx = 13;
+  const baseStep = maxAxis <= 10 ? 2 : Math.ceil(maxAxis / 5);
+  const tickFont = size < 55 ? 5.5 : 6.5;
+  const labelStep = Math.max(baseStep, Math.ceil(minLabelPx / Math.max(0.5, step)));
   const placedBoxes: Array<{ x: number; y: number; right: number; bottom: number }> = [];
+  let lastXLabelRight = -Infinity;
+  let lastYLabelTop = Infinity;
 
   for (let i = 0; i <= maxAxis; i++) {
     const gx = toX(i);
@@ -545,19 +559,30 @@ function drawCoordinatePlane(
       .stroke();
 
     if (i % labelStep === 0 || i === maxAxis) {
-      doc
-        .font('Helvetica-Bold')
-        .fontSize(6.5)
-        .fillColor(WS_COLORS.muted)
-        .text(String(i), gx - 7, oy + size + 3, { width: 14, align: 'center', lineBreak: false });
-      placedBoxes.push({ x: gx - 6, y: oy + size + 2, right: gx + 6, bottom: oy + size + 10 });
-      if (i > 0) {
+      const lbl = String(i);
+      doc.font('Helvetica-Bold').fontSize(tickFont);
+      const lw = doc.widthOfString(lbl);
+      const xLeft = gx - lw / 2;
+      const maxXLeft = toX(maxAxis) - doc.widthOfString(String(maxAxis)) / 2;
+      const fitsBeforeMax = i === maxAxis || xLeft + lw + 3 <= maxXLeft;
+      if (xLeft >= lastXLabelRight + 3 && fitsBeforeMax) {
         doc
-          .font('Helvetica-Bold')
-          .fontSize(6.5)
           .fillColor(WS_COLORS.muted)
-          .text(String(i), ox - 16, gy - 3, { width: 13, align: 'right', lineBreak: false });
-        placedBoxes.push({ x: ox - 16, y: gy - 4, right: ox - 2, bottom: gy + 5 });
+          .text(lbl, gx - 7, oy + size + 2.5, { width: 14, align: 'center', lineBreak: false });
+        placedBoxes.push({ x: xLeft - 1, y: oy + size + 1.5, right: xLeft + lw + 1, bottom: oy + size + 10 });
+        lastXLabelRight = xLeft + lw;
+      }
+      if (i > 0) {
+        const yTop = gy - tickFont * 0.5;
+        const maxYBot = toY(maxAxis) + tickFont * 0.6;
+        const fitsBelowMax = i === maxAxis || yTop - 2 >= maxYBot;
+        if (gy + tickFont * 0.5 <= lastYLabelTop - 2 && fitsBelowMax) {
+          doc
+            .fillColor(WS_COLORS.muted)
+            .text(lbl, ox - 16, gy - 3, { width: 13, align: 'right', lineBreak: false });
+          placedBoxes.push({ x: ox - 16, y: gy - 4, right: ox - 2, bottom: gy + 5 });
+          lastYLabelTop = yTop;
+        }
       }
     }
   }
@@ -630,6 +655,10 @@ function drawCoordinatePlane(
         [px - lw - 14, py - 20],
         [px + lw + 6, py - 9],
         [px + 4, py - 40],
+        [px - lw - 16, py + 14],
+        [px + 12, py - 24],
+        [px + 12, py + 16],
+        [px - lw / 2, py - 26],
       ];
       const overlapArea = (box: { x: number; y: number; right: number; bottom: number }) =>
         placedBoxes.reduce((sum, p) => {
@@ -697,8 +726,8 @@ function drawNumberLine(
     const nonEmpty = spec.tickLabels.map((l) => sanitizeWorkspaceText(l)).filter(Boolean);
     doc.font('Helvetica-Bold').fontSize(nlFontSize);
     const maxLblW = nonEmpty.reduce((m, s) => Math.max(m, doc.widthOfString(s)), 0);
-    while (nlFontSize > 5.2 && maxLblW * (nlFontSize / 7.5) > tickStepPx - 2) {
-      nlFontSize -= 0.5;
+    while (nlFontSize > 4.5 && maxLblW * (nlFontSize / 7.5) > tickStepPx - 1.5) {
+      nlFontSize -= 0.4;
     }
   }
   const tickBoxW = Math.max(20, Math.min(36, tickStepPx - 1));
@@ -756,8 +785,9 @@ function drawFractionBars(
 ): void {
   const bars = spec.bars.slice(0, 6);
   const totalRows = bars.length + (spec.showBlankStrip ? 1 : 0);
-  const rowGap = 4;
-  const barH = Math.min(16, Math.max(9, (h - (totalRows - 1) * rowGap) / totalRows));
+  const rowGap = h < 58 ? 2 : 4;
+  const barH = Math.min(16, Math.max(5.5, (h - (totalRows - 1) * rowGap) / totalRows));
+  const lblFont = Math.min(8, Math.max(5.2, barH * 0.92));
   const labelW = 46;
   const barX = x + labelW + 4;
   const barW = Math.min(340, w - labelW - 14);
@@ -771,9 +801,9 @@ function drawFractionBars(
     if (bar.label) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(8)
+        .fontSize(lblFont)
         .fillColor(WS_COLORS.ink)
-        .text(sanitizeWorkspaceText(bar.label), x, by + barH / 2 - 4, {
+        .text(sanitizeWorkspaceText(bar.label), x, by + Math.max(0, (barH - lblFont) / 2), {
           width: labelW,
           align: 'right',
           lineBreak: false,
@@ -788,11 +818,12 @@ function drawFractionBars(
 
   if (spec.showBlankStrip) {
     const by = y + bars.length * (barH + rowGap);
+    const modelFont = Math.min(7, Math.max(5.2, barH * 0.88));
     doc
       .font('Helvetica-Bold')
-      .fontSize(7)
+      .fontSize(modelFont)
       .fillColor(WS_COLORS.muted)
-      .text('Model:', x, by + barH / 2 - 3.5, { width: labelW, align: 'right', lineBreak: false });
+      .text('Model:', x, by + Math.max(0, (barH - modelFont) / 2), { width: labelW, align: 'right', lineBreak: false });
     doc.save();
     doc.dash(3, { space: 2 }).rect(barX, by, barW, barH).lineWidth(0.9).strokeColor(WS_COLORS.muted).stroke();
     doc.undash();
@@ -809,58 +840,74 @@ function drawTapeDiagram(
   spec: Extract<PdfWorkspaceSpec, { kind: 'tape-diagram' }>
 ): void {
   const parts = Math.max(1, Math.min(16, spec.parts));
-  const labelW = 38;
+  const labelW = w < 280 ? 34 : 38;
   const trackX = x + labelW + 6;
-  const maxTrackW = Math.min(w - labelW - 20, parts * 44);
-  const segW = Math.max(16, maxTrackW / parts);
-  const boxH = Math.min(18, (h - 22) / 2);
+  const maxTrackW = Math.min(w - labelW - 12, parts * 44);
+  const segW = maxTrackW / parts;
+  const boxH = Math.min(18, Math.max(12, (h - 20) / 2));
+  const baseBoxW = Math.min(60, Math.max(22, segW));
 
   // Base 1-unit bar
   doc
     .font('Helvetica-Bold')
     .fontSize(8)
     .fillColor(WS_COLORS.muted)
-    .text('Base', x, y + 6, { width: labelW, align: 'right', lineBreak: false });
-  doc.roundedRect(trackX, y + 2, Math.min(60, segW), boxH, 2).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
+    .text('Base', x, y + 5, { width: labelW, align: 'right', lineBreak: false });
+  doc.roundedRect(trackX, y + 2, baseBoxW, boxH, 2).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
   doc
     .font('Helvetica-Bold')
-    .fontSize(8)
+    .fontSize(7.5)
     .fillColor(WS_COLORS.ink)
-    .text(sanitizeWorkspaceText(spec.partLabel ?? '?'), trackX, y + 6, {
-      width: Math.min(60, segW),
+    .text(sanitizeWorkspaceText(spec.partLabel ?? '?'), trackX, y + 5, {
+      width: baseBoxW,
       align: 'center',
       lineBreak: false,
     });
 
   if (spec.totalLabel) {
+    const totalX = trackX + baseBoxW + 8;
+    const totalAvailW = Math.max(40, x + w - totalX - 2);
+    const totalStr = sanitizeWorkspaceText(`Total: ${spec.totalLabel}`);
+    let totFont = 8;
+    doc.font('Helvetica-Bold').fontSize(totFont);
+    while (totFont > 6 && doc.widthOfString(totalStr) > totalAvailW) {
+      totFont -= 0.5;
+      doc.fontSize(totFont);
+    }
     doc
-      .font('Helvetica-Bold')
-      .fontSize(8)
       .fillColor(WS_COLORS.emeraldText)
-      .text(sanitizeWorkspaceText(`Total: ${spec.totalLabel}`), trackX + segW + 14, y + 6, {
-        width: 140,
+      .text(totalStr, totalX, y + 5, {
+        width: totalAvailW,
         lineBreak: false,
       });
   }
 
   // Multi-part tape
-  const row2Y = y + boxH + 10;
+  const row2Y = y + boxH + 8;
   const multLabel = spec.multiplier ? `${spec.multiplier}x` : `${parts} parts`;
   doc
     .font('Helvetica-Bold')
-    .fontSize(8)
+    .fontSize(w < 280 ? 7.2 : 8)
     .fillColor(WS_COLORS.indigoText)
-    .text(sanitizeWorkspaceText(multLabel), x, row2Y + 5, { width: labelW, align: 'right', lineBreak: false });
+    .text(sanitizeWorkspaceText(multLabel), x, row2Y + 4, { width: labelW, align: 'right', lineBreak: false });
+
+  const partText = sanitizeWorkspaceText(spec.partLabel ?? '?');
+  let segFont = 7.5;
+  doc.font('Helvetica-Bold').fontSize(segFont);
+  const partTextW = doc.widthOfString(partText);
+  while (segFont > 5.0 && partTextW * (segFont / 7.5) > segW - 2) {
+    segFont -= 0.5;
+  }
 
   for (let i = 0; i < parts; i++) {
     const sx = trackX + i * segW;
     doc.rect(sx, row2Y, segW, boxH).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.indigoStroke);
-    if (segW >= 18) {
+    if (segW >= 12) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(7.5)
+        .fontSize(segFont)
         .fillColor(WS_COLORS.indigoText)
-        .text(sanitizeWorkspaceText(spec.partLabel ?? '?'), sx, row2Y + 5, {
+        .text(partText, sx, row2Y + Math.max(2, (boxH - segFont) / 2), {
           width: segW,
           align: 'center',
           lineBreak: false,
@@ -947,13 +994,18 @@ function drawPlaceValueTable(
   const colW = Math.min(54, w / nCols);
   const ox = x + (w - colW * nCols) / 2;
 
+  const hdrFont = colW < 28 ? 7 : 8;
+  const valFont = colW < 28 ? 7.8 : 8.5;
+  const hdrPad = Math.max(1.5, (rowH - hdrFont) / 2);
+  const valPad = Math.max(1.5, (rowH - valFont) / 2);
+
   for (let c = 0; c < nCols; c++) {
     doc.rect(ox + c * colW, y, colW, rowH).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
     doc
       .font('Helvetica-Bold')
-      .fontSize(8)
+      .fontSize(hdrFont)
       .fillColor(WS_COLORS.ink)
-      .text(sanitizeWorkspaceText(cols[c]), ox + c * colW, y + 4, {
+      .text(sanitizeWorkspaceText(cols[c]), ox + c * colW, y + hdrPad, {
         width: colW,
         align: 'center',
         lineBreak: false,
@@ -970,9 +1022,9 @@ function drawPlaceValueTable(
       if (val) {
         doc
           .font('Helvetica-Bold')
-          .fontSize(8.5)
+          .fontSize(valFont)
           .fillColor(WS_COLORS.ink)
-          .text(sanitizeWorkspaceText(val), ox + c * colW, ry + 4, {
+          .text(sanitizeWorkspaceText(val), ox + c * colW, ry + valPad, {
             width: colW,
             align: 'center',
             lineBreak: false,
@@ -1249,8 +1301,8 @@ function drawShapeDiagram(
 
   const cx = x + w / 2;
   const cy = y + labelTop + (h - labelTop - 10) / 2;
-  const rx = Math.min(90, (w - 50) / 2);
   const ry = Math.min(34, (h - labelTop - 22) / 2);
+  const rx = sideCount >= 5 ? Math.min(90, (w - 54) / 2, ry * 1.9) : Math.min(90, (w - 50) / 2);
   const pts = getPolygonVertices(cx, cy, rx, ry, sideCount, spec.shapeLabel);
 
   doc.polygon(...pts).fillAndStroke(WS_COLORS.indigoBg, WS_COLORS.ink);
@@ -1264,13 +1316,13 @@ function drawShapeDiagram(
       const vx = mx - cx;
       const vy = my - cy;
       const dist = Math.hypot(vx, vy) || 1;
-      const lx = mx + (vx / dist) * 11;
-      const ly = my + (vy / dist) * 11 - 4;
+      const lx = Math.max(x + 14, Math.min(x + w - 14, mx + (vx / dist) * 11));
+      const ly = Math.max(y + labelTop, Math.min(y + h - 10, my + (vy / dist) * 11 - 4));
       const isMissing = spec.shapeType === 'missing-side' && spec.missingIndex === i;
       const label = isMissing ? '?' : String(sides[i] ?? '');
       doc
         .font('Helvetica-Bold')
-        .fontSize(8)
+        .fontSize(sideCount >= 7 ? 7 : 8)
         .fillColor(isMissing ? WS_COLORS.roseText : WS_COLORS.ink)
         .text(label, lx - 14, ly, { width: 28, align: 'center', lineBreak: false });
     }
@@ -1315,7 +1367,9 @@ function drawProtractor(
   }
 
   const cy = y + h - 7;
-  const r = Math.min(60, (w - 58) / 2, h - 29);
+  const r = Math.min(60, (w - 58) / 2, h - 24);
+  const degFont = r < 42 ? 5.0 : r < 54 ? 5.5 : 6.5;
+  const lblStep = r < 40 ? 20 : 10;
 
   // Semicircle background
   doc.save();
@@ -1337,11 +1391,11 @@ function drawProtractor(
       .strokeColor(WS_COLORS.darkBorder)
       .stroke();
 
-    if (isTen) {
-      const lr = r + 10;
+    if (tDeg % lblStep === 0) {
+      const lr = r + (r < 46 ? 8.5 : 10);
       doc
         .font('Helvetica-Bold')
-        .fontSize(6.5)
+        .fontSize(degFont)
         .fillColor(WS_COLORS.muted)
         .text(String(tDeg), cx + lr * Math.cos(rad) - 9, cy - lr * Math.sin(rad) - 3, {
           width: 18,
@@ -1475,13 +1529,13 @@ function drawClock(
 ): void {
   const cx = x + w / 2;
   const cy = y + h / 2;
-  const r = Math.min(44, (h - 10) / 2, (w - 20) / 2);
+  const r = Math.min(44, Math.max(9, (h - 4) / 2), (w - 20) / 2);
 
   doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.white, WS_COLORS.ink);
   for (let i = 0; i < 60; i++) {
     const ang = ((i * 6 - 90) * Math.PI) / 180;
     const isMajor = i % 5 === 0;
-    const rIn = isMajor ? r - 6 : r - 3;
+    const rIn = isMajor ? Math.max(2, r - (r < 20 ? 3.5 : 6)) : Math.max(2, r - (r < 20 ? 2 : 3));
     doc
       .moveTo(cx + rIn * Math.cos(ang), cy + rIn * Math.sin(ang))
       .lineTo(cx + (r - 1) * Math.cos(ang), cy + (r - 1) * Math.sin(ang))
@@ -1489,14 +1543,17 @@ function drawClock(
       .strokeColor(isMajor ? WS_COLORS.ink : WS_COLORS.soft)
       .stroke();
   }
+  const cardinalOnly = r < 26;
+  const numFont = r < 14 ? 4.6 : r < 20 ? 5.4 : r < 34 ? 6.0 : 7.5;
+  const lr = r < 14 ? r * 0.66 : r < 34 ? r * 0.72 : r - 12.5;
   for (let n = 1; n <= 12; n++) {
+    if (cardinalOnly && n % 3 !== 0) continue;
     const ang = ((n * 30 - 90) * Math.PI) / 180;
-    const lr = r - 12.5;
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(numFont)
       .fillColor(WS_COLORS.ink)
-      .text(String(n), cx + lr * Math.cos(ang) - 7, cy + lr * Math.sin(ang) - 3.5, {
+      .text(String(n), cx + lr * Math.cos(ang) - 7, cy + lr * Math.sin(ang) - numFont * 0.45, {
         width: 14,
         align: 'center',
         lineBreak: false,
@@ -1610,14 +1667,16 @@ function drawLinePlot(
       });
 
     const count = Math.max(0, Math.min(8, spec.counts?.[i] ?? 0));
-    const stackSpace = Math.max(7, Math.min(10, (baseY - y - 6) / Math.max(1, count)));
-    const xFontSize = stackSpace < 8.5 ? 7 : 8;
+    const availStackH = Math.max(18, baseY - y - 10);
+    const stackSpace = Math.min(10, availStackH / Math.max(1, count));
+    const xFontSize = Math.max(5.0, Math.min(8, stackSpace * 0.88));
+    const firstXBottomOffset = Math.max(9, Math.min(12, stackSpace + 2));
     for (let k = 0; k < count; k++) {
       doc
         .font('Helvetica-Bold')
         .fontSize(xFontSize)
         .fillColor(WS_COLORS.amberText)
-        .text('X', tx - 6, baseY - 12 - k * stackSpace, { width: 12, align: 'center', lineBreak: false });
+        .text('X', tx - 6, baseY - firstXBottomOffset - k * stackSpace, { width: 12, align: 'center', lineBreak: false });
     }
   }
 }
@@ -1678,18 +1737,21 @@ function drawBeaker(
   };
 
   if (hasTwo) {
-    const bw = 42;
-    const bh = Math.min(66, h - 22);
-    const by = y + 14;
-    const oxA = x + 44;
-    const oxB = x + 150;
+    const narrow = w < 270;
+    const bw = narrow ? 32 : 42;
+    const bh = Math.min(66, h - 18);
+    const by = y + 12;
+    const oxA = narrow ? x + 34 : x + 44;
+    const oxB = narrow ? oxA + bw + 40 : x + 150;
     drawSingleBeaker(oxA, by, bw, bh, spec.fillMl, 'A');
     drawSingleBeaker(oxB, by, bw, bh, spec.secondFillMl!, 'B');
+    const maxX = oxB + bw + 6;
+    const maxW = Math.max(44, x + w - maxX - 2);
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(narrow ? 6.8 : 7.5)
       .fillColor(WS_COLORS.ink)
-      .text(`Max: ${cap} ${unit}`, oxB + bw + 8, by + bh / 2 - 4, { width: 92, lineBreak: false });
+      .text(`Max: ${cap} ${unit}`, maxX, by + bh / 2 - 4, { width: maxW, lineBreak: false });
   } else {
     const bw = 48;
     const bh = Math.min(76, h - 18);
@@ -1728,19 +1790,20 @@ function drawScale(
     doc.circle(cx, cy, r).fillAndStroke(WS_COLORS.white, WS_COLORS.ink);
 
     const ticks = 10;
+    const compactDial = r < 32;
     for (let i = 0; i <= ticks; i++) {
       const frac = i / ticks;
       const deg = -225 + frac * 270;
       const rad = (deg * Math.PI) / 180;
       const isMajor = i % 2 === 0;
-      const rIn = isMajor ? r - 7 : r - 4;
+      const rIn = isMajor ? Math.max(2, r - (r < 18 ? 4 : 7)) : Math.max(2, r - (r < 18 ? 2.5 : 4));
       doc
         .moveTo(cx + rIn * Math.cos(rad), cy + rIn * Math.sin(rad))
         .lineTo(cx + r * Math.cos(rad), cy + r * Math.sin(rad))
         .lineWidth(isMajor ? 1.1 : 0.6)
         .strokeColor(WS_COLORS.darkBorder)
         .stroke();
-      if (isMajor) {
+      if (!compactDial && isMajor) {
         const val = Number((maxVal * frac).toFixed(1));
         doc
           .font('Helvetica-Bold')
@@ -1754,30 +1817,43 @@ function drawScale(
       }
     }
 
+    if (compactDial) {
+      const endFont = r < 18 ? 5.0 : 5.6;
+      doc.font('Helvetica-Bold').fontSize(endFont).fillColor(WS_COLORS.muted);
+      doc.text('0', cx - r - 15, cy + r * 0.35 - 2, { width: 13, align: 'right', lineBreak: false });
+      doc.text(String(maxVal), cx + r + 3, cy + r * 0.35 - 2, { width: 22, align: 'left', lineBreak: false });
+      if (r >= 20) {
+        const midVal = Number((maxVal * 0.5).toFixed(1));
+        doc.text(String(midVal), cx - 10, cy - r + 4, { width: 20, align: 'center', lineBreak: false });
+      }
+    }
+
     const pointerDeg = -225 + (mass / maxVal) * 270;
     const pointerRad = (pointerDeg * Math.PI) / 180;
     doc
       .moveTo(cx, cy)
-      .lineTo(cx + (r - 10) * Math.cos(pointerRad), cy + (r - 10) * Math.sin(pointerRad))
+      .lineTo(cx + Math.max(4, r - (r < 18 ? 5 : 10)) * Math.cos(pointerRad), cy + Math.max(4, r - (r < 18 ? 5 : 10)) * Math.sin(pointerRad))
       .lineWidth(1.8)
       .strokeColor(WS_COLORS.amberStroke)
       .stroke();
-    doc.circle(cx, cy, 2.4).fill(WS_COLORS.ink);
+    doc.circle(cx, cy, r < 16 ? 1.8 : 2.4).fill(WS_COLORS.ink);
+    const unitFont = r < 18 ? 5.8 : r < 28 ? 6.5 : 7.5;
+    const unitY = compactDial ? cy + Math.max(2, r * 0.42) : cy + r - 12;
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(unitFont)
       .fillColor(WS_COLORS.ink)
-      .text(unit, cx - 12, cy + r - 12, { width: 24, align: 'center', lineBreak: false });
+      .text(unit, cx - 12, unitY, { width: 24, align: 'center', lineBreak: false });
   };
 
   if (hasTwo) {
-    const r = Math.min(34, (h - 20) / 2);
-    const cy = y + h / 2 + 6;
+    const r = Math.min(34, Math.max(10, (h - 14) / 2));
+    const cy = y + h / 2 + 5;
     drawSingleDial(x + w * 0.28, cy, r, spec.massKg, 'A');
     drawSingleDial(x + w * 0.72, cy, r, spec.secondMassKg!, 'B');
   } else {
-    const r = Math.min(40, (h - 14) / 2);
-    drawSingleDial(x + w / 2, y + h / 2 + 2, r, spec.massKg);
+    const r = Math.min(40, Math.max(11, (h - 6) / 2));
+    drawSingleDial(x + w / 2, y + h / 2 + 1, r, spec.massKg);
   }
 }
 
@@ -1979,33 +2055,39 @@ function drawMultiplesStrip(
 ): void {
   const nums = spec.numbers.slice(0, 4);
   const len = Math.max(2, Math.min(12, spec.length ?? 6));
-  const rowGap = 4;
+  const rowGap = 3.5;
   const rowH = Math.min(20, (h - (nums.length - 1) * rowGap) / nums.length);
-  const labelW = 84;
-  const trackX = x + labelW + 6;
-  const boxGap = 4;
-  const boxW = Math.min(44, (w - labelW - 16 - (len - 1) * boxGap) / len);
+  const narrow = w < 280;
+  const labelW = narrow ? 66 : 84;
+  const trackX = x + labelW + 4;
+  const boxGap = narrow ? 2.2 : 4;
+  const boxW = Math.min(44, (w - labelW - 10 - (len - 1) * boxGap) / len);
 
   nums.forEach((num, rIdx) => {
     const ry = y + rIdx * (rowH + rowGap);
     doc
       .font('Helvetica-Bold')
-      .fontSize(8)
+      .fontSize(narrow ? 6.6 : 8)
       .fillColor(WS_COLORS.ink)
-      .text(`Multiples of ${num}:`, x, ry + rowH / 2 - 4, {
+      .text(`Multiples of ${num}:`, x, ry + rowH / 2 - 3.5, {
         width: labelW,
         align: 'right',
         lineBreak: false,
       });
     for (let i = 0; i < len; i++) {
       const bx = trackX + i * (boxW + boxGap);
-      doc.roundedRect(bx, ry, boxW, rowH, 3).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
+      doc.roundedRect(bx, ry, boxW, rowH, 2.5).fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
       if (i === 0) {
+        const numStr = String(num);
+        let numFont = 8.5;
+        doc.font('Helvetica-Bold').fontSize(numFont);
+        while (numFont > 4.8 && doc.widthOfString(numStr) > boxW - 2) {
+          numFont -= 0.4;
+          doc.fontSize(numFont);
+        }
         doc
-          .font('Helvetica-Bold')
-          .fontSize(8.5)
           .fillColor(WS_COLORS.indigoText)
-          .text(String(num), bx, ry + rowH / 2 - 4, { width: boxW, align: 'center', lineBreak: false });
+          .text(numStr, bx, ry + Math.max(1.5, (rowH - numFont) / 2), { width: boxW, align: 'center', lineBreak: false });
       }
     }
   });
@@ -2294,14 +2376,16 @@ function drawBaseTenChart(
     doc.roundedRect(cx, y, colW, boxH, 3).fillAndStroke(WS_COLORS.slateBg, WS_COLORS.darkBorder);
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(colW < 52 ? 6.8 : 7.5)
       .fillColor(WS_COLORS.ink)
       .text('Hundreds', cx, y + 3, { width: colW, align: 'center', lineBreak: false });
+    const hStep = Math.min(24, (colW - 10) / 3);
+    const hW = Math.max(8, Math.min(18, hStep - 3));
     for (let i = 0; i < safeH; i++) {
       const bc = i % 3;
       const br = Math.floor(i / 3);
       doc
-        .rect(cx + 8 + bc * 24, y + 14 + br * 14, 18, 11)
+        .rect(cx + 5 + bc * hStep, y + 14 + br * 13, hW, 10)
         .fillAndStroke(WS_COLORS.white, WS_COLORS.darkBorder);
     }
     if (spec.showValueBoxes) {
@@ -2319,14 +2403,16 @@ function drawBaseTenChart(
     doc.roundedRect(cx, y, colW, boxH, 3).fillAndStroke(WS_COLORS.white, WS_COLORS.amberStroke);
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(colW < 52 ? 6.8 : 7.5)
       .fillColor(WS_COLORS.amberText)
       .text('Tens', cx, y + 3, { width: colW, align: 'center', lineBreak: false });
+    const tStep = Math.min(9, (colW - 8) / 10);
+    const tW = Math.max(2.2, Math.min(6, tStep - 1.2));
     for (let i = 0; i < safeT; i++) {
       const bc = i % 10;
       const br = Math.floor(i / 10);
       doc
-        .rect(cx + 6 + bc * 9, y + 14 + br * 22, 6, 18)
+        .rect(cx + 4 + bc * tStep, y + 14 + br * 20, tW, 16)
         .fillAndStroke(WS_COLORS.amberStroke, WS_COLORS.amberText);
     }
     if (spec.showValueBoxes) {
@@ -2344,14 +2430,16 @@ function drawBaseTenChart(
     doc.roundedRect(cx, y, colW, boxH, 3).fillAndStroke(WS_COLORS.white, WS_COLORS.emeraldStroke);
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(colW < 52 ? 6.8 : 7.5)
       .fillColor(WS_COLORS.emeraldText)
       .text('Ones', cx, y + 3, { width: colW, align: 'center', lineBreak: false });
+    const oStep = Math.min(15, (colW - 10) / 5);
+    const oW = Math.max(4, Math.min(9, oStep - 2));
     for (let i = 0; i < safeO; i++) {
       const bc = i % 5;
       const br = Math.floor(i / 5);
       doc
-        .rect(cx + 8 + bc * 15, y + 14 + br * 11, 9, 8)
+        .rect(cx + 5 + bc * oStep, y + 14 + br * 11, oW, 8)
         .fillAndStroke(WS_COLORS.emeraldStroke, WS_COLORS.emeraldText);
     }
     if (spec.showValueBoxes) {
@@ -2626,20 +2714,27 @@ function drawCoinTray(
   const trayH = h - 4;
   doc.roundedRect(x + 2, y + 2, trayW, trayH, 4).fillAndStroke(WS_COLORS.sand, WS_COLORS.border);
 
-  const perRow = Math.max(1, Math.min(10, Math.floor((trayW - 14) / 34)));
+  const defaultPerRow = Math.max(1, Math.min(10, Math.floor((trayW - 14) / 34)));
+  const maxRowsFit = Math.max(1, Math.floor((trayH - 8) / 30));
+  const needShrink = coins.length > defaultPerRow * maxRowsFit;
+  const coinStep = needShrink ? Math.max(20, Math.floor((trayW - 12) / Math.min(8, Math.ceil(coins.length / 2)))) : 34;
+  const rScale = needShrink ? Math.max(0.65, coinStep / 34) : 1;
+  const perRow = Math.max(1, Math.min(10, Math.floor((trayW - 10) / coinStep)));
+  const rowStep = needShrink ? Math.max(20, Math.floor((trayH - 8) / Math.max(1, Math.ceil(coins.length / perRow)))) : 30;
   coins.forEach((coin, idx) => {
     const meta = PDF_COIN_META[coin];
+    const rScaled = meta.r * rScale;
     const col = idx % perRow;
     const row = Math.floor(idx / perRow);
-    const cx = x + 22 + col * 34;
-    const cy = y + 20 + row * 30;
-    if (cy + meta.r > y + trayH) return;
-    doc.circle(cx, cy, meta.r).fillAndStroke(meta.fill, meta.stroke);
+    const cx = x + 16 + col * coinStep;
+    const cy = y + 16 + row * rowStep;
+    if (cy + rScaled > y + trayH + 1) return;
+    doc.circle(cx, cy, rScaled).fillAndStroke(meta.fill, meta.stroke);
     doc
       .font('Helvetica-Bold')
-      .fontSize(coin === 'dime' ? 6.5 : 7.5)
+      .fontSize((coin === 'dime' ? 6.5 : 7.5) * rScale)
       .fillColor(meta.text)
-      .text(meta.short, cx - meta.r, cy - 3.5, { width: meta.r * 2, align: 'center', lineBreak: false });
+      .text(meta.short, cx - rScaled, cy - 3.5 * rScale, { width: rScaled * 2, align: 'center', lineBreak: false });
   });
 
   const badgeX = x + trayW + 10;
@@ -2683,7 +2778,7 @@ function drawClockFace(
 ): void {
   const cx = x + w / 2 - 22;
   const cy = y + h / 2;
-  const r = Math.min(42, (h - 10) / 2, (w - 80) / 2);
+  const r = Math.min(42, Math.max(9, (h - 4) / 2), (w - 80) / 2);
   const precision = spec.precision ?? '5-min';
   const hideDigital = spec.hideDigital ?? true;
 
@@ -2693,7 +2788,7 @@ function drawClockFace(
     if (precision === 'half-hour' && i !== 0 && i !== 30) continue;
     const ang = ((i * 6 - 90) * Math.PI) / 180;
     const isMajor = i % 5 === 0;
-    const rIn = isMajor ? r - 6 : r - 3;
+    const rIn = isMajor ? Math.max(2, r - (r < 20 ? 3.5 : 6)) : Math.max(2, r - (r < 20 ? 2 : 3));
     doc
       .moveTo(cx + rIn * Math.cos(ang), cy + rIn * Math.sin(ang))
       .lineTo(cx + (r - 1) * Math.cos(ang), cy + (r - 1) * Math.sin(ang))
@@ -2701,14 +2796,17 @@ function drawClockFace(
       .strokeColor(isMajor ? WS_COLORS.ink : WS_COLORS.soft)
       .stroke();
   }
+  const cardinalOnly = r < 26;
+  const numFont = r < 14 ? 4.6 : r < 20 ? 5.4 : r < 34 ? 6.0 : 7.5;
+  const lr = r < 14 ? r * 0.66 : r < 34 ? r * 0.72 : r - 12.5;
   for (let n = 1; n <= 12; n++) {
+    if (cardinalOnly && n % 3 !== 0) continue;
     const ang = ((n * 30 - 90) * Math.PI) / 180;
-    const lr = r - 12.5;
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(numFont)
       .fillColor(WS_COLORS.ink)
-      .text(String(n), cx + lr * Math.cos(ang) - 7, cy + lr * Math.sin(ang) - 3.5, {
+      .text(String(n), cx + lr * Math.cos(ang) - 7, cy + lr * Math.sin(ang) - numFont * 0.45, {
         width: 14,
         align: 'center',
         lineBreak: false,
@@ -3386,11 +3484,12 @@ export function drawWorkspaceArea(
   // Clip strictly inside the rounded box so no drawing can ever escape
   doc.rect(x + 2, y + 2, width - 4, height - 4).clip();
 
-  const isSplit = SPLIT_LAYOUT_KINDS.has(workspace.kind);
-  const drawX = x + 8;
-  const drawY = y + 6;
-  const drawW = isSplit ? Math.floor(width * 0.62) : width - 16;
-  const drawH = isSplit ? height - 12 : height - 24;
+  const isCompactWidth = width < 320;
+  const isSplit = !isCompactWidth && SPLIT_LAYOUT_KINDS.has(workspace.kind);
+  const drawX = isCompactWidth ? x + 6 : x + 8;
+  const drawY = isCompactWidth ? y + 4 : y + 6;
+  const drawW = isCompactWidth ? width - 12 : isSplit ? Math.floor(width * 0.62) : width - 16;
+  const drawH = isCompactWidth ? height - 20 : isSplit ? height - 12 : height - 24;
 
   switch (workspace.kind) {
     case 'box-division':
@@ -3503,6 +3602,9 @@ export function drawWorkspaceArea(
       .fillColor(WS_COLORS.soft)
       .text('Show your thinking:', divX + 8, y + 8, { width: width - drawW - 28, lineBreak: false });
     drawAnswerLine(doc, divX + 8, y + height - 16, width - drawW - 28);
+  } else if (isCompactWidth) {
+    const ansW = Math.min(130, width - 12);
+    drawAnswerLine(doc, x + width - ansW - 6, y + height - 14, ansW, true);
   } else {
     drawAnswerLine(doc, x + width - 172, y + height - 15, 162);
   }

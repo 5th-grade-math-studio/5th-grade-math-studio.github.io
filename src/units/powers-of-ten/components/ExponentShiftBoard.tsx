@@ -26,12 +26,12 @@ export function ExponentShiftBoard({
 
   const expandedContent = (
     <>
-      <span className="role-amber rounded-xl border-2 px-3 py-1 text-xl font-black">{info.symbol}</span>
-      <span className="font-black text-[var(--ink-soft)]">=</span>
+      <span className="role-amber rounded-xl border-2 px-3 py-1 text-xl font-black">{info.symbol}</span>{' '}
+      <span className="font-black text-[var(--ink-soft)]">=</span>{' '}
       {revealExpanded ? (
         <>
-          <span className="tabular-nums text-sm font-extrabold text-amber-950 sm:text-base">{info.expanded}</span>
-          <span className="font-black text-[var(--ink-soft)]">=</span>
+          <span className="tabular-nums text-sm font-extrabold text-amber-950 sm:text-base">{info.expanded}</span>{' '}
+          <span className="font-black text-[var(--ink-soft)]">=</span>{' '}
           <span className="role-slate tabular-nums rounded-xl border px-3 py-1 text-lg font-black">{info.valueStr}</span>
         </>
       ) : (
@@ -48,10 +48,10 @@ export function ExponentShiftBoard({
         {revealShift && isMul ? <ArrowLeft className="h-3.5 w-3.5" /> : null}
         {isMul ? '×' : '÷'} {info.symbol}
         {revealShift && !isMul ? <ArrowRight className="h-3.5 w-3.5" /> : null}
-      </span>
+      </span>{' '}
       {revealShift ? (
         <span className="mt-1 text-[10px] font-bold text-[var(--ink-soft)]">
-          {isMul ? `digits ← ${info.exponent} (bigger)` : `digits → ${info.exponent} (smaller)`}
+          {isMul ? `digits ← ${info.exponent} bigger` : `digits → ${info.exponent} smaller`}
         </span>
       ) : (
         <span className="mt-1 rounded-md border border-dashed border-indigo-300 bg-indigo-50/40 px-2 py-0.5 text-[10px] font-bold text-indigo-800/80">
@@ -74,7 +74,7 @@ export function ExponentShiftBoard({
           type="button"
           onClick={() => onTogglePart?.('expanded')}
           aria-pressed={revealExpanded}
-          aria-label={`Exponent meaning for ${info.symbol}: ${revealExpanded ? 'revealed' : 'hidden'}. Tap to toggle.`}
+          aria-label={`${info.symbol} = ${revealExpanded ? `${info.expanded} = ${info.valueStr}` : '?'} — exponent meaning (${revealExpanded ? 'revealed' : 'hidden'}, tap to toggle)`}
           className={`flex min-h-[44px] w-full flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-amber-200 bg-amber-50/70 px-4 py-3 text-center transition hover:border-amber-400 focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
             spotlightPart === 'expanded' ? 'ring-3 ring-amber-400' : ''
           }`}
@@ -102,7 +102,7 @@ export function ExponentShiftBoard({
             type="button"
             onClick={() => onTogglePart?.('shift')}
             aria-pressed={revealShift}
-            aria-label={`Shift direction for ${isMul ? 'multiply' : 'divide'} ${info.symbol}: ${revealShift ? 'revealed' : 'hidden'}. Tap to toggle.`}
+            aria-label={`${isMul ? '×' : '÷'} ${info.symbol} ${revealShift ? (isMul ? `digits ← ${info.exponent} bigger` : `digits → ${info.exponent} smaller`) : 'direction ?'} — shift direction (${revealShift ? 'revealed' : 'hidden'}, tap to toggle)`}
             className={`flex min-h-[44px] flex-col items-center rounded-xl px-2 py-1 transition hover:bg-amber-50/60 focus-visible:ring-3 focus-visible:ring-teal-700/45 ${
               spotlightPart === 'shift' ? 'ring-3 ring-amber-400' : ''
             }`}

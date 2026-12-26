@@ -252,8 +252,14 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
   };
 
   const handleCheck = useCallback(() => {
-    if (!gInput.trim()) return;
-    const val = Number.parseInt(gInput.replace(/,/g, ''), 10);
+    const raw = gInput.replace(/,/g, '').trim();
+    if (!raw) return;
+    if (!/^\d+$/.test(raw)) {
+      playSound('nudge');
+      setGFeedback({ kind: 'err', text: 'Enter a whole number.' });
+      return;
+    }
+    const val = Number.parseInt(raw, 10);
 
     if (mode === 'sprint') {
       if (sprintRevealed) return;
@@ -385,6 +391,7 @@ export function WholeMultiplyStudio({ params, updateParams }: WholeMultiplyStudi
 
   return (
     <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 5 Unit 4: Multi-Digit Multiplication Studio</h1>
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {

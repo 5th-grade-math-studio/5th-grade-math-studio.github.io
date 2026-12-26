@@ -66,12 +66,13 @@ export function EqualShareBarsSvg({
 
     const fairCaption = captionOverride ?? defaultCaption;
 
+    const interactiveAny = Boolean(onToggleBar);
     return (
       <div className="space-y-2.5">
         <svg
           viewBox={`0 0 368 ${svgH}`}
           className="mx-auto w-full max-w-[440px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-1"
-          role="img"
+          role={interactiveAny ? 'group' : 'img'}
           aria-label={`${sandwiches} sandwiches shared among ${people} people`}
         >
           {Array.from({ length: rows }).map((_, r) => {
@@ -223,7 +224,7 @@ export function EqualShareBarsSvg({
       <svg
         viewBox={`0 0 360 ${svgH}`}
         className="mx-auto w-full max-w-[440px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-1"
-        role="img"
+        role={showGroupChips ? 'group' : 'img'}
         aria-label={`${whole} times ${frac.num}/${frac.den}`}
       >
         {Array.from({ length: shownWholes }).map((_, wIdx) => {

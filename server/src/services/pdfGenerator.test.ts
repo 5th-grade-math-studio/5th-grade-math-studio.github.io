@@ -118,7 +118,7 @@ describe('generateWorksheetPdf', () => {
     expect(raw).toMatch(/\/Count\s+1\b/);
   });
 
-  it('paginates 6-problem worksheets cleanly without overflow blank pages', async () => {
+  it('paginates 6-problem worksheets onto exactly 2 pages (Student Front + Teacher Key Back)', async () => {
     const problems = Array.from({ length: 6 }, (_, i) => ({
       id: i + 1,
       unitLabel: `Unit ${i + 1}`,
@@ -131,7 +131,7 @@ describe('generateWorksheetPdf', () => {
 
     const buffer = await generateWorksheetPdf({
       title: 'Grade 4 Multiplication Practice',
-      subtitle: '6-Problem Multi-Page Worksheet',
+      subtitle: '6-Problem 2-Page Worksheet',
       directions: 'Show your work in each box.',
       grade: 4,
       includeAnswerKey: true,
@@ -141,8 +141,8 @@ describe('generateWorksheetPdf', () => {
     expect(buffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
     const raw = buffer.toString('latin1');
     const pageMatches = raw.match(/\/Type\s*\/Page\b/g) ?? [];
-    expect(pageMatches.length).toBe(3);
-    expect(raw).toMatch(/\/Count\s+3\b/);
+    expect(pageMatches.length).toBe(2);
+    expect(raw).toMatch(/\/Count\s+2\b/);
   });
 
   it('includes Language: Spanish (Español) badge, keeps English structural headers, and renders Spanish Latin-1 text', async () => {
@@ -724,14 +724,14 @@ describe('generateWorksheetPdf', () => {
 
     expect(upperBuffer.subarray(0, 6).toString('latin1')).toBe('%PDF-1');
     const upperPages = extractPdfPagesText(upperBuffer);
-    expect(upperPages).toHaveLength(3);
+    expect(upperPages).toHaveLength(2);
     expect(upperPages[0]).toContain('* * * * *');
     expect(upperPages[0]).toContain('(__)');
     expect(upperPages[0]).toContain('Area = 27');
     const studentText = upperPages.slice(0, -1).join('\n');
     expect(studentText).toContain('1.4');
     expect(studentText).toContain('1.35');
-    expect(upperPages[2]).toContain('Teacher Answer Key');
+    expect(upperPages[1]).toContain('Teacher Answer Key');
 
     // 2. K-2 new workspaces: k2-compare (all variants + equal-value number-line), k2-shape-diagram (all variants), and ruler-measure with startUnit
     const k2Specs: PdfWorkspaceSpec[] = [
@@ -909,10 +909,11 @@ describe('generateWorksheetPdf', () => {
     });
 
     const pagesInfo = extractPdfPagesInfo(buf);
-    expect(pagesInfo.length).toBeGreaterThanOrEqual(4);
+    expect(pagesInfo).toHaveLength(2);
     const geom = auditPdfPageGeometry(pagesInfo);
     expect(geom.collisions).toEqual([]);
     expect(geom.boundsViolations).toEqual([]);
     expect(pagesInfo[0].text).toContain('Language: Spanish (Español)');
+    expect(pagesInfo[1].text).toContain('Teacher Answer Key');
   });
 });

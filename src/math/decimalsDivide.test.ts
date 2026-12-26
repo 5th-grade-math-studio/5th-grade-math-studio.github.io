@@ -70,6 +70,19 @@ describe('decimalsDivide engine', () => {
     expect(fb).toContain(String(bringUpStep.divisor));
   });
 
+  it('does not leak 0 in promptTip or diagnostic feedback when quotientDigit === 0 (8.16 ÷ 4 = 2.04)', () => {
+    const sol = solveDecimalDivision('8.16', '4');
+    expect(sol.quotientCompact).toBe('2.04');
+    const divZero = sol.steps.find((s) => s.placeLabel === 'Tenths' && s.phase === 'divide')!;
+    const mulZero = sol.steps.find((s) => s.placeLabel === 'Tenths' && s.phase === 'multiply')!;
+    expect(divZero.quotientDigit).toBe(0);
+    expect(mulZero.expectedValue).toBe(0);
+    expect(divZero.promptTip).not.toMatch(/(?<!\d)0(?!\d)/);
+    expect(mulZero.promptTip).not.toMatch(/(?<!\d)0(?!\d)/);
+    expect(getDecimalDivisionFeedback(divZero, 2)).not.toMatch(/(?<!\d)0(?!\d)/);
+    expect(getDecimalDivisionFeedback(mulZero, 4)).not.toMatch(/(?<!\d)0(?!\d)/);
+  });
+
   it('generates valid mixed decimal division problems', () => {
     for (let i = 0; i < 15; i++) {
       const p = generateDecimalDivisionProblem({ kind: 'mixed' });

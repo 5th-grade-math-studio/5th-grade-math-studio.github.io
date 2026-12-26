@@ -695,6 +695,7 @@ export function DecimalsPlaceValueStudio({ params, updateParams }: DecimalsPlace
 
   return (
     <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 5 Unit 5: Decimal Place Value Studio</h1>
       <ModeSwitcher
         mode={mode}
         onChange={handleModeChange}

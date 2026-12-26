@@ -45,7 +45,7 @@ export function FractionOpsHelper({
       className="flex flex-col rounded-2xl border-2 border-amber-300 bg-[#fffdf8] p-2.5 shadow-xs sm:p-3"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-extrabold text-amber-950">{title}</h3>
+        <h2 className="text-sm font-extrabold text-amber-950">{title}</h2>
         {onHide && (
           <button
             type="button"

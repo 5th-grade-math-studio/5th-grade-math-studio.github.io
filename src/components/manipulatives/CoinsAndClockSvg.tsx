@@ -304,7 +304,7 @@ export function AnalogClockK2Svg({
           <button
             type="button"
             onClick={() => onStepMinutes(-stepDelta)}
-            aria-label={`Move clock back ${stepDelta} minutes`}
+            aria-label={`−${stepDelta} min — move clock back ${stepDelta} minutes`}
             className="inline-flex min-h-[48px] min-w-[64px] cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-900 transition hover:bg-slate-100"
           >
             −{stepDelta} min
@@ -312,7 +312,7 @@ export function AnalogClockK2Svg({
           <button
             type="button"
             onClick={() => onStepMinutes(stepDelta)}
-            aria-label={`Move clock forward ${stepDelta} minutes`}
+            aria-label={`+${stepDelta} min — move clock forward ${stepDelta} minutes`}
             className="inline-flex min-h-[48px] min-w-[64px] cursor-pointer items-center justify-center rounded-xl border border-indigo-400 bg-indigo-50 px-3 py-1.5 text-xs font-extrabold text-indigo-950 transition hover:bg-indigo-100"
           >
             +{stepDelta} min

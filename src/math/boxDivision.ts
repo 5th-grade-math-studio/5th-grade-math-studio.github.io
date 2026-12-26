@@ -184,7 +184,7 @@ export function solveBoxDivision(dividend: number, divisor: number): BoxDivision
     // Step 1: Divide
     const leadingZeroTip =
       quotientDigit === 0
-        ? `Tip: Since ${divisor} is bigger than ${workingValue}, enter 0 to hold the place value!`
+        ? `Tip: Since ${divisor} is bigger than ${workingValue}, no whole groups fit here — hold the ${meta.label.toLowerCase()} place!`
         : `Tip: Find the biggest multiple of ${divisor} that fits into ${workingValue}, or click a row in the Easy Multiples helper.`;
 
     steps.push({
@@ -404,7 +404,7 @@ export function getDivisionDiagnosticFeedback(
 
   if (step.phase === 'divide') {
     if (step.quotientDigit === 0 && userValue > 0) {
-      return `Too big! ${step.divisor} × ${userValue} = ${userValue * step.divisor}, which is larger than ${step.workingValue}. Enter 0 to hold the ${step.placeLabel.toLowerCase()} place!`;
+      return `Too big! ${step.divisor} × ${userValue} = ${userValue * step.divisor}, which is larger than ${step.workingValue}. No whole groups fit — hold the ${step.placeLabel.toLowerCase()} place!`;
     }
     if (userValue > 9) {
       return isSprint
@@ -423,7 +423,7 @@ export function getDivisionDiagnosticFeedback(
 
   if (step.phase === 'multiply') {
     if (step.quotientDigit === 0) {
-      return `Close! Remember: 0 × ${step.divisor} = 0.`;
+      return `Close! How many are in ${step.quotientDigit} groups of ${step.divisor}?`;
     }
     if (userValue === step.workingValue) {
       return `Careful — ${step.workingValue} is the dividend in this box. Multiply ${step.quotientDigit} × ${step.divisor}.`;

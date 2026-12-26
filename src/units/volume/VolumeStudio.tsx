@@ -544,8 +544,14 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   };
 
   const handleGuidedCheck = useCallback(() => {
-    if (gSolved || !gInput.trim()) return;
-    const val = Number.parseInt(gInput.trim(), 10);
+    const raw = gInput.trim();
+    if (gSolved || !raw) return;
+    if (!/^\d+$/.test(raw)) {
+      playSound('nudge');
+      setGFeedback({ kind: 'error', text: 'Enter a whole number.' });
+      return;
+    }
+    const val = Number.parseInt(raw, 10);
 
     if (tab === 'prism') {
       if (gStep === 0) {
@@ -666,8 +672,14 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
   };
 
   const handleSprintCheck = useCallback(() => {
-    if (sprintRevealed || !sprintInput.trim()) return;
-    const val = Number.parseInt(sprintInput.trim(), 10);
+    const raw = sprintInput.trim();
+    if (sprintRevealed || !raw) return;
+    if (!/^\d+$/.test(raw)) {
+      playSound('nudge');
+      setSprintStatus({ kind: 'err', text: 'Enter a whole number.' });
+      return;
+    }
+    const val = Number.parseInt(raw, 10);
 
     if (sprintQ.kind === 'prism' && sprintPrismSol && sprintQ.dims) {
       if (sprintStep === 0) {
@@ -921,6 +933,7 @@ export function VolumeStudio({ params, updateParams }: VolumeStudioProps) {
 
   return (
     <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 5 Unit 1: Volume &amp; Unit Cubes Studio</h1>
       <ModeSwitcher
         mode={mode}
         onChange={handleModeChange}

@@ -66,7 +66,7 @@ export function FractionAreaGridSvg({
     <svg
       viewBox={`0 0 ${svgW} ${svgH}`}
       className="mx-auto w-full max-w-[380px] select-none rounded-2xl border border-[var(--border-warm)] bg-white p-1.5"
-      role="img"
+      role={interactive ? 'group' : 'img'}
       aria-label={`Fraction area model ${solution.aLabel} times ${solution.bLabel}`}
     >
       <defs>

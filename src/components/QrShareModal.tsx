@@ -219,7 +219,11 @@ export function QrShareModal({
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        <div
+          tabIndex={0}
+          aria-label="QR code sharing details"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/50 focus-visible:ring-inset sm:p-5"
+        >
           <div className="flex flex-col items-center">
             {qr ? (
               <div className="rounded-2xl border-2 border-slate-900 bg-white p-3 shadow-xs">
@@ -255,7 +259,11 @@ export function QrShareModal({
             <div className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
               Stateless Share Link
             </div>
-            <p className="mt-0.5 max-h-20 overflow-y-auto break-all font-mono text-[11px] font-semibold text-[var(--ink)]">
+            <p
+              tabIndex={0}
+              aria-label="Stateless share link URL"
+              className="mt-0.5 max-h-20 overflow-y-auto break-all font-mono text-[11px] font-semibold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/50 focus-visible:ring-inset"
+            >
               {url}
             </p>
           </div>

@@ -909,6 +909,7 @@ export function FractionOperationsStudio({ params, updateParams }: FractionOpera
 
   return (
     <main className="@container mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 4 Unit 3: Fraction Operations Lab</h1>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />

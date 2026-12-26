@@ -73,7 +73,7 @@ export function G4AreaModelBoard({
                       type="button"
                       disabled={!onToggleCell}
                       onClick={() => onToggleCell?.(cell.index)}
-                      aria-label={`${rp.label} times ${cp.label} box ${shown ? `equals ${formatInt(cell.product)}` : 'hidden'}`}
+                      aria-label={`${formatInt(rp.value)} × ${formatInt(cp.value)} ${shown ? `${formatInt(cell.product)} — ${rp.label} times ${cp.label} box equals ${formatInt(cell.product)}` : '? — hidden'}`}
                       className={`flex min-h-[70px] flex-col items-center justify-center rounded-xl border-2 px-1.5 py-2 transition sm:min-h-[78px] ${
                         shown
                           ? 'role-emerald animate-step-pop shadow-xs'
@@ -92,9 +92,11 @@ export function G4AreaModelBoard({
                               : ''
                       } ${onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
-                      <span className={`tabular-nums text-xs font-bold ${shown ? 'text-emerald-900' : 'text-emerald-800'}`}>
+                      <span
+                        className={`tabular-nums text-xs font-bold ${shown ? 'text-emerald-900' : 'text-emerald-800'}`}
+                      >
                         {formatInt(rp.value)} × {formatInt(cp.value)}
-                      </span>
+                      </span>{' '}
                       <span className="tabular-nums text-base font-black sm:text-xl">
                         {shown ? formatInt(cell.product) : '?'}
                       </span>

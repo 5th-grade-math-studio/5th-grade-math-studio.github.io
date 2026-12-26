@@ -80,7 +80,7 @@ export function WholeAreaModelBoard({
                               : ''
                       } ${onToggleCell ? 'cursor-pointer hover:brightness-97' : 'cursor-default'}`}
                     >
-                      <span className="tabular-nums text-xs font-bold opacity-80">
+                      <span className="tabular-nums text-xs font-bold">
                         {rp.value}×{cp.value}
                       </span>
                       <span className="tabular-nums text-base font-black sm:text-xl">

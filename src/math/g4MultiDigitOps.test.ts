@@ -136,7 +136,25 @@ describe('g4MultiDigitOps box division solver & diagnostics', () => {
     expect(tensDivideStep!.expectedValue).toBe(0);
 
     const stepFeedback = getDivisionStepFeedback(tensDivideStep!, 3);
-    expect(stepFeedback).toContain('2 is smaller than 8, so 0 groups fit here');
+    expect(stepFeedback).toContain('2 is smaller than 8, so no whole groups fit here');
+    expect(stepFeedback).not.toMatch(/(?<!\d)0(?!\d)/);
+
+    const zeroMultiplyStep = sol.steps.find((s) => s.place === 'tens' && s.phase === 'multiply');
+    expect(zeroMultiplyStep).toBeDefined();
+    expect(zeroMultiplyStep!.promptTip).not.toMatch(/(?<!\d)0(?!\d)/);
+    expect(getDivisionStepFeedback(zeroMultiplyStep!, 8)).not.toMatch(/(?<!\d)0(?!\d)/);
+
+    // Regression: solveDivide1d(816, 4) = 204 also keeps tens quotientDigit=0 tips and feedback non-spoiling
+    const solZero = solveDivide1d(816, 4);
+    expect(solZero.quotient).toBe(204);
+    const zDiv = solZero.steps.find((s) => s.place === 'tens' && s.phase === 'divide')!;
+    const zMul = solZero.steps.find((s) => s.place === 'tens' && s.phase === 'multiply')!;
+    expect(zDiv.expectedValue).toBe(0);
+    expect(zMul.expectedValue).toBe(0);
+    expect(zDiv.promptTip).not.toMatch(/(?<!\d)0(?!\d)/);
+    expect(zMul.promptTip).not.toMatch(/(?<!\d)0(?!\d)/);
+    expect(getDivisionStepFeedback(zDiv, 2)).not.toMatch(/(?<!\d)0(?!\d)/);
+    expect(getDivisionStepFeedback(zMul, 4)).not.toMatch(/(?<!\d)0(?!\d)/);
 
     const sprintFeedback = getDivisionSprintFeedback(sol, 23, 0);
     expect(sprintFeedback.ok).toBe(false);

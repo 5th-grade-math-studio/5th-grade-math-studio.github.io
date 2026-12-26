@@ -92,7 +92,7 @@ export function PlaceValueChart({
                     <span className="@min-[640px]:hidden">{meta.shortLabel}</span>
                     <span className="hidden uppercase @min-[640px]:inline">{meta.label}</span>
                   </span>
-                  <span className="mb-1 text-[9px] font-bold opacity-75 tabular-nums @min-[640px]:mb-1.5 @min-[640px]:text-[10px]">
+                  <span className="mb-1 text-[9px] font-bold tabular-nums @min-[640px]:mb-1.5 @min-[640px]:text-[10px]">
                     {meta.fractionLabel}
                   </span>
                   <div
@@ -107,7 +107,7 @@ export function PlaceValueChart({
                       <span className="text-base font-bold text-slate-300">·</span>
                     )}
                   </div>
-                  <span className="mt-1 truncate text-[9px] font-bold tabular-nums opacity-70 @min-[640px]:text-[10px]">
+                  <span className="mt-1 truncate text-[9px] font-bold tabular-nums @min-[640px]:text-[10px]">
                     {digit !== null && digit > 0
                       ? meta.power >= 0
                         ? digit * 10 ** meta.power

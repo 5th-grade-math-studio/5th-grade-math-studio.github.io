@@ -331,7 +331,12 @@ export function MathGlossaryModal({
         </div>
 
         {/* Glossary Entries List */}
-        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <div
+          ref={contentRef}
+          tabIndex={0}
+          aria-label="Math vocabulary glossary entries"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/50 focus-visible:ring-inset sm:p-6"
+        >
           {filteredEntries.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-warm)] bg-white p-8 text-center">
               <p className="text-sm font-black text-[var(--ink)]">No matching math terms found</p>

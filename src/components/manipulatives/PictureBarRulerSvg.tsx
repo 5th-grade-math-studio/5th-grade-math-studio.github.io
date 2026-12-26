@@ -618,7 +618,7 @@ export function ShapePartitionSvg({
                 type="button"
                 onClick={() => onTogglePart(idx)}
                 aria-pressed={isShaded}
-                aria-label={`Share ${idx + 1} of ${safeParts}`}
+                aria-label={`Part ${idx + 1} of ${safeParts}`}
                 className={`inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border-2 px-3 text-xs font-extrabold transition ${
                   isShaded
                     ? 'border-rose-500 bg-rose-100 text-rose-950 hover:bg-rose-200'

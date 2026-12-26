@@ -487,7 +487,14 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   );
 
   const handleCheckFactorInput = useCallback(() => {
-    const val = Number.parseInt(factorCheckInput.trim(), 10);
+    const raw = factorCheckInput.trim();
+    if (!raw) return;
+    if (!/^\d+$/.test(raw)) {
+      setFactorCheckResult({ ok: false, message: 'Enter a positive whole number.' });
+      playSound('nudge');
+      return;
+    }
+    const val = Number.parseInt(raw, 10);
     const fb = getFactorCheckFeedback(targetN, val);
     setFactorCheckResult({ ok: fb.ok, message: fb.message });
     playSound(fb.ok ? 'correct' : 'nudge');
@@ -521,7 +528,18 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
   const handleCheckMultGuided = useCallback(
     (overrideVal?: number) => {
       if (multSolved) return;
-      const candidate = overrideVal ?? Number.parseInt(multInput.trim(), 10);
+      let candidate: number;
+      if (overrideVal !== undefined) {
+        candidate = overrideVal;
+      } else {
+        const raw = multInput.trim();
+        if (!/^\d+$/.test(raw)) {
+          setMultFeedback({ ok: false, message: 'Enter a whole number greater than 0.' });
+          playSound('nudge');
+          return;
+        }
+        candidate = Number.parseInt(raw, 10);
+      }
       if (guidedMultKind === 'lcm' && baseB !== null) {
         if (!Number.isInteger(candidate) || candidate < 1) {
           setMultFeedback({ ok: false, message: 'Enter a whole number greater than 0.' });
@@ -583,6 +601,11 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
     if (sprintSolved || sprintProblem.kind === 'prime-check') return;
     const raw = sprintInput.trim();
     if (!raw) return;
+    if (!/^\d+$/.test(raw)) {
+      setSprintFeedback({ ok: false, message: 'Enter a whole number.' });
+      playSound('nudge');
+      return;
+    }
     const val = Number.parseInt(raw, 10);
     if (!Number.isInteger(val)) return;
 
@@ -1005,7 +1028,7 @@ export function FactorsMultiplesStudio({ params, updateParams }: FactorsMultiple
                     inputMode="numeric"
                     value={sprintInput}
                     disabled={sprintSolved}
-                    onChange={(e) => setSprintInput(e.target.value.replace(/[^\d]/g, ''))}
+                    onChange={(e) => setSprintInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSprintSubmitNumeric();
                     }}

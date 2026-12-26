@@ -135,7 +135,7 @@ export function RekenrekSvg({
                   type="button"
                   onClick={() => onSlideRow?.(rIdx, Math.max(0, leftCount - 1))}
                   disabled={leftCount <= 0}
-                  aria-label={`Slide 1 bead right on row ${rIdx + 1}`}
+                  aria-label={`−1 — slide 1 bead right on row ${rIdx + 1}`}
                   className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-black text-slate-900 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   −1
@@ -144,7 +144,7 @@ export function RekenrekSvg({
                   type="button"
                   onClick={() => onSlideRow?.(rIdx, Math.min(10, leftCount + 1))}
                   disabled={leftCount >= 10}
-                  aria-label={`Slide 1 bead left on row ${rIdx + 1}`}
+                  aria-label={`+1 — slide 1 bead left on row ${rIdx + 1}`}
                   className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border border-rose-400 bg-rose-50 px-3 text-sm font-black text-rose-900 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   +1

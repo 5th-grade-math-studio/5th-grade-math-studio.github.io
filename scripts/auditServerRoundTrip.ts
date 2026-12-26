@@ -2,11 +2,13 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildWorksheetPdfRequest } from '../src/components/worksheet/worksheetPdfRequest.ts';
+import { GRADE_LIST } from '../src/data/curriculum.ts';
 import {
   WORKSHEET_BUILDERS,
   buildPdfAuditRequests,
   withSeededMathRandom,
 } from '../src/math/diagramAudit/auditor.ts';
+import { EXIT_TICKET_TOPICS } from '../src/math/exitTicket.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,34 +26,43 @@ function main() {
   }
 
   const auditPayloads = buildPdfAuditRequests();
-  const exitSamples = [
-    auditPayloads.find((p) => p.generator.startsWith('gk-unit-1:')),
-    auditPayloads.find((p) => p.generator.startsWith('g3-unit-2:')),
-    auditPayloads.find((p) => p.generator.startsWith('unit-1:')),
-  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
-  for (const sample of exitSamples) {
-    payloads.push({ label: sample.generator, request: sample.request });
+
+  // All single-unit Exit Ticket topics across all grades (self-expanding)
+  const singleExitTopics = EXIT_TICKET_TOPICS.filter((t) => !t.id.endsWith('mixed'));
+  for (const topicMeta of singleExitTopics) {
+    const sample = auditPayloads.find(
+      (p) => p.surface === 'exit-ticket' && p.generator.startsWith(`${topicMeta.id}:`)
+    );
+    if (!sample) {
+      throw new Error(`Missing exit-ticket round-trip payload for topic "${topicMeta.id}".`);
+    }
+    payloads.push({ label: `exit-ticket:${sample.generator}`, request: sample.request });
   }
 
-  const reviewSamples = auditPayloads
-    .filter((p) => p.generator.startsWith('review-packet:'))
-    .slice(0, 6);
-  for (const sample of reviewSamples) {
-    payloads.push({ label: sample.generator, request: sample.request });
+  // Representative Review Packet requests across all grades
+  for (const g of GRADE_LIST) {
+    const gradeReviewSamples = auditPayloads.filter(
+      (p) =>
+        p.surface === 'review-packet' &&
+        p.generator.startsWith(`review-packet:g${g.grade}:`) &&
+        p.generator.endsWith(':s202605')
+    );
+    if (gradeReviewSamples.length === 0) {
+      throw new Error(`Missing review-packet round-trip payloads for grade ${g.grade}.`);
+    }
+    for (const sample of gradeReviewSamples) {
+      payloads.push({ label: sample.generator, request: sample.request });
+    }
   }
 
-  const wpMixed = auditPayloads.find((p) => p.generator === 'word-problem-studio:mixed');
-  const wpSpanishVocab = auditPayloads.find(
-    (p) =>
-      p.generator.startsWith('word-problem-studio:explicit:') &&
-      p.request.language === 'es' &&
-      (p.request.vocab?.length ?? 0) > 0
-  );
-  if (!wpMixed || !wpSpanishVocab) {
-    throw new Error('Missing expected word-problem-studio round-trip sample payloads.');
+  // Word Problem Studio payloads (all grades mixed + Spanish explicit + vocab)
+  const wpPayloads = auditPayloads.filter((p) => p.surface === 'word-problem-studio');
+  if (wpPayloads.length === 0) {
+    throw new Error('Missing word-problem-studio round-trip sample payloads.');
   }
-  payloads.push({ label: wpMixed.generator, request: wpMixed.request });
-  payloads.push({ label: wpSpanishVocab.generator, request: wpSpanishVocab.request });
+  for (const sample of wpPayloads) {
+    payloads.push({ label: sample.generator, request: sample.request });
+  }
 
   const tsxCli = path.join(REPO_ROOT, 'server', 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const scriptPath = path.join(REPO_ROOT, 'server', 'scripts', 'verifyHttpPdfRoundTrip.ts');
@@ -78,7 +89,7 @@ function main() {
     console.error('Round-trip failures:', parsed.failures);
     process.exit(1);
   }
-  console.log(`Server HTTP PDF round-trip PASS: ${parsed.count}/${parsed.count} real client payloads rendered valid %PDF-`);
+  console.log(`Server HTTP PDF round-trip PASS: ${parsed.count}/${parsed.count} real client payloads rendered valid 2-page %PDF-`);
 }
 
 main();

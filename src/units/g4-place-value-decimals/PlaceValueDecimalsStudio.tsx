@@ -947,6 +947,7 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
 
   return (
     <main className="@container mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 4 Unit 4: From Hundredths to Hundred Thousands</h1>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="role-indigo inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-wide">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1704,9 +1705,9 @@ export function PlaceValueDecimalsStudio({ params, updateParams }: PlaceValueDec
               {/* Compare Two 5–6 Digit Numbers */}
               <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--surface-strip)]/60 p-3.5 @min-[640px]:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-black text-[var(--ink)]">
+                  <h2 className="text-sm font-black text-[var(--ink)]">
                     Compare Two 5–6 Digit Numbers
-                  </h3>
+                  </h2>
                   <span className="role-emerald tabular-nums rounded-full border px-3 py-1 text-xs font-black">
                     {wholeCompare.aFormatted} {wholeCompare.relation} {wholeCompare.bFormatted}
                   </span>

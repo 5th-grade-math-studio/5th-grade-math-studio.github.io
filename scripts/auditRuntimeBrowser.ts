@@ -11,6 +11,7 @@ import {
   getModulesByCapability,
 } from '../src/data/appRegistry.ts';
 import { GRADE_LIST } from '../src/data/curriculum.ts';
+import { buildHeadlessBrowserArgs, findBrowserExecutable } from './browserDiscovery.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,6 +19,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(REPO_ROOT, 'dist');
 const SERVER_DIR = path.join(REPO_ROOT, 'server');
 const SCREENSHOTS_DIR = path.join(REPO_ROOT, 'reports', 'audit-screenshots');
+const AXE_MIN_PATH = path.join(REPO_ROOT, 'node_modules', 'axe-core', 'axe.min.js');
 
 export interface RuntimeIssue {
   severity: 'P0' | 'P1' | 'P2';
@@ -31,7 +33,10 @@ export interface RuntimeIssue {
     | 'header-clip'
     | 'tap-target'
     | 'svg-text-clip'
-    | 'probe-fail';
+    | 'probe-fail'
+    | 'a11y-violation'
+    | 'focus-order'
+    | 'print-page-count';
   route: string;
   viewport: string;
   message: string;
@@ -98,17 +103,6 @@ const STUDIO_SECONDARY_TABS: Record<string, readonly string[]> = {
   '/unit-6/powers-of-10': ['metric'],
   '/unit-7/coordinate-plane': ['shapes', 'patterns'],
 };
-
-function findEdgeExecutable(): string {
-  const candidates = [
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  throw new Error('Microsoft Edge executable not found on this machine.');
-}
 
 function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -402,7 +396,7 @@ class CdpClient {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`CDP command timed out: ${method}`));
-      }, 25000);
+      }, 45000);
       this.pending.set(id, {
         resolve: (value) => {
           clearTimeout(timer);
@@ -520,8 +514,8 @@ function killTree(proc: ChildProcess | null): void {
 
 export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
   const startedAt = Date.now();
-  const edgePath = findEdgeExecutable();
-  const { allRoutes, studioRoutes, breakpointReps } = collectAllRoutes();
+  const browserPath = findBrowserExecutable();
+  const { allRoutes, studioRoutes, hubRoutes, toolRoutes, breakpointReps } = collectAllRoutes();
   const viteBin = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
   const tsxCli = path.join(SERVER_DIR, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   if (!fs.existsSync(viteBin)) {
@@ -530,6 +524,10 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
   if (!fs.existsSync(tsxCli)) {
     throw new Error(`tsx CLI not found at ${tsxCli}`);
   }
+  if (!fs.existsSync(AXE_MIN_PATH)) {
+    throw new Error(`axe-core bundle not found at ${AXE_MIN_PATH}. Run npm.cmd install -D axe-core.`);
+  }
+  const axeMinJs = fs.readFileSync(AXE_MIN_PATH, 'utf8');
 
   // Wipe stale screenshots from previous audit runs
   if (fs.existsSync(SCREENSHOTS_DIR)) {
@@ -566,18 +564,8 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
 
   try {
     edgeProc = spawn(
-      edgePath,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-extensions',
-        '--disable-background-networking',
-        `--remote-debugging-port=${cdpPort}`,
-        `--user-data-dir=${tmpProfile}`,
-        'about:blank',
-      ],
+      browserPath,
+      [...buildHeadlessBrowserArgs(cdpPort, tmpProfile), 'about:blank'],
       { stdio: 'ignore' }
     );
 
@@ -589,7 +577,7 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
     }>;
     const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
     if (!pageTarget?.webSocketDebuggerUrl) {
-      throw new Error('Could not find CDP page WebSocket target in headless Edge.');
+      throw new Error('Could not find CDP page WebSocket target in headless browser.');
     }
 
     cdp = await CdpClient.connect(pageTarget.webSocketDebuggerUrl);
@@ -597,7 +585,7 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
 
-    // Record any CSP violations on every document load
+    // Record CSP violations and install clipboard spy on every document load
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `
         window.__emCspViolations = [];
@@ -606,6 +594,32 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
             (e.violatedDirective || e.effectiveDirective || 'csp') + ': ' + (e.blockedURI || 'inline')
           );
         });
+        window.__emLastCopiedUrl = null;
+        try {
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: {
+              writeText: (text) => {
+                window.__emLastCopiedUrl = String(text);
+                return Promise.resolve();
+              },
+            },
+          });
+        } catch {}
+        try {
+          const origExecCommand =
+            typeof document.execCommand === 'function' ? document.execCommand.bind(document) : null;
+          document.execCommand = function (cmd, ...args) {
+            if (String(cmd).toLowerCase() === 'copy') {
+              const active = document.activeElement;
+              if (active && 'value' in active && typeof active.value === 'string') {
+                window.__emLastCopiedUrl = active.value;
+              }
+              return true;
+            }
+            return origExecCommand ? origExecCommand(cmd, ...args) : false;
+          };
+        } catch {}
       `,
     });
 
@@ -1076,6 +1090,17 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       }
     }
 
+    // ==================== Sweep 1b: All routes at 1366x768 Chromebook ====================
+    if (isDirectRun) console.log('[audit] Sweep 1b: 1366x768 Chromebook...');
+    await setViewport(1366, 768, false);
+    for (let idx = 0; idx < allRoutes.length; idx++) {
+      const route = allRoutes[idx];
+      if (isDirectRun && idx % 20 === 0) console.log(`[audit] Sweep 1b route ${idx}/${allRoutes.length}: ${route}`);
+      resetCollectors(route, '1366x768');
+      await navigateHash(route);
+      await auditCurrentDom(true);
+    }
+
     // ==================== P1-9: All 60 routes at 1024x768 ====================
     if (isDirectRun) console.log('[audit] Sweep 2: 1024x768...');
     await setViewport(1024, 768, false);
@@ -1371,6 +1396,481 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       },
       'cold-deep-links',
       '1280x800'
+    );
+
+    // ==================== R3: Copy Link Cold Round-Trip Probes (1366x768) ====================
+    if (isDirectRun) console.log('[audit] R3: Copy Link cold round-trip probes (1366x768)...');
+    await setViewport(1366, 768, false);
+    const copyLinkProbes = [
+      {
+        label: 'Division guided deep-link',
+        startHash: '#/division?mode=guided&a=768&b=24',
+        buttonSelector: `header button[aria-label="Copy stateless link to this lesson"]`,
+        expectHashPart: '/division',
+        expectParams: ['mode=guided', 'a=768', 'b=24'],
+        expectTexts: ['768', '24'],
+        expectStudentLock: false,
+      },
+      {
+        label: 'Decimals Place Value demo+tab+n',
+        startHash: '#/decimals/place-value?mode=demo&tab=round&n=4.672',
+        buttonSelector: `header button[aria-label="Copy stateless link to this lesson"]`,
+        expectHashPart: '/decimals/place-value',
+        expectParams: ['mode=demo', 'tab=round', 'n=4.672'],
+        expectTexts: ['4.672'],
+        expectStudentLock: false,
+      },
+      {
+        label: 'Kindergarten Counting guided',
+        startHash: '#/gk/unit-1/counting-10?mode=guided',
+        buttonSelector: `header button[aria-label="Copy stateless link to this lesson"]`,
+        expectHashPart: '/gk/unit-1/counting-10',
+        expectParams: ['mode=guided'],
+        expectTexts: ['Count'],
+        expectStudentLock: false,
+      },
+      {
+        label: 'Exit Ticket Copy Student Link (&go=1)',
+        startHash: '#/exit-ticket?grade=3&u=g3-unit-2&n=4&s=202605',
+        buttonExpr: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Copy Student Link/i.test(b.innerText || ''))`,
+        expectHashPart: '/exit-ticket',
+        expectParams: ['go=1', 'n=4', 's=202605'],
+        expectTexts: ['Exit Ticket'],
+        expectStudentLock: true,
+        forbiddenTexts: ['Exit Ticket Builder', 'Print Exit Ticket', 'Answer Key'],
+      },
+      {
+        label: 'Review Packet Copy Link',
+        startHash: '#/review-packet?grade=4&units=unit-1,unit-2&n=6&s=202605',
+        buttonExpr: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Copy Link/i.test(b.innerText || ''))`,
+        expectHashPart: '/review-packet',
+        expectParams: ['grade=4', 'n=6', 's=202605'],
+        expectTexts: ['Spiral Review Packet', 'Set #202605'],
+        expectStudentLock: false,
+      },
+      {
+        label: 'Word Problems Copy Student Link (&student=1)',
+        startHash: '#/word-problems?grade=3&u=g3-unit-1&n=4&s=202605&theme=space&level=ell',
+        buttonExpr: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Copy Student Link/i.test(b.innerText || ''))`,
+        expectHashPart: '/word-problems',
+        expectParams: ['student=1', 'n=4', 's=202605'],
+        expectTexts: ['Student View'],
+        expectStudentLock: true,
+        forbiddenTexts: ['Word Problem & PDF Studio', 'Answer Key'],
+      },
+    ];
+
+    let copyLinkPass = 0;
+    const copyLinkFailures: string[] = [];
+    for (const cp of copyLinkProbes) {
+      resetCollectors(cp.startHash, '1366x768-copy-link');
+      await coldNavigateUrl(`${baseUrl}/${cp.startHash}`);
+      await cdp.eval(`window.__emLastCopiedUrl = null;`);
+      const clicked = await cdp.eval<boolean>(`
+        (() => {
+          const btn = ${cp.buttonExpr ? cp.buttonExpr : `document.querySelector(${JSON.stringify(cp.buttonSelector)})`};
+          if (!btn) return false;
+          btn.click();
+          return true;
+        })()
+      `);
+      await waitForDomSettle();
+      const copiedUrl = await cdp.eval<string | null>(`window.__emLastCopiedUrl`);
+      if (!clicked || !copiedUrl || !copiedUrl.includes('#')) {
+        copyLinkFailures.push(`${cp.label}: clicked=${clicked}, copiedUrl=${String(copiedUrl)}`);
+        continue;
+      }
+      await coldNavigateUrl(copiedUrl);
+      await auditCurrentDom(true);
+      const verify = await cdp.eval<{
+        hash: string;
+        hasTexts: boolean;
+        hasForbidden: boolean;
+      }>(`
+        (() => {
+          const hash = window.location.hash || '';
+          const wsText = document.getElementById('app-shell-workspace')?.innerText || '';
+          const expectTexts = ${JSON.stringify(cp.expectTexts)};
+          const forbidden = ${JSON.stringify(cp.forbiddenTexts ?? [])};
+          return {
+            hash,
+            hasTexts: expectTexts.every((t) => wsText.includes(t)),
+            hasForbidden: forbidden.some((t) => wsText.includes(t)),
+          };
+        })()
+      `);
+      const paramsOk = cp.expectParams.every((p) => verify.hash.includes(p));
+      if (
+        verify.hash.includes(cp.expectHashPart) &&
+        paramsOk &&
+        verify.hasTexts &&
+        !verify.hasForbidden &&
+        consoleErrors.length === 0 &&
+        pageErrors.length === 0
+      ) {
+        copyLinkPass += 1;
+      } else {
+        copyLinkFailures.push(
+          `${cp.label}: copied=${copiedUrl}, hash=${verify.hash}, hasTexts=${verify.hasTexts}, hasForbidden=${verify.hasForbidden}`
+        );
+      }
+    }
+    recordProbe(
+      {
+        name: `Copy Link cold round-trips (${copyLinkProbes.length} surfaces at 1366x768)`,
+        ok: copyLinkPass === copyLinkProbes.length && copyLinkFailures.length === 0,
+        detail: `${copyLinkPass}/${copyLinkProbes.length} Copy Link cold round-trips passed${copyLinkFailures.length ? `; ${copyLinkFailures.join(' | ')}` : ''}`,
+      },
+      '/copy-link',
+      '1366x768'
+    );
+
+    // ==================== R1: Live Browser Interactive Problem-Solving Sweep Across All 48 Studios ====================
+    if (isDirectRun) console.log(`[audit] R1: live browser interactive sweep across ${studioRoutes.length} studios...`);
+    await setViewport(1366, 768, false);
+    const CHAOTIC_BROWSER_INPUTS = ['', 'abc', '0/0', '-5', '999999', '1..2'];
+    let interactivePassCount = 0;
+    const interactiveFailures: string[] = [];
+
+    for (const studioRoute of studioRoutes) {
+      let studioOk = true;
+      for (const targetMode of ['guided', 'sprint'] as const) {
+        resetCollectors(`${studioRoute}?mode=${targetMode}`, '1366x768-interactive');
+        await navigateHash(`${studioRoute}?mode=${targetMode}`);
+
+        const probeMeta = await cdp.eval<{
+          answerInputCount: number;
+          hasSubmitBtn: boolean;
+          hasChoiceBtn: boolean;
+        }>(`
+          (() => {
+            const customRe = /^(?:Custom\\b|Number to round|First addend|Second addend|Top number|Bottom number|Multi-digit factor|1-digit multiplier|First 2-digit factor|Second 2-digit factor|Dividend|Divisor|Decimal dividend|Whole or decimal divisor|First decimal|Second decimal|First factor|Second factor|Factor A|Factor B|Scaling start|Scaling factor|Whole number \\(|Unit denominator|Sandwiches|People sharing|Decimal value|Compare first|Compare second|First 3-digit|Second 3-digit)/i;
+            const submitRe = /^(?:Check(?:\\s+(?:Answer|Step\\s*\\d*|Order|Measure|Count|Factor|Equivalent|Difference|Number))?|Submit|Plot Point)\\b/i;
+            const ws = document.getElementById('app-shell-workspace');
+            if (!ws) return { answerInputCount: 0, hasSubmitBtn: false, hasChoiceBtn: false };
+            const isVisible = (el) => {
+              const cs = window.getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+              const r = el.getBoundingClientRect();
+              return r.width > 0 && r.height > 0;
+            };
+            const inputs = Array.from(ws.querySelectorAll('input')).filter((inp) => {
+              const t = (inp.getAttribute('type') || 'text').toLowerCase();
+              if (['range', 'checkbox', 'radio', 'hidden', 'button', 'submit'].includes(t)) return false;
+              if (inp.disabled || inp.readOnly || !isVisible(inp)) return false;
+              const aria = inp.getAttribute('aria-label') || '';
+              if (customRe.test(aria)) return false;
+              return true;
+            });
+            const buttons = Array.from(ws.querySelectorAll('button')).filter((b) => !b.disabled && isVisible(b));
+            const hasSubmitBtn = buttons.some((b) => submitRe.test((b.innerText || b.textContent || '').trim()));
+            const skipBtnRe = /^(?:Sandbox|Demo|Guided|Sprint|Show Step|Hint|Reset|Print|Download PDF|Read|Listen|Early Reader|Slow|Normal|Fast|Auto-Play|New Problem|Next|Skip|Story Mode|Previous|Step \\d)/i;
+            const hasChoiceBtn = buttons.some((b) => {
+              if (b.closest('[role="tablist"]')) return false;
+              const txt = (b.innerText || b.textContent || '').trim();
+              return txt.length > 0 && !skipBtnRe.test(txt);
+            });
+            return { answerInputCount: inputs.length, hasSubmitBtn, hasChoiceBtn };
+          })()
+        `);
+
+        if (probeMeta.answerInputCount > 0) {
+          for (const chaoticVal of [...CHAOTIC_BROWSER_INPUTS, '987654']) {
+            const stepBad = await cdp.eval<string | null>(`
+              (() => {
+                const customRe = /^(?:Custom\\b|Number to round|First addend|Second addend|Top number|Bottom number|Multi-digit factor|1-digit multiplier|First 2-digit factor|Second 2-digit factor|Dividend|Divisor|Decimal dividend|Whole or decimal divisor|First decimal|Second decimal|First factor|Second factor|Factor A|Factor B|Scaling start|Scaling factor|Whole number \\(|Unit denominator|Sandwiches|People sharing|Decimal value|Compare first|Compare second|First 3-digit|Second 3-digit)/i;
+                const submitRe = /^(?:Check(?:\\s+(?:Answer|Step\\s*\\d*|Order|Measure|Count|Factor|Equivalent|Difference|Number))?|Submit|Plot Point)\\b/i;
+                const ws = document.getElementById('app-shell-workspace');
+                if (!ws) return 'missing workspace';
+                const isVisible = (el) => {
+                  const cs = window.getComputedStyle(el);
+                  if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+                  const r = el.getBoundingClientRect();
+                  return r.width > 0 && r.height > 0;
+                };
+                const inputs = Array.from(ws.querySelectorAll('input')).filter((inp) => {
+                  const t = (inp.getAttribute('type') || 'text').toLowerCase();
+                  if (['range', 'checkbox', 'radio', 'hidden', 'button', 'submit'].includes(t)) return false;
+                  if (inp.disabled || inp.readOnly || !isVisible(inp)) return false;
+                  const aria = inp.getAttribute('aria-label') || '';
+                  if (customRe.test(aria)) return false;
+                  return true;
+                });
+                const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+                for (const inp of inputs) {
+                  const valToSet = inp.maxLength > 0 ? ${JSON.stringify(chaoticVal)}.slice(0, inp.maxLength) : ${JSON.stringify(chaoticVal)};
+                  setter?.call(inp, valToSet);
+                  inp.dispatchEvent(new Event('input', { bubbles: true }));
+                  inp.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                const submitBtn = Array.from(ws.querySelectorAll('button')).find(
+                  (b) => !b.disabled && isVisible(b) && submitRe.test((b.innerText || b.textContent || '').trim())
+                );
+                if (submitBtn) {
+                  submitBtn.click();
+                } else {
+                  const form = inputs[0]?.closest('form');
+                  form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+                return null;
+              })()
+            `);
+            await waitForDomSettle();
+            if (stepBad) {
+              studioOk = false;
+              interactiveFailures.push(`${studioRoute}?mode=${targetMode}: ${stepBad}`);
+              break;
+            }
+            const badText = await cdp.eval<string | null>(`
+              (() => {
+                const ws = document.getElementById('app-shell-workspace');
+                const txt = ws ? (ws.innerText || '') : '';
+                const m = txt.match(/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]/);
+                return m ? m[0] : null;
+              })()
+            `);
+            if (badText) {
+              studioOk = false;
+              interactiveFailures.push(`${studioRoute}?mode=${targetMode} emitted "${badText}" on input "${chaoticVal}"`);
+              break;
+            }
+          }
+        } else if (probeMeta.hasChoiceBtn) {
+          await cdp.eval(`
+            (() => {
+              const ws = document.getElementById('app-shell-workspace');
+              if (!ws) return;
+              const isVisible = (el) => {
+                const cs = window.getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+              };
+              const skipBtnRe = /^(?:Sandbox|Demo|Guided|Sprint|Show Step|Hint|Reset|Print|Download PDF|Read|Listen|Early Reader|Slow|Normal|Fast|Auto-Play|New Problem|Next|Skip|Story Mode|Previous|Step \\d)/i;
+              const btn = Array.from(ws.querySelectorAll('button')).find((b) => {
+                if (b.disabled || !isVisible(b) || b.closest('[role="tablist"]')) return false;
+                const txt = (b.innerText || b.textContent || '').trim();
+                return txt.length > 0 && !skipBtnRe.test(txt);
+              });
+              btn?.click();
+            })()
+          `);
+          await waitForDomSettle();
+          const badText = await cdp.eval<string | null>(`
+            (() => {
+              const ws = document.getElementById('app-shell-workspace');
+              const txt = ws ? (ws.innerText || '') : '';
+              const m = txt.match(/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]/);
+              return m ? m[0] : null;
+            })()
+          `);
+          if (badText) {
+            studioOk = false;
+            interactiveFailures.push(`${studioRoute}?mode=${targetMode} choice emitted "${badText}"`);
+          }
+        }
+
+        if (consoleErrors.length > 0 || pageErrors.length > 0) {
+          studioOk = false;
+          interactiveFailures.push(`${studioRoute}?mode=${targetMode}: ${[...consoleErrors, ...pageErrors].slice(0, 2).join('; ')}`);
+        }
+        await auditCurrentDom(true);
+      }
+      if (studioOk) interactivePassCount += 1;
+    }
+
+    // Representative messy-input & non-spoiling diagnostic checks in live browser
+    let messyPass = 0;
+    const messyFailures: string[] = [];
+
+    // Probe 1: Whitespace padding + non-spoiling wrong answer (Division Guided 768 / 24)
+    {
+      const hash = '#/division?mode=guided&a=768&b=24';
+      resetCollectors(hash, '1366x768-messy');
+      await coldNavigateUrl(`${baseUrl}/${hash}`);
+      const wrongSubmitted = await cdp.eval<boolean>(`
+        (() => {
+          const ws = document.getElementById('app-shell-workspace');
+          const inp = Array.from(ws?.querySelectorAll('input') || []).find((el) => !/Dividend|Divisor/i.test(el.getAttribute('aria-label') || '') && el.getBoundingClientRect().width > 0);
+          const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+          if (!inp || !btn) return false;
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, '5');
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          btn.click();
+          return true;
+        })()
+      `);
+      await waitForDomSettle();
+      const afterWrong = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+      const leaked = /(?:answer\s+is|try)\s+3\b/i.test(afterWrong);
+      const messySubmitted = await cdp.eval<boolean>(`
+        (() => {
+          const ws = document.getElementById('app-shell-workspace');
+          const inp = Array.from(ws?.querySelectorAll('input') || []).find((el) => !/Dividend|Divisor/i.test(el.getAttribute('aria-label') || '') && el.getBoundingClientRect().width > 0);
+          const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+          if (!inp || !btn) return false;
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, '  3  ');
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          btn.click();
+          return true;
+        })()
+      `);
+      await waitForDomSettle();
+      const afterMessy = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+      if (wrongSubmitted && !leaked && messySubmitted && /24\s*×\s*3|Nice!|Spot on|Exact/i.test(afterMessy) && consoleErrors.length === 0 && pageErrors.length === 0) {
+        messyPass += 1;
+      } else {
+        messyFailures.push(`Division whitespace: wrong=${wrongSubmitted}, leaked=${leaked}, messy=${messySubmitted}`);
+      }
+    }
+
+    // Probe 2: Trailing decimal zeros (Decimal Add/Sub Sprint)
+    {
+      const hash = '#/decimals/add-subtract?mode=sprint';
+      resetCollectors(hash, '1366x768-messy');
+      await coldNavigateUrl(`${baseUrl}/${hash}`);
+      const exprText = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+      const m = /Solve:\s*(\d+(?:\.\d+)?)\s*([+\-−])\s*(\d+(?:\.\d+)?)/i.exec(exprText);
+      if (!m) {
+        messyFailures.push('Decimal Sprint trailing zeros: could not parse prompt');
+      } else {
+        const toMilli = (s: string) => {
+          const [w, f = ''] = s.split('.');
+          return Number.parseInt(w, 10) * 1000 + Number.parseInt(f.padEnd(3, '0').slice(0, 3), 10);
+        };
+        const aM = toMilli(m[1]);
+        const bM = toMilli(m[3]);
+        const resM = m[2] === '+' ? aM + bM : aM - bM;
+        const intPart = Math.floor(resM / 1000);
+        const fracPart = String(resM % 1000).padStart(3, '0').replace(/0+$/, '');
+        const canonical = fracPart ? `${intPart}.${fracPart}` : String(intPart);
+        const trailingZeroVal = canonical.includes('.') ? `${canonical}0` : `${canonical}.00`;
+
+        await cdp.eval(`
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const inp = Array.from(ws?.querySelectorAll('input') || []).find((el) => el.getBoundingClientRect().width > 0);
+            const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+            if (!inp || !btn) return;
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, '98.765');
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            btn.click();
+          })()
+        `);
+        await waitForDomSettle();
+        const afterWrong = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+        const leaked = new RegExp(`(?:answer\\s+is|=)\\s*${canonical.replace('.', '\\.')}\\b`, 'i').test(afterWrong);
+
+        await cdp.eval(`
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const inp = Array.from(ws?.querySelectorAll('input') || []).find((el) => el.getBoundingClientRect().width > 0);
+            const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+            if (!inp || !btn) return;
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(inp, ${JSON.stringify(trailingZeroVal)});
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            btn.click();
+          })()
+        `);
+        await waitForDomSettle();
+        const afterMessy = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+        if (!leaked && /Exact!|Solved[\s\S]{0,40}1\b/i.test(afterMessy) && consoleErrors.length === 0 && pageErrors.length === 0) {
+          messyPass += 1;
+        } else {
+          messyFailures.push(`Decimal Sprint trailing zeros (${trailingZeroVal} for ${canonical}): leaked=${leaked}`);
+        }
+      }
+    }
+
+    // Probe 3: Unsimplified equivalent fraction (Unlike Fractions Sprint)
+    {
+      const hash = '#/unit-6/unlike-fractions?mode=sprint';
+      resetCollectors(hash, '1366x768-messy');
+      await coldNavigateUrl(`${baseUrl}/${hash}`);
+      const exprText = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+      const m = /(?:(\d+)\s+)?(\d+)\/(\d+)\s*([+\-−])\s*(?:(\d+)\s+)?(\d+)\/(\d+)\s*=\s*\?/.exec(exprText);
+      if (!m) {
+        messyFailures.push('Unlike Fractions unsimplified: could not parse prompt');
+      } else {
+        const w1 = m[1] ? Number.parseInt(m[1], 10) : 0;
+        const n1 = Number.parseInt(m[2], 10);
+        const d1 = Number.parseInt(m[3], 10);
+        const op = m[4] === '+' ? '+' : '-';
+        const w2 = m[5] ? Number.parseInt(m[5], 10) : 0;
+        const n2 = Number.parseInt(m[6], 10);
+        const d2 = Number.parseInt(m[7], 10);
+        const impN1 = w1 * d1 + n1;
+        const impN2 = w2 * d2 + n2;
+        const rawNum = op === '+' ? impN1 * d2 + impN2 * d1 : impN1 * d2 - impN2 * d1;
+        const rawDen = d1 * d2;
+        const gcdFn = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcdFn(y, x % y));
+        const g = gcdFn(rawNum, rawDen);
+        const simpNum = rawNum / g;
+        const simpDen = rawDen / g;
+        const unsimpNum = simpNum * 2;
+        const unsimpDen = simpDen * 2;
+
+        await cdp.eval(`
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const numInp = ws?.querySelector('input[aria-label*="Numerator" i]');
+            const denInp = ws?.querySelector('input[aria-label*="Denominator" i]');
+            const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+            if (!numInp || !denInp || !btn) return;
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            setter?.call(numInp, '99');
+            numInp.dispatchEvent(new Event('input', { bubbles: true }));
+            setter?.call(denInp, '7');
+            denInp.dispatchEvent(new Event('input', { bubbles: true }));
+            btn.click();
+          })()
+        `);
+        await waitForDomSettle();
+        const afterWrong = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+        const leaked = new RegExp(`(?:answer\\s+is)\\s*${simpNum}/${simpDen}\\b`, 'i').test(afterWrong);
+
+        const submitted = await cdp.eval<boolean>(`
+          (() => {
+            const ws = document.getElementById('app-shell-workspace');
+            const wholeInp = ws?.querySelector('input[aria-label*="Whole" i]');
+            const numInp = ws?.querySelector('input[aria-label*="Numerator" i]');
+            const denInp = ws?.querySelector('input[aria-label*="Denominator" i]');
+            const btn = Array.from(ws?.querySelectorAll('button') || []).find((b) => !b.disabled && /^Check/i.test((b.innerText || '').trim()));
+            if (!numInp || !denInp || !btn) return false;
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            if (wholeInp) {
+              setter?.call(wholeInp, '');
+              wholeInp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            setter?.call(numInp, ${JSON.stringify(String(unsimpNum))});
+            numInp.dispatchEvent(new Event('input', { bubbles: true }));
+            setter?.call(denInp, ${JSON.stringify(String(unsimpDen))});
+            denInp.dispatchEvent(new Event('input', { bubbles: true }));
+            btn.click();
+            return true;
+          })()
+        `);
+        await waitForDomSettle();
+        const afterMessy = await cdp.eval<string>(`document.getElementById('app-shell-workspace')?.innerText || ''`);
+        if (submitted && !leaked && /Solved[\s\S]{0,40}1\b|Equivalent|Exact/i.test(afterMessy) && consoleErrors.length === 0 && pageErrors.length === 0) {
+          messyPass += 1;
+        } else {
+          messyFailures.push(`Unlike Fractions unsimplified (${unsimpNum}/${unsimpDen}): sub=${submitted}, leaked=${leaked}`);
+        }
+      }
+    }
+
+    recordProbe(
+      {
+        name: `All ${studioRoutes.length} studios live interactive Guided & Sprint sweep + messy inputs`,
+        ok:
+          interactivePassCount === studioRoutes.length &&
+          interactiveFailures.length === 0 &&
+          messyPass === 3,
+        detail: `${interactivePassCount}/${studioRoutes.length} studios passed chaotic/choice probes; ${messyPass}/3 messy-input probes passed${[...interactiveFailures, ...messyFailures].length ? `; ${[...interactiveFailures, ...messyFailures].slice(0, 4).join(' | ')}` : ''}`,
+      },
+      '/interactive-sweep',
+      '1366x768'
     );
 
     // ==================== P0-4: Student-Locked, Parameterized Routes, Unknown Hash & 404 ====================
@@ -2417,6 +2917,34 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       ...worksheetPrintTargets,
       ...nonWorksheetPrintTargets,
       {
+        label: 'Exit Ticket Max Preset (n=5, Grade 3)',
+        route: '/exit-ticket?grade=3&u=g3-unit-2&n=5&s=202605',
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Exit Ticket/i.test(b.innerText || ''))?.click();`,
+        expectTexts: ['Teacher Answer Key'],
+        useColdNav: true,
+      },
+      {
+        label: 'Exit Ticket K-2 Tall Manipulatives (grade=0, gk-unit-1, n=5)',
+        route: '/exit-ticket?grade=0&u=gk-unit-1&n=5&s=202605',
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Exit Ticket/i.test(b.innerText || ''))?.click();`,
+        expectTexts: ['Teacher Answer Key'],
+        useColdNav: true,
+      },
+      {
+        label: 'Review Packet Max Preset (n=8, Grade 5)',
+        route: '/review-packet?grade=5&units=unit-1,unit-2,unit-3,unit-7&n=8&s=202605',
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /Print Packet/i.test(b.innerText || ''))?.click();`,
+        expectTexts: ['Teacher Answer Key'],
+        useColdNav: true,
+      },
+      {
+        label: 'Word Problems Max Preset (n=6, Spanish)',
+        route: '/word-problems?grade=3&u=g3-unit-6&n=6&s=202605&theme=space&level=ell&lang=es',
+        openTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /^Print$/i.test((b.innerText || '').trim()))?.click();`,
+        expectTexts: ['Teacher Answer Key'],
+        useColdNav: true,
+      },
+      {
         label: 'SchoolApprovalModal (ItSummaryPrintSheet)',
         route: '/',
         preTrigger: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /For Teachers & School IT/i.test(b.innerText || ''))?.click();`,
@@ -2642,7 +3170,18 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
         })()
       `);
 
+      const pdfRes = await cdp.send('Page.printToPDF', {
+        preferCSSPageSize: true,
+        printBackground: true,
+      });
+      const pdfBuf = Buffer.from(String(pdfRes.data ?? ''), 'base64');
+      const hasPdfHeader = pdfBuf.subarray(0, 5).toString('ascii') === '%PDF-';
+      const printedPageCount = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page\b/g) ?? []).length;
+      const expectedPages = target.isCardlessSummary ? 1 : 2;
+      const pageCountOk = hasPdfHeader && printedPageCount === expectedPages;
+
       const targetOk =
+        pageCountOk &&
         printMetrics.hasRoot &&
         printMetrics.rootVisible &&
         printMetrics.shellHidden &&
@@ -2657,7 +3196,17 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       if (!targetOk) {
         const failShot = await cdp.capturePng(`fail_print_${slugForRoute(target.route)}.png`);
         screenshots.push(failShot);
-        printFailures.push(`${target.label}: ${JSON.stringify(printMetrics)}`);
+        if (!pageCountOk) {
+          issues.push({
+            severity: 'P1',
+            kind: 'print-page-count',
+            route: target.route,
+            viewport: 'print',
+            message: `${target.label}: Page.printToPDF produced ${printedPageCount} page(s), expected ${expectedPages} (pdfHeader=${hasPdfHeader})`,
+            screenshot: failShot,
+          });
+        }
+        printFailures.push(`${target.label} (pages=${printedPageCount}/${expectedPages}): ${JSON.stringify(printMetrics)}`);
       } else {
         printPass += 1;
       }
@@ -2690,6 +3239,388 @@ export async function runRuntimeBrowserAudit(): Promise<RuntimeBrowserReport> {
       },
       '/print',
       'print'
+    );
+
+    // ==================== R4: Automated WCAG 2.1 AA / Section 508 & Keyboard Focus Audit ====================
+    if (isDirectRun) console.log('[audit] R4: axe-core WCAG 2.1 AA / Section 508 & keyboard focus audit...');
+
+    const runAxeAudit = async (route: string, viewport: string): Promise<Array<{ id: string; impact: string; nodes: string[] }>> => {
+      await sleep(420);
+      const hasAxe = await cdp!.eval<boolean>(`typeof window.axe !== 'undefined'`);
+      if (!hasAxe) {
+        const injectRes = await cdp!.send('Runtime.evaluate', {
+          expression: `${axeMinJs}; typeof window.axe;`,
+          returnByValue: true,
+        });
+        const ex = injectRes.exceptionDetails as { text?: string; exception?: { description?: string } } | undefined;
+        if (ex) {
+          throw new Error(`Failed to evaluate axe-core via CDP: ${ex.exception?.description ?? ex.text ?? 'unknown'}`);
+        }
+      }
+      const violations = await cdp!.eval<Array<{ id: string; impact: string; nodes: string[] }>>(`
+        (async () => {
+          const wcagRes = await window.axe.run(document, {
+            runOnly: {
+              type: 'tag',
+              values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'section508'],
+            },
+          });
+          const headingRes = await window.axe.run(document, {
+            runOnly: {
+              type: 'rule',
+              values: ['heading-order', 'page-has-heading-one'],
+            },
+          });
+          const combined = [...wcagRes.violations, ...headingRes.violations];
+          return combined.map((v) => ({
+            id: v.id,
+            impact: v.impact || 'unknown',
+            nodes: v.nodes.slice(0, 3).map((n) => (Array.isArray(n.target) ? n.target.join(' ') : String(n.target))),
+          }));
+        })()
+      `);
+      for (const v of violations) {
+        issues.push({
+          severity: 'P1',
+          kind: 'a11y-violation',
+          route,
+          viewport,
+          message: `axe [${v.id}] (${v.impact}): ${v.nodes.join(', ')}`,
+        });
+      }
+      return violations;
+    };
+
+    const dispatchTab = async (shift = false) => {
+      const modifiers = shift ? 8 : 0;
+      await cdp!.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: 'Tab',
+        code: 'Tab',
+        windowsVirtualKeyCode: 9,
+        nativeVirtualKeyCode: 9,
+        modifiers,
+      });
+      await cdp!.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key: 'Tab',
+        code: 'Tab',
+        windowsVirtualKeyCode: 9,
+        nativeVirtualKeyCode: 9,
+        modifiers,
+      });
+      await waitForDomSettle();
+    };
+
+    let a11yChecks = 0;
+    let a11yPasses = 0;
+    const a11yFailures: string[] = [];
+
+    const checkAxeTarget = async (label: string, route: string, viewport: string) => {
+      a11yChecks += 1;
+      const violations = await runAxeAudit(route, viewport);
+      if (violations.length === 0) {
+        a11yPasses += 1;
+      } else {
+        a11yFailures.push(
+          `${label} (${viewport}): ${violations.map((v) => `${v.id}[${v.nodes[0] ?? ''}]`).join('; ')}`
+        );
+      }
+    };
+
+    // 1. Launch Page at 1440x900 and 1366x768
+    await setViewport(1440, 900, false);
+    resetCollectors('/', '1440x900-a11y');
+    await coldNavigateUrl(`${baseUrl}/#/`);
+    await checkAxeTarget('LaunchPage', '/', '1440x900');
+
+    await setViewport(1366, 768, false);
+    resetCollectors('/', '1366x768-a11y');
+    await checkAxeTarget('LaunchPage', '/', '1366x768');
+
+    // 2. All 6 Grade Hubs at 1366x768
+    for (const hub of hubRoutes) {
+      resetCollectors(hub, '1366x768-a11y');
+      await navigateHash(hub);
+      await checkAxeTarget(`GradeHub(${hub})`, hub, '1366x768');
+    }
+
+    // 3. All 48 Studios at 1366x768
+    for (const studioRoute of studioRoutes) {
+      resetCollectors(studioRoute, '1366x768-a11y');
+      await navigateHash(studioRoute);
+      await checkAxeTarget(`Studio(${studioRoute})`, studioRoute, '1366x768');
+    }
+
+    // 4. All 4 Tool Pages at 1366x768
+    for (const toolRoute of toolRoutes) {
+      resetCollectors(toolRoute, '1366x768-a11y');
+      await navigateHash(toolRoute);
+      await checkAxeTarget(`Tool(${toolRoute})`, toolRoute, '1366x768');
+    }
+
+    // 5. Class Display 125% zoom across Launch, Grade Hub, and representative K-5 studios at 1366x768 and 1024x768
+    const classDisplayRoutes = [
+      '/',
+      '/grade-3',
+      '/gk/unit-1/counting-10',
+      '/g1/unit-4/numbers-to-99',
+      '/g2/unit-7/add-sub-1000-arrays',
+      '/g3/unit-5/fractions-number-line',
+      '/g4/unit-6/multi-digit-ops',
+      '/division',
+    ].filter((r) => allRoutes.includes(r));
+
+    for (const [vpLabel, width, height] of [
+      ['1366x768-class-display', 1366, 768],
+      ['1024x768-class-display', 1024, 768],
+    ] as const) {
+      await setViewport(width, height, false);
+      for (const cdRoute of classDisplayRoutes) {
+        resetCollectors(cdRoute, vpLabel);
+        await navigateHash(cdRoute);
+        await cdp.eval(`
+          (() => {
+            const btn = Array.from(document.querySelectorAll('header button')).find(
+              (b) => /Class Display/i.test(b.getAttribute('aria-label') || '')
+            );
+            if (btn && !document.documentElement.classList.contains('class-display')) btn.click();
+          })()
+        `);
+        await waitForDomSettle();
+        await checkAxeTarget(`ClassDisplay(${cdRoute})`, cdRoute, vpLabel);
+      }
+      await cdp.eval(`
+        (() => {
+          const btn = Array.from(document.querySelectorAll('header button')).find(
+            (b) => /Class Display/i.test(b.getAttribute('aria-label') || '')
+          );
+          if (btn && document.documentElement.classList.contains('class-display')) btn.click();
+        })()
+      `);
+      await waitForDomSettle();
+    }
+
+    // 6. All 3 Portaled Modals while open (axe-core + CDP Tab/Shift+Tab focus trap & Escape restore)
+    await setViewport(1366, 768, false);
+    const modalSpecs = [
+      {
+        name: 'SchoolApprovalModal',
+        route: '/',
+        openerExpr: `Array.from(document.querySelectorAll('#app-shell-workspace button')).find((b) => /For Teachers & School IT/i.test(b.innerText || ''))`,
+        dialogSelector: '[role="dialog"][aria-labelledby="approval-modal-title"]',
+        classDisplay: false,
+      },
+      {
+        name: 'MathGlossaryModal (Class Display)',
+        route: '/',
+        openerExpr: `Array.from(document.querySelectorAll('header button')).find((b) => /glossary/i.test(b.getAttribute('aria-label') || ''))`,
+        dialogSelector: '[role="dialog"][aria-labelledby="glossary-modal-title"]',
+        classDisplay: true,
+      },
+      {
+        name: 'QrShareModal',
+        route: '/division',
+        openerExpr: `document.querySelector('header button[aria-label="Show QR code for this lesson"]')`,
+        dialogSelector: '[role="dialog"][aria-labelledby="qr-share-modal-title"]',
+        classDisplay: false,
+      },
+    ];
+
+    let focusChecksPass = 0;
+    let focusChecksTotal = 0;
+    const focusFailures: string[] = [];
+
+    // 6a. Page-level Tab / Shift+Tab keyboard focus-order check
+    for (const pageRoute of ['/', '/grade-3', '/division']) {
+      focusChecksTotal += 1;
+      resetCollectors(pageRoute, '1366x768-focus');
+      await coldNavigateUrl(`${baseUrl}/#${pageRoute}`);
+      await cdp.eval(`
+        (() => {
+          const ae = document.activeElement;
+          if (ae && typeof ae.blur === 'function') ae.blur();
+          window.__emFocusTrail = [];
+        })()
+      `);
+      for (let i = 0; i < 6; i++) {
+        await dispatchTab(false);
+        await cdp.eval(`
+          (() => {
+            const ae = document.activeElement;
+            if (ae && ae !== document.body) {
+              const label = (ae.getAttribute('aria-label') || ae.innerText || ae.tagName).trim().slice(0, 40);
+              window.__emFocusTrail.push(ae.tagName + ':' + label);
+            }
+          })()
+        `);
+      }
+      await dispatchTab(true);
+      const trailInfo = await cdp.eval<{ count: number; uniqueCount: number; backActiveTag: string }>(`
+        (() => {
+          const trail = window.__emFocusTrail || [];
+          const ae = document.activeElement;
+          return {
+            count: trail.length,
+            uniqueCount: new Set(trail).size,
+            backActiveTag: ae ? ae.tagName : 'NONE',
+          };
+        })()
+      `);
+      if (trailInfo.count >= 4 && trailInfo.uniqueCount >= 3 && trailInfo.backActiveTag !== 'BODY') {
+        focusChecksPass += 1;
+      } else {
+        focusFailures.push(`Page focus(${pageRoute}): ${JSON.stringify(trailInfo)}`);
+        issues.push({
+          severity: 'P1',
+          kind: 'focus-order',
+          route: pageRoute,
+          viewport: '1366x768',
+          message: `Keyboard Tab order failed: ${JSON.stringify(trailInfo)}`,
+        });
+      }
+    }
+
+    // 6b. Modal axe-core + focus trap + Shift+Tab wrap + Escape restore
+    for (const ms of modalSpecs) {
+      focusChecksTotal += 1;
+      const vpLabel = ms.classDisplay ? '1366x768-class-display-modal' : '1366x768-modal';
+      resetCollectors(ms.route, vpLabel);
+      await coldNavigateUrl(`${baseUrl}/#${ms.route}`);
+      if (ms.classDisplay) {
+        await cdp.eval(`
+          (() => {
+            const cd = Array.from(document.querySelectorAll('header button')).find((b) => /Class Display/i.test(b.getAttribute('aria-label') || ''));
+            if (cd && !document.documentElement.classList.contains('class-display')) cd.click();
+          })()
+        `);
+        await waitForDomSettle();
+      }
+
+      const opened = await cdp.eval<boolean>(`
+        (() => {
+          const opener = ${ms.openerExpr};
+          if (!opener) return false;
+          opener.dataset.emAuditOpener = '1';
+          opener.focus();
+          opener.click();
+          return true;
+        })()
+      `);
+      const mounted = opened && (await waitForSelector(ms.dialogSelector));
+      if (!mounted) {
+        focusFailures.push(`${ms.name}: failed to open`);
+        continue;
+      }
+
+      await checkAxeTarget(ms.name, ms.route, vpLabel);
+
+      const modalAriaAndFocus = await cdp.eval<{
+        hasRoleDialog: boolean;
+        hasAriaModal: boolean;
+        hasLabelledByText: boolean;
+        initialFocusInside: boolean;
+        focusableCount: number;
+      }>(`
+        (() => {
+          const dlg = document.querySelector(${JSON.stringify(ms.dialogSelector)});
+          if (!dlg) return { hasRoleDialog: false, hasAriaModal: false, hasLabelledByText: false, initialFocusInside: false, focusableCount: 0 };
+          const labelId = dlg.getAttribute('aria-labelledby') || '';
+          const labelEl = labelId ? document.getElementById(labelId) : null;
+          const focusables = Array.from(dlg.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((el) => {
+            const cs = window.getComputedStyle(el);
+            return cs.display !== 'none' && cs.visibility !== 'hidden' && (el.offsetParent !== null || el === document.activeElement);
+          });
+          return {
+            hasRoleDialog: dlg.getAttribute('role') === 'dialog',
+            hasAriaModal: dlg.getAttribute('aria-modal') === 'true',
+            hasLabelledByText: Boolean(labelEl && (labelEl.textContent || '').trim().length > 0),
+            initialFocusInside: dlg.contains(document.activeElement),
+            focusableCount: focusables.length,
+          };
+        })()
+      `);
+
+      // Test Tab wrap inside modal & Shift+Tab back to last
+      let stayedInsideOnTab = true;
+      const maxTabs = Math.min(modalAriaAndFocus.focusableCount + 1, 25);
+      for (let t = 0; t < maxTabs; t++) {
+        await dispatchTab(false);
+        const inside = await cdp.eval<boolean>(
+          `Boolean(document.querySelector(${JSON.stringify(ms.dialogSelector)})?.contains(document.activeElement))`
+        );
+        if (!inside) {
+          stayedInsideOnTab = false;
+          break;
+        }
+      }
+      await dispatchTab(true);
+      const insideAfterShiftTab = await cdp.eval<boolean>(
+        `Boolean(document.querySelector(${JSON.stringify(ms.dialogSelector)})?.contains(document.activeElement))`
+      );
+
+      // Escape closes modal and restores focus to opener
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await waitForDomSettle();
+
+      const restoredOk = await cdp.eval<boolean>(`
+        !document.querySelector(${JSON.stringify(ms.dialogSelector)}) &&
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement.dataset.emAuditOpener === '1'
+      `);
+
+      if (ms.classDisplay) {
+        await cdp.eval(`
+          (() => {
+            const cd = Array.from(document.querySelectorAll('header button')).find((b) => /Class Display/i.test(b.getAttribute('aria-label') || ''));
+            if (cd && document.documentElement.classList.contains('class-display')) cd.click();
+          })()
+        `);
+      }
+
+      const modalFocusOk =
+        modalAriaAndFocus.hasRoleDialog &&
+        modalAriaAndFocus.hasAriaModal &&
+        modalAriaAndFocus.hasLabelledByText &&
+        modalAriaAndFocus.initialFocusInside &&
+        stayedInsideOnTab &&
+        insideAfterShiftTab &&
+        restoredOk;
+
+      if (modalFocusOk) {
+        focusChecksPass += 1;
+      } else {
+        const detail = `${ms.name}: aria=${JSON.stringify(modalAriaAndFocus)}, tabTrap=${stayedInsideOnTab}, shiftTab=${insideAfterShiftTab}, restored=${restoredOk}`;
+        focusFailures.push(detail);
+        issues.push({
+          severity: 'P1',
+          kind: 'focus-order',
+          route: ms.route,
+          viewport: vpLabel,
+          message: detail,
+        });
+      }
+    }
+
+    recordProbe(
+      {
+        name: `WCAG 2.1 AA / Section 508 axe-core sweep (${a11yChecks} views)`,
+        ok: a11yPasses === a11yChecks && a11yFailures.length === 0,
+        detail: `${a11yPasses}/${a11yChecks} views passed with 0 violations${a11yFailures.length ? `; ${a11yFailures.slice(0, 6).join(' | ')}` : ''}`,
+      },
+      '/a11y',
+      '1366x768'
+    );
+
+    recordProbe(
+      {
+        name: `Keyboard focus-order & modal focus-trap/restore (${focusChecksTotal} checks)`,
+        ok: focusChecksPass === focusChecksTotal && focusFailures.length === 0,
+        detail: `${focusChecksPass}/${focusChecksTotal} focus checks passed${focusFailures.length ? `; ${focusFailures.join(' | ')}` : ''}`,
+      },
+      '/focus',
+      '1366x768'
     );
 
     // ==================== P0-2: VITE_API_BASE_URL Cloud Build + Live Server Probe ====================

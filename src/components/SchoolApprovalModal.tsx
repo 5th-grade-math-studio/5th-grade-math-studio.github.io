@@ -344,7 +344,12 @@ export function SchoolApprovalModal({
         </div>
 
         {/* Content */}
-        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <div
+          ref={contentRef}
+          tabIndex={0}
+          aria-label="Approval packet details"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/50 focus-visible:ring-inset sm:p-6"
+        >
           {tab === 'privacy' && (
             <div className="space-y-4">
               <p className="text-xs font-medium leading-relaxed text-[var(--ink-muted)] sm:text-sm">

@@ -124,64 +124,65 @@ export function FractionNumberLineSvg({
           const clickable = Boolean(onSelectTick);
 
           return (
-            <g
-              key={`tick-${i}`}
-              role={clickable ? 'button' : undefined}
-              tabIndex={clickable ? 0 : undefined}
-              aria-label={clickable ? `Select ${i}/${safeDen}` : undefined}
-              aria-pressed={clickable ? isSelected : undefined}
-              onClick={clickable ? () => onSelectTick?.(i) : undefined}
-              onKeyDown={
-                clickable
-                  ? (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onSelectTick?.(i);
+            <g key={`tick-${i}`}>
+              <g
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                aria-label={clickable ? `Select ${i}/${safeDen}` : undefined}
+                aria-pressed={clickable ? isSelected : undefined}
+                onClick={clickable ? () => onSelectTick?.(i) : undefined}
+                onKeyDown={
+                  clickable
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectTick?.(i);
+                        }
                       }
-                    }
-                  : undefined
-              }
-              className={clickable ? 'cursor-pointer' : undefined}
-            >
-              {/* Invisible wide touch hit target */}
-              {clickable && (
-                <rect
-                  x={x - Math.max(10, Math.min(20, stepX / 2))}
-                  y={lineY - 26}
-                  width={Math.max(20, Math.min(40, stepX))}
-                  height={66}
-                  fill="#000000"
-                  fillOpacity={0}
+                    : undefined
+                }
+                className={clickable ? 'cursor-pointer' : undefined}
+              >
+                {/* Invisible wide touch hit target */}
+                {clickable && (
+                  <rect
+                    x={x - Math.max(10, Math.min(20, stepX / 2))}
+                    y={lineY - 26}
+                    width={Math.max(20, Math.min(40, stepX))}
+                    height={66}
+                    fill="#000000"
+                    fillOpacity={0}
+                  />
+                )}
+
+                <line
+                  x1={x}
+                  y1={isWhole ? lineY - 14 : lineY - 8}
+                  x2={x}
+                  y2={isWhole ? lineY + 14 : lineY + 8}
+                  stroke={isSelected ? '#b45309' : isWhole ? '#0f172a' : '#475569'}
+                  strokeWidth={isWhole ? 2.6 : 1.6}
                 />
-              )}
 
-              <line
-                x1={x}
-                y1={isWhole ? lineY - 14 : lineY - 8}
-                x2={x}
-                y2={isWhole ? lineY + 14 : lineY + 8}
-                stroke={isSelected ? '#b45309' : isWhole ? '#0f172a' : '#475569'}
-                strokeWidth={isWhole ? 2.6 : 1.6}
-              />
-
-              {/* Fraction tick label below line */}
-              {(showEveryTickLabel || (!hidePointLabel && isWhole) || isSelected) && (
-                <text
-                  x={x}
-                  y={lineY + 27}
-                  textAnchor="middle"
-                  fontSize={isWhole ? '11' : '10'}
-                  fontWeight={isSelected || isWhole ? '900' : '700'}
-                  fill={isSelected ? '#92400e' : '#475569'}
-                  className="tabular-nums"
-                >
-                  {hidePointLabel && isSelected ? '?' : `${i}/${safeDen}`}
-                </text>
-              )}
+                {/* Fraction tick label below line */}
+                {(showEveryTickLabel || (!hidePointLabel && isWhole) || isSelected) && (
+                  <text
+                    x={x}
+                    y={lineY + 27}
+                    textAnchor="middle"
+                    fontSize={isWhole ? '11' : '10'}
+                    fontWeight={isSelected || isWhole ? '900' : '700'}
+                    fill={isSelected ? '#92400e' : '#475569'}
+                    className="tabular-nums"
+                  >
+                    {hidePointLabel && isSelected ? '?' : `${i}/${safeDen}`}
+                  </text>
+                )}
+              </g>
 
               {/* Whole-number pill badge (0, 1, 2, 3) */}
               {isWhole && (
-                <g>
+                <g pointerEvents="none">
                   <rect
                     x={x - 13}
                     y={lineY + 34}

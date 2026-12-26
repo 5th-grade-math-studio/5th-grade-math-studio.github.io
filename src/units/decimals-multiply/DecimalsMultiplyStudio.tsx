@@ -187,7 +187,16 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
 
     if (tab === 'overlap') {
       if (gStep === 0) {
-        const n = Number.parseInt(gInput.trim(), 10);
+        const trimmed = gInput.trim();
+        if (!/^\d+$/.test(trimmed)) {
+          playSound('nudge');
+          setGFeedback({
+            kind: 'error',
+            text: `Enter a whole number for the green overlapping grid squares (${overlapSol.aTenths} rows × ${overlapSol.bTenths} columns).`,
+          });
+          return;
+        }
+        const n = Number.parseInt(trimmed, 10);
         if (n === overlapSol.overlapSquares) {
           playSound('correct');
           setGStep(1);
@@ -423,6 +432,7 @@ export function DecimalsMultiplyStudio({ params, updateParams }: DecimalsMultipl
 
   return (
     <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 5 Unit 6: Multiplying Decimals Studio</h1>
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {

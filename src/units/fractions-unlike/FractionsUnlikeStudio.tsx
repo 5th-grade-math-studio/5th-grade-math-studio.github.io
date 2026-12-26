@@ -889,6 +889,7 @@ export function FractionsUnlikeStudio({ params, updateParams }: FractionsUnlikeS
 
   return (
     <main className="@container mx-auto max-w-6xl px-2.5 py-3 sm:px-5 sm:py-6">
+      <h1 className="sr-only">Grade 5 Unit 6: Adding &amp; Subtracting Unlike Fractions Studio</h1>
       <ModeSwitcher
         mode={mode}
         onChange={(m) => {

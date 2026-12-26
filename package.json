@@ -17,6 +17,7 @@
     "audit:site:live": "node scripts/auditSite.ts --full --live",
     "audit:feel": "node scripts/auditFeel.ts",
     "audit:organic": "node scripts/auditOrganicSanity.ts",
+    "audit:canary": "node scripts/auditProductionCanary.ts",
     "scaffold:module": "node scripts/scaffoldModule.ts"
   },
   "dependencies": {
@@ -29,6 +30,7 @@
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
+    "axe-core": "^4.14.1",
     "tailwindcss": "^4.1.6",
     "typescript": "^5.8.3",
     "vite": "^6.4.6",

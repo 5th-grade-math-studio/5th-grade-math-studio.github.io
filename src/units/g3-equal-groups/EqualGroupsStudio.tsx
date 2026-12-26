@@ -141,8 +141,10 @@ function EqualGroupsCards({
               onClick={() => onGroupClick?.(groupNum)}
               aria-pressed={interactive ? isHighlighted : undefined}
               aria-label={`${singular} ${groupNum}${
-                hideGroupSize ? '' : ` with ${problem.size} ${problem.itemLabel}`
-              }${isHighlighted ? `, total so far ${cumulative}` : ''}`}
+                displayBadge ? ` ${cumulative}` : hideGroupSize ? '' : ` ${problem.size}`
+              }${hideGroupSize ? '' : ` (${problem.size} ${problem.itemLabel})`}${
+                isHighlighted ? `, total so far ${cumulative}` : ''
+              }`}
               className={`relative flex flex-col items-center rounded-2xl border-2 p-2 text-left transition ${
                 interactive ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-xs' : 'cursor-default'
               } ${
@@ -154,13 +156,17 @@ function EqualGroupsCards({
               <div className="mb-1 flex w-full items-center justify-between gap-1">
                 <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-soft)]">
                   {singular} {groupNum}
-                </span>
+                </span>{' '}
                 {displayBadge ? (
-                  <span className="animate-step-pop rounded-full border border-indigo-400 bg-indigo-100 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-indigo-900">
+                  <span
+                    className="animate-step-pop rounded-full border border-indigo-400 bg-indigo-100 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-indigo-900"
+                  >
                     {cumulative}
                   </span>
                 ) : (
-                  <span className="rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-600">
+                  <span
+                    className="rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-600"
+                  >
                     {hideGroupSize ? '?' : problem.size}
                   </span>
                 )}

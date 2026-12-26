@@ -475,7 +475,6 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
                       type="button"
                       role="tab"
                       aria-selected={isSelected}
-                      aria-pressed={isSelected}
                       onClick={() => handleSelectRoutine(r.id)}
                       className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-extrabold transition @min-[640px]:text-sm ${
                         isSelected
@@ -638,7 +637,7 @@ export function WarmUpPage({ params, updateParams, onNavigate }: WarmUpPageProps
             <button
               type="button"
               onClick={handleGenerateNewBatch}
-              aria-label={`Generate a new batch of ${formatGradeLabel(grade)} Unit ${unitNumber} ${activeRoutineMeta.label} questions`}
+              aria-label={`New Question Batch — ${formatGradeLabel(grade)} Unit ${unitNumber} ${activeRoutineMeta.label}`}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${gradeActiveTabCls}`}
             >
               <Shuffle className="h-4 w-4 shrink-0" aria-hidden="true" />

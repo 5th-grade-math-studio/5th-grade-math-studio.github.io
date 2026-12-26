@@ -273,7 +273,11 @@ function CountingObjectsMatSvg({
                 type="button"
                 onClick={() => onTapObject(idx)}
                 aria-pressed={tapped}
-                aria-label={`Touch ${COUNTING_ITEM_LABELS[item].singular} ${idx + 1}`}
+                aria-label={
+                  tapped
+                    ? `${idx + 1} — ${COUNTING_ITEM_LABELS[item].singular} ${idx + 1} touched`
+                    : `Tap to touch ${COUNTING_ITEM_LABELS[item].singular} ${idx + 1}`
+                }
                 className={`inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-black tabular-nums transition ${
                   tapped
                     ? 'border-rose-500 bg-rose-100 text-rose-950'

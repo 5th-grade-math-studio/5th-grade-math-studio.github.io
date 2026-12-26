@@ -89,7 +89,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                   href={`#${grade.hubPath}`}
                   draggable={true}
                   title={`Drag ${grade.label} Math to your bookmarks bar, or click to open & bookmark`}
-                  aria-label={`${grade.label} Math — drag to bookmarks bar or click to open`}
+                  aria-label={`${grade.label} Math — ${grade.shortLabel} — drag to bookmarks bar or click to open`}
                   onClick={(e) => handleGradeLinkClick(e, grade.grade, grade.hubPath)}
                   className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border px-3 py-2 text-xs font-extrabold shadow-2xs transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${grade.accentBorder} ${grade.accentBg} ${grade.accentText} ${grade.ringCls}`}
                 >
@@ -503,7 +503,7 @@ export function LaunchPage({ onNavigate, onBookmarkGrade, onOpenGlossary }: Laun
                 }}
                 className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-3 py-2 text-xs font-extrabold shadow-2xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${g.buttonCls}`}
               >
-                {g.shortLabel}
+                {g.grade === 0 ? 'K' : g.label}
               </button>
             ))}
           </div>

@@ -139,7 +139,7 @@ export function BoxAreaBoard({
               <div
                 key={box.place}
                 className={`relative flex min-w-0 flex-1 max-w-[146px] flex-col items-center transition-opacity duration-200 ${
-                  isDimmed ? 'opacity-70' : 'opacity-100'
+                  isDimmed ? 'opacity-90' : 'opacity-100'
                 }`}
               >
                 {/* Top short label + Quotient cell */}

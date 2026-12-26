@@ -1,6 +1,6 @@
 # Top Questions to Polish — Question Craft Audit
 
-- **Generated:** 2026-12-26T04:59:24.644Z
+- **Generated:** 2026-12-26T06:35:17.127Z
 - **Total Items Audited:** 5036
 - **Sets Audited:** 1300
 - **Average Craft Score:** 99.8 / 100

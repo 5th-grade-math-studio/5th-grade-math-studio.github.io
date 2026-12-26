@@ -631,6 +631,7 @@ function maybeExpandPureSubcomponent(node: ReactElement): ReactNode | null {
     name === 'EarlyReaderToggle' ||
     name === 'ExploreRevealToggle' ||
     name === 'SpeakButton' ||
+    name === 'BoxAreaBoard' ||
     name.endsWith('Helper') ||
     name.endsWith('Svg')
   ) {
@@ -754,7 +755,7 @@ export function triggerSubmitOrClick(tree: ReactNode, button: GenericEl): void {
   }
 }
 
-function assertCleanHtml(html: string, context: string): void {
+export function assertCleanHtml(html: string, context: string): void {
   expect(html.length, `${context}: empty HTML`).toBeGreaterThan(100);
   expect(html, `${context}: must not emit inline style=`).not.toMatch(/\bstyle\s*=\s*["']/i);
   expect(html, `${context}: must not render <input type="number">`).not.toMatch(
@@ -762,6 +763,7 @@ function assertCleanHtml(html: string, context: string): void {
   );
   const visible = stripHtmlTags(html);
   expect(visible, `${context}: visible text leaked NaN`).not.toMatch(/\bNaN\b/);
+  expect(visible, `${context}: visible text leaked Infinity`).not.toMatch(/\bInfinity\b/);
   expect(visible, `${context}: visible text leaked undefined`).not.toMatch(/\bundefined\b/);
   expect(visible, `${context}: visible text leaked [object Object]`).not.toContain(
     '[object Object]'
@@ -785,15 +787,43 @@ function findExploreControl(tree: ReactNode): GenericEl | undefined {
   });
 }
 
-function findTextInput(tree: ReactNode): GenericEl | undefined {
-  return findInputs(tree).find((inp) => {
+export function findTextInputs(tree: ReactNode): GenericEl[] {
+  return findInputs(tree).filter((inp) => {
     if (inp.props.disabled) return false;
     const type = inp.props.type ?? 'text';
     return (type === 'text' || type === 'search') && typeof inp.props.onChange === 'function';
   });
 }
 
-function renderAndFlush(
+export function findAllButtons(tree: ReactNode, pattern?: string | RegExp): GenericEl[] {
+  const buttons = collectByTag(tree, 'button');
+  if (!pattern) return buttons;
+  return buttons.filter((b) => {
+    const label = getText(b).trim();
+    return typeof pattern === 'string' ? label.includes(pattern) : pattern.test(label);
+  });
+}
+
+export function assertExactSortedSetEquality(
+  actual: readonly string[],
+  expected: readonly string[],
+  context: string
+): void {
+  const actualSet = new Set(actual);
+  const expectedSet = new Set(expected);
+  const missing = expected.filter((item) => !actualSet.has(item)).sort();
+  const extra = actual.filter((item) => !expectedSet.has(item)).sort();
+  expect(
+    [...actual].sort(),
+    `${context} mismatch — missing: [${missing.join(', ')}], extra: [${extra.join(', ')}]`
+  ).toEqual([...expected].sort());
+}
+
+function findTextInput(tree: ReactNode): GenericEl | undefined {
+  return findTextInputs(tree)[0];
+}
+
+export function renderAndFlush(
   session: StudioSession,
   params: Record<string, string>,
   context: string

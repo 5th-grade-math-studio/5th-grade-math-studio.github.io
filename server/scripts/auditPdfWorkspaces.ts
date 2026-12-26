@@ -820,17 +820,18 @@ export async function auditPdfRequests(requests: PdfAuditInputItem[]): Promise<P
     const studentPages = answerKeyStartIdx >= 0 ? pages.slice(0, answerKeyStartIdx) : pages;
     const studentText = studentPages.join('\n');
 
-    if (rawPageCount !== pagesInfo.length || pagesInfo.length === 0) {
+    const expectedPages = spec.includeAnswerKey !== false ? 2 : 1;
+    if (rawPageCount !== expectedPages || pagesInfo.length !== expectedPages) {
       findings.push(
         makePdfFinding(
           item,
           spec.problems[0],
           'pdf-parity-mismatch',
           'critical',
-          'Every generated PDF page contains content (zero orphan blank pages)',
+          `Exact ${expectedPages}-page PDF (Student Front${expectedPages === 2 ? ' + Teacher Answer Key Back' : ''}, zero orphan page 3)`,
           `rawPages=${rawPageCount}, contentPages=${pagesInfo.length}`,
-          `PDF generated ${rawPageCount} page(s) but only ${pagesInfo.length} had rendered text (orphan blank page).`,
-          ['server/src/services/pdfGenerator.ts']
+          `PDF generated ${rawPageCount} raw page(s) and ${pagesInfo.length} content page(s), expected exactly ${expectedPages}.`,
+          ['server/src/services/pdfGenerator.ts', 'server/src/services/pdfWorkspaces.ts']
         )
       );
     }
